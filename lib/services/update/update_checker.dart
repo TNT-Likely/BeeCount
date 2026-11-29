@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../github/github_token_store.dart';
 import '../system/logger_service.dart';
 import 'update_result.dart';
 
@@ -10,6 +11,8 @@ class UpdateChecker {
   UpdateChecker._();
 
   static final Dio _dio = Dio();
+  static const String latestReleaseApiUrl =
+      'https://api.github.com/repos/TNT-Likely/BeeCount/releases/latest';
 
   /// 清理 release notes，移除 commit hash 和链接
   static String _cleanReleaseNotes(String body) {
@@ -82,56 +85,132 @@ class UpdateChecker {
   }
 
   /// 检查更新信息
-  static Future<UpdateResult> checkUpdate() async {
+  static Future<UpdateResult> checkUpdate({
+    Dio? dio,
+    String? tokenOverride,
+    Future<String> Function()? currentVersionOverride,
+  }) async {
     try {
       // 获取当前版本信息
-      final currentInfo = await _getAppInfo();
-      final currentVersion = _normalizeVersion(currentInfo.version);
+      final currentVersion = currentVersionOverride != null
+          ? _normalizeVersion(await currentVersionOverride())
+          : _normalizeVersion((await _getAppInfo()).version);
 
       logger.info('UpdateChecker', '当前版本: $currentVersion');
 
-      // 配置Dio超时
-      _dio.options.connectTimeout = const Duration(seconds: 30);
-      _dio.options.receiveTimeout = const Duration(minutes: 2);
-      _dio.options.sendTimeout = const Duration(minutes: 2);
+      final client = dio ?? _dio;
+      if (dio == null) {
+        // 配置Dio超时
+        client.options.connectTimeout = const Duration(seconds: 30);
+        client.options.receiveTimeout = const Duration(minutes: 2);
+        client.options.sendTimeout = const Duration(minutes: 2);
+      }
 
-      // 获取最新 release 信息 - 添加重试机制
-      logger.info('UpdateChecker', '开始请求GitHub API...');
+      // 读取本机保存的 GitHub Token（失效标记为 true 时直接走匿名，不浪费一次 401）
+      String? activeToken = tokenOverride?.trim();
+      if (activeToken == null) {
+        final markedInvalid = await GitHubTokenStore.isTokenMarkedInvalid();
+        if (!markedInvalid) {
+          activeToken = await GitHubTokenStore.getToken();
+        }
+      }
+      if (activeToken != null && activeToken.isEmpty) {
+        activeToken = null;
+      }
+
+      // 获取最新 release 信息 - 添加重试机制与 401 降级、403/429 限流识别
+      logger.info('UpdateChecker',
+          '开始请求GitHub API (${activeToken != null ? "已配置Token" : "匿名"})...');
       Response? resp;
       int attempts = 0;
       const maxAttempts = 3;
+      bool retriedAfterUnauthorized = false;
 
       while (attempts < maxAttempts) {
         attempts++;
         try {
           logger.info('UpdateChecker', '尝试第$attempts次请求GitHub API...');
-          resp = await _dio.get(
-            'https://api.github.com/repos/TNT-Likely/BeeCount/releases/latest',
+          final headers = GitHubTokenStore.buildHeaders(
+            token: activeToken,
+            userAgent: _generateRandomUserAgent(),
+          );
+          resp = await client.get(
+            latestReleaseApiUrl,
             options: Options(
-              headers: {
-                'Accept': 'application/vnd.github+json',
-                'User-Agent': _generateRandomUserAgent(),
-              },
+              headers: headers,
+              validateStatus: (status) => status != null && status < 500,
             ),
           );
-          // 如果是成功响应，跳出循环
+
+          final rateLimit =
+              GitHubTokenStore.parseRateLimitHeaders(resp.headers.map);
+          if (rateLimit != null && activeToken != null) {
+            unawaited(GitHubTokenStore.updateCachedRateLimit(rateLimit));
+          }
+
           if (resp.statusCode == 200) {
             logger.info('UpdateChecker', 'GitHub API请求成功');
             break;
-          } else {
-            logger.warning(
-                'UpdateChecker', '第$attempts次请求返回错误状态码: ${resp.statusCode}');
-            if (attempts == maxAttempts) {
-              break; // 最后一次尝试，不再重试
-            }
-            await Future.delayed(const Duration(seconds: 1));
           }
+
+          // Token 失效（HTTP 401）：标记失效并立刻降级为匿名重试一次
+          if (resp.statusCode == 401 &&
+              activeToken != null &&
+              !retriedAfterUnauthorized) {
+            logger.warning(
+                'UpdateChecker', 'GitHub Token 已失效 (HTTP 401)，自动降级为匿名检查');
+            await GitHubTokenStore.markTokenInvalid(true);
+            activeToken = null;
+            retriedAfterUnauthorized = true;
+            attempts--; // 不消耗正常重试次数
+            continue;
+          }
+
+          // 命中速率限制（403 remaining==0 或 429）：立刻返回限流提示，不再无意义重试
+          if (_isRateLimitedResponse(resp)) {
+            logger.warning('UpdateChecker',
+                'GitHub API 触发速率限制 (HTTP ${resp.statusCode})');
+            return UpdateResult(
+              hasUpdate: false,
+              message: '__UPDATE_CHECK_RATE_LIMITED__',
+            );
+          }
+
+          logger.warning(
+              'UpdateChecker', '第$attempts次请求返回错误状态码: ${resp.statusCode}');
+          if (attempts == maxAttempts) {
+            break;
+          }
+          await Future.delayed(const Duration(seconds: 1));
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status == 401 &&
+              activeToken != null &&
+              !retriedAfterUnauthorized) {
+            logger.warning(
+                'UpdateChecker', 'GitHub Token 鉴权失败 (401)，降级为匿名检查');
+            await GitHubTokenStore.markTokenInvalid(true);
+            activeToken = null;
+            retriedAfterUnauthorized = true;
+            attempts--;
+            continue;
+          }
+          if (e.response != null && _isRateLimitedResponse(e.response!)) {
+            return UpdateResult(
+              hasUpdate: false,
+              message: '__UPDATE_CHECK_RATE_LIMITED__',
+            );
+          }
+          logger.error('UpdateChecker', '第$attempts次请求失败', e);
+          if (attempts == maxAttempts) {
+            rethrow;
+          }
+          await Future.delayed(const Duration(seconds: 1));
         } catch (e) {
           logger.error('UpdateChecker', '第$attempts次请求失败', e);
           if (attempts == maxAttempts) {
-            rethrow; // 最后一次尝试失败时抛出异常
+            rethrow;
           }
-          // 等待1秒后重试
           await Future.delayed(const Duration(seconds: 1));
         }
       }
@@ -186,6 +265,16 @@ class UpdateChecker {
         message: '__UPDATE_CHECK_EXCEPTION__:$e',
       );
     }
+  }
+
+  static bool _isRateLimitedResponse(Response resp) {
+    final code = resp.statusCode;
+    if (code == 429) return true;
+    if (code != 403) return false;
+    final rl = GitHubTokenStore.parseRateLimitHeaders(resp.headers.map);
+    if (rl != null && rl.remaining == 0) return true;
+    final body = resp.data?.toString().toLowerCase() ?? '';
+    return body.contains('rate limit');
   }
 
   /// 从 GitHub Release assets 列表里挑出适配当前设备的 APK。

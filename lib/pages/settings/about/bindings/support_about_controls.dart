@@ -9,12 +9,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
+import '../../../../services/github/github_community_models.dart';
+import '../../github_community_page.dart';
 import '../../help_center_page.dart';
 import '../../log_center_page.dart';
 import '../../privacy_policy_page.dart';
 import '../../../../services/marketing/product_promos.dart';
 import '../../../../utils/website_urls.dart';
 import '../../../shared/branding/bee_artwork.dart';
+import '../../../shared/widgets/community_honor_widgets.dart';
 import '../../../../dev/component_gallery/component_gallery_page.dart';
 import '../../support/bindings/feedback_link.dart';
 import '../../support/bindings/support_frame.dart';
@@ -162,11 +165,35 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                         : null),
             onTap: () => open(url));
     final loading = ref.watch(checkUpdateLoadingProvider),
-        progress = ref.watch(updateProgressProvider);
+        progress = ref.watch(updateProgressProvider),
+        community = ref.watch(githubCommunityProvider);
+    final profile = community.isBound ? community.profile : null;
+    final showUpdateRow = !platform.isIOS && !platform.isGooglePlay;
+    final rate = profile?.rateLimit;
     final products = [
       (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
       (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS))
     ];
+    String communitySubtitle() {
+      if (community.loading) return l.githubTokenVerifying;
+      if (community.tokenInvalid && community.hasToken) {
+        return l.githubAboutEntryExpired;
+      }
+      if (profile != null) {
+        final parts = <String>['@${profile.login}'];
+        if (profile.primaryTier != GitHubHonorTier.none) {
+          parts.add(communityTierTitle(l, profile.primaryTier));
+        }
+        if (showUpdateRow && rate != null) {
+          parts.add('${rate.remaining}/${rate.limit}');
+        }
+        return parts.join(' · ');
+      }
+      return showUpdateRow
+          ? l.githubAboutEntrySubtitleWithUpdate
+          : l.githubAboutEntrySubtitleCommunityOnly;
+    }
+
     return SupportFrame(
         title: l.aboutPageTitle,
         subtitle: l.aboutPageSubtitle,
@@ -200,8 +227,79 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                     'https://v.douyin.com/YG7tUweYYyQ/',
                     asset: 'assets/icons/social/douyin.svg'),
               ]),
+          if (profile != null && profile.primaryTier != GitHubHonorTier.none)
+            InkWell(
+              key: const ValueKey('support-github-passport'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => _page(const GitHubCommunityPage()),
+              child: BeeSurface(
+                child: Row(
+                  children: [
+                    CommunityAvatarHalo(
+                      tier: profile.primaryTier,
+                      size: 40,
+                      enabled: community.prefs.showHaloAndBadge,
+                      avatar: Container(
+                        color: primary.withValues(alpha: 0.18),
+                        alignment: Alignment.center,
+                        child: Text(
+                          profile.login.isNotEmpty
+                              ? profile.login.characters.first.toUpperCase()
+                              : 'B',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '@${profile.login}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              CommunityHonorBadge(
+                                tier: profile.primaryTier,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            communityGreetingSubtitle(l, profile),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Theme.of(context).hintColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    BeeLineIcon(
+                      'ChevronRight',
+                      size: 16,
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           BeeSupportActions(actions: [
-            if (!platform.isIOS && !platform.isGooglePlay)
+            if (showUpdateRow)
               BeeSupportAction(
                   key: const ValueKey('support-update'),
                   title: loading
@@ -213,7 +311,9 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                       ? l.mineCheckUpdateSubtitleDetecting
                       : progress.isActive
                           ? progress.status
-                          : null,
+                          : (profile != null
+                              ? l.githubUpdateBoostedSubtitle
+                              : null),
                   leading: const BeeLineIcon('RefreshCw'),
                   trailing: loading || progress.isActive
                       ? SizedBox(
@@ -228,17 +328,34 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                       : () async {
                           final container =
                               ProviderScope.containerOf(context, listen: false);
-                          await platform.checkUpdate(context,
-                              setLoading: (value) => container
-                                  .read(checkUpdateLoadingProvider.notifier)
-                                  .state = value,
-                              setProgress: (value, status) => container
-                                      .read(updateProgressProvider.notifier)
-                                      .state =
-                                  status.isEmpty
-                                      ? UpdateProgress.idle()
-                                      : UpdateProgress.active(value, status));
+                          await platform.checkUpdate(
+                            context,
+                            setLoading: (value) => container
+                                .read(checkUpdateLoadingProvider.notifier)
+                                .state = value,
+                            setProgress: (value, status) => container
+                                    .read(updateProgressProvider.notifier)
+                                    .state =
+                                status.isEmpty
+                                    ? UpdateProgress.idle()
+                                    : UpdateProgress.active(value, status),
+                            onConfigureGitHubToken: () =>
+                                _page(const GitHubCommunityPage()),
+                          );
                         }),
+            BeeSupportAction(
+                key: const ValueKey('support-github-community'),
+                title: l.githubCommunityTitle,
+                subtitle: communitySubtitle(),
+                leading: const BeeLineIcon('LockKeyhole'),
+                trailing: profile != null &&
+                        profile.primaryTier != GitHubHonorTier.none
+                    ? CommunityHonorBadge(
+                        tier: profile.primaryTier,
+                        compact: true,
+                      )
+                    : null,
+                onTap: () => _page(const GitHubCommunityPage())),
             BeeSupportAction(
                 key: const ValueKey('support-development'),
                 title: l.aboutSupportDevelopment,

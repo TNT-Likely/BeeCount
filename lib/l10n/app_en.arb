@@ -5567,5 +5567,151 @@
   },
   "accountsEmptyTitle": "Track your assets & liabilities",
   "accountsEmptyDescription": "Add your everyday accounts to see net worth, balance trends, and multi-currency breakdown.",
-  "accountsEmptyAction": "Add your first account"
+  "accountsEmptyAction": "Add your first account",
+  "headerSkinGroupCommunity": "Community Collection",
+  "headerSkinCommunityWoodblockLamp": "Celadon Lamp",
+  "headerSkinCommunityHoneyJar": "Sunlit Honey",
+  "headerSkinCommunityStarlitHive": "Starlit Pavilion",
+  "githubCommunityTitle": "GitHub Community & Token",
+  "githubRateLimitUpdateHint": "Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.",
+  "githubConfigureTokenAction": "Set Token",
+  "githubAboutEntrySubtitleWithUpdate": "Add a read-only token to lift update rate limits and unlock honors",
+  "githubAboutEntrySubtitleCommunityOnly": "Link a read-only token to view ecosystem contributions & honors",
+  "githubAboutEntryExpired": "Token expired — tap to update",
+  "githubUpdateBoostedSubtitle": "GitHub Token active (5,000 req/hr)",
+  "githubTokenSetupTitle": "Personal Access Token (PAT)",
+  "githubTokenExpiredTitle": "Token Expired",
+  "githubTokenExpiredTag": "Needs update",
+  "githubQuotaAnonTag": "Anon 60/h",
+  "githubTokenSetupDescWithUpdate": "Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.",
+  "githubTokenSetupDescCommunityOnly": "Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.",
+  "githubTokenExpiredDesc": "The saved token {token} has expired or been revoked. Replace or clear it below.",
+  "@githubTokenExpiredDesc": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "githubTokenInputLabel": "GitHub Personal Access Token",
+  "githubTokenVerifyAndSave": "Verify & Save",
+  "githubTokenVerifying": "Verifying...",
+  "githubTokenVerifySuccess": "GitHub account verified",
+  "githubTokenCreateAction": "Create",
+  "githubTokenSecurityNote": "Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.",
+  "githubTokenInvalidError": "Invalid or expired token (HTTP 401/403). Please check and try again.",
+  "githubRateLimitedError": "GitHub API rate limit reached. Please try again later.",
+  "githubNetworkError": "Unable to reach GitHub. Please check your network and try again.",
+  "githubRefreshAction": "Refresh",
+  "githubRefreshSuccess": "Community stats & quota refreshed",
+  "githubBenefitsTitle": "What You Unlock",
+  "githubBenefitQuotaTitle": "Update check API quota",
+  "githubBenefitReposTitle": "Ecosystem contributions",
+  "githubBenefitReposValue": "6 linked repos",
+  "githubBenefitDonationTitle": "Donation recognition",
+  "githubBenefitDonationValue": "Matched via supporters list",
+  "githubBenefitRewardsTitle": "Community honors & skins",
+  "githubBenefitRewardsValue": "Halo · Skins · Poster seal",
+  "githubStarredMain": "Starred BeeCount",
+  "githubNotStarredMain": "Not starred yet",
+  "githubApiQuotaLabel": "API Rate Limit (resets hourly)",
+  "githubContributionsTitle": "Ecosystem Contributions",
+  "githubReposCoverage": "{active} / {total} repos",
+  "@githubReposCoverage": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "githubStatCommits": "Commits",
+  "githubStatMergedPrs": "Merged PRs",
+  "githubStatIssues": "Issues",
+  "githubContributionsEmpty": "No commits, PRs, or issues found yet across BeeCount repositories.",
+  "githubDonationTitle": "Project Support",
+  "githubDonationVerified": "Verified",
+  "githubDonationThanks": "Thank you for supporting BeeCount — every contribution helps the project grow steadily.",
+  "githubMaintainerHonorNote": "Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.",
+  "githubDonationNotFound": "@{login} was not found in the supporters list yet.",
+  "@githubDonationNotFound": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "githubDonationRegisterAction": "Donated? Register on GitHub",
+  "githubRewardsTitle": "Community Rewards",
+  "githubRewardsOpenSkins": "View skins ({count})",
+  "@githubRewardsOpenSkins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "githubRewardHaloTitle": "Profile Avatar Halo & Badge",
+  "githubRewardHaloDesc": "Display your honor ring and pill badge on the Mine screen",
+  "githubRewardGreetingTitle": "Community Greeting Subtitle",
+  "githubRewardGreetingDesc": "Replace the default Mine slogan with a personal thank-you line",
+  "githubRewardPosterChopTitle": "Share Poster Ink Seal",
+  "githubRewardPosterChopDesc": "Stamp your minimalist woodblock seal onto exported share cards & annual reports",
+  "githubRewardPosterChopPreview": "Preview on exported posters",
+  "githubCurrentTokenLabel": "Saved Token (Local Only)",
+  "githubUnbindAction": "Unlink",
+  "githubUnbindTitle": "Unlink GitHub Token",
+  "githubUnbindMessage": "This removes the locally saved token and resets any active community skins or honor decorations.",
+  "githubUnbindConfirm": "Unlink",
+  "githubUnboundToast": "GitHub token cleared",
+  "githubSkinLockedHintIOS": "Community Honor Exclusive",
+  "githubSkinUnlockAction": "Unlock in Community",
+  "githubTierCoCreator": "Hive Co-Creator",
+  "githubTierCoreContributor": "Core Bee",
+  "githubTierBuilder": "Hive Builder",
+  "githubTierHiveGuardian": "Hive Guardian",
+  "githubTierGoldPatron": "Gold Patron",
+  "githubTierSupporter": "Supporter",
+  "githubTierStargazer": "Stargazer",
+  "githubGreetingMaintainer": "Creator of BeeCount · @{login}",
+  "@githubGreetingMaintainer": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingCoCreator": "Co-creating BeeCount · {commits} commits · ¥{amount} supported",
+  "@githubGreetingCoCreator": {
+    "placeholders": {
+      "commits": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingContributor": "Thank you for contributing · {commits} commits · {prs} PRs",
+  "@githubGreetingContributor": {
+    "placeholders": {
+      "commits": {
+        "type": "int"
+      },
+      "prs": {
+        "type": "int"
+      }
+    }
+  },
+  "githubGreetingSupporter": "Thank you for your warm support · {tier}",
+  "@githubGreetingSupporter": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingStargazer": "Thanks for starring BeeCount"
 }

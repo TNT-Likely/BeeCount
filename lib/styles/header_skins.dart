@@ -9,6 +9,7 @@ part 'header_skins/skin_common.dart';
 part 'header_skins/anniversary_skin.dart';
 part 'header_skins/aurora_skin.dart';
 part 'header_skins/mountains_skin.dart';
+part 'header_skins/community_skins.dart';
 part 'header_skins/page_composition.dart';
 
 /// 皮肤系统:皮肤 = 叠在「主题色底」之上的装饰层(渲染在 PrimaryHeader)。
@@ -33,6 +34,9 @@ enum HeaderSkinGroup {
   /// 周年纪念款,永远置顶。
   anniversary,
 
+  /// 开源共创与社区支持者荣誉典藏款。
+  community,
+
   /// 主题色渐变。
   gradient,
 
@@ -49,6 +53,7 @@ enum HeaderSkinGroup {
 /// 分组在选择页里的先后顺序。
 const List<HeaderSkinGroup> kHeaderSkinGroupOrder = [
   HeaderSkinGroup.anniversary,
+  HeaderSkinGroup.community,
   HeaderSkinGroup.gradient,
   HeaderSkinGroup.scene,
   HeaderSkinGroup.pattern,
@@ -95,6 +100,9 @@ class HeaderSkin {
 
   /// 皮肤是否自带配色(= 绑定了主题色)。
   bool get hasFixedPalette => boundPrimary != null;
+
+  /// 是否为社区荣誉限定皮肤（需验证 GitHub 贡献/捐赠或作者身份解锁）。
+  bool get isCommunityHonor => group == HeaderSkinGroup.community;
 
   /// 选择页卡片左上角小徽标(如周年款的「1st」),null 不显示。
   final String? badge;
@@ -153,6 +161,45 @@ final List<HeaderSkin> kHeaderSkins = [
       isAnimated: true,
       boundPrimary: _kCakeCandleL,
       badge: '1st'),
+  HeaderSkin(
+      id: 'community_woodblock_lamp',
+      group: HeaderSkinGroup.community,
+      nameOf: (l) => l.headerSkinCommunityWoodblockLamp,
+      builder: (p, d) => _CommunityArtworkScene(
+          spec: _kWoodblockLampSpec, isDark: d, isPageScene: false),
+      pageBuilder: (p, d) => _CommunityArtworkScene(
+          spec: _kWoodblockLampSpec, isDark: d, isPageScene: true),
+      tabBarBuilder: (p, d) => _CommunityTabDeco(
+          specId: _kWoodblockLampSpec.id, isDark: d),
+      isAnimated: true,
+      boundPrimary: _kWoodblockLampSpec.accentDay,
+      badge: 'OSS'),
+  HeaderSkin(
+      id: 'community_honey_jar',
+      group: HeaderSkinGroup.community,
+      nameOf: (l) => l.headerSkinCommunityHoneyJar,
+      builder: (p, d) => _CommunityArtworkScene(
+          spec: _kHoneyJarSpec, isDark: d, isPageScene: false),
+      pageBuilder: (p, d) => _CommunityArtworkScene(
+          spec: _kHoneyJarSpec, isDark: d, isPageScene: true),
+      tabBarBuilder: (p, d) => _CommunityTabDeco(
+          specId: _kHoneyJarSpec.id, isDark: d),
+      isAnimated: true,
+      boundPrimary: _kHoneyJarSpec.accentDay,
+      badge: 'Patron'),
+  HeaderSkin(
+      id: 'community_starlit_hive',
+      group: HeaderSkinGroup.community,
+      nameOf: (l) => l.headerSkinCommunityStarlitHive,
+      builder: (p, d) => _CommunityArtworkScene(
+          spec: _kStarlitHiveSpec, isDark: d, isPageScene: false),
+      pageBuilder: (p, d) => _CommunityArtworkScene(
+          spec: _kStarlitHiveSpec, isDark: d, isPageScene: true),
+      tabBarBuilder: (p, d) => _CommunityTabDeco(
+          specId: _kStarlitHiveSpec.id, isDark: d),
+      isAnimated: true,
+      boundPrimary: _kStarlitHiveSpec.accentDay,
+      badge: 'Co-Creator'),
   HeaderSkin(
       id: 'aurora',
       group: HeaderSkinGroup.gradient,

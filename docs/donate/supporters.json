@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-29",
+  "maintainers": [
+    "TNT-Likely"
+  ],
+  "tiers": {
+    "supporter": 1,
+    "goldPatron": 50,
+    "hiveGuardian": 150
+  },
+  "supporters": [
+    {
+      "github": "fishdivinity",
+      "name": "fishdivinity",
+      "amountCny": 150
+    },
+    {
+      "github": "HowcanoeWang",
+      "name": "浩瀚猫",
+      "amountCny": 98
+    },
+    {
+      "github": "542474846",
+      "name": "542474846",
+      "amountCny": 66
+    },
+    {
+      "github": "JOHN-2025",
+      "name": "JOHN-2025",
+      "amountCny": 30
+    },
+    {
+      "github": "idedele",
+      "name": "刘源",
+      "amountCny": 28.88
+    },
+    {
+      "github": "birdnofoots",
+      "name": "birdnofoots",
+      "amountCny": 10
+    },
+    {
+      "github": "charieswang72-pro",
+      "name": "Charies",
+      "amountCny": 10
+    },
+    {
+      "github": "zifengfanzhuo",
+      "name": "紫风",
+      "amountCny": 5
+    }
+  ]
+}

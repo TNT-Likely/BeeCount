@@ -10313,6 +10313,265 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountsEmptyAction => '添加第一个账户';
+
+  @override
+  String get headerSkinGroupCommunity => '社区荣誉典藏';
+
+  @override
+  String get headerSkinCommunityWoodblockLamp => '青灯刻木';
+
+  @override
+  String get headerSkinCommunityHoneyJar => '松间采蜜';
+
+  @override
+  String get headerSkinCommunityStarlitHive => '星野归巢';
+
+  @override
+  String get githubCommunityTitle => 'GitHub 社区与 Token';
+
+  @override
+  String get githubRateLimitUpdateHint => 'GitHub 匿名请求已达速率上限（60 次/小时）。配置只读 GitHub Token 可提升至 5,000 次/小时。';
+
+  @override
+  String get githubConfigureTokenAction => '配置 Token';
+
+  @override
+  String get githubAboutEntrySubtitleWithUpdate => '配置只读 Token 解除更新限流，并查看社区贡献与荣誉';
+
+  @override
+  String get githubAboutEntrySubtitleCommunityOnly => '关联只读 Token 查看生态项目贡献与社区荣誉';
+
+  @override
+  String get githubAboutEntryExpired => 'Token 已失效，请重新配置';
+
+  @override
+  String get githubUpdateBoostedSubtitle => '已启用 GitHub Token 加速（5,000 次/小时）';
+
+  @override
+  String get githubTokenSetupTitle => '配置个人访问令牌 (PAT)';
+
+  @override
+  String get githubTokenExpiredTitle => 'Token 已失效';
+
+  @override
+  String get githubTokenExpiredTag => '需重新配置';
+
+  @override
+  String get githubQuotaAnonTag => '匿名 60/h';
+
+  @override
+  String get githubTokenSetupDescWithUpdate => '填写零写权限（公共仓库只读）的 GitHub Token，即可解除检查更新 403 限流，并自动统计你在 BeeCount 家族全部项目的贡献与捐赠荣誉。';
+
+  @override
+  String get githubTokenSetupDescCommunityOnly => '填写零写权限（公共仓库只读）的 GitHub Token，自动统计你在 BeeCount 家族全部项目的贡献并解锁对应社区荣誉。';
+
+  @override
+  String githubTokenExpiredDesc(String token) {
+    return '当前保存的令牌 $token 已过期或被撤销，请更换新令牌或清除。';
+  }
+
+  @override
+  String get githubTokenInputLabel => 'GitHub Personal Access Token';
+
+  @override
+  String get githubTokenVerifyAndSave => '验证并保存';
+
+  @override
+  String get githubTokenVerifying => '正在验证…';
+
+  @override
+  String get githubTokenVerifySuccess => 'GitHub 身份已验证并保存';
+
+  @override
+  String get githubTokenCreateAction => '去生成';
+
+  @override
+  String get githubTokenSecurityNote => '令牌仅保存于本机，无需勾选任何写权限，绝不上传云同步、导出配置或写入日志。';
+
+  @override
+  String get githubTokenInvalidError => 'Token 无效或已过期（HTTP 401/403），请检查后重试。';
+
+  @override
+  String get githubRateLimitedError => '当前 GitHub API 配额已用尽，请稍后再试。';
+
+  @override
+  String get githubNetworkError => '无法连接 GitHub，请检查网络环境后重试。';
+
+  @override
+  String get githubRefreshAction => '刷新数据';
+
+  @override
+  String get githubRefreshSuccess => '社区贡献与配额已更新';
+
+  @override
+  String get githubBenefitsTitle => '关联后可获得';
+
+  @override
+  String get githubBenefitQuotaTitle => '检查更新 API 速率配额';
+
+  @override
+  String get githubBenefitReposTitle => '生态项目贡献聚合';
+
+  @override
+  String get githubBenefitReposValue => '6 个关联仓库';
+
+  @override
+  String get githubBenefitDonationTitle => '项目捐赠支持核验';
+
+  @override
+  String get githubBenefitDonationValue => '自动匹配支持者名单';
+
+  @override
+  String get githubBenefitRewardsTitle => '社区荣誉与典藏皮肤';
+
+  @override
+  String get githubBenefitRewardsValue => '光环 · 皮肤 · 落款印';
+
+  @override
+  String get githubStarredMain => '已 Star 主仓库';
+
+  @override
+  String get githubNotStarredMain => '未 Star 主仓库';
+
+  @override
+  String get githubApiQuotaLabel => 'API 速率配额（每小时重置）';
+
+  @override
+  String get githubContributionsTitle => '生态项目贡献统计';
+
+  @override
+  String githubReposCoverage(int active, int total) {
+    return '覆盖 $active / $total 个仓库';
+  }
+
+  @override
+  String get githubStatCommits => 'Commits';
+
+  @override
+  String get githubStatMergedPrs => '已合并 PR';
+
+  @override
+  String get githubStatIssues => 'Issues 反馈';
+
+  @override
+  String get githubContributionsEmpty => '暂未在 BeeCount 及关联仓库中检索到代码或 Issue 记录。';
+
+  @override
+  String get githubDonationTitle => '项目捐赠支持';
+
+  @override
+  String get githubDonationVerified => '已核验';
+
+  @override
+  String get githubDonationThanks => '感谢你的慷慨支持，每一份心意都在让蜜蜂记账走得更稳更远。';
+
+  @override
+  String get githubMaintainerHonorNote => '项目维护者特权：自动享有最高级「蜂巢共创者」荣誉与全部社区典藏奖励。';
+
+  @override
+  String githubDonationNotFound(String login) {
+    return '暂未在支持者名单中匹配到 @$login。';
+  }
+
+  @override
+  String get githubDonationRegisterAction => '已捐赠？前往登记';
+
+  @override
+  String get githubRewardsTitle => '社区荣誉奖励';
+
+  @override
+  String githubRewardsOpenSkins(int count) {
+    return '查看典藏皮肤 ($count)';
+  }
+
+  @override
+  String get githubRewardHaloTitle => '「我的」页头像光环与徽章';
+
+  @override
+  String get githubRewardHaloDesc => '在个人资料卡展示专属荣誉光环与身份胶囊';
+
+  @override
+  String get githubRewardGreetingTitle => '社区致谢副标题';
+
+  @override
+  String get githubRewardGreetingDesc => '在「我的」页替换默认标语，展示同行纪念语';
+
+  @override
+  String get githubRewardPosterChopTitle => '分享海报纸面落款印';
+
+  @override
+  String get githubRewardPosterChopDesc => '在分享卡片与年度报告右下角加盖对应身份方印';
+
+  @override
+  String get githubRewardPosterChopPreview => '导出分享卡片时落款示意';
+
+  @override
+  String get githubCurrentTokenLabel => '当前令牌（仅本机）';
+
+  @override
+  String get githubUnbindAction => '解绑';
+
+  @override
+  String get githubUnbindTitle => '解除 GitHub 关联';
+
+  @override
+  String get githubUnbindMessage => '解绑后将清除本机保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。';
+
+  @override
+  String get githubUnbindConfirm => '确认解绑';
+
+  @override
+  String get githubUnboundToast => '已清除 GitHub Token';
+
+  @override
+  String get githubSkinLockedHintIOS => '社区共创荣誉限定';
+
+  @override
+  String get githubSkinUnlockAction => '前往社区页解锁';
+
+  @override
+  String get githubTierCoCreator => '蜂巢共创者';
+
+  @override
+  String get githubTierCoreContributor => '核心工蜂';
+
+  @override
+  String get githubTierBuilder => '筑巢者';
+
+  @override
+  String get githubTierHiveGuardian => '蜂巢守护者';
+
+  @override
+  String get githubTierGoldPatron => '黄金蜜友';
+
+  @override
+  String get githubTierSupporter => '暖心赞助者';
+
+  @override
+  String get githubTierStargazer => '社区星友';
+
+  @override
+  String githubGreetingMaintainer(String login) {
+    return 'BeeCount 创建者 · @$login';
+  }
+
+  @override
+  String githubGreetingCoCreator(int commits, String amount) {
+    return '与蜜蜂记账共创同行 · $commits 次提交 · 已支持 ¥$amount';
+  }
+
+  @override
+  String githubGreetingContributor(int commits, int prs) {
+    return '感谢你的开源贡献 · $commits 次提交 · $prs 个 PR';
+  }
+
+  @override
+  String githubGreetingSupporter(String tier) {
+    return '感谢你的温暖支持 · $tier';
+  }
+
+  @override
+  String get githubGreetingStargazer => '感谢点亮 Star · 与蜜蜂记账同行';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -20456,4 +20715,263 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountsEmptyAction => '新增第一個帳戶';
+
+  @override
+  String get headerSkinGroupCommunity => '社群榮譽典藏';
+
+  @override
+  String get headerSkinCommunityWoodblockLamp => '青燈刻木';
+
+  @override
+  String get headerSkinCommunityHoneyJar => '松間採蜜';
+
+  @override
+  String get headerSkinCommunityStarlitHive => '星野歸巢';
+
+  @override
+  String get githubCommunityTitle => 'GitHub 社群與 Token';
+
+  @override
+  String get githubRateLimitUpdateHint => 'GitHub 匿名請求已達速率上限（60 次/小時）。設定唯讀 GitHub Token 可提升至 5,000 次/小時。';
+
+  @override
+  String get githubConfigureTokenAction => '設定 Token';
+
+  @override
+  String get githubAboutEntrySubtitleWithUpdate => '設定唯讀 Token 解除更新限流，並查看社群貢獻與榮譽';
+
+  @override
+  String get githubAboutEntrySubtitleCommunityOnly => '連結唯讀 Token 查看生態專案貢獻與社群榮譽';
+
+  @override
+  String get githubAboutEntryExpired => 'Token 已失效，請重新設定';
+
+  @override
+  String get githubUpdateBoostedSubtitle => '已啟用 GitHub Token 加速（5,000 次/小時）';
+
+  @override
+  String get githubTokenSetupTitle => '設定個人存取權杖 (PAT)';
+
+  @override
+  String get githubTokenExpiredTitle => 'Token 已失效';
+
+  @override
+  String get githubTokenExpiredTag => '需重新設定';
+
+  @override
+  String get githubQuotaAnonTag => '匿名 60/h';
+
+  @override
+  String get githubTokenSetupDescWithUpdate => '填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，即可解除檢查更新 403 限流，並自動統計你在 BeeCount 家族全部專案的貢獻與贊助榮譽。';
+
+  @override
+  String get githubTokenSetupDescCommunityOnly => '填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，自動統計你在 BeeCount 家族全部專案的貢獻並解鎖對應社群榮譽。';
+
+  @override
+  String githubTokenExpiredDesc(String token) {
+    return '目前儲存的權杖 $token 已過期或被撤銷，請更換新權杖或清除。';
+  }
+
+  @override
+  String get githubTokenInputLabel => 'GitHub Personal Access Token';
+
+  @override
+  String get githubTokenVerifyAndSave => '驗證並儲存';
+
+  @override
+  String get githubTokenVerifying => '正在驗證…';
+
+  @override
+  String get githubTokenVerifySuccess => 'GitHub 身分已驗證並儲存';
+
+  @override
+  String get githubTokenCreateAction => '前往產生';
+
+  @override
+  String get githubTokenSecurityNote => '權杖僅儲存於本機，無須勾選任何寫入權限，絕不上傳雲端同步、匯出設定或寫入日誌。';
+
+  @override
+  String get githubTokenInvalidError => 'Token 無效或已過期（HTTP 401/403），請檢查後重試。';
+
+  @override
+  String get githubRateLimitedError => '目前 GitHub API 配額已用盡，請稍後再試。';
+
+  @override
+  String get githubNetworkError => '無法連線 GitHub，請檢查網路環境後重試。';
+
+  @override
+  String get githubRefreshAction => '重新整理資料';
+
+  @override
+  String get githubRefreshSuccess => '社群貢獻與配額已更新';
+
+  @override
+  String get githubBenefitsTitle => '連結後可獲得';
+
+  @override
+  String get githubBenefitQuotaTitle => '檢查更新 API 速率配額';
+
+  @override
+  String get githubBenefitReposTitle => '生態專案貢獻彙整';
+
+  @override
+  String get githubBenefitReposValue => '6 個關聯倉庫';
+
+  @override
+  String get githubBenefitDonationTitle => '專案贊助支持核驗';
+
+  @override
+  String get githubBenefitDonationValue => '自動比對支持者名單';
+
+  @override
+  String get githubBenefitRewardsTitle => '社群榮譽與典藏皮膚';
+
+  @override
+  String get githubBenefitRewardsValue => '光環 · 皮膚 · 落款印';
+
+  @override
+  String get githubStarredMain => '已 Star 主倉庫';
+
+  @override
+  String get githubNotStarredMain => '未 Star 主倉庫';
+
+  @override
+  String get githubApiQuotaLabel => 'API 速率配額（每小時重置）';
+
+  @override
+  String get githubContributionsTitle => '生態專案貢獻統計';
+
+  @override
+  String githubReposCoverage(int active, int total) {
+    return '涵蓋 $active / $total 個倉庫';
+  }
+
+  @override
+  String get githubStatCommits => 'Commits';
+
+  @override
+  String get githubStatMergedPrs => '已合併 PR';
+
+  @override
+  String get githubStatIssues => 'Issues 回饋';
+
+  @override
+  String get githubContributionsEmpty => '暫未在 BeeCount 及關聯倉庫中檢索到程式碼或 Issue 紀錄。';
+
+  @override
+  String get githubDonationTitle => '專案贊助支持';
+
+  @override
+  String get githubDonationVerified => '已核驗';
+
+  @override
+  String get githubDonationThanks => '感謝你的慷慨支持，每一份心意都在讓蜜蜂記帳走得更穩更遠。';
+
+  @override
+  String get githubMaintainerHonorNote => '專案維護者特權：自動享有最高級「蜂巢共創者」榮譽與全部社群典藏獎勵。';
+
+  @override
+  String githubDonationNotFound(String login) {
+    return '暫未在支持者名單中比對到 @$login。';
+  }
+
+  @override
+  String get githubDonationRegisterAction => '已贊助？前往登記';
+
+  @override
+  String get githubRewardsTitle => '社群榮譽獎勵';
+
+  @override
+  String githubRewardsOpenSkins(int count) {
+    return '查看典藏皮膚 ($count)';
+  }
+
+  @override
+  String get githubRewardHaloTitle => '「我的」頁頭像光環與徽章';
+
+  @override
+  String get githubRewardHaloDesc => '在個人資料卡展示專屬榮譽光環與身分膠囊';
+
+  @override
+  String get githubRewardGreetingTitle => '社群致謝副標題';
+
+  @override
+  String get githubRewardGreetingDesc => '在「我的」頁取代預設標語，展示同行紀念語';
+
+  @override
+  String get githubRewardPosterChopTitle => '分享海報紙面落款印';
+
+  @override
+  String get githubRewardPosterChopDesc => '在分享卡片與年度報告右下角加蓋對應身分方印';
+
+  @override
+  String get githubRewardPosterChopPreview => '匯出分享卡片時落款示意';
+
+  @override
+  String get githubCurrentTokenLabel => '目前權杖（僅本機）';
+
+  @override
+  String get githubUnbindAction => '解除連結';
+
+  @override
+  String get githubUnbindTitle => '解除 GitHub 連結';
+
+  @override
+  String get githubUnbindMessage => '解除後將清除本機儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。';
+
+  @override
+  String get githubUnbindConfirm => '確認解除';
+
+  @override
+  String get githubUnboundToast => '已清除 GitHub Token';
+
+  @override
+  String get githubSkinLockedHintIOS => '社群共創榮譽限定';
+
+  @override
+  String get githubSkinUnlockAction => '前往社群頁解鎖';
+
+  @override
+  String get githubTierCoCreator => '蜂巢共創者';
+
+  @override
+  String get githubTierCoreContributor => '核心工蜂';
+
+  @override
+  String get githubTierBuilder => '築巢者';
+
+  @override
+  String get githubTierHiveGuardian => '蜂巢守護者';
+
+  @override
+  String get githubTierGoldPatron => '黃金蜜友';
+
+  @override
+  String get githubTierSupporter => '暖心贊助者';
+
+  @override
+  String get githubTierStargazer => '社群星友';
+
+  @override
+  String githubGreetingMaintainer(String login) {
+    return 'BeeCount 建立者 · @$login';
+  }
+
+  @override
+  String githubGreetingCoCreator(int commits, String amount) {
+    return '與蜜蜂記帳共創同行 · $commits 次提交 · 已支持 ¥$amount';
+  }
+
+  @override
+  String githubGreetingContributor(int commits, int prs) {
+    return '感謝你的開源貢獻 · $commits 次提交 · $prs 個 PR';
+  }
+
+  @override
+  String githubGreetingSupporter(String tier) {
+    return '感謝你的溫暖支持 · $tier';
+  }
+
+  @override
+  String get githubGreetingStargazer => '感謝點亮 Star · 與蜜蜂記帳同行';
 }

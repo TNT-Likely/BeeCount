@@ -6,6 +6,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/feature_highlight_providers.dart';
+import '../../providers/github_community_provider.dart';
 import '../../providers/theme_providers.dart';
 import '../../skins/premium_skins.dart';
 import '../../styles/header_skins.dart';
@@ -60,11 +61,16 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
     }
     final active = activeSkinId(ref.watch(headerSkinProvider), runtime);
     final primary = ref.watch(primaryColorProvider);
+    final community = ref.watch(githubCommunityProvider);
     final collections = _filter == HeaderSkinFilter.static_
         ? const <PremiumSkinCollection>[]
         : runtime.collections.where((pack) => pack.skins.isNotEmpty);
 
-    Widget grid(Iterable<BeeSkinChoice> items, {bool locked = false}) =>
+    Widget grid(
+      Iterable<BeeSkinChoice> items, {
+      bool locked = false,
+      bool Function(String id)? isItemLocked,
+    }) =>
         LayoutBuilder(builder: (_, bounds) {
           final width = (bounds.maxWidth - 10) / 2;
           return Wrap(spacing: 10, runSpacing: 10, children: [
@@ -76,7 +82,7 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
                   key: ValueKey('skin-card-${item.id}'),
                   item: item,
                   selected: item.id == active,
-                  locked: locked,
+                  locked: isItemLocked?.call(item.id) ?? locked,
                   onTap: () => showSkinEditor(context, item.id,
                       editingActive: item.id == active),
                 ),
@@ -84,12 +90,16 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
           ]);
         });
 
-    Widget freeGroup(String title, Iterable<String> ids) => Column(
+    Widget freeGroup(String title, Iterable<String> ids,
+            {bool Function(String id)? isItemLocked}) =>
+        Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BeeSectionLabel(title),
             grid(
-                ids.map((id) => skinChoice(context, id: id, primary: primary))),
+              ids.map((id) => skinChoice(context, id: id, primary: primary)),
+              isItemLocked: isItemLocked,
+            ),
             const SizedBox(height: 16),
           ],
         );
@@ -166,8 +176,13 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
                   freeGroup(l.headerSkinGroupBasic, const [kHeaderSkinNone]),
                 for (final group in kHeaderSkinGroupOrder) ...[
                   if (_freeInGroup(group).isNotEmpty)
-                    freeGroup(skinGroupLabel(l, group),
-                        _freeInGroup(group).map((skin) => skin.id)),
+                    freeGroup(
+                      skinGroupLabel(l, group),
+                      _freeInGroup(group).map((skin) => skin.id),
+                      isItemLocked: group == HeaderSkinGroup.community
+                          ? (id) => !community.isCommunitySkinUnlocked(id)
+                          : null,
+                    ),
                   if (group == HeaderSkinGroup.anniversary)
                     for (final pack in collections) paidGroup(pack),
                 ],

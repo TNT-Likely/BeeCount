@@ -11,11 +11,13 @@ class LedgerSummaryPoster extends StatelessWidget {
       required this.data,
       required this.primaryColor,
       this.hideIncome = false,
-      this.currencyCode = 'CNY'});
+      this.currencyCode = 'CNY',
+      this.communityMark});
   final LedgerSummaryPosterData data;
   final Color primaryColor;
   final bool hideIncome;
   final String currencyCode;
+  final Widget? communityMark;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -25,6 +27,7 @@ class LedgerSummaryPoster extends StatelessWidget {
         child: BeeFinancialSharePoster(
             header: posterHeader(l, primaryColor, 'OUR SHARED DAYS'),
             footer: posterFooter(l),
+            communityMark: communityMark,
             title: data.ledgerName,
             subtitle: l.sharePosterLedgerTitle,
             titleIcon: const Icon(Icons.menu_book_outlined),

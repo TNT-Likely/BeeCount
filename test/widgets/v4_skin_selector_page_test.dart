@@ -255,7 +255,16 @@ void main() {
     expect(node.rect.width, t.getSize(none).width);
     semantics.dispose();
     final ids = ['none', ...kVisibleHeaderSkins.map((s) => s.id)];
-    expect(ids, ['none', 'anniversary', 'anniv_cake', 'aurora', 'mountains']);
+    expect(ids, [
+      'none',
+      'anniversary',
+      'anniv_cake',
+      'community_woodblock_lamp',
+      'community_honey_jar',
+      'community_starlit_hive',
+      'aurora',
+      'mountains',
+    ]);
     for (final row in legacy.where((o) => ids.contains(o['id']))) {
       final id = row['id'] as String;
       final item = skinChoice(t.element(find.byType(HeaderSkinPage)),

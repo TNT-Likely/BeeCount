@@ -51,6 +51,8 @@ String _localizeUpdateMessage(BuildContext context, String? message) {
       return AppLocalizations.of(context).updateNoApkFound;
     case '__UPDATE_ALREADY_LATEST_SIMPLE__':
       return AppLocalizations.of(context).updateAlreadyLatest;
+    case '__UPDATE_CHECK_RATE_LIMITED__':
+      return AppLocalizations.of(context).githubRateLimitUpdateHint;
     default:
       return message;
   }
@@ -309,6 +311,7 @@ class UpdateService {
     BuildContext context, {
     required Function(bool loading) setLoading,
     required Function(double progress, String status) setProgress,
+    VoidCallback? onConfigureGitHubToken,
   }) async {
     // 防重复点击
     if (Platform.isAndroid) {
@@ -325,12 +328,19 @@ class UpdateService {
           // 检查是否是网络错误或API错误，提供兜底方案
           final localizedMessage = _localizeUpdateMessage(context, checkResult.message);
           final message = localizedMessage.isEmpty ? AppLocalizations.of(context).updateCurrentLatestVersion : localizedMessage;
-          final isNetworkError = message.contains(AppLocalizations.of(context).updateCheckFailedGeneric) ||
+          final isRateLimited =
+              checkResult.message == '__UPDATE_CHECK_RATE_LIMITED__';
+          final isNetworkError = isRateLimited ||
+              message.contains(AppLocalizations.of(context).updateCheckFailedGeneric) ||
               message.contains('HTTP') ||
               checkResult.message?.startsWith('__UPDATE_CHECK') == true;
           if (isNetworkError) {
-            // 网络错误或API错误，提供去GitHub的兜底选项
-            await UpdateDialogs.showUpdateErrorWithFallback(context, message);
+            // 网络错误或API错误，提供去GitHub与配置Token的兜底选项
+            await UpdateDialogs.showUpdateErrorWithFallback(
+              context,
+              message,
+              onConfigureToken: onConfigureGitHubToken,
+            );
           } else {
             // 正常情况（已是最新版本）
             await AppDialog.info(

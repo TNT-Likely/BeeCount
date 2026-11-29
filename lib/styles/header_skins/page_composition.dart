@@ -34,6 +34,12 @@ class HeaderSkinPageArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skin.pageBuilder != null) {
+      return KeyedSubtree(
+        key: ValueKey('page-art-${skin.id}'),
+        child: skin.pageBuilder!(skin.boundPrimary ?? primary, dark),
+      );
+    }
     if (skin.isAnimated) {
       return KeyedSubtree(
           key: ValueKey('page-art-${skin.id}'),
@@ -78,6 +84,10 @@ class HeaderSkinPageArtwork extends StatelessWidget {
 }
 
 List<Color> headerSkinPageColors(HeaderSkin skin, Color primary, bool dark) {
+  final communityColors = _communityPageColors(skin.id, dark);
+  if (communityColors != null) {
+    return communityColors;
+  }
   if (skin.id == 'aurora' && dark) {
     return _auroraNightColors(primary);
   }

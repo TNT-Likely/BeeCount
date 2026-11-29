@@ -60,9 +60,12 @@ class SupportPlatform {
 
   Future<void> checkUpdate(BuildContext context,
           {required void Function(bool) setLoading,
-          required void Function(double, String) setProgress}) =>
+          required void Function(double, String) setProgress,
+          VoidCallback? onConfigureGitHubToken}) =>
       UpdateService.checkUpdateWithUI(context,
-          setLoading: setLoading, setProgress: setProgress);
+          setLoading: setLoading,
+          setProgress: setProgress,
+          onConfigureGitHubToken: onConfigureGitHubToken);
   Future<void> product(
           BuildContext context, ProductPromo info, ProductPromoTexts texts) =>
       ProductPromoLauncher.open(context, info, texts);

@@ -90,7 +90,8 @@ class _Platform extends SupportPlatform {
   @override
   Future<void> checkUpdate(BuildContext context,
       {required void Function(bool) setLoading,
-      required void Function(double, String) setProgress}) async {
+      required void Function(double, String) setProgress,
+      VoidCallback? onConfigureGitHubToken}) async {
     updates++;
     setLoading(true);
     setProgress(0, 'QA checking');

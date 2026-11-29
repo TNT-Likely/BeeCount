@@ -14,7 +14,10 @@ import '../../../../services/system/logger_service.dart';
 import '../../../../services/ui/avatar_service.dart';
 import '../../../../providers/avatar_providers.dart';
 import '../../../../providers/sync_providers.dart' as sp;
+import '../../../../services/github/github_community_models.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../settings/github_community_page.dart';
+import '../../../shared/widgets/community_honor_widgets.dart';
 
 /// Profile edits retain the existing avatar, nickname and cloud update services.
 class _EditDisplayNameDialog extends StatefulWidget {
@@ -300,22 +303,52 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         ref.watch(currentBalanceProvider(ledgerId)).valueOrNull ?? 0.0;
     final hidden = ref.watch(hideAmountsProvider);
     final name = ref.watch(displayNameProvider);
+    final community = ref.watch(githubCommunityProvider);
+    final communityProfile = community.isBound ? community.profile : null;
+    final activeTier = communityProfile?.primaryTier ?? GitHubHonorTier.none;
+    final showHalo = community.prefs.showHaloAndBadge &&
+        activeTier != GitHubHonorTier.none;
+    final showGreeting = community.prefs.showCustomGreeting &&
+        communityProfile != null &&
+        activeTier != GitHubHonorTier.none;
     final l10n = AppLocalizations.of(context);
+    final rawAvatar = _isLoadingAvatar
+        ? const CircularProgressIndicator(strokeWidth: 2)
+        : avatar == null
+            ? const MineDefaultAvatar()
+            : Image.file(File(avatar),
+                key: ValueKey(avatar),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const MineDefaultAvatar());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeProfile(
           profileLabel: l10n.mineProfileEditTitle,
           editLabel: l10n.mineDisplayNameEditTitle,
           nickname: name.isEmpty ? l10n.appTitle : name,
           greeting: name.isEmpty ? null : _greeting(l10n).text,
-          subtitle: l10n.mineSlogan,
-          avatar: _isLoadingAvatar
-              ? const CircularProgressIndicator(strokeWidth: 2)
-              : avatar == null
-                  ? const MineDefaultAvatar()
-                  : Image.file(File(avatar),
-                      key: ValueKey(avatar),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const MineDefaultAvatar()),
+          subtitle: showGreeting
+              ? communityGreetingSubtitle(l10n, communityProfile)
+              : l10n.mineSlogan,
+          clipAvatar: !showHalo,
+          avatar: showHalo
+              ? CommunityAvatarHalo(
+                  tier: activeTier,
+                  size: 48,
+                  avatar: rawAvatar,
+                )
+              : rawAvatar,
+          badge: showHalo
+              ? CommunityHonorBadge(
+                  key: const ValueKey('mine-community-badge'),
+                  tier: activeTier,
+                  compact: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GitHubCommunityPage(),
+                    ),
+                  ),
+                )
+              : null,
           onEdit: _showEditDisplayName,
           onTap: _showProfileOptions),
       const SizedBox(height: 12),
