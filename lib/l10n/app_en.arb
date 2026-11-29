@@ -5572,7 +5572,7 @@
   "headerSkinCommunityWoodblockLamp": "Celadon Lamp",
   "headerSkinCommunityHoneyJar": "Sunlit Honey",
   "headerSkinCommunityStarlitHive": "Starlit Pavilion",
-  "githubCommunityTitle": "GitHub Community & Token",
+  "githubCommunityTitle": "GitHub Community",
   "githubRateLimitUpdateHint": "Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.",
   "githubConfigureTokenAction": "Set Token",
   "githubAboutEntrySubtitleWithUpdate": "Add a read-only token to lift update rate limits and unlock honors",
@@ -5713,5 +5713,24 @@
       }
     }
   },
-  "githubGreetingStargazer": "Thanks for starring BeeCount"
+  "githubGreetingStargazer": "Thanks for starring BeeCount",
+  "mineProfileBindGitHub": "Link GitHub",
+  "mineProfileBindGitHubSubtitle": "Unlock open-source badges, halos & skins",
+  "githubHonorTiersAction": "Honor Tiers",
+  "githubHonorTiersTitle": "Community Honor Tiers",
+  "githubHonorTiersSubtitle": "Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.",
+  "githubHonorTierCurrentHighest": "Current · Highest Tier",
+  "githubHonorTierCurrent": "Current Tier",
+  "githubHonorTierUnlocked": "Unlocked",
+  "githubHonorRuleStargazer": "Star the main repo TNT-Likely/BeeCount",
+  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)",
+  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 repos",
+  "githubHonorRuleSupporter": "Total support > ¥0 (matched in supporters registry)",
+  "githubHonorRuleGoldPatron": "Total support ≥ ¥50",
+  "githubHonorRuleHiveGuardian": "Total support ≥ ¥150",
+  "githubHonorRuleCoCreator": "Both code contribution & support, or project maintainer (highest tier)",
+  "githubHonorRewardStargazer": "Dotted star ring · Stargazer badge",
+  "githubHonorRewardCode": "Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop",
+  "githubHonorRewardDonation": "Amber gold halo · Honey Jar skin · Supporter chop",
+  "githubHonorRewardCoCreator": "Double crown halo · All 3 collector skins · Vermilion Co-Creator chop"
 }

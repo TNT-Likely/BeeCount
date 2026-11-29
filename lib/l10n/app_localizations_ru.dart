@@ -10849,7 +10849,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get headerSkinCommunityStarlitHive => 'Starlit Pavilion';
 
   @override
-  String get githubCommunityTitle => 'GitHub Community & Token';
+  String get githubCommunityTitle => 'GitHub Community';
 
   @override
   String get githubRateLimitUpdateHint => 'Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.';
@@ -11094,4 +11094,61 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get githubGreetingStargazer => 'Thanks for starring BeeCount';
+
+  @override
+  String get mineProfileBindGitHub => 'Link GitHub';
+
+  @override
+  String get mineProfileBindGitHubSubtitle => 'Unlock open-source badges, halos & skins';
+
+  @override
+  String get githubHonorTiersAction => 'Honor Tiers';
+
+  @override
+  String get githubHonorTiersTitle => 'Community Honor Tiers';
+
+  @override
+  String get githubHonorTiersSubtitle => 'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.';
+
+  @override
+  String get githubHonorTierCurrentHighest => 'Current · Highest Tier';
+
+  @override
+  String get githubHonorTierCurrent => 'Current Tier';
+
+  @override
+  String get githubHonorTierUnlocked => 'Unlocked';
+
+  @override
+  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
+
+  @override
+  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
+
+  @override
+  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
+
+  @override
+  String get githubHonorRuleSupporter => 'Total support > ¥0 (matched in supporters registry)';
+
+  @override
+  String get githubHonorRuleGoldPatron => 'Total support ≥ ¥50';
+
+  @override
+  String get githubHonorRuleHiveGuardian => 'Total support ≥ ¥150';
+
+  @override
+  String get githubHonorRuleCoCreator => 'Both code contribution & support, or project maintainer (highest tier)';
+
+  @override
+  String get githubHonorRewardStargazer => 'Dotted star ring · Stargazer badge';
+
+  @override
+  String get githubHonorRewardCode => 'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop';
+
+  @override
+  String get githubHonorRewardDonation => 'Amber gold halo · Honey Jar skin · Supporter chop';
+
+  @override
+  String get githubHonorRewardCoCreator => 'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop';
 }

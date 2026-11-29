@@ -110,6 +110,27 @@ void main() {
       expect(profile.primaryTier, GitHubHonorTier.coCreator);
       expect(profile.hasPosterChopHonor, isTrue);
       expect(profile.unlockedCommunitySkinIds, equals(kAllCommunitySkinIds));
+      for (final tier in GitHubHonorTier.values
+          .where((t) => t != GitHubHonorTier.none)) {
+        expect(profile.hasUnlockedTier(tier), isTrue);
+      }
+    });
+
+    test('filing issues alone does NOT grant code contributor honor', () {
+      final reporter = GitHubCommunityProfile(
+        login: 'issue_reporter',
+        starredMainRepo: true,
+        contributions: const [
+          GitHubRepoContribution(
+              repo: 'BeeCount', commits: 0, mergedPrs: 0, issues: 12),
+        ],
+        fetchedAt: DateTime(2026, 11, 29),
+      );
+      expect(reporter.hasCodeHonor, isFalse);
+      expect(reporter.codeTier, GitHubHonorTier.none);
+      expect(reporter.primaryTier, GitHubHonorTier.stargazer);
+      expect(reporter.unlockedCommunitySkinIds, isEmpty);
+      expect(reporter.hasPosterChopHonor, isFalse);
     });
 
     test('code-only contributor unlocks Woodblock Lamp skin only', () {
@@ -281,6 +302,79 @@ void main() {
         throwsA(isA<GitHubTokenInvalidException>()),
       );
     });
+
+    test('falls back to bundled supporters.json offline and dynamically updates cache when remote succeeds',
+        () async {
+      final bundledRaw = File('docs/donate/supporters.json').readAsStringSync();
+      String? savedCache;
+
+      // 1) Remote 404 -> falls back to bundled docs/donate/supporters.json
+      final offlineAdapter = _FakeHttpAdapter((options) {
+        final path = options.uri.path;
+        if (path == '/user') {
+          return _jsonBody({'login': 'fishdivinity', 'name': 'fishdivinity'});
+        }
+        if (path == '/search/issues') return _jsonBody({'total_count': 0, 'items': []});
+        if (path.endsWith('/commits')) return _jsonBody([]);
+        if (path == '/user/starred/TNT-Likely/BeeCount') {
+          return ResponseBody.fromString('', 404);
+        }
+        return _jsonBody({}, statusCode: 404);
+      });
+      final offlineDio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+        ..httpClientAdapter = offlineAdapter;
+      final offlineService = GitHubCommunityService(
+        dio: offlineDio,
+        bundledSupportersLoader: () async => bundledRaw,
+        cachedSupportersLoader: () async => savedCache,
+        cachedSupportersSaver: (raw) async => savedCache = raw,
+      );
+
+      final offlineProfile = await offlineService.verifyAndFetchProfile('ghp_ok');
+      expect(offlineProfile.donation?.amountCny, 150);
+      expect(offlineProfile.primaryTier, GitHubHonorTier.hiveGuardian);
+
+      // 2) Remote returns dynamically updated supporters.json with a brand new donor
+      final updatedJson = jsonEncode({
+        'version': 1,
+        'maintainers': ['TNT-Likely'],
+        'tiers': {'supporter': 1, 'goldPatron': 50, 'hiveGuardian': 150},
+        'supporters': [
+          {'github': 'brand_new_donor', 'name': 'New Patron', 'amountCny': 88},
+        ],
+      });
+      final onlineAdapter = _FakeHttpAdapter((options) {
+        final path = options.uri.path;
+        if (path == '/user') {
+          return _jsonBody({'login': 'brand_new_donor', 'name': 'New Patron'});
+        }
+        if (path == '/search/issues') return _jsonBody({'total_count': 0, 'items': []});
+        if (path.endsWith('/commits')) return _jsonBody([]);
+        if (path == '/user/starred/TNT-Likely/BeeCount') {
+          return ResponseBody.fromString('', 404);
+        }
+        if (path == '/repos/TNT-Likely/BeeCount/contents/docs/donate/supporters.json') {
+          return _jsonBody({
+            'encoding': 'base64',
+            'content': base64Encode(utf8.encode(updatedJson)),
+          });
+        }
+        return _jsonBody({}, statusCode: 404);
+      });
+      final onlineDio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+        ..httpClientAdapter = onlineAdapter;
+      final onlineService = GitHubCommunityService(
+        dio: onlineDio,
+        bundledSupportersLoader: () async => bundledRaw,
+        cachedSupportersLoader: () async => savedCache,
+        cachedSupportersSaver: (raw) async => savedCache = raw,
+      );
+
+      final onlineProfile = await onlineService.verifyAndFetchProfile('ghp_ok');
+      expect(onlineProfile.donation?.amountCny, 88);
+      expect(onlineProfile.primaryTier, GitHubHonorTier.goldPatron);
+      expect(savedCache, isNotNull);
+    });
   });
 
   group('UpdateChecker with GitHub token & rate-limit handling', () {
@@ -416,9 +510,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('github-passport-card')), findsOneWidget);
-      expect(find.text('蜂巢共创者'), findsOneWidget);
+      expect(find.text('蜂巢共创者'), findsAtLeastNWidgets(1));
       expect(find.text('4990 / 5000'), findsOneWidget);
       expect(find.text('CO-CREATOR'), findsOneWidget);
+
+      // Tap honor tiers entry -> opens 7-tier honor ladder highlighting Co-Creator as highest
+      await tester.tap(find.byKey(const ValueKey('github-honor-tiers-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('社区荣誉等级体系'), findsOneWidget);
+      expect(find.text('当前 · 最高等级'), findsOneWidget);
+      expect(find.text('社区星友'), findsOneWidget);
+      expect(find.text('筑巢者'), findsOneWidget);
     });
 
     testWidgets('BeeProfileSharePoster renders CommunityPosterChop cleanly',

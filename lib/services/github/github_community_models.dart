@@ -286,12 +286,10 @@ class GitHubCommunityProfile {
   List<GitHubRepoContribution> get nonEmptyContributions =>
       contributions.where((c) => c.hasAnyActivity).toList();
 
-  /// 是否达到代码贡献者门槛（≥1 PR/Commit 或 ≥3 Issue，或项目维护者特判）。
+  /// 是否达到代码贡献者门槛（≥1 次 Commit 或 ≥1 个已合并 PR，或项目维护者特判）。
+  /// 提 Issue 不计入代码贡献门槛。
   bool get hasCodeHonor =>
-      isMaintainer ||
-      totalCommits > 0 ||
-      totalMergedPrs > 0 ||
-      totalIssues >= 3;
+      isMaintainer || totalCommits > 0 || totalMergedPrs > 0;
 
   /// 是否达到捐赠支持者门槛（匹配到支持者名单且金额 > 0，或项目维护者特判）。
   bool get hasDonationHonor =>
@@ -337,6 +335,26 @@ class GitHubCommunityProfile {
     if (hasDonationHonor) return donationTier;
     if (starredMainRepo) return GitHubHonorTier.stargazer;
     return GitHubHonorTier.none;
+  }
+
+  /// 判断用户是否已达成指定荣誉等级（用于荣誉体系总览高亮）。
+  bool hasUnlockedTier(GitHubHonorTier tier) {
+    if (isMaintainer) return tier != GitHubHonorTier.none;
+    return switch (tier) {
+      GitHubHonorTier.none => true,
+      GitHubHonorTier.stargazer =>
+        starredMainRepo || hasCodeHonor || hasDonationHonor,
+      GitHubHonorTier.builder => hasCodeHonor,
+      GitHubHonorTier.coreContributor =>
+        codeTier == GitHubHonorTier.coreContributor,
+      GitHubHonorTier.supporter => hasDonationHonor,
+      GitHubHonorTier.goldPatron =>
+        donationTier == GitHubHonorTier.goldPatron ||
+            donationTier == GitHubHonorTier.hiveGuardian,
+      GitHubHonorTier.hiveGuardian =>
+        donationTier == GitHubHonorTier.hiveGuardian,
+      GitHubHonorTier.coCreator => isCoCreator,
+    };
   }
 
   /// 是否有资格在分享海报上加盖落款印（代码贡献者、捐赠者或作者）。

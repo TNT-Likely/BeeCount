@@ -19303,7 +19303,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubCommunityTitle.
   ///
   /// In en, this message translates to:
-  /// **'GitHub Community & Token'**
+  /// **'GitHub Community'**
   String get githubCommunityTitle;
 
   /// No description provided for @githubRateLimitUpdateHint.
@@ -19761,6 +19761,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thanks for starring BeeCount'**
   String get githubGreetingStargazer;
+
+  /// No description provided for @mineProfileBindGitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Link GitHub'**
+  String get mineProfileBindGitHub;
+
+  /// No description provided for @mineProfileBindGitHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock open-source badges, halos & skins'**
+  String get mineProfileBindGitHubSubtitle;
+
+  /// No description provided for @githubHonorTiersAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Honor Tiers'**
+  String get githubHonorTiersAction;
+
+  /// No description provided for @githubHonorTiersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Honor Tiers'**
+  String get githubHonorTiersTitle;
+
+  /// No description provided for @githubHonorTiersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.'**
+  String get githubHonorTiersSubtitle;
+
+  /// No description provided for @githubHonorTierCurrentHighest.
+  ///
+  /// In en, this message translates to:
+  /// **'Current · Highest Tier'**
+  String get githubHonorTierCurrentHighest;
+
+  /// No description provided for @githubHonorTierCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Tier'**
+  String get githubHonorTierCurrent;
+
+  /// No description provided for @githubHonorTierUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked'**
+  String get githubHonorTierUnlocked;
+
+  /// No description provided for @githubHonorRuleStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Star the main repo TNT-Likely/BeeCount'**
+  String get githubHonorRuleStargazer;
+
+  /// No description provided for @githubHonorRuleBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)'**
+  String get githubHonorRuleBuilder;
+
+  /// No description provided for @githubHonorRuleCoreContributor.
+  ///
+  /// In en, this message translates to:
+  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 repos'**
+  String get githubHonorRuleCoreContributor;
+
+  /// No description provided for @githubHonorRuleSupporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support > ¥0 (matched in supporters registry)'**
+  String get githubHonorRuleSupporter;
+
+  /// No description provided for @githubHonorRuleGoldPatron.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support ≥ ¥50'**
+  String get githubHonorRuleGoldPatron;
+
+  /// No description provided for @githubHonorRuleHiveGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support ≥ ¥150'**
+  String get githubHonorRuleHiveGuardian;
+
+  /// No description provided for @githubHonorRuleCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Both code contribution & support, or project maintainer (highest tier)'**
+  String get githubHonorRuleCoCreator;
+
+  /// No description provided for @githubHonorRewardStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted star ring · Stargazer badge'**
+  String get githubHonorRewardStargazer;
+
+  /// No description provided for @githubHonorRewardCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop'**
+  String get githubHonorRewardCode;
+
+  /// No description provided for @githubHonorRewardDonation.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber gold halo · Honey Jar skin · Supporter chop'**
+  String get githubHonorRewardDonation;
+
+  /// No description provided for @githubHonorRewardCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop'**
+  String get githubHonorRewardCoCreator;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

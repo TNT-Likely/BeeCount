@@ -338,12 +338,32 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l.githubBenefitsTitle,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.githubBenefitsTitle,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('github-honor-tiers-btn-unbound'),
+                    onPressed: () => showCommunityHonorTiersSheet(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      l.githubHonorTiersAction,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               if (showUpdateBoost)
@@ -387,7 +407,6 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
     final name = (profile.displayName?.isNotEmpty == true)
         ? profile.displayName!
         : profile.login;
-    final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'B';
 
     return BeeSurface(
       key: const ValueKey('github-passport-card'),
@@ -400,17 +419,9 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                 tier: profile.primaryTier,
                 size: 48,
                 enabled: prefs.showHaloAndBadge,
-                avatar: Container(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.18),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
+                avatar: CommunityGitHubAvatar(
+                  profile: profile,
+                  size: 48,
                 ),
               ),
               const SizedBox(width: 12),
@@ -430,13 +441,53 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        CommunityHonorBadge(tier: profile.primaryTier),
+                        CommunityHonorBadge(
+                          tier: profile.primaryTier,
+                          onTap: () => showCommunityHonorTiersSheet(
+                            context,
+                            profile: profile,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      '@${profile.login} · ${profile.starredMainRepo ? l.githubStarredMain : l.githubNotStarredMain}',
-                      style: TextStyle(fontSize: 12, color: hint),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '@${profile.login} · ${profile.starredMainRepo ? l.githubStarredMain : l.githubNotStarredMain}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: hint),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          key: const ValueKey('github-honor-tiers-btn'),
+                          onTap: () => showCommunityHonorTiersSheet(
+                            context,
+                            profile: profile,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l.githubHonorTiersAction,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 15,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -572,6 +623,7 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       [
                         if (activeRepos[i].commits > 0)
@@ -627,7 +679,9 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
               ),
               if (profile.hasDonationHonor)
                 CommunityHonorBadge(
-                  tier: profile.donationTier,
+                  tier: profile.isMaintainer && !hasDonorRecord
+                      ? GitHubHonorTier.coCreator
+                      : profile.donationTier,
                   compact: true,
                 ),
             ],

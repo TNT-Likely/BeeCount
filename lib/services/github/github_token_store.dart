@@ -12,6 +12,7 @@ class GitHubTokenStore {
   static const String _keyProfile = 'github_community_profile_v1';
   static const String _keyPrefs = 'github_community_reward_prefs_v1';
   static const String _keyInvalid = 'github_community_token_invalid_v1';
+  static const String _keySupportersJson = 'github_community_supporters_json_v1';
 
   /// 缓存有效期：24 小时，期间可随时手动刷新。
   static const Duration cacheTtl = Duration(hours: 24);
@@ -146,6 +147,22 @@ class GitHubTokenStore {
       GitHubRewardPreferences rewardPrefs) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyPrefs, jsonEncode(rewardPrefs.toJson()));
+  }
+
+  /// 读取本机动态缓存的最新版 supporters.json。
+  static Future<String?> getCachedSupportersJson() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keySupportersJson);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw;
+  }
+
+  /// 保存从远端动态拉取的最新 supporters.json（不发版也能实时更新支持者名单）。
+  static Future<void> saveCachedSupportersJson(String rawJson) async {
+    final trimmed = rawJson.trim();
+    if (trimmed.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keySupportersJson, trimmed);
   }
 
   /// 彻底清除 Token 与社区身份缓存（保留用户偏好开关）。

@@ -10327,7 +10327,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get headerSkinCommunityStarlitHive => '星野归巢';
 
   @override
-  String get githubCommunityTitle => 'GitHub 社区与 Token';
+  String get githubCommunityTitle => 'GitHub 社区';
 
   @override
   String get githubRateLimitUpdateHint => 'GitHub 匿名请求已达速率上限（60 次/小时）。配置只读 GitHub Token 可提升至 5,000 次/小时。';
@@ -10572,6 +10572,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get githubGreetingStargazer => '感谢点亮 Star · 与蜜蜂记账同行';
+
+  @override
+  String get mineProfileBindGitHub => '绑定 GitHub';
+
+  @override
+  String get mineProfileBindGitHubSubtitle => '关联开源贡献、荣誉光环与典藏皮肤';
+
+  @override
+  String get githubHonorTiersAction => '荣誉等级体系';
+
+  @override
+  String get githubHonorTiersTitle => '社区荣誉等级体系';
+
+  @override
+  String get githubHonorTiersSubtitle => '按代码贡献与项目支持双轨累计；达成后自动解锁对应头像光环、徽章、落款印与典藏皮肤。';
+
+  @override
+  String get githubHonorTierCurrentHighest => '当前 · 最高等级';
+
+  @override
+  String get githubHonorTierCurrent => '当前等级';
+
+  @override
+  String get githubHonorTierUnlocked => '已达成';
+
+  @override
+  String get githubHonorRuleStargazer => 'Star 主仓库 TNT-Likely/BeeCount';
+
+  @override
+  String get githubHonorRuleBuilder => '生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
+
+  @override
+  String get githubHonorRuleCoreContributor => '≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个生态仓库';
+
+  @override
+  String get githubHonorRuleSupporter => '累计支持 > ¥0（匹配支持者名单）';
+
+  @override
+  String get githubHonorRuleGoldPatron => '累计支持 ≥ ¥50';
+
+  @override
+  String get githubHonorRuleHiveGuardian => '累计支持 ≥ ¥150';
+
+  @override
+  String get githubHonorRuleCoCreator => '同时达成代码贡献 + 项目支持，或项目维护者（最高荣誉）';
+
+  @override
+  String get githubHonorRewardStargazer => '星点虚线环 · 社区星友徽章';
+
+  @override
+  String get githubHonorRewardCode => '青瓷/靛青环 · 解锁「青灯刻木」皮肤 · 筑巢落款印';
+
+  @override
+  String get githubHonorRewardDonation => '琥珀金环 · 解锁「松间采蜜」皮肤 · 暖蜜落款印';
+
+  @override
+  String get githubHonorRewardCoCreator => '双层金青皇冠环 · 解锁全部 3 套典藏皮肤 · 共创朱砂落款印';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -20729,7 +20786,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get headerSkinCommunityStarlitHive => '星野歸巢';
 
   @override
-  String get githubCommunityTitle => 'GitHub 社群與 Token';
+  String get githubCommunityTitle => 'GitHub 社群';
 
   @override
   String get githubRateLimitUpdateHint => 'GitHub 匿名請求已達速率上限（60 次/小時）。設定唯讀 GitHub Token 可提升至 5,000 次/小時。';
@@ -20974,4 +21031,61 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get githubGreetingStargazer => '感謝點亮 Star · 與蜜蜂記帳同行';
+
+  @override
+  String get mineProfileBindGitHub => '綁定 GitHub';
+
+  @override
+  String get mineProfileBindGitHubSubtitle => '關聯開源貢獻、榮譽光環與典藏皮膚';
+
+  @override
+  String get githubHonorTiersAction => '榮譽等級體系';
+
+  @override
+  String get githubHonorTiersTitle => '社群榮譽等級體系';
+
+  @override
+  String get githubHonorTiersSubtitle => '依程式碼貢獻與專案支持雙軌累計；達成後自動解鎖對應頭像光環、徽章、落款印與典藏皮膚。';
+
+  @override
+  String get githubHonorTierCurrentHighest => '目前 · 最高等級';
+
+  @override
+  String get githubHonorTierCurrent => '目前等級';
+
+  @override
+  String get githubHonorTierUnlocked => '已達成';
+
+  @override
+  String get githubHonorRuleStargazer => 'Star 主倉庫 TNT-Likely/BeeCount';
+
+  @override
+  String get githubHonorRuleBuilder => '生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
+
+  @override
+  String get githubHonorRuleCoreContributor => '≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個生態倉庫';
+
+  @override
+  String get githubHonorRuleSupporter => '累計支持 > ¥0（比對支持者名單）';
+
+  @override
+  String get githubHonorRuleGoldPatron => '累計支持 ≥ ¥50';
+
+  @override
+  String get githubHonorRuleHiveGuardian => '累計支持 ≥ ¥150';
+
+  @override
+  String get githubHonorRuleCoCreator => '同時達成程式碼貢獻 + 專案支持，或專案維護者（最高榮譽）';
+
+  @override
+  String get githubHonorRewardStargazer => '星點虛線環 · 社群星友徽章';
+
+  @override
+  String get githubHonorRewardCode => '青瓷/靛青環 · 解鎖「青燈刻木」皮膚 · 築巢落款印';
+
+  @override
+  String get githubHonorRewardDonation => '琥珀金環 · 解鎖「松間採蜜」皮膚 · 暖蜜落款印';
+
+  @override
+  String get githubHonorRewardCoCreator => '雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印';
 }

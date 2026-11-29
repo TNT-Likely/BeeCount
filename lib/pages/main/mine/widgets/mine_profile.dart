@@ -120,6 +120,16 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
 
   Future<void> _showProfileOptions() async {
     final l10n = AppLocalizations.of(context);
+    final community = ref.read(githubCommunityProvider);
+    final communityProfile = community.isBound ? community.profile : null;
+    final githubSubtitle = communityProfile != null
+        ? [
+            '@${communityProfile.login}',
+            if (communityProfile.primaryTier != GitHubHonorTier.none)
+              communityTierTitle(l10n, communityProfile.primaryTier),
+          ].join(' · ')
+        : l10n.mineProfileBindGitHubSubtitle;
+
     final result = await showDialog<String>(
       context: context,
       builder: (context) => BeeDialog(
@@ -141,6 +151,15 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
               leading: const BeeLineIcon('Camera', size: 19),
               title: l10n.mineAvatarFromCamera,
               onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            BeeMenuRow(
+              key: const ValueKey('mine-profile-bind-github'),
+              leading: const BeeLineIcon('GitMerge', size: 19),
+              title: communityProfile != null
+                  ? l10n.githubCommunityTitle
+                  : l10n.mineProfileBindGitHub,
+              subtitle: githubSubtitle,
+              onTap: () => Navigator.pop(context, 'github'),
             ),
             if (_avatarPath != null)
               BeeMenuRow(
@@ -164,6 +183,14 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
 
     if (result == 'nickname') {
       await _showEditDisplayName();
+      return;
+    }
+    if (result == 'github') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const GitHubCommunityPage(),
+        ),
+      );
       return;
     }
 

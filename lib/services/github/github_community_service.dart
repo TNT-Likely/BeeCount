@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show rootBundle;
 import '../system/logger_service.dart';
 import 'github_community_models.dart';
 import 'github_token_store.dart';
@@ -34,18 +35,41 @@ class ParsedSupportersRegistry {
 
 /// GitHub 社区身份核验、跨 6 仓贡献汇总与捐赠名单匹配服务。
 class GitHubCommunityService {
-  GitHubCommunityService({Dio? dio})
-      : _dio = dio ??
+  GitHubCommunityService({
+    Dio? dio,
+    Future<String?> Function()? bundledSupportersLoader,
+    Future<String?> Function()? cachedSupportersLoader,
+    Future<void> Function(String rawJson)? cachedSupportersSaver,
+  })  : _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 20),
               receiveTimeout: const Duration(seconds: 25),
               sendTimeout: const Duration(seconds: 20),
               validateStatus: (status) => status != null && status < 500,
-            ));
+            )),
+        _bundledSupportersLoader =
+            bundledSupportersLoader ?? _defaultBundledSupportersLoader,
+        _cachedSupportersLoader =
+            cachedSupportersLoader ?? GitHubTokenStore.getCachedSupportersJson,
+        _cachedSupportersSaver =
+            cachedSupportersSaver ?? GitHubTokenStore.saveCachedSupportersJson;
 
   final Dio _dio;
+  final Future<String?> Function() _bundledSupportersLoader;
+  final Future<String?> Function() _cachedSupportersLoader;
+  final Future<void> Function(String rawJson) _cachedSupportersSaver;
 
   static const String _apiBase = 'https://api.github.com';
+  static const String bundledSupportersAssetPath =
+      'docs/donate/supporters.json';
+
+  static Future<String?> _defaultBundledSupportersLoader() async {
+    try {
+      return await rootBundle.loadString(bundledSupportersAssetPath);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 使用用户填写的只读 PAT 校验身份并聚合 6 个关联项目贡献与捐赠记录。
   Future<GitHubCommunityProfile> verifyAndFetchProfile(String rawToken) async {
@@ -220,10 +244,26 @@ class GitHubCommunityService {
     }
   }
 
-  /// 读取 docs/donate/supporters.json，若不存在或失败则回退解析 README.md。
+  /// 三级策略加载支持者清单：
+  /// 1. 优先联网动态拉取 GitHub main 分支最新 `docs/donate/supporters.json` 并刷新本地动态缓存（无需发版即可生效）；
+  /// 2. 远端不可用时回退到本地动态缓存（若有）；
+  /// 3. 若远端 `supporters.json` 尚未合入但 `README.md` 可达，解析 `README.md` 并与随包打包的基线配置合并；
+  /// 4. 最终兜底读取随包打包的本地 `docs/donate/supporters.json`。
   Future<ParsedSupportersRegistry> _fetchSupportersRegistry({
     required Options options,
   }) async {
+    ParsedSupportersRegistry? bundled;
+    try {
+      final rawBundled = await _bundledSupportersLoader();
+      if (rawBundled != null && rawBundled.trim().isNotEmpty) {
+        bundled = parseSupportersJson(rawBundled);
+      }
+    } catch (e) {
+      logger.warning(
+          'GitHubCommunity', 'Bundled supporters.json load failed: $e');
+    }
+
+    // 1. 动态拉取远端最新版 docs/donate/supporters.json
     try {
       final resp = await _dio.get<dynamic>(
         '$_apiBase/repos/TNT-Likely/BeeCount/contents/docs/donate/supporters.json',
@@ -231,15 +271,32 @@ class GitHubCommunityService {
       );
       if (resp.statusCode == 200 && resp.data is Map) {
         final decoded = _decodeGitHubFileContent(resp.data as Map);
-        if (decoded != null && decoded.isNotEmpty) {
-          return parseSupportersJson(decoded);
+        if (decoded != null && decoded.trim().isNotEmpty) {
+          final parsed = parseSupportersJson(decoded);
+          try {
+            await _cachedSupportersSaver(decoded);
+          } catch (_) {}
+          return _mergeWithBundledBaseline(parsed, bundled);
         }
       }
     } catch (e) {
       logger.warning('GitHubCommunity', 'supporters.json fetch failed: $e');
     }
 
-    // 回退解析 README.md 中的「感谢支持者」表格
+    // 2. 优先使用本机之前动态更新缓存过的最新版 JSON
+    try {
+      final cachedRaw = await _cachedSupportersLoader();
+      if (cachedRaw != null && cachedRaw.trim().isNotEmpty) {
+        return _mergeWithBundledBaseline(
+          parseSupportersJson(cachedRaw),
+          bundled,
+        );
+      }
+    } catch (e) {
+      logger.warning('GitHubCommunity', 'Cached supporters.json load failed: $e');
+    }
+
+    // 3. 回退解析远端 README.md 中的「感谢支持者」表格（并与本地打包基线合并）
     try {
       final resp = await _dio.get<dynamic>(
         '$_apiBase/repos/TNT-Likely/BeeCount/contents/README.md',
@@ -248,13 +305,41 @@ class GitHubCommunityService {
       if (resp.statusCode == 200 && resp.data is Map) {
         final decoded = _decodeGitHubFileContent(resp.data as Map);
         if (decoded != null && decoded.isNotEmpty) {
-          return parseReadmeSupporters(decoded);
+          final fromReadme = parseReadmeSupporters(decoded);
+          if (fromReadme.supportersByLogin.isNotEmpty) {
+            return _mergeWithBundledBaseline(fromReadme, bundled);
+          }
         }
       }
     } catch (e) {
       logger.warning('GitHubCommunity', 'README.md fallback fetch failed: $e');
     }
-    return const ParsedSupportersRegistry();
+
+    // 4. 离线 / 兜底：返回随包打包的本地 docs/donate/supporters.json
+    return bundled ?? const ParsedSupportersRegistry();
+  }
+
+  static ParsedSupportersRegistry _mergeWithBundledBaseline(
+    ParsedSupportersRegistry primary,
+    ParsedSupportersRegistry? baseline,
+  ) {
+    if (baseline == null) return primary;
+    final mergedMaintainers = <String>{
+      ...baseline.maintainers,
+      ...primary.maintainers,
+    };
+    final mergedSupporters = <String, GitHubDonationInfo>{
+      ...baseline.supportersByLogin,
+      ...primary.supportersByLogin,
+    };
+    return ParsedSupportersRegistry(
+      maintainers: mergedMaintainers,
+      thresholds: primary.supportersByLogin.isNotEmpty ||
+              primary.maintainers.isNotEmpty
+          ? primary.thresholds
+          : baseline.thresholds,
+      supportersByLogin: mergedSupporters,
+    );
   }
 
   static String? _decodeGitHubFileContent(Map<dynamic, dynamic> body) {

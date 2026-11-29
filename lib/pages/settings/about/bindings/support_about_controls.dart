@@ -239,18 +239,9 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                       tier: profile.primaryTier,
                       size: 40,
                       enabled: community.prefs.showHaloAndBadge,
-                      avatar: Container(
-                        color: primary.withValues(alpha: 0.18),
-                        alignment: Alignment.center,
-                        child: Text(
-                          profile.login.isNotEmpty
-                              ? profile.login.characters.first.toUpperCase()
-                              : 'B',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      avatar: CommunityGitHubAvatar(
+                        profile: profile,
+                        size: 40,
                       ),
                     ),
                     const SizedBox(width: 12),
