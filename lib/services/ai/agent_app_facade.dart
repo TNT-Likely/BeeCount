@@ -341,6 +341,17 @@ final class AgentAppFacade {
         previous: previous,
         view: requestContext['view'] as Map<String, Object?>? ?? const {});
     final toolRegistry = localTools.buildRegistry();
+    if (frozen == null) {
+      try {
+        requestContext['ledgerReferences'] =
+            (await _toolGateway.getLedgerReferences(ledgerId)).toContextData();
+      } catch (error) {
+        logger.warning('AgentCore', '账本候选加载失败，继续执行工具调用', {
+          'runId': runId,
+          'error': error.toString(),
+        });
+      }
+    }
     try {
       final memories = frozen != null
           ? const <AgentMemoryRecord>[]

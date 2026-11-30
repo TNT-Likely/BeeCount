@@ -16,6 +16,7 @@ import 'package:beecount/services/billing/bill_creation_service.dart';
 class _FakeEngine implements AiExtractionEngine {
   List<BillInfo> bills;
   AudioExtractionResult audio;
+  final List<AiExtractionContext> contexts = [];
 
   _FakeEngine({
     this.bills = const [],
@@ -24,8 +25,10 @@ class _FakeEngine implements AiExtractionEngine {
 
   @override
   Future<List<BillInfo>> extractFromText(String text, AiExtractionContext ctx,
-          {String billGuard = ''}) async =>
-      bills;
+      {String billGuard = ''}) async {
+    contexts.add(ctx);
+    return bills;
+  }
 
   @override
   Future<List<BillInfo>> extractFromImage(File image, AiExtractionContext ctx,
@@ -68,6 +71,37 @@ void main() {
   });
 
   group('AiBookkeeper.fromText', () {
+    test('明确账户草稿保留真实账户和分类候选供模型校正', () async {
+      await repo.createAccount(
+        ledgerId: ledgerId,
+        name: '微信支付',
+        currency: 'CNY',
+      );
+      final engine = _FakeEngine();
+      final bookkeeper = AiBookkeeper(
+        repository: repo,
+        engine: engine,
+        persister: persister,
+      );
+
+      await bookkeeper.extractTextBills(
+        text: '午饭30，用微信付的',
+        ledgerId: ledgerId,
+        entry: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 5, 26),
+          category: '餐饮',
+          account: '微信',
+          type: BillType.expense,
+        ),
+      );
+
+      final context = engine.contexts.single;
+      expect(context.accounts.map((account) => account.name), ['微信支付']);
+      expect(context.expenseCategories, contains('餐饮'));
+      expect(context.customPromptTemplate, isNull);
+    });
+
     test('单笔成功 → savedBills.length == 1 + isMulti=false', () async {
       final engine = _FakeEngine(bills: [
         BillInfo(

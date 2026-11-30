@@ -142,6 +142,40 @@ void main() {
     );
   });
 
+  test('category request exposes the write tool and creates a real category',
+      () async {
+    final model = _FakeModel([
+      AgentTurn.toolCalls([
+        AgentToolCall(
+          id: 'create-pet-category',
+          name: 'create_category',
+          arguments: const {'name': '宠物', 'kind': 'expense'},
+        ),
+      ]),
+      const AgentTurn.finalText('已新增宠物支出分类。'),
+    ]);
+    final facade = AgentAppFacade(
+      memoryRepository: LocalAgentMemoryRepository(db),
+      toolGateway: gateway,
+      permissionStore: _MemoryPermissionStore(),
+      model: model,
+    );
+
+    final response = await facade.processMessage(
+      message: '新增一个宠物支出分类',
+      ledgerId: 1,
+    );
+
+    expect(response.text, '已新增宠物支出分类。');
+    expect(
+      model.requests.first.availableToolNames,
+      contains('create_category'),
+    );
+    expect(gateway.createdCategories, [
+      (ledgerId: 1, name: '宠物', kind: 'expense'),
+    ]);
+  });
+
   test('queries a transaction before authorizing its explicit correction',
       () async {
     gateway.queryResults = [
@@ -1607,9 +1641,22 @@ final class _CapturingModel implements AgentModel {
 }
 
 final class _FakeGateway implements LocalAgentToolGateway {
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async =>
+      const AgentLedgerReferences(
+        accounts: [
+          AgentAccountReference(id: 1, name: '微信支付', currency: 'CNY'),
+        ],
+        expenseCategories: [
+          AgentCategoryReference(id: 2, name: '餐饮'),
+        ],
+        incomeCategories: [],
+      );
+
   final List<String> recordedTexts = [];
   final List<String> savedMemories = [];
   final List<int> updatedTransactionIds = [];
+  final List<({int ledgerId, String name, String kind})> createdCategories = [];
   List<AgentTransactionSummary> queryResults = const [];
   bool throwOnQuery = false;
   AgentRecordToolResult recordResult = const AgentRecordToolResult(
@@ -1729,8 +1776,11 @@ final class _FakeGateway implements LocalAgentToolGateway {
   Future<Map<String, Object?>> createCategory({
     required int ledgerId,
     required AgentCategoryWriteInput input,
-  }) async =>
-      {'success': true, 'categoryId': 42};
+  }) async {
+    createdCategories
+        .add((ledgerId: ledgerId, name: input.name, kind: input.kind));
+    return {'success': true, 'categoryId': 42};
+  }
 
   @override
   Future<int> saveExplicitMemory({

@@ -70,6 +70,26 @@ final class AgentTagReference {
   Map<String, Object?> toToolData() => {'id': id, 'name': name};
 }
 
+final class AgentLedgerReferences {
+  const AgentLedgerReferences({
+    required this.accounts,
+    required this.expenseCategories,
+    required this.incomeCategories,
+  });
+
+  final List<AgentAccountReference> accounts;
+  final List<AgentCategoryReference> expenseCategories;
+  final List<AgentCategoryReference> incomeCategories;
+
+  Map<String, Object?> toContextData() => {
+        'accounts': accounts.map((item) => item.toToolData()).toList(),
+        'expenseCategories':
+            expenseCategories.map((item) => item.toToolData()).toList(),
+        'incomeCategories':
+            incomeCategories.map((item) => item.toToolData()).toList(),
+      };
+}
+
 final class AgentTransactionSummary {
   const AgentTransactionSummary({
     required this.id,
@@ -296,6 +316,8 @@ final class AgentRecordToolResult {
 /// Narrow app-facing port so tools can be tested without a full repository
 /// mock and cannot access any cloud data path.
 abstract interface class LocalAgentToolGateway {
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId);
+
   Future<List<AgentTransactionSummary>> queryTransactions({
     required int ledgerId,
     required DateTime start,
@@ -370,6 +392,36 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
   final AgentMemoryRepository _memoryRepository;
   late final BeeCountLocalAgentWriteGateway _writeGateway =
       BeeCountLocalAgentWriteGateway(_repository, _database);
+
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async {
+    final ledger = await _repository.getLedgerById(ledgerId);
+    final currency = _ledgerCurrency(ledger);
+    final accounts = (await _repository.getAllAccounts())
+        .where((account) => !account.hidden)
+        .take(50)
+        .map((account) => AgentAccountReference(
+              id: account.id,
+              name: account.name,
+              currency: _currencyOr(account.currency, fallback: currency),
+            ))
+        .toList();
+    final categories = await _repository.getAllCategoriesIncludingShared();
+    List<AgentCategoryReference> references(String kind) => categories
+        .where((category) => category.kind == kind)
+        .take(50)
+        .map((category) => AgentCategoryReference(
+              id: category.id,
+              name: category.name,
+              icon: category.icon,
+            ))
+        .toList();
+    return AgentLedgerReferences(
+      accounts: accounts,
+      expenseCategories: references('expense'),
+      incomeCategories: references('income'),
+    );
+  }
 
   @override
   Future<List<AgentTransactionSummary>> queryTransactions({
@@ -902,6 +954,7 @@ final class LocalAgentTools {
       ),
       descriptor(
         'create_category',
+        resident: true,
         terms: const [
           '新增分类',
           '添加分类',
@@ -911,6 +964,7 @@ final class LocalAgentTools {
           'add category',
         ],
         singleUse: true,
+        matcher: _looksLikeCategoryCreation,
       ),
       descriptor(
         'get_period_overview',
@@ -1645,6 +1699,12 @@ String? _clip(String? value, int maximumLength) {
   if (value == null || value.length <= maximumLength) return value;
   return '${value.substring(0, maximumLength)}…';
 }
+
+bool _looksLikeCategoryCreation(String query) => RegExp(
+      r'(?:新增|添加|创建|新建).{0,16}(?:分类|类别)|'
+      r'(?:分类|类别).{0,16}(?:新增|添加|创建|新建)|'
+      r'(?:create|add).{0,24}categor',
+    ).hasMatch(query);
 
 bool _looksLikeTransactionEntry(String query) {
   if (!RegExp(r'\d+(?:\.\d+)?').hasMatch(query)) return false;

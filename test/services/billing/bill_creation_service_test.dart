@@ -465,6 +465,58 @@ void main() {
       expect(tx?.accountId, acc);
     });
 
+    test('口语账户别名结合当前原文唯一匹配真实账户', () async {
+      await repo.createAccount(
+        ledgerId: ledgerId,
+        name: '现金',
+        currency: 'CNY',
+      );
+      final wechat = await repo.createAccount(
+        ledgerId: ledgerId,
+        name: '微信支付',
+        currency: 'CNY',
+      );
+      final txId = await service.createFromBill(
+        bill: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 5, 26),
+          category: '餐饮',
+          account: '我的微信',
+          type: BillType.expense,
+        ),
+        ledgerId: ledgerId,
+        sourceText: '午饭30元，用我的微信付款',
+      );
+      final tx = await repo.getTransactionById(txId!);
+      expect(tx?.accountId, wechat);
+    });
+
+    test('多个相似账户不根据简称任意选择', () async {
+      await repo.createAccount(
+        ledgerId: ledgerId,
+        name: '微信支付',
+        currency: 'CNY',
+      );
+      await repo.createAccount(
+        ledgerId: ledgerId,
+        name: '微信零钱',
+        currency: 'CNY',
+      );
+      final txId = await service.createFromBill(
+        bill: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 5, 26),
+          category: '餐饮',
+          account: '我的微信',
+          type: BillType.expense,
+        ),
+        ledgerId: ledgerId,
+        sourceText: '午饭30元，用我的微信付款',
+      );
+      final tx = await repo.getTransactionById(txId!);
+      expect(tx?.accountId, isNull);
+    });
+
     test('账户功能关闭 → 不匹配', () async {
       SharedPreferences.setMockInitialValues(
           {'account_feature_enabled': false});
@@ -688,8 +740,7 @@ void main() {
         customTagNames: const ['朋友聚餐', '商务'],
       );
       final tags = await repo.getTagsForTransaction(txId!);
-      expect(tags.map((t) => t.name).toSet(),
-          containsAll({'朋友聚餐', '商务'}));
+      expect(tags.map((t) => t.name).toSet(), containsAll({'朋友聚餐', '商务'}));
     });
 
     test('BillInfo.tags 也会被作为标签挂上', () async {
@@ -865,8 +916,7 @@ void main() {
       expect(tx?.currencyCode, 'USD');
     });
 
-    test('缺汇率不阻断:仍落库,nativeAmount 退化成 amount(A5 + L11 可捞回)',
-        () async {
+    test('缺汇率不阻断:仍落库,nativeAmount 退化成 amount(A5 + L11 可捞回)', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       final txId = await service.createFromBill(
         bill: BillInfo(
@@ -937,8 +987,7 @@ void main() {
       );
       final tx = await repo.getTransactionById(txId!);
       expect(tx?.currencyCode, 'CNY');
-      expect(tx?.toAccountId, isNull,
-          reason: 'CNY 的转账不能挂 USD 转入账户');
+      expect(tx?.toAccountId, isNull, reason: 'CNY 的转账不能挂 USD 转入账户');
     });
 
     test('同币种转账照常双端命中(回归锁)', () async {
@@ -1016,8 +1065,7 @@ void main() {
       expect(calls, ['JPY']);
     });
 
-    test('本地已有该币种汇率 → 不再拉(否则每笔外币都打一次 force 请求)',
-        () async {
+    test('本地已有该币种汇率 → 不再拉(否则每笔外币都打一次 force 请求)', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       await repo.upsertAutoRates(
         base: 'CNY',
@@ -1087,8 +1135,7 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    test('ensureRate 抛异常 → 吞掉,交易照常落库(不能因为拉汇率失败丢账)',
-        () async {
+    test('ensureRate 抛异常 → 吞掉,交易照常落库(不能因为拉汇率失败丢账)', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       final svc = BillCreationService(repo, ensureRate: (_) async {
         throw Exception('network down');

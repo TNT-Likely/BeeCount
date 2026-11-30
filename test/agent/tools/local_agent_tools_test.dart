@@ -121,6 +121,22 @@ void main() {
     expect(budget.names.length, lessThanOrEqualTo(7));
   });
 
+  test('tool registry exposes category creation for explicit natural language',
+      () {
+    final registry = LocalAgentTools(
+      scope: const AgentScope(id: 'user-1', ledgerId: 1),
+      gateway: gateway,
+    ).buildRegistry();
+
+    for (final query in [
+      '新增一个宠物支出分类',
+      '帮我添加分类',
+      '新建一个早餐类别',
+    ]) {
+      expect(registry.select(query).names, contains('create_category'));
+    }
+  });
+
   test('period overview resolves a custom range and returns derived metrics',
       () async {
     final result = await tools['get_period_overview']!.execute(
@@ -443,6 +459,18 @@ void main() {
 }
 
 final class _FakeGateway implements LocalAgentToolGateway {
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async =>
+      const AgentLedgerReferences(
+        accounts: [
+          AgentAccountReference(id: 1, name: '微信支付', currency: 'CNY'),
+        ],
+        expenseCategories: [
+          AgentCategoryReference(id: 2, name: '餐饮'),
+        ],
+        incomeCategories: [],
+      );
+
   final List<String> recordedTexts = [];
   final List<int> requestedLedgerIds = [];
   final List<({int ledgerId, int memoryId})> forgetMemoryRequests = [];

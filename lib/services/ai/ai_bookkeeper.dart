@@ -65,7 +65,17 @@ class AiBookkeeper {
         repository: _repo, ledgerId: ledgerId);
     if (entry != null &&
         (context.customPromptTemplate?.trim().isEmpty ?? true)) {
-      return [entry];
+      return _engine.extractFromText(
+        text,
+        AiExtractionContext(
+          expenseCategories: context.expenseCategories,
+          incomeCategories: context.incomeCategories,
+          accounts: context.accounts,
+          ledgerCurrency: context.ledgerCurrency,
+          availableCurrencies: context.availableCurrencies,
+        ),
+        billGuard: billGuard,
+      );
     }
     return _engine.extractFromText(text, context, billGuard: billGuard);
   }

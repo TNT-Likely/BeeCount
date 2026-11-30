@@ -897,6 +897,34 @@ void main() {
       'unconvertedCurrencies': [],
     });
   });
+
+  test('reference gateway exposes visible accounts and current categories',
+      () async {
+    final ledgerId = await repository.createLedger(name: '参考账本');
+    final accountId = await repository.createAccount(
+      ledgerId: ledgerId,
+      name: '微信支付',
+      currency: 'CNY',
+    );
+    final expenseId =
+        await repository.createCategory(name: '餐饮', kind: 'expense');
+    final incomeId =
+        await repository.createCategory(name: '工资', kind: 'income');
+
+    final references = await gateway.getLedgerReferences(ledgerId);
+
+    expect(references.toContextData(), {
+      'accounts': [
+        {'id': accountId, 'name': '微信支付', 'currency': 'CNY'},
+      ],
+      'expenseCategories': [
+        {'id': expenseId, 'name': '餐饮'},
+      ],
+      'incomeCategories': [
+        {'id': incomeId, 'name': '工资'},
+      ],
+    });
+  });
 }
 
 Future<Map<String, Object?>> _summarizeGateway(
