@@ -366,7 +366,7 @@ final class AgentAppFacade {
       final name = tool.definition.name;
       if (P0AgentPolicy.readTools.contains(name)) return true;
       if (!scope.allowsMutations) return false;
-      return name == 'record_transaction_from_text' ||
+      return P0AgentPolicy.ledgerWriteTools.contains(name) ||
           scope.allowsExplicitMemory;
     }));
     logger.debug('AgentCore', '本次运行工具目录已选择', {
@@ -500,7 +500,7 @@ final class AgentAppFacade {
             : null,
         singleUseToolNames: toolSelection.singleUseToolNames,
         deduplicatedToolNames: toolSelection.deduplicatedToolNames,
-        singleUseToolDenialReason: (_) => '同一条消息只能记账一次。',
+        singleUseToolDenialReason: (_) => '同一条消息只能执行一次同类写入。',
         cancellationToken: cancellationToken,
         countsAsReadProgress: (data) =>
             !{'ambiguous', 'unmatched'}.contains(data['matchStatus']),

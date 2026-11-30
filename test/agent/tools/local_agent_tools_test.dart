@@ -2,6 +2,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:agentcore/agentcore.dart';
 import 'package:beecount/agent/tools/local_agent_tools.dart';
+import 'package:beecount/agent/tools/local_agent_write_gateway.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -589,6 +590,20 @@ final class _FakeGateway implements LocalAgentToolGateway {
     recordedTexts.add(text);
     return const AgentRecordToolResult(success: true, transactionIds: [42]);
   }
+
+  @override
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  }) async =>
+      {'success': true, 'transactionId': input.transactionId};
+
+  @override
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  }) async =>
+      {'success': true, 'categoryId': 42};
 
   @override
   Future<int> saveExplicitMemory({

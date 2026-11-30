@@ -1,7 +1,7 @@
 import 'package:agentcore/agentcore.dart';
 
-/// The P0 policy is deliberately smaller than the model's conversational
-/// capability. It has no edit/delete/budget-write permission.
+/// The policy only permits narrowly scoped, user-authorized local writes.
+/// It has no delete/budget-write permission.
 final class P0AgentPolicy implements AgentPolicy {
   const P0AgentPolicy();
 
@@ -35,6 +35,12 @@ final class P0AgentPolicy implements AgentPolicy {
     'get_recurring_transactions',
   };
 
+  static const ledgerWriteTools = {
+    'record_transaction_from_text',
+    'update_transaction',
+    'create_category',
+  };
+
   @override
   AgentPolicyDecision decide(AgentRequest request, AgentToolCall call) {
     if (_isCrossLedger(request, call)) {
@@ -54,6 +60,20 @@ final class P0AgentPolicy implements AgentPolicy {
       return _hasCurrentUserSourceText(request, call)
           ? const AgentPolicyDecision.allow()
           : const AgentPolicyDecision.deny('记账来源必须是当前用户消息。');
+    }
+
+    if (call.name == 'update_transaction' || call.name == 'create_category') {
+      if (!request.scope.isForeground || request.scope.ledgerId == null) {
+        return const AgentPolicyDecision.deny('后台任务不能修改账本。');
+      }
+      if (!_hasExplicitLedgerWriteIntent(request.text)) {
+        return const AgentPolicyDecision.deny('当前用户消息未明确要求修改账本。');
+      }
+      if (call.name == 'update_transaction' &&
+          !_isObservedTransaction(request, call.arguments['transactionId'])) {
+        return const AgentPolicyDecision.deny('交易 ID 必须来自本轮真实查询结果。');
+      }
+      return const AgentPolicyDecision.allow();
     }
 
     if (call.name == 'save_explicit_memory' || call.name == 'forget_memory') {
@@ -77,4 +97,42 @@ final class P0AgentPolicy implements AgentPolicy {
     AgentToolCall call,
   ) =>
       call.arguments['sourceText'] == request.text;
+
+  static bool _hasExplicitLedgerWriteIntent(String text) {
+    final normalized = text.trim().toLowerCase();
+    if (normalized.isEmpty ||
+        RegExp("不要|别|取消|无需|不用|do not|don't|cancel").hasMatch(normalized)) {
+      return false;
+    }
+    if (hasExplicitCategoryCreateIntent(normalized)) return true;
+    return RegExp(
+      r'修改|更改|改成|改为|更正|纠正|改一下|记错|'
+      r'\b(?:update|edit|correct|change|modify)\b',
+    ).hasMatch(normalized);
+  }
+
+  static bool hasExplicitCategoryCreateIntent(String text) => RegExp(
+        r'(?:新增|添加|创建|新建|加一|建一).*(?:分类|类别)|'
+        r'(?:分类|类别).*(?:新增|添加|创建|新建)|'
+        r'\b(?:create|add|new)\b.*\bcategor',
+      ).hasMatch(text);
+
+  bool _isObservedTransaction(AgentRequest request, Object? id) {
+    if (id is! int || id < 1) return false;
+    for (final data in request.toolData) {
+      if (data['name'] != 'query_transactions') continue;
+      final result = data['data'];
+      if (result is! Map) continue;
+      final items = result['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map &&
+            item['id'] == id &&
+            item['ledgerId'] == request.scope.ledgerId) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 }

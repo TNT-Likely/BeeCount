@@ -1408,7 +1408,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       'sourceMessageId': sourceId,
       if (retained != null) 'continuedExplanation': true,
       if (_agentExecutionSteps
-          .any((s) => s.toolName == 'record_transaction_from_text'))
+          .any((s) => P0AgentPolicy.ledgerWriteTools.contains(s.toolName)))
         'writeRequested': true,
       if (response.wasStopped) 'replyStatus': 'stopped',
       if (_agentExecutionSteps.any((s) =>

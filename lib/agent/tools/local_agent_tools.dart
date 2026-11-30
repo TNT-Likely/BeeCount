@@ -23,6 +23,7 @@ import '../../utils/month_range.dart';
 import '../memory/agent_memory_repository.dart';
 import 'local_agent_tool_catalog.dart';
 import 'local_agent_transaction_summary.dart';
+import 'local_agent_write_gateway.dart';
 
 final class AgentCategoryReference {
   const AgentCategoryReference({
@@ -330,6 +331,14 @@ abstract interface class LocalAgentToolGateway {
     BillInfo? entry,
     AppLocalizations? l10n,
   });
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  });
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  });
   Future<int> saveExplicitMemory({
     required int? ledgerId,
     required String content,
@@ -359,6 +368,8 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
   final LocalAgentTransactionSummaryDataSource _summaryDataSource;
   final AiBookkeeper _bookkeeper;
   final AgentMemoryRepository _memoryRepository;
+  late final BeeCountLocalAgentWriteGateway _writeGateway =
+      BeeCountLocalAgentWriteGateway(_repository, _database);
 
   @override
   Future<List<AgentTransactionSummary>> queryTransactions({
@@ -605,6 +616,20 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
     ];
   }
 
+  @override
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  }) =>
+      _writeGateway.updateTransaction(ledgerId: ledgerId, input: input);
+
+  @override
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  }) =>
+      _writeGateway.createCategory(ledgerId: ledgerId, input: input);
+
   Future<List<AgentTransactionSummary>> _summarizeTransactions(
     List<
             ({
@@ -622,7 +647,7 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
     final ledgerCurrency = _ledgerCurrency(ledger);
     return rows
         .map(
-          (row) => _agentTransactionSummary(
+          (row) => agentTransactionSummary(
             transaction: row.t,
             category: row.category,
             account: row.account,
@@ -671,7 +696,7 @@ AgentBudgetUsageSummary _budgetUsage(BudgetUsage usage) =>
       status: usage.status,
     );
 
-AgentTransactionSummary _agentTransactionSummary({
+AgentTransactionSummary agentTransactionSummary({
   required Transaction transaction,
   required Category? category,
   required Account? account,
@@ -801,6 +826,14 @@ final class LocalAgentTools {
         'record_transaction_from_text',
         _recordTransaction,
       ),
+      'update_transaction': _CallbackTool(
+        'update_transaction',
+        _updateTransaction,
+      ),
+      'create_category': _CallbackTool(
+        'create_category',
+        _createCategory,
+      ),
       'save_explicit_memory': _CallbackTool(
         'save_explicit_memory',
         _saveMemory,
@@ -852,6 +885,32 @@ final class LocalAgentTools {
         'query_transactions',
         resident: true,
         terms: const ['最近几笔', '明细', '交易记录', '账单', '哪几笔', 'details'],
+      ),
+      descriptor(
+        'update_transaction',
+        terms: const [
+          '修改账单',
+          '改金额',
+          '改分类',
+          '改备注',
+          '记错了',
+          '更正',
+          'update transaction',
+          'correct transaction',
+        ],
+        singleUse: true,
+      ),
+      descriptor(
+        'create_category',
+        terms: const [
+          '新增分类',
+          '添加分类',
+          '创建类别',
+          '新建分类',
+          'create category',
+          'add category',
+        ],
+        singleUse: true,
       ),
       descriptor(
         'get_period_overview',
@@ -1279,6 +1338,71 @@ final class LocalAgentTools {
     if (result.success) savedRecord = result;
     if (call.id.isNotEmpty) _recordResults[call.id] = result;
     return result.toToolData();
+  }
+
+  Future<Map<String, Object?>> _updateTransaction(AgentToolCall call) async {
+    if (scope.ledgerId == null) return const {'success': false};
+    final id = call.arguments['transactionId'];
+    if (id is! int || id < 1) {
+      return const {
+        'success': false,
+        'error': 'invalid_transaction_id',
+        'retryable': false,
+      };
+    }
+    final amount = call.arguments['amount'];
+    final happenedAt = call.arguments['happenedAt'];
+    final parsedDate =
+        happenedAt is String ? DateTime.tryParse(happenedAt) : null;
+    if (amount != null && amount is! num ||
+        happenedAt != null && parsedDate == null) {
+      return const {
+        'success': false,
+        'error': 'invalid_update_arguments',
+        'retryable': true,
+      };
+    }
+    return gateway.updateTransaction(
+      ledgerId: _ledgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: id,
+        amount: amount is num ? amount.toDouble() : null,
+        type: call.arguments['type'] as String?,
+        categoryId: call.arguments['categoryId'] as int?,
+        categoryName: call.arguments['categoryName'] as String?,
+        accountId: call.arguments['accountId'] as int?,
+        accountName: call.arguments['accountName'] as String?,
+        toAccountId: call.arguments['toAccountId'] as int?,
+        toAccountName: call.arguments['toAccountName'] as String?,
+        happenedAt: parsedDate,
+        note: call.arguments['note'] as String?,
+        excludeFromStats: call.arguments['excludeFromStats'] as bool?,
+        excludeFromBudget: call.arguments['excludeFromBudget'] as bool?,
+      ),
+    );
+  }
+
+  Future<Map<String, Object?>> _createCategory(AgentToolCall call) async {
+    if (scope.ledgerId == null) return const {'success': false};
+    final name = call.arguments['name'];
+    final kind = call.arguments['kind'];
+    if (name is! String || kind is! String) {
+      return const {
+        'success': false,
+        'error': 'invalid_category_arguments',
+        'retryable': true,
+      };
+    }
+    return gateway.createCategory(
+      ledgerId: _ledgerId,
+      input: AgentCategoryWriteInput(
+        name: name,
+        kind: kind,
+        icon: call.arguments['icon'] as String?,
+        parentId: call.arguments['parentId'] as int?,
+        parentName: call.arguments['parentName'] as String?,
+      ),
+    );
   }
 
   Future<Map<String, Object?>> _saveMemory(AgentToolCall call) async {

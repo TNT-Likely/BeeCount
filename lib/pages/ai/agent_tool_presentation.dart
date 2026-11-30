@@ -24,6 +24,8 @@ final class AgentToolPresentation {
         'get_budget_status' ||
         'get_recurring_transactions' ||
         'record_transaction_from_text' ||
+        'update_transaction' ||
+        'create_category' ||
         'save_explicit_memory' ||
         'forget_memory' =>
           label(l10n, toolName),
@@ -153,6 +155,8 @@ final class AgentToolPresentation {
         'get_budget_status' => l10n.agentToolBudgetStatus,
         'get_recurring_transactions' => l10n.agentToolRecurringTransactions,
         'record_transaction_from_text' => l10n.agentToolRecordTransaction,
+        'update_transaction' => l10n.agentToolUpdateTransaction,
+        'create_category' => l10n.agentToolCreateCategory,
         'save_explicit_memory' => l10n.agentToolSaveMemory,
         'forget_memory' => l10n.agentToolForgetMemory,
         _ => toolName,
@@ -172,6 +176,8 @@ final class AgentToolPresentation {
           l10n.agentToolRecurringTransactionsDescription,
         'record_transaction_from_text' =>
           l10n.agentToolRecordTransactionDescription,
+        'update_transaction' => l10n.agentToolUpdateTransactionDescription,
+        'create_category' => l10n.agentToolCreateCategoryDescription,
         'save_explicit_memory' => l10n.agentToolSaveMemoryDescription,
         'forget_memory' => l10n.agentToolForgetMemoryDescription,
         _ => l10n.agentToolUnknownDescription,
@@ -188,6 +194,36 @@ final class AgentToolPresentation {
       return sourceText is String
           ? [(label: l10n.agentAuthorizationSourceText, value: sourceText)]
           : const [];
+    }
+
+    if (toolName == 'update_transaction' || toolName == 'create_category') {
+      const allowedKeys = {
+        'transactionId',
+        'amount',
+        'categoryId',
+        'categoryName',
+        'accountId',
+        'accountName',
+        'toAccountId',
+        'toAccountName',
+        'happenedAt',
+        'note',
+        'excludeFromStats',
+        'excludeFromBudget',
+        'name',
+        'kind',
+        'icon',
+        'parentId',
+        'parentName',
+      };
+      return [
+        for (final entry in arguments.entries)
+          if (allowedKeys.contains(entry.key) && entry.value != null)
+            (
+              label: _argumentLabel(l10n, entry.key),
+              value: _writeArgumentValue(l10n, entry.key, entry.value!),
+            ),
+      ];
     }
 
     if (toolName == 'query_transactions' ||
@@ -271,8 +307,50 @@ final class AgentToolPresentation {
         'categoryIds' => l10n.agentAuthorizationCategoryIds,
         'tagIds' => l10n.agentAuthorizationTagIds,
         'accountIds' => l10n.agentAuthorizationAccountIds,
+        'transactionId' => l10n.agentAuthorizationTransactionId,
+        'amount' => l10n.agentAuthorizationAmount,
+        'categoryName' => l10n.categoryNameLabel,
+        'accountName' => l10n.accountNameLabel,
+        'toAccountId' => l10n.agentAuthorizationDestinationAccountId,
+        'toAccountName' => l10n.agentAuthorizationDestinationAccount,
+        'happenedAt' => l10n.agentAuthorizationHappenedAt,
+        'note' => l10n.agentAuthorizationNote,
+        'excludeFromStats' => l10n.agentAuthorizationExcludeFromStats,
+        'excludeFromBudget' => l10n.agentAuthorizationExcludeFromBudget,
+        'name' => l10n.categoryNameLabel,
+        'kind' => l10n.agentAuthorizationCategoryKind,
+        'icon' => l10n.categoryIconLabel,
+        'parentId' => l10n.agentAuthorizationParentCategoryId,
+        'parentName' => l10n.agentAuthorizationParentCategory,
         _ => key,
       };
+
+  static String _safeDisplayValue(Object value) {
+    if (value is String) {
+      final clean = value.replaceAll(RegExp(r'[\x00-\x1f]'), ' ').trim();
+      return clean.length <= 180 ? clean : '${clean.substring(0, 180)}…';
+    }
+    return _displayValue(value);
+  }
+
+  static String _writeArgumentValue(
+    AppLocalizations l10n,
+    String key,
+    Object value,
+  ) {
+    if (key == 'kind') {
+      return value == 'income' ? l10n.categoryIncome : l10n.categoryExpense;
+    }
+    if (key == 'happenedAt' && value is String) {
+      return _displayDate(value, l10n) ?? _safeDisplayValue(value);
+    }
+    if (key == 'amount' && value is num && value.isFinite) {
+      return NumberFormat.decimalPatternDigits(
+              locale: l10n.localeName, decimalDigits: 2)
+          .format(value);
+    }
+    return _safeDisplayValue(value);
+  }
 
   static String _displayValue(Object value) => switch (value) {
         String value => value,

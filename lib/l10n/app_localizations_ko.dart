@@ -5875,6 +5875,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentToolRecordTransaction => 'record transaction';
 
   @override
+  String get agentToolUpdateTransaction => 'update transaction';
+
+  @override
+  String get agentToolCreateCategory => 'create category';
+
+  @override
   String get agentToolSaveMemory => 'save memory';
 
   @override
@@ -5950,6 +5956,45 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get agentToolRecordTransactionDescription => 'Record a transaction from the original text you sent.';
+
+  @override
+  String get agentToolUpdateTransactionDescription => 'Change fields on one existing transaction in the current ledger.';
+
+  @override
+  String get agentToolCreateCategoryDescription => 'Create an expense or income category, optionally under an existing parent.';
+
+  @override
+  String get agentAuthorizationTransactionId => 'Transaction ID';
+
+  @override
+  String get agentAuthorizationAmount => 'New amount';
+
+  @override
+  String get agentAuthorizationDestinationAccountId => 'Destination account ID';
+
+  @override
+  String get agentAuthorizationDestinationAccount => 'Destination account';
+
+  @override
+  String get agentAuthorizationHappenedAt => 'New transaction time';
+
+  @override
+  String get agentAuthorizationNote => 'New note';
+
+  @override
+  String get agentAuthorizationExcludeFromStats => 'Exclude from income/expense statistics';
+
+  @override
+  String get agentAuthorizationExcludeFromBudget => 'Exclude from budget';
+
+  @override
+  String get agentAuthorizationCategoryKind => 'Category type';
+
+  @override
+  String get agentAuthorizationParentCategoryId => 'Parent category ID';
+
+  @override
+  String get agentAuthorizationParentCategory => 'Parent category';
 
   @override
   String get agentToolSaveMemoryDescription => 'Save something you explicitly asked the assistant to remember.';

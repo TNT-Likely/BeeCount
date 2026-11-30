@@ -11140,6 +11140,18 @@ abstract class AppLocalizations {
   /// **'record transaction'**
   String get agentToolRecordTransaction;
 
+  /// No description provided for @agentToolUpdateTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'update transaction'**
+  String get agentToolUpdateTransaction;
+
+  /// No description provided for @agentToolCreateCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'create category'**
+  String get agentToolCreateCategory;
+
   /// No description provided for @agentToolSaveMemory.
   ///
   /// In en, this message translates to:
@@ -11289,6 +11301,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record a transaction from the original text you sent.'**
   String get agentToolRecordTransactionDescription;
+
+  /// No description provided for @agentToolUpdateTransactionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Change fields on one existing transaction in the current ledger.'**
+  String get agentToolUpdateTransactionDescription;
+
+  /// No description provided for @agentToolCreateCategoryDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an expense or income category, optionally under an existing parent.'**
+  String get agentToolCreateCategoryDescription;
+
+  /// No description provided for @agentAuthorizationTransactionId.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction ID'**
+  String get agentAuthorizationTransactionId;
+
+  /// No description provided for @agentAuthorizationAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'New amount'**
+  String get agentAuthorizationAmount;
+
+  /// No description provided for @agentAuthorizationDestinationAccountId.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination account ID'**
+  String get agentAuthorizationDestinationAccountId;
+
+  /// No description provided for @agentAuthorizationDestinationAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination account'**
+  String get agentAuthorizationDestinationAccount;
+
+  /// No description provided for @agentAuthorizationHappenedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'New transaction time'**
+  String get agentAuthorizationHappenedAt;
+
+  /// No description provided for @agentAuthorizationNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get agentAuthorizationNote;
+
+  /// No description provided for @agentAuthorizationExcludeFromStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from income/expense statistics'**
+  String get agentAuthorizationExcludeFromStats;
+
+  /// No description provided for @agentAuthorizationExcludeFromBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from budget'**
+  String get agentAuthorizationExcludeFromBudget;
+
+  /// No description provided for @agentAuthorizationCategoryKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Category type'**
+  String get agentAuthorizationCategoryKind;
+
+  /// No description provided for @agentAuthorizationParentCategoryId.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent category ID'**
+  String get agentAuthorizationParentCategoryId;
+
+  /// No description provided for @agentAuthorizationParentCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent category'**
+  String get agentAuthorizationParentCategory;
 
   /// No description provided for @agentToolSaveMemoryDescription.
   ///

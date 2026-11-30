@@ -5869,6 +5869,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentToolRecordTransaction => '记录交易';
 
   @override
+  String get agentToolUpdateTransaction => '修改账单';
+
+  @override
+  String get agentToolCreateCategory => '新增分类';
+
+  @override
   String get agentToolSaveMemory => '保存记忆';
 
   @override
@@ -5944,6 +5950,45 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentToolRecordTransactionDescription => '根据你发送的原始文本记录一笔交易。';
+
+  @override
+  String get agentToolUpdateTransactionDescription => '修改当前账本中一笔已有交易的指定字段。';
+
+  @override
+  String get agentToolCreateCategoryDescription => '创建支出或收入分类，可指定已有父分类。';
+
+  @override
+  String get agentAuthorizationTransactionId => '交易 ID';
+
+  @override
+  String get agentAuthorizationAmount => '新金额';
+
+  @override
+  String get agentAuthorizationDestinationAccountId => '目标账户 ID';
+
+  @override
+  String get agentAuthorizationDestinationAccount => '目标账户';
+
+  @override
+  String get agentAuthorizationHappenedAt => '新交易时间';
+
+  @override
+  String get agentAuthorizationNote => '新备注';
+
+  @override
+  String get agentAuthorizationExcludeFromStats => '不计入收支统计';
+
+  @override
+  String get agentAuthorizationExcludeFromBudget => '不计入预算';
+
+  @override
+  String get agentAuthorizationCategoryKind => '分类类型';
+
+  @override
+  String get agentAuthorizationParentCategoryId => '父分类 ID';
+
+  @override
+  String get agentAuthorizationParentCategory => '父分类';
 
   @override
   String get agentToolSaveMemoryDescription => '保存你明确要求助手记住的内容。';
@@ -16180,6 +16225,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get agentToolRecordTransaction => '記錄交易';
 
   @override
+  String get agentToolUpdateTransaction => '修改帳單';
+
+  @override
+  String get agentToolCreateCategory => '新增分類';
+
+  @override
   String get agentToolSaveMemory => '儲存記憶';
 
   @override
@@ -16255,6 +16306,45 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get agentToolRecordTransactionDescription => '根據你傳送的原始文字記錄一筆交易。';
+
+  @override
+  String get agentToolUpdateTransactionDescription => '修改目前帳本中一筆既有交易的指定欄位。';
+
+  @override
+  String get agentToolCreateCategoryDescription => '建立支出或收入分類，可指定既有父分類。';
+
+  @override
+  String get agentAuthorizationTransactionId => '交易 ID';
+
+  @override
+  String get agentAuthorizationAmount => '新金額';
+
+  @override
+  String get agentAuthorizationDestinationAccountId => '目標帳戶 ID';
+
+  @override
+  String get agentAuthorizationDestinationAccount => '目標帳戶';
+
+  @override
+  String get agentAuthorizationHappenedAt => '新交易時間';
+
+  @override
+  String get agentAuthorizationNote => '新備註';
+
+  @override
+  String get agentAuthorizationExcludeFromStats => '不計入收支統計';
+
+  @override
+  String get agentAuthorizationExcludeFromBudget => '不計入預算';
+
+  @override
+  String get agentAuthorizationCategoryKind => '分類類型';
+
+  @override
+  String get agentAuthorizationParentCategoryId => '父分類 ID';
+
+  @override
+  String get agentAuthorizationParentCategory => '父分類';
 
   @override
   String get agentToolSaveMemoryDescription => '儲存你明確要求助理記住的內容。';
