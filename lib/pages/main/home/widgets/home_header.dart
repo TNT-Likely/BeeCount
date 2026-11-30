@@ -11,6 +11,7 @@ import '../../../../providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
+import 'home_webdav_sync.dart';
 
 /// App-owned availability and callbacks around the controlled home identity and
 /// summary. Navigation and financial data are not moved into presentation packages.
@@ -114,6 +115,7 @@ class HomeHeaderBinding extends ConsumerWidget {
             onMonthTap: onMonth,
             onLedgerTap: onLedger,
             actions: [
+              const HomeWebdavSyncAction(),
               if (ai)
                 Tooltip(
                     message: l.aiChatTitle,

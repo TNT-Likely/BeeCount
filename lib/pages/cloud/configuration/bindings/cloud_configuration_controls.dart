@@ -28,7 +28,10 @@ const _kSupabaseGuideUrl =
     'https://github.com/TNT-Likely/BeeCount/wiki/Supabase-%E4%BA%91%E5%90%8C%E6%AD%A5%E9%85%8D%E7%BD%AE';
 
 class CloudConfigurationControls extends ConsumerStatefulWidget {
-  const CloudConfigurationControls({super.key});
+  const CloudConfigurationControls(
+      {super.key, this.initialTab, this.openWebdavConfiguration = false});
+  final String? initialTab;
+  final bool openWebdavConfiguration;
   @override
   ConsumerState<CloudConfigurationControls> createState() =>
       _CloudConfigurationControlsState();
@@ -40,23 +43,33 @@ class _CloudConfigurationControlsState
   final Map<String, bool> _connectionTestResults = {};
   bool _hasAutoTested = false;
   String _selectedTab = 'offline'; // 'offline' | 'backup' | 'cloud'
+  bool _webdavConfigurationOpened = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.initialTab != null) _selectedTab = widget.initialTab!;
 
     // 根据当前激活的配置决定初始 Tab
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         final active = await ref.read(activeCloudConfigProvider.future);
         if (!mounted) return;
-        if (active.type == CloudBackendType.beecountCloud) {
+        if (widget.initialTab != null) {
+          setState(() => _selectedTab = widget.initialTab!);
+        } else if (active.type == CloudBackendType.beecountCloud) {
           setState(() => _selectedTab = 'cloud');
         } else if (active.type != CloudBackendType.local) {
           setState(() => _selectedTab = 'backup');
         }
       } catch (_) {
         // The existing AsyncValue body displays configuration load failures.
+      }
+      if (widget.openWebdavConfiguration &&
+          !_webdavConfigurationOpened &&
+          mounted) {
+        _webdavConfigurationOpened = true;
+        await _showWebdavConfigDialog();
       }
       if (mounted) _autoTestActiveConnection();
     });
@@ -1433,6 +1446,20 @@ class _CloudConfigurationControlsState
 
       try {
         await ref.read(activeCloudRuntimeProvider.notifier).saveOnly(cfg);
+        if (widget.openWebdavConfiguration) {
+          final activated = await ref
+              .read(activeCloudRuntimeProvider.notifier)
+              .activate(CloudBackendType.webdav);
+          if (!activated) {
+            if (mounted) {
+              await AppDialog.error(context,
+                  title: AppLocalizations.of(context).cloudSwitchFailedTitle,
+                  message: AppLocalizations.of(context)
+                      .cloudSwitchFailedConfigMissing);
+            }
+            return;
+          }
+        }
         if (mounted) {
           showBeeToast(context, AppLocalizations.of(context).cloudConfigSaved,
               tone: BeeTone.success);

@@ -4988,6 +4988,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncInProgress => 'Syncing...';
 
   @override
+  String get homeWebdavSync => 'WebDAV sync';
+
+  @override
   String cloudSyncComplete(int pushed, int pulled) {
     return 'Sync complete: pushed $pushed, pulled $pulled';
   }

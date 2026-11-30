@@ -2327,6 +2327,7 @@
   "cloudSyncNow": "Sync Now",
   "cloudSyncNowHint": "Push local changes and pull remote updates",
   "cloudSyncInProgress": "Syncing...",
+  "homeWebdavSync": "WebDAV sync",
   "cloudSyncComplete": "Sync complete: pushed {pushed}, pulled {pulled}",
   "@cloudSyncComplete": {
     "placeholders": {

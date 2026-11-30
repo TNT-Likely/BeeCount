@@ -9478,6 +9478,12 @@ abstract class AppLocalizations {
   /// **'Syncing...'**
   String get cloudSyncInProgress;
 
+  /// No description provided for @homeWebdavSync.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV sync'**
+  String get homeWebdavSync;
+
   /// No description provided for @cloudSyncComplete.
   ///
   /// In en, this message translates to:

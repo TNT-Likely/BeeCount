@@ -471,6 +471,20 @@ void main() {
     expect(auth.signouts, 1);
     expect(runtime.activations, [CloudBackendType.local]);
   });
+  scenario('主页直达WebDAV配置，保存后保存并激活该服务', (t) async {
+    await t.pumpWidget(host(const CloudServicePage(
+        initialTab: 'backup', openWebdavConfiguration: true)));
+    await settle(t);
+    expect(find.text(l.cloudWebdavUrlLabel), findsOneWidget);
+    await fields(t, 'cc91-webdav-url', 'https://dav.example.invalid');
+    await fields(t, 'cc91-webdav-username', 'qa');
+    await fields(t, 'cc91-webdav-password', 'qa-synthetic');
+    await t.tap(find.text(l.commonSave));
+    await settle(t);
+    expect(runtime.saves.single.type, CloudBackendType.webdav);
+    expect(runtime.activations, [CloudBackendType.webdav]);
+    expect(find.text(l.cloudWebdavUrlLabel), findsNothing);
+  });
   scenario('五类完整教程与备份多设备说明均保留弹窗', (t) async {
     ios = true;
     active = config(CloudBackendType.webdav);

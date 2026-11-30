@@ -4988,6 +4988,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncInProgress => '正在同步...';
 
   @override
+  String get homeWebdavSync => 'WebDAV 同步';
+
+  @override
   String cloudSyncComplete(int pushed, int pulled) {
     return '同步完成：推送 $pushed 条，拉取 $pulled 条';
   }
@@ -15342,6 +15345,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get cloudSyncInProgress => '正在同步...';
+
+  @override
+  String get homeWebdavSync => 'WebDAV 同步';
 
   @override
   String cloudSyncComplete(int pushed, int pulled) {
