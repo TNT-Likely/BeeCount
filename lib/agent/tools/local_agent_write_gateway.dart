@@ -3,6 +3,7 @@ import 'package:drift/drift.dart' as drift;
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../pages/category/editor/bindings/category_icon_catalog.dart';
+import '../../services/currency/rate_math.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
 import 'local_agent_tools.dart';
@@ -82,6 +83,11 @@ final class BeeCountLocalAgentWriteGateway {
     final ledger = await _writableLedger(ledgerId);
     if (ledger == null) {
       return const AgentWriteToolException('ledger_not_writable').toToolData();
+    }
+    if (ledger.isShared && ledger.myRole != 'owner') {
+      return const AgentWriteToolException(
+              'shared_category_creation_unsupported')
+          .toToolData();
     }
     final name = input.name.trim();
     if (name.isEmpty ||
@@ -242,6 +248,17 @@ final class BeeCountLocalAgentWriteGateway {
       final nextToAccount = toAccount?.value;
       final nextNote = rawNote?.trim();
       final nextAmount = input.amount ?? transaction.amount;
+      final nextCurrency = await _nextCurrency(
+        ledger: ledger,
+        transaction: transaction,
+        nextAccount: nextAccount,
+      );
+      final nextNativeAmount = await _nextNativeAmount(
+        ledger: ledger,
+        transaction: transaction,
+        nextAccount: nextAccount,
+        nextAmount: nextAmount,
+      );
       if (_sameCategory(transaction, nextCategory, category != null) &&
           _sameAccount(transaction.accountId, transaction.accountSyncIdOverride,
               nextAccount, account != null) &&
@@ -294,11 +311,15 @@ final class BeeCountLocalAgentWriteGateway {
                 : null,
         excludeFromStats: input.excludeFromStats,
         excludeFromBudget: input.excludeFromBudget,
+        currencyCode: nextCurrency,
+        nativeAmount: nextNativeAmount,
       );
       if (toAccount != null) {
         await _repository.updateTransactionFields(
           id: transaction.id,
-          toAccountId: nextToAccount!.id < 0 ? null : nextToAccount.id,
+          toAccountId: nextToAccount!.id < 0
+              ? const drift.Value<int?>(null)
+              : nextToAccount.id,
           writeToAccountSyncIdOverride: true,
           toAccountSyncIdOverride:
               nextToAccount.id < 0 ? nextToAccount.syncId : null,
@@ -340,39 +361,79 @@ final class BeeCountLocalAgentWriteGateway {
   }
 
   Future<List<Category>> _ledgerCategories(int ledgerId, String kind) async {
-    final categories = (await _repository.getUsableCategories(kind))
-        .where((category) => category.kind == kind)
-        .toList();
-    categories.addAll(
-      (await _repository.getSharedSyntheticCategoriesForLedger(ledgerId))
-          .values
-          .where((category) => category.kind == kind),
+    final pickerContext = await _database.loadLedgerPickerContext(ledgerId);
+    final categories = await _database.filterCategoriesForLedger(
+      await _repository.getUsableCategories(kind),
+      pickerContext,
+      kind: kind,
+      topLevelOnly: false,
     );
-    return categories;
+    return categories.where((category) => category.kind == kind).toList();
   }
 
   Future<List<Account>> _ledgerAccounts(int ledgerId) async {
-    final accounts = (await _repository.getAllAccounts())
-        .where((account) => !account.hidden)
-        .toList();
-    final ledger = await _repository.getLedgerById(ledgerId);
-    final ledgerSyncId = ledger?.syncId;
-    if (ledgerSyncId == null || ledgerSyncId.isEmpty) return accounts;
-    final shared = await (_database.select(_database.sharedLedgerAccounts)
-          ..where((account) => account.ledgerSyncId.equals(ledgerSyncId)))
-        .get();
-    accounts.addAll(shared.map((account) => Account(
-          id: syntheticIdForSyncId(account.syncId),
-          ledgerId: ledgerId,
-          name: account.name,
-          type: account.accountType,
-          currency: account.currency,
-          initialBalance: account.initialBalance ?? 0,
-          sortOrder: 0,
-          hidden: false,
-          syncId: account.syncId,
-        )));
-    return accounts;
+    return _database.filterAccountsForLedger(
+      await _repository.getAllAccounts(),
+      await _database.loadLedgerPickerContext(ledgerId),
+    );
+  }
+
+  Future<String> _nextCurrency({
+    required Ledger ledger,
+    required Transaction transaction,
+    required Account? nextAccount,
+  }) async {
+    final base = ledger.currency.toUpperCase();
+    if (nextAccount != null) {
+      return nextAccount.currency.isEmpty
+          ? base
+          : nextAccount.currency.toUpperCase();
+    }
+    return (transaction.currencyCode ??
+            (transaction.accountId == null
+                ? null
+                : (await _repository.getAccount(transaction.accountId!))
+                    ?.currency) ??
+            base)
+        .toUpperCase();
+  }
+
+  Future<double> _nextNativeAmount({
+    required Ledger ledger,
+    required Transaction transaction,
+    required Account? nextAccount,
+    required double nextAmount,
+  }) async {
+    final currency = await _nextCurrency(
+      ledger: ledger,
+      transaction: transaction,
+      nextAccount: nextAccount,
+    );
+    final base = ledger.currency.toUpperCase();
+    if (currency == base) return nextAmount;
+    if (nextAccount == null) {
+      final nativeAmount = transaction.nativeAmount ?? transaction.amount;
+      return nextAmount == transaction.amount || transaction.amount == 0
+          ? nativeAmount
+          : nativeAmount / transaction.amount * nextAmount;
+    }
+    final rates = mergeEffectiveRates(
+      autoRates: [
+        for (final rate in await _repository.getLatestAutoRates(base))
+          (quote: rate.quoteCurrency, rate: rate.rate, rateDate: rate.rateDate),
+      ],
+      overrides: [
+        for (final rate in await _repository.getOverrides(base))
+          (quote: rate.quoteCurrency, rate: rate.rate),
+      ],
+    );
+    return computeNativeAmount(
+          amount: nextAmount,
+          accountCurrency: currency,
+          ledgerBase: base,
+          rates: rates,
+        ) ??
+        nextAmount;
   }
 
   Set<String> _allowedIcons(String kind) => {

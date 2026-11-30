@@ -20,6 +20,7 @@ import '../../services/billing/bill_creation_service.dart'
     show BillCategoryNeedsChoice;
 import '../../services/data/tag_seed_service.dart';
 import '../../utils/month_range.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 import '../memory/agent_memory_repository.dart';
 import 'local_agent_tool_catalog.dart';
 import 'local_agent_transaction_summary.dart';
@@ -397,8 +398,9 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
   Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async {
     final ledger = await _repository.getLedgerById(ledgerId);
     final currency = _ledgerCurrency(ledger);
-    final accounts = (await _repository.getAllAccounts())
-        .where((account) => !account.hidden)
+    final pickerContext = await _database.loadLedgerPickerContext(ledgerId);
+    final accounts = (await _database.filterAccountsForLedger(
+            await _repository.getAllAccounts(), pickerContext))
         .take(50)
         .map((account) => AgentAccountReference(
               id: account.id,
@@ -406,20 +408,29 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
               currency: _currencyOr(account.currency, fallback: currency),
             ))
         .toList();
-    final categories = await _repository.getAllCategoriesIncludingShared();
-    List<AgentCategoryReference> references(String kind) => categories
-        .where((category) => category.kind == kind)
-        .take(50)
-        .map((category) => AgentCategoryReference(
-              id: category.id,
-              name: category.name,
-              icon: category.icon,
-            ))
-        .toList();
+    final localCategories = await _repository.getAllCategories();
+    Future<List<Category>> categoriesFor(String kind) async {
+      final categories = await _database.filterCategoriesForLedger(
+          localCategories, pickerContext,
+          kind: kind, topLevelOnly: false);
+      return pickerContext?.isEditorInShared ?? false
+          ? categories
+          : categories.where((category) => category.kind == kind).toList();
+    }
+
+    List<AgentCategoryReference> references(List<Category> categories) =>
+        categories
+            .take(50)
+            .map((category) => AgentCategoryReference(
+                  id: category.id,
+                  name: category.name,
+                  icon: category.icon,
+                ))
+            .toList();
     return AgentLedgerReferences(
       accounts: accounts,
-      expenseCategories: references('expense'),
-      incomeCategories: references('income'),
+      expenseCategories: references(await categoriesFor('expense')),
+      incomeCategories: references(await categoriesFor('income')),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -155,6 +156,177 @@ void main() {
     expect(result['success'], isTrue);
     expect((await repository.getTransactionById(transactionId))!.nativeAmount,
         144);
+  });
+
+  test('editing a note preserves the original currency snapshot', () async {
+    final usdId = await repository.createAccount(
+      ledgerId: ledgerId,
+      name: '美元现金',
+      currency: 'USD',
+    );
+    final transactionId = await repository.addTransaction(
+      ledgerId: ledgerId,
+      type: 'expense',
+      amount: 10,
+      categoryId: foodId,
+      accountId: usdId,
+      happenedAt: DateTime(2026, 11, 29),
+      currencyCode: 'USD',
+      nativeAmount: 70,
+    );
+
+    final result = await gateway.updateTransaction(
+      ledgerId: ledgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: transactionId,
+        note: '只改备注',
+      ),
+    );
+
+    final updated = await repository.getTransactionById(transactionId);
+    expect(result['success'], isTrue);
+    expect(updated!.currencyCode, 'USD');
+    expect(updated.nativeAmount, 70);
+  });
+
+  test('recalculates native amount when changing to a foreign account',
+      () async {
+    final usdId = await repository.createAccount(
+      ledgerId: ledgerId,
+      name: '美元现金',
+      currency: 'USD',
+    );
+    await repository.upsertAutoRates(
+      base: 'CNY',
+      rateDate: '2026-11-29',
+      rates: const {'USD': '7.2'},
+      source: 'test',
+      fetchedAt: DateTime.utc(2026, 11, 29),
+    );
+    final transactionId = await addTransaction();
+
+    final result = await gateway.updateTransaction(
+      ledgerId: ledgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: transactionId,
+        accountId: usdId,
+      ),
+    );
+
+    final updated = await repository.getTransactionById(transactionId);
+    expect(result['success'], isTrue);
+    expect(updated!.currencyCode, 'USD');
+    expect(updated.nativeAmount, closeTo(252, 0.0001));
+  });
+
+  test('updates a shared account with its currency and sync reference',
+      () async {
+    final sharedLedgerId =
+        await database.into(database.ledgers).insert(LedgersCompanion.insert(
+              name: '共享账本',
+              type: const Value('shared'),
+              syncId: const Value('shared-ledger'),
+              myRole: const Value('editor'),
+              isShared: const Value(true),
+            ));
+    await database.into(database.sharedLedgerAccounts).insert(
+          SharedLedgerAccountsCompanion.insert(
+            ledgerSyncId: 'shared-ledger',
+            syncId: 'owner-usd-account',
+            name: '家庭美元账户',
+            currency: const Value('USD'),
+            updatedAt: DateTime.utc(2026, 11, 29),
+          ),
+        );
+    await repository.upsertAutoRates(
+      base: 'CNY',
+      rateDate: '2026-11-29',
+      rates: const {'USD': '7.2'},
+      source: 'test',
+      fetchedAt: DateTime.utc(2026, 11, 29),
+    );
+    final transactionId = await addTransaction(ledger: sharedLedgerId);
+
+    final result = await gateway.updateTransaction(
+      ledgerId: sharedLedgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: transactionId,
+        accountName: '家庭美元账户',
+      ),
+    );
+
+    final updated = await repository.getTransactionById(transactionId);
+    expect(result['success'], isTrue);
+    expect(updated!.accountId, isNull);
+    expect(updated.accountSyncIdOverride, 'owner-usd-account');
+    expect(updated.currencyCode, 'USD');
+    expect(updated.nativeAmount, closeTo(252, 0.0001));
+  });
+
+  test('shared ledger editor cannot create an invisible owner category',
+      () async {
+    final sharedLedgerId =
+        await database.into(database.ledgers).insert(LedgersCompanion.insert(
+              name: '共享账本',
+              type: const Value('shared'),
+              syncId: const Value('shared-category-ledger'),
+              myRole: const Value('editor'),
+              isShared: const Value(true),
+            ));
+
+    final result = await gateway.createCategory(
+      ledgerId: sharedLedgerId,
+      input: const AgentCategoryWriteInput(name: '宠物', kind: 'expense'),
+    );
+
+    expect(result['error'], 'shared_category_creation_unsupported');
+    expect(await repository.getTopLevelCategories('expense'), hasLength(2));
+  });
+
+  test('updates a shared transfer destination without a negative foreign key',
+      () async {
+    final sharedLedgerId =
+        await database.into(database.ledgers).insert(LedgersCompanion.insert(
+              name: '共享账本',
+              type: const Value('shared'),
+              syncId: const Value('shared-transfer-ledger'),
+              myRole: const Value('editor'),
+              isShared: const Value(true),
+            ));
+    for (final (syncId, name) in [
+      ('source-account', '来源账户'),
+      ('target-account', '目标账户'),
+    ]) {
+      await database.into(database.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: 'shared-transfer-ledger',
+              syncId: syncId,
+              name: name,
+              updatedAt: DateTime.utc(2026, 11, 29),
+            ),
+          );
+    }
+    final transactionId = await repository.addTransaction(
+      ledgerId: sharedLedgerId,
+      type: 'transfer',
+      amount: 100,
+      accountId: cashId,
+      toAccountId: cardId,
+      happenedAt: DateTime(2026, 11, 29),
+    );
+
+    final result = await gateway.updateTransaction(
+      ledgerId: sharedLedgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: transactionId,
+        toAccountName: '目标账户',
+      ),
+    );
+
+    final updated = await repository.getTransactionById(transactionId);
+    expect(result['success'], isTrue);
+    expect(updated!.toAccountId, isNull);
+    expect(updated.toAccountSyncIdOverride, 'target-account');
   });
 
   test('creates top-level and child categories and rejects duplicates',

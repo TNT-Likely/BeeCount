@@ -71,7 +71,7 @@ void main() {
   });
 
   group('AiBookkeeper.fromText', () {
-    test('明确账户草稿保留真实账户和分类候选供模型校正', () async {
+    test('清晰草稿直接使用模型已参考真实候选得到的结果', () async {
       await repo.createAccount(
         ledgerId: ledgerId,
         name: '微信支付',
@@ -96,10 +96,20 @@ void main() {
         ),
       );
 
-      final context = engine.contexts.single;
-      expect(context.accounts.map((account) => account.name), ['微信支付']);
-      expect(context.expenseCategories, contains('餐饮'));
-      expect(context.customPromptTemplate, isNull);
+      expect(engine.contexts, isEmpty);
+      expect(
+          await bookkeeper.extractTextBills(
+            text: '午饭30，用微信付的',
+            ledgerId: ledgerId,
+            entry: BillInfo(
+              amount: -30,
+              time: DateTime(2026, 5, 26),
+              category: '餐饮',
+              account: '微信支付',
+              type: BillType.expense,
+            ),
+          ),
+          hasLength(1));
     });
 
     test('单笔成功 → savedBills.length == 1 + isMulti=false', () async {
