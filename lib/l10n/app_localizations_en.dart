@@ -10381,4 +10381,320 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountsEmptyAction => 'Add your first account';
+
+  @override
+  String get headerSkinGroupCommunity => 'Community Collection';
+
+  @override
+  String get headerSkinCommunityWoodblockLamp => 'Celadon Lamp';
+
+  @override
+  String get headerSkinCommunityHoneyJar => 'Sunlit Honey';
+
+  @override
+  String get headerSkinCommunityStarlitHive => 'Starlit Pavilion';
+
+  @override
+  String get githubCommunityTitle => 'GitHub Community';
+
+  @override
+  String get githubRateLimitUpdateHint => 'Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.';
+
+  @override
+  String get githubConfigureTokenAction => 'Set Token';
+
+  @override
+  String get githubAboutEntrySubtitleWithUpdate => 'Add a read-only token to lift update rate limits and unlock honors';
+
+  @override
+  String get githubAboutEntrySubtitleCommunityOnly => 'Link a read-only token to view ecosystem contributions & honors';
+
+  @override
+  String get githubAboutEntryExpired => 'Token expired — tap to update';
+
+  @override
+  String get githubUpdateBoostedSubtitle => 'GitHub Token active (5,000 req/hr)';
+
+  @override
+  String get githubTokenSetupTitle => 'Personal Access Token (PAT)';
+
+  @override
+  String get githubTokenExpiredTitle => 'Token Expired';
+
+  @override
+  String get githubTokenExpiredTag => 'Needs update';
+
+  @override
+  String get githubQuotaAnonTag => 'Anon 60/h';
+
+  @override
+  String get githubTokenSetupDescWithUpdate => 'Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.';
+
+  @override
+  String get githubTokenSetupDescCommunityOnly => 'Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.';
+
+  @override
+  String githubTokenExpiredDesc(String token) {
+    return 'The saved token $token has expired or been revoked. Replace or clear it below.';
+  }
+
+  @override
+  String get githubTokenInputLabel => 'GitHub Personal Access Token';
+
+  @override
+  String get githubTokenVerifyAndSave => 'Verify & Save';
+
+  @override
+  String get githubTokenVerifying => 'Verifying...';
+
+  @override
+  String get githubTokenVerifySuccess => 'GitHub account verified';
+
+  @override
+  String get githubTokenCreateAction => 'Create';
+
+  @override
+  String get githubTokenSecurityNote => 'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.';
+
+  @override
+  String get githubTokenInvalidError => 'Invalid or expired token (HTTP 401/403). Please check and try again.';
+
+  @override
+  String get githubRateLimitedError => 'GitHub API rate limit reached. Please try again later.';
+
+  @override
+  String get githubNetworkError => 'Unable to reach GitHub. Please check your network and try again.';
+
+  @override
+  String get githubRefreshAction => 'Refresh';
+
+  @override
+  String get githubRefreshSuccess => 'Community stats & quota refreshed';
+
+  @override
+  String get githubBenefitsTitle => 'What You Unlock';
+
+  @override
+  String get githubBenefitQuotaTitle => 'Update check API quota';
+
+  @override
+  String get githubBenefitReposTitle => 'Ecosystem contributions';
+
+  @override
+  String get githubBenefitReposValue => '6 linked repos';
+
+  @override
+  String get githubBenefitDonationTitle => 'Donation recognition';
+
+  @override
+  String get githubBenefitDonationValue => 'Matched via supporters list';
+
+  @override
+  String get githubBenefitRewardsTitle => 'Community honors & skins';
+
+  @override
+  String get githubBenefitRewardsValue => 'Halo · Skins · Poster seal';
+
+  @override
+  String get githubStarredMain => 'Starred BeeCount';
+
+  @override
+  String get githubNotStarredMain => 'Not starred yet';
+
+  @override
+  String get githubApiQuotaLabel => 'API Rate Limit (resets hourly)';
+
+  @override
+  String get githubContributionsTitle => 'Ecosystem Contributions';
+
+  @override
+  String githubReposCoverage(int active, int total) {
+    return '$active / $total repos';
+  }
+
+  @override
+  String get githubStatCommits => 'Commits';
+
+  @override
+  String get githubStatMergedPrs => 'Merged PRs';
+
+  @override
+  String get githubStatIssues => 'Issues';
+
+  @override
+  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across BeeCount repositories.';
+
+  @override
+  String get githubDonationTitle => 'Project Support';
+
+  @override
+  String get githubDonationVerified => 'Verified';
+
+  @override
+  String get githubDonationThanks => 'Thank you for supporting BeeCount — every contribution helps the project grow steadily.';
+
+  @override
+  String get githubMaintainerHonorNote => 'Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.';
+
+  @override
+  String githubDonationNotFound(String login) {
+    return '@$login was not found in the supporters list yet.';
+  }
+
+  @override
+  String get githubDonationRegisterAction => 'Donated? Register on GitHub';
+
+  @override
+  String get githubRewardsTitle => 'Community Rewards';
+
+  @override
+  String githubRewardsOpenSkins(int count) {
+    return 'View skins ($count)';
+  }
+
+  @override
+  String get githubRewardHaloTitle => 'Profile Avatar Halo & Badge';
+
+  @override
+  String get githubRewardHaloDesc => 'Display your honor ring and pill badge on the Mine screen';
+
+  @override
+  String get githubRewardGreetingTitle => 'Community Greeting Subtitle';
+
+  @override
+  String get githubRewardGreetingDesc => 'Replace the default Mine slogan with a personal thank-you line';
+
+  @override
+  String get githubRewardPosterChopTitle => 'Share Poster Ink Seal';
+
+  @override
+  String get githubRewardPosterChopDesc => 'Stamp your minimalist woodblock seal onto exported share cards & annual reports';
+
+  @override
+  String get githubRewardPosterChopPreview => 'Preview on exported posters';
+
+  @override
+  String get githubCurrentTokenLabel => 'Saved Token (Local Only)';
+
+  @override
+  String get githubUnbindAction => 'Unlink';
+
+  @override
+  String get githubUnbindTitle => 'Unlink GitHub Token';
+
+  @override
+  String get githubUnbindMessage => 'This removes the locally saved token and resets any active community skins or honor decorations.';
+
+  @override
+  String get githubUnbindConfirm => 'Unlink';
+
+  @override
+  String get githubUnboundToast => 'GitHub token cleared';
+
+  @override
+  String get githubSkinLockedHintIOS => 'Community Honor Exclusive';
+
+  @override
+  String get githubSkinUnlockAction => 'Unlock in Community';
+
+  @override
+  String get githubTierCoCreator => 'Hive Co-Creator';
+
+  @override
+  String get githubTierCoreContributor => 'Core Bee';
+
+  @override
+  String get githubTierBuilder => 'Hive Builder';
+
+  @override
+  String get githubTierHiveGuardian => 'Hive Guardian';
+
+  @override
+  String get githubTierGoldPatron => 'Gold Patron';
+
+  @override
+  String get githubTierSupporter => 'Supporter';
+
+  @override
+  String get githubTierStargazer => 'Stargazer';
+
+  @override
+  String githubGreetingMaintainer(String login) {
+    return 'Creator of BeeCount · @$login';
+  }
+
+  @override
+  String githubGreetingCoCreator(int commits, String amount) {
+    return 'Co-creating BeeCount · $commits commits · ¥$amount supported';
+  }
+
+  @override
+  String githubGreetingContributor(int commits, int prs) {
+    return 'Thank you for contributing · $commits commits · $prs PRs';
+  }
+
+  @override
+  String githubGreetingSupporter(String tier) {
+    return 'Thank you for your warm support · $tier';
+  }
+
+  @override
+  String get githubGreetingStargazer => 'Thanks for starring BeeCount';
+
+  @override
+  String get mineProfileBindGitHub => 'Link GitHub';
+
+  @override
+  String get mineProfileBindGitHubSubtitle => 'Unlock open-source badges, halos & skins';
+
+  @override
+  String get githubHonorTiersAction => 'Honor Tiers';
+
+  @override
+  String get githubHonorTiersTitle => 'Community Honor Tiers';
+
+  @override
+  String get githubHonorTiersSubtitle => 'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.';
+
+  @override
+  String get githubHonorTierCurrentHighest => 'Current · Highest Tier';
+
+  @override
+  String get githubHonorTierCurrent => 'Current Tier';
+
+  @override
+  String get githubHonorTierUnlocked => 'Unlocked';
+
+  @override
+  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
+
+  @override
+  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
+
+  @override
+  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
+
+  @override
+  String get githubHonorRuleSupporter => 'Total support > ¥0 (matched in supporters registry)';
+
+  @override
+  String get githubHonorRuleGoldPatron => 'Total support ≥ ¥50';
+
+  @override
+  String get githubHonorRuleHiveGuardian => 'Total support ≥ ¥150';
+
+  @override
+  String get githubHonorRuleCoCreator => 'Both code contribution & support, or project maintainer (highest tier)';
+
+  @override
+  String get githubHonorRewardStargazer => 'Dotted star ring · Stargazer badge';
+
+  @override
+  String get githubHonorRewardCode => 'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop';
+
+  @override
+  String get githubHonorRewardDonation => 'Amber gold halo · Honey Jar skin · Supporter chop';
+
+  @override
+  String get githubHonorRewardCoCreator => 'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop';
 }

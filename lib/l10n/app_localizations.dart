@@ -19275,6 +19275,606 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add your first account'**
   String get accountsEmptyAction;
+
+  /// No description provided for @headerSkinGroupCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Collection'**
+  String get headerSkinGroupCommunity;
+
+  /// No description provided for @headerSkinCommunityWoodblockLamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Celadon Lamp'**
+  String get headerSkinCommunityWoodblockLamp;
+
+  /// No description provided for @headerSkinCommunityHoneyJar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunlit Honey'**
+  String get headerSkinCommunityHoneyJar;
+
+  /// No description provided for @headerSkinCommunityStarlitHive.
+  ///
+  /// In en, this message translates to:
+  /// **'Starlit Pavilion'**
+  String get headerSkinCommunityStarlitHive;
+
+  /// No description provided for @githubCommunityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Community'**
+  String get githubCommunityTitle;
+
+  /// No description provided for @githubRateLimitUpdateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.'**
+  String get githubRateLimitUpdateHint;
+
+  /// No description provided for @githubConfigureTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Token'**
+  String get githubConfigureTokenAction;
+
+  /// No description provided for @githubAboutEntrySubtitleWithUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a read-only token to lift update rate limits and unlock honors'**
+  String get githubAboutEntrySubtitleWithUpdate;
+
+  /// No description provided for @githubAboutEntrySubtitleCommunityOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Link a read-only token to view ecosystem contributions & honors'**
+  String get githubAboutEntrySubtitleCommunityOnly;
+
+  /// No description provided for @githubAboutEntryExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Token expired — tap to update'**
+  String get githubAboutEntryExpired;
+
+  /// No description provided for @githubUpdateBoostedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Token active (5,000 req/hr)'**
+  String get githubUpdateBoostedSubtitle;
+
+  /// No description provided for @githubTokenSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal Access Token (PAT)'**
+  String get githubTokenSetupTitle;
+
+  /// No description provided for @githubTokenExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Token Expired'**
+  String get githubTokenExpiredTitle;
+
+  /// No description provided for @githubTokenExpiredTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs update'**
+  String get githubTokenExpiredTag;
+
+  /// No description provided for @githubQuotaAnonTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Anon 60/h'**
+  String get githubQuotaAnonTag;
+
+  /// No description provided for @githubTokenSetupDescWithUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.'**
+  String get githubTokenSetupDescWithUpdate;
+
+  /// No description provided for @githubTokenSetupDescCommunityOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.'**
+  String get githubTokenSetupDescCommunityOnly;
+
+  /// No description provided for @githubTokenExpiredDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved token {token} has expired or been revoked. Replace or clear it below.'**
+  String githubTokenExpiredDesc(String token);
+
+  /// No description provided for @githubTokenInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Personal Access Token'**
+  String get githubTokenInputLabel;
+
+  /// No description provided for @githubTokenVerifyAndSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Save'**
+  String get githubTokenVerifyAndSave;
+
+  /// No description provided for @githubTokenVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying...'**
+  String get githubTokenVerifying;
+
+  /// No description provided for @githubTokenVerifySuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub account verified'**
+  String get githubTokenVerifySuccess;
+
+  /// No description provided for @githubTokenCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get githubTokenCreateAction;
+
+  /// No description provided for @githubTokenSecurityNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.'**
+  String get githubTokenSecurityNote;
+
+  /// No description provided for @githubTokenInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or expired token (HTTP 401/403). Please check and try again.'**
+  String get githubTokenInvalidError;
+
+  /// No description provided for @githubRateLimitedError.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub API rate limit reached. Please try again later.'**
+  String get githubRateLimitedError;
+
+  /// No description provided for @githubNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to reach GitHub. Please check your network and try again.'**
+  String get githubNetworkError;
+
+  /// No description provided for @githubRefreshAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get githubRefreshAction;
+
+  /// No description provided for @githubRefreshSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Community stats & quota refreshed'**
+  String get githubRefreshSuccess;
+
+  /// No description provided for @githubBenefitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What You Unlock'**
+  String get githubBenefitsTitle;
+
+  /// No description provided for @githubBenefitQuotaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update check API quota'**
+  String get githubBenefitQuotaTitle;
+
+  /// No description provided for @githubBenefitReposTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ecosystem contributions'**
+  String get githubBenefitReposTitle;
+
+  /// No description provided for @githubBenefitReposValue.
+  ///
+  /// In en, this message translates to:
+  /// **'6 linked repos'**
+  String get githubBenefitReposValue;
+
+  /// No description provided for @githubBenefitDonationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Donation recognition'**
+  String get githubBenefitDonationTitle;
+
+  /// No description provided for @githubBenefitDonationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched via supporters list'**
+  String get githubBenefitDonationValue;
+
+  /// No description provided for @githubBenefitRewardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community honors & skins'**
+  String get githubBenefitRewardsTitle;
+
+  /// No description provided for @githubBenefitRewardsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Halo · Skins · Poster seal'**
+  String get githubBenefitRewardsValue;
+
+  /// No description provided for @githubStarredMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred BeeCount'**
+  String get githubStarredMain;
+
+  /// No description provided for @githubNotStarredMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Not starred yet'**
+  String get githubNotStarredMain;
+
+  /// No description provided for @githubApiQuotaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'API Rate Limit (resets hourly)'**
+  String get githubApiQuotaLabel;
+
+  /// No description provided for @githubContributionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ecosystem Contributions'**
+  String get githubContributionsTitle;
+
+  /// No description provided for @githubReposCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} / {total} repos'**
+  String githubReposCoverage(int active, int total);
+
+  /// No description provided for @githubStatCommits.
+  ///
+  /// In en, this message translates to:
+  /// **'Commits'**
+  String get githubStatCommits;
+
+  /// No description provided for @githubStatMergedPrs.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged PRs'**
+  String get githubStatMergedPrs;
+
+  /// No description provided for @githubStatIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get githubStatIssues;
+
+  /// No description provided for @githubContributionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No commits, PRs, or issues found yet across BeeCount repositories.'**
+  String get githubContributionsEmpty;
+
+  /// No description provided for @githubDonationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project Support'**
+  String get githubDonationTitle;
+
+  /// No description provided for @githubDonationVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get githubDonationVerified;
+
+  /// No description provided for @githubDonationThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for supporting BeeCount — every contribution helps the project grow steadily.'**
+  String get githubDonationThanks;
+
+  /// No description provided for @githubMaintainerHonorNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.'**
+  String get githubMaintainerHonorNote;
+
+  /// No description provided for @githubDonationNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'@{login} was not found in the supporters list yet.'**
+  String githubDonationNotFound(String login);
+
+  /// No description provided for @githubDonationRegisterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Donated? Register on GitHub'**
+  String get githubDonationRegisterAction;
+
+  /// No description provided for @githubRewardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Rewards'**
+  String get githubRewardsTitle;
+
+  /// No description provided for @githubRewardsOpenSkins.
+  ///
+  /// In en, this message translates to:
+  /// **'View skins ({count})'**
+  String githubRewardsOpenSkins(int count);
+
+  /// No description provided for @githubRewardHaloTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Avatar Halo & Badge'**
+  String get githubRewardHaloTitle;
+
+  /// No description provided for @githubRewardHaloDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Display your honor ring and pill badge on the Mine screen'**
+  String get githubRewardHaloDesc;
+
+  /// No description provided for @githubRewardGreetingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Greeting Subtitle'**
+  String get githubRewardGreetingTitle;
+
+  /// No description provided for @githubRewardGreetingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the default Mine slogan with a personal thank-you line'**
+  String get githubRewardGreetingDesc;
+
+  /// No description provided for @githubRewardPosterChopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Poster Ink Seal'**
+  String get githubRewardPosterChopTitle;
+
+  /// No description provided for @githubRewardPosterChopDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stamp your minimalist woodblock seal onto exported share cards & annual reports'**
+  String get githubRewardPosterChopDesc;
+
+  /// No description provided for @githubRewardPosterChopPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview on exported posters'**
+  String get githubRewardPosterChopPreview;
+
+  /// No description provided for @githubCurrentTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved Token (Local Only)'**
+  String get githubCurrentTokenLabel;
+
+  /// No description provided for @githubUnbindAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get githubUnbindAction;
+
+  /// No description provided for @githubUnbindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink GitHub Token'**
+  String get githubUnbindTitle;
+
+  /// No description provided for @githubUnbindMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the locally saved token and resets any active community skins or honor decorations.'**
+  String get githubUnbindMessage;
+
+  /// No description provided for @githubUnbindConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get githubUnbindConfirm;
+
+  /// No description provided for @githubUnboundToast.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub token cleared'**
+  String get githubUnboundToast;
+
+  /// No description provided for @githubSkinLockedHintIOS.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Honor Exclusive'**
+  String get githubSkinLockedHintIOS;
+
+  /// No description provided for @githubSkinUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock in Community'**
+  String get githubSkinUnlockAction;
+
+  /// No description provided for @githubTierCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Hive Co-Creator'**
+  String get githubTierCoCreator;
+
+  /// No description provided for @githubTierCoreContributor.
+  ///
+  /// In en, this message translates to:
+  /// **'Core Bee'**
+  String get githubTierCoreContributor;
+
+  /// No description provided for @githubTierBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'Hive Builder'**
+  String get githubTierBuilder;
+
+  /// No description provided for @githubTierHiveGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Hive Guardian'**
+  String get githubTierHiveGuardian;
+
+  /// No description provided for @githubTierGoldPatron.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold Patron'**
+  String get githubTierGoldPatron;
+
+  /// No description provided for @githubTierSupporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Supporter'**
+  String get githubTierSupporter;
+
+  /// No description provided for @githubTierStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Stargazer'**
+  String get githubTierStargazer;
+
+  /// No description provided for @githubGreetingMaintainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator of BeeCount · @{login}'**
+  String githubGreetingMaintainer(String login);
+
+  /// No description provided for @githubGreetingCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Co-creating BeeCount · {commits} commits · ¥{amount} supported'**
+  String githubGreetingCoCreator(int commits, String amount);
+
+  /// No description provided for @githubGreetingContributor.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for contributing · {commits} commits · {prs} PRs'**
+  String githubGreetingContributor(int commits, int prs);
+
+  /// No description provided for @githubGreetingSupporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for your warm support · {tier}'**
+  String githubGreetingSupporter(String tier);
+
+  /// No description provided for @githubGreetingStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for starring BeeCount'**
+  String get githubGreetingStargazer;
+
+  /// No description provided for @mineProfileBindGitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Link GitHub'**
+  String get mineProfileBindGitHub;
+
+  /// No description provided for @mineProfileBindGitHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock open-source badges, halos & skins'**
+  String get mineProfileBindGitHubSubtitle;
+
+  /// No description provided for @githubHonorTiersAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Honor Tiers'**
+  String get githubHonorTiersAction;
+
+  /// No description provided for @githubHonorTiersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community Honor Tiers'**
+  String get githubHonorTiersTitle;
+
+  /// No description provided for @githubHonorTiersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.'**
+  String get githubHonorTiersSubtitle;
+
+  /// No description provided for @githubHonorTierCurrentHighest.
+  ///
+  /// In en, this message translates to:
+  /// **'Current · Highest Tier'**
+  String get githubHonorTierCurrentHighest;
+
+  /// No description provided for @githubHonorTierCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Tier'**
+  String get githubHonorTierCurrent;
+
+  /// No description provided for @githubHonorTierUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked'**
+  String get githubHonorTierUnlocked;
+
+  /// No description provided for @githubHonorRuleStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Star the main repo TNT-Likely/BeeCount'**
+  String get githubHonorRuleStargazer;
+
+  /// No description provided for @githubHonorRuleBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)'**
+  String get githubHonorRuleBuilder;
+
+  /// No description provided for @githubHonorRuleCoreContributor.
+  ///
+  /// In en, this message translates to:
+  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 repos'**
+  String get githubHonorRuleCoreContributor;
+
+  /// No description provided for @githubHonorRuleSupporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support > ¥0 (matched in supporters registry)'**
+  String get githubHonorRuleSupporter;
+
+  /// No description provided for @githubHonorRuleGoldPatron.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support ≥ ¥50'**
+  String get githubHonorRuleGoldPatron;
+
+  /// No description provided for @githubHonorRuleHiveGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Total support ≥ ¥150'**
+  String get githubHonorRuleHiveGuardian;
+
+  /// No description provided for @githubHonorRuleCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Both code contribution & support, or project maintainer (highest tier)'**
+  String get githubHonorRuleCoCreator;
+
+  /// No description provided for @githubHonorRewardStargazer.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted star ring · Stargazer badge'**
+  String get githubHonorRewardStargazer;
+
+  /// No description provided for @githubHonorRewardCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop'**
+  String get githubHonorRewardCode;
+
+  /// No description provided for @githubHonorRewardDonation.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber gold halo · Honey Jar skin · Supporter chop'**
+  String get githubHonorRewardDonation;
+
+  /// No description provided for @githubHonorRewardCoCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop'**
+  String get githubHonorRewardCoCreator;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

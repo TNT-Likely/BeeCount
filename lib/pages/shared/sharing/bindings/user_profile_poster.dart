@@ -13,10 +13,12 @@ class UserProfilePoster extends StatelessWidget {
       {super.key,
       required this.data,
       required this.l10n,
-      required this.primaryColor});
+      required this.primaryColor,
+      this.communityMark});
   final UserProfilePosterData data;
   final AppLocalizations l10n;
   final Color primaryColor;
+  final Widget? communityMark;
   String get journey => data.recordDays >= 730
       ? l10n.userProfileJourneyYears((data.recordDays / 365).floor())
       : data.recordDays >= 365
@@ -39,6 +41,7 @@ class UserProfilePoster extends StatelessWidget {
             header: posterHeader(l10n, primaryColor, 'MY DAILY NOTES'),
             footer: posterFooter(l10n, campaign: 'user_profile'),
             accent: primaryColor,
+            communityMark: communityMark,
             eyebrow: l10n.v4SharePosterProfileEyebrow,
             title: data.ledgerName,
             avatar: data.avatarPath == null

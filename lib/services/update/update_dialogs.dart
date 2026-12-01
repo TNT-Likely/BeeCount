@@ -154,12 +154,13 @@ class UpdateDialogs {
     return result ?? false;
   }
 
-  /// 显示更新检测失败的错误弹窗，提供去GitHub的兜底选项
+  /// 显示更新检测失败的错误弹窗，提供去GitHub与配置Token的兜底选项
   static Future<void> showUpdateErrorWithFallback(
     BuildContext context,
-    String error,
-  ) async {
-    final result = await showDialog<bool>(
+    String error, {
+    VoidCallback? onConfigureToken,
+  }) async {
+    final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(AppLocalizations.of(context).updateCheckFailedTitle),
@@ -173,17 +174,32 @@ class UpdateDialogs {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(context).pop('cancel'),
             child: Text(AppLocalizations.of(context).updateCancelButton),
           ),
-          const SizedBox(width: 12),
+          if (onConfigureToken != null) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => Navigator.of(context).pop('token'),
+              icon: const Icon(Icons.key_rounded, size: 17),
+              label: Text(AppLocalizations.of(context).githubConfigureTokenAction),
+            ),
+          ],
+          const SizedBox(width: 8),
           FilledButton.icon(
             style: FilledButton.styleFrom(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(context).pop('github'),
             icon: const Icon(Icons.open_in_new, size: 18),
             label: Text(AppLocalizations.of(context).updateGoToGitHub),
           ),
@@ -191,8 +207,11 @@ class UpdateDialogs {
       ),
     );
 
-    if (result == true) {
+    if (!context.mounted) return;
+    if (result == 'github') {
       await launchGitHubReleases(context);
+    } else if (result == 'token') {
+      onConfigureToken?.call();
     }
   }
 

@@ -17,12 +17,14 @@ class AnnualReportPoster extends StatelessWidget {
       required this.primaryColor,
       this.hideIncome = false,
       this.monthStartDay = 1,
-      this.now});
+      this.now,
+      this.communityMark});
   final AnnualReportData data;
   final Color primaryColor;
   final bool hideIncome;
   final int monthStartDay;
   final DateTime? now;
+  final Widget? communityMark;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), today = now ?? DateTime.now();
@@ -72,6 +74,7 @@ class AnnualReportPoster extends StatelessWidget {
     return BeeAnnualReportPoster(
       header: posterHeader(l, primaryColor, 'ANNUAL REPORT / ${data.year}'),
       footer: posterFooter(l),
+      communityMark: communityMark,
       year: '${data.year}',
       subtitle: l.annualReportPage1Subtitle(data.year),
       expenseLabel: '${l.annualReportTotalExpense} · ${data.currencyCode}',

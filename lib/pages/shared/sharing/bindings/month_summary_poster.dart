@@ -11,11 +11,13 @@ class MonthSummaryPoster extends StatelessWidget {
       required this.data,
       required this.primaryColor,
       this.hideIncome = false,
-      this.currencyCode = 'CNY'});
+      this.currencyCode = 'CNY',
+      this.communityMark});
   final MonthSummaryPosterData data;
   final Color primaryColor;
   final bool hideIncome;
   final String currencyCode;
+  final Widget? communityMark;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -26,6 +28,7 @@ class MonthSummaryPoster extends StatelessWidget {
         child: BeeFinancialSharePoster(
             header: posterHeader(l, primaryColor, 'MONTH IN REVIEW'),
             footer: posterFooter(l),
+            communityMark: communityMark,
             title: DateFormat.yMMMM(l.localeName)
                 .format(DateTime(data.year, data.month)),
             subtitle: l.sharePosterMonthSubtitle,
