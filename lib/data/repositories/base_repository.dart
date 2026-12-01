@@ -11,6 +11,7 @@ import 'tag_repository.dart';
 import 'budget_repository.dart';
 import 'attachment_repository.dart';
 import 'exchange_rate_repository.dart';
+import 'member_repository.dart';
 import '../../models/home_transaction_preview.dart';
 
 /// 基础 Repository 抽象类
@@ -33,7 +34,8 @@ abstract class BaseRepository
         TagRepository,
         BudgetRepository,
         AttachmentRepository,
-        ExchangeRateRepository {
+        ExchangeRateRepository,
+        MemberRepository {
   /// Read a small, complete first screen and its full-day totals in one snapshot.
   /// The ordering must be the exact prefix of transactionsWithCategoryAll.
   Future<HomeTransactionPreview> getHomeTransactionPreview({

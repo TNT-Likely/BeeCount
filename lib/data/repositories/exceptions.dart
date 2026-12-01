@@ -31,3 +31,38 @@ class DuplicateNameException implements Exception {
       'DuplicateNameException: $entityType "$name" already exists'
       '${existingId != null ? ' (id=$existingId)' : ''}';
 }
+
+/// 承担方成员仍被交易引用时删除失败。
+///
+/// 成员的归属穿透历史统计 —— 直接删会让那些交易的承担方变成悬空 id。
+/// 正确做法是**停用**([MemberRepository.setMemberActive]),历史归属保留、
+/// 选择器不再出现。caller 拿到本异常时提示用户改停用。
+class MemberInUseException implements Exception {
+  const MemberInUseException({
+    required this.memberId,
+    required this.transactionCount,
+  });
+
+  final int memberId;
+  final int transactionCount;
+
+  @override
+  String toString() =>
+      'MemberInUseException: member $memberId referenced by '
+      '$transactionCount transaction(s)';
+}
+
+/// 试图删除或停用"本人"成员。
+///
+/// `Transactions.memberId` 用 `NULL` 表示本人,这个语义依赖"本人"永远存在
+/// 且可用,所以本人只允许改名/改色,不允许删除和停用。
+class SelfMemberProtectedException implements Exception {
+  const SelfMemberProtectedException(this.operation);
+
+  /// 'delete' / 'deactivate'
+  final String operation;
+
+  @override
+  String toString() => 'SelfMemberProtectedException: cannot $operation '
+      'the self member';
+}

@@ -30,6 +30,7 @@ import 'local_tag_repository.dart';
 import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
+import 'local_member_repository.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -68,6 +69,7 @@ class LocalRepository extends BaseRepository {
   late final LocalBudgetRepository _budgetRepo;
   late final LocalAttachmentRepository _attachmentRepo;
   late final LocalExchangeRateRepository _exchangeRateRepo;
+  late final LocalMemberRepository _memberRepo;
 
   final Future<bool> Function() cloudExecutesRecurring;
 
@@ -85,6 +87,7 @@ class LocalRepository extends BaseRepository {
     _attachmentRepo = LocalAttachmentRepository(db);
     _exchangeRateRepo =
         LocalExchangeRateRepository(db, trackerGetter: () => changeTracker);
+    _memberRepo = LocalMemberRepository(db);
   }
 
   // ============================================
@@ -3293,4 +3296,69 @@ class LocalRepository extends BaseRepository {
   @override
   Future<void> removeOverride({required String base, required String quote}) =>
       _exchangeRateRepo.removeOverride(base: base, quote: quote);
+
+  // ============================================
+  // 承担方成员(v38)
+  // ============================================
+
+  @override
+  Future<int> createMember({
+    required String name,
+    int? color,
+    int? sortOrder,
+    String? syncId,
+  }) =>
+      _memberRepo.createMember(
+        name: name,
+        color: color,
+        sortOrder: sortOrder,
+        syncId: syncId,
+      );
+
+  @override
+  Future<int> upsertMember({required String name, int? color}) =>
+      _memberRepo.upsertMember(name: name, color: color);
+
+  @override
+  Future<void> updateMember(
+    int id, {
+    String? name,
+    int? color,
+    int? sortOrder,
+  }) =>
+      _memberRepo.updateMember(id, name: name, color: color, sortOrder: sortOrder);
+
+  @override
+  Future<void> setMemberActive(int id, {required bool isActive}) =>
+      _memberRepo.setMemberActive(id, isActive: isActive);
+
+  @override
+  Future<void> deleteMember(int id) => _memberRepo.deleteMember(id);
+
+  @override
+  Future<Member?> getMemberById(int id) => _memberRepo.getMemberById(id);
+
+  @override
+  Future<Member?> getSelfMember() => _memberRepo.getSelfMember();
+
+  @override
+  Future<List<Member>> getAllMembers({bool includeInactive = true}) =>
+      _memberRepo.getAllMembers(includeInactive: includeInactive);
+
+  @override
+  Future<bool> isMemberNameDuplicate({required String name, int? excludeId}) =>
+      _memberRepo.isMemberNameDuplicate(name: name, excludeId: excludeId);
+
+  @override
+  Future<int> countTransactionsForMember(int memberId) =>
+      _memberRepo.countTransactionsForMember(memberId);
+
+  @override
+  Stream<List<Member>> watchAllMembers({bool includeInactive = true}) =>
+      _memberRepo.watchAllMembers(includeInactive: includeInactive);
+
+  @override
+  Future<void> updateMemberSortOrders(
+          List<({int id, int sortOrder})> updates) =>
+      _memberRepo.updateMemberSortOrders(updates);
 }

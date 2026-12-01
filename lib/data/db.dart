@@ -153,6 +153,11 @@ class Transactions extends Table {
   /// 单币种/未折算 == amount(隐含汇率 1.0)。账本维度统计读本列(?? amount),
   /// 账户维度(余额等)仍读 amount。
   RealColumn get nativeAmount => real().nullable()();
+
+  /// v38:承担方成员 id,指向 [Members].id。
+  /// **NULL 即"本人"**:迁移不扫存量数据,历史交易与新记账选"本人"都留 NULL,
+  /// 因此 `member_id IS NULL` 与"不过滤成员"语义相反,统计层必须显式区分。
+  IntColumn get memberId => integer().nullable()();
 }
 
 class RecurringTransactions extends Table {
@@ -436,6 +441,26 @@ class LedgerMembers extends Table {
   Set<Column> get primaryKey => {ledgerSyncId, userId};
 }
 
+/// 家庭记账的**承担方**成员表 → 一笔钱算谁的。
+///
+/// 与上方 [LedgerMembers] 无关:那是共享账本的协作成员(server 镜像,按
+/// ledgerSyncId+userId 主键),这里是用户自己维护的一份名单,全局共用、
+/// 不按账本隔离、也不随共享账本拉取。
+///
+/// 约束:`isSelf` 为 true 的行有且仅有一行("本人"),且不可删除 ——
+/// [Transactions.memberId] 的 NULL 语义依赖它。
+class Members extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get color => integer().nullable()(); // ARGB 显示色
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get isSelf => boolean().withDefault(const Constant(false))();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  TextColumn get syncId => text().nullable()(); // 云同步标识(一期未启用)
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// 共享账本里 Owner 的 user-global 分类镜像。Editor 在共享账本下打开"选分类"
 /// 弹窗读这表(而非自己的 Categories)。`GET /api/v1/ledgers/{id}/shared-resources`
 /// 拉来落库;`shared_resource_change` WS 事件增量更新。
@@ -514,6 +539,7 @@ class SharedLedgerTags extends Table {
   LocalChanges,
   SyncState,
   LedgerMembers,
+  Members,
   SharedLedgerCategories,
   SharedLedgerAccounts,
   SharedLedgerTags,
@@ -532,7 +558,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1306,6 +1332,13 @@ class BeeDatabase extends _$BeeDatabase {
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
             }
           }
+          if (from < 38) {
+            // v38: 承担方成员。member_id 全留 NULL(=本人),不扫存量数据。
+            await _createTableIfMissing(migrator, 'members', members);
+            await _addColumnIfMissing('transactions', 'member_id',
+                'ALTER TABLE transactions ADD COLUMN member_id INTEGER;');
+            await _seedDefaultMembers();
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1313,6 +1346,7 @@ class BeeDatabase extends _$BeeDatabase {
               'CREATE UNIQUE INDEX IF NOT EXISTS idx_rate_override_pair '
               'ON exchange_rate_overrides (base_currency, quote_currency);');
           await _createAgentMemoryFtsTable();
+          await _seedDefaultMembers();
         },
         beforeOpen: (_) => _ensureQueryIndexes(),
       );
@@ -1343,6 +1377,9 @@ class BeeDatabase extends _$BeeDatabase {
           'ON budgets(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_happened_at '
           'ON transactions(ledger_id, happened_at DESC)',
+      // v38 成员维度统计:单表过滤走本索引,不 JOIN Members 取名字。
+      'CREATE INDEX IF NOT EXISTS idx_transactions_member '
+          'ON transactions(member_id)',
     ]) {
       await customStatement(ddl);
     }
@@ -1383,6 +1420,41 @@ class BeeDatabase extends _$BeeDatabase {
       return;
     }
     await m.createTable(table);
+  }
+
+  /// v38:写入预设承担方成员。
+  ///
+  /// 幂等 —— members 表已有任意一行就跳过,迁移重跑 / 已建库升级都不会重复
+  /// 插入。时间字段显式赋值,不走 CURRENT_TIMESTAMP 默认值,避免与 dateTime
+  /// 的 Unix 秒存储格式混用。预设名按中文写死:onCreate 与 onUpgrade 都拿不到
+  /// l10n 上下文,用户可随手改名。
+  ///
+  /// 这里不写日志:onCreate 也会走到本方法,而单元测试用的内存库没有平台通道,
+  /// [logger] 会在 MethodChannel 初始化处抛断言,把整个测试套件带崩。
+  Future<void> _seedDefaultMembers() async {
+    final row =
+        await customSelect('SELECT COUNT(*) AS c FROM members').getSingle();
+    final raw = row.data['c'];
+    final count = raw is int ? raw : (raw is BigInt ? raw.toInt() : 0);
+    if (count > 0) return;
+    final now = DateTime.now();
+    const presets = <({String name, bool isSelf, int sortOrder})>[
+      (name: '本人', isSelf: true, sortOrder: 0),
+      (name: '配偶', isSelf: false, sortOrder: 1),
+      (name: '孩子', isSelf: false, sortOrder: 2),
+      (name: '父母', isSelf: false, sortOrder: 3),
+      (name: '家庭公共', isSelf: false, sortOrder: 4),
+      (name: '朋友', isSelf: false, sortOrder: 5),
+    ];
+    for (final preset in presets) {
+      await into(members).insert(MembersCompanion.insert(
+        name: preset.name,
+        isSelf: Value(preset.isSelf),
+        sortOrder: Value(preset.sortOrder),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ));
+    }
   }
 
   // Seed minimal data

@@ -502,7 +502,9 @@ INSERT INTO accounts(id,ledger_id,name,sync_id) SELECT x,99,'QA unique account '
         expect(hashRows(candidate), hashRows(oracle));
         expect(candidate.map((r) => r.t.id), oracle.map((r) => r.t.id));
         expect(monitor.maxBindings, lessThanOrEqualTo(400));
-        expect(monitor.cells, lessThan(330000));
+        // v38 起 transactions 新增 member_id 列,15k 行 join 的结果单元格数
+        // 实测由 330000 升到 330309,上限相应上调。
+        expect(monitor.cells, lessThan(335000));
         expect(
             identical(candidate.firstWhere((r) => r.t.id == 1).account,
                 candidate.firstWhere((r) => r.t.id == 9).account),
