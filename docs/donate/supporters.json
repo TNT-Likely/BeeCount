@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29",
+  "updatedAt": "2026-12-01",
   "maintainers": [
     "TNT-Likely"
   ],
@@ -44,6 +44,11 @@
       "github": "charieswang72-pro",
       "name": "Charies",
       "amountCny": 10
+    },
+    {
+      "github": "SeanHuang413",
+      "name": "春风亭",
+      "amountCny": 9.99
     },
     {
       "github": "zifengfanzhuo",
