@@ -89,7 +89,12 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
                       ? null
                       : widget.scope == 'year'
                           ? '${widget.month.year}'
-                          : '${widget.month.year}.${widget.month.month.toString().padLeft(2, '0')}')));
+                          : widget.scope == 'custom'
+                              ? formatCustomRangeLabel(
+                                  widget.data.start,
+                                  widget.data.end
+                                      .subtract(const Duration(days: 1)))
+                              : '${widget.month.year}.${widget.month.month.toString().padLeft(2, '0')}')));
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -2,6 +2,40 @@ import '../../../../data/db.dart' as db;
 import '../../../../utils/month_range.dart';
 import '../../../../utils/analytics_average.dart';
 
+typedef CustomDateRange = ({DateTime start, DateTime end});
+
+CustomDateRange defaultCustomRange({DateTime? clock}) {
+  final now = clock ?? DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  return (start: today.subtract(const Duration(days: 29)), end: today);
+}
+
+/// 根据自定义区间的起止日期（含两端）决定趋势图分桶粒度：
+/// ≤ 60 天按天，≤ 24 个月按月，更长按年。
+String customRangeBucket(DateTime start, DateTime endInclusive) {
+  final s = DateTime(start.year, start.month, start.day);
+  final e = DateTime(endInclusive.year, endInclusive.month, endInclusive.day);
+  final days = e.difference(s).inDays + 1;
+  if (days <= 60) return 'day';
+  final months = (e.year - s.year) * 12 + (e.month - s.month) + 1;
+  if (months <= 24) return 'month';
+  return 'year';
+}
+
+String formatCustomRangeLabel(DateTime start, DateTime endInclusive,
+    {DateTime? now}) {
+  final ref = now ?? DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final sameCurrentYear =
+      start.year == endInclusive.year && start.year == ref.year;
+  if (sameCurrentYear) {
+    return '${two(start.month)}.${two(start.day)} - ${two(endInclusive.month)}.${two(endInclusive.day)}';
+  }
+  final y1 = (start.year % 100).toString().padLeft(2, '0');
+  final y2 = (endInclusive.year % 100).toString().padLeft(2, '0');
+  return '$y1.${two(start.month)}.${two(start.day)} - $y2.${two(endInclusive.month)}.${two(endInclusive.day)}';
+}
+
 typedef AnalyticsCategory = ({
   int? id,
   String name,
@@ -22,13 +56,18 @@ class AnalyticsResult {
       required this.average,
       required this.empty,
       this.incomeTotal = 0,
-      this.expenseTotal = 0});
+      this.expenseTotal = 0,
+      this.elapsedDays = 0,
+      double? chartAverage})
+      : _chartAverage = chartAverage;
   final List<AnalyticsCategory> categories;
   final dynamic series;
   final DateTime start, end;
-  final int count;
+  final int count, elapsedDays;
   final double total, average, incomeTotal, expenseTotal;
+  final double? _chartAverage;
   final bool empty;
+  double get chartAverage => _chartAverage ?? average;
   List<double> get values => analyticsSeriesValues(series);
 }
 
@@ -40,6 +79,7 @@ Future<Map<String, AnalyticsResult>> loadAnalyticsViews(dynamic repo,
     required String scope,
     required DateTime selMonth,
     required int startDay,
+    CustomDateRange? customRange,
     DateTime? clock}) async {
   const types = ['expense', 'income', 'balance'];
   final results = await Future.wait(types.map((type) => loadAnalyticsData(repo,
@@ -48,6 +88,7 @@ Future<Map<String, AnalyticsResult>> loadAnalyticsViews(dynamic repo,
       type: type,
       selMonth: selMonth,
       startDay: startDay,
+      customRange: customRange,
       clock: clock)));
   return Map.unmodifiable({
     for (var i = 0; i < types.length; i++) types[i]: results[i],
@@ -60,12 +101,15 @@ Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
     required String type,
     required DateTime selMonth,
     required int startDay,
+    CustomDateRange? customRange,
     DateTime? clock}) async {
   // 时间范围
   late DateTime start;
   late DateTime end;
   final now = clock ?? DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
+  var customBucket = 'day';
+  var elapsedDays = 0;
 
   final sd = startDay;
   if (scope == 'month') {
@@ -83,9 +127,40 @@ Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
     // 当前年度周期：只到今天；历史：到年度周期末
     final isCurrentYear = !now.isBefore(range.start) && now.isBefore(range.end);
     end = isCurrentYear ? today.add(const Duration(days: 1)) : range.end;
+  } else if (scope == 'custom') {
+    final r = customRange ?? defaultCustomRange(clock: now);
+    final rawStart = DateTime(r.start.year, r.start.month, r.start.day);
+    final rawEnd = DateTime(r.end.year, r.end.month, r.end.day);
+    final endInclusive = rawEnd.isAfter(today) ? today : rawEnd;
+    start = rawStart.isAfter(endInclusive) ? endInclusive : rawStart;
+    end = endInclusive.add(const Duration(days: 1));
+    elapsedDays = endInclusive.difference(start).inDays + 1;
+    customBucket = customRangeBucket(start, endInclusive);
   } else {
     start = DateTime(1970, 1, 1);
     end = today.add(const Duration(days: 1));
+  }
+
+  Future<dynamic> seriesFor(String flow) {
+    if (scope == 'month') {
+      return repo.totalsByDay(
+          ledgerId: ledgerId, type: flow, start: start, end: end);
+    }
+    if (scope == 'year') {
+      return repo.totalsByMonth(
+          ledgerId: ledgerId, type: flow, year: selMonth.year);
+    }
+    if (scope == 'custom') {
+      return switch (customBucket) {
+        'day' => repo.totalsByDay(
+            ledgerId: ledgerId, type: flow, start: start, end: end),
+        'month' => repo.totalsByMonthInRange(
+            ledgerId: ledgerId, type: flow, start: start, end: end),
+        _ => repo.totalsByYearInRange(
+            ledgerId: ledgerId, type: flow, start: start, end: end),
+      };
+    }
+    return repo.totalsByYearSeries(ledgerId: ledgerId, type: flow);
   }
 
   // 按视角获取序列
@@ -95,34 +170,12 @@ Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
 
   if (type == 'balance') {
     // 结余模式：同时获取收入和支出数据
-    if (scope == 'month') {
-      incomeSeriesFuture = repo.totalsByDay(
-          ledgerId: ledgerId, type: 'income', start: start, end: end);
-      expenseSeriesFuture = repo.totalsByDay(
-          ledgerId: ledgerId, type: 'expense', start: start, end: end);
-      seriesFuture = Future.value([]); // 占位
-    } else if (scope == 'year') {
-      incomeSeriesFuture = repo.totalsByMonth(
-          ledgerId: ledgerId, type: 'income', year: selMonth.year);
-      expenseSeriesFuture = repo.totalsByMonth(
-          ledgerId: ledgerId, type: 'expense', year: selMonth.year);
-      seriesFuture = Future.value([]);
-    } else {
-      incomeSeriesFuture =
-          repo.totalsByYearSeries(ledgerId: ledgerId, type: 'income');
-      expenseSeriesFuture =
-          repo.totalsByYearSeries(ledgerId: ledgerId, type: 'expense');
-      seriesFuture = Future.value([]);
-    }
+    incomeSeriesFuture = seriesFor('income');
+    expenseSeriesFuture = seriesFor('expense');
+    seriesFuture = Future.value([]); // 占位
   } else {
     // 收入或支出模式
-    seriesFuture = scope == 'month'
-        ? repo.totalsByDay(
-            ledgerId: ledgerId, type: type, start: start, end: end)
-        : scope == 'year'
-            ? repo.totalsByMonth(
-                ledgerId: ledgerId, type: type, year: selMonth.year)
-            : repo.totalsByYearSeries(ledgerId: ledgerId, type: type);
+    seriesFuture = seriesFor(type);
   }
 
   final list = type == 'balance'
@@ -145,14 +198,18 @@ Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
   final rawValues = analyticsSeriesValues(seriesRaw);
   final empty = txCount == 0 ||
       (sum == 0 && (rawValues.isEmpty || rawValues.every((v) => v == 0)));
-  if (seriesRaw is List<({DateTime month, double total})>) {
+  if (scope == 'year' && seriesRaw is List<({DateTime month, double total})>) {
     final label = labelForDate(now, sd);
     if (selMonth.year == label.year) {
       seriesRaw = seriesRaw.where((e) => e.month.month <= label.month).toList();
     }
-  } else if (seriesRaw is List<({int year, double total})>) {
+  } else if (scope == 'all' && seriesRaw is List<({int year, double total})>) {
     seriesRaw = seriesRaw.where((e) => e.year <= now.year).toList();
   }
+  final seriesAvg = computeSeriesAverage(seriesRaw);
+  final summaryAvg = scope == 'custom'
+      ? (elapsedDays > 0 ? sum / elapsedDays : 0.0)
+      : seriesAvg;
   return AnalyticsResult(
       categories: catData,
       series: seriesRaw,
@@ -160,7 +217,9 @@ Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
       end: end,
       count: txCount,
       total: sum,
-      average: computeSeriesAverage(seriesRaw),
+      average: summaryAvg,
+      chartAverage: seriesAvg,
+      elapsedDays: elapsedDays,
       incomeTotal: type == 'balance'
           ? _getSumFromSeries(list[3])
           : type == 'income'

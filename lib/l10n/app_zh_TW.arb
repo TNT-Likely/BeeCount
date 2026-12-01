@@ -4068,5 +4068,56 @@
   "githubHonorRewardStargazer": "星點虛線環 · 社群星友徽章",
   "githubHonorRewardCode": "青瓷/靛青環 · 解鎖「青燈刻木」皮膚 · 築巢落款印",
   "githubHonorRewardDonation": "琥珀金環 · 解鎖「松間採蜜」皮膚 · 暖蜜落款印",
-  "githubHonorRewardCoCreator": "雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印"
+  "githubHonorRewardCoCreator": "雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印",
+  "v4InsightsCustomRangeTitle": "自訂時間",
+  "v4InsightsCustomPresets": "快捷區間",
+  "v4InsightsCustomDates": "起止日期",
+  "v4InsightsCustomStartDate": "開始日期",
+  "v4InsightsCustomEndDate": "結束日期",
+  "v4InsightsCustomApply": "套用",
+  "v4InsightsPresetLast7Days": "近 7 天",
+  "v4InsightsPresetLast30Days": "近 30 天",
+  "v4InsightsPresetThisQuarter": "本季度",
+  "v4InsightsPresetLastQuarter": "上季度",
+  "v4InsightsPresetLast6Months": "近半年",
+  "v4InsightsPresetLastYear": "近一年",
+  "v4InsightsCustomSpanDays": "共 {count} 天",
+  "@v4InsightsCustomSpanDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintDay": "已選 {count} 天 · 趨勢圖將按天顯示",
+  "@v4InsightsCustomHintDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintMonth": "已選 {count} 天 · 趨勢圖將自動按月彙總",
+  "@v4InsightsCustomHintMonth": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintYear": "已選 {count} 天 · 趨勢圖將自動按年彙總",
+  "@v4InsightsCustomHintYear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomInvalidOrder": "開始日期不能晚於結束日期",
+  "v4InsightsCustomFutureDate": "結束日期不能晚於今天",
+  "v4InsightsBucketDay": "按天",
+  "v4InsightsBucketMonth": "按月",
+  "v4InsightsBucketYear": "按年",
+  "v4InsightsAverageCustomDays": "按自訂區間內截至今天已發生的天數計算，沒有記帳的日期也計入；不包含未來日期。",
+  "v4InsightsCustomPosterSubtitle": "自訂區間收支總結"
 }

@@ -36,7 +36,15 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                 '${e.day.month.toString().padLeft(2, '0')}.${e.day.day.toString().padLeft(2, '0')}')
             .toList()
         : raw is List<({DateTime month, double total})>
-            ? raw.map((e) => l.homeMonth('${e.month.month}')).toList()
+            ? () {
+                final multiYear = raw.length > 1 &&
+                    raw.first.month.year != raw.last.month.year;
+                return raw
+                    .map((e) => multiYear
+                        ? '${(e.month.year % 100).toString().padLeft(2, '0')}.${e.month.month.toString().padLeft(2, '0')}'
+                        : l.homeMonth('${e.month.month}'))
+                    .toList();
+              }()
             : raw is List<({int year, double total})>
                 ? raw.map((e) => '${e.year}').toList()
                 : <String>[];
@@ -97,7 +105,7 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                 labels: labels,
                 valueLabels:
                     widget.data.values.map(widget.formatValue).toList(),
-                average: widget.data.average,
+                average: widget.data.chartAverage,
                 averageLabel: widget.averageLabel,
                 selected: selected,
                 highlightIndex: active < 0 ? null : active,
@@ -107,7 +115,7 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                 plotHeight: compact ? 132 : 145),
             const SizedBox(height: 5),
             Row(children: [
-              if (widget.scope != 'all')
+              if (widget.scope != 'all' && widget.scope != 'custom')
                 move(l.v4InsightsPreviousPeriod, 'ChevronLeft',
                     widget.onPrevious,
                     back: true),
@@ -119,7 +127,7 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
                           maxLines: 2,
                           style:
                               TextStyle(fontSize: 9, color: theme.hintColor)))),
-              if (widget.scope != 'all')
+              if (widget.scope != 'all' && widget.scope != 'custom')
                 move(l.v4InsightsNextPeriod, 'ChevronRight', widget.onNext)
             ])
           ]));

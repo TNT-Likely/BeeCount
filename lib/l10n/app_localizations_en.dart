@@ -10697,4 +10697,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get githubHonorRewardCoCreator => 'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop';
+
+  @override
+  String get v4InsightsCustomRangeTitle => 'Custom range';
+
+  @override
+  String get v4InsightsCustomPresets => 'Quick presets';
+
+  @override
+  String get v4InsightsCustomDates => 'Start & end date';
+
+  @override
+  String get v4InsightsCustomStartDate => 'Start date';
+
+  @override
+  String get v4InsightsCustomEndDate => 'End date';
+
+  @override
+  String get v4InsightsCustomApply => 'Apply';
+
+  @override
+  String get v4InsightsPresetLast7Days => 'Last 7d';
+
+  @override
+  String get v4InsightsPresetLast30Days => 'Last 30d';
+
+  @override
+  String get v4InsightsPresetThisQuarter => 'This quarter';
+
+  @override
+  String get v4InsightsPresetLastQuarter => 'Last quarter';
+
+  @override
+  String get v4InsightsPresetLast6Months => 'Last 6m';
+
+  @override
+  String get v4InsightsPresetLastYear => 'Last 1y';
+
+  @override
+  String v4InsightsCustomSpanDays(int count) {
+    return '$count days';
+  }
+
+  @override
+  String v4InsightsCustomHintDay(int count) {
+    return '$count days · Daily trend';
+  }
+
+  @override
+  String v4InsightsCustomHintMonth(int count) {
+    return '$count days · Monthly trend';
+  }
+
+  @override
+  String v4InsightsCustomHintYear(int count) {
+    return '$count days · Yearly trend';
+  }
+
+  @override
+  String get v4InsightsCustomInvalidOrder => 'Start date cannot be after end date';
+
+  @override
+  String get v4InsightsCustomFutureDate => 'End date cannot be after today';
+
+  @override
+  String get v4InsightsBucketDay => 'Daily';
+
+  @override
+  String get v4InsightsBucketMonth => 'Monthly';
+
+  @override
+  String get v4InsightsBucketYear => 'Yearly';
+
+  @override
+  String get v4InsightsAverageCustomDays => 'Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.';
+
+  @override
+  String get v4InsightsCustomPosterSubtitle => 'Custom range summary';
 }

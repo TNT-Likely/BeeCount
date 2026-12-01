@@ -317,10 +317,12 @@ class SharePosterService {
   static Future<void> showDynamicPosterPreview(
     BuildContext context,
     WidgetRef ref, {
-    required String type, // 'year', 'month', 'ledger'
+    required String type, // 'year', 'month', 'ledger', 'custom'
     required int ledgerId,
     int? year,
     int? month,
+    DateTime? customStart,
+    DateTime? customEnd,
   }) async {
     await showDialog(
       context: context,
@@ -329,6 +331,8 @@ class SharePosterService {
         ledgerId: ledgerId,
         year: year,
         month: month,
+        customStart: customStart,
+        customEnd: customEnd,
       ),
     );
   }

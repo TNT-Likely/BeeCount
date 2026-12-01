@@ -4750,5 +4750,56 @@
   "githubHonorRewardStargazer": "星点虚线环 · 社区星友徽章",
   "githubHonorRewardCode": "青瓷/靛青环 · 解锁「青灯刻木」皮肤 · 筑巢落款印",
   "githubHonorRewardDonation": "琥珀金环 · 解锁「松间采蜜」皮肤 · 暖蜜落款印",
-  "githubHonorRewardCoCreator": "双层金青皇冠环 · 解锁全部 3 套典藏皮肤 · 共创朱砂落款印"
+  "githubHonorRewardCoCreator": "双层金青皇冠环 · 解锁全部 3 套典藏皮肤 · 共创朱砂落款印",
+  "v4InsightsCustomRangeTitle": "自定义时间",
+  "v4InsightsCustomPresets": "快捷区间",
+  "v4InsightsCustomDates": "起止日期",
+  "v4InsightsCustomStartDate": "开始日期",
+  "v4InsightsCustomEndDate": "结束日期",
+  "v4InsightsCustomApply": "应用",
+  "v4InsightsPresetLast7Days": "近 7 天",
+  "v4InsightsPresetLast30Days": "近 30 天",
+  "v4InsightsPresetThisQuarter": "本季度",
+  "v4InsightsPresetLastQuarter": "上季度",
+  "v4InsightsPresetLast6Months": "近半年",
+  "v4InsightsPresetLastYear": "近一年",
+  "v4InsightsCustomSpanDays": "共 {count} 天",
+  "@v4InsightsCustomSpanDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintDay": "已选 {count} 天 · 趋势图将按天展示",
+  "@v4InsightsCustomHintDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintMonth": "已选 {count} 天 · 趋势图将自动按月聚合",
+  "@v4InsightsCustomHintMonth": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintYear": "已选 {count} 天 · 趋势图将自动按年聚合",
+  "@v4InsightsCustomHintYear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomInvalidOrder": "开始日期不能晚于结束日期",
+  "v4InsightsCustomFutureDate": "结束日期不能晚于今天",
+  "v4InsightsBucketDay": "按天",
+  "v4InsightsBucketMonth": "按月",
+  "v4InsightsBucketYear": "按年",
+  "v4InsightsAverageCustomDays": "按自定义区间内截至今天已发生的天数计算，没有记账的日期也计入；不包含未来日期。",
+  "v4InsightsCustomPosterSubtitle": "自定义区间收支总结"
 }

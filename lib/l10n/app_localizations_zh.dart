@@ -10629,6 +10629,83 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get githubHonorRewardCoCreator => '双层金青皇冠环 · 解锁全部 3 套典藏皮肤 · 共创朱砂落款印';
+
+  @override
+  String get v4InsightsCustomRangeTitle => '自定义时间';
+
+  @override
+  String get v4InsightsCustomPresets => '快捷区间';
+
+  @override
+  String get v4InsightsCustomDates => '起止日期';
+
+  @override
+  String get v4InsightsCustomStartDate => '开始日期';
+
+  @override
+  String get v4InsightsCustomEndDate => '结束日期';
+
+  @override
+  String get v4InsightsCustomApply => '应用';
+
+  @override
+  String get v4InsightsPresetLast7Days => '近 7 天';
+
+  @override
+  String get v4InsightsPresetLast30Days => '近 30 天';
+
+  @override
+  String get v4InsightsPresetThisQuarter => '本季度';
+
+  @override
+  String get v4InsightsPresetLastQuarter => '上季度';
+
+  @override
+  String get v4InsightsPresetLast6Months => '近半年';
+
+  @override
+  String get v4InsightsPresetLastYear => '近一年';
+
+  @override
+  String v4InsightsCustomSpanDays(int count) {
+    return '共 $count 天';
+  }
+
+  @override
+  String v4InsightsCustomHintDay(int count) {
+    return '已选 $count 天 · 趋势图将按天展示';
+  }
+
+  @override
+  String v4InsightsCustomHintMonth(int count) {
+    return '已选 $count 天 · 趋势图将自动按月聚合';
+  }
+
+  @override
+  String v4InsightsCustomHintYear(int count) {
+    return '已选 $count 天 · 趋势图将自动按年聚合';
+  }
+
+  @override
+  String get v4InsightsCustomInvalidOrder => '开始日期不能晚于结束日期';
+
+  @override
+  String get v4InsightsCustomFutureDate => '结束日期不能晚于今天';
+
+  @override
+  String get v4InsightsBucketDay => '按天';
+
+  @override
+  String get v4InsightsBucketMonth => '按月';
+
+  @override
+  String get v4InsightsBucketYear => '按年';
+
+  @override
+  String get v4InsightsAverageCustomDays => '按自定义区间内截至今天已发生的天数计算，没有记账的日期也计入；不包含未来日期。';
+
+  @override
+  String get v4InsightsCustomPosterSubtitle => '自定义区间收支总结';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21088,4 +21165,81 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get githubHonorRewardCoCreator => '雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印';
+
+  @override
+  String get v4InsightsCustomRangeTitle => '自訂時間';
+
+  @override
+  String get v4InsightsCustomPresets => '快捷區間';
+
+  @override
+  String get v4InsightsCustomDates => '起止日期';
+
+  @override
+  String get v4InsightsCustomStartDate => '開始日期';
+
+  @override
+  String get v4InsightsCustomEndDate => '結束日期';
+
+  @override
+  String get v4InsightsCustomApply => '套用';
+
+  @override
+  String get v4InsightsPresetLast7Days => '近 7 天';
+
+  @override
+  String get v4InsightsPresetLast30Days => '近 30 天';
+
+  @override
+  String get v4InsightsPresetThisQuarter => '本季度';
+
+  @override
+  String get v4InsightsPresetLastQuarter => '上季度';
+
+  @override
+  String get v4InsightsPresetLast6Months => '近半年';
+
+  @override
+  String get v4InsightsPresetLastYear => '近一年';
+
+  @override
+  String v4InsightsCustomSpanDays(int count) {
+    return '共 $count 天';
+  }
+
+  @override
+  String v4InsightsCustomHintDay(int count) {
+    return '已選 $count 天 · 趨勢圖將按天顯示';
+  }
+
+  @override
+  String v4InsightsCustomHintMonth(int count) {
+    return '已選 $count 天 · 趨勢圖將自動按月彙總';
+  }
+
+  @override
+  String v4InsightsCustomHintYear(int count) {
+    return '已選 $count 天 · 趨勢圖將自動按年彙總';
+  }
+
+  @override
+  String get v4InsightsCustomInvalidOrder => '開始日期不能晚於結束日期';
+
+  @override
+  String get v4InsightsCustomFutureDate => '結束日期不能晚於今天';
+
+  @override
+  String get v4InsightsBucketDay => '按天';
+
+  @override
+  String get v4InsightsBucketMonth => '按月';
+
+  @override
+  String get v4InsightsBucketYear => '按年';
+
+  @override
+  String get v4InsightsAverageCustomDays => '按自訂區間內截至今天已發生的天數計算，沒有記帳的日期也計入；不包含未來日期。';
+
+  @override
+  String get v4InsightsCustomPosterSubtitle => '自訂區間收支總結';
 }

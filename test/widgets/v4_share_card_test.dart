@@ -42,7 +42,9 @@ class _Renderer extends ShareCardRenderer {
       required bool hideIncome,
       required int ledgerId,
       int? year,
-      int? month}) async {
+      int? month,
+      DateTime? customStart,
+      DateTime? customEnd}) async {
     calls.add((type, hideIncome, ledgerId, year, month));
     if (gate != null) return gate!.future;
     if (fail) throw StateError('QA generation failure');
