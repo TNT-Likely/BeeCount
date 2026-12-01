@@ -487,7 +487,7 @@ void main() {
               repo: 'BeeCount', commits: 120, mergedPrs: 45, issues: 18),
         ],
         rateLimit: const GitHubRateLimit(limit: 5000, remaining: 4990),
-        fetchedAt: DateTime(2026, 11, 29),
+        fetchedAt: DateTime.now(),
       );
       await GitHubTokenStore.saveToken('ghp_owner_test_token_1234');
       await GitHubTokenStore.saveCachedProfile(profile);

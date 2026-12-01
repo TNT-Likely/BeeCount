@@ -583,4 +583,23 @@ void main() {
         ((dark.preview as MediaQuery).child as ColoredBox).color, Colors.black);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('暗黑模式启用整页皮肤时，皮肤卡片标签底色保持深色可读而非纯白', (t) async {
+    applyHeaderSkinWith(container.read, 'community_starlit_hive');
+    await mount(t, compact: true);
+    final loc = l(t);
+    final badgeText = find.descendant(
+      of: tile('anniversary'),
+      matching: find.text(loc.headerSkinAnimatedBadge),
+    );
+    await t.ensureVisible(badgeText);
+    await t.pumpAndSettle();
+    final box = t.widget<DecoratedBox>(
+      find.ancestor(of: badgeText, matching: find.byType(DecoratedBox)).first,
+    );
+    final color = (box.decoration as BoxDecoration).color!;
+    expect(color.a, 1.0);
+    expect(color.computeLuminance(), lessThan(0.25));
+    expect(t.takeException(), isNull);
+  });
 }

@@ -223,7 +223,9 @@ class _SkinTile extends StatelessWidget {
     ].join(' · ');
     Widget badge(String title) => DecoratedBox(
           decoration: BoxDecoration(
-              color: card.soft.withValues(alpha: 1),
+              // 整页皮肤启用时 soft 是半透明白（暗色 6%），直接拉满 alpha 会变成
+              // 纯白底配白字。先合成到不透明卡片底色上，无皮肤时 soft 本身不透明、结果不变。
+              color: Color.alphaBlend(card.soft, card.overlay),
               borderRadius: BorderRadius.circular(7)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
