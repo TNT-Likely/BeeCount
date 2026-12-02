@@ -22,6 +22,6 @@ description: 创建、复用或合并 BeeCount 家族仓库的 PR，关联已有
 
 ## 合并
 
-- 由用户授权，核对实际 head SHA、分支规则及本轮约定的验收结果。使用可校验预期 head 的合并入口，回读 GitHub 的 MERGED 状态和合并 SHA。网络失败后先查询远端。
+- 由用户授权，核对实际 head SHA、分支规则及本轮约定的验收结果。合并默认一律使用 **Squash Merge**（`method: "squash"` 或 `gh pr merge --squash`），保持 `main` 线性单提交历史；仅在用户明确要求保留多提交时才使用其他方式。使用可校验预期 head 的合并入口，回读 GitHub 的 MERGED 状态和合并 SHA。网络失败后先查询远端。
 - 合并成功或接续网页合并时，逐条回读本次应关闭的 Issue。若 Issue 已完整解决、所需 PR 均合入各自默认分支，且 Issue 仍打开，将它标为 `completed` 并回读确认。
 - 调用 beecount-qa-cleanup 查相同 PR 的已登记轮次。共用资源由该轮全部关联 PR 的合并状态决定。

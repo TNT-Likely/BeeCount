@@ -11,6 +11,7 @@
 
 - Commit messages must follow the project's Conventional Commits format and use Chinese for the subject and body.
 - Pull request titles and descriptions must use Chinese. PR titles must follow the same Conventional Commits format as commit messages.
+- Merge pull requests using **Squash Merge** (`method: "squash"` / `gh pr merge --squash`) by default to keep a clean single-commit linear history on `main`, unless the user explicitly asks to preserve individual commits.
 
 ## Local Device Data
 
