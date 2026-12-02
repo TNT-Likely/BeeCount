@@ -7899,6 +7899,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txFlagBudgetExcludedTag => 'No budget';
 
   @override
+  String get reimbursement => 'Reimbursement';
+
+  @override
+  String get reimbursementNone => 'Not reimbursed';
+
+  @override
+  String get reimbursementPending => 'Awaiting reimbursement';
+
+  @override
+  String get reimbursementDone => 'Reimbursed';
+
+  @override
+  String get reimbursementAdvancePending => 'Advances awaiting reimbursement';
+
+  @override
   String get txCurrencyLabel => 'Currency';
 
   @override

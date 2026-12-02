@@ -24,6 +24,8 @@ void main() {
         excludeFromBudget: true,
         currencyCode: 'JPY',
         nativeAmount: 6.15,
+        reimbursementStatus: 0,
+        reimbursedAmount: 0
       );
 
   for (final kind in ['expense', 'income', 'transfer']) {
@@ -66,6 +68,8 @@ void main() {
       categorySyncIdOverride: 'shared-cat',
       accountSyncIdOverride: 'shared-from',
       toAccountSyncIdOverride: 'shared-to',
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
     final page =
         TransactionEditorPage.copy(source: shared, tagIds: [-10], now: now);
@@ -86,6 +90,8 @@ void main() {
       happenedAt: oldDate,
       excludeFromStats: false,
       excludeFromBudget: false,
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
     final page =
         TransactionEditorPage.copy(source: empty, tagIds: tags, now: now);

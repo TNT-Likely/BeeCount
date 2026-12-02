@@ -109,7 +109,9 @@ Widget buildWidgetPreview({
                 amount: amount,
                 happenedAt: DateTime(2026, 7, date.day - age, 9, 12),
                 excludeFromStats: false,
-                excludeFromBudget: false),
+                excludeFromBudget: false,
+                reimbursementStatus: 0,
+                reimbursedAmount: 0),
             category: Category(
                 id: index + 1,
                 name: name,

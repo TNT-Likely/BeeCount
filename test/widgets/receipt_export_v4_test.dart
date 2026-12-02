@@ -24,7 +24,9 @@ TransactionReceiptData fixture() => TransactionReceiptData(
         currencyCode: 'USD',
         happenedAt: DateTime(2026, 10, 20),
         excludeFromStats: false,
-        excludeFromBudget: false),
+        excludeFromBudget: false,
+        reimbursementStatus: 0,
+        reimbursedAmount: 0),
     ledger: Ledger(
         id: 1,
         name: 'QA ledger',

@@ -7887,6 +7887,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txFlagBudgetExcludedTag => '不计预算';
 
   @override
+  String get reimbursement => '报销';
+
+  @override
+  String get reimbursementNone => '非报销';
+
+  @override
+  String get reimbursementPending => '报销中';
+
+  @override
+  String get reimbursementDone => '已报销';
+
+  @override
+  String get reimbursementAdvancePending => '垫付待报销';
+
+  @override
   String get txCurrencyLabel => '币种';
 
   @override
@@ -18512,6 +18527,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get txFlagBudgetExcludedTag => '不計預算';
+
+  @override
+  String get reimbursement => '報銷';
+
+  @override
+  String get reimbursementNone => '非報銷';
+
+  @override
+  String get reimbursementPending => '報銷中';
+
+  @override
+  String get reimbursementDone => '已報銷';
+
+  @override
+  String get reimbursementAdvancePending => '墊付待報銷';
 
   @override
   String get txCurrencyLabel => '幣種';

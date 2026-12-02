@@ -14896,6 +14896,36 @@ abstract class AppLocalizations {
   /// **'No budget'**
   String get txFlagBudgetExcludedTag;
 
+  /// No description provided for @reimbursement.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursement'**
+  String get reimbursement;
+
+  /// No description provided for @reimbursementNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reimbursed'**
+  String get reimbursementNone;
+
+  /// No description provided for @reimbursementPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting reimbursement'**
+  String get reimbursementPending;
+
+  /// No description provided for @reimbursementDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reimbursed'**
+  String get reimbursementDone;
+
+  /// No description provided for @reimbursementAdvancePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Advances awaiting reimbursement'**
+  String get reimbursementAdvancePending;
+
   /// No description provided for @txCurrencyLabel.
   ///
   /// In en, this message translates to:

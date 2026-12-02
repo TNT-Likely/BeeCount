@@ -68,6 +68,8 @@ void main() {
       excludeFromBudget: false,
       currencyCode: 'USD',
       nativeAmount: 86.4,
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
     final payload = EntitySerializer.serializeTransaction(tx);
     expect(payload['currencyCode'], 'USD');
@@ -81,6 +83,8 @@ void main() {
       happenedAt: DateTime.utc(2026, 7, 12),
       excludeFromStats: false,
       excludeFromBudget: false,
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
     final legacyPayload = EntitySerializer.serializeTransaction(legacy);
     expect(legacyPayload.containsKey('currencyCode'), isFalse);

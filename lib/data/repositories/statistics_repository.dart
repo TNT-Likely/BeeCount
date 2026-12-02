@@ -68,6 +68,16 @@ abstract class StatisticsRepository {
     required int year,
   });
 
+  /// 垫付待报销金额（仅 reimbursement_status=1 的支出，账本本位币口径）。
+  ///
+  /// 这部分既不计入支出也不计入收入，月报在支出下方单列展示。
+  /// 账户余额不受影响，仍按原始流水计算。
+  Future<double> advancePendingInRange({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  });
+
   /// §7 共享账本:返回该账本的 SharedLedgerCategories 行转 synthetic
   /// db.Category 索引(key = syntheticIdForSyncId(syncId))。统计页拿
   /// 这个 map 给 totalsByCategory 返回的 negative id 配上图标 / 自定义

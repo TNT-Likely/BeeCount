@@ -403,6 +403,8 @@ class LocalRepository extends BaseRepository {
     int? recurringId,
     String? currencyCode,
     double? nativeAmount,
+    int reimbursementStatus = 0,
+    double reimbursedAmount = 0,
   }) async {
     // v30 带折算兜底(02 §六):任何调用方(单币种记账/AI/周期模板)未传两字段
     // 时在此补齐 —— 外币先查有效汇率,取不到才 =amount(命中 L11 检测可捞回)。
@@ -432,6 +434,8 @@ class LocalRepository extends BaseRepository {
         recurringId: recurringId,
         currencyCode: cc,
         nativeAmount: na,
+        reimbursementStatus: reimbursementStatus,
+        reimbursedAmount: reimbursedAmount,
       );
       if (changeTracker != null) {
         final tx = await _transactionRepo.getTransactionById(id);
@@ -507,6 +511,8 @@ class LocalRepository extends BaseRepository {
     bool? excludeFromBudget,
     String? currencyCode,
     double? nativeAmount,
+    int? reimbursementStatus,
+    double? reimbursedAmount,
   }) async {
     return db.transaction(() async {
       final old = await _transactionRepo.getTransactionById(id);
@@ -555,6 +561,8 @@ class LocalRepository extends BaseRepository {
         excludeFromBudget: excludeFromBudget,
         currencyCode: effCurrency,
         nativeAmount: effNative,
+        reimbursementStatus: reimbursementStatus,
+        reimbursedAmount: reimbursedAmount,
       );
       if (changeTracker != null && old?.syncId != null) {
         final updated = await _transactionRepo.getTransactionById(id);
@@ -2445,6 +2453,18 @@ class LocalRepository extends BaseRepository {
       _statisticsRepo.yearlyTotals(
         ledgerId: ledgerId,
         year: year,
+      );
+
+  @override
+  Future<double> advancePendingInRange({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  }) =>
+      _statisticsRepo.advancePendingInRange(
+        ledgerId: ledgerId,
+        start: start,
+        end: end,
       );
 
   @override

@@ -606,7 +606,9 @@ void main() {
           excludeFromStats: false,
           excludeFromBudget: false,
           currencyCode: currency,
-          nativeAmount: native
+          nativeAmount: native,
+          reimbursementStatus: 0,
+          reimbursedAmount: 0,
         );
     for (final bad in [
       (to: cnyFrom, result: draft()),

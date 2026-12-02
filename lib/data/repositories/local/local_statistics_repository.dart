@@ -5,6 +5,7 @@ import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../statistics_repository.dart';
+import '../../../utils/reimbursement_amounts.dart';
 
 /// 本地统计Repository实现
 /// 基于 Drift 数据库实现
@@ -53,8 +54,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
       }
       names[id] = name;
       icons[id] = icon;
-      map.update(id, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      final own = personalExpenseAmount(t);
+      if (own <= 0) continue;
+      map.update(id, (v) => v + own, ifAbsent: () => own);
     }
     final list = map.entries
         .map((e) => (id: e.key, name: names[e.key] ?? resolveAppLocalizations(null).commonUncategorized, icon: icons[e.key], total: e.value))
@@ -76,6 +78,30 @@ class LocalStatisticsRepository implements StatisticsRepository {
           ..where((t) => t.ledgerSyncId.equals(syncId)))
         .get();
     return {for (final r in rows) r.syncId: r};
+  }
+
+  @override
+  Future<double> advancePendingInRange({
+    required int ledgerId,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final result = await db.customSelect(
+      '''
+      SELECT COALESCE(SUM(COALESCE(native_amount, amount)), 0) AS pending
+      FROM transactions
+      WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
+        AND exclude_from_stats = 0
+        AND type = 'expense' AND reimbursement_status = 1
+      ''',
+      variables: [
+        d.Variable<int>(ledgerId),
+        d.Variable<DateTime>(start),
+        d.Variable<DateTime>(end),
+      ],
+      readsFrom: {db.transactions},
+    ).getSingle();
+    return (result.data['pending'] as num?)?.toDouble() ?? 0.0;
   }
 
   @override
@@ -172,8 +198,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
         );
       }
 
-      map.update(id, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      final own = personalExpenseAmount(t);
+      if (own <= 0) continue;
+      map.update(id, (v) => v + own, ifAbsent: () => own);
     }
 
     final list = map.entries.map((e) {
@@ -210,8 +237,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
     for (final t in rows) {
       final dt = t.happenedAt.toLocal();
       final day = DateTime(dt.year, dt.month, dt.day);
-      map.update(day, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      final own = personalExpenseAmount(t);
+      if (own <= 0) continue;
+      map.update(day, (v) => v + own, ifAbsent: () => own);
     }
     // ensure full range continuity
     final result = <({DateTime day, double total})>[];
@@ -243,8 +271,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
     for (final t in rows) {
       // 年范围 [当年1月周期起点, 次年1月周期起点) 内的标签必属 year,直接取 month
       final label = labelForDate(t.happenedAt.toLocal(), sd);
-      map.update(label.month, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      final own = personalExpenseAmount(t);
+      if (own <= 0) continue;
+      map.update(label.month, (v) => v + own, ifAbsent: () => own);
     }
     final result = <({DateTime month, double total})>[];
     for (int m = 1; m <= 12; m++) {
@@ -272,8 +301,9 @@ class LocalStatisticsRepository implements StatisticsRepository {
       final y = labelForDate(t.happenedAt.toLocal(), sd).year;
       if (y < minYear) minYear = y;
       if (y > maxYear) maxYear = y;
-      map.update(y, (v) => v + (t.nativeAmount ?? t.amount),
-          ifAbsent: () => t.nativeAmount ?? t.amount);
+      final own = personalExpenseAmount(t);
+      if (own <= 0) continue;
+      map.update(y, (v) => v + own, ifAbsent: () => own);
     }
     final out = <({int year, double total})>[];
     for (int y = minYear; y <= maxYear; y++) {
@@ -293,7 +323,13 @@ class LocalStatisticsRepository implements StatisticsRepository {
       '''
       SELECT
         COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN
+          CASE reimbursement_status
+            WHEN 1 THEN 0
+            WHEN 2 THEN MAX(0, COALESCE(native_amount, amount) - reimbursed_amount)
+            ELSE COALESCE(native_amount, amount)
+          END
+        ELSE 0 END), 0) AS expense
       FROM transactions
       WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
         AND exclude_from_stats = 0
@@ -339,7 +375,13 @@ class LocalStatisticsRepository implements StatisticsRepository {
       '''
       SELECT
         COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN
+          CASE reimbursement_status
+            WHEN 1 THEN 0
+            WHEN 2 THEN MAX(0, COALESCE(native_amount, amount) - reimbursed_amount)
+            ELSE COALESCE(native_amount, amount)
+          END
+        ELSE 0 END), 0) AS expense
       FROM transactions
       WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
         AND exclude_from_stats = 0
@@ -372,7 +414,13 @@ class LocalStatisticsRepository implements StatisticsRepository {
       '''
       SELECT
         COALESCE(SUM(CASE WHEN type = 'income' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN COALESCE(native_amount, amount) ELSE 0 END), 0) AS expense
+        COALESCE(SUM(CASE WHEN type = 'expense' THEN
+          CASE reimbursement_status
+            WHEN 1 THEN 0
+            WHEN 2 THEN MAX(0, COALESCE(native_amount, amount) - reimbursed_amount)
+            ELSE COALESCE(native_amount, amount)
+          END
+        ELSE 0 END), 0) AS expense
       FROM transactions
       WHERE ledger_id = ?1 AND happened_at >= ?2 AND happened_at < ?3
         AND exclude_from_stats = 0

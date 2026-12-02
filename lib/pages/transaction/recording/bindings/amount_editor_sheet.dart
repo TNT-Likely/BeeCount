@@ -259,6 +259,11 @@ typedef AmountEditorResult = ({
   // 与折本位币快照(同币种 == amount;外币 = amount × 汇率,缺汇率已在提交前阻断)。
   String? currencyCode,
   double? nativeAmount,
+  // v39 报销:0=非报销 1=报销中 2=已报销。仅支出有效。
+  // reimbursedAmount 在"已报销"快捷路径下记全额(视为公司已全报),
+  // 到账/部分到账由报销模块另行改写。
+  int reimbursementStatus,
+  double reimbursedAmount,
 });
 
 class AmountEditorSheet extends ConsumerStatefulWidget {
@@ -286,6 +291,10 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final String transactionKind; // 'expense' / 'income' / 'transfer'，决定标记开关可见性
   final bool initialExcludeFromStats; // 不计入收支，编辑模式回显
   final bool initialExcludeFromBudget; // 不计入预算，编辑模式回显
+  /// v39 报销状态回显(0/1/2)。仅支出可见。
+  final int initialReimbursementStatus;
+  /// v39 已收回金额回显；"已报销"且未登记到账时等于支出金额。
+  final double initialReimbursedAmount;
   // v30 编辑模式回显:该笔的原币种与折算快照(用于推隐含汇率,只改备注时
   // 折算基准不漂移,.docs/multi-currency-ledger 01 §4.2)。
   final String? initialCurrencyCode;
@@ -320,6 +329,8 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.transactionKind = 'expense',
     this.initialExcludeFromStats = false,
     this.initialExcludeFromBudget = false,
+    this.initialReimbursementStatus = 0,
+    this.initialReimbursedAmount = 0,
     this.initialCurrencyCode,
     this.initialNativeAmount,
     this.fixedCurrencyCode,
@@ -391,6 +402,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   bool _excludeFromStats = false;
   bool _excludeFromBudget = false;
 
+  // v39 报销三态：0=非报销 1=报销中 2=已报销（仅支出可见）
+  int _reimbursementStatus = 0;
+  double _reimbursedAmount = 0;
+
   // v30 交易级多币种(L7 自动探测 + L12 无账户手选)
   String? _pickedCurrency; // 无账户时手选的币种;null = 本位币
   String? _selectedAccountCurrency; // 所选账户的币种(异步查,null = 未选/未知)
@@ -405,6 +420,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     _date = widget.initialDate;
     _excludeFromStats = widget.initialExcludeFromStats;
     _excludeFromBudget = widget.initialExcludeFromBudget;
+    _reimbursementStatus = widget.initialReimbursementStatus;
+    _reimbursedAmount = widget.initialReimbursedAmount;
     _selectedAccountId = widget.initialAccountId;
     _selectedTagIds = List.from(widget.initialTagIds ?? []);
     _pickedCurrency = widget.initialCurrencyCode?.toUpperCase();
@@ -808,6 +825,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             _excludeFromBudget,
         currencyCode: txCurrency,
         nativeAmount: nativeAmount,
+        // 报销只对支出生效;选"已报销"且没有实收记录时视为全额报销。
+        reimbursementStatus:
+            widget.transactionKind == 'expense' ? _reimbursementStatus : 0,
+        reimbursedAmount: widget.transactionKind != 'expense'
+            ? 0
+            : (_reimbursementStatus == 2
+                ? (_reimbursedAmount > 0 ? _reimbursedAmount : total.abs())
+                : 0),
       ));
     } catch (_) {
       if (mounted) {
@@ -1044,6 +1069,11 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   );
                 },
               ),
+            ],
+            // v39 报销三态（仅支出）：与账户选择同级的常驻行
+            if (widget.transactionKind == 'expense') ...[
+              const SizedBox(height: 6),
+              _buildReimbursementRow(),
             ],
             // 标签和附件选择区域（一行）
             const SizedBox(height: 8),
@@ -1429,6 +1459,59 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                         l10n.v4RecordingSelectCategory,
                 onSave: valid ? () => _submit(continueAdding: false) : null)),
       ),
+    );
+  }
+
+  /// v39 报销三态行：非报销 / 报销中 / 已报销（仅支出）。
+  ///
+  /// 选"已报销"表示钱在记账前就已收回（先垫后报），此时个人支出为 0；
+  /// 报销中表示垫付未收回，单列"垫付待报销"，不计入当期支出。
+  Widget _buildReimbursementRow() {
+    final l10n = AppLocalizations.of(context);
+    final textSize = 12.0.scaled(context, ref);
+    final primary = ref.watch(displaySkinPrimaryColorProvider);
+    final theme = Theme.of(context);
+    final idleColor = theme.colorScheme.onSurfaceVariant;
+    final options = <(int, String)>[
+      (0, l10n.reimbursementNone),
+      (1, l10n.reimbursementPending),
+      (2, l10n.reimbursementDone),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          l10n.reimbursement,
+          style: TextStyle(fontSize: textSize, color: idleColor),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final (value, label) in options)
+                ChoiceChip(
+                  label: Text(label),
+                  labelStyle: TextStyle(
+                    fontSize: textSize,
+                    color: _reimbursementStatus == value ? primary : idleColor,
+                  ),
+                  selected: _reimbursementStatus == value,
+                  onSelected: (_) => setState(() {
+                    _reimbursementStatus = value;
+                    // "已报销"未登记到账时按全额报销，提交时兜底。
+                    if (value != 2) _reimbursedAmount = 0;
+                  }),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  showCheckmark: false,
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

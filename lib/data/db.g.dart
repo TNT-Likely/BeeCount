@@ -2019,6 +2019,22 @@ class $TransactionsTable extends Transactions
   late final GeneratedColumn<int> memberId = GeneratedColumn<int>(
       'member_id', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _reimbursementStatusMeta =
+      const VerificationMeta('reimbursementStatus');
+  @override
+  late final GeneratedColumn<int> reimbursementStatus = GeneratedColumn<int>(
+      'reimbursement_status', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _reimbursedAmountMeta =
+      const VerificationMeta('reimbursedAmount');
+  @override
+  late final GeneratedColumn<double> reimbursedAmount = GeneratedColumn<double>(
+      'reimbursed_amount', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2042,7 +2058,9 @@ class $TransactionsTable extends Transactions
         excludeFromBudget,
         currencyCode,
         nativeAmount,
-        memberId
+        memberId,
+        reimbursementStatus,
+        reimbursedAmount
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2176,6 +2194,18 @@ class $TransactionsTable extends Transactions
       context.handle(_memberIdMeta,
           memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta));
     }
+    if (data.containsKey('reimbursement_status')) {
+      context.handle(
+          _reimbursementStatusMeta,
+          reimbursementStatus.isAcceptableOrUnknown(
+              data['reimbursement_status']!, _reimbursementStatusMeta));
+    }
+    if (data.containsKey('reimbursed_amount')) {
+      context.handle(
+          _reimbursedAmountMeta,
+          reimbursedAmount.isAcceptableOrUnknown(
+              data['reimbursed_amount']!, _reimbursedAmountMeta));
+    }
     return context;
   }
 
@@ -2232,6 +2262,10 @@ class $TransactionsTable extends Transactions
           .read(DriftSqlType.double, data['${effectivePrefix}native_amount']),
       memberId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}member_id']),
+      reimbursementStatus: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}reimbursement_status'])!,
+      reimbursedAmount: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}reimbursed_amount'])!,
     );
   }
 
@@ -2281,6 +2315,16 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   /// **NULL 即"本人"**:迁移不扫存量数据,历史交易与新记账选"本人"都留 NULL,
   /// 因此 `member_id IS NULL` 与"不过滤成员"语义相反,统计层必须显式区分。
   final int? memberId;
+
+  /// v39 报销状态:0=非报销(默认) 1=报销中 2=已报销。
+  /// 只对 type=expense 有意义;收入与转账恒为 0,不在 DB 层约束。
+  /// 该字段只影响**个人支出统计口径**,不影响账户余额、流水金额与列表展示。
+  final int reimbursementStatus;
+
+  /// v39 该笔实际收回的金额,账本本位币口径(与 nativeAmount 同基准)。
+  /// 报销中恒为 0;到账登记后写实收。个人支出 = 原金额 - 本字段(负值截断为 0)。
+  /// 不做"可报销金额"预估字段:打折只有到账时才知道,预估必然要二次修正。
+  final double reimbursedAmount;
   const Transaction(
       {required this.id,
       required this.ledgerId,
@@ -2303,7 +2347,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       required this.excludeFromBudget,
       this.currencyCode,
       this.nativeAmount,
-      this.memberId});
+      this.memberId,
+      required this.reimbursementStatus,
+      required this.reimbursedAmount});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2361,6 +2407,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     if (!nullToAbsent || memberId != null) {
       map['member_id'] = Variable<int>(memberId);
     }
+    map['reimbursement_status'] = Variable<int>(reimbursementStatus);
+    map['reimbursed_amount'] = Variable<double>(reimbursedAmount);
     return map;
   }
 
@@ -2415,6 +2463,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       memberId: memberId == null && nullToAbsent
           ? const Value.absent()
           : Value(memberId),
+      reimbursementStatus: Value(reimbursementStatus),
+      reimbursedAmount: Value(reimbursedAmount),
     );
   }
 
@@ -2449,6 +2499,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       currencyCode: serializer.fromJson<String?>(json['currencyCode']),
       nativeAmount: serializer.fromJson<double?>(json['nativeAmount']),
       memberId: serializer.fromJson<int?>(json['memberId']),
+      reimbursementStatus:
+          serializer.fromJson<int>(json['reimbursementStatus']),
+      reimbursedAmount: serializer.fromJson<double>(json['reimbursedAmount']),
     );
   }
   @override
@@ -2480,6 +2533,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'currencyCode': serializer.toJson<String?>(currencyCode),
       'nativeAmount': serializer.toJson<double?>(nativeAmount),
       'memberId': serializer.toJson<int?>(memberId),
+      'reimbursementStatus': serializer.toJson<int>(reimbursementStatus),
+      'reimbursedAmount': serializer.toJson<double>(reimbursedAmount),
     };
   }
 
@@ -2505,7 +2560,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           bool? excludeFromBudget,
           Value<String?> currencyCode = const Value.absent(),
           Value<double?> nativeAmount = const Value.absent(),
-          Value<int?> memberId = const Value.absent()}) =>
+          Value<int?> memberId = const Value.absent(),
+          int? reimbursementStatus,
+          double? reimbursedAmount}) =>
       Transaction(
         id: id ?? this.id,
         ledgerId: ledgerId ?? this.ledgerId,
@@ -2543,6 +2600,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
         nativeAmount:
             nativeAmount.present ? nativeAmount.value : this.nativeAmount,
         memberId: memberId.present ? memberId.value : this.memberId,
+        reimbursementStatus: reimbursementStatus ?? this.reimbursementStatus,
+        reimbursedAmount: reimbursedAmount ?? this.reimbursedAmount,
       );
   Transaction copyWithCompanion(TransactionsCompanion data) {
     return Transaction(
@@ -2592,6 +2651,12 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ? data.nativeAmount.value
           : this.nativeAmount,
       memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      reimbursementStatus: data.reimbursementStatus.present
+          ? data.reimbursementStatus.value
+          : this.reimbursementStatus,
+      reimbursedAmount: data.reimbursedAmount.present
+          ? data.reimbursedAmount.value
+          : this.reimbursedAmount,
     );
   }
 
@@ -2619,7 +2684,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('excludeFromBudget: $excludeFromBudget, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('nativeAmount: $nativeAmount, ')
-          ..write('memberId: $memberId')
+          ..write('memberId: $memberId, ')
+          ..write('reimbursementStatus: $reimbursementStatus, ')
+          ..write('reimbursedAmount: $reimbursedAmount')
           ..write(')'))
         .toString();
   }
@@ -2647,7 +2714,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
         excludeFromBudget,
         currencyCode,
         nativeAmount,
-        memberId
+        memberId,
+        reimbursementStatus,
+        reimbursedAmount
       ]);
   @override
   bool operator ==(Object other) =>
@@ -2674,7 +2743,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.excludeFromBudget == this.excludeFromBudget &&
           other.currencyCode == this.currencyCode &&
           other.nativeAmount == this.nativeAmount &&
-          other.memberId == this.memberId);
+          other.memberId == this.memberId &&
+          other.reimbursementStatus == this.reimbursementStatus &&
+          other.reimbursedAmount == this.reimbursedAmount);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Transaction> {
@@ -2700,6 +2771,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String?> currencyCode;
   final Value<double?> nativeAmount;
   final Value<int?> memberId;
+  final Value<int> reimbursementStatus;
+  final Value<double> reimbursedAmount;
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.ledgerId = const Value.absent(),
@@ -2723,6 +2796,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.currencyCode = const Value.absent(),
     this.nativeAmount = const Value.absent(),
     this.memberId = const Value.absent(),
+    this.reimbursementStatus = const Value.absent(),
+    this.reimbursedAmount = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -2747,6 +2822,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.currencyCode = const Value.absent(),
     this.nativeAmount = const Value.absent(),
     this.memberId = const Value.absent(),
+    this.reimbursementStatus = const Value.absent(),
+    this.reimbursedAmount = const Value.absent(),
   })  : ledgerId = Value(ledgerId),
         type = Value(type),
         amount = Value(amount);
@@ -2773,6 +2850,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<String>? currencyCode,
     Expression<double>? nativeAmount,
     Expression<int>? memberId,
+    Expression<int>? reimbursementStatus,
+    Expression<double>? reimbursedAmount,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2802,6 +2881,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (currencyCode != null) 'currency_code': currencyCode,
       if (nativeAmount != null) 'native_amount': nativeAmount,
       if (memberId != null) 'member_id': memberId,
+      if (reimbursementStatus != null)
+        'reimbursement_status': reimbursementStatus,
+      if (reimbursedAmount != null) 'reimbursed_amount': reimbursedAmount,
     });
   }
 
@@ -2827,7 +2909,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       Value<bool>? excludeFromBudget,
       Value<String?>? currencyCode,
       Value<double?>? nativeAmount,
-      Value<int?>? memberId}) {
+      Value<int?>? memberId,
+      Value<int>? reimbursementStatus,
+      Value<double>? reimbursedAmount}) {
     return TransactionsCompanion(
       id: id ?? this.id,
       ledgerId: ledgerId ?? this.ledgerId,
@@ -2854,6 +2938,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       currencyCode: currencyCode ?? this.currencyCode,
       nativeAmount: nativeAmount ?? this.nativeAmount,
       memberId: memberId ?? this.memberId,
+      reimbursementStatus: reimbursementStatus ?? this.reimbursementStatus,
+      reimbursedAmount: reimbursedAmount ?? this.reimbursedAmount,
     );
   }
 
@@ -2930,6 +3016,12 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (memberId.present) {
       map['member_id'] = Variable<int>(memberId.value);
     }
+    if (reimbursementStatus.present) {
+      map['reimbursement_status'] = Variable<int>(reimbursementStatus.value);
+    }
+    if (reimbursedAmount.present) {
+      map['reimbursed_amount'] = Variable<double>(reimbursedAmount.value);
+    }
     return map;
   }
 
@@ -2957,7 +3049,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('excludeFromBudget: $excludeFromBudget, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('nativeAmount: $nativeAmount, ')
-          ..write('memberId: $memberId')
+          ..write('memberId: $memberId, ')
+          ..write('reimbursementStatus: $reimbursementStatus, ')
+          ..write('reimbursedAmount: $reimbursedAmount')
           ..write(')'))
         .toString();
   }
@@ -14608,6 +14702,8 @@ typedef $$TransactionsTableCreateCompanionBuilder = TransactionsCompanion
   Value<String?> currencyCode,
   Value<double?> nativeAmount,
   Value<int?> memberId,
+  Value<int> reimbursementStatus,
+  Value<double> reimbursedAmount,
 });
 typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion
     Function({
@@ -14633,6 +14729,8 @@ typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion
   Value<String?> currencyCode,
   Value<double?> nativeAmount,
   Value<int?> memberId,
+  Value<int> reimbursementStatus,
+  Value<double> reimbursedAmount,
 });
 
 class $$TransactionsTableFilterComposer
@@ -14717,6 +14815,14 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get memberId => $composableBuilder(
       column: $table.memberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get reimbursementStatus => $composableBuilder(
+      column: $table.reimbursementStatus,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get reimbursedAmount => $composableBuilder(
+      column: $table.reimbursedAmount,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$TransactionsTableOrderingComposer
@@ -14803,6 +14909,14 @@ class $$TransactionsTableOrderingComposer
 
   ColumnOrderings<int> get memberId => $composableBuilder(
       column: $table.memberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get reimbursementStatus => $composableBuilder(
+      column: $table.reimbursementStatus,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get reimbursedAmount => $composableBuilder(
+      column: $table.reimbursedAmount,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -14879,6 +14993,12 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get memberId =>
       $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<int> get reimbursementStatus => $composableBuilder(
+      column: $table.reimbursementStatus, builder: (column) => column);
+
+  GeneratedColumn<double> get reimbursedAmount => $composableBuilder(
+      column: $table.reimbursedAmount, builder: (column) => column);
 }
 
 class $$TransactionsTableTableManager extends RootTableManager<
@@ -14929,6 +15049,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             Value<String?> currencyCode = const Value.absent(),
             Value<double?> nativeAmount = const Value.absent(),
             Value<int?> memberId = const Value.absent(),
+            Value<int> reimbursementStatus = const Value.absent(),
+            Value<double> reimbursedAmount = const Value.absent(),
           }) =>
               TransactionsCompanion(
             id: id,
@@ -14953,6 +15075,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             currencyCode: currencyCode,
             nativeAmount: nativeAmount,
             memberId: memberId,
+            reimbursementStatus: reimbursementStatus,
+            reimbursedAmount: reimbursedAmount,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -14977,6 +15101,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             Value<String?> currencyCode = const Value.absent(),
             Value<double?> nativeAmount = const Value.absent(),
             Value<int?> memberId = const Value.absent(),
+            Value<int> reimbursementStatus = const Value.absent(),
+            Value<double> reimbursedAmount = const Value.absent(),
           }) =>
               TransactionsCompanion.insert(
             id: id,
@@ -15001,6 +15127,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             currencyCode: currencyCode,
             nativeAmount: nativeAmount,
             memberId: memberId,
+            reimbursementStatus: reimbursementStatus,
+            reimbursedAmount: reimbursedAmount,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

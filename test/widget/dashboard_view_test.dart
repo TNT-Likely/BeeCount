@@ -49,6 +49,8 @@ void main() {
       happenedAt: happenedAt,
       excludeFromStats: false,
       excludeFromBudget: false,
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
   }
 

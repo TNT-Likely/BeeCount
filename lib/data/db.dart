@@ -158,6 +158,18 @@ class Transactions extends Table {
   /// **NULL 即"本人"**:迁移不扫存量数据,历史交易与新记账选"本人"都留 NULL,
   /// 因此 `member_id IS NULL` 与"不过滤成员"语义相反,统计层必须显式区分。
   IntColumn get memberId => integer().nullable()();
+
+  /// v39 报销状态:0=非报销(默认) 1=报销中 2=已报销。
+  /// 只对 type=expense 有意义;收入与转账恒为 0,不在 DB 层约束。
+  /// 该字段只影响**个人支出统计口径**,不影响账户余额、流水金额与列表展示。
+  IntColumn get reimbursementStatus =>
+      integer().withDefault(const Constant(0))();
+
+  /// v39 该笔实际收回的金额,账本本位币口径(与 nativeAmount 同基准)。
+  /// 报销中恒为 0;到账登记后写实收。个人支出 = 原金额 - 本字段(负值截断为 0)。
+  /// 不做"可报销金额"预估字段:打折只有到账时才知道,预估必然要二次修正。
+  RealColumn get reimbursedAmount =>
+      real().withDefault(const Constant(0))();
 }
 
 class RecurringTransactions extends Table {
@@ -558,7 +570,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1338,6 +1350,13 @@ class BeeDatabase extends _$BeeDatabase {
             await _addColumnIfMissing('transactions', 'member_id',
                 'ALTER TABLE transactions ADD COLUMN member_id INTEGER;');
             await _seedDefaultMembers();
+          }
+          if (from < 39) {
+            // v39: 报销三态 + 实收金额。存量交易全为"非报销",不扫数据。
+            await _addColumnIfMissing('transactions', 'reimbursement_status',
+                'ALTER TABLE transactions ADD COLUMN reimbursement_status INTEGER NOT NULL DEFAULT 0;');
+            await _addColumnIfMissing('transactions', 'reimbursed_amount',
+                'ALTER TABLE transactions ADD COLUMN reimbursed_amount REAL NOT NULL DEFAULT 0;');
           }
         },
         onCreate: (m) async {

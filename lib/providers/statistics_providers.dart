@@ -82,6 +82,23 @@ final monthlyTotalsProvider = FutureProvider.family
   return res;
 });
 
+// 统计：垫付待报销金额（v39 报销）。只统计"报销中"的支出，按发生月归集。
+// 该金额不计入当月支出，单独展示，避免垫付期把报表撑大。
+final advancePendingProvider = FutureProvider.family
+    .autoDispose<double, ({int ledgerId, DateTime month})>((ref, params) async {
+  final repo = ref.watch(repositoryProvider);
+  ref.watch(statsRefreshProvider);
+  final link = ref.keepAlive();
+  ref.onDispose(() => link.close());
+  final start = DateTime(params.month.year, params.month.month, 1);
+  final end = DateTime(params.month.year, params.month.month + 1, 1);
+  return repo.advancePendingInRange(
+    ledgerId: params.ledgerId,
+    start: start,
+    end: end,
+  );
+});
+
 // 统计：单个账户统计（余额、消费、收入）
 final accountStatsProvider = FutureProvider.family
     .autoDispose<({double balance, double expense, double income}), int>(

@@ -226,6 +226,8 @@ void main() {
           happenedAt: now,
           excludeFromStats: false,
           excludeFromBudget: false,
+          reimbursementStatus: 0,
+          reimbursedAmount: 0
         );
     const cat = Category(
         id: 1, name: '餐饮', kind: 'expense', icon: 'restaurant',

@@ -221,6 +221,9 @@ abstract class TransactionRepository {
     // nativeAmount 外币先按有效汇率折算,取不到才 =amount,详设计 02 §六)。
     String? currencyCode,
     double? nativeAmount,
+    // v39 报销：仅支出有效，0=非报销 1=报销中 2=已报销。
+    int reimbursementStatus = 0,
+    double reimbursedAmount = 0,
   });
 
   /// 批量新增交易，单事务内插入，返回插入条数。
@@ -278,6 +281,9 @@ abstract class TransactionRepository {
     // 做折算兜底。
     String? currencyCode,
     double? nativeAmount,
+    // v39 报销：null=不改动既有值。
+    int? reimbursementStatus,
+    double? reimbursedAmount,
   });
 
   /// 删除交易

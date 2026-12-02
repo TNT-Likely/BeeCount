@@ -76,7 +76,9 @@ db.Transaction local(int id, String note) => db.Transaction(
     happenedAt: DateTime(2026, 10, 20),
     note: note,
     excludeFromStats: false,
-    excludeFromBudget: false);
+    excludeFromBudget: false,
+    reimbursementStatus: 0,
+    reimbursedAmount: 0);
 
 List<SyncChange> changes({int perGroup = 1}) => [
       for (var i = 0; i < perGroup; i++)

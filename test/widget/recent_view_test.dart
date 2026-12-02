@@ -45,6 +45,8 @@ void main() {
       excludeFromStats: false,
       excludeFromBudget: false,
       currencyCode: currencyCode,
+      reimbursementStatus: 0,
+      reimbursedAmount: 0
     );
   }
 

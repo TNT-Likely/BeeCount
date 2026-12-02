@@ -52,6 +52,8 @@ class HomeOverview extends ConsumerWidget {
     ref.watch(monthlyTotalsProvider(params));
     final (income, expense) =
         ref.watch(lastMonthlyTotalsProvider(params)) ?? (0.0, 0.0);
+    final advancePending =
+        ref.watch(advancePendingProvider(params)).valueOrNull ?? 0;
     final hidden = ref.watch(hideAmountsProvider);
     final currency = ledger?.currency ?? 'CNY';
     final compact = ref.watch(compactAmountProvider);
@@ -110,6 +112,36 @@ class HomeOverview extends ConsumerWidget {
             ? const HomeBudgetSummary()
             : null,
       ),
+      // v39 报销：垫付未收回的金额单列，不计入上方支出。
+      if (advancePending > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 6, right: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(Icons.receipt_long_outlined,
+                  size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              const SizedBox(width: 4),
+              Text(
+                '${l10n.reimbursementAdvancePending} ',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                hidden
+                    ? '****'
+                    : '${getCurrencySymbol(currency)}${amount(advancePending)}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
     ]);
   }
 }

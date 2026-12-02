@@ -45,6 +45,8 @@ AnnualReportData reportData(String currency) => AnnualReportData(
         happenedAt: DateTime(reportYear, 1, 1),
         excludeFromStats: false,
         excludeFromBudget: false,
+        reimbursementStatus: 0,
+        reimbursedAmount: 0
       ),
     );
 
