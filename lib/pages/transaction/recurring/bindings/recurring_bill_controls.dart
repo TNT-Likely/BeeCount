@@ -89,6 +89,7 @@ class _RecurringBillsControlsState
           ]),
       Expanded(
           child: data.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => BeeEmptyState(
                   title: '${l.commonError}: $error',

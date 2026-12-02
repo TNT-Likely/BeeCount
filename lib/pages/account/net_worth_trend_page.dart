@@ -47,6 +47,7 @@ class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
                 NetWorthRange.values.firstWhere((v) => v.label(l) == label))),
         const SizedBox(height: 12),
         series.when(
+          skipLoadingOnReload: true,
           data: (daily) => V4NetWorthTrendContent(
               daily: daily,
               line: _line,

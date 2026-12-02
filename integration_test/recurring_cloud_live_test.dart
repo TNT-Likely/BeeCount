@@ -139,6 +139,27 @@ void main() {
     navigator.pop();
     await waitFor(find.byType(HomePage));
     await capture('03-app-cloud-transaction');
+
+    // Local-First verification: reopening RecurringTransactionPage must render
+    // the cached cloud recurring bill immediately with zero loading spinner.
+    navigator.push(MaterialPageRoute<void>(
+        builder: (_) => const RecurringTransactionPage()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(CloudRecurringPage), findsOneWidget);
+    expect(billName, findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await capture('04-app-recurring-reopen-instant');
+    (result['cases'] as List)
+        .removeWhere((c) => c['id'] == 'local-first-reopen');
+    (result['cases'] as List).add({
+      'id': 'local-first-reopen',
+      'status': 'PASS',
+      'detail': '二次进入周期记账页首帧命中本地缓存并立即显示规则卡片，零转圈。'
+    });
+    navigator.pop();
+    await waitFor(find.byType(HomePage));
+
     binding.reportData!
         .addAll({...result, 'run_id': runId, 'scenario': 'recurring-cloud'});
     await prefs.setString('qa_run_id', runId);

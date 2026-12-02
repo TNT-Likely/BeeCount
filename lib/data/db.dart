@@ -1343,6 +1343,22 @@ class BeeDatabase extends _$BeeDatabase {
           'ON budgets(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_happened_at '
           'ON transactions(ledger_id, happened_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
+          'ON transactions(category_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '
+          'ON transactions(account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_id '
+          'ON transactions(to_account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_recurring_id '
+          'ON transactions(recurring_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_sync_override '
+          'ON transactions(category_sync_id_override)',
+      'CREATE INDEX IF NOT EXISTS idx_categories_parent_id '
+          'ON categories(parent_id)',
+      'CREATE INDEX IF NOT EXISTS idx_local_changes_pending '
+          'ON local_changes(pushed_at, ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_attachments_file_name '
+          'ON transaction_attachments(file_name)',
     ]) {
       await customStatement(ddl);
     }

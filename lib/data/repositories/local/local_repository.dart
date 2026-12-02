@@ -2553,7 +2553,10 @@ class LocalRepository extends BaseRepository {
   Future<Transaction?> generateRecurringOccurrence({
     required int recurringId,
     required DateTime scheduledDate,
-  }) {
+  }) async {
+    // Local-First: check Cloud ownership before acquiring the SQLite write
+    // transaction lock so a network version probe never stalls DB writes.
+    if (await cloudExecutesRecurring()) return null;
     final targetDay =
         DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
     return db.transaction(() async {
@@ -2561,8 +2564,6 @@ class LocalRepository extends BaseRepository {
             ..where((r) => r.id.equals(recurringId)))
           .getSingleOrNull();
       if (current == null || !current.enabled || current.cloudHandoffKey != null) return null;
-      // Recheck inside the same transaction as the posting and cursor advance.
-      if (await cloudExecutesRecurring()) return null;
 
       if (current.lastGeneratedDate != null) {
         final lastDay = DateTime(

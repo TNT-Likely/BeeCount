@@ -16,20 +16,21 @@ import '../../utils/format_utils.dart';
 import '../shared/selectors/ledger_selector_dialog.dart';
 
 final transactionMoveAvailableProvider = FutureProvider<bool>((ref) async {
-  ref.watch(syncStatusRefreshProvider);
   final config = await ref.watch(activeCloudConfigProvider.future);
   if (config.type == CloudBackendType.local) return true;
   if (config.type != CloudBackendType.beecountCloud) return false;
   final cloud = await ref.watch(beecountCloudProviderInstance.future);
   if (cloud == null) return false;
-  try {
-    final server = await cloud.fetchServerVersion().timeout(
-          const Duration(seconds: 5),
-        );
-    return server.capabilities.contains('transaction_move_v1');
-  } catch (_) {
-    return false;
+  final info = ref.watch(beecountCloudServerInfoProvider).valueOrNull;
+  if (info != null) {
+    return info.capabilities.contains('transaction_move_v1');
   }
+  // Local-First: check persisted capabilities first so offline/cold-start
+  // sessions don't hide the action or trigger a duplicate `/version` request.
+  final persisted = await loadPersistedCloudCapabilities(cloud);
+  if (persisted.contains('transaction_move_v1')) return true;
+  final live = await ref.watch(beecountCloudServerInfoProvider.future);
+  return live?.capabilities.contains('transaction_move_v1') ?? false;
 });
 
 Future<int?> showTransactionMove(

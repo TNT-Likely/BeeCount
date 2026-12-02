@@ -1278,14 +1278,23 @@ class BeeCountCloudAuthService implements CloudAuthService {
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       _session = _BeeCountCloudSession.fromJson(json);
+      _emitCurrentUser();
       if (_isAccessTokenExpired(_session!)) {
-        await _refreshSessionOrClear();
-      } else {
-        _emitCurrentUser();
+        // Local-First: cold start must not block on network refresh. Refresh
+        // runs in the background and notifies listeners via authStateChanges.
+        unawaited(_refreshSessionOrClear());
       }
     } catch (_) {
       await _clearSession();
     }
+  }
+
+  /// Synchronous local-only snapshot of the persisted session without
+  /// triggering any network refresh or recovery login.
+  CloudUser? get cachedCurrentUser {
+    final session = _session;
+    if (session == null) return null;
+    return _toCloudUser(session);
   }
 
   @override
@@ -1409,8 +1418,16 @@ class BeeCountCloudAuthService implements CloudAuthService {
     try {
       await _refreshSession();
       return true;
-    } catch (_) {
+    } on _RefreshRejectedException {
       await _clearSession();
+      return false;
+    } on CloudNotAuthenticatedException {
+      await _clearSession();
+      return false;
+    } catch (_) {
+      // Transient network/server errors (offline, timeout, 5xx) must NOT wipe
+      // the persisted local session. Keep _session intact so the user remains
+      // signed in once connectivity returns.
       return false;
     }
   }
@@ -1834,9 +1851,13 @@ class BeeCountCloudAuthService implements CloudAuthService {
       path: '/auth/refresh',
       body: {'refresh_token': session.refreshToken},
     );
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw _RefreshRejectedException(
+          'Refresh token rejected (${response.statusCode}): ${_extractErrorMessage(response)}');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudAuthException(
-          'Refresh token failed: ${_extractErrorMessage(response)}');
+          'Refresh token failed (${response.statusCode}): ${_extractErrorMessage(response)}');
     }
 
     final payload = _decodeJsonObject(response.body);
@@ -1898,11 +1919,14 @@ class BeeCountCloudAuthService implements CloudAuthService {
         session.accessTokenExpiresAt.subtract(const Duration(seconds: 30)));
   }
 
+  static const Duration _defaultRequestTimeout = Duration(seconds: 20);
+
   Future<http.Response> _request({
     required String method,
     required String path,
     Map<String, dynamic>? body,
     String? accessToken,
+    Duration timeout = _defaultRequestTimeout,
   }) async {
     final uri = Uri.parse('$baseUrl$apiPrefix$path');
     final request = http.Request(method, uri);
@@ -1914,9 +1938,17 @@ class BeeCountCloudAuthService implements CloudAuthService {
       request.body = jsonEncode(body);
     }
 
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    final streamed = await _httpClient.send(request).timeout(timeout);
+    return http.Response.fromStream(streamed).timeout(timeout);
   }
+}
+
+class _RefreshRejectedException implements Exception {
+  _RefreshRejectedException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 class BeeCountCloudStorageService implements CloudStorageService {

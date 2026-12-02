@@ -105,7 +105,7 @@ final transactionDetailDataProvider = FutureProvider.autoDispose
   return loadTransactionDetail(ref.watch(repositoryProvider), request);
 });
 
-final transactionDetailDirectoryProvider = FutureProvider.autoDispose<String>(
+final transactionDetailDirectoryProvider = FutureProvider<String>(
     (ref) async =>
         (await ref.watch(attachmentServiceProvider).getAttachmentDirectory())
             .path);

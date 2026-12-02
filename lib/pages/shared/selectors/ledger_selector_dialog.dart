@@ -37,54 +37,58 @@ class LedgerSelectorDialog extends ConsumerStatefulWidget {
 }
 
 class _LedgerSelectorDialogState extends ConsumerState<LedgerSelectorDialog> {
-  late Future<List<Ledger>> ledgers;
+  Future<List<Ledger>>? ledgers;
   @override
   void initState() {
     super.initState();
-    ledgers = widget.candidates == null
-        ? ref.read(repositoryProvider).getAllLedgers()
-        : Future.value(widget.candidates!);
+    if (widget.candidates == null) {
+      ledgers = ref.read(repositoryProvider).getAllLedgers();
+    }
   }
+
+  Widget _picker(BuildContext context, AppLocalizations l, List<Ledger> list) =>
+      SizedBox(
+          height: math.min(400, MediaQuery.sizeOf(context).height * .45),
+          child: BeeLedgerPicker(
+              ledgers: [
+                for (final ledger in list)
+                  BeeLedgerChoice(
+                      id: '${ledger.id}',
+                      name: ledger.name,
+                      currency: ledger.currency)
+              ],
+              currentId: widget.currentLedgerId?.toString(),
+              searchLabel: l.commonSearch,
+              emptyLabel: l.ledgersEmpty,
+              currentLabel: l.aiChatEmptyCurrentLedger,
+              onSelected: (id) => Navigator.pop(context, int.parse(id))));
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final preset = widget.candidates;
     return BeeDialog(
         title: Text(widget.title ?? l.ledgerSelectTitle),
-        content: FutureBuilder<List<Ledger>>(
-            future: ledgers,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Column(mainAxisSize: MainAxisSize.min, children: [
-                  BeeStatus(
-                      label: '${l.commonError}: ${snapshot.error}',
-                      tone: BeeTone.error),
-                  BeeButton(
-                      label: l.helpCenterRetry,
-                      onPressed: () => setState(() => ledgers =
-                          ref.read(repositoryProvider).getAllLedgers()))
-                ]);
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return SizedBox(
-                  height:
-                      math.min(400, MediaQuery.sizeOf(context).height * .45),
-                  child: BeeLedgerPicker(
-                      ledgers: [
-                        for (final ledger in snapshot.data!)
-                          BeeLedgerChoice(
-                              id: '${ledger.id}',
-                              name: ledger.name,
-                              currency: ledger.currency)
-                      ],
-                      currentId: widget.currentLedgerId?.toString(),
-                      searchLabel: l.commonSearch,
-                      emptyLabel: l.ledgersEmpty,
-                      currentLabel: l.aiChatEmptyCurrentLedger,
-                      onSelected: (id) =>
-                          Navigator.pop(context, int.parse(id))));
-            }));
+        content: preset != null
+            ? _picker(context, l, preset)
+            : FutureBuilder<List<Ledger>>(
+                future: ledgers,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      BeeStatus(
+                          label: '${l.commonError}: ${snapshot.error}',
+                          tone: BeeTone.error),
+                      BeeButton(
+                          label: l.helpCenterRetry,
+                          onPressed: () => setState(() => ledgers =
+                              ref.read(repositoryProvider).getAllLedgers()))
+                    ]);
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return _picker(context, l, snapshot.data!);
+                }));
   }
 }

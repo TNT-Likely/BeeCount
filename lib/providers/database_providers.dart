@@ -117,8 +117,8 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 
 // 分类与交易笔数组合Provider（响应式版本）
 // 使用 autoDispose 在页面关闭时自动取消订阅
-final categoriesWithCountProvider = StreamProvider.autoDispose<
-    List<({Category category, int transactionCount})>>((ref) {
+final categoriesWithCountProvider =
+    StreamProvider<List<({Category category, int transactionCount})>>((ref) {
   final repo = ref.watch(repositoryProvider);
   // §7 决策 v25:Owner 资源不再 mirror 主表,管理页直接读主 Categories
   // 自然只看到用户自己 user-global 行,无需过滤。
@@ -143,7 +143,7 @@ final recurringTransactionsProvider =
 
 // 所有重复交易Provider（不限账本）
 final allRecurringTransactionsProvider =
-    StreamProvider.autoDispose<List<RecurringTransaction>>((ref) {
+    StreamProvider<List<RecurringTransaction>>((ref) {
   final repo = ref.watch(repositoryProvider);
   return repo.watchAllRecurringTransactions();
 });

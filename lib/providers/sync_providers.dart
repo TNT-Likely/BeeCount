@@ -439,7 +439,11 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
           );
         }
         try {
-          final user = await beeAuth.currentUser;
+          // Local-First: read the already-restored local session without
+          // blocking runtime startup on a network token refresh or login.
+          final user = beeAuth is BeeCountCloudAuthService
+              ? beeAuth.cachedCurrentUser
+              : await beeAuth.currentUser;
           if (user != null) {
             logger.info(
                 'CloudSync', 'BeeCount Cloud session ready: ${user.email}');
@@ -860,6 +864,24 @@ final currentAppVersionProvider = FutureProvider<String?>((ref) async {
   }
 });
 
+String _cloudCapabilitiesPrefsKey(BeeCountCloudProvider cloud) {
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return 'beecount_cloud_capabilities.$base/$prefix';
+}
+
+/// 读取本地持久化的服务端能力集合（离线/重启秒用，零网络）。
+Future<Set<String>> loadPersistedCloudCapabilities(
+    BeeCountCloudProvider cloud) async {
+  final prefs = await SharedPreferences.getInstance();
+  return (prefs.getStringList(_cloudCapabilitiesPrefsKey(cloud)) ?? const [])
+      .toSet();
+}
+
 /// BeeCount Cloud 公开 `/version` 完整信息（版本号、App 最低/推荐版本与能力）。
 ///
 /// **自动刷新**:依赖 [syncStatusRefreshProvider],每次同步完成或手动点「重新检测」
@@ -874,6 +896,21 @@ final beecountCloudServerInfoProvider =
     final info = await cloud.fetchServerVersion().timeout(
           const Duration(seconds: 6),
         );
+    if (info.version.isNotEmpty) {
+      final baseUrl = cloud.baseUrl;
+      if (baseUrl != null && baseUrl.isNotEmpty) {
+        unawaited(CloudServiceStore.recordCloudRecurringSupport(
+          baseUrl: baseUrl,
+          apiPrefix: cloud.apiPrefix ?? '/api/v1',
+          supported: info.capabilities.contains('recurring_rules_v1'),
+        ));
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _cloudCapabilitiesPrefsKey(cloud),
+        info.capabilities.toList(),
+      );
+    }
     return info.version.isEmpty ? null : info;
   } catch (_) {
     return null;

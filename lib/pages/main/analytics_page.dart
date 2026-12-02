@@ -22,6 +22,8 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     with _AnalyticsActions {
+  Map<String, AnalyticsResult>? _lastResult;
+
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 350;
@@ -36,7 +38,11 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     if (_queryKey != key) {
       _queryKey = key;
       _query = loadAnalyticsViews(repo,
-          ledgerId: id, scope: _scope, selMonth: month, startDay: sd);
+              ledgerId: id, scope: _scope, selMonth: month, startDay: sd)
+          .then((result) {
+        _lastResult = result;
+        return result;
+      });
     }
     return V4PageScaffold(
         body: Column(children: [
@@ -96,17 +102,10 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
               onChanged: (v) => setState(() => _scope = v))),
       Expanded(
           child: FutureBuilder<Map<String, AnalyticsResult>>(
-              key: ValueKey((
-                repo,
-                id,
-                month,
-                _scope,
-                sd,
-                DateUtils.dateOnly(DateTime.now())
-              )),
               future: _query,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
+                final resolved = snapshot.data ?? _lastResult;
+                if (resolved == null && snapshot.hasError) {
                   return BeeEmptyState(
                       title: l.commonError,
                       message: '${snapshot.error}',
@@ -114,11 +113,11 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                           label: l.v4RecordingRetry,
                           onPressed: () => setState(() => _queryKey = null)));
                 }
-                if (!snapshot.hasData) {
+                if (resolved == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 return AnalyticsContent(
-                    data: snapshot.data![_type]!,
+                    data: resolved[_type]!,
                     scope: _scope,
                     type: _type,
                     month: month,

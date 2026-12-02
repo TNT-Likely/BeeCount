@@ -119,10 +119,12 @@ class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
                     ])),
                 onTap: pickRateBase)),
         used.when(
+            skipLoadingOnReload: true,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) =>
                 error(() => ref.invalidate(usedCurrenciesProvider)),
             data: (currencies) => rates.when(
+                skipLoadingOnReload: true,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (_, __) =>
                     error(() => ref.invalidate(effectiveRatesProvider)),

@@ -35,6 +35,14 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // If a cached CloudRuleBook is already retained in Riverpod, kick off a
+      // silent background refresh without replacing the rendered list with a spinner.
+      if (ref.read(cloudRuleBookProvider(ledgerId)).hasValue) {
+        refresh();
+      }
+    });
     timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!busy &&
           ModalRoute.of(context)?.isCurrent == true &&
@@ -152,6 +160,7 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
     final l = AppLocalizations.of(context);
     final int id = selected ?? ref.watch(currentLedgerIdProvider);
     final data = ref.watch(cloudRuleBookProvider(id));
+    final cached = ref.watch(cachedCloudRuleBookProvider(id)).valueOrNull;
     ref.listen(pendingRecurringProvider(id), (previous, next) {
       if (previous?.hasValue == true &&
           next.hasValue &&
@@ -159,11 +168,139 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
         ref.invalidate(cloudRuleBookProvider(id));
       }
     });
-    final book = data.valueOrNull;
+    final CloudRuleBook? book = data.valueOrNull ??
+        (cached != null && data.hasError
+            ? CloudRuleBook(
+                cached.api, cached.ledger, cached.scope, cached.snapshot, true)
+            : cached);
     final old = (ref.watch(pendingRecurringProvider(id)).valueOrNull ?? [])
         .where((r) =>
             r.cloudHandoffScope == null || r.cloudHandoffScope == book?.scope)
         .toList();
+    Widget buildBody() {
+      if (book == null) {
+        return data.when(
+          skipLoadingOnReload: true,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => BeeEmptyState(
+              title: cloudRuleError(context, e),
+              action: BeeButton(label: l.v4RecordingRetry, onPressed: refresh)),
+          data: (_) => const SizedBox.shrink(),
+        );
+      }
+      final activeBook = book;
+      return ListView(padding: const EdgeInsets.all(17), children: [
+        BeeRecurringUsageNotice(
+            title: activeBook.ledger.name,
+            description: activeBook.offline
+                ? l.cloudRecurringCached
+                : activeBook.schedulerEnabled
+                    ? l.cloudRecurringOwner
+                    : l.cloudRecurringPausedService),
+        FutureBuilder<List<RuleJson>>(
+            future: storedDrafts(activeBook),
+            builder: (_, s) => Column(children: [
+                  for (final draft in s.data ?? <RuleJson>[])
+                    ListTile(
+                        title: Text(l.cloudRecurringDraft),
+                        subtitle: Text(draft['data']['name'].toString()),
+                        trailing: IconButton(
+                            icon: const Icon(Icons.close),
+                            tooltip: l.commonRemove,
+                            onPressed: () async {
+                              final prefs =
+                                  await SharedPreferences.getInstance();
+                              await prefs.remove(
+                                  '${activeBook.draftKey}.${draft['record_id'] ?? draft['client_id']}');
+                              if (mounted) setState(() {});
+                            }),
+                        onTap: () => edit(activeBook,
+                            draft: draft,
+                            row: activeBook.rules
+                                .where((r) => r.id == draft['record_id'])
+                                .firstOrNull)),
+                ])),
+        if (old.isNotEmpty)
+          Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(l.cloudRecurringPending)),
+        for (final local in old)
+          ListTile(
+              title: Text(local.note ??
+                  (local.type == 'transfer'
+                      ? l.transferTitle
+                      : local.type == 'income'
+                          ? l.categoryIncome
+                          : l.categoryExpense)),
+              subtitle: Text([
+                '${local.amount} · ${ruleDate(local.startDate)}',
+                if (local.cloudHandoffIssue == 'similar')
+                  l.cloudRecurringSimilar,
+                if (local.cloudHandoffIssue == 'history')
+                  l.cloudRecurringManualReview,
+                if (local.cloudHandoffIssue == 'invalid')
+                  l.cloudRecurringInvalid,
+              ].join('\n')),
+              trailing: local.cloudHandoffIssue == null
+                  ? Text(l.cloudRecurringWaiting,
+                      style: Theme.of(context).textTheme.bodySmall)
+                  : TextButton(
+                      onPressed: busy ||
+                              activeBook.offline ||
+                              !activeBook.canCreate
+                          ? null
+                          : () => run(() => adopt(activeBook, local)),
+                      child: Text(l.cloudRecurringReview))),
+        if (activeBook.rules.isEmpty && old.isEmpty)
+          BeeEmptyState(
+              title: l.recurringTransactionEmpty,
+              action: activeBook.canCreate
+                  ? BeeButton(
+                      label: l.recurringTransactionAdd,
+                      onPressed: () => edit(activeBook))
+                  : null),
+        for (final row in activeBook.rules)
+          Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: BeeRecurringBillCard(
+                  title: row.name,
+                  ledger: activeBook.ledger.name,
+                  frequency: recurringEditorIntervalLabel(
+                      l,
+                      RecurringFrequency.fromString(
+                          row.config['frequency'] as String),
+                      row.config['interval'] as int),
+                  icon: const BeeLineIcon('Repeat2'),
+                  amount: Text([
+                    row.tx['amount'],
+                    activeBook.currencyFor(row.tx),
+                  ].where((value) => value != null).join(' ')),
+                  note: row.displayNote,
+                  enabled: row.status == 'active' || row.status == 'executing',
+                  toggleLabel: l.recurringTransactionTitle,
+                  busy: busy ||
+                      (!activeBook.offline && row.status == 'executing'),
+                  nextRunCaption: l.cloudRecurringOwner,
+                  nextRunLabel: row.status == 'paused'
+                      ? l.v4RecurringStatusPaused
+                      : row.next?.substring(0, 10) ??
+                          l.v4RecurringStatusCompleted,
+                  onOpen: row.canEdit ? () => edit(activeBook, row: row) : null,
+                  onToggle: !row.canEdit ||
+                          activeBook.offline ||
+                          row.status == 'completed'
+                      ? null
+                      : (v) => run(() async {
+                            await activeBook.change({
+                              'action': v ? 'resume' : 'pause',
+                              'record_id': row.id,
+                              'expected_revision': row.revision,
+                              'confirm': true
+                            });
+                          }))),
+      ]);
+    }
+
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -189,128 +326,7 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                     ? () => edit(book)
                     : null),
           ]),
-      Expanded(
-          child: data.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => BeeEmptyState(
-                  title: cloudRuleError(context, e),
-                  action:
-                      BeeButton(label: l.v4RecordingRetry, onPressed: refresh)),
-              data: (book) =>
-                  ListView(padding: const EdgeInsets.all(17), children: [
-                    BeeRecurringUsageNotice(
-                        title: book.ledger.name,
-                        description: book.offline
-                            ? l.cloudRecurringCached
-                            : book.schedulerEnabled
-                                ? l.cloudRecurringOwner
-                                : l.cloudRecurringPausedService),
-                    FutureBuilder<List<RuleJson>>(
-                        future: storedDrafts(book),
-                        builder: (_, s) => Column(children: [
-                              for (final draft in s.data ?? <RuleJson>[])
-                                ListTile(
-                                    title: Text(l.cloudRecurringDraft),
-                                    subtitle:
-                                        Text(draft['data']['name'].toString()),
-                                    trailing: IconButton(
-                                        icon: const Icon(Icons.close),
-                                        tooltip: l.commonRemove,
-                                        onPressed: () async {
-                                          final prefs = await SharedPreferences
-                                              .getInstance();
-                                          await prefs.remove(
-                                              '${book.draftKey}.${draft['record_id'] ?? draft['client_id']}');
-                                          if (mounted) setState(() {});
-                                        }),
-                                    onTap: () => edit(book,
-                                        draft: draft,
-                                        row: book.rules
-                                            .where((r) =>
-                                                r.id == draft['record_id'])
-                                            .firstOrNull)),
-                            ])),
-                    if (old.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(l.cloudRecurringPending)),
-                    for (final local in old)
-                      ListTile(
-                          title: Text(local.note ??
-                              (local.type == 'transfer'
-                                  ? l.transferTitle
-                                  : local.type == 'income'
-                                      ? l.categoryIncome
-                                      : l.categoryExpense)),
-                          subtitle: Text([
-                            '${local.amount} · ${ruleDate(local.startDate)}',
-                            if (local.cloudHandoffIssue == 'similar')
-                              l.cloudRecurringSimilar,
-                            if (local.cloudHandoffIssue == 'history')
-                              l.cloudRecurringManualReview,
-                            if (local.cloudHandoffIssue == 'invalid')
-                              l.cloudRecurringInvalid,
-                          ].join('\n')),
-                          trailing: local.cloudHandoffIssue == null
-                              ? Text(l.cloudRecurringWaiting,
-                                  style: Theme.of(context).textTheme.bodySmall)
-                              : TextButton(
-                                  onPressed:
-                                      busy || book.offline || !book.canCreate
-                                          ? null
-                                          : () => run(() => adopt(book, local)),
-                                  child: Text(l.cloudRecurringReview))),
-                    if (book.rules.isEmpty && old.isEmpty)
-                      BeeEmptyState(
-                          title: l.recurringTransactionEmpty,
-                          action: book.canCreate
-                              ? BeeButton(
-                                  label: l.recurringTransactionAdd,
-                                  onPressed: () => edit(book))
-                              : null),
-                    for (final row in book.rules)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: BeeRecurringBillCard(
-                              title: row.name,
-                              ledger: book.ledger.name,
-                              frequency: recurringEditorIntervalLabel(
-                                  l,
-                                  RecurringFrequency.fromString(
-                                      row.config['frequency'] as String),
-                                  row.config['interval'] as int),
-                              icon: const BeeLineIcon('Repeat2'),
-                              amount: Text([
-                                row.tx['amount'],
-                                book.currencyFor(row.tx),
-                              ].where((value) => value != null).join(' ')),
-                              note: row.displayNote,
-                              enabled: row.status == 'active' ||
-                                  row.status == 'executing',
-                              toggleLabel: l.recurringTransactionTitle,
-                              busy: busy ||
-                                  (!book.offline && row.status == 'executing'),
-                              nextRunCaption: l.cloudRecurringOwner,
-                              nextRunLabel: row.status == 'paused'
-                                  ? l.v4RecurringStatusPaused
-                                  : row.next?.substring(0, 10) ??
-                                      l.v4RecurringStatusCompleted,
-                              onOpen: row.canEdit
-                                  ? () => edit(book, row: row)
-                                  : null,
-                              onToggle: !row.canEdit ||
-                                      book.offline ||
-                                      row.status == 'completed'
-                                  ? null
-                                  : (v) => run(() async {
-                                        await book.change({
-                                          'action': v ? 'resume' : 'pause',
-                                          'record_id': row.id,
-                                          'expected_revision': row.revision,
-                                          'confirm': true
-                                        });
-                                      }))),
-                  ])))
+      Expanded(child: buildBody())
     ]));
   }
 }

@@ -166,4 +166,50 @@ extension RecurringHandoffSync on SyncEngine {
             r.cloudRuleId.isNull() &
             (r.cloudHandoffKey.isNull() | r.cloudHandoffScope.equals(scope))))
       .write(RecurringTransactionsCompanion(cloudHandoffIssue: d.Value(issue)));
+
+  /// Best-effort background warmup of the local recurring rules cache so
+  /// opening the recurring bills page renders immediately with zero spinner.
+  Future<void> _warmRecurringRulesCache(Ledger ledger) async {
+    try {
+      if (!await CloudServiceStore()
+          .usesCloudRecurringRules(allowNetworkProbe: false)) {
+        return;
+      }
+      final auth = provider.auth;
+      final user =
+          auth is BeeCountCloudAuthService ? auth.cachedCurrentUser : null;
+      if (user == null) return;
+      final external = ledger.syncId ?? ledger.id.toString();
+      final scope = ruleScope(provider, user.id, external);
+      final results = await Future.wait<dynamic>([
+        provider.recurringRules(external),
+        provider
+            .fetchSharedResources(ledgerId: external)
+            .then<dynamic>((value) => value)
+            .catchError((_) => null),
+      ]);
+      final response = results[0] as RuleJson;
+      final refs = results[1];
+      if (refs != null) {
+        response['categories'] = [
+          for (final c in refs.categories)
+            {
+              'id': c.syncId,
+              'name': c.name,
+              'kind': c.kind,
+              'icon': c.icon,
+              'parent_id': c.parentSyncId,
+            }
+        ];
+        response['accounts'] = [
+          for (final a in refs.accounts)
+            {'id': a.syncId, 'name': a.name, 'currency': a.currency}
+        ];
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('recurring-cache.$scope', jsonEncode(response));
+    } catch (_) {
+      // Non-blocking best-effort cache warmup.
+    }
+  }
 }

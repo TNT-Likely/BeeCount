@@ -37,6 +37,17 @@ class CustomIconService {
 
   CustomIconService();
 
+  static String? _cachedIconDirPath;
+
+  /// Synchronous icon path resolver once the documents directory has been
+  /// resolved at least once. Returns null only before the first resolution.
+  static String? resolveIconPathSync(String relativePath) {
+    final dirPath = _cachedIconDirPath;
+    if (dirPath == null) return null;
+    final fileName = path.basename(relativePath);
+    return path.join(dirPath, fileName);
+  }
+
   /// 获取自定义图标存储目录
   Future<Directory> getIconDirectory() async {
     final appDir = await getApplicationDocumentsDirectory();
@@ -44,6 +55,7 @@ class CustomIconService {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
+    _cachedIconDirPath = dir.path;
     return dir;
   }
 

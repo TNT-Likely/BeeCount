@@ -28,8 +28,8 @@ final sharedResourceRefreshProvider = StateProvider<int>((ref) => 0);
 /// Sprint 5.1 边界:watch sharedResourceRefreshProvider 让 WS 重连后(server
 /// 不持久化离线 member_change 事件)自动重拉,避免被踢 / 新成员加入但本地
 /// 列表 stale 的窗口。
-final ledgerMembersProvider = FutureProvider.autoDispose
-    .family<List<BeeCountCloudLedgerMember>, String>((ref, ledgerId) async {
+final ledgerMembersProvider = FutureProvider.family<
+    List<BeeCountCloudLedgerMember>, String>((ref, ledgerId) async {
   ref.watch(sharedResourceRefreshProvider);
   final cloud = await ref.watch(beecountCloudProviderInstance.future);
   if (cloud == null) return const [];

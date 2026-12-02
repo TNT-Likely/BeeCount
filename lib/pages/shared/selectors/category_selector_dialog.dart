@@ -98,6 +98,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
 class _CategorySelectorDialogState
     extends ConsumerState<CategorySelectorDialog> {
   late Future<CategorySelectorData> _future;
+  CategorySelectorData? _lastData;
   late Object _loadedSignature;
 
   Object _signature() => (
@@ -106,12 +107,15 @@ class _CategorySelectorDialogState
         ref.read(syncGenerationProvider)
       );
 
-  Future<CategorySelectorData> _load() =>
-      loadCategorySelectorData(ref.read(repositoryProvider),
-          ledgerId: widget.ledgerId,
-          onlyTopLevel: widget.onlyTopLevel,
-          showTransactionCount: widget.showTransactionCount,
-          categoryFilter: widget.categoryFilter);
+  Future<CategorySelectorData> _load() async {
+    final data = await loadCategorySelectorData(ref.read(repositoryProvider),
+        ledgerId: widget.ledgerId,
+        onlyTopLevel: widget.onlyTopLevel,
+        showTransactionCount: widget.showTransactionCount,
+        categoryFilter: widget.categoryFilter);
+    _lastData = data;
+    return data;
+  }
 
   @override
   void initState() {
@@ -158,10 +162,12 @@ class _CategorySelectorDialogState
         child: FutureBuilder<CategorySelectorData>(
           future: _future,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+            final resolved = snapshot.data ?? _lastData;
+            if (resolved == null &&
+                snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) {
+            if (resolved == null && snapshot.hasError) {
               return Center(
                   child: BeeStatus(
                 label: l.v4RecordingCategoriesFailed,
@@ -173,7 +179,7 @@ class _CategorySelectorDialogState
                         })),
               ));
             }
-            final data = snapshot.requireData;
+            final data = resolved!;
             final records = data.categories
                 .where((c) =>
                     (widget.type == 'all' || c.kind == widget.type) &&

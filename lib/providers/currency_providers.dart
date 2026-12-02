@@ -108,30 +108,38 @@ final effectiveRatesProvider =
   );
 });
 
-/// 币种选择弹窗的展示汇率:1 该币种 ≈ ? base。拉一次全量(fawaz base→quote
-/// 全量返回),手动 override 优先。仅展示用,不落库。family key = base(大写)。
-/// 值 = 「1 quote 币种 = value base」(便于 UI 显示 1 JPY ≈ 0.048 CNY)。
+/// 币种选择弹窗的展示汇率:1 该币种 ≈ ? base。
+/// Local-First: 先读本地已落库的自动汇率 + 手动 override（0ms、离线可用），
+/// 后台静默尝试刷新公网汇率（不阻塞弹窗或 UI 路径）。
 final currencyPickerRatesProvider =
     FutureProvider.family<Map<String, double>, String>((ref, base) async {
   ref.watch(rateRefreshTickProvider);
+  ref.watch(statsRefreshProvider);
   final baseUp = base.toUpperCase();
   final repo = ref.watch(repositoryProvider);
   final out = <String, double>{};
-  // 先公网/服务端全量(1 base = y quote → 1 quote = 1/y base)
+  // 1. 先读本地自动汇率（毫秒级、离线可用）
   try {
-    final result = await ref.read(exchangeRateServiceProvider).fetch(baseUp);
-    for (final e in result.ratesBaseToQuote.entries) {
-      final y = double.tryParse(e.value);
-      if (y != null && y > 0) out[e.key.toUpperCase()] = 1 / y;
+    for (final a in await repo.getLatestAutoRates(baseUp)) {
+      final r = double.tryParse(a.rate);
+      if (r != null && r > 0) out[a.quoteCurrency.toUpperCase()] = r;
     }
-  } catch (_) {/* 拉不到就只用本地 override,下方覆盖 */}
-  // 手动 override 覆盖(1 quote = rate base,直接用)
+  } catch (_) {}
+  // 2. 手动 override 覆盖（1 quote = rate base, 优先）
   try {
     for (final o in await repo.getOverrides(baseUp)) {
       final r = double.tryParse(o.rate);
       if (r != null && r > 0) out[o.quoteCurrency.toUpperCase()] = r;
     }
   } catch (_) {}
+  // 3. 本地没有任何自动汇率时，在后台非阻塞拉取（不阻塞 UI 等待 6 源串行超时）
+  if (out.isEmpty) {
+    unawaited(() async {
+      try {
+        await ref.read(exchangeRateServiceProvider).fetch(baseUp);
+      } catch (_) {}
+    }());
+  }
   return out;
 });
 

@@ -71,11 +71,8 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
                             initialAction: 'members')
                         : null))),
           ],
-          if (remoteAsync.isLoading ||
-              remote.isNotEmpty ||
-              remoteAsync.hasError) ...[
-            _ledgerSection(l.ledgersRemote,
-                remoteAsync.isLoading ? null : '${remote.length}',
+          if (remote.isNotEmpty || remoteAsync.hasError) ...[
+            _ledgerSection(l.ledgersRemote, '${remote.length}',
                 action: remote.isNotEmpty
                     ? BeeButton(
                         label: l.ledgersRestoreAll,
@@ -87,11 +84,7 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
                             ? null
                             : () => _handleBatchRestore(context))
                     : null),
-            if (remoteAsync.isLoading)
-              const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()))
-            else if (remoteAsync.hasError)
+            if (remoteAsync.hasError && remote.isEmpty)
               BeeStatus(
                   tone: BeeTone.error,
                   label: l.commonError,

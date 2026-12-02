@@ -20,6 +20,14 @@ const _queryIndexes = {
   'idx_budgets_category',
   'idx_budgets_ledger_type',
   'idx_transactions_ledger_happened_at',
+  'idx_transactions_category_id',
+  'idx_transactions_account_id',
+  'idx_transactions_to_account_id',
+  'idx_transactions_recurring_id',
+  'idx_transactions_category_sync_override',
+  'idx_categories_parent_id',
+  'idx_local_changes_pending',
+  'idx_attachments_file_name',
 };
 
 Future<Map<String, String>> _indexes(BeeDatabase db) async => {
@@ -87,6 +95,15 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
       'SELECT * FROM transactions WHERE ledger_id=7 ORDER BY happened_at DESC');
   expect(home, contains('idx_transactions_ledger_happened_at'));
   expect(home, isNot(contains('TEMP B-TREE')));
+  expect(
+      await plan('SELECT COUNT(*) FROM transactions WHERE category_id=9'),
+      contains('idx_transactions_category_id'));
+  expect(
+      await plan('SELECT COUNT(*) FROM transactions WHERE account_id=8'),
+      contains('idx_transactions_account_id'));
+  expect(
+      await plan('SELECT * FROM categories WHERE parent_id=9'),
+      contains('idx_categories_parent_id'));
 }
 
 void main() {
@@ -162,6 +179,14 @@ void main() {
     final original = await _values(db);
     final oldIndexes = await _indexes(db);
     await db.customStatement('DROP INDEX idx_transactions_ledger_happened_at');
+    await db.customStatement('DROP INDEX idx_transactions_category_id');
+    await db.customStatement('DROP INDEX idx_transactions_account_id');
+    await db.customStatement('DROP INDEX idx_transactions_to_account_id');
+    await db.customStatement('DROP INDEX idx_transactions_recurring_id');
+    await db.customStatement('DROP INDEX idx_transactions_category_sync_override');
+    await db.customStatement('DROP INDEX idx_categories_parent_id');
+    await db.customStatement('DROP INDEX idx_local_changes_pending');
+    await db.customStatement('DROP INDEX idx_attachments_file_name');
     await db.customStatement('DROP INDEX idx_local_changes_entity');
     for (final column in [
       'operation_id',

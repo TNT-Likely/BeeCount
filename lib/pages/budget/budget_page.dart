@@ -31,6 +31,7 @@ class BudgetPage extends ConsumerWidget {
           ]),
       Expanded(
           child: overview.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => BeeEmptyState(
                   title: 'Error: $error',

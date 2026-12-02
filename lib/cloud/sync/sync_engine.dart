@@ -482,6 +482,9 @@ class SyncEngine implements app.SyncService {
       // 顺手再拉一次 profile（多数场景 bootstrap 已经拉过，这里幂等兜底）。
       await syncMyProfile();
 
+      // 后台静默预热本地周期规则缓存，保证进入周期记账页秒开不转圈。
+      unawaited(_warmRecurringRulesCache(ledgerRow));
+
       final result = outcome.syncResult(pulled);
       final pushed = outcome.accepted;
       // 【根因修复】同步完成后清掉本账本 getStatus 的 _statusCache,跟手动上传/

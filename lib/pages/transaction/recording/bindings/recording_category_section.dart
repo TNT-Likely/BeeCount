@@ -17,8 +17,8 @@ import '../../../../utils/category_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
-final recordingCategoriesProvider = FutureProvider.autoDispose
-    .family<List<Category>, ({int ledgerId, String kind})>((ref, query) async {
+final recordingCategoriesProvider = FutureProvider.family<List<Category>,
+    ({int ledgerId, String kind})>((ref, query) async {
   ref.watch(sharedResourceRefreshProvider);
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
@@ -177,6 +177,7 @@ class _RecordingCategorySectionState
               builder: (sheetContext, ref, _) => ref
                   .watch(recordingCategoriesProvider(query))
                   .when(
+                      skipLoadingOnReload: true,
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
                       error: (_, __) => BeeStatus(
@@ -486,6 +487,7 @@ class _RecordingCategorySectionState
             720;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
     return ref.watch(recordingCategoriesProvider(query)).when(
+      skipLoadingOnReload: true,
       loading: () {
         _placeMoreInDetails(false);
         return const BeeSurface(

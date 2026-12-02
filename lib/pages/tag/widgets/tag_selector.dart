@@ -45,13 +45,12 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final all = ref.watch(tagsForCurrentLedgerProvider).unwrapPrevious();
-    final recent =
-        ref.watch(recentTagsForCurrentLedgerProvider).unwrapPrevious();
+    final all = ref.watch(tagsForCurrentLedgerProvider);
+    final recent = ref.watch(recentTagsForCurrentLedgerProvider);
     final canCreate = ref.watch(canCreateTagForCurrentLedgerProvider);
     final visible = all.valueOrNull?.map((tag) => tag.id).toSet();
     Widget? placeholder;
-    if (all.isLoading) {
+    if (all.isLoading && !all.hasValue) {
       placeholder = const Center(
           child: Padding(
               padding: EdgeInsets.all(24), child: CircularProgressIndicator()));

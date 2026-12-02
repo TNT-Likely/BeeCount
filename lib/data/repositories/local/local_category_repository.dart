@@ -763,20 +763,19 @@ class LocalCategoryRepository implements CategoryRepository {
         categoryMap[category.id] = (category: category, directCount: directCount);
       }
 
-      // 第二遍：计算包含子分类的总交易数
+      // 第二遍：O(C) 按 parentId 累加子分类交易数（避免 O(C²) 嵌套扫描）
+      final childCountByParent = <int, int>{};
+      for (final entry in categoryMap.values) {
+        final parentId = entry.category.parentId;
+        if (entry.category.level == 2 && parentId != null) {
+          childCountByParent[parentId] =
+              (childCountByParent[parentId] ?? 0) + entry.directCount;
+        }
+      }
       for (final entry in categoryMap.values) {
         final category = entry.category;
-        var totalCount = entry.directCount;
-
-        // 如果是父分类（level=1），累加所有子分类的交易数
-        if (category.level == 1) {
-          for (final child in categoryMap.values) {
-            if (child.category.parentId == category.id && child.category.level == 2) {
-              totalCount += child.directCount;
-            }
-          }
-        }
-
+        final totalCount = entry.directCount +
+            (category.level == 1 ? (childCountByParent[category.id] ?? 0) : 0);
         results.add((category: category, transactionCount: totalCount));
       }
 

@@ -87,12 +87,32 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
           ]);
   Future<void> _selectParent() async {
     final repo = ref.read(repositoryProvider), l = AppLocalizations.of(context);
+    final cachedWithCount = ref.read(categoriesWithCountProvider).valueOrNull;
     final future = () async {
       var all = await repo.getTopLevelCategories(widget.kind);
       if (repo is LocalRepository) {
         final scope = await repo.db.loadLedgerPickerContext(null);
         all = await repo.db
             .filterCategoriesForLedger(all, scope, topLevelOnly: true);
+      }
+      if (cachedWithCount != null) {
+        final countById = {
+          for (final item in cachedWithCount)
+            item.category.id: item.transactionCount
+        };
+        final parentsWithChildren = {
+          for (final item in cachedWithCount)
+            if (item.category.parentId != null) item.category.parentId!
+        };
+        return [
+          for (final c in all)
+            (
+              category: c,
+              count: countById[c.id] ?? 0,
+              enabled: parentsWithChildren.contains(c.id) ||
+                  (countById[c.id] ?? 0) == 0,
+            )
+        ];
       }
       return Future.wait(all.map((c) async {
         final count = await repo.getTransactionCountByCategory(c.id);

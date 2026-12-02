@@ -19,10 +19,65 @@ class CloudServiceStore {
 
   static final _recurringProbes =
       <String, ({DateTime expires, Future<bool> result})>{};
+  static final _recurringSupportMemory = <String, bool>{};
+
+  static String? _recurringSupportKeyFor(String? rawBaseUrl, String? rawPrefix) {
+    final baseUrl = rawBaseUrl?.trim().replaceAll(RegExp(r'/+$'), '');
+    if (baseUrl == null || baseUrl.isEmpty) return null;
+    final prefix = (rawPrefix ?? '/api/v1')
+        .split('/')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join('/');
+    return 'cloud_recurring_supported.$baseUrl/$prefix';
+  }
+
+  /// Purely synchronous memory check for UI routing. Returns null when the
+  /// server capability has not been resolved into memory yet.
+  static bool? cachedUsesCloudRecurringRulesSync(CloudServiceConfig? config) {
+    if (config == null) return null;
+    if (config.type != CloudBackendType.beecountCloud) return false;
+    final key = _recurringSupportKeyFor(
+      config.beecountCloudBaseUrl,
+      config.beecountCloudApiPrefix,
+    );
+    if (key == null) return true;
+    return _recurringSupportMemory[key];
+  }
+
+  /// Record a server capability observation from `/version` so startup and UI
+  /// entry points never need a redundant blocking version probe.
+  static Future<void> recordCloudRecurringSupport({
+    required String baseUrl,
+    required String apiPrefix,
+    required bool supported,
+  }) async {
+    final key = _recurringSupportKeyFor(baseUrl, apiPrefix);
+    if (key == null) return;
+    if (supported) {
+      _recurringSupportMemory[key] = true;
+      _recurringProbes.remove(key);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, true);
+    } else {
+      // Never downgrade a server that already advertised recurring rules.
+      if (_recurringSupportMemory[key] == true) return;
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(key) == true) {
+        _recurringSupportMemory[key] = true;
+        return;
+      }
+      _recurringSupportMemory[key] = false;
+      _recurringProbes[key] = (
+        expires: DateTime.now().add(const Duration(seconds: 30)),
+        result: Future<bool>.value(false),
+      );
+    }
+  }
 
   /// A confirmed legacy server keeps local execution. Once a server advertises
   /// recurring rules, an outage or downgrade never gives execution back locally.
-  Future<bool> usesCloudRecurringRules() async {
+  Future<bool> usesCloudRecurringRules({bool allowNetworkProbe = true}) async {
     if (!await usesBeeCountCloud()) return false;
     final config = await loadBeeCountCloud();
     final baseUrl = config?.beecountCloudBaseUrl?.trim()
@@ -35,11 +90,20 @@ class CloudServiceStore {
         .join('/');
     final key = 'cloud_recurring_supported.$baseUrl/$prefix';
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(key) == true) return true;
+    if (prefs.getBool(key) == true) {
+      _recurringSupportMemory[key] = true;
+      return true;
+    }
     final now = DateTime.now();
     final previous = _recurringProbes[key];
     if (previous != null && previous.expires.isAfter(now)) {
       return previous.result;
+    }
+    if (!allowNetworkProbe) {
+      final result = _probeRecurringSupport(baseUrl, '/$prefix', prefs, key);
+      _recurringProbes[key] =
+          (expires: now.add(const Duration(seconds: 30)), result: result);
+      return _recurringSupportMemory[key] ?? true;
     }
     final result = _probeRecurringSupport(baseUrl, '/$prefix', prefs, key);
     _recurringProbes[key] =
@@ -59,10 +123,15 @@ class CloudServiceStore {
         prefix,
       ).timeout(const Duration(seconds: 3));
       if (server.capabilities.contains('recurring_rules_v1')) {
+        _recurringSupportMemory[key] = true;
         await prefs.setBool(key, true);
         return true;
       }
-      return server.version.isEmpty;
+      final fallback = server.version.isEmpty;
+      if (!fallback) {
+        _recurringSupportMemory[key] = false;
+      }
+      return fallback;
     } catch (_) {
       return true;
     }

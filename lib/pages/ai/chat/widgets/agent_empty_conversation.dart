@@ -152,7 +152,7 @@ class _AgentEmptyConversationState
           action: BeeButton(label: l.helpCenterRetry, onPressed: retry),
         );
     return configuration.when(
-      skipLoadingOnRefresh: false,
+      skipLoadingOnReload: true,
       loading: loading,
       error: (_, __) =>
           failure(() => ref.invalidate(aiChatTextModelConfiguredProvider)),
@@ -167,7 +167,7 @@ class _AgentEmptyConversationState
                   onPressed: widget.onConfigureModel));
         }
         return ref.watch(summaryProvider).when(
-              skipLoadingOnRefresh: false,
+              skipLoadingOnReload: true,
               loading: loading,
               error: (_, __) => failure(() => ref.invalidate(summaryProvider)),
               data: (summary) {
