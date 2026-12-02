@@ -3087,6 +3087,7 @@
     "reimbursementPending": "報銷中",
     "reimbursementDone": "已報銷",
     "reimbursementAdvancePending": "墊付待報銷",
+    "reimbursementReceivedAmount": "已收金額",
     "txCurrencyLabel": "幣種",
     "txRateLabel": "匯率",
     "txConvertedPreview": "≈ {amount} {currency}",

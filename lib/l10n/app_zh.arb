@@ -3666,6 +3666,7 @@
   "reimbursementPending": "报销中",
   "reimbursementDone": "已报销",
   "reimbursementAdvancePending": "垫付待报销",
+  "reimbursementReceivedAmount": "已收金额",
   "txCurrencyLabel": "币种",
   "txRateLabel": "汇率",
   "transactionDoubleTapHint": "双击再记",

@@ -7902,6 +7902,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reimbursementAdvancePending => '垫付待报销';
 
   @override
+  String get reimbursementReceivedAmount => '已收金额';
+
+  @override
   String get txCurrencyLabel => '币种';
 
   @override
@@ -18542,6 +18545,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get reimbursementAdvancePending => '墊付待報銷';
+
+  @override
+  String get reimbursementReceivedAmount => '已收金額';
 
   @override
   String get txCurrencyLabel => '幣種';

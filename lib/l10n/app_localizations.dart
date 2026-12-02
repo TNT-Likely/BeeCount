@@ -14926,6 +14926,12 @@ abstract class AppLocalizations {
   /// **'Advances awaiting reimbursement'**
   String get reimbursementAdvancePending;
 
+  /// No description provided for @reimbursementReceivedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received'**
+  String get reimbursementReceivedAmount;
+
   /// No description provided for @txCurrencyLabel.
   ///
   /// In en, this message translates to:

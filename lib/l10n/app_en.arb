@@ -3929,6 +3929,7 @@
   "reimbursementPending": "Awaiting reimbursement",
   "reimbursementDone": "Reimbursed",
   "reimbursementAdvancePending": "Advances awaiting reimbursement",
+  "reimbursementReceivedAmount": "Amount received",
   "txCurrencyLabel": "Currency",
   "txRateLabel": "Rate",
   "transactionDoubleTapHint": "Double tap",

@@ -1345,9 +1345,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
           categoryAction: categoryAction,
           noteExpanded: noteExpanded,
-          extraRow: widget.transactionKind == 'expense'
-              ? _buildReimbursementControl()
-              : null,
+          extraRows: widget.transactionKind == 'expense'
+              ? [
+                  _buildReimbursementControl(),
+                  // 选"已报销"才登记实收金额（先垫后报），默认全额。
+                  if (_reimbursementStatus == 2)
+                    _buildReimbursedAmountControl(total.abs()),
+                ]
+              : const [],
           noteToggle: compact
               ? RecordingNoteToggle(
                   key: const ValueKey('recording-note-compact'),
@@ -1476,6 +1481,57 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       fontSize: 12,
       icon: const BeeLineIcon('ReceiptText', size: 18),
     );
+  }
+
+  /// 已报销时的实收金额行：默认等于全额，点开手动登记，超过原额按原额封顶。
+  Widget _buildReimbursedAmountControl(double total) {
+    final l10n = AppLocalizations.of(context);
+    final shown = _reimbursedAmount > 0 ? _reimbursedAmount : total;
+    return RecordingAccountControl(
+      key: const ValueKey('recording-reimbursed-amount'),
+      label: '${l10n.reimbursementReceivedAmount} '
+          '${shown.toStringAsFixed(2)}',
+      onTap: () => _pickReimbursedAmount(total),
+      fontSize: 12,
+      icon: const BeeLineIcon('CircleDollarSign', size: 18),
+    );
+  }
+
+  Future<void> _pickReimbursedAmount(double total) async {
+    final l10n = AppLocalizations.of(context);
+    final initial = _reimbursedAmount > 0 ? _reimbursedAmount : total;
+    final ctrl =
+        TextEditingController(text: initial.toStringAsFixed(2));
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (dctx) => _editorDialog(
+        title: Text(l10n.reimbursementReceivedAmount),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            hintText: '≤ ${total.toStringAsFixed(2)}',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: Text(AppLocalizations.of(dctx).commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dctx, ctrl.text.trim()),
+            child: Text(AppLocalizations.of(dctx).commonConfirm),
+          ),
+        ],
+      ),
+    );
+    if (entered == null || !mounted) return;
+    final parsed = double.tryParse(entered);
+    if (parsed == null || !parsed.isFinite || parsed <= 0) return;
+    // 个人支出 = 原额 − 实收，不允许实收超过原额造成负支出。
+    final v = total > 0 && parsed > total ? total : parsed;
+    setState(() => _reimbursedAmount = v);
   }
 
   /// 报销三态弹窗：与账户选择同一个 showBeeSheet，单选项 + 当前项打勾。

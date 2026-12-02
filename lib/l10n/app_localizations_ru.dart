@@ -8244,6 +8244,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reimbursementAdvancePending => 'Advances awaiting reimbursement';
 
   @override
+  String get reimbursementReceivedAmount => 'Amount received';
+
+  @override
   String get txCurrencyLabel => 'Валюта';
 
   @override
