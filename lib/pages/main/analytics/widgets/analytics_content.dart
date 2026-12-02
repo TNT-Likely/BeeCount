@@ -43,11 +43,15 @@ class AnalyticsContent extends ConsumerWidget {
         unconverted =
             ref.watch(ledgerUnconvertedForeignTxCountProvider).valueOrNull ?? 0,
         foreign = ref.watch(ledgerForeignTxCountProvider).valueOrNull ?? 0;
+    final customEndInclusive =
+        data.end.subtract(const Duration(days: 1));
     final period = scope == 'all'
         ? l.analyticsAllYears
         : scope == 'year'
             ? l.homeYear(month.year)
-            : DateFormat.yMMM(l.localeName).format(month);
+            : scope == 'custom'
+                ? formatCustomRangeLabel(data.start, customEndInclusive)
+                : DateFormat.yMMM(l.localeName).format(month);
     final label = type == 'expense'
         ? l.homeExpense
         : type == 'income'
@@ -62,6 +66,31 @@ class AnalyticsContent extends ConsumerWidget {
         : scope == 'all'
             ? l.analyticsOverallAvg
             : l.analyticsDailyAvg;
+    final chartSeriesIsMonth =
+        data.series is List<({DateTime month, double total})>;
+    final chartSeriesIsYear = data.series is List<({int year, double total})>;
+    final chartAverageLabel = scope == 'custom'
+        ? (chartSeriesIsMonth
+            ? l.analyticsMonthlyAvg
+            : chartSeriesIsYear
+                ? l.analyticsOverallAvg
+                : l.analyticsDailyAvg)
+        : averageLabel;
+    final customBucketLabel = chartSeriesIsMonth
+        ? l.v4InsightsBucketMonth
+        : chartSeriesIsYear
+            ? l.v4InsightsBucketYear
+            : l.v4InsightsBucketDay;
+    final avgDenom =
+        scope == 'custom' ? data.elapsedDays : data.values.length;
+    final avgTotal = scope == 'custom'
+        ? data.total
+        : data.values.fold<double>(0, (sum, value) => sum + value);
+    final avgUnit = scope == 'year'
+        ? l.v4InsightsMonthsUnit
+        : scope == 'all'
+            ? l.v4InsightsYearsUnit
+            : l.v4InsightsDaysUnit;
     void average() => showDialog<void>(
         context: context,
         builder: (ctx) => BeeDialog(
@@ -72,17 +101,19 @@ class AnalyticsContent extends ConsumerWidget {
                     children: [
                       BeeSurface(
                           child: Text(
-                              '${money(data.values.fold<double>(0, (sum, value) => sum + value))} ÷ ${data.values.length} '
-                              '${scope == 'month' ? l.v4InsightsDaysUnit : scope == 'year' ? l.v4InsightsMonthsUnit : l.v4InsightsYearsUnit}'
+                              '${money(avgTotal)} ÷ $avgDenom '
+                              '$avgUnit'
                               ' = ${money(data.average)}',
                               style: const TextStyle(fontSize: 14))),
                       const SizedBox(height: 14),
                       Text(
-                          scope == 'month'
-                              ? l.v4InsightsAverageDays
-                              : scope == 'year'
-                                  ? l.v4InsightsAverageMonths
-                                  : l.v4InsightsAverageYears,
+                          scope == 'custom'
+                              ? l.v4InsightsAverageCustomDays
+                              : scope == 'month'
+                                  ? l.v4InsightsAverageDays
+                                  : scope == 'year'
+                                      ? l.v4InsightsAverageMonths
+                                      : l.v4InsightsAverageYears,
                           style: const TextStyle(fontSize: 12))
                     ]),
                 actions: [
@@ -141,7 +172,12 @@ class AnalyticsContent extends ConsumerWidget {
               .analyticsTotal(label)
               .trim()
               .replaceAll(RegExp(r'[:：]\s*$'), ''),
-          ledgerLabel: ledger?.name,
+          ledgerLabel: scope == 'custom' && data.elapsedDays > 0
+              ? [
+                  if (ledger?.name.isNotEmpty ?? false) ledger!.name,
+                  l.v4InsightsCustomSpanDays(data.elapsedDays),
+                ].join(' · ')
+              : ledger?.name,
           total: money(data.total),
           countLabel: l.sharePosterRecordCount,
           count: '${data.count}',
@@ -173,8 +209,10 @@ class AnalyticsContent extends ConsumerWidget {
             data: data,
             scope: scope,
             title: l.v4InsightsTrendTitle(label),
-            unit: l.v4InsightsAmountUnit(base),
-            averageLabel: '$averageLabel ${money(data.average)}',
+            unit: scope == 'custom'
+                ? '$customBucketLabel · ${l.v4InsightsAmountUnit(base)}'
+                : l.v4InsightsAmountUnit(base),
+            averageLabel: '$chartAverageLabel ${money(data.chartAverage)}',
             formatValue: money,
             onAverage: average,
             onPrevious: onPrevious,

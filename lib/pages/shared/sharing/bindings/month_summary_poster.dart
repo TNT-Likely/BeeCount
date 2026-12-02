@@ -24,21 +24,27 @@ class MonthSummaryPoster extends StatelessWidget {
     String money(double n, {bool hidden = false}) =>
         posterMoney(n, l, currency: currencyCode, hidden: hidden);
     final change = data.expenseChangeRate;
+    final isCustom = data.customTitle != null;
     return MediaQuery.withNoTextScaling(
         child: BeeFinancialSharePoster(
-            header: posterHeader(l, primaryColor, 'MONTH IN REVIEW'),
+            header: posterHeader(
+                l, primaryColor, isCustom ? 'CUSTOM RANGE' : 'MONTH IN REVIEW'),
             footer: posterFooter(l),
             communityMark: communityMark,
-            title: DateFormat.yMMMM(l.localeName)
-                .format(DateTime(data.year, data.month)),
-            subtitle: l.sharePosterMonthSubtitle,
+            title: data.customTitle ??
+                DateFormat.yMMMM(l.localeName)
+                    .format(DateTime(data.year, data.month)),
+            subtitle: isCustom
+                ? l.v4InsightsCustomPosterSubtitle
+                : l.sharePosterMonthSubtitle,
             titleIcon: const Icon(Icons.calendar_month_outlined),
             expenseLabel: '${l.sharePosterTotalExpense} · $currencyCode',
             expense: money(data.totalExpense),
             metrics: [
               BeePosterMetric(l.sharePosterTotalIncome,
                   money(data.totalIncome, hidden: hideIncome)),
-              BeePosterMetric(l.sharePosterMonthBalance,
+              BeePosterMetric(
+                  isCustom ? l.homeBalance : l.sharePosterMonthBalance,
                   money(data.balance, hidden: hideIncome))
             ],
             facts: [

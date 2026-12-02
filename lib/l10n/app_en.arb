@@ -5732,5 +5732,56 @@
   "githubHonorRewardStargazer": "Dotted star ring · Stargazer badge",
   "githubHonorRewardCode": "Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop",
   "githubHonorRewardDonation": "Amber gold halo · Honey Jar skin · Supporter chop",
-  "githubHonorRewardCoCreator": "Double crown halo · All 3 collector skins · Vermilion Co-Creator chop"
+  "githubHonorRewardCoCreator": "Double crown halo · All 3 collector skins · Vermilion Co-Creator chop",
+  "v4InsightsCustomRangeTitle": "Custom range",
+  "v4InsightsCustomPresets": "Quick presets",
+  "v4InsightsCustomDates": "Start & end date",
+  "v4InsightsCustomStartDate": "Start date",
+  "v4InsightsCustomEndDate": "End date",
+  "v4InsightsCustomApply": "Apply",
+  "v4InsightsPresetLast7Days": "Last 7d",
+  "v4InsightsPresetLast30Days": "Last 30d",
+  "v4InsightsPresetThisQuarter": "This quarter",
+  "v4InsightsPresetLastQuarter": "Last quarter",
+  "v4InsightsPresetLast6Months": "Last 6m",
+  "v4InsightsPresetLastYear": "Last 1y",
+  "v4InsightsCustomSpanDays": "{count} days",
+  "@v4InsightsCustomSpanDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintDay": "{count} days · Daily trend",
+  "@v4InsightsCustomHintDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintMonth": "{count} days · Monthly trend",
+  "@v4InsightsCustomHintMonth": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintYear": "{count} days · Yearly trend",
+  "@v4InsightsCustomHintYear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomInvalidOrder": "Start date cannot be after end date",
+  "v4InsightsCustomFutureDate": "End date cannot be after today",
+  "v4InsightsBucketDay": "Daily",
+  "v4InsightsBucketMonth": "Monthly",
+  "v4InsightsBucketYear": "Yearly",
+  "v4InsightsAverageCustomDays": "Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.",
+  "v4InsightsCustomPosterSubtitle": "Custom range summary"
 }
