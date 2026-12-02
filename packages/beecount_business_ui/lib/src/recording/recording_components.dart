@@ -205,10 +205,16 @@ class RecordingDetailsCard extends StatelessWidget {
       this.account,
       this.noteToggle,
       this.categoryAction,
+      this.extraRow,
       this.noteExpanded = true});
   final Widget note, date, tags, attachment;
   final Widget? account, noteToggle;
   final Widget? categoryAction;
+
+  /// Optional trailing row rendered as part of the card, under the
+  /// account/date/tags row, so host-specific fields share the same surface.
+  final Widget? extraRow;
+
   final bool noteExpanded;
 
   @override
@@ -246,6 +252,13 @@ class RecordingDetailsCard extends StatelessWidget {
               if (!noteExpanded) attachment,
               if (categoryAction != null) categoryAction!,
             ])),
+        if (extraRow != null) ...[
+          Divider(
+              height: 1,
+              thickness: .6,
+              color: Theme.of(context).dividerColor.withValues(alpha: .2)),
+          SizedBox(height: 44, child: extraRow!),
+        ],
       ]));
 }
 

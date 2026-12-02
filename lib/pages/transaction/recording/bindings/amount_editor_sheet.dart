@@ -1070,11 +1070,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 },
               ),
             ],
-            // v39 报销三态（仅支出）：与账户选择同级的常驻行
-            if (widget.transactionKind == 'expense') ...[
-              const SizedBox(height: 6),
-              _buildReimbursementRow(),
-            ],
             // 标签和附件选择区域（一行）
             const SizedBox(height: 8),
             _buildTagAndAttachmentRow(),
@@ -1350,6 +1345,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
           categoryAction: categoryAction,
           noteExpanded: noteExpanded,
+          extraRow: widget.transactionKind == 'expense'
+              ? _buildReimbursementControl()
+              : null,
           noteToggle: compact
               ? RecordingNoteToggle(
                   key: const ValueKey('recording-note-compact'),
@@ -1462,58 +1460,65 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  /// v39 报销三态行：非报销 / 报销中 / 已报销（仅支出）。
-  ///
-  /// 选"已报销"表示钱在记账前就已收回（先垫后报），此时个人支出为 0；
-  /// 报销中表示垫付未收回，单列"垫付待报销"，不计入当期支出。
-  Widget _buildReimbursementRow() {
+  /// 卡片布局下的报销入口：塞进详情卡内部，作为标签行之后的一行，
+  /// 与「现金」同构（图标 + 当前状态 + 下拉箭头），点击弹出底部弹窗。
+  Widget _buildReimbursementControl() {
     final l10n = AppLocalizations.of(context);
-    final textSize = 12.0.scaled(context, ref);
-    final primary = ref.watch(displaySkinPrimaryColorProvider);
-    final theme = Theme.of(context);
-    final idleColor = theme.colorScheme.onSurfaceVariant;
+    final label = switch (_reimbursementStatus) {
+      1 => l10n.reimbursementPending,
+      2 => l10n.reimbursementDone,
+      _ => l10n.reimbursementNone,
+    };
+    return RecordingAccountControl(
+      key: const ValueKey('recording-reimbursement'),
+      label: label,
+      onTap: _pickCardReimbursement,
+      fontSize: 12,
+      icon: const BeeLineIcon('ReceiptText', size: 18),
+    );
+  }
+
+  /// 报销三态弹窗：与账户选择同一个 showBeeSheet，单选项 + 当前项打勾。
+  Future<void> _pickCardReimbursement() async {
+    final l10n = AppLocalizations.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
     final options = <(int, String)>[
       (0, l10n.reimbursementNone),
       (1, l10n.reimbursementPending),
       (2, l10n.reimbursementDone),
     ];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          l10n.reimbursement,
-          style: TextStyle(fontSize: textSize, color: idleColor),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final (value, label) in options)
-                ChoiceChip(
-                  label: Text(label),
-                  labelStyle: TextStyle(
-                    fontSize: textSize,
-                    color: _reimbursementStatus == value ? primary : idleColor,
-                  ),
-                  selected: _reimbursementStatus == value,
-                  onSelected: (_) => setState(() {
-                    _reimbursementStatus = value;
-                    // "已报销"未登记到账时按全额报销，提交时兜底。
-                    if (value != 2) _reimbursedAmount = 0;
-                  }),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  showCheckmark: false,
-                ),
-            ],
-          ),
-        ),
-      ],
+    await showBeeSheet<void>(
+      context,
+      title: l10n.reimbursement,
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (value, label) in options)
+            ListTile(
+              title: Text(label),
+              trailing: _reimbursementStatus == value
+                  ? Icon(Icons.check, size: 20, color: primary)
+                  : null,
+              onTap: () {
+                setState(() {
+                  _reimbursementStatus = value;
+                  // "已报销"未登记到账时按全额报销，提交时兜底。
+                  if (value != 2) _reimbursedAmount = 0;
+                });
+                Navigator.pop(context);
+              },
+            ),
+        ]),
+      ),
     );
   }
+
+  /// v39 报销三态（仅支出）统一走详情卡内的 [_buildReimbursementControl] +
+  /// [_pickCardReimbursement] 弹窗。原先挂在非卡片布局里的 Chip 行已随该
+  /// 不可达分支一并移除。
+  ///
+  /// 选"已报销"表示钱在记账前就已收回（先垫后报），此时个人支出为 0；
+  /// 报销中表示垫付未收回，单列"垫付待报销"，不计入当期支出。
 
   /// 构建标签和附件选择行（一行显示）
   Widget _buildTagAndAttachmentRow() {
