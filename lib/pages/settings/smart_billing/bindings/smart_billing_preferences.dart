@@ -23,6 +23,13 @@ class SmartBillingPreferences extends ConsumerWidget {
           onChanged: (v) =>
               ref.read(smartBillingAutoTagsProvider.notifier).state = v),
       BeeToggleRow(
+          title: l.smartBillingSourceTags,
+          subtitle: l.smartBillingSourceTagsDesc,
+          leading: const BeeLineIcon('Tags', size: 20),
+          value: ref.watch(smartBillingSourceTagsProvider),
+          onChanged: (v) =>
+              ref.read(smartBillingSourceTagsProvider.notifier).state = v),
+      BeeToggleRow(
           title: l.smartBillingAutoAttachment,
           subtitle: l.smartBillingAutoAttachmentDesc,
           leading: const BeeLineIcon('Paperclip', size: 20),

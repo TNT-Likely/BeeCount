@@ -10,12 +10,14 @@
 // - 默认账户币种校验
 
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
 
 void main() {
@@ -565,6 +567,9 @@ void main() {
   // ============================================================
 
   group('标签自动添加', () {
+    final l10n = lookupAppLocalizations(const Locale('zh'));
+    final aiTag = l10n.tagDefaultAiBilling;
+
     test('billingTypes 自定义标签都不传 → 不挂标签', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       final txId = await service.createFromBill(
@@ -628,6 +633,57 @@ void main() {
       );
       final tags = await repo.getTagsForTransaction(txId!);
       expect(tags, isEmpty);
+    });
+
+    // 来源方式标签(AI记账等)与自定义标签由两个独立开关控制,互不影响。
+    Future<Set<String>> createWithToggles(
+        {bool? sourceEnabled, bool? customEnabled}) async {
+      final prefs = await SharedPreferences.getInstance();
+      if (sourceEnabled != null) {
+        await prefs.setBool('smartBillingSourceTags', sourceEnabled);
+      }
+      if (customEnabled != null) {
+        await prefs.setBool('smartBillingAutoTags', customEnabled);
+      }
+      await repo.createCategory(name: '餐饮', kind: 'expense');
+      final txId = await service.createFromBill(
+        bill: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 5, 26),
+          category: '餐饮',
+          type: BillType.expense,
+        ),
+        ledgerId: ledgerId,
+        billingTypes: const ['ai'],
+        customTagNames: const ['朋友聚餐'],
+        l10n: l10n,
+      );
+      return (await repo.getTagsForTransaction(txId!))
+          .map((t) => t.name)
+          .toSet();
+    }
+
+    test('来源标签默认不打:自定义标签照常挂上', () async {
+      final names = await createWithToggles();
+      expect(names, contains('朋友聚餐'));
+      expect(names, isNot(contains(aiTag)));
+    });
+
+    test('开启来源标签后才挂「AI记账」', () async {
+      final names = await createWithToggles(sourceEnabled: true);
+      expect(names, containsAll({'朋友聚餐', aiTag}));
+    });
+
+    test('关闭自动关联标签不影响来源标签', () async {
+      final names =
+          await createWithToggles(sourceEnabled: true, customEnabled: false);
+      expect(names, {aiTag});
+    });
+
+    test('两个开关都关闭 → 不挂任何标签', () async {
+      final names =
+          await createWithToggles(sourceEnabled: false, customEnabled: false);
+      expect(names, isEmpty);
     });
   });
 

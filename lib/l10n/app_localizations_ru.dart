@@ -5104,6 +5104,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Автоматически подбирать часто используемые теги по категории';
 
   @override
+  String get smartBillingSourceTags => 'Тег способа записи';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'Добавлять тег источника: ИИ, изображение, голос или фото (по умолчанию выключено)';
+
+  @override
   String get smartBillingAutoAttachment => 'Автовложения';
 
   @override

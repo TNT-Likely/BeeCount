@@ -4920,6 +4920,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingAutoTagsDesc => '카테고리에 따라 자주 사용하는 태그를 자동으로 연결합니다';
 
   @override
+  String get smartBillingSourceTags => '기록 방식 태그';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'AI·이미지·음성·카메라 기록 등 출처 태그를 추가합니다(기본 꺼짐)';
+
+  @override
   String get smartBillingAutoAttachment => '첨부파일 자동 추가';
 
   @override

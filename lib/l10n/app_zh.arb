@@ -2065,6 +2065,8 @@
   "smartBillingAIRequired": "语音记账必须配置 AI 语音识别服务，请先在「我的 → AI 设置」中配置",
   "smartBillingAutoTags": "自动关联标签",
   "smartBillingAutoTagsDesc": "智能记账时自动根据分类关联常用标签",
+  "smartBillingSourceTags": "记录记账方式标签",
+  "smartBillingSourceTagsDesc": "记账时打上「AI记账」「图片记账」等来源标签（默认关闭）",
   "smartBillingAutoAttachment": "自动添加附件",
   "smartBillingAutoAttachmentDesc": "图片/拍照记账时自动将原图添加为附件",
   "autoScreenshotBillingIosTitle": "自动记账",

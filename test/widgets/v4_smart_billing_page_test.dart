@@ -21,6 +21,7 @@ void main() {
       overrides: [smartBillingAvailabilityProvider.overrideWithValue(p)]);
   Future<void> initialize() async {
     await c.read(smartBillingAutoTagsInitProvider.future);
+    await c.read(smartBillingSourceTagsInitProvider.future);
     await c.read(smartBillingAutoAttachmentInitProvider.future);
     await c.read(attachmentKeepOriginalProvider.future);
     await c.read(voiceBillingSettingsProvider.notifier).ensureLoaded();
@@ -107,6 +108,21 @@ void main() {
     expect(c.read(smartBillingAutoAttachmentProvider), true);
     expect(c.read(attachmentKeepOriginalProvider).valueOrNull, true);
   });
+  testWidgets('来源标签开关默认关闭并可持久化', (t) async {
+    await open(t);
+    final x = l(t);
+    expect(c.read(smartBillingSourceTagsProvider), false);
+    await tapVisible(
+        t, find.widgetWithText(BeeToggleRow, x.smartBillingSourceTags));
+    expect(prefs.getBool('smartBillingSourceTags'), true);
+    await close(t);
+    c.dispose();
+    c = container(
+        const SmartBillingAvailability(android: true, googlePlay: false));
+    await initialize();
+    expect(c.read(smartBillingSourceTagsProvider), true);
+  });
+
   testWidgets('四种引导保持弹窗，完整原描述/AI要求/操作提示，不改变滚动位置', (t) async {
     await open(t);
     final x = l(t);

@@ -2254,6 +2254,8 @@
   "smartBillingAIRequired": "Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.",
   "smartBillingAutoTags": "Auto-associate Tags",
   "smartBillingAutoTagsDesc": "Automatically associate frequently used tags based on category",
+  "smartBillingSourceTags": "Tag Billing Method",
+  "smartBillingSourceTagsDesc": "Add a source tag such as AI, image, voice or camera billing (off by default)",
   "smartBillingAutoAttachment": "Auto-add Attachment",
   "smartBillingAutoAttachmentDesc": "Automatically add original image as attachment for photo billing",
   "autoScreenshotBillingIosTitle": "Auto Billing",

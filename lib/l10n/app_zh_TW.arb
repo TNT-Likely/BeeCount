@@ -1969,6 +1969,8 @@
     "smartBillingAutoAttachmentDesc": "圖片/拍照記帳時自動將原圖新增為附件",
     "smartBillingAutoTags": "自動關聯標籤",
     "smartBillingAutoTagsDesc": "智慧記帳時自動根據分類關聯常用標籤",
+    "smartBillingSourceTags": "記錄記帳方式標籤",
+    "smartBillingSourceTagsDesc": "記帳時打上「AI記帳」「圖片記帳」等來源標籤（預設關閉）",
     "smartBillingCameraBilling": "拍照記帳",
     "smartBillingCameraBillingDesc": "拍攝支付截圖進行識別",
     "smartBillingCameraBillingGuide": "在首頁長按底部中間的 + 按鈕,選擇「拍照」即可使用拍照記帳功能。需先在「我的 → AI 設定」配置 AI 服務,AI 視覺模型會自動識別金額、商家、時間等帳單資訊。",

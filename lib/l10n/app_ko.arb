@@ -1403,6 +1403,8 @@
   "smartBillingAIRequired": "음성 기록에는 AI 음성 서비스가 필요합니다. 먼저 \"내 정보 → AI 설정\"에서 설정해 주세요.",
   "smartBillingAutoTags": "태그 자동 연결",
   "smartBillingAutoTagsDesc": "카테고리에 따라 자주 사용하는 태그를 자동으로 연결합니다",
+  "smartBillingSourceTags": "기록 방식 태그",
+  "smartBillingSourceTagsDesc": "AI·이미지·음성·카메라 기록 등 출처 태그를 추가합니다(기본 꺼짐)",
   "smartBillingAutoAttachment": "첨부파일 자동 추가",
   "smartBillingAutoAttachmentDesc": "사진으로 기록할 때 원본 이미지를 자동으로 첨부파일로 추가합니다",
   "autoScreenshotBillingIosTitle": "자동 기록",

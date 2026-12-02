@@ -147,16 +147,19 @@ class BillCreationService {
       currencyCode: txCurrency,
     );
 
-    // 6. 自动标签:受「智能记账自动关联标签」开关控制(默认开启,关闭后不挂任何标签)。
-    //    与账户功能开关一致直接读 prefs;入参 autoAddTags 作为代码级强制开关,二者取「与」。
+    // 6. 自动标签:两类标签各自受独立开关控制,互不影响。
+    //    - 来源方式标签(AI记账/图片记账/语音记账/拍照记账):smartBillingSourceTags,默认关闭。
+    //    - AI 识别出的自定义标签:smartBillingAutoTags,默认开启。
+    //    入参 autoAddTags 作为代码级强制总开关,关闭后两类都不挂。
     if (autoAddTags) {
       final prefs = await SharedPreferences.getInstance();
-      final autoTagsEnabled = prefs.getBool('smartBillingAutoTags') ?? true;
-      if (autoTagsEnabled) {
+      final customTagsEnabled = prefs.getBool('smartBillingAutoTags') ?? true;
+      final sourceTagsEnabled = prefs.getBool('smartBillingSourceTags') ?? false;
+      if (customTagsEnabled || sourceTagsEnabled) {
         await _addTags(
           transactionId,
-          billingTypes: billingTypes,
-          customTagNames: customTagNames ?? bill.tags,
+          billingTypes: sourceTagsEnabled ? billingTypes : null,
+          customTagNames: customTagsEnabled ? (customTagNames ?? bill.tags) : null,
           l10n: l10n,
         );
       }

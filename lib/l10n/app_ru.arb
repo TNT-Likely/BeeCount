@@ -1545,6 +1545,8 @@
   "smartBillingAIRequired": "Для голосового ввода нужен ИИ-сервис распознавания речи. Настройте его в разделе «Профиль → Настройки ИИ».",
   "smartBillingAutoTags": "Автоподбор тегов",
   "smartBillingAutoTagsDesc": "Автоматически подбирать часто используемые теги по категории",
+  "smartBillingSourceTags": "Тег способа записи",
+  "smartBillingSourceTagsDesc": "Добавлять тег источника: ИИ, изображение, голос или фото (по умолчанию выключено)",
   "smartBillingAutoAttachment": "Автовложения",
   "smartBillingAutoAttachmentDesc": "Автоматически прикреплять исходное изображение при вводе по изображению или фото",
   "autoScreenshotBillingIosTitle": "Автоучёт",

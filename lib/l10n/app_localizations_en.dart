@@ -4920,6 +4920,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Automatically associate frequently used tags based on category';
 
   @override
+  String get smartBillingSourceTags => 'Tag Billing Method';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'Add a source tag such as AI, image, voice or camera billing (off by default)';
+
+  @override
   String get smartBillingAutoAttachment => 'Auto-add Attachment';
 
   @override

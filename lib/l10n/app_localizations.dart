@@ -9370,6 +9370,18 @@ abstract class AppLocalizations {
   /// **'Automatically associate frequently used tags based on category'**
   String get smartBillingAutoTagsDesc;
 
+  /// No description provided for @smartBillingSourceTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Billing Method'**
+  String get smartBillingSourceTags;
+
+  /// No description provided for @smartBillingSourceTagsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a source tag such as AI, image, voice or camera billing (off by default)'**
+  String get smartBillingSourceTagsDesc;
+
   /// No description provided for @smartBillingAutoAttachment.
   ///
   /// In en, this message translates to:
