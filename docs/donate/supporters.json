@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-03",
   "maintainers": [
     "TNT-Likely"
   ],
@@ -14,6 +14,11 @@
       "github": "fishdivinity",
       "name": "fishdivinity",
       "amountCny": 150
+    },
+    {
+      "github": "ttxinn",
+      "name": "Nwalker",
+      "amountCny": 100
     },
     {
       "github": "HowcanoeWang",
