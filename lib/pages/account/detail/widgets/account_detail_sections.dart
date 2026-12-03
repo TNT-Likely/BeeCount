@@ -61,6 +61,7 @@ class AccountDetailSummary extends ConsumerWidget {
     String money(double value) => hidden ? '••••' : '$symbol${number(value)}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       stats.when(
+          skipLoadingOnReload: true,
           data: (s) {
             final amounts =
                 CreditCardAmounts(s.balance, limit: account.creditLimit);
@@ -286,6 +287,7 @@ class _AccountDistributionState
             onChanged: widget.onChanged),
       const SizedBox(height: 12),
       data.when(
+          skipLoadingOnReload: true,
           data: (rows) {
             final positive = rows
                 .where((r) => r.total > 0 && r.total.isFinite)

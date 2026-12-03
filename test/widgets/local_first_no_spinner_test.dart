@@ -6,7 +6,14 @@ import 'package:beecount/cloud/recurring/cloud_recurring_rules.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/pages/account/detail/bindings/account_detail.dart';
+import 'package:beecount/pages/account/detail/widgets/account_detail_sections.dart';
+import 'package:beecount/pages/calendar/calendar_page.dart';
 import 'package:beecount/pages/currency/exchange_rate_page.dart';
+import 'package:beecount/pages/main/mine/bindings/mine_cloud.dart';
+import 'package:beecount/pages/shared/currency/bindings/detail_currency_totals.dart';
+import 'package:beecount/pages/tag/detail/bindings/tag_detail.dart';
+import 'package:beecount/pages/tag/detail/widgets/tag_detail_sections.dart';
 import 'package:beecount/pages/tag/widgets/tag_selector.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/pages/transaction/recurring/bindings/recurring_bill_controls.dart';
@@ -16,6 +23,7 @@ import 'package:beecount/pages/transaction/recurring/cloud_rule_editor.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_edit_page.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/calendar_providers.dart';
 import 'package:beecount/services/currency/rate_math.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -60,6 +68,72 @@ class _CountingCategoryRepo extends LocalRepository {
       readings++;
       return rows;
     });
+  }
+}
+
+class _CountingCategoryByIdRepo extends LocalRepository {
+  _CountingCategoryByIdRepo(super.db);
+  int getCategoryByIdCalls = 0;
+
+  @override
+  Future<Category?> getCategoryById(int id) {
+    getCategoryByIdCalls++;
+    return super.getCategoryById(id);
+  }
+}
+
+class _StalledMineAuthService extends BeeCountCloudAuthService {
+  _StalledMineAuthService({
+    required this.cached,
+    required this.refreshCompleter,
+  }) : super(
+          baseUrl: 'https://cloud.local',
+          apiPrefix: '/api/v1',
+          httpClient: MockClient((_) async => http.Response('{}', 200)),
+        );
+
+  CloudUser? cached;
+  final Completer<CloudUser?> refreshCompleter;
+  final StreamController<CloudUser?> _changes =
+      StreamController<CloudUser?>.broadcast();
+
+  @override
+  CloudUser? get cachedCurrentUser => cached;
+
+  @override
+  Future<CloudUser?> get currentUser => refreshCompleter.future;
+
+  @override
+  Stream<CloudUser?> get authStateChanges => _changes.stream;
+
+  void emitUser(CloudUser? next) {
+    cached = next;
+    _changes.add(next);
+  }
+
+  @override
+  void dispose() {
+    _changes.close();
+    super.dispose();
+  }
+}
+
+class _CountingVersionCloudProvider extends BeeCountCloudProvider {
+  _CountingVersionCloudProvider({required this.onFetch});
+
+  final Future<BeeCountCloudServerVersion> Function() onFetch;
+  int fetchCount = 0;
+
+  @override
+  String? get baseUrl => 'https://version-cache.local';
+
+  @override
+  String? get apiPrefix => '/api/v1';
+
+  @override
+  Future<BeeCountCloudServerVersion> fetchServerVersion() {
+    fetchCount++;
+    return onFetch();
   }
 }
 
@@ -706,6 +780,314 @@ void main() {
     expect(find.byType(RecurringEditorControls), findsOneWidget);
     expect(find.byType(CloudRecurringPage), findsNothing);
     expect(find.text('unsaved local note'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test(
+      'mineCloudUserProvider returns cachedCurrentUser immediately without '
+      'waiting for stalled currentUser and updates on authStateChanges',
+      () async {
+    final stalled = Completer<CloudUser?>();
+    const initial = CloudUser(id: 'u-1', email: 'first@beecount.test');
+    const updated = CloudUser(id: 'u-2', email: 'second@beecount.test');
+    final auth = _StalledMineAuthService(
+      cached: initial,
+      refreshCompleter: stalled,
+    );
+    addTearDown(auth.dispose);
+
+    final container = ProviderContainer(overrides: [
+      authServiceProvider.overrideWith((_) async => auth),
+    ]);
+    addTearDown(container.dispose);
+
+    final sub = container.listen(mineCloudUserProvider, (_, __) {});
+    addTearDown(sub.close);
+
+    final first = await container.read(mineCloudUserProvider.future);
+    expect(first?.id, 'u-1');
+    expect(stalled.isCompleted, isFalse);
+
+    auth.emitUser(updated);
+    await Future<void>.delayed(Duration.zero);
+    final second = await container.read(mineCloudUserProvider.future);
+    expect(second?.id, 'u-2');
+  });
+
+  test(
+      'beecountCloudServerInfoProvider ignores syncStatusRefreshProvider bumps '
+      'and falls back to persisted server info when offline', () async {
+    SharedPreferences.setMockInitialValues({});
+    var fail = false;
+    final cloud = _CountingVersionCloudProvider(
+      onFetch: () async {
+        if (fail) throw const SocketException('offline');
+        return const BeeCountCloudServerVersion(
+          name: 'BeeCount Cloud',
+          version: '2.5.0',
+          capabilities: {'recurring_rules_v1', 'transaction_move_v1'},
+        );
+      },
+    );
+
+    final container = ProviderContainer(overrides: [
+      beecountCloudProviderInstance.overrideWith((_) async => cloud),
+    ]);
+    addTearDown(container.dispose);
+
+    final first = await container.read(beecountCloudServerInfoProvider.future);
+    expect(first?.version, '2.5.0');
+    expect(cloud.fetchCount, 1);
+
+    // Local write bumps syncStatusRefreshProvider; /version must not re-poll.
+    container.read(syncStatusRefreshProvider.notifier).state++;
+    await Future<void>.delayed(Duration.zero);
+    final afterLocalWrite =
+        await container.read(beecountCloudServerInfoProvider.future);
+    expect(afterLocalWrite?.version, '2.5.0');
+    expect(cloud.fetchCount, 1);
+
+    // Explicit invalidate while offline falls back to persisted snapshot.
+    fail = true;
+    container.invalidate(beecountCloudServerInfoProvider);
+    final offline =
+        await container.read(beecountCloudServerInfoProvider.future);
+    expect(cloud.fetchCount, 2);
+    expect(offline?.version, '2.5.0');
+    expect(offline?.capabilities, contains('recurring_rules_v1'));
+  });
+
+  testWidgets(
+      'RecurringBillBinding resolves category from cached categoriesProvider '
+      'without calling getCategoryById during build', (tester) async {
+    final db = BeeDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = _CountingCategoryByIdRepo(db);
+    late int categoryId;
+    await tester.runAsync(() async {
+      await db.customStatement(
+          "INSERT INTO ledgers(id,name,currency) VALUES(1,'QA','CNY')");
+      categoryId =
+          await repo.createCategory(name: 'Coffee', kind: 'expense', icon: 'cafe');
+    });
+
+    final recurring = RecurringTransaction(
+      id: 1,
+      ledgerId: 1,
+      type: 'expense',
+      amount: 25,
+      categoryId: categoryId,
+      frequency: 'monthly',
+      interval: 1,
+      dayOfMonth: 5,
+      startDate: DateTime(2026, 1, 5),
+      enabled: true,
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      repositoryProvider.overrideWithValue(repo),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        theme: beeTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: RecurringBillBinding(recurring: recurring, busy: false),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Coffee'), findsOneWidget);
+    expect(repo.getCategoryByIdCalls, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'calendar providers stay cached across re-entry and refresh on '
+      'statsRefreshProvider bumps', (tester) async {
+    final db = BeeDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = LocalRepository(db);
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month, 1);
+    final day = DateTime(now.year, now.month, 15, 12);
+    late int catId;
+    await tester.runAsync(() async {
+      await db.customStatement(
+          "INSERT INTO ledgers(id,name,currency) VALUES(1,'QA','CNY')");
+      catId = await repo.createCategory(name: 'Food', kind: 'expense');
+      await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 30,
+        categoryId: catId,
+        happenedAt: day,
+      );
+    });
+
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      repositoryProvider.overrideWithValue(repo),
+      currentLedgerIdProvider.overrideWith((_) => 1),
+    ]);
+    addTearDown(container.dispose);
+
+    Widget buildHost(bool showCalendar) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            theme: beeTheme(),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: showCalendar ? const CalendarPage() : const SizedBox.shrink(),
+          ),
+        );
+
+    await tester.pumpWidget(buildHost(true));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // Leave calendar and re-enter: kept-alive cache prevents spinner on first frame.
+    await tester.pumpWidget(buildHost(false));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(buildHost(true));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // Home transaction write bumps statsRefreshProvider -> kept-alive calendar updates.
+    await tester.runAsync(() async {
+      await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 20,
+        categoryId: catId,
+        happenedAt: day,
+      );
+    });
+    container.read(statsRefreshProvider.notifier).state++;
+    final totals = await container.read(
+        dailyTotalsByMonthProvider((ledgerId: 1, month: month)).future);
+    final key =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    expect(totals[key]?.$2, 50);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'AccountDetailDistribution and TagDetailSections preserve content without '
+      'spinner while reloading', (tester) async {
+    final gate = Completer<void>();
+    var loadCount = 0;
+    final container = ProviderContainer(overrides: [
+      hideAmountsProvider.overrideWith((_) => false),
+      currentLedgerProvider.overrideWith((_) => Stream.value(null)),
+      accountFeatureEnabledProvider.overrideWith((_) async => true),
+      accountCategoryStatsProvider((accountId: 1, type: 'expense'))
+          .overrideWith((ref) async {
+        ref.watch(statsRefreshProvider);
+        loadCount++;
+        if (loadCount > 1) await gate.future;
+        return const [
+          (id: 1, name: 'Food', icon: 'restaurant', total: 88.0),
+        ];
+      }),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        theme: beeTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: AccountDetailDistribution(
+            accountId: 1,
+            credit: false,
+            value: 'expense',
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeDonutChart), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // Trigger reload while keeping previous chart rendered with zero spinner.
+    container.read(statsRefreshProvider.notifier).state++;
+    await tester.pump();
+    expect(find.byType(BeeDonutChart), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    // TagDetailSections: AsyncLoading with previous TagDetailRows must not show spinner.
+    final tag = Tag(
+      id: 1,
+      name: 'Travel',
+      sortOrder: 0,
+      createdAt: DateTime(2026, 1, 1),
+    );
+    const emptyRows = TagDetailRows(
+      [],
+      {},
+      {},
+      {},
+      DetailCurrencyProjection(
+        context: DetailCurrencyContext(
+          targetLedgerId: 1,
+          targetCurrency: 'CNY',
+          ledgers: {},
+          rates: {},
+        ),
+        amounts: {},
+        missingIds: {},
+        missingCurrencies: [],
+        oldestRateDate: null,
+        hasForeignSources: false,
+      ),
+    );
+    final reloadingData = const AsyncLoading<TagDetailRows>().copyWithPrevious(
+      const AsyncData(emptyRows),
+    );
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        theme: beeTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TagDetailSections(
+            tag: tag,
+            stats: const AsyncData((count: 0, expense: 0.0, income: 0.0)),
+            data: reloadingData,
+            allLedgers: false,
+            onRetry: () {},
+            onCategory: (_) {},
+            onRecord: () {},
+            onDelete: (_, __) async {},
+            onReturned: () {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

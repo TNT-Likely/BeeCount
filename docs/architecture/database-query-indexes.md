@@ -19,8 +19,12 @@
 | transactions | category_id、account_id、to_account_id、recurring_id、category_sync_id_override | 消除分类管理、账户余额、周期与共享账本全表扫描 |
 | categories | parent_id | 子分类查询与层级聚合 |
 | local_changes | (pushed_at, ledger_id) | 未推送变更查询与同步状态统计 |
+| messages | (conversation_id, created_at) | AI 会话消息按时间有序读取 |
+| conversations | ledger_id | 按账本查询最近 AI 会话 |
+| recurring_transactions | ledger_id | 周期规则页与同步按账本查询 |
+| transaction_tag_overrides | tag_sync_id | 共享账本标签反查交易 |
 
-新增 schema 对象白名单共 21 项，仅索引。已有同名索引通过 `IF NOT EXISTS` 保持；没有新增分页，也没有为回避加载而减少日汇总或完整记录范围。
+新增 schema 对象白名单共 25 项，仅索引。已有同名索引通过 `IF NOT EXISTS` 保持；没有新增分页，也没有为回避加载而减少日汇总或完整记录范围。
 
 ## 回归要求
 

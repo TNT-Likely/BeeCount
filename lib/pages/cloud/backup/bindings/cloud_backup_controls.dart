@@ -110,11 +110,13 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
                   title: l.aiOcrNoLedger,
                   icon: const BeeLineIcon('BookOpen', size: 36))
               : ref.watch(activeCloudConfigProvider).when(
+                  skipLoadingOnReload: true,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (error, _) => _error(
                       error, () => ref.invalidate(activeCloudConfigProvider)),
                   data: (config) => ref.watch(cloudBackupUserProvider).when(
+                      skipLoadingOnReload: true,
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
                       error: (error, _) => _error(

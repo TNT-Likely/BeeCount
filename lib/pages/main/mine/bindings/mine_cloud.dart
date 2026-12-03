@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -11,11 +13,36 @@ import '../../../cloud/cloud_service_page.dart';
 import '../../../cloud/cloud_sync_page.dart';
 import '../../../cloud/beecount_cloud_sync_page.dart';
 
-/// The authentication future is owned by Riverpod, not recreated on every paint.
+/// Local-First auth snapshot for the Mine tab: returns the persisted session
+/// immediately without blocking on a network token refresh, validates in the
+/// background, and refreshes when auth state changes.
 final mineCloudUserProvider =
     FutureProvider.autoDispose<CloudUser?>((ref) async {
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
   final auth = await ref.watch(authServiceProvider.future);
-  return auth.currentUser;
+  final cached =
+      auth is BeeCountCloudAuthService ? auth.cachedCurrentUser : null;
+  final CloudUser? user;
+  if (cached != null) {
+    user = cached;
+    unawaited(auth.currentUser.then((_) {}, onError: (_) {}));
+  } else {
+    user = await auth.currentUser;
+  }
+  if (!disposed) {
+    var previous = user;
+    final subscription = auth.authStateChanges.listen((next) {
+      if (!disposed && next != previous) {
+        previous = next;
+        ref.invalidateSelf();
+      }
+    }, onError: (Object error, StackTrace stack) {
+      if (!disposed) ref.invalidateSelf();
+    });
+    ref.onDispose(subscription.cancel);
+  }
+  return user;
 });
 
 ({BeeSyncState state, String label}) mineSyncPresentation(

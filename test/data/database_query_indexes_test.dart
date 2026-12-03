@@ -28,6 +28,10 @@ const _queryIndexes = {
   'idx_categories_parent_id',
   'idx_local_changes_pending',
   'idx_attachments_file_name',
+  'idx_messages_conversation_created_at',
+  'idx_conversations_ledger_id',
+  'idx_recurring_transactions_ledger_id',
+  'idx_tx_tag_overrides_tag_sync_id',
 };
 
 Future<Map<String, String>> _indexes(BeeDatabase db) async => {
@@ -104,6 +108,20 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
   expect(
       await plan('SELECT * FROM categories WHERE parent_id=9'),
       contains('idx_categories_parent_id'));
+  final messages = await plan(
+      'SELECT * FROM messages WHERE conversation_id=1 ORDER BY created_at');
+  expect(messages, contains('idx_messages_conversation_created_at'));
+  expect(messages, isNot(contains('TEMP B-TREE')));
+  expect(
+      await plan('SELECT id FROM conversations WHERE ledger_id=7'),
+      contains('idx_conversations_ledger_id'));
+  expect(
+      await plan('SELECT * FROM recurring_transactions WHERE ledger_id=7'),
+      contains('idx_recurring_transactions_ledger_id'));
+  expect(
+      await plan('SELECT * FROM transaction_tag_overrides '
+          "WHERE tag_sync_id='tag-sync-1'"),
+      contains('idx_tx_tag_overrides_tag_sync_id'));
 }
 
 void main() {
@@ -187,6 +205,10 @@ void main() {
     await db.customStatement('DROP INDEX idx_categories_parent_id');
     await db.customStatement('DROP INDEX idx_local_changes_pending');
     await db.customStatement('DROP INDEX idx_attachments_file_name');
+    await db.customStatement('DROP INDEX idx_messages_conversation_created_at');
+    await db.customStatement('DROP INDEX idx_conversations_ledger_id');
+    await db.customStatement('DROP INDEX idx_recurring_transactions_ledger_id');
+    await db.customStatement('DROP INDEX idx_tx_tag_overrides_tag_sync_id');
     await db.customStatement('DROP INDEX idx_local_changes_entity');
     for (final column in [
       'operation_id',

@@ -16,10 +16,13 @@ final calendarSelectedDateProvider = StateProvider<DateTime?>((ref) => null);
 final dailyTotalsByMonthProvider = FutureProvider.autoDispose
     .family<Map<String, (double, double)>, ({int ledgerId, DateTime month})>(
   (ref, params) async {
-    // 监听刷新触发器
+    // 监听日历与全局统计刷新触发器，保证保活缓存随首页记账/云同步及时更新
     ref.watch(calendarRefreshProvider);
+    ref.watch(statsRefreshProvider);
 
     final repo = ref.watch(repositoryProvider);
+    final link = ref.keepAlive();
+    ref.onDispose(link.close);
     return repo.getDailyTotalsByMonth(
       ledgerId: params.ledgerId,
       month: params.month,
@@ -39,10 +42,13 @@ final transactionsByDateProvider = FutureProvider.autoDispose.family<
     })>,
     ({int ledgerId, DateTime date})>(
   (ref, params) async {
-    // 监听刷新触发器
+    // 监听日历与全局统计刷新触发器，保证保活缓存随首页记账/云同步及时更新
     ref.watch(calendarRefreshProvider);
+    ref.watch(statsRefreshProvider);
 
     final repo = ref.watch(repositoryProvider);
+    final link = ref.keepAlive();
+    ref.onDispose(link.close);
     return repo.getTransactionsByDate(
       ledgerId: params.ledgerId,
       date: params.date,
@@ -55,10 +61,13 @@ final transactionsByDateProvider = FutureProvider.autoDispose.family<
 final transactionDatesByMonthProvider = FutureProvider.autoDispose
     .family<List<String>, ({int ledgerId, DateTime month})>(
   (ref, params) async {
-    // 监听刷新触发器
+    // 监听日历与全局统计刷新触发器，保证保活缓存随首页记账/云同步及时更新
     ref.watch(calendarRefreshProvider);
+    ref.watch(statsRefreshProvider);
 
     final repo = ref.watch(repositoryProvider);
+    final link = ref.keepAlive();
+    ref.onDispose(link.close);
     return repo.getTransactionDatesByMonth(
       ledgerId: params.ledgerId,
       month: params.month,

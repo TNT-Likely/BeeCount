@@ -1359,6 +1359,14 @@ class BeeDatabase extends _$BeeDatabase {
           'ON local_changes(pushed_at, ledger_id)',
       'CREATE INDEX IF NOT EXISTS idx_attachments_file_name '
           'ON transaction_attachments(file_name)',
+      'CREATE INDEX IF NOT EXISTS idx_messages_conversation_created_at '
+          'ON messages(conversation_id, created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_conversations_ledger_id '
+          'ON conversations(ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_recurring_transactions_ledger_id '
+          'ON recurring_transactions(ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_tag_overrides_tag_sync_id '
+          'ON transaction_tag_overrides(tag_sync_id)',
     ]) {
       await customStatement(ddl);
     }

@@ -160,11 +160,13 @@ class TagDetailSections extends ConsumerWidget {
           title: l.tagDetailTransactionList,
           count: totals == null ? '—' : l.tagTransactionCount(totals.count),
           actions: const []),
-      if (data.isLoading)
+      if (data.isLoading && resource == null)
         const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator())),
-      if (!data.isLoading && !data.hasError && rows.isEmpty)
+      if (!(data.isLoading && resource == null) &&
+          !data.hasError &&
+          rows.isEmpty)
         BeeEmptyState(
             title: l.tagDetailNoTransactions,
             message: l.tagDetailNoTransactionsHint),

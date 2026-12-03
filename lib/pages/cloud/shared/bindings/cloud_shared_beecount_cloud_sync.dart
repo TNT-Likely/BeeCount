@@ -179,9 +179,10 @@ class _CloudSharedSyncControlsState
         }
       }
 
-      // 不管是否 sync,都 bump 下 UI tick。widget 已 dispose 时跳过 —
+      // 不管是否 sync,都 bump 下 UI tick 并刷新服务端版本探测。widget 已 dispose 时跳过 —
       // 否则 ref.read 会抛 StateError "Cannot use ref after the widget was disposed"。
       if (active()) {
+        ref.invalidate(beecountCloudServerInfoProvider);
         ref.read(syncStatusRefreshProvider.notifier).state++;
       }
     } catch (e) {
@@ -242,6 +243,7 @@ class _CloudSharedSyncControlsState
                 title: l10n.aiOcrNoLedger,
                 icon: const BeeLineIcon('BookOpen', size: 36))
             : ref.watch(cloudSharedUserProvider).when(
+                skipLoadingOnReload: true,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => BeeEmptyState(
                     title: '${l10n.commonError}: $error',
@@ -640,9 +642,12 @@ class _TwoFactorStatusRowState extends ConsumerState<_TwoFactorStatusRow> {
         }
         return;
       }
-      // currentUser 是 null 时再请求会拿到 401 / 走 silent recovery 也拿不到
-      // session,所以提前判断登录态,避免无谓请求 + 闪烁。
-      final user = await provider.auth.currentUser;
+      // 本地未登录时直接跳过，避免无谓 401 或触发额外登录请求；已登录时
+      // getTwoFactorStatus 内部的 requireAccessToken 会按需自动续期。
+      final auth = provider.auth;
+      final user = auth is BeeCountCloudAuthService
+          ? (auth.cachedCurrentUser ?? await auth.currentUser)
+          : await auth.currentUser;
       if (user == null) {
         if (active()) {
           setState(() {

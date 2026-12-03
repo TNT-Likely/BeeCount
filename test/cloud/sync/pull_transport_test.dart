@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -271,5 +272,77 @@ void main() {
         ]),
         throwsA(isA<http.ClientException>()));
     expect(requests.map((v) => v.$1), ['POST']);
+  });
+
+  test('storage request, pull, push, upload and version enforce HTTP timeouts',
+      () async {
+    final hangServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final hangRequests = <(String, String)>[];
+    final release = Completer<void>();
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
+      await hangServer.close(force: true);
+    });
+    hangServer.listen((request) async {
+      hangRequests.add((request.method, request.uri.path));
+      await release.future;
+      try {
+        request.response.statusCode = 200;
+        await request.response.close();
+      } catch (_) {}
+    });
+
+    final auth = _Auth();
+    final timedStorage = BeeCountCloudStorageService(
+      baseUrl: 'http://127.0.0.1:${hangServer.port}/self-hosted',
+      apiPrefix: '/api/v1',
+      auth: auth,
+      requestTimeout: const Duration(milliseconds: 120),
+      transferTimeout: const Duration(milliseconds: 120),
+    );
+    addTearDown(auth.dispose);
+    addTearDown(timedStorage.dispose);
+
+    await expectLater(
+      timedStorage.pullChanges(since: 0, limit: 100, persistCursor: false),
+      throwsA(isA<TimeoutException>()),
+    );
+    // Timeout on pull must fail fast rather than replaying a second full timeout.
+    expect(
+      hangRequests.where((r) => r.$2.endsWith('/sync/pull')).length,
+      1,
+    );
+
+    await expectLater(
+      timedStorage.pushEntityChanges(changes: const [
+        {
+          'ledger_id': 'ledger',
+          'entity_type': 'transaction',
+          'entity_sync_id': 'item',
+          'action': 'upsert',
+          'payload': {'amount': 12.0},
+        }
+      ]),
+      throwsA(isA<TimeoutException>()),
+    );
+
+    await expectLater(
+      timedStorage.readLedgers(),
+      throwsA(isA<TimeoutException>()),
+    );
+
+    await expectLater(
+      timedStorage.uploadAttachment(
+        ledgerId: 'ledger',
+        bytes: Uint8List.fromList(const [1, 2, 3]),
+        fileName: 'receipt.jpg',
+      ),
+      throwsA(isA<TimeoutException>()),
+    );
+
+    await expectLater(
+      timedStorage.fetchServerVersion(),
+      throwsA(isA<TimeoutException>()),
+    );
   });
 }
