@@ -19875,6 +19875,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop'**
   String get githubHonorRewardCoCreator;
+
+  /// No description provided for @v4InsightsCustomRangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range'**
+  String get v4InsightsCustomRangeTitle;
+
+  /// No description provided for @v4InsightsCustomPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick presets'**
+  String get v4InsightsCustomPresets;
+
+  /// No description provided for @v4InsightsCustomDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Start & end date'**
+  String get v4InsightsCustomDates;
+
+  /// No description provided for @v4InsightsCustomStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get v4InsightsCustomStartDate;
+
+  /// No description provided for @v4InsightsCustomEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get v4InsightsCustomEndDate;
+
+  /// No description provided for @v4InsightsCustomApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get v4InsightsCustomApply;
+
+  /// No description provided for @v4InsightsPresetLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7d'**
+  String get v4InsightsPresetLast7Days;
+
+  /// No description provided for @v4InsightsPresetLast30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30d'**
+  String get v4InsightsPresetLast30Days;
+
+  /// No description provided for @v4InsightsPresetThisQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'This quarter'**
+  String get v4InsightsPresetThisQuarter;
+
+  /// No description provided for @v4InsightsPresetLastQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Last quarter'**
+  String get v4InsightsPresetLastQuarter;
+
+  /// No description provided for @v4InsightsPresetLast6Months.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 6m'**
+  String get v4InsightsPresetLast6Months;
+
+  /// No description provided for @v4InsightsPresetLastYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 1y'**
+  String get v4InsightsPresetLastYear;
+
+  /// No description provided for @v4InsightsCustomSpanDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String v4InsightsCustomSpanDays(int count);
+
+  /// No description provided for @v4InsightsCustomHintDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days · Daily trend'**
+  String v4InsightsCustomHintDay(int count);
+
+  /// No description provided for @v4InsightsCustomHintMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days · Monthly trend'**
+  String v4InsightsCustomHintMonth(int count);
+
+  /// No description provided for @v4InsightsCustomHintYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days · Yearly trend'**
+  String v4InsightsCustomHintYear(int count);
+
+  /// No description provided for @v4InsightsCustomInvalidOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date cannot be after end date'**
+  String get v4InsightsCustomInvalidOrder;
+
+  /// No description provided for @v4InsightsCustomFutureDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date cannot be after today'**
+  String get v4InsightsCustomFutureDate;
+
+  /// No description provided for @v4InsightsBucketDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get v4InsightsBucketDay;
+
+  /// No description provided for @v4InsightsBucketMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get v4InsightsBucketMonth;
+
+  /// No description provided for @v4InsightsBucketYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly'**
+  String get v4InsightsBucketYear;
+
+  /// No description provided for @v4InsightsAverageCustomDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.'**
+  String get v4InsightsAverageCustomDays;
+
+  /// No description provided for @v4InsightsCustomPosterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range summary'**
+  String get v4InsightsCustomPosterSubtitle;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

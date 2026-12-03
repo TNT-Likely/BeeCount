@@ -13,8 +13,8 @@ final calendarSelectedDateProvider = StateProvider<DateTime?>((ref) => null);
 
 /// 获取指定月份的每日统计
 /// 参数: (ledgerId, month)
-final dailyTotalsByMonthProvider = FutureProvider.family<
-    Map<String, (double, double)>, ({int ledgerId, DateTime month})>(
+final dailyTotalsByMonthProvider = FutureProvider.autoDispose
+    .family<Map<String, (double, double)>, ({int ledgerId, DateTime month})>(
   (ref, params) async {
     // 监听刷新触发器
     ref.watch(calendarRefreshProvider);
@@ -29,7 +29,7 @@ final dailyTotalsByMonthProvider = FutureProvider.family<
 
 /// 获取选中日期的交易详情
 /// 参数: (ledgerId, date)
-final transactionsByDateProvider = FutureProvider.family<
+final transactionsByDateProvider = FutureProvider.autoDispose.family<
     List<({
       Transaction t,
       Category? category,
@@ -52,8 +52,8 @@ final transactionsByDateProvider = FutureProvider.family<
 
 /// 获取指定月份有交易的日期列表
 /// 参数: (ledgerId, month)
-final transactionDatesByMonthProvider =
-    FutureProvider.family<List<String>, ({int ledgerId, DateTime month})>(
+final transactionDatesByMonthProvider = FutureProvider.autoDispose
+    .family<List<String>, ({int ledgerId, DateTime month})>(
   (ref, params) async {
     // 监听刷新触发器
     ref.watch(calendarRefreshProvider);

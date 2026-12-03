@@ -153,7 +153,10 @@ AiChatStartRange? aiChatInsightsRange(Map<String, Object?> view, int ledgerId) {
   final startText = view['start'];
   final endText = view['end'];
   if (scope is! String ||
-      (scope != 'month' && scope != 'year' && scope != 'all') ||
+      (scope != 'month' &&
+          scope != 'year' &&
+          scope != 'all' &&
+          scope != 'custom') ||
       startText is! String ||
       endText is! String) {
     return null;

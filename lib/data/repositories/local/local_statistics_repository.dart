@@ -283,6 +283,71 @@ class LocalStatisticsRepository implements StatisticsRepository {
   }
 
   @override
+  Future<List<({DateTime month, double total})>> totalsByMonthInRange({
+    required int ledgerId,
+    required String type,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    if (!start.isBefore(end)) return const [];
+    final rows = await (db.select(db.transactions)
+          ..where((t) =>
+              t.ledgerId.equals(ledgerId) &
+              t.type.equals(type) &
+              t.excludeFromStats.equals(false) &
+              t.happenedAt.isBiggerOrEqualValue(start) &
+              t.happenedAt.isSmallerThanValue(end)))
+        .get();
+    final map = <DateTime, double>{};
+    for (final t in rows) {
+      final dt = t.happenedAt.toLocal();
+      final key = DateTime(dt.year, dt.month, 1);
+      map.update(key, (v) => v + (t.nativeAmount ?? t.amount),
+          ifAbsent: () => t.nativeAmount ?? t.amount);
+    }
+    final lastInclusive = end.subtract(const Duration(microseconds: 1));
+    final firstMonth = DateTime(start.year, start.month, 1);
+    final lastMonth = DateTime(lastInclusive.year, lastInclusive.month, 1);
+    final result = <({DateTime month, double total})>[];
+    for (var cur = firstMonth;
+        !cur.isAfter(lastMonth);
+        cur = DateTime(cur.year, cur.month + 1, 1)) {
+      result.add((month: cur, total: map[cur] ?? 0));
+    }
+    return result;
+  }
+
+  @override
+  Future<List<({int year, double total})>> totalsByYearInRange({
+    required int ledgerId,
+    required String type,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    if (!start.isBefore(end)) return const [];
+    final rows = await (db.select(db.transactions)
+          ..where((t) =>
+              t.ledgerId.equals(ledgerId) &
+              t.type.equals(type) &
+              t.excludeFromStats.equals(false) &
+              t.happenedAt.isBiggerOrEqualValue(start) &
+              t.happenedAt.isSmallerThanValue(end)))
+        .get();
+    final map = <int, double>{};
+    for (final t in rows) {
+      final y = t.happenedAt.toLocal().year;
+      map.update(y, (v) => v + (t.nativeAmount ?? t.amount),
+          ifAbsent: () => t.nativeAmount ?? t.amount);
+    }
+    final lastInclusive = end.subtract(const Duration(microseconds: 1));
+    final out = <({int year, double total})>[];
+    for (int y = start.year; y <= lastInclusive.year; y++) {
+      out.add((year: y, total: map[y] ?? 0));
+    }
+    return out;
+  }
+
+  @override
   Future<(double income, double expense)> totalsInRange({
     required int ledgerId,
     required DateTime start,

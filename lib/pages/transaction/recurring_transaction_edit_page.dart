@@ -14,8 +14,9 @@ class RecurringTransactionEditPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeConfig = ref.watch(activeCloudConfigProvider).valueOrNull;
     final modeAsync = ref.watch(cloudRecurringModeProvider);
-    final resolved = modeAsync.valueOrNull ??
-        CloudServiceStore.cachedUsesCloudRecurringRulesSync(activeConfig);
+    final resolved =
+        CloudServiceStore.cachedUsesCloudRecurringRulesSync(activeConfig) ??
+            modeAsync.asData?.value;
     if (resolved != null) {
       return resolved
           ? const CloudRecurringPage()

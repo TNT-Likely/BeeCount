@@ -116,7 +116,7 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 });
 
 // 分类与交易笔数组合Provider（响应式版本）
-// 使用 autoDispose 在页面关闭时自动取消订阅
+// 保留本地订阅，返回管理页可直接显示最近一次 SQLite 数据。
 final categoriesWithCountProvider =
     StreamProvider<List<({Category category, int transactionCount})>>((ref) {
   final repo = ref.watch(repositoryProvider);

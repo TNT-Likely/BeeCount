@@ -1311,8 +1311,8 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed) {
-        // refresh 失败 → 凭证兜底。
-        return _tryRecoveryLogin();
+        // 仅在服务端已拒绝旧 session 时尝试恢复登录。
+        return cachedCurrentUser ?? await _tryRecoveryLogin();
       }
     }
     final latest = _session;
@@ -1332,6 +1332,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed || _session == null) {
+        if (_session != null) {
+          throw CloudNotAuthenticatedException('Session refresh unavailable');
+        }
         final recovered = await _tryRecoveryLogin();
         if (recovered == null || _session == null) {
           throw CloudNotAuthenticatedException(
@@ -1415,14 +1418,12 @@ class BeeCountCloudAuthService implements CloudAuthService {
   }
 
   Future<bool> _doRefreshSession() async {
+    final session = _session;
+    if (session == null) return false;
     try {
-      await _refreshSession();
-      return true;
+      return await _refreshSession(session);
     } on _RefreshRejectedException {
-      await _clearSession();
-      return false;
-    } on CloudNotAuthenticatedException {
-      await _clearSession();
+      if (identical(_session, session)) await _clearSession();
       return false;
     } catch (_) {
       // Transient network/server errors (offline, timeout, 5xx) must NOT wipe
@@ -1840,12 +1841,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
     await tryRefreshSession();
   }
 
-  Future<void> _refreshSession() async {
-    final session = _session;
-    if (session == null) {
-      throw CloudNotAuthenticatedException();
-    }
-
+  Future<bool> _refreshSession(_BeeCountCloudSession session) async {
     final response = await _request(
       method: 'POST',
       path: '/auth/refresh',
@@ -1862,7 +1858,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
 
     final payload = _decodeJsonObject(response.body);
     final refreshed = _BeeCountCloudSession.fromAuthResponse(payload);
+    if (!identical(_session, session)) return false;
     await _saveSession(refreshed);
+    return true;
   }
 
   Future<void> _saveSession(_BeeCountCloudSession session) async {
@@ -1938,8 +1936,10 @@ class BeeCountCloudAuthService implements CloudAuthService {
       request.body = jsonEncode(body);
     }
 
-    final streamed = await _httpClient.send(request).timeout(timeout);
-    return http.Response.fromStream(streamed).timeout(timeout);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(timeout);
   }
 }
 

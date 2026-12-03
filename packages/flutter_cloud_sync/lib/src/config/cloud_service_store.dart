@@ -15,13 +15,15 @@ class CloudServiceStore {
   static const _kS3Cfg = 'cloud_s3_cfg';
 
   Future<bool> usesBeeCountCloud() async =>
-      (await SharedPreferences.getInstance()).getString(_kActiveType) == 'beecount_cloud';
+      (await SharedPreferences.getInstance()).getString(_kActiveType) ==
+      'beecount_cloud';
 
   static final _recurringProbes =
       <String, ({DateTime expires, Future<bool> result})>{};
   static final _recurringSupportMemory = <String, bool>{};
 
-  static String? _recurringSupportKeyFor(String? rawBaseUrl, String? rawPrefix) {
+  static String? _recurringSupportKeyFor(
+      String? rawBaseUrl, String? rawPrefix) {
     final baseUrl = rawBaseUrl?.trim().replaceAll(RegExp(r'/+$'), '');
     if (baseUrl == null || baseUrl.isEmpty) return null;
     final prefix = (rawPrefix ?? '/api/v1')
@@ -54,24 +56,20 @@ class CloudServiceStore {
   }) async {
     final key = _recurringSupportKeyFor(baseUrl, apiPrefix);
     if (key == null) return;
-    if (supported) {
+    final prefs = await SharedPreferences.getInstance();
+    if (supported ||
+        _recurringSupportMemory[key] == true ||
+        prefs.getBool(key) == true) {
       _recurringSupportMemory[key] = true;
       _recurringProbes.remove(key);
-      final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(key, true);
     } else {
-      // Never downgrade a server that already advertised recurring rules.
-      if (_recurringSupportMemory[key] == true) return;
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(key) == true) {
-        _recurringSupportMemory[key] = true;
-        return;
-      }
       _recurringSupportMemory[key] = false;
       _recurringProbes[key] = (
         expires: DateTime.now().add(const Duration(seconds: 30)),
         result: Future<bool>.value(false),
       );
+      await prefs.setBool(key, false);
     }
   }
 
@@ -80,8 +78,8 @@ class CloudServiceStore {
   Future<bool> usesCloudRecurringRules({bool allowNetworkProbe = true}) async {
     if (!await usesBeeCountCloud()) return false;
     final config = await loadBeeCountCloud();
-    final baseUrl = config?.beecountCloudBaseUrl?.trim()
-        .replaceAll(RegExp(r'/+$'), '');
+    final baseUrl =
+        config?.beecountCloudBaseUrl?.trim().replaceAll(RegExp(r'/+$'), '');
     if (baseUrl == null || baseUrl.isEmpty) return true;
     final prefix = (config?.beecountCloudApiPrefix ?? '/api/v1')
         .split('/')
@@ -94,16 +92,15 @@ class CloudServiceStore {
       _recurringSupportMemory[key] = true;
       return true;
     }
+    if (!allowNetworkProbe) {
+      final known = prefs.getBool(key);
+      if (known != null) _recurringSupportMemory[key] = known;
+      return known ?? true;
+    }
     final now = DateTime.now();
     final previous = _recurringProbes[key];
     if (previous != null && previous.expires.isAfter(now)) {
       return previous.result;
-    }
-    if (!allowNetworkProbe) {
-      final result = _probeRecurringSupport(baseUrl, '/$prefix', prefs, key);
-      _recurringProbes[key] =
-          (expires: now.add(const Duration(seconds: 30)), result: result);
-      return _recurringSupportMemory[key] ?? true;
     }
     final result = _probeRecurringSupport(baseUrl, '/$prefix', prefs, key);
     _recurringProbes[key] =
@@ -122,16 +119,14 @@ class CloudServiceStore {
         baseUrl,
         prefix,
       ).timeout(const Duration(seconds: 3));
-      if (server.capabilities.contains('recurring_rules_v1')) {
-        _recurringSupportMemory[key] = true;
-        await prefs.setBool(key, true);
-        return true;
+      if (server.version.isNotEmpty) {
+        await recordCloudRecurringSupport(
+          baseUrl: baseUrl,
+          apiPrefix: prefix,
+          supported: server.capabilities.contains('recurring_rules_v1'),
+        );
       }
-      final fallback = server.version.isEmpty;
-      if (!fallback) {
-        _recurringSupportMemory[key] = false;
-      }
-      return fallback;
+      return prefs.getBool(key) != false || server.version.isEmpty;
     } catch (_) {
       return true;
     }

@@ -63,8 +63,8 @@ void _pushBaseCurrencyToCloud(Ref ref, String code) {
       if (cloudProvider == null) return;
       await cloudProvider.updateMyProfileBaseCurrency(
           primaryCurrency: normalized);
-      logger.info(
-          'currency_providers', 'primary currency pushed to server: $normalized');
+      logger.info('currency_providers',
+          'primary currency pushed to server: $normalized');
     } catch (e, st) {
       logger.warning('currency_providers',
           'push primary currency failed (non-blocking): $e', st);
@@ -109,38 +109,41 @@ final effectiveRatesProvider =
 });
 
 /// 币种选择弹窗的展示汇率:1 该币种 ≈ ? base。
-/// Local-First: 先读本地已落库的自动汇率 + 手动 override（0ms、离线可用），
-/// 后台静默尝试刷新公网汇率（不阻塞弹窗或 UI 路径）。
-final currencyPickerRatesProvider =
-    FutureProvider.family<Map<String, double>, String>((ref, base) async {
+/// 先展示 SQLite 中的汇率。公网结果仅更新弹窗展示，手动汇率始终优先。
+final currencyPickerRatesProvider = StreamProvider.autoDispose
+    .family<Map<String, double>, String>((ref, base) async* {
   ref.watch(rateRefreshTickProvider);
   ref.watch(statsRefreshProvider);
   final baseUp = base.toUpperCase();
   final repo = ref.watch(repositoryProvider);
-  final out = <String, double>{};
-  // 1. 先读本地自动汇率（毫秒级、离线可用）
+  final service = ref.watch(exchangeRateServiceProvider);
+  final local = <String, double>{};
+  final overrides = <String, double>{};
   try {
     for (final a in await repo.getLatestAutoRates(baseUp)) {
       final r = double.tryParse(a.rate);
-      if (r != null && r > 0) out[a.quoteCurrency.toUpperCase()] = r;
+      if (r != null && r > 0) local[a.quoteCurrency.toUpperCase()] = r;
     }
   } catch (_) {}
-  // 2. 手动 override 覆盖（1 quote = rate base, 优先）
   try {
     for (final o in await repo.getOverrides(baseUp)) {
       final r = double.tryParse(o.rate);
-      if (r != null && r > 0) out[o.quoteCurrency.toUpperCase()] = r;
+      if (r != null && r > 0) overrides[o.quoteCurrency.toUpperCase()] = r;
     }
   } catch (_) {}
-  // 3. 本地没有任何自动汇率时，在后台非阻塞拉取（不阻塞 UI 等待 6 源串行超时）
-  if (out.isEmpty) {
-    unawaited(() async {
-      try {
-        await ref.read(exchangeRateServiceProvider).fetch(baseUp);
-      } catch (_) {}
-    }());
+  yield {...local, ...overrides};
+  try {
+    final market = await service.fetch(baseUp);
+    yield {
+      ...local,
+      for (final entry in market.ratesBaseToQuote.entries)
+        if (double.tryParse(entry.value) case final rate? when rate > 0)
+          entry.key.toUpperCase(): 1 / rate,
+      ...overrides,
+    };
+  } catch (_) {
+    // Keep the local quote hints if the market request fails.
   }
-  return out;
 });
 
 /// 当前账本本位币(ISO 大写)。`ledger.currency` 的语义化别名——交易级多币种后
@@ -176,7 +179,8 @@ final effectiveRatesForLedgerProvider =
 
 /// 当前账本「未折算外币交易」条数(L11 检测):>0 时统计页显示补折算横幅。
 /// watch statsRefresh(重算完成/交易变动后重查)。
-final ledgerUnconvertedForeignTxCountProvider = FutureProvider<int>((ref) async {
+final ledgerUnconvertedForeignTxCountProvider =
+    FutureProvider<int>((ref) async {
   ref.watch(statsRefreshProvider);
   ref.watch(rateRefreshTickProvider);
   final ledger = ref.watch(currentLedgerProvider).valueOrNull;
@@ -200,7 +204,8 @@ final convertedNetWorthProvider =
   final breakdown = await ref.watch(netWorthBreakdownByCurrencyProvider.future);
   final rates = await ref.watch(effectiveRatesProvider.future);
   final base = ref.watch(baseCurrencyProvider).toUpperCase();
-  return computeConvertedNetWorth(breakdown: breakdown, rates: rates, base: base);
+  return computeConvertedNetWorth(
+      breakdown: breakdown, rates: rates, base: base);
 });
 
 /// 折算后的资产构成:每 (type, currency) 原币余额 × 汇率 → 按 type 聚合(主币种值)。
@@ -251,7 +256,9 @@ Future<bool> refreshExchangeRates(Ref ref,
 /// UI 层薄封装:`WidgetRef` 与 `Ref` 的 read 能力等价,直接转发到同一实现。
 /// ConsumerState 里只有 `WidgetRef`,无法 cast 成 `Ref`,故单开此入口。
 Future<bool> refreshExchangeRatesFromUi(WidgetRef ref,
-        {bool force = false, Set<String>? extraQuotes, String? newLedgerBase}) =>
+        {bool force = false,
+        Set<String>? extraQuotes,
+        String? newLedgerBase}) =>
     _refreshExchangeRatesImpl(
       read: ref.read,
       readFuture: <T>(p) => ref.read(p.future),

@@ -46,8 +46,7 @@ class TxAuthorService {
     required bool isCreate,
   }) async {
     try {
-      final cloud = ref.read(beecountCloudProviderInstance).valueOrNull ??
-          await ref.read(beecountCloudProviderInstance.future);
+      final cloud = ref.read(beecountCloudProviderInstance).valueOrNull;
       final userId = _localUserId(cloud);
       if (userId == null || userId.isEmpty) return;
       final repo = ref.read(repositoryProvider);
@@ -69,8 +68,7 @@ class TxAuthorService {
     required bool isCreate,
   }) async {
     try {
-      final cloud = c.read(beecountCloudProviderInstance).valueOrNull ??
-          await c.read(beecountCloudProviderInstance.future);
+      final cloud = c.read(beecountCloudProviderInstance).valueOrNull;
       final userId = _localUserId(cloud);
       if (userId == null || userId.isEmpty) return;
       final repo = c.read(repositoryProvider);

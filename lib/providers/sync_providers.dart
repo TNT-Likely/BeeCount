@@ -899,11 +899,11 @@ final beecountCloudServerInfoProvider =
     if (info.version.isNotEmpty) {
       final baseUrl = cloud.baseUrl;
       if (baseUrl != null && baseUrl.isNotEmpty) {
-        unawaited(CloudServiceStore.recordCloudRecurringSupport(
+        await CloudServiceStore.recordCloudRecurringSupport(
           baseUrl: baseUrl,
           apiPrefix: cloud.apiPrefix ?? '/api/v1',
           supported: info.capabilities.contains('recurring_rules_v1'),
-        ));
+        );
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(

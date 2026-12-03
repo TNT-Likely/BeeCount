@@ -9,7 +9,6 @@ import 'package:beecount/pages/transaction/recurring/cloud_recurring_page.dart';
 import 'package:beecount/pages/transaction/recurring_transaction_page.dart';
 import 'package:beecount/pages/transaction/recurring/bindings/recurring_bill_controls.dart';
 import 'package:beecount/providers.dart';
-import 'package:beecount/providers/theme_providers.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -104,6 +103,10 @@ void main() {
     expect(find.byType(BeeRecurringBillCard), findsOneWidget);
     expect(find.text('Cached Rent'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    neverCompletes.completeError(RecurringRuleException(403, 'Access revoked'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cached Rent'), findsNothing);
   });
 
   testWidgets(
@@ -177,14 +180,20 @@ void main() {
       password: 'secret',
     );
     expect(auth.cachedCurrentUser?.id, 'u-1');
+    final prefs = await SharedPreferences.getInstance();
+    final sessionKey = prefs.getKeys().singleWhere(
+        (key) => key.startsWith('beecount_cloud_session_'));
 
     // Offline refresh failure must NOT wipe the local session.
     expect(await auth.tryRefreshSession(), isFalse);
     expect(auth.cachedCurrentUser?.id, 'u-1');
+    expect((await auth.currentUser)?.id, 'u-1');
+    expect(prefs.getString(sessionKey), isNotNull);
 
     // Explicit 401 rejection from server MUST clear the local session.
     mode = 'reject';
     expect(await auth.tryRefreshSession(), isFalse);
     expect(auth.cachedCurrentUser, isNull);
+    expect(prefs.getString(sessionKey), isNull);
   });
 }

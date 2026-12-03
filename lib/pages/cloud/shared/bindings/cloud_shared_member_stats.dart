@@ -32,7 +32,6 @@ class CloudSharedStatsControls extends ConsumerStatefulWidget {
 class _CloudSharedStatsControlsState
     extends ConsumerState<CloudSharedStatsControls> {
   String _scope = 'month'; // month | year | all
-  final Map<String, BeeCountCloudMemberStats?> _cachedByScope = {};
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +39,6 @@ class _CloudSharedStatsControlsState
     final statsAsync = ref.watch(memberStatsProvider(
       MemberStatsKey(ledgerId: widget.ledgerExternalId, scope: _scope),
     ));
-    if (statsAsync.hasValue) {
-      _cachedByScope[_scope] = statsAsync.valueOrNull;
-    }
-    final hasCached = _cachedByScope.containsKey(_scope);
-    final cachedStats = _cachedByScope[_scope];
 
     return V4PageScaffold(
       body: Column(
@@ -79,9 +73,7 @@ class _CloudSharedStatsControlsState
           Expanded(
             child: statsAsync.when(
               skipLoadingOnReload: true,
-              loading: () => hasCached
-                  ? _buildBody(context, cachedStats, l10n)
-                  : const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $e',
                   action: BeeButton(

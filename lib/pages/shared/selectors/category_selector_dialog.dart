@@ -98,7 +98,6 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
 class _CategorySelectorDialogState
     extends ConsumerState<CategorySelectorDialog> {
   late Future<CategorySelectorData> _future;
-  CategorySelectorData? _lastData;
   late Object _loadedSignature;
 
   Object _signature() => (
@@ -107,15 +106,12 @@ class _CategorySelectorDialogState
         ref.read(syncGenerationProvider)
       );
 
-  Future<CategorySelectorData> _load() async {
-    final data = await loadCategorySelectorData(ref.read(repositoryProvider),
-        ledgerId: widget.ledgerId,
-        onlyTopLevel: widget.onlyTopLevel,
-        showTransactionCount: widget.showTransactionCount,
-        categoryFilter: widget.categoryFilter);
-    _lastData = data;
-    return data;
-  }
+  Future<CategorySelectorData> _load() =>
+      loadCategorySelectorData(ref.read(repositoryProvider),
+          ledgerId: widget.ledgerId,
+          onlyTopLevel: widget.onlyTopLevel,
+          showTransactionCount: widget.showTransactionCount,
+          categoryFilter: widget.categoryFilter);
 
   @override
   void initState() {
@@ -160,14 +156,20 @@ class _CategorySelectorDialogState
         width: double.maxFinite,
         height: math.min(440, availableHeight * .62),
         child: FutureBuilder<CategorySelectorData>(
+          key: ValueKey((
+            ref.read(repositoryProvider),
+            widget.ledgerId,
+            widget.onlyTopLevel,
+            widget.showTransactionCount,
+            widget.categoryFilter,
+          )),
           future: _future,
           builder: (context, snapshot) {
-            final resolved = snapshot.data ?? _lastData;
-            if (resolved == null &&
+            if (!snapshot.hasData &&
                 snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (resolved == null && snapshot.hasError) {
+            if (snapshot.hasError) {
               return Center(
                   child: BeeStatus(
                 label: l.v4RecordingCategoriesFailed,
@@ -179,7 +181,7 @@ class _CategorySelectorDialogState
                         })),
               ));
             }
-            final data = resolved!;
+            final data = snapshot.requireData;
             final records = data.categories
                 .where((c) =>
                     (widget.type == 'all' || c.kind == widget.type) &&
