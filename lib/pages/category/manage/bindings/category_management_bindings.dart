@@ -182,6 +182,7 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     _sortWrites = _sortWrites.then((_) async {
       await repo.updateCategorySortOrders(updates);
       if (!mounted) return;
+      ref.read(categoryListRefreshProvider.notifier).state++;
       ref.invalidate(categoriesProvider);
       if (activeLedgerId > 0) {
         unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));

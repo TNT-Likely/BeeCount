@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import '../utils/app_localizations_resolver.dart';
@@ -38,6 +39,9 @@ class CustomIconService {
   CustomIconService();
 
   static String? _cachedIconDirPath;
+
+  @visibleForTesting
+  static void resetCachedIconDirForTesting() => _cachedIconDirPath = null;
 
   /// Synchronous icon path resolver once the documents directory has been
   /// resolved at least once. Returns null only before the first resolution.

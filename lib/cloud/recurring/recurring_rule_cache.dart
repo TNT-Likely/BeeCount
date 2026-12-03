@@ -16,6 +16,7 @@ bool _isTransientRecurringReadError(Object error) =>
     error is SocketException ||
     error is TimeoutException ||
     error is ClientException ||
+    error is CloudNetworkException ||
     (error is RecurringRuleException &&
         (error.status >= 500 || error.status == 429));
 
@@ -103,10 +104,7 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
     }
     return CloudRuleBook(api, ledger, scope, response, false);
   } catch (error) {
-    if (_isTransientRecurringReadError(error) ||
-        (error is CloudNotAuthenticatedException &&
-            auth is BeeCountCloudAuthService &&
-            auth.currentUserId == userId)) {
+    if (_isTransientRecurringReadError(error)) {
       final cached = readCachedRuleBook(prefs, api, ledger, scope);
       if (cached != null) return cached;
     } else if (identical(_activeReads[scope], read)) {

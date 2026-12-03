@@ -29,10 +29,10 @@ BeeCount 的核心前提是**本地优先（Local-First）**：App 始终以本�
 
 ## 4. Riverpod 与 UI 零闪屏规范
 
-- **高频本地核心数据禁止滥用 `.autoDispose`**：账本、分类（含计数）、周期规则、日历、记账分类网格、转账账户列表、附件目录等高频核心本地实体 Provider 必须保留内存态（不使用 `.autoDispose` 或显式 `keepAlive`），避免每次返回重进就经历 `AsyncLoading` 闪一帧转圈。
-- **刷新必须保留旧数据（`skipLoadingOnReload: true`）**：
-  - 所有监听刷新 tick（`syncGenerationProvider`、`statsRefreshProvider`、`sharedResourceRefreshProvider`、`budgetRefreshProvider`、`rateRefreshTickProvider` 等）的 `AsyncValue.when` 必须开启 `skipLoadingOnReload: true`，禁止写 `skipLoadingOnRefresh: false` 或调用 `.unwrapPrevious()` 强行清空已有界面。
-  - **高危红线**：表单类页面（尤其是记账/转账编辑器）严禁因为后台同步触发 `loading` 分支而卸载子树导致用户草稿丢失。
+- **高频本地核心数据禁止滥用 `.autoDispose`，重型交易统计流避免永久挂流**：账本、周期规则、日历、记账分类网格、附件目录等高频核心本地实体 Provider 必须保留内存态（不使用 `.autoDispose` 或显式 `keepAlive`）并绑定对应数据源失效依赖；监听全量 `transactions` 聚合的重型管理页流（如 `categoriesWithCountProvider`）保留 `.autoDispose`，在页面层用按 `repo` 弱引用快照实现二次进入零转圈、退出页面零后台 SQL。
+- **同作用域刷新保留旧数据（`skipLoadingOnReload: true`），跨作用域切换严禁混用**：
+  - 仅在同一数据作用域（同账本、同本位币、同账号）响应刷新 tick（`syncGenerationProvider`、`statsRefreshProvider`、`sharedResourceRefreshProvider`、`budgetRefreshProvider`、`rateRefreshTickProvider` 等）时才启用 `skipLoadingOnReload: true`，禁止把旧本位币汇率或旧账本标签在加载窗口内标成新作用域或允许提交写入。
+  - **高危红线**：表单类页面（尤其是记账/转账/周期规则编辑器）严禁因为后台同步或能力探测刷新而卸载子树导致用户草稿丢失。
 - **禁止在 `build()` 中反复新建 `Future`**：自定义图标路径解析、本地目录获取等一次性结果必须做同步内存缓存；已有内存数据的弹窗/子视图（如已传入 `candidates` 的账本选择器、已传入 `categoriesWithCount` 的子分类弹窗）必须同步渲染，禁止套无意义的 `Future.value` + `FutureBuilder`。
 - **局部辅助网络区不抢占主列表**：账本页远端恢复区、同步状态条等仅在有明确结果或错误时按需渲染，禁止在每次本地写入后弹出大面积转圈导致界面跳动。
 

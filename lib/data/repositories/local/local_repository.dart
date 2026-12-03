@@ -70,9 +70,19 @@ class LocalRepository extends BaseRepository {
   late final LocalExchangeRateRepository _exchangeRateRepo;
 
   final Future<bool> Function() cloudExecutesRecurring;
+  final Future<bool> Function() _recheckCloudExecutesRecurring;
 
-  LocalRepository(this.db, {this.changeTracker, Future<bool> Function()? cloudExecutesRecurring})
-      : cloudExecutesRecurring = cloudExecutesRecurring ?? CloudServiceStore().usesCloudRecurringRules {
+  LocalRepository(
+    this.db, {
+    this.changeTracker,
+    Future<bool> Function()? cloudExecutesRecurring,
+    Future<bool> Function()? recheckCloudExecutesRecurring,
+  })  : cloudExecutesRecurring =
+            cloudExecutesRecurring ?? CloudServiceStore().usesCloudRecurringRules,
+        _recheckCloudExecutesRecurring = recheckCloudExecutesRecurring ??
+            cloudExecutesRecurring ??
+            (() => CloudServiceStore()
+                .usesCloudRecurringRules(allowNetworkProbe: false)) {
     _ledgerRepo = LocalLedgerRepository(db);
     _transactionRepo = LocalTransactionRepository(db);
     _categoryRepo = LocalCategoryRepository(db, trackerGetter: () => changeTracker);
@@ -2591,7 +2601,17 @@ class LocalRepository extends BaseRepository {
       final current = await (db.select(db.recurringTransactions)
             ..where((r) => r.id.equals(recurringId)))
           .getSingleOrNull();
-      if (current == null || !current.enabled || current.cloudHandoffKey != null) return null;
+      if (current == null ||
+          !current.enabled ||
+          current.cloudRuleId != null ||
+          current.cloudHandoffKey != null) {
+        return null;
+      }
+      // Recheck inside the same transaction as the posting and cursor advance
+      // (using a local-only check by default so no network I/O happens under
+      // the SQLite write lock) to prevent duplicate local postings if Cloud
+      // took ownership while this call was queued.
+      if (await _recheckCloudExecutesRecurring()) return null;
 
       if (current.lastGeneratedDate != null) {
         final lastDay = DateTime(

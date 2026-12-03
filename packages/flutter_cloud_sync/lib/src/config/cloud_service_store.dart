@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/beecount_cloud_provider.dart';
@@ -21,6 +22,12 @@ class CloudServiceStore {
   static final _recurringProbes =
       <String, ({DateTime expires, Future<bool> result})>{};
   static final _recurringSupportMemory = <String, bool>{};
+
+  @visibleForTesting
+  static void resetRecurringSupportCacheForTesting() {
+    _recurringProbes.clear();
+    _recurringSupportMemory.clear();
+  }
 
   static String? _recurringSupportKeyFor(
       String? rawBaseUrl, String? rawPrefix) {
@@ -57,9 +64,7 @@ class CloudServiceStore {
     final key = _recurringSupportKeyFor(baseUrl, apiPrefix);
     if (key == null) return;
     final prefs = await SharedPreferences.getInstance();
-    if (supported ||
-        _recurringSupportMemory[key] == true ||
-        prefs.getBool(key) == true) {
+    if (supported || prefs.getBool(key) == true) {
       _recurringSupportMemory[key] = true;
       _recurringProbes.remove(key);
       await prefs.setBool(key, true);

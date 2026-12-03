@@ -19,6 +19,7 @@ import '../../../shared/resources/bindings/recording_category_icon.dart';
 
 final recordingCategoriesProvider = FutureProvider.family<List<Category>,
     ({int ledgerId, String kind})>((ref, query) async {
+  ref.watch(categoryListRefreshProvider);
   ref.watch(sharedResourceRefreshProvider);
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);

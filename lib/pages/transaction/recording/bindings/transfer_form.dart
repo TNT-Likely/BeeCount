@@ -87,7 +87,6 @@ class TransferFormState extends ConsumerState<TransferForm> {
     final available = ref.watch(transferInlineAccountsProvider(query));
     return available.when(
       skipLoadingOnReload: true,
-      skipError: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(
           child: TextButton(

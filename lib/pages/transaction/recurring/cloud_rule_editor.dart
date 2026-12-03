@@ -464,7 +464,18 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
     });
   }
 
+  void _promoteLiveBookIfAvailable({required bool watch}) {
+    if (!book.offline) return;
+    final provider = cloudRuleBookProvider(book.ledger.id);
+    final live =
+        (watch ? ref.watch(provider) : ref.read(provider)).asData?.value;
+    if (live != null && !live.offline && live.scope == book.scope) {
+      book = live;
+    }
+  }
+
   Future<void> save() async {
+    _promoteLiveBookIfAvailable(watch: false);
     if (busy || !canSave) return;
     final change = changePayload();
     rule['transaction'] = (change['data'] as RuleJson)['transaction'];
@@ -580,6 +591,7 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
       key;
 
   Future<void> remove() async {
+    _promoteLiveBookIfAvailable(watch: false);
     if (busy || book.offline) return;
     if (await showBeeConfirm(context,
                 title: l.commonDelete,
@@ -678,6 +690,13 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final wasOffline = book.offline;
+    _promoteLiveBookIfAvailable(watch: true);
+    if (wasOffline && !book.offline) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) schedulePreview();
+      });
+    }
     BeeRecurringEditorValue field(String label, String value, String icon,
             {VoidCallback? select, VoidCallback? clear, Widget? leading}) =>
         BeeRecurringEditorValue(

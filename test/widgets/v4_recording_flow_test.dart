@@ -150,7 +150,7 @@ void main() {
           accountFeatureEnabledProvider
               .overrideWith((ref) async => accountsEnabled),
           currencyPickerRatesProvider
-              .overrideWith((ref, base) async => {'USD': 7.2}),
+              .overrideWith((ref, base) => Stream.value({'USD': 7.2})),
         ],
         child: RepaintBoundary(
             key: boundaryKey,

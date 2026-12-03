@@ -268,6 +268,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   }
 
   void _refresh() {
+    ref.read(categoryListRefreshProvider.notifier).state++;
     ref.invalidate(categoriesProvider);
     if (widget.kind == 'transfer') ref.invalidate(transferCategoryProvider);
     final ledgerId = ref.read(currentLedgerIdProvider);

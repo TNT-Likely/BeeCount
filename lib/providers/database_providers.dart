@@ -29,8 +29,14 @@ final repositoryProvider = Provider<BaseRepository>((ref) {
   final tracker = trackChanges ? ChangeTracker(db) : null;
   logger.info('RepositoryProvider',
       '✅ LocalRepository (changeTracker=${tracker != null})');
-  return LocalRepository(db, changeTracker: tracker,
-      cloudExecutesRecurring: ref.watch(cloudServiceStoreProvider).usesCloudRecurringRules);
+  final cloudStore = ref.watch(cloudServiceStoreProvider);
+  return LocalRepository(
+    db,
+    changeTracker: tracker,
+    cloudExecutesRecurring: cloudStore.usesCloudRecurringRules,
+    recheckCloudExecutesRecurring: () =>
+        cloudStore.usesCloudRecurringRules(allowNetworkProbe: false),
+  );
 });
 
 // 记住当前账本：启动时加载，切换时持久化
@@ -107,8 +113,12 @@ final appInitProvider = FutureProvider<void>((ref) async {
   await ref.read(_currentLedgerPersist);
 });
 
+/// 分类列表刷新触发器（增删改、排序、导入、生成默认分类及云端下载后递增）
+final categoryListRefreshProvider = StateProvider<int>((ref) => 0);
+
 // 分类Provider
 final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  ref.watch(categoryListRefreshProvider);
   // 同步代数 bump 后重算，让 web 改分类能立即反映到 mobile。
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
@@ -116,9 +126,10 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 });
 
 // 分类与交易笔数组合Provider（响应式版本）
-// 保留本地订阅，返回管理页可直接显示最近一次 SQLite 数据。
-final categoriesWithCountProvider =
-    StreamProvider<List<({Category category, int transactionCount})>>((ref) {
+// 使用 autoDispose 在离开管理页时及时释放 SQLite 交易计数流订阅；
+// 管理页自身通过按 repo 弱引用的快照缓存保证二次进入零转圈。
+final categoriesWithCountProvider = StreamProvider.autoDispose<
+    List<({Category category, int transactionCount})>>((ref) {
   final repo = ref.watch(repositoryProvider);
   // §7 决策 v25:Owner 资源不再 mirror 主表,管理页直接读主 Categories
   // 自然只看到用户自己 user-global 行,无需过滤。

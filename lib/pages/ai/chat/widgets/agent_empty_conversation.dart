@@ -153,6 +153,7 @@ class _AgentEmptyConversationState
         );
     return configuration.when(
       skipLoadingOnReload: true,
+      skipLoadingOnRefresh: !configuration.hasError,
       loading: loading,
       error: (_, __) =>
           failure(() => ref.invalidate(aiChatTextModelConfiguredProvider)),
@@ -166,8 +167,10 @@ class _AgentEmptyConversationState
                   label: l.aiChatStartModelSettings,
                   onPressed: widget.onConfigureModel));
         }
-        return ref.watch(summaryProvider).when(
+        final summaryAsync = ref.watch(summaryProvider);
+        return summaryAsync.when(
               skipLoadingOnReload: true,
+              skipLoadingOnRefresh: !summaryAsync.hasError,
               loading: loading,
               error: (_, __) => failure(() => ref.invalidate(summaryProvider)),
               data: (summary) {

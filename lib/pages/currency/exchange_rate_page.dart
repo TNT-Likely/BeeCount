@@ -17,6 +17,9 @@ class ExchangeRatePage extends ConsumerStatefulWidget {
 
 class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
     with ExchangeRateActions<ExchangeRatePage> {
+  String? _loadedRatesBase;
+  int? _loadedUsedLedgerId;
+
   @override
   void initState() {
     super.initState();
@@ -29,8 +32,27 @@ class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         base = ref.watch(baseCurrencyProvider).toUpperCase(),
+        ledgerId = ref.watch(currentLedgerIdProvider),
         used = ref.watch(usedCurrenciesProvider),
         rates = ref.watch(effectiveRatesProvider);
+    ref.listen<String>(baseCurrencyProvider, (prev, next) {
+      if (prev?.toUpperCase() != next.toUpperCase()) {
+        _loadedRatesBase = null;
+      }
+    });
+    ref.listen<int>(currentLedgerIdProvider, (prev, next) {
+      if (prev != next) {
+        _loadedUsedLedgerId = null;
+      }
+    });
+    if (!used.isLoading && used.asData != null) {
+      _loadedUsedLedgerId = ledgerId;
+    }
+    if (!rates.isLoading && rates.asData != null) {
+      _loadedRatesBase = base;
+    }
+    final keepUsedOnReload = _loadedUsedLedgerId == ledgerId;
+    final keepRatesOnReload = _loadedRatesBase == base;
     Widget error(VoidCallback retry) => BeeEmptyState(
         title: l.commonError,
         icon: const BeeLineIcon('CircleAlert', size: 36),
@@ -119,12 +141,14 @@ class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
                     ])),
                 onTap: pickRateBase)),
         used.when(
-            skipLoadingOnReload: true,
+            skipLoadingOnReload: keepUsedOnReload,
+            skipLoadingOnRefresh: keepUsedOnReload,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) =>
                 error(() => ref.invalidate(usedCurrenciesProvider)),
             data: (currencies) => rates.when(
-                skipLoadingOnReload: true,
+                skipLoadingOnReload: keepRatesOnReload,
+                skipLoadingOnRefresh: keepRatesOnReload,
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (_, __) =>
                     error(() => ref.invalidate(effectiveRatesProvider)),

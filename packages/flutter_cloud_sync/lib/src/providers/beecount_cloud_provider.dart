@@ -1333,7 +1333,7 @@ class BeeCountCloudAuthService implements CloudAuthService {
       final refreshed = await tryRefreshSession();
       if (!refreshed || _session == null) {
         if (_session != null) {
-          throw CloudNotAuthenticatedException('Session refresh unavailable');
+          throw CloudNetworkException('Session refresh unavailable');
         }
         final recovered = await _tryRecoveryLogin();
         if (recovered == null || _session == null) {

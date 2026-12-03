@@ -47,9 +47,11 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // If a cached CloudRuleBook is already retained in Riverpod, kick off a
-      // silent background refresh without replacing the rendered list with a spinner.
-      if (ref.read(cloudRuleBookProvider(ledgerId)).hasValue) {
+      // If a cached CloudRuleBook or prior error is already retained in
+      // Riverpod, kick off an immediate background refresh/retry without
+      // replacing an already rendered list with a spinner.
+      final state = ref.read(cloudRuleBookProvider(ledgerId));
+      if (state.hasValue || state.hasError) {
         refresh();
       }
     });
@@ -62,7 +64,9 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
     });
   }
 
-  void refresh() => ref.invalidate(cloudRuleBookProvider(ledgerId));
+  void refresh() {
+    final _ = ref.refresh(cloudRuleBookProvider(ledgerId));
+  }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) refresh();
@@ -319,6 +323,11 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
                             currentLedgerId: id);
                         if (mounted && next != null) {
                           setState(() => selected = next);
+                          final nextState =
+                              ref.read(cloudRuleBookProvider(next));
+                          if (nextState.hasValue || nextState.hasError) {
+                            final _ = ref.refresh(cloudRuleBookProvider(next));
+                          }
                         }
                       }),
             BeeIconButton(

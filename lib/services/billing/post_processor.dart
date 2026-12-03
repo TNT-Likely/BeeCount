@@ -74,6 +74,7 @@ class PostProcessor {
     ref.read(statsRefreshProvider.notifier).state++;
     ref.read(syncStatusRefreshProvider.notifier).state++;
     ref.read(ledgerListRefreshProvider.notifier).state++;
+    ref.read(categoryListRefreshProvider.notifier).state++;
     ref.read(tagListRefreshProvider.notifier).state++;
     ref.read(attachmentListRefreshProvider.notifier).state++;
     logger.info('PostProcessor', '云端下载后刷新完成');
@@ -85,6 +86,7 @@ class PostProcessor {
     c.read(statsRefreshProvider.notifier).state++;
     c.read(syncStatusRefreshProvider.notifier).state++;
     c.read(ledgerListRefreshProvider.notifier).state++;
+    c.read(categoryListRefreshProvider.notifier).state++;
     c.read(tagListRefreshProvider.notifier).state++;
     c.read(attachmentListRefreshProvider.notifier).state++;
     logger.info('PostProcessor', '云端下载后刷新完成');

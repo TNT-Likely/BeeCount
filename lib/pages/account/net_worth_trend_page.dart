@@ -15,6 +15,8 @@ class NetWorthTrendPage extends ConsumerStatefulWidget {
 class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
   NetWorthLine _line = NetWorthLine.net;
   NetWorthRange _range = NetWorthRange.m12;
+  String? _loadedCurrency;
+  int? _loadedLedgerId;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
@@ -24,6 +26,23 @@ class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
     final provider = netWorthTrendSeriesProvider(dates),
         series = ref.watch(provider);
     final currency = ref.watch(baseCurrencyProvider).toUpperCase();
+    final ledgerId = ref.watch(currentLedgerIdProvider);
+    ref.listen<String>(baseCurrencyProvider, (prev, next) {
+      if (prev?.toUpperCase() != next.toUpperCase()) {
+        _loadedCurrency = null;
+      }
+    });
+    ref.listen<int>(currentLedgerIdProvider, (prev, next) {
+      if (prev != next) {
+        _loadedLedgerId = null;
+      }
+    });
+    if (!series.isLoading && series.asData != null) {
+      _loadedCurrency = currency;
+      _loadedLedgerId = ledgerId;
+    }
+    final keepSeriesOnReload =
+        _loadedCurrency == currency && _loadedLedgerId == ledgerId;
     final multi =
         (ref.watch(usedCurrenciesProvider).valueOrNull?.length ?? 1) > 1;
     return V4PageScaffold(
@@ -47,7 +66,8 @@ class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
                 NetWorthRange.values.firstWhere((v) => v.label(l) == label))),
         const SizedBox(height: 12),
         series.when(
-          skipLoadingOnReload: true,
+          skipLoadingOnReload: keepSeriesOnReload,
+          skipLoadingOnRefresh: keepSeriesOnReload,
           data: (daily) => V4NetWorthTrendContent(
               daily: daily,
               line: _line,

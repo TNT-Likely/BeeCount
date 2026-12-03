@@ -62,7 +62,7 @@ void main() {
           repositoryProvider.overrideWithValue(repo),
           currentLedgerIdProvider.overrideWith((ref) => 1),
           currencyPickerRatesProvider('CNY')
-              .overrideWith((ref) async => {'USD': 7.1}),
+              .overrideWith((ref) => Stream.value({'USD': 7.1})),
         ],
         child: MaterialApp(
             theme: beeTheme(),
