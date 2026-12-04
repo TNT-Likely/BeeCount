@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/beecount_cloud_provider.dart';
@@ -15,18 +16,75 @@ class CloudServiceStore {
   static const _kS3Cfg = 'cloud_s3_cfg';
 
   Future<bool> usesBeeCountCloud() async =>
-      (await SharedPreferences.getInstance()).getString(_kActiveType) == 'beecount_cloud';
+      (await SharedPreferences.getInstance()).getString(_kActiveType) ==
+      'beecount_cloud';
 
   static final _recurringProbes =
       <String, ({DateTime expires, Future<bool> result})>{};
+  static final _recurringSupportMemory = <String, bool>{};
+
+  @visibleForTesting
+  static void resetRecurringSupportCacheForTesting() {
+    _recurringProbes.clear();
+    _recurringSupportMemory.clear();
+  }
+
+  static String? _recurringSupportKeyFor(
+      String? rawBaseUrl, String? rawPrefix) {
+    final baseUrl = rawBaseUrl?.trim().replaceAll(RegExp(r'/+$'), '');
+    if (baseUrl == null || baseUrl.isEmpty) return null;
+    final prefix = (rawPrefix ?? '/api/v1')
+        .split('/')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join('/');
+    return 'cloud_recurring_supported.$baseUrl/$prefix';
+  }
+
+  /// Purely synchronous memory check for UI routing. Returns null when the
+  /// server capability has not been resolved into memory yet.
+  static bool? cachedUsesCloudRecurringRulesSync(CloudServiceConfig? config) {
+    if (config == null) return null;
+    if (config.type != CloudBackendType.beecountCloud) return false;
+    final key = _recurringSupportKeyFor(
+      config.beecountCloudBaseUrl,
+      config.beecountCloudApiPrefix,
+    );
+    if (key == null) return true;
+    return _recurringSupportMemory[key];
+  }
+
+  /// Record a server capability observation from `/version` so startup and UI
+  /// entry points never need a redundant blocking version probe.
+  static Future<void> recordCloudRecurringSupport({
+    required String baseUrl,
+    required String apiPrefix,
+    required bool supported,
+  }) async {
+    final key = _recurringSupportKeyFor(baseUrl, apiPrefix);
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (supported || prefs.getBool(key) == true) {
+      _recurringSupportMemory[key] = true;
+      _recurringProbes.remove(key);
+      await prefs.setBool(key, true);
+    } else {
+      _recurringSupportMemory[key] = false;
+      _recurringProbes[key] = (
+        expires: DateTime.now().add(const Duration(seconds: 30)),
+        result: Future<bool>.value(false),
+      );
+      await prefs.setBool(key, false);
+    }
+  }
 
   /// A confirmed legacy server keeps local execution. Once a server advertises
   /// recurring rules, an outage or downgrade never gives execution back locally.
-  Future<bool> usesCloudRecurringRules() async {
+  Future<bool> usesCloudRecurringRules({bool allowNetworkProbe = true}) async {
     if (!await usesBeeCountCloud()) return false;
     final config = await loadBeeCountCloud();
-    final baseUrl = config?.beecountCloudBaseUrl?.trim()
-        .replaceAll(RegExp(r'/+$'), '');
+    final baseUrl =
+        config?.beecountCloudBaseUrl?.trim().replaceAll(RegExp(r'/+$'), '');
     if (baseUrl == null || baseUrl.isEmpty) return true;
     final prefix = (config?.beecountCloudApiPrefix ?? '/api/v1')
         .split('/')
@@ -35,7 +93,15 @@ class CloudServiceStore {
         .join('/');
     final key = 'cloud_recurring_supported.$baseUrl/$prefix';
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(key) == true) return true;
+    if (prefs.getBool(key) == true) {
+      _recurringSupportMemory[key] = true;
+      return true;
+    }
+    if (!allowNetworkProbe) {
+      final known = prefs.getBool(key);
+      if (known != null) _recurringSupportMemory[key] = known;
+      return known ?? true;
+    }
     final now = DateTime.now();
     final previous = _recurringProbes[key];
     if (previous != null && previous.expires.isAfter(now)) {
@@ -58,11 +124,14 @@ class CloudServiceStore {
         baseUrl,
         prefix,
       ).timeout(const Duration(seconds: 3));
-      if (server.capabilities.contains('recurring_rules_v1')) {
-        await prefs.setBool(key, true);
-        return true;
+      if (server.version.isNotEmpty) {
+        await recordCloudRecurringSupport(
+          baseUrl: baseUrl,
+          apiPrefix: prefix,
+          supported: server.capabilities.contains('recurring_rules_v1'),
+        );
       }
-      return server.version.isEmpty;
+      return prefs.getBool(key) != false || server.version.isEmpty;
     } catch (_) {
       return true;
     }

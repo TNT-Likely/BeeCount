@@ -58,6 +58,7 @@ class _CloudSharedMembersControlsState
           ),
           Expanded(
             child: membersAsync.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $e',

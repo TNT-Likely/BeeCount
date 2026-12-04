@@ -179,7 +179,7 @@ void main() {
             attachmentServiceProvider
                 .overrideWith((ref) => _Attachments(ref, temporary)),
             currencyPickerRatesProvider
-                .overrideWith((ref, base) async => <String, double>{}),
+                .overrideWith((ref, base) => Stream.value(<String, double>{})),
           ],
           child: MaterialApp(
               navigatorKey: navigator,

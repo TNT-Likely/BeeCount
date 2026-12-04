@@ -439,7 +439,11 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
           );
         }
         try {
-          final user = await beeAuth.currentUser;
+          // Local-First: read the already-restored local session without
+          // blocking runtime startup on a network token refresh or login.
+          final user = beeAuth is BeeCountCloudAuthService
+              ? beeAuth.cachedCurrentUser
+              : await beeAuth.currentUser;
           if (user != null) {
             logger.info(
                 'CloudSync', 'BeeCount Cloud session ready: ${user.email}');
@@ -860,23 +864,87 @@ final currentAppVersionProvider = FutureProvider<String?>((ref) async {
   }
 });
 
+String _cloudServerInfoPrefsKey(BeeCountCloudProvider cloud) {
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return 'beecount_cloud_server_info.$base/$prefix';
+}
+
+String _cloudCapabilitiesPrefsKey(BeeCountCloudProvider cloud) {
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return 'beecount_cloud_capabilities.$base/$prefix';
+}
+
+/// 读取本地持久化的服务端版本信息快照（离线兜底，零网络）。
+Future<BeeCountCloudServerVersion?> loadPersistedCloudServerInfo(
+    BeeCountCloudProvider cloud) async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = prefs.getString(_cloudServerInfoPrefsKey(cloud));
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final parsed = BeeCountCloudServerVersion.fromJson(
+      Map<String, dynamic>.from(decoded),
+    );
+    return parsed.version.isEmpty ? null : parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 读取本地持久化的服务端能力集合（离线/重启秒用，零网络）。
+Future<Set<String>> loadPersistedCloudCapabilities(
+    BeeCountCloudProvider cloud) async {
+  final prefs = await SharedPreferences.getInstance();
+  return (prefs.getStringList(_cloudCapabilitiesPrefsKey(cloud)) ?? const [])
+      .toSet();
+}
+
 /// BeeCount Cloud 公开 `/version` 完整信息（版本号、App 最低/推荐版本与能力）。
 ///
-/// **自动刷新**:依赖 [syncStatusRefreshProvider],每次同步完成或手动点「重新检测」
-/// 会 bump/invalidate，从而刷新服务端版本与匹配状态。
+/// 仅在切换云服务实例、手动「重新检测」或云同步页下拉刷新时重新探测，
+/// 不再跟随每次本地记账递增的 [syncStatusRefreshProvider] 重复发请求；
+/// 断网或请求失败时自动回落到本地持久化快照。
 final beecountCloudServerInfoProvider =
     FutureProvider<BeeCountCloudServerVersion?>((ref) async {
-  ref.watch(syncStatusRefreshProvider);
-
   final cloud = await ref.watch(beecountCloudProviderInstance.future);
   if (cloud == null) return null;
   try {
     final info = await cloud.fetchServerVersion().timeout(
           const Duration(seconds: 6),
         );
+    if (info.version.isNotEmpty) {
+      final baseUrl = cloud.baseUrl;
+      if (baseUrl != null && baseUrl.isNotEmpty) {
+        await CloudServiceStore.recordCloudRecurringSupport(
+          baseUrl: baseUrl,
+          apiPrefix: cloud.apiPrefix ?? '/api/v1',
+          supported: info.capabilities.contains('recurring_rules_v1'),
+        );
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cloudServerInfoPrefsKey(cloud),
+        jsonEncode(info.toJson()),
+      );
+      await prefs.setStringList(
+        _cloudCapabilitiesPrefsKey(cloud),
+        info.capabilities.toList(),
+      );
+    }
     return info.version.isEmpty ? null : info;
   } catch (_) {
-    return null;
+    return loadPersistedCloudServerInfo(cloud);
   }
 });
 
@@ -1438,9 +1506,12 @@ final remoteLedgersProvider =
   }
   final cloudProvider = providerAsync.value!;
 
-  // 未登录不查（readLedgers 会 401）
+  // 未登录不查（readLedgers 会 401）；已持久化 session 时直接放行，避免额外等一次 token 续期
   try {
-    final user = await cloudProvider.auth.currentUser;
+    final auth = cloudProvider.auth;
+    final user = auth is BeeCountCloudAuthService
+        ? (auth.cachedCurrentUser ?? await auth.currentUser)
+        : await auth.currentUser;
     if (user == null) return const [];
   } catch (_) {
     return const [];

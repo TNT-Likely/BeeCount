@@ -11,13 +11,20 @@
 | 表 | 索引列 | 来源 |
 | --- | --- | --- |
 | transaction_tags | transaction_id、tag_id，各一项 | 恢复历史迁移两项 |
-| transaction_attachments | transaction_id | 恢复历史迁移 |
+| transaction_attachments | transaction_id、file_name，各一项 | 恢复历史迁移 + 附件去重/清理查重 |
 | transactions | sync_id | 恢复历史迁移 |
 | accounts、categories、tags、ledgers | 各表 sync_id | 恢复历史迁移四项 |
 | budgets | sync_id、ledger_id、category_id、(ledger_id,type) | 恢复历史迁移四项 |
-| transactions | (ledger_id,happened_at DESC) | 新增一项，对应真实首页筛选与排序 |
+| transactions | (ledger_id,happened_at DESC) | 首页筛选与排序 |
+| transactions | category_id、account_id、to_account_id、recurring_id、category_sync_id_override | 消除分类管理、账户余额、周期与共享账本全表扫描 |
+| categories | parent_id | 子分类查询与层级聚合 |
+| local_changes | (pushed_at, ledger_id) | 未推送变更查询与同步状态统计 |
+| messages | (conversation_id, created_at) | AI 会话消息按时间有序读取 |
+| conversations | ledger_id | 按账本查询最近 AI 会话 |
+| recurring_transactions | ledger_id | 周期规则页与同步按账本查询 |
+| transaction_tag_overrides | tag_sync_id | 共享账本标签反查交易 |
 
-新增 schema 对象白名单共 13 项，仅索引。已有同名索引通过 `IF NOT EXISTS` 保持；没有新增分页，也没有为回避加载而减少日汇总或完整记录范围。
+新增 schema 对象白名单共 25 项，仅索引。已有同名索引通过 `IF NOT EXISTS` 保持；没有新增分页，也没有为回避加载而减少日汇总或完整记录范围。
 
 ## 回归要求
 

@@ -19,6 +19,15 @@
 - Device integration tests must use a separate application ID or bundle ID, verified from the built artifact before installation. Otherwise use unit/widget tests and normal app runs.
 - Preserve a private backup of the device database, preferences and attachments before any operation that can reinstall, clear or replace the app. Do not print credentials or commit backups.
 
+## Local-First Architecture
+
+BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与本地持久状态为第一事实源，远端变化通过同步引擎落本地后响应式驱动 UI。改动页面、Provider、云同步或数据库前，必须遵守 [Local-First 工程基准原则](docs/architecture/local-first-principles.md)：
+
+- **禁止 Network-First 阻塞页面**：业务页面进入、切 Tab/账本或后台同步刷新时，不得用全屏 `CircularProgressIndicator` 等待网络返回；云端主导对象采用本地缓存优先 + 后台静默刷新（SWR），并在同步链路预热缓存。
+- **写操作本地即时生效**：不得在本地保存路径或 SQLite `db.transaction()` 锁内发起网络请求（含 token refresh、能力探测、汇率拉取）；读取当前用户 ID 优先使用同步本地态（`cachedCurrentUser` / `currentUserId`）。
+- **断网不丢状态、请求必有超时**：临时网络/5xx 故障不得清除本地持久化 session；所有 HTTP 请求必须设置明确超时。
+- **零闪屏与防丢草稿**：高频本地 Provider 不滥用 `.autoDispose`，监听同步/刷新 tick 的 `AsyncValue.when` 默认加 `skipLoadingOnReload: true`，禁止在 `build()` 中反复新建 `Future`；高频 SQL 过滤与 JOIN 列需在 `_ensureQueryIndexes()` 补齐索引并避免 N+1 查询。
+
 ## Delivery Workflow
 
 处理 BeeCount 项目开发任务时，先读取 [开发流程](.agents/skills/beecount-delivery/SKILL.md) 并按任务授权分流。用户指定单独阶段时从对应 Skill 开始，实质 UI 改动先出 HTML。

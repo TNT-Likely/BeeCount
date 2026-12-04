@@ -1278,14 +1278,23 @@ class BeeCountCloudAuthService implements CloudAuthService {
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       _session = _BeeCountCloudSession.fromJson(json);
+      _emitCurrentUser();
       if (_isAccessTokenExpired(_session!)) {
-        await _refreshSessionOrClear();
-      } else {
-        _emitCurrentUser();
+        // Local-First: cold start must not block on network refresh. Refresh
+        // runs in the background and notifies listeners via authStateChanges.
+        unawaited(_refreshSessionOrClear());
       }
     } catch (_) {
       await _clearSession();
     }
+  }
+
+  /// Synchronous local-only snapshot of the persisted session without
+  /// triggering any network refresh or recovery login.
+  CloudUser? get cachedCurrentUser {
+    final session = _session;
+    if (session == null) return null;
+    return _toCloudUser(session);
   }
 
   @override
@@ -1302,8 +1311,8 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed) {
-        // refresh 失败 → 凭证兜底。
-        return _tryRecoveryLogin();
+        // 仅在服务端已拒绝旧 session 时尝试恢复登录。
+        return cachedCurrentUser ?? await _tryRecoveryLogin();
       }
     }
     final latest = _session;
@@ -1323,6 +1332,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed || _session == null) {
+        if (_session != null) {
+          throw CloudNetworkException('Session refresh unavailable');
+        }
         final recovered = await _tryRecoveryLogin();
         if (recovered == null || _session == null) {
           throw CloudNotAuthenticatedException(
@@ -1406,11 +1418,17 @@ class BeeCountCloudAuthService implements CloudAuthService {
   }
 
   Future<bool> _doRefreshSession() async {
+    final session = _session;
+    if (session == null) return false;
     try {
-      await _refreshSession();
-      return true;
+      return await _refreshSession(session);
+    } on _RefreshRejectedException {
+      if (identical(_session, session)) await _clearSession();
+      return false;
     } catch (_) {
-      await _clearSession();
+      // Transient network/server errors (offline, timeout, 5xx) must NOT wipe
+      // the persisted local session. Keep _session intact so the user remains
+      // signed in once connectivity returns.
       return false;
     }
   }
@@ -1823,25 +1841,26 @@ class BeeCountCloudAuthService implements CloudAuthService {
     await tryRefreshSession();
   }
 
-  Future<void> _refreshSession() async {
-    final session = _session;
-    if (session == null) {
-      throw CloudNotAuthenticatedException();
-    }
-
+  Future<bool> _refreshSession(_BeeCountCloudSession session) async {
     final response = await _request(
       method: 'POST',
       path: '/auth/refresh',
       body: {'refresh_token': session.refreshToken},
     );
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw _RefreshRejectedException(
+          'Refresh token rejected (${response.statusCode}): ${_extractErrorMessage(response)}');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudAuthException(
-          'Refresh token failed: ${_extractErrorMessage(response)}');
+          'Refresh token failed (${response.statusCode}): ${_extractErrorMessage(response)}');
     }
 
     final payload = _decodeJsonObject(response.body);
     final refreshed = _BeeCountCloudSession.fromAuthResponse(payload);
+    if (!identical(_session, session)) return false;
     await _saveSession(refreshed);
+    return true;
   }
 
   Future<void> _saveSession(_BeeCountCloudSession session) async {
@@ -1898,11 +1917,14 @@ class BeeCountCloudAuthService implements CloudAuthService {
         session.accessTokenExpiresAt.subtract(const Duration(seconds: 30)));
   }
 
+  static const Duration _defaultRequestTimeout = Duration(seconds: 20);
+
   Future<http.Response> _request({
     required String method,
     required String path,
     Map<String, dynamic>? body,
     String? accessToken,
+    Duration timeout = _defaultRequestTimeout,
   }) async {
     final uri = Uri.parse('$baseUrl$apiPrefix$path');
     final request = http.Request(method, uri);
@@ -1914,19 +1936,36 @@ class BeeCountCloudAuthService implements CloudAuthService {
       request.body = jsonEncode(body);
     }
 
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(timeout);
   }
 }
 
+class _RefreshRejectedException implements Exception {
+  _RefreshRejectedException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class BeeCountCloudStorageService implements CloudStorageService {
+  static const Duration defaultRequestTimeout = Duration(seconds: 30);
+  static const Duration defaultTransferTimeout = Duration(seconds: 60);
+
   BeeCountCloudStorageService({
     required this.baseUrl,
     required this.apiPrefix,
     required this.auth,
     http.Client? httpClient,
-  }) : _httpClient = httpClient ?? http.Client(),
-       _usesDefaultClient = httpClient == null;
+    Duration requestTimeout = defaultRequestTimeout,
+    Duration transferTimeout = defaultTransferTimeout,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _usesDefaultClient = httpClient == null,
+        _requestTimeout = requestTimeout,
+        _transferTimeout = transferTimeout;
 
   final String baseUrl;
   final String apiPrefix;
@@ -1934,6 +1973,8 @@ class BeeCountCloudStorageService implements CloudStorageService {
   final http.Client _httpClient;
 
   final bool _usesDefaultClient;
+  final Duration _requestTimeout;
+  final Duration _transferTimeout;
   http.Client? _pushClient;
   int _pushesInFlight = 0;
   final Stopwatch _pushIdle = Stopwatch();
@@ -1948,7 +1989,19 @@ class BeeCountCloudStorageService implements CloudStorageService {
     _pushesInFlight++;
     try {
       final client = _pushClient ??= http.Client();
-      return await http.Response.fromStream(await client.send(request));
+      try {
+        return await client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(_requestTimeout);
+      } on TimeoutException {
+        // Retire a potentially half-open socket when no other push shares it.
+        if (_pushesInFlight == 1) {
+          _pushClient?.close();
+          _pushClient = null;
+        }
+        rethrow;
+      }
     } finally {
       _pushesInFlight--;
       if (_pushesInFlight == 0) {
@@ -2759,6 +2812,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
     return _fetchCloudServerVersion(
       Uri.parse('$baseUrl$apiPrefix/version'),
       _httpClient.get,
+      timeout: _requestTimeout,
     );
   }
 
@@ -3520,13 +3574,21 @@ class BeeCountCloudStorageService implements CloudStorageService {
   Future<http.Response> _sendPullPage(http.Request request) async {
     int? status;
     try {
-      final stream = await _httpClient.send(request);
-      status = stream.statusCode;
-      return await http.Response.fromStream(stream);
+      return await (() async {
+        final stream = await _httpClient.send(request);
+        status = stream.statusCode;
+        return http.Response.fromStream(stream);
+      })().timeout(_requestTimeout);
+    } on TimeoutException {
+      rethrow;
     } on Exception {
       // A complete HTTP status remains authoritative even if its error body
       // is truncated. A successful page is usable only after its entire body.
-      if (status != null && (status < 200 || status >= 300)) rethrow;
+      final capturedStatus = status;
+      if (capturedStatus != null &&
+          (capturedStatus < 200 || capturedStatus >= 300)) {
+        rethrow;
+      }
     }
 
     // A peer can send FIN, RST, or disconnect during a 200 response. Discard
@@ -3535,7 +3597,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
       ..headers.addAll(request.headers);
     final client = _usesDefaultClient ? http.Client() : _httpClient;
     try {
-      return await http.Response.fromStream(await client.send(retry));
+      return await client
+          .send(retry)
+          .then(http.Response.fromStream)
+          .timeout(_requestTimeout);
     } finally {
       if (_usesDefaultClient) client.close();
     }
@@ -3570,8 +3635,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     }
     if (method == 'GET' && path == '/sync/pull') return _sendPullPage(request);
     if (path == '/sync/push' && _usesDefaultClient) return _sendPush(request);
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_requestTimeout);
   }
 
   Future<http.Response> _multipartRequest({
@@ -3595,8 +3662,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 
   /// 分类图标上传的 multipart 请求。跟 [_multipartRequest] 的差别:
@@ -3620,8 +3689,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 
   Future<http.Response> _profileAvatarMultipartRequest({
@@ -3643,8 +3714,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 }
 
@@ -3976,9 +4049,10 @@ class BeeCountCloudReadLedger {
 
 Future<BeeCountCloudServerVersion> _fetchCloudServerVersion(
   Uri uri,
-  Future<http.Response> Function(Uri) get,
-) async {
-  final response = await get(uri);
+  Future<http.Response> Function(Uri) get, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final response = await get(uri).timeout(timeout);
   if (response.statusCode < 200 || response.statusCode >= 300) {
     throw CloudStorageException(
         'Fetch version failed: ${_extractErrorMessage(response)}');
@@ -4000,6 +4074,15 @@ class BeeCountCloudServerVersion {
   final String? minAppVersion;
   final String? recommendedAppVersion;
   final Set<String> capabilities;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'version': version,
+        if (minAppVersion != null) 'min_app_version': minAppVersion,
+        if (recommendedAppVersion != null)
+          'recommended_app_version': recommendedAppVersion,
+        'capabilities': capabilities.toList(),
+      };
 
   factory BeeCountCloudServerVersion.fromJson(Map<String, dynamic> json) {
     String? trimOpt(Object? v) {

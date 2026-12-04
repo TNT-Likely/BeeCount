@@ -182,6 +182,7 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
       const SizedBox(height: 8),
       Expanded(
           child: tag.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, __) => Center(
                   child: BeeStatus(

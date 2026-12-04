@@ -136,7 +136,7 @@ void main() {
             repositoryProvider.overrideWithValue(repo),
             currentLedgerCurrencyProvider.overrideWithValue('CNY'),
             currencyPickerRatesProvider
-                .overrideWith((ref, base) async => <String, double>{}),
+                .overrideWith((ref, base) => Stream.value(<String, double>{})),
           ],
           child: MaterialApp(
               navigatorKey: navigator,

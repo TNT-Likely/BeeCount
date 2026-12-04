@@ -156,9 +156,17 @@ class _CategorySelectorDialogState
         width: double.maxFinite,
         height: math.min(440, availableHeight * .62),
         child: FutureBuilder<CategorySelectorData>(
+          key: ValueKey((
+            ref.read(repositoryProvider),
+            widget.ledgerId,
+            widget.onlyTopLevel,
+            widget.showTransactionCount,
+            widget.categoryFilter,
+          )),
           future: _future,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+            if (!snapshot.hasData &&
+                snapshot.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {

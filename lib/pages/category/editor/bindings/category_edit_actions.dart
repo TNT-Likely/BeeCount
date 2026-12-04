@@ -88,17 +88,30 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   Future<void> _selectParent() async {
     final repo = ref.read(repositoryProvider), l = AppLocalizations.of(context);
     final future = () async {
-      var all = await repo.getTopLevelCategories(widget.kind);
+      final categories = await repo.getAllCategories();
+      final counts = await repo.getAllCategoryTransactionCounts();
+      var all = categories
+          .where((c) =>
+              c.kind == widget.kind && c.level == 1 && c.parentId == null)
+          .toList();
       if (repo is LocalRepository) {
         final scope = await repo.db.loadLedgerPickerContext(null);
         all = await repo.db
             .filterCategoriesForLedger(all, scope, topLevelOnly: true);
       }
-      return Future.wait(all.map((c) async {
-        final count = await repo.getTransactionCountByCategory(c.id);
-        final enabled = await repo.hasSubCategories(c.id) || count == 0;
-        return (category: c, count: count, enabled: enabled);
-      }));
+      final parentsWithChildren = <int>{
+        for (final item in categories)
+          if (item.parentId != null) item.parentId!
+      };
+      return [
+        for (final c in all)
+          (
+            category: c,
+            count: counts[c.id] ?? 0,
+            enabled:
+                parentsWithChildren.contains(c.id) || (counts[c.id] ?? 0) == 0,
+          )
+      ];
     }();
     final selected = await showBeeSheet<db.Category>(context,
         title: l.categorySelectParentTitle,
@@ -255,6 +268,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   }
 
   void _refresh() {
+    ref.read(categoryListRefreshProvider.notifier).state++;
     ref.invalidate(categoriesProvider);
     if (widget.kind == 'transfer') ref.invalidate(transferCategoryProvider);
     final ledgerId = ref.read(currentLedgerIdProvider);

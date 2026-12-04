@@ -36,6 +36,10 @@ class CategoryManagePage extends ConsumerStatefulWidget {
 
 class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
     with TickerProviderStateMixin, _CategoryManagementActions {
+  static final _cachedByRepo =
+      Expando<List<({db.Category category, int transactionCount})>>(
+          'categoryManageLastSnapshot');
+
   @override
   late TabController _tabController;
 
@@ -60,9 +64,43 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
 
   @override
   Widget build(BuildContext context) {
+    final repo = ref.watch(repositoryProvider);
     final categoriesWithCountAsync = ref.watch(categoriesWithCountProvider);
+    if (categoriesWithCountAsync.asData case final data?) {
+      _cachedByRepo[repo] = data.value;
+    }
+    final fallbackSnapshot =
+        categoriesWithCountAsync.isLoading && !categoriesWithCountAsync.hasError
+            ? _cachedByRepo[repo]
+            : null;
     final l10n = AppLocalizations.of(context);
     final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
+
+    Widget buildTabs(
+        List<({db.Category category, int transactionCount})>
+            categoriesWithCount) {
+      return TabBarView(
+        controller: _tabController,
+        children: [
+          _CategoryGridView(
+            categoriesWithCount: categoriesWithCount,
+            kind: 'expense',
+            tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
+            transferSetting:
+                _buildTransferIconSetting(context, l10n, primaryColor),
+            onAddCategory: () => _addCategory(kind: 'expense'),
+          ),
+          _CategoryGridView(
+            categoriesWithCount: categoriesWithCount,
+            kind: 'income',
+            tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
+            transferSetting:
+                _buildTransferIconSetting(context, l10n, primaryColor),
+            onAddCategory: () => _addCategory(kind: 'income'),
+          ),
+        ],
+      );
+    }
 
     return V4PageScaffold(
       body: Column(
@@ -90,34 +128,12 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           Expanded(
             child: categoriesWithCountAsync.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => fallbackSnapshot != null
+                  ? buildTabs(fallbackSnapshot)
+                  : const Center(child: CircularProgressIndicator()),
               error: (error, stack) => Center(
                   child: Text(l10n.categoryLoadFailed(error.toString()))),
-              data: (categoriesWithCount) {
-                return TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _CategoryGridView(
-                      categoriesWithCount: categoriesWithCount,
-                      kind: 'expense',
-                      tools: _buildMoreMenu(context, l10n, primaryColor,
-                          guide: true),
-                      transferSetting: _buildTransferIconSetting(
-                          context, l10n, primaryColor),
-                      onAddCategory: () => _addCategory(kind: 'expense'),
-                    ),
-                    _CategoryGridView(
-                      categoriesWithCount: categoriesWithCount,
-                      kind: 'income',
-                      tools: _buildMoreMenu(context, l10n, primaryColor,
-                          guide: true),
-                      transferSetting: _buildTransferIconSetting(
-                          context, l10n, primaryColor),
-                      onAddCategory: () => _addCategory(kind: 'income'),
-                    ),
-                  ],
-                );
-              },
+              data: buildTabs,
             ),
           ),
         ],

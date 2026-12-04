@@ -72,6 +72,7 @@ class _CloudSharedStatsControlsState
           ),
           Expanded(
             child: statsAsync.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $e',

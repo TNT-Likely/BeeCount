@@ -20,6 +20,12 @@ final _recurringAccountsProvider = StreamProvider.autoDispose<List<Account>>(
   (ref) => ref.watch(repositoryProvider).watchAllAccounts(),
 );
 
+final _recurringCategoriesByIdProvider = Provider<Map<int, Category>>((ref) {
+  final categories =
+      ref.watch(categoriesProvider).valueOrNull ?? const <Category>[];
+  return {for (final category in categories) category.id: category};
+});
+
 /// Keeps the original all-ledger stream and write/navigation contracts.
 class RecurringBillsControls extends ConsumerStatefulWidget {
   const RecurringBillsControls({super.key});
@@ -89,6 +95,7 @@ class _RecurringBillsControlsState
           ]),
       Expanded(
           child: data.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => BeeEmptyState(
                   title: '${l.commonError}: $error',
@@ -379,10 +386,8 @@ class RecurringBillBinding extends ConsumerWidget {
     if (recurring.type == 'transfer' || recurring.categoryId == null) {
       return content(null);
     }
-    return FutureBuilder<Category?>(
-        future: ref
-            .watch(repositoryProvider)
-            .getCategoryById(recurring.categoryId!),
-        builder: (_, snapshot) => content(snapshot.data));
+    final category =
+        ref.watch(_recurringCategoriesByIdProvider)[recurring.categoryId!];
+    return content(category);
   }
 }

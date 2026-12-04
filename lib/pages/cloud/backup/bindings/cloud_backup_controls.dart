@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -21,7 +23,15 @@ final cloudBackupUserProvider =
   var disposed = false;
   ref.onDispose(() => disposed = true);
   final auth = await ref.watch(authServiceProvider.future);
-  final user = await auth.currentUser;
+  final cached =
+      auth is BeeCountCloudAuthService ? auth.cachedCurrentUser : null;
+  final CloudUser? user;
+  if (cached != null) {
+    user = cached;
+    unawaited(auth.currentUser.then((_) {}, onError: (_) {}));
+  } else {
+    user = await auth.currentUser;
+  }
   if (!disposed) {
     var previous = user;
     final subscription = auth.authStateChanges.listen((next) {
@@ -100,11 +110,13 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
                   title: l.aiOcrNoLedger,
                   icon: const BeeLineIcon('BookOpen', size: 36))
               : ref.watch(activeCloudConfigProvider).when(
+                  skipLoadingOnReload: true,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (error, _) => _error(
                       error, () => ref.invalidate(activeCloudConfigProvider)),
                   data: (config) => ref.watch(cloudBackupUserProvider).when(
+                      skipLoadingOnReload: true,
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
                       error: (error, _) => _error(

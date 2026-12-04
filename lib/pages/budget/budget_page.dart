@@ -8,13 +8,30 @@ import '../../providers.dart';
 import '../../providers/budget_providers.dart';
 import '../../utils/currencies.dart';
 
-class BudgetPage extends ConsumerWidget {
+class BudgetPage extends ConsumerStatefulWidget {
   const BudgetPage({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BudgetPage> createState() => _BudgetPageState();
+}
+
+class _BudgetPageState extends ConsumerState<BudgetPage> {
+  int? _loadedLedgerId;
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
+        ledgerId = ref.watch(currentLedgerIdProvider),
         overview = ref.watch(budgetOverviewProvider),
         ledger = ref.watch(currentLedgerProvider).asData?.value;
+    ref.listen<int>(currentLedgerIdProvider, (prev, next) {
+      if (prev != next) {
+        _loadedLedgerId = null;
+      }
+    });
+    if (!overview.isLoading && overview.asData != null) {
+      _loadedLedgerId = ledgerId;
+    }
+    final keepOverviewOnReload = _loadedLedgerId == ledgerId;
     final canEdit =
         ledger == null || !ledger.isShared || ledger.myRole == 'owner';
     return V4PageScaffold(
@@ -31,6 +48,8 @@ class BudgetPage extends ConsumerWidget {
           ]),
       Expanded(
           child: overview.when(
+              skipLoadingOnReload: keepOverviewOnReload,
+              skipLoadingOnRefresh: keepOverviewOnReload,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => BeeEmptyState(
                   title: 'Error: $error',

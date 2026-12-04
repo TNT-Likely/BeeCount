@@ -116,6 +116,7 @@ class _TransactionDetailControlsState
     final data = ref.watch(transactionDetailDataProvider(request));
     if (widget.previewOnly) {
       return data.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) =>
               BeeStatus(label: '${l.commonError}: $error', tone: BeeTone.error),
@@ -137,6 +138,7 @@ class _TransactionDetailControlsState
           ]),
       Expanded(
           child: data.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => BeeEmptyState(
                   title: '${l.commonError}: $error',

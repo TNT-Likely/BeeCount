@@ -182,6 +182,7 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     _sortWrites = _sortWrites.then((_) async {
       await repo.updateCategorySortOrders(updates);
       if (!mounted) return;
+      ref.read(categoryListRefreshProvider.notifier).state++;
       ref.invalidate(categoriesProvider);
       if (activeLedgerId > 0) {
         unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
@@ -286,50 +287,61 @@ class _SubcategoryDialog extends ConsumerStatefulWidget {
 }
 
 class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
-  List<({db.Category category, int transactionCount})>? _subCategories;
-  bool _isLoading = true;
+  late List<({db.Category category, int transactionCount})> _subCategories;
+  bool _loadFailed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadSubCategories();
+    // Local-First: seed immediately from parent's in-memory snapshot so the
+    // dialog renders with zero spinner, then refresh quietly from repository.
+    _subCategories = _deriveSubCategories();
+    unawaited(_loadSubCategories());
   }
 
-  bool _loadFailed = false;
+  @override
+  void didUpdateWidget(covariant _SubcategoryDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categoriesWithCount != widget.categoriesWithCount ||
+        oldWidget.parentCategory.id != widget.parentCategory.id) {
+      _subCategories = _deriveSubCategories();
+    }
+  }
+
+  List<({db.Category category, int transactionCount})> _deriveSubCategories() {
+    final rows = widget.categoriesWithCount
+        .where((item) => item.category.parentId == widget.parentCategory.id)
+        .toList()
+      ..sort((a, b) => a.category.sortOrder.compareTo(b.category.sortOrder));
+    return rows;
+  }
+
   Future<void> _loadSubCategories() async {
-    setState(() {
-      _isLoading = true;
-      _loadFailed = false;
-    });
+    if (_loadFailed && mounted) {
+      setState(() => _loadFailed = false);
+    }
     try {
       final repo = ref.read(repositoryProvider);
       final subCategories =
           await repo.getSubCategories(widget.parentCategory.id);
-
-      final result = <({db.Category category, int transactionCount})>[];
-      for (final subCat in subCategories) {
-        final subCount = widget.categoriesWithCount
-            .firstWhere(
-              (item) => item.category.id == subCat.id,
-              orElse: () => (category: subCat, transactionCount: 0),
-            )
-            .transactionCount;
-        result.add((category: subCat, transactionCount: subCount));
-      }
-
+      final countById = {
+        for (final item in widget.categoriesWithCount)
+          item.category.id: item.transactionCount
+      };
+      final result = [
+        for (final subCat in subCategories)
+          (category: subCat, transactionCount: countById[subCat.id] ?? 0)
+      ];
       if (mounted) {
         setState(() {
           _subCategories = result;
-          _isLoading = false;
+          _loadFailed = false;
         });
       }
     } catch (error) {
       logger.error('CategoryManage', '加载二级分类失败: $error');
       if (mounted) {
-        setState(() {
-          _loadFailed = true;
-          _isLoading = false;
-        });
+        setState(() => _loadFailed = true);
       }
     }
   }
@@ -351,36 +363,29 @@ class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
               child: Text(CategoryUtils.getDisplayName(
                   widget.parentCategory.name, context))),
         ]),
-        content: _isLoading
-            ? const SizedBox(
-                height: 80, child: Center(child: CircularProgressIndicator()))
-            : _loadFailed
-                ? BeeStatus(
-                    label: l.commonError,
-                    tone: BeeTone.error,
-                    action: BeeButton(
-                        label: l.helpCenterRetry,
-                        onPressed: _loadSubCategories))
-                : BeeCategoryChildrenGrid(
-                    items: [
-                        for (final row in _subCategories ??
-                            <({db.Category category, int transactionCount})>[])
-                          BeeManagedCategory(
-                              id: '${row.category.id}',
-                              name: CategoryUtils.getDisplayName(
-                                  row.category.name, context),
-                              icon: RecordingCategoryIcon(
-                                  category: row.category,
-                                  size: 20,
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface),
-                              detail:
-                                  l.ledgersRecords('${row.transactionCount}'))
-                      ],
-                    emptyLabel: l.categoryEmpty,
-                    onEdit: (id) => widget.onSubCategoryTap(_subCategories!
-                        .firstWhere((row) => row.category.id == int.parse(id))
-                        .category)),
+        content: _loadFailed
+            ? BeeStatus(
+                label: l.commonError,
+                tone: BeeTone.error,
+                action: BeeButton(
+                    label: l.helpCenterRetry, onPressed: _loadSubCategories))
+            : BeeCategoryChildrenGrid(
+                items: [
+                  for (final row in _subCategories)
+                    BeeManagedCategory(
+                        id: '${row.category.id}',
+                        name: CategoryUtils.getDisplayName(
+                            row.category.name, context),
+                        icon: RecordingCategoryIcon(
+                            category: row.category,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.onSurface),
+                        detail: l.ledgersRecords('${row.transactionCount}'))
+                ],
+                emptyLabel: l.categoryEmpty,
+                onEdit: (id) => widget.onSubCategoryTap(_subCategories
+                    .firstWhere((row) => row.category.id == int.parse(id))
+                    .category)),
         actions: [
           BeeButton(
               label: l.commonAdd,

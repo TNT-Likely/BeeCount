@@ -1,5 +1,6 @@
 // 共享账本:本地写 tx 后回填创建人 / 编辑人。
 // 不阻塞主流程 — auth 取不到 / 单人账本场景静默跳过,不抛错。
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/local/local_repository.dart';
@@ -13,10 +14,18 @@ import '../system/logger_service.dart';
 /// - `markEdited`:本地编辑 tx 后调,只写 lastEditedByUserId(createdByUserId
 ///   维持 first-write-wins)
 ///
-/// 失败一律 swallow 走 logger.warning — 头像数据不是关键路径,影响仅是 UI
-/// 展示稍迟回填(下次 server pull / push 拉回时也会修正)。
+/// Local-First: 只读本地缓存的 session userId，绝不在本地记账保存链路中触发
+/// 网络 token refresh / 静默登录。失败一律 swallow 走 logger.warning。
 class TxAuthorService {
   TxAuthorService._();
+
+  static String? _localUserId(BeeCountCloudProvider? cloud) {
+    final auth = cloud?.auth;
+    if (auth is BeeCountCloudAuthService) {
+      return auth.currentUserId;
+    }
+    return null;
+  }
 
   static Future<void> markCreated(WidgetRef ref, int txId) async =>
       _markImpl(ref, txId, isCreate: true);
@@ -37,10 +46,8 @@ class TxAuthorService {
     required bool isCreate,
   }) async {
     try {
-      final cloud = await ref.read(beecountCloudProviderInstance.future);
-      if (cloud == null) return;
-      final me = await cloud.auth.currentUser;
-      final userId = me?.id;
+      final cloud = ref.read(beecountCloudProviderInstance).valueOrNull;
+      final userId = _localUserId(cloud);
       if (userId == null || userId.isEmpty) return;
       final repo = ref.read(repositoryProvider);
       if (repo is! LocalRepository) return;
@@ -61,10 +68,8 @@ class TxAuthorService {
     required bool isCreate,
   }) async {
     try {
-      final cloud = await c.read(beecountCloudProviderInstance.future);
-      if (cloud == null) return;
-      final me = await cloud.auth.currentUser;
-      final userId = me?.id;
+      final cloud = c.read(beecountCloudProviderInstance).valueOrNull;
+      final userId = _localUserId(cloud);
       if (userId == null || userId.isEmpty) return;
       final repo = c.read(repositoryProvider);
       if (repo is! LocalRepository) return;

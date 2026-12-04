@@ -20,6 +20,7 @@ class AIProviderCatalog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return ref.watch(aiProvidersProvider).when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => BeeEmptyState(title: l.commonError, message: '$e'),
         data: (providers) => providers.isEmpty

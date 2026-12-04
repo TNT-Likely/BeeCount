@@ -322,7 +322,9 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = ref.watch(avatarPathProvider).valueOrNull ?? _avatarPath;
+    final avatarAsync = ref.watch(avatarPathProvider);
+    final avatar = avatarAsync.valueOrNull ?? _avatarPath;
+    final showAvatarLoading = _isLoadingAvatar && !avatarAsync.hasValue;
     final ledgerId = ref.watch(currentLedgerIdProvider);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
     final counts = ref.watch(countsForLedgerProvider(ledgerId)).valueOrNull;
@@ -339,7 +341,7 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         communityProfile != null &&
         activeTier != GitHubHonorTier.none;
     final l10n = AppLocalizations.of(context);
-    final rawAvatar = _isLoadingAvatar
+    final rawAvatar = showAvatarLoading
         ? const CircularProgressIndicator(strokeWidth: 2)
         : avatar == null
             ? const MineDefaultAvatar()

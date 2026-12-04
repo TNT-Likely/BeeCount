@@ -21,6 +21,7 @@ import '../../utils/app_localizations_resolver.dart';
 import '../cloud_version_policy.dart';
 import '../sync_service.dart' as app;
 import '../recurring/recurring_handoff.dart';
+import '../recurring/recurring_rule_cache.dart';
 import '../transactions_json.dart';
 import 'change_tracker.dart';
 import 'entity_serializer.dart';
@@ -481,6 +482,9 @@ class SyncEngine implements app.SyncService {
 
       // 顺手再拉一次 profile（多数场景 bootstrap 已经拉过，这里幂等兜底）。
       await syncMyProfile();
+
+      // 后台静默预热本地周期规则缓存，保证进入周期记账页秒开不转圈。
+      unawaited(_warmRecurringRulesCache(ledgerIdInt));
 
       final result = outcome.syncResult(pulled);
       final pushed = outcome.accepted;

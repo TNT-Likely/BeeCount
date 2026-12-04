@@ -42,6 +42,10 @@ mixin _CalendarActions on ConsumerState<CalendarPage> {
   }
 
   void _onPageChanged(DateTime focusedMonth) {
+    if (focusedMonth.year == _focusedMonth.year &&
+        focusedMonth.month == _focusedMonth.month) {
+      return;
+    }
     setState(() {
       _focusedMonth = focusedMonth;
       // 切换月份时，清空选中日期

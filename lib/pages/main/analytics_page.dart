@@ -23,6 +23,8 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     with _AnalyticsActions {
+  final _results = <Object, Map<String, AnalyticsResult>>{};
+
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 350;
@@ -33,24 +35,32 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
         sd = ref.watch(currentMonthStartDayProvider),
         tick = ref.watch(statsRefreshProvider);
     final activeCustomRange = _scope == 'custom' ? _customRange : null;
-    final key = (
+    final periodKey = (
       repo,
       id,
       month,
       _scope,
       activeCustomRange,
       sd,
-      tick,
       DateUtils.dateOnly(DateTime.now())
     );
+    final key = (periodKey, tick);
     if (_queryKey != key) {
       _queryKey = key;
       _query = loadAnalyticsViews(repo,
-          ledgerId: id,
-          scope: _scope,
-          selMonth: month,
-          startDay: sd,
-          customRange: activeCustomRange);
+              ledgerId: id,
+              scope: _scope,
+              selMonth: month,
+              startDay: sd,
+              customRange: activeCustomRange)
+          .then((result) {
+        if (mounted && _queryKey == key) {
+          _results.remove(periodKey);
+          _results[periodKey] = result;
+          if (_results.length > 8) _results.remove(_results.keys.first);
+        }
+        return result;
+      });
     }
     return V4PageScaffold(
         body: Column(children: [
@@ -122,15 +132,8 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
           ])),
       Expanded(
           child: FutureBuilder<Map<String, AnalyticsResult>>(
-              key: ValueKey((
-                repo,
-                id,
-                month,
-                _scope,
-                activeCustomRange,
-                sd,
-                DateUtils.dateOnly(DateTime.now())
-              )),
+              key: ValueKey(periodKey),
+              initialData: _results[periodKey],
               future: _query,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -146,7 +149,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                 }
                 final isPaged = _scope == 'month' || _scope == 'year';
                 return AnalyticsContent(
-                    data: snapshot.data![_type]!,
+                    data: snapshot.requireData[_type]!,
                     scope: _scope,
                     type: _type,
                     month: month,

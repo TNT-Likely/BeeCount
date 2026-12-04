@@ -1208,6 +1208,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         height: MediaQuery.sizeOf(context).height * .55,
         child: Consumer(
             builder: (context, ref, _) => ref.watch(ledgersStreamProvider).when(
+                  skipLoadingOnReload: true,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (_, __) => Center(child: Text(l10n.commonFailed)),

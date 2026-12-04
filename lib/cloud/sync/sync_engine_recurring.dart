@@ -166,4 +166,17 @@ extension RecurringHandoffSync on SyncEngine {
             r.cloudRuleId.isNull() &
             (r.cloudHandoffKey.isNull() | r.cloudHandoffScope.equals(scope))))
       .write(RecurringTransactionsCompanion(cloudHandoffIssue: d.Value(issue)));
+
+  Future<void> _warmRecurringRulesCache(int ledgerId) async {
+    try {
+      if (!await CloudServiceStore().usesCloudRecurringRules(allowNetworkProbe: false)) return;
+      final auth = provider.auth;
+      final userId = auth is BeeCountCloudAuthService ? auth.currentUserId : null;
+      final ledger = await repo.getLedgerById(ledgerId);
+      if (userId == null || ledger?.syncId == null) return;
+      await refreshRecurringRuleBook(api: provider, ledger: ledger!, repo: repo, userId: userId);
+    } catch (_) {
+      // Cache warmup is best effort and leaves the sync result untouched.
+    }
+  }
 }

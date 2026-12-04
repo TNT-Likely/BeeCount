@@ -85,7 +85,9 @@ class AISettingsCapabilityCard extends ConsumerWidget {
                             fontSize: 11, color: Theme.of(context).hintColor)),
                   ])),
           binding.when(
+              skipLoadingOnReload: true,
               data: (b) => providers.when(
+                  skipLoadingOnReload: true,
                   data: (p) => content(b, p),
                   loading: () => loading,
                   error: (e, _) => error(e)),

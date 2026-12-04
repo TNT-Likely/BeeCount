@@ -22,6 +22,7 @@ class LedgerPickerDialog extends ConsumerWidget {
         content: SizedBox(
             height: math.min(350, MediaQuery.sizeOf(context).height * .45),
             child: ledgers.when(
+                skipLoadingOnReload: true,
                 data: (items) => BeeLedgerPicker(
                     ledgers: items
                         .map((ledger) => BeeLedgerChoice(
