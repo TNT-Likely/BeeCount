@@ -1,6 +1,8 @@
+import 'dart:io' show Platform;
 import 'dart:ui' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/polls/voxpop_activity_store.dart';
 import '../services/polls/voxpop_poll_service.dart';
 import '../services/system/logger_service.dart';
 import '../utils/app_channel.dart';
@@ -73,6 +75,8 @@ final voxPopPollStateProvider =
   (ref) => VoxPopPollNotifier(
     client: ref.read(voxPopPollClientProvider),
     channel: ref.read(voxPopAppChannelProvider),
+    activityEnabled: AppChannelConfig.voxPopActivityEnabled &&
+        (Platform.isIOS || Platform.isAndroid),
   ),
 );
 
@@ -87,13 +91,20 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
 
   final VoxPopPollClient client;
   final String channel;
-  // 先上线问卷。活跃采集在支持落库确认和重试去重后再启用。
   final bool activityEnabled;
   final DateTime Function() _clock;
   bool _fetching = false;
 
   Future<VoxPopPollStore> _store() async =>
       VoxPopPollStore(await SharedPreferences.getInstance());
+
+  VoxPopActivityStore _activityStore(SharedPreferences prefs) =>
+      VoxPopActivityStore(
+        prefs,
+        baseUrl: client.baseUrl,
+        app: client.appSlug,
+        channel: channel,
+      );
 
   /// 立即从本地缓存恢复投票状态，不发起网络请求。
   Future<void> loadCached() async {
@@ -116,8 +127,9 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
   Future<void> recordAppOpen({required bool isColdStart}) async {
     if (!activityEnabled) return;
     try {
-      final store = await _store();
-      await store.recordAppOpen(_clock(), isColdStart: isColdStart);
+      final prefs = await SharedPreferences.getInstance();
+      await _activityStore(prefs)
+          .recordOpen(_clock(), isColdStart: isColdStart);
     } catch (e) {
       logger.warning('VoxPop', '记录本地打开次数失败: $e');
     }
@@ -144,13 +156,28 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
       final now = _clock();
       if (!store.shouldFetch(now, force: force)) return;
       final lang = locale.languageCode == 'en' ? 'en' : 'zh';
-      final activity = activityEnabled ? store.buildActivityPayload(now) : null;
-      final polls = await client.fetchActivePolls(
+      final activityStore =
+          activityEnabled ? _activityStore(store.prefs) : null;
+      VoxPopActivityBatch? activity;
+      try {
+        activity = await activityStore?.prepare(now);
+      } catch (e) {
+        logger.warning('VoxPop', '准备活动批次失败: $e');
+      }
+      final feed = await client.fetchActivePolls(
         channel: channel,
         lang: lang,
         activity: activity,
       );
-      if (activity != null) await store.commitActivityPayload(activity);
+      final ack = feed.activityAck;
+      if (ack != null && ack == activity?.id) {
+        try {
+          await activityStore?.acknowledge(ack);
+        } catch (e) {
+          logger.warning('VoxPop', '保存活动批次确认失败: $e');
+        }
+      }
+      final polls = feed.polls;
       await store.writeCachedPolls(polls, now);
       if (!mounted) return;
       state = state.copyWith(
