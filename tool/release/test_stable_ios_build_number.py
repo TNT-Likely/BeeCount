@@ -21,10 +21,16 @@ class StableIosBuildNumberTests(unittest.TestCase):
             root = Path(folder)
             (root / 'tool/release').mkdir(parents=True)
             shutil.copy2(ROOT / 'tool/release/android_version_code.py', root / 'tool/release')
+            shutil.copy2(ROOT / 'tool/release/release_floor.py', root / 'tool/release')
+            subprocess.run(['git', 'init', '-q', root], check=True)
+            remote = root / 'upstream.git'
+            subprocess.run(['git', 'init', '-q', '--bare', remote], check=True)
+            subprocess.run(['git', 'remote', 'add', 'origin', remote], cwd=root, check=True)
             (root / 'pubspec.yaml').write_text('name: fixture\nversion: 3.9.0+225\n')
             return subprocess.run(['bash', '-c', script], cwd=root, text=True,
                 capture_output=True, env={**os.environ, 'RELEASE_VERSION_NAME': version,
-                    'ANDROID_VERSION_CODE_FLOOR': android, 'IOS_BUILD_NUMBER_FLOOR': ios})
+                    'ANDROID_VERSION_CODE_FLOOR': android, 'ANDROID_OPERATOR_FLOOR': '',
+                    'IOS_BUILD_NUMBER_FLOOR': ios})
 
     def test_first_stable_exceeds_all_4_0_betas(self):
         result = self.run_step('4.0.0', '231', '232')
