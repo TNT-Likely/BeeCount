@@ -10706,6 +10706,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v4InsightsCustomPosterSubtitle => '自定义区间收支总结';
+
+  @override
+  String get pollEntryTitle => '产品投票';
+
+  @override
+  String pollEntryPendingMulti(int count) {
+    return '有 $count 份调研进行中 · 期待你的声音';
+  }
+
+  @override
+  String get pollEntryAllCompleted => '已完成全部调研 · 可随时查看';
+
+  @override
+  String get pollBadgeOngoing => '进行中';
+
+  @override
+  String pollBadgePendingCount(int count) {
+    return '$count 项待参与';
+  }
+
+  @override
+  String get pollBadgePending => '待参与';
+
+  @override
+  String get pollBadgeVoted => '已参与';
+
+  @override
+  String get pollBannerAction => '去投票';
+
+  @override
+  String pollBannerMetaMulti(int count) {
+    return '官方投票 · 共 $count 份进行中';
+  }
+
+  @override
+  String get pollBannerMetaLongTerm => '官方投票 · 长期开放';
+
+  @override
+  String pollBannerMetaDeadline(String date) {
+    return '官方投票 · $date 截止';
+  }
+
+  @override
+  String pollSheetTitle(int count) {
+    return '进行中的投票 ($count)';
+  }
+
+  @override
+  String get pollMetaLongTerm => '长期开放';
+
+  @override
+  String pollMetaDeadline(String date) {
+    return '$date 截止';
+  }
+
+  @override
+  String get pollLoadFailed => '无法加载投票页，请检查网络或使用浏览器打开';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21242,4 +21299,61 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4InsightsCustomPosterSubtitle => '自訂區間收支總結';
+
+  @override
+  String get pollEntryTitle => '產品投票';
+
+  @override
+  String pollEntryPendingMulti(int count) {
+    return '有 $count 份調研進行中 · 期待你的聲音';
+  }
+
+  @override
+  String get pollEntryAllCompleted => '已完成全部調研 · 可隨時查看';
+
+  @override
+  String get pollBadgeOngoing => '進行中';
+
+  @override
+  String pollBadgePendingCount(int count) {
+    return '$count 項待參與';
+  }
+
+  @override
+  String get pollBadgePending => '待參與';
+
+  @override
+  String get pollBadgeVoted => '已參與';
+
+  @override
+  String get pollBannerAction => '去投票';
+
+  @override
+  String pollBannerMetaMulti(int count) {
+    return '官方投票 · 共 $count 份進行中';
+  }
+
+  @override
+  String get pollBannerMetaLongTerm => '官方投票 · 長期開放';
+
+  @override
+  String pollBannerMetaDeadline(String date) {
+    return '官方投票 · $date 截止';
+  }
+
+  @override
+  String pollSheetTitle(int count) {
+    return '進行中的投票 ($count)';
+  }
+
+  @override
+  String get pollMetaLongTerm => '長期開放';
+
+  @override
+  String pollMetaDeadline(String date) {
+    return '$date 截止';
+  }
+
+  @override
+  String get pollLoadFailed => '無法載入投票頁，請檢查網路或使用瀏覽器開啟';
 }

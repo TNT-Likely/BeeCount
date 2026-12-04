@@ -11228,4 +11228,61 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get v4InsightsCustomPosterSubtitle => 'Custom range summary';
+
+  @override
+  String get pollEntryTitle => 'Product Polls';
+
+  @override
+  String pollEntryPendingMulti(int count) {
+    return '$count active surveys · Share your thoughts';
+  }
+
+  @override
+  String get pollEntryAllCompleted => 'All surveys completed · View anytime';
+
+  @override
+  String get pollBadgeOngoing => 'Active';
+
+  @override
+  String pollBadgePendingCount(int count) {
+    return '$count to vote';
+  }
+
+  @override
+  String get pollBadgePending => 'Open';
+
+  @override
+  String get pollBadgeVoted => 'Voted';
+
+  @override
+  String get pollBannerAction => 'Vote';
+
+  @override
+  String pollBannerMetaMulti(int count) {
+    return 'Official poll · $count active';
+  }
+
+  @override
+  String get pollBannerMetaLongTerm => 'Official poll · Always open';
+
+  @override
+  String pollBannerMetaDeadline(String date) {
+    return 'Official poll · Closes $date';
+  }
+
+  @override
+  String pollSheetTitle(int count) {
+    return 'Active polls ($count)';
+  }
+
+  @override
+  String get pollMetaLongTerm => 'Always open';
+
+  @override
+  String pollMetaDeadline(String date) {
+    return 'Closes $date';
+  }
+
+  @override
+  String get pollLoadFailed => 'Unable to load the poll. Check your network or open it in your browser.';
 }

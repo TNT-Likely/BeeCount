@@ -5783,5 +5783,62 @@
   "v4InsightsBucketMonth": "Monthly",
   "v4InsightsBucketYear": "Yearly",
   "v4InsightsAverageCustomDays": "Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.",
-  "v4InsightsCustomPosterSubtitle": "Custom range summary"
+  "v4InsightsCustomPosterSubtitle": "Custom range summary",
+  "pollEntryTitle": "Product Polls",
+  "pollEntryPendingMulti": "{count} active surveys · Share your thoughts",
+  "@pollEntryPendingMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollEntryAllCompleted": "All surveys completed · View anytime",
+  "pollBadgeOngoing": "Active",
+  "pollBadgePendingCount": "{count} to vote",
+  "@pollBadgePendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBadgePending": "Open",
+  "pollBadgeVoted": "Voted",
+  "pollBannerAction": "Vote",
+  "pollBannerMetaMulti": "Official poll · {count} active",
+  "@pollBannerMetaMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBannerMetaLongTerm": "Official poll · Always open",
+  "pollBannerMetaDeadline": "Official poll · Closes {date}",
+  "@pollBannerMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollSheetTitle": "Active polls ({count})",
+  "@pollSheetTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollMetaLongTerm": "Always open",
+  "pollMetaDeadline": "Closes {date}",
+  "@pollMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser."
 }

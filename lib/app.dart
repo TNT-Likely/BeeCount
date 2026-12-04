@@ -87,6 +87,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   int? _hoveredIndex;
   OverlayEntry? _overlayEntry;
   final GlobalKey _centerButtonKey = GlobalKey();
+  Timer? _pollRefreshTimer;
 
   @override
   void initState() {
@@ -105,10 +106,21 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
     // 后台刷新账本同步状态
     _refreshLedgersStatusInBackground();
+    // 先恢复本地投票缓存并记录冷启动打开（纯本地无 ID），首屏渲染后延迟 2 秒再静默检查 VoxPop
+    unawaited(ref.read(voxPopPollStateProvider.notifier).loadCached());
+    unawaited(ref
+        .read(voxPopPollStateProvider.notifier)
+        .recordAppOpen(isColdStart: true));
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupAppLinkListener();
       _setupQuickActions();
+      _pollRefreshTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        unawaited(ref
+            .read(voxPopPollStateProvider.notifier)
+            .refreshIfNeeded(locale: Localizations.localeOf(context)));
+      });
     });
   }
 
@@ -580,6 +592,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   void dispose() {
+    _pollRefreshTimer?.cancel();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _removeOverlay();
@@ -732,6 +745,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _updateWidget();
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
+      // 回到前台记录本地打开（5 分钟防抖），并按 30 分钟节流检查进行中投票（断网静默）
+      final pollNotifier = ref.read(voxPopPollStateProvider.notifier);
+      final currentLocale = Localizations.localeOf(context);
+      unawaited(pollNotifier
+          .recordAppOpen(isColdStart: false)
+          .then((_) => pollNotifier.refreshIfNeeded(locale: currentLocale)));
     }
   }
 
