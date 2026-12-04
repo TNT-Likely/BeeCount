@@ -4119,5 +4119,62 @@
   "v4InsightsBucketMonth": "按月",
   "v4InsightsBucketYear": "按年",
   "v4InsightsAverageCustomDays": "按自訂區間內截至今天已發生的天數計算，沒有記帳的日期也計入；不包含未來日期。",
-  "v4InsightsCustomPosterSubtitle": "自訂區間收支總結"
+  "v4InsightsCustomPosterSubtitle": "自訂區間收支總結",
+  "pollEntryTitle": "產品投票",
+  "pollEntryPendingMulti": "有 {count} 份調研進行中 · 期待你的聲音",
+  "@pollEntryPendingMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollEntryAllCompleted": "已完成全部調研 · 可隨時查看",
+  "pollBadgeOngoing": "進行中",
+  "pollBadgePendingCount": "{count} 項待參與",
+  "@pollBadgePendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBadgePending": "待參與",
+  "pollBadgeVoted": "已參與",
+  "pollBannerAction": "去投票",
+  "pollBannerMetaMulti": "官方投票 · 共 {count} 份進行中",
+  "@pollBannerMetaMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBannerMetaLongTerm": "官方投票 · 長期開放",
+  "pollBannerMetaDeadline": "官方投票 · {date} 截止",
+  "@pollBannerMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollSheetTitle": "進行中的投票 ({count})",
+  "@pollSheetTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollMetaLongTerm": "長期開放",
+  "pollMetaDeadline": "{date} 截止",
+  "@pollMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟"
 }

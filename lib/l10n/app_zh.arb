@@ -4801,5 +4801,62 @@
   "v4InsightsBucketMonth": "按月",
   "v4InsightsBucketYear": "按年",
   "v4InsightsAverageCustomDays": "按自定义区间内截至今天已发生的天数计算，没有记账的日期也计入；不包含未来日期。",
-  "v4InsightsCustomPosterSubtitle": "自定义区间收支总结"
+  "v4InsightsCustomPosterSubtitle": "自定义区间收支总结",
+  "pollEntryTitle": "产品投票",
+  "pollEntryPendingMulti": "有 {count} 份调研进行中 · 期待你的声音",
+  "@pollEntryPendingMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollEntryAllCompleted": "已完成全部调研 · 可随时查看",
+  "pollBadgeOngoing": "进行中",
+  "pollBadgePendingCount": "{count} 项待参与",
+  "@pollBadgePendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBadgePending": "待参与",
+  "pollBadgeVoted": "已参与",
+  "pollBannerAction": "去投票",
+  "pollBannerMetaMulti": "官方投票 · 共 {count} 份进行中",
+  "@pollBannerMetaMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBannerMetaLongTerm": "官方投票 · 长期开放",
+  "pollBannerMetaDeadline": "官方投票 · {date} 截止",
+  "@pollBannerMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollSheetTitle": "进行中的投票 ({count})",
+  "@pollSheetTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollMetaLongTerm": "长期开放",
+  "pollMetaDeadline": "{date} 截止",
+  "@pollMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开"
 }

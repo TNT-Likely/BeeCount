@@ -20013,6 +20013,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom range summary'**
   String get v4InsightsCustomPosterSubtitle;
+
+  /// No description provided for @pollEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Product Polls'**
+  String get pollEntryTitle;
+
+  /// No description provided for @pollEntryPendingMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active surveys · Share your thoughts'**
+  String pollEntryPendingMulti(int count);
+
+  /// No description provided for @pollEntryAllCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'All surveys completed · View anytime'**
+  String get pollEntryAllCompleted;
+
+  /// No description provided for @pollBadgeOngoing.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get pollBadgeOngoing;
+
+  /// No description provided for @pollBadgePendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to vote'**
+  String pollBadgePendingCount(int count);
+
+  /// No description provided for @pollBadgePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get pollBadgePending;
+
+  /// No description provided for @pollBadgeVoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Voted'**
+  String get pollBadgeVoted;
+
+  /// No description provided for @pollBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Vote'**
+  String get pollBannerAction;
+
+  /// No description provided for @pollBannerMetaMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'Official poll · {count} active'**
+  String pollBannerMetaMulti(int count);
+
+  /// No description provided for @pollBannerMetaLongTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Official poll · Always open'**
+  String get pollBannerMetaLongTerm;
+
+  /// No description provided for @pollBannerMetaDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Official poll · Closes {date}'**
+  String pollBannerMetaDeadline(String date);
+
+  /// No description provided for @pollSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active polls ({count})'**
+  String pollSheetTitle(int count);
+
+  /// No description provided for @pollMetaLongTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Always open'**
+  String get pollMetaLongTerm;
+
+  /// No description provided for @pollMetaDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Closes {date}'**
+  String pollMetaDeadline(String date);
+
+  /// No description provided for @pollLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load the poll. Check your network or open it in your browser.'**
+  String get pollLoadFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
