@@ -95,7 +95,8 @@ class BillCreationService {
     if (transactionType == 'transfer') {
       final source = bill.fromAccount ?? bill.account;
       if (source != null && source.trim().isNotEmpty) {
-        accountId = await _matchAccountByName(source, requestedCurrency);
+        accountId = await _matchAccountByName(source, requestedCurrency,
+            sourceText: sourceText);
       }
       if (bill.toAccount != null && bill.toAccount!.trim().isNotEmpty) {
         // **跨币种转账守卫**(.docs/multi-currency-ledger 01 §4.4):转入账户必须
@@ -112,8 +113,9 @@ class BillCreationService {
             : (await repo.getAccount(accountId))?.currency.toUpperCase();
         final transferCurrency =
             fromCurrency ?? requestedCurrency ?? ledgerBase;
-        toAccountId =
-            await _matchAccountByName(bill.toAccount!, transferCurrency);
+        toAccountId = await _matchAccountByName(
+            bill.toAccount!, transferCurrency,
+            sourceText: sourceText);
       }
       if (accountId != null && accountId == toAccountId) {
         toAccountId = null;
@@ -125,12 +127,14 @@ class BillCreationService {
         transactionType: transactionType,
         requestedCurrency: requestedCurrency,
         ledgerBase: ledgerBase,
+        sourceText: sourceText,
       );
     }
 
     // 4.5 定交易币种:命中账户 → 随账户(账户内不混币,L7/L12 的不变量);
     //     否则用 AI 给的;都没有 → 账本本位币。
-    final matchedAccount = accountId == null ? null : await repo.getAccount(accountId);
+    final matchedAccount =
+        accountId == null ? null : await repo.getAccount(accountId);
     final accountCurrency = (matchedAccount?.currency.isNotEmpty ?? false)
         ? matchedAccount!.currency.toUpperCase()
         : null;
@@ -139,8 +143,8 @@ class BillCreationService {
         accountCurrency != null &&
         requestedCurrency != accountCurrency) {
       // 池已按币种筛过,正常走不到这里;留日志防未来改动引入静默错币种
-      logger.warning(_tag,
-          '[币种] AI 给 $requestedCurrency 但命中账户是 $accountCurrency,以账户为准');
+      logger.warning(
+          _tag, '[币种] AI 给 $requestedCurrency 但命中账户是 $accountCurrency,以账户为准');
     }
     // 外币且**本地还没有**有效汇率时才拉(A6)。本地已有就直接用 —— 否则
     // 多笔外币账单(一张图 10 笔)会各打一次 force 网络请求,后台自动记账
@@ -184,7 +188,8 @@ class BillCreationService {
     String? categoryName;
     String? accountName;
     if (categoryId != null) {
-      categoryName = categories.firstWhereOrNull((c) => c.id == categoryId)?.name;
+      categoryName =
+          categories.firstWhereOrNull((c) => c.id == categoryId)?.name;
     }
     if (accountId != null) {
       accountName = (await repo.getAccount(accountId))?.name;
@@ -333,6 +338,7 @@ class BillCreationService {
     required String transactionType,
     required String? requestedCurrency,
     required String ledgerBase,
+    String? sourceText,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final enabled = prefs.getBool('account_feature_enabled') ?? true;
@@ -347,7 +353,8 @@ class BillCreationService {
           transactionType, prefs, requestedCurrency ?? ledgerBase);
     }
 
-    final matched = await _matchAccountByName(aiAccountName, requestedCurrency);
+    final matched = await _matchAccountByName(aiAccountName, requestedCurrency,
+        sourceText: sourceText);
     if (matched != null) return matched;
 
     logger.debug(_tag, '[账户匹配] "$aiAccountName" 未匹配,尝试默认账户');
@@ -360,33 +367,40 @@ class BillCreationService {
   /// [currency] 非空时只在该币种的账户里找(AI 明确说了外币,就不该匹配到本位
   /// 币账户 —— 45 美元记成 45 元是比「没匹配到账户」严重得多的错);为空则全
   /// 币种可选,命中的账户反过来决定这笔的币种(L7)。
-  Future<int?> _matchAccountByName(String accountName, String? currency) async {
+  Future<int?> _matchAccountByName(
+    String accountName,
+    String? currency, {
+    String? sourceText,
+  }) async {
     final allAccounts = await repo.getAllAccounts();
     // 账户隐藏(#240):AI 自动记账不匹配隐藏账户(隐藏 = 不再作为新交易记账
     // 目标,与手动选择器 / Web AI 候选一致);未匹配则回落默认账户。
     final wanted = currency?.toUpperCase();
     final pool = allAccounts
         .where((a) =>
-            !a.hidden &&
-            (wanted == null || a.currency.toUpperCase() == wanted))
+            !a.hidden && (wanted == null || a.currency.toUpperCase() == wanted))
         .toList();
     final target = accountName.toLowerCase().trim();
+    final spokenTarget = target.replaceFirst(RegExp(r'^(?:我的|咱们的|咱的|俺的)'), '');
 
     // 完全匹配
     for (final a in pool) {
       if (a.name.toLowerCase().trim() == target) {
-        logger.debug(_tag,
-            '[账户匹配-完全] "$accountName" → ${a.name}(ID:${a.id})');
+        logger.debug(_tag, '[账户匹配-完全] "$accountName" → ${a.name}(ID:${a.id})');
         return a.id;
       }
     }
     // 模糊匹配
-    for (final a in pool) {
-      final n = a.name.toLowerCase().trim();
-      if (n.contains(target) || target.contains(n)) {
+    if (spokenTarget.length >= 2) {
+      final matches = pool.where((a) {
+        final name = a.name.toLowerCase().trim();
+        return name.contains(spokenTarget) || spokenTarget.contains(name);
+      }).toList();
+      if (matches.length == 1) {
+        final account = matches.single;
         logger.debug(_tag,
-            '[账户匹配-模糊] "$accountName" → ${a.name}(ID:${a.id})');
-        return a.id;
+            '[账户匹配-模糊] "$accountName" → ${account.name}(ID:${account.id})');
+        return account.id;
       }
     }
     // 类型映射(余额宝 → 支付宝 等)
@@ -398,14 +412,30 @@ class BillCreationService {
       '零钱': ['微信', 'wechat'],
       '零钱通': ['微信', 'wechat'],
     };
-    final related = typeMap[target] ?? const [];
-    for (final a in pool) {
-      final n = a.name.toLowerCase().trim();
-      for (final r in related) {
-        if (n.contains(r.toLowerCase())) {
+    final related = typeMap[spokenTarget] ?? const [];
+    final relatedMatches = pool.where((a) {
+      final name = a.name.toLowerCase().trim();
+      return related.any((item) => name.contains(item.toLowerCase()));
+    }).toList();
+    if (relatedMatches.length == 1) {
+      final account = relatedMatches.single;
+      logger.debug(
+          _tag, '[账户匹配-类型] "$accountName" → ${account.name}(ID:${account.id})');
+      return account.id;
+    }
+    if (sourceText != null && spokenTarget.isNotEmpty) {
+      final normalizedText = sourceText.toLowerCase().trim();
+      if (normalizedText.contains(target) ||
+          normalizedText.contains(spokenTarget)) {
+        final textMatches = pool.where((a) {
+          final name = a.name.toLowerCase().trim();
+          return name.length >= 2 && normalizedText.contains(name);
+        }).toList();
+        if (textMatches.length == 1) {
+          final account = textMatches.single;
           logger.debug(_tag,
-              '[账户匹配-类型] "$accountName" → ${a.name}(ID:${a.id})');
-          return a.id;
+              '[账户匹配-原文] "$accountName" + "$sourceText" → ${account.name}(ID:${account.id})');
+          return account.id;
         }
       }
     }
@@ -430,8 +460,7 @@ class BillCreationService {
     final account = await repo.getAccount(defaultId);
     if (account == null) return null;
     if (account.currency.toUpperCase() != txCurrency.toUpperCase()) {
-      logger.debug(_tag,
-          '[默认账户] 币种不匹配: ${account.currency} vs $txCurrency');
+      logger.debug(_tag, '[默认账户] 币种不匹配: ${account.currency} vs $txCurrency');
       return null;
     }
     logger.debug(_tag, '[默认账户] → ${account.name}(ID:${account.id})');
@@ -451,13 +480,13 @@ class BillCreationService {
     bool valid(String rate) => (double.tryParse(rate) ?? 0) > 0;
     try {
       final overrides = await repo.getOverrides(base);
-      if (overrides.any((o) =>
-          o.quoteCurrency.toUpperCase() == quote && valid(o.rate))) {
+      if (overrides.any(
+          (o) => o.quoteCurrency.toUpperCase() == quote && valid(o.rate))) {
         return true;
       }
       final autos = await repo.getLatestAutoRates(base);
-      return autos.any(
-          (r) => r.quoteCurrency.toUpperCase() == quote && valid(r.rate));
+      return autos
+          .any((r) => r.quoteCurrency.toUpperCase() == quote && valid(r.rate));
     } catch (e) {
       // 查不了就当没有,交给 _ensureRateAvailable 兜(它自己也吞异常)
       logger.debug(_tag, '[汇率] 本地汇率检查失败,按「无」处理: $e');
@@ -497,9 +526,8 @@ class BillCreationService {
         names.addAll(TagSeedService.getBillingTagNames(billingTypes, l10n));
       }
       if (customTagNames != null && customTagNames.isNotEmpty) {
-        names.addAll(customTagNames
-            .map((n) => n.trim())
-            .where((n) => n.isNotEmpty));
+        names.addAll(
+            customTagNames.map((n) => n.trim()).where((n) => n.isNotEmpty));
       }
       if (names.isEmpty) return;
 

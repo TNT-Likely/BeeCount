@@ -2,6 +2,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:agentcore/agentcore.dart';
 import 'package:beecount/agent/tools/local_agent_tools.dart';
+import 'package:beecount/agent/tools/local_agent_write_gateway.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -118,6 +119,22 @@ void main() {
       contains('get_category_breakdown'),
     );
     expect(budget.names.length, lessThanOrEqualTo(7));
+  });
+
+  test('tool registry exposes category creation for explicit natural language',
+      () {
+    final registry = LocalAgentTools(
+      scope: const AgentScope(id: 'user-1', ledgerId: 1),
+      gateway: gateway,
+    ).buildRegistry();
+
+    for (final query in [
+      '新增一个宠物支出分类',
+      '帮我添加分类',
+      '新建一个早餐类别',
+    ]) {
+      expect(registry.select(query).names, contains('create_category'));
+    }
   });
 
   test('period overview resolves a custom range and returns derived metrics',
@@ -442,6 +459,18 @@ void main() {
 }
 
 final class _FakeGateway implements LocalAgentToolGateway {
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async =>
+      const AgentLedgerReferences(
+        accounts: [
+          AgentAccountReference(id: 1, name: '微信支付', currency: 'CNY'),
+        ],
+        expenseCategories: [
+          AgentCategoryReference(id: 2, name: '餐饮'),
+        ],
+        incomeCategories: [],
+      );
+
   final List<String> recordedTexts = [];
   final List<int> requestedLedgerIds = [];
   final List<({int ledgerId, int memoryId})> forgetMemoryRequests = [];
@@ -589,6 +618,20 @@ final class _FakeGateway implements LocalAgentToolGateway {
     recordedTexts.add(text);
     return const AgentRecordToolResult(success: true, transactionIds: [42]);
   }
+
+  @override
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  }) async =>
+      {'success': true, 'transactionId': input.transactionId};
+
+  @override
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  }) async =>
+      {'success': true, 'categoryId': 42};
 
   @override
   Future<int> saveExplicitMemory({

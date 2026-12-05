@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
+import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -896,6 +898,85 @@ void main() {
       ],
       'unconvertedCurrencies': [],
     });
+  });
+
+  test('reference gateway exposes visible accounts and current categories',
+      () async {
+    final ledgerId = await repository.createLedger(name: '参考账本');
+    final accountId = await repository.createAccount(
+      ledgerId: ledgerId,
+      name: '微信支付',
+      currency: 'CNY',
+    );
+    final expenseId =
+        await repository.createCategory(name: '餐饮', kind: 'expense');
+    final incomeId =
+        await repository.createCategory(name: '工资', kind: 'income');
+
+    final references = await gateway.getLedgerReferences(ledgerId);
+
+    expect(references.toContextData(), {
+      'accounts': [
+        {'id': accountId, 'name': '微信支付', 'currency': 'CNY'},
+      ],
+      'expenseCategories': [
+        {'id': expenseId, 'name': '餐饮'},
+      ],
+      'incomeCategories': [
+        {'id': incomeId, 'name': '工资'},
+      ],
+    });
+  });
+
+  test('reference gateway uses only the selected shared ledger resources',
+      () async {
+    final ledgerId = await db.into(db.ledgers).insert(LedgersCompanion.insert(
+          name: '共享账本',
+          type: const Value('shared'),
+          syncId: const Value('shared-ledger'),
+          myRole: const Value('editor'),
+          isShared: const Value(true),
+        ));
+    await repository.createAccount(
+      ledgerId: ledgerId,
+      name: '其他账本的私人账户',
+    );
+    await repository.createCategory(name: '其他账本的私人分类', kind: 'expense');
+    await db.into(db.sharedLedgerAccounts).insert(
+          SharedLedgerAccountsCompanion.insert(
+            ledgerSyncId: 'shared-ledger',
+            syncId: 'owner-account',
+            name: '家庭微信',
+            currency: const Value('USD'),
+            updatedAt: DateTime.utc(2026, 11, 30),
+          ),
+        );
+    await db.into(db.sharedLedgerCategories).insert(
+          SharedLedgerCategoriesCompanion.insert(
+            ledgerSyncId: 'shared-ledger',
+            syncId: 'owner-category',
+            name: '家庭餐饮',
+            kind: 'expense',
+            updatedAt: DateTime.utc(2026, 11, 30),
+          ),
+        );
+
+    final references =
+        (await gateway.getLedgerReferences(ledgerId)).toContextData();
+
+    expect(references['accounts'], [
+      {
+        'id': syntheticIdForSyncId('owner-account'),
+        'name': '家庭微信',
+        'currency': 'USD',
+      },
+    ]);
+    expect(references['expenseCategories'], [
+      {
+        'id': syntheticIdForSyncId('owner-category'),
+        'name': '家庭餐饮',
+      },
+    ]);
   });
 }
 

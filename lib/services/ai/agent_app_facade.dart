@@ -341,6 +341,17 @@ final class AgentAppFacade {
         previous: previous,
         view: requestContext['view'] as Map<String, Object?>? ?? const {});
     final toolRegistry = localTools.buildRegistry();
+    if (frozen == null) {
+      try {
+        requestContext['ledgerReferences'] =
+            (await _toolGateway.getLedgerReferences(ledgerId)).toContextData();
+      } catch (error) {
+        logger.warning('AgentCore', '账本候选加载失败，继续执行工具调用', {
+          'runId': runId,
+          'error': error.toString(),
+        });
+      }
+    }
     try {
       final memories = frozen != null
           ? const <AgentMemoryRecord>[]
@@ -366,7 +377,7 @@ final class AgentAppFacade {
       final name = tool.definition.name;
       if (P0AgentPolicy.readTools.contains(name)) return true;
       if (!scope.allowsMutations) return false;
-      return name == 'record_transaction_from_text' ||
+      return P0AgentPolicy.ledgerWriteTools.contains(name) ||
           scope.allowsExplicitMemory;
     }));
     logger.debug('AgentCore', '本次运行工具目录已选择', {
@@ -500,7 +511,7 @@ final class AgentAppFacade {
             : null,
         singleUseToolNames: toolSelection.singleUseToolNames,
         deduplicatedToolNames: toolSelection.deduplicatedToolNames,
-        singleUseToolDenialReason: (_) => '同一条消息只能记账一次。',
+        singleUseToolDenialReason: (_) => '同一条消息只能执行一次同类写入。',
         cancellationToken: cancellationToken,
         countsAsReadProgress: (data) =>
             !{'ambiguous', 'unmatched'}.contains(data['matchStatus']),
