@@ -34,12 +34,17 @@ class VoxPopPoll {
   }
 
   /// 生成内嵌 WebView 使用的 URL（始终同步 App 深浅模式、当前主题色和 app_chrome）。
-  Uri buildEmbedUri({required bool dark, required String primaryHex}) {
+  Uri buildEmbedUri({
+    required bool dark,
+    required String primaryHex,
+    bool transparentBackground = false,
+  }) {
     final raw = (embedUrl != null && embedUrl!.isNotEmpty) ? embedUrl! : url;
     final parsed = Uri.parse(raw);
     final params = Map<String, String>.from(parsed.queryParameters);
     params['theme'] = dark ? 'dark' : 'light';
     params['chrome'] = 'app';
+    if (transparentBackground) params['background'] = 'transparent';
     final cleanHex = primaryHex.replaceFirst('#', '').trim();
     if (cleanHex.isNotEmpty) {
       params['accent'] = cleanHex;
