@@ -24,7 +24,9 @@ python3 -m unittest discover -s tool/release -p 'test_android_version_code.py' -
 
 本地实际打包必须从线上APK/渠道及本地交付registry取得最高已发code，传入`--minimum-code`；每次真正交付后记录版本/码号/源SHA/APK hash，下次不得复用。不能把重新算出的码号当作线上事实。
 
-Android Release workflow 也调用同一工具，替代原 `github.run_number`。**首次启用前必须**在仓库变量 `ANDROID_VERSION_CODE_FLOOR` 设置当前所有正式版/Beta最高实际码号，或手动运行时提供 `android_version_code_floor`；缺少时构建明确失败。实际本地 Beta 交付后、正式 CI 发布前更新该floor，避免私有Beta与CI计数脱节。未在本次变更中设置远端变量或触发workflow；iOS构建号公式不在本次修改范围。
+正式 Release workflow 也调用同一工具。首次使用时通过仓库变量 `ANDROID_VERSION_CODE_FLOOR` 或手动输入 `android_version_code_floor` 提供已核对的全渠道基线。Android 构建前取仓库变量、手动输入、自动记录及 Google Play 可查版本码的最大值。iOS 取 Android 全渠道基线、`IOS_BUILD_NUMBER_FLOOR` 及 iOS 自动记录的最大值。
+
+Google Play 接收 AAB、TestFlight 接收 IPA、GitHub 公布 APK 后，CI 将相应构建号写入 `release/build-number-baseline` 分支的 `build-numbers.json`。该记录以每个平台的最大值为准，并发写入遇到冲突会重新读取。重跑失败任务也会读取最新记录。手工包或其他渠道交付的更高编号通过仓库变量或手动输入补充。未使用发布凭据的仓库从已核对的基线和 GitHub 交付记录分配编号。
 
 本轮所有 Beta 的 code 均小于300，首个正式版从300起，高于本轮全部 Beta。若已交付更高产品版本，不能用较低版本名继续发包；应调整版本计划。
 
