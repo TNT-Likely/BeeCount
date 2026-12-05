@@ -131,6 +131,20 @@ void main() {
       expect(uri.queryParameters['chrome'], 'app');
       expect(uri.queryParameters['accent'], '3b82f6');
       expect(uri.queryParameters['channel'], 'appstore');
+      expect(uri.queryParameters.containsKey('background'), isFalse);
+    });
+
+    test('requests a transparent background only for a skinned app embed', () {
+      final uri = universalPoll.buildEmbedUri(
+        dark: true,
+        primaryHex: '3b82f6',
+        transparentBackground: true,
+      );
+      expect(uri.queryParameters['background'], 'transparent');
+      expect(uri.queryParameters['chrome'], 'app');
+      expect(uri.queryParameters['channel'], 'appstore');
+      expect(universalPoll.buildBrowserUri().queryParameters['background'],
+          isNull);
     });
 
     test('prioritizes targeted poll and enforces 24h banner cooldown',

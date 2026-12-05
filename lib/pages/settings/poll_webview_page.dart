@@ -14,6 +14,8 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/theme_providers.dart';
 import '../../providers/voxpop_poll_providers.dart';
 import '../../services/polls/voxpop_poll_service.dart';
+import '../../skins/premium_skins.dart';
+import '../../styles/header_skins.dart';
 import '../../styles/tokens.dart';
 import 'support/bindings/support_frame.dart';
 import 'support/bindings/support_platform.dart';
@@ -177,15 +179,22 @@ class _PollWebViewPageState extends ConsumerState<PollWebViewPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller != null) return;
+    final hasPageSkin =
+        headerSkinById(ref.read(displayHeaderSkinProvider)) != null ||
+            (ref.read(headerSkinsEnabledProvider) &&
+                ref.read(premiumSkinsProvider).active);
     final uri = widget.poll.buildEmbedUri(
       dark: BeeTokens.isDark(context),
       primaryHex: _hex(ref.read(displaySkinPrimaryColorProvider)),
+      transparentBackground: hasPageSkin,
     );
     _embedUri = uri;
 
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(BeeTokens.scaffoldBackground(context))
+      ..setBackgroundColor(hasPageSkin
+          ? Colors.transparent
+          : BeeTokens.scaffoldBackground(context))
       ..addJavaScriptChannel(
         'BeePollBridge',
         onMessageReceived: _handleBridgeMessage,
