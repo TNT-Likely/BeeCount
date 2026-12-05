@@ -3,6 +3,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../data/db.dart' show Category;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
@@ -203,6 +204,8 @@ class CategoryDetailSections extends ConsumerWidget {
             title: l.categoryDetailNoTransactions,
             message: l.categoryDetailNoTransactionsSubtext),
     ]);
+    final dayFormat =
+        DateFormat.yMMMEd(Localizations.localeOf(context).toLanguageTag());
     return ListView.builder(
         padding: const EdgeInsets.fromLTRB(17, 4, 17, 24),
         itemCount: rows.length + 2,
@@ -246,8 +249,7 @@ class CategoryDetailSections extends ConsumerWidget {
               child: Column(children: [
                 if (first)
                   BeeTransactionDayHeader(
-                      title: MaterialLocalizations.of(context)
-                          .formatMediumDate(date),
+                      title: dayFormat.format(date),
                       date: '',
                       totals: [
                         if (!complete || totals.expense != 0)
