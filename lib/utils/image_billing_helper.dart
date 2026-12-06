@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,8 @@ import '../ai/providers/ai_provider_manager.dart';
 import '../l10n/app_localizations.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
 import '../providers.dart';
+import '../providers/gallery_billing_preferences.dart';
+import 'gallery_billing_flow.dart';
 import '../providers/ai_chat_providers.dart';
 import '../services/ai/billing_image_service.dart';
 import '../services/attachment_service.dart';
@@ -54,8 +57,16 @@ class ImageBillingHelper {
       // 1. 选图
       final keepOriginal =
           await ref.read(attachmentKeepOriginalProvider.future);
-      final imageFile =
-          await imageService.pickImage(source, keepOriginal: keepOriginal);
+      if (!context.mounted) return;
+      final gallery = source == ImageSource.gallery
+          ? await ref.read(galleryBillingPreferencesProvider.future)
+          : null;
+      final selected = gallery?.enabled == true
+          ? await imageService.pickGalleryImages(keepOriginal: keepOriginal)
+          : null;
+      final File? imageFile = selected == null
+          ? await imageService.pickImage(source, keepOriginal: keepOriginal)
+          : selected.firstOrNull;
       if (imageFile == null) return;
       if (!context.mounted) return;
 
@@ -76,6 +87,16 @@ class ImageBillingHelper {
       }
 
       if (!context.mounted) return;
+      if (selected != null && selected.length > 1) {
+        await runGalleryBillingFlow(context, ref,
+            files: selected,
+            service: imageService,
+            keepOriginal: keepOriginal,
+            ledgerId: currentLedger.id,
+            ledgerName: currentLedger.name,
+            concurrency: gallery!.concurrency);
+        return;
+      }
       progressNavigator = Navigator.of(context, rootNavigator: true);
       progressRoute = DialogRoute<void>(
         context: context,
