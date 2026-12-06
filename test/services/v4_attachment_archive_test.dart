@@ -6,6 +6,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/services/attachment_export_import_service.dart';
+import 'package:beecount/services/data_import_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
@@ -123,8 +124,8 @@ void main() {
     final restore = await service.importAttachments(
         archivePath: output,
         conflictStrategy: AttachmentExportImportService.conflictSkip);
-    expect(restore.skipped, 1, reason: '原跳过策略同时考虑数据库记录，缺文件但记录还在也跳过');
-    expect(attachment.existsSync(), isFalse);
+    expect(restore.imported, 1, reason: '缺文件时应补齐原图，不改已有交易关联');
+    expect(sha256.convert(attachment.readAsBytesSync()).toString(), digest);
     final repaired = await service.importAttachments(
         archivePath: output,
         conflictStrategy: AttachmentExportImportService.conflictOverwrite);
@@ -133,6 +134,109 @@ void main() {
     expect(sha256.convert(attachment.readAsBytesSync()).toString(), digest);
     expect(await db.select(db.transactions).get(), before);
   });
+  test('跨设备先恢复附件再导入 CSV，新增交易不能继承源设备同编号的附件', () async {
+    // 旧设备还有交易 3、4，各自有一张图片；新设备只导入这两笔。
+    final names = ['old-a.jpg', 'old-b.jpg'];
+    for (var i = 0; i < names.length; i++) {
+      await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          id: Value(3 + i), ledgerId: 1, type: 'expense', amount: 10));
+      await db.into(db.transactionAttachments).insert(
+          TransactionAttachmentsCompanion.insert(
+              transactionId: 3 + i, fileName: names[i]));
+      File('${root.path}/attachments/${names[i]}').writeAsBytesSync([11 + i]);
+    }
+    final archive = (await container
+        .read(attachmentExportImportServiceProvider)
+        .exportAttachments())!;
+    final fresh = BeeDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(fresh.close);
+    final repo = LocalRepository(fresh);
+    final target = Directory('${root.path}/new-device')..createSync();
+    final device = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(fresh),
+      repositoryProvider.overrideWithValue(repo),
+      attachmentServiceProvider
+          .overrideWith((ref) => _OwnedAttachments(ref, target)),
+    ]);
+    addTearDown(device.dispose);
+    final service = device.read(attachmentExportImportServiceProvider);
+    final result = await service.importAttachments(
+        archivePath: archive,
+        conflictStrategy: AttachmentExportImportService.conflictSkip);
+    expect(result.failed, 0);
+    await fresh.customStatement(
+        "INSERT INTO ledgers(id,name,currency) VALUES(1,'新设备','CNY')");
+    final imported = await DataImportService().importTransactions(repo, 1, [
+      for (final name in names)
+        ImportTransaction(
+            type: 'expense',
+            amount: 10,
+            happenedAt: DateTime(2026),
+            attachments: [ImportAttachment(fileName: name)])
+    ], accountNameToId: {}, categoryCache: {}, tagNameToId: {});
+    expect(imported.inserted, 2);
+    for (var i = 0; i < names.length; i++) {
+      final id = await fresh.into(fresh.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1, type: 'expense', amount: 20));
+      expect(id, 3 + i);
+      final source = File('${target.path}/gallery-$i.jpg')
+        ..writeAsBytesSync([20 + i]);
+      final saved = await device.read(attachmentServiceProvider).saveAttachment(
+          transactionId: id, sourceFile: source, index: 0, urgent: true);
+      expect(
+          (await repo.getAttachmentsByTransaction(id)).map((a) => a.fileName),
+          [saved!.fileName]);
+      expect(
+          (await repo.getAttachmentsByTransaction(i + 1))
+              .map((a) => a.fileName),
+          [names[i]]);
+      expect(File('${target.path}/attachments/${names[i]}').readAsBytesSync(),
+          [11 + i]);
+    }
+    final before = await repo.getAllAttachments();
+    for (final strategy in [
+      AttachmentExportImportService.conflictSkip,
+      AttachmentExportImportService.conflictOverwrite
+    ]) {
+      final again = await service.importAttachments(
+          archivePath: archive, conflictStrategy: strategy);
+      expect(again.failed, 0);
+      expect(await repo.getAllAttachments(), before);
+    }
+  });
+  test('旧数据库升级不让新账单继承无主附件，并保留已有引用', () async {
+    final file = File('${root.path}/migrated.sqlite');
+    var legacy = BeeDatabase.forTesting(NativeDatabase(file));
+    try {
+      await legacy.customStatement(
+          "INSERT INTO ledgers(id,name,currency) VALUES(1,'旧库','CNY')");
+      await legacy.into(legacy.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1, type: 'expense', amount: 5));
+      for (final id in [1, 2]) {
+        await legacy.into(legacy.transactionAttachments).insert(
+            TransactionAttachmentsCompanion.insert(
+                transactionId: id, fileName: 'qa-receipt.png'));
+      }
+      await legacy.customStatement('PRAGMA user_version = 37');
+    } finally {
+      await legacy.close();
+    }
+    legacy = BeeDatabase.forTesting(NativeDatabase(file));
+    try {
+      final repo = LocalRepository(legacy);
+      final id = await legacy.into(legacy.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1, type: 'expense', amount: 10));
+      expect(await repo.getAttachmentsByTransaction(id), isEmpty);
+      expect((await repo.getAttachmentsByTransaction(1)).single.fileName,
+          'qa-receipt.png');
+    } finally {
+      await legacy.close();
+    }
+  });
+
   test('缺失、损坏归档的失败不改已有附件与真实账单', () async {
     final service = container.read(attachmentExportImportServiceProvider),
         before = attachment.readAsBytesSync();

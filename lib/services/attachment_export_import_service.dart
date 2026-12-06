@@ -242,7 +242,6 @@ class AttachmentExportImportService {
     int overwritten = 0;
 
     try {
-      final repo = ref.read(repositoryProvider);
       final attachmentService = ref.read(attachmentServiceProvider);
       final attachmentDir = await attachmentService.getAttachmentDirectory();
 
@@ -309,14 +308,8 @@ class AttachmentExportImportService {
       // 处理每个附件
       for (final attachmentData in attachmentList) {
         final fileName = attachmentData['fileName'] as String;
-        final transactionId = attachmentData['transactionId'] as int;
 
         try {
-          // 注意：不检查交易是否存在，因为：
-          // 1. 可能先导入附件，后导入交易数据
-          // 2. 可能从远端恢复数据后再导入附件
-          // 附件的 transactionId 仅作为元数据保存，后续可通过文件名匹配
-
           // 检查文件是否存在于归档中
           final imageFile = imageFiles[fileName];
           if (imageFile == null) {
@@ -332,42 +325,17 @@ class AttachmentExportImportService {
           final localFile = File(localFilePath);
           final existsLocally = await localFile.exists();
 
-          // 检查数据库中是否存在记录
-          final existsInDb = await repo.attachmentExistsByFileName(fileName);
-
-          if (existsLocally || existsInDb) {
-            if (conflictStrategy == conflictSkip) {
-              logger.debug('AttachmentExportImport', '跳过已存在的附件: $fileName');
-              skipped++;
-              processed++;
-              onProgress?.call(processed, total);
-              continue;
-            } else {
-              // 覆盖模式：删除旧文件和记录
-              if (existsLocally) {
-                await localFile.delete();
-              }
-              if (existsInDb) {
-                await repo.deleteAttachmentByFileName(fileName);
-              }
-              overwritten++;
-            }
+          if (existsLocally && conflictStrategy == conflictSkip) {
+            skipped++;
+            processed++;
+            onProgress?.call(processed, total);
+            continue;
           }
 
-          // 保存图片文件
+          // 归档中的交易编号仅在源设备有效。CSV 或同步数据负责建立本机关联；
+          // 无论先导入哪一份，归档只按文件名补图，不改动任何交易的附件记录。
           await localFile.writeAsBytes(imageFile.content as List<int>);
-
-          // 创建数据库记录
-          await repo.createAttachment(
-            transactionId: transactionId,
-            fileName: fileName,
-            originalName: attachmentData['originalName'] as String? ?? fileName,
-            fileSize: attachmentData['fileSize'] as int? ?? imageFile.size,
-            width: attachmentData['width'] as int?,
-            height: attachmentData['height'] as int?,
-            sortOrder: attachmentData['sortOrder'] as int? ?? 0,
-          );
-
+          if (existsLocally) overwritten++;
           imported++;
         } catch (e) {
           logger.error('AttachmentExportImport', '导入附件失败: $fileName', e);
