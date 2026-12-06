@@ -10957,6 +10957,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String creditDetailPaymentDayCountdown(int day, String countdown) {
     return '每月$day日 · $countdown';
   }
+
+  @override
+  String get creditCardBillingDayRequired => '请选择账单日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '请选择还款日';
+
+  @override
+  String get creditCardDaysSoftHint => '补充账单日与还款日，以启用本期账单与还款提醒';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21744,4 +21753,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String creditDetailPaymentDayCountdown(int day, String countdown) {
     return '每月$day日 · $countdown';
   }
+
+  @override
+  String get creditCardBillingDayRequired => '請選擇帳單日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '請選擇還款日';
+
+  @override
+  String get creditCardDaysSoftHint => '補充帳單日與還款日，以啟用本期帳單與還款提醒';
 }

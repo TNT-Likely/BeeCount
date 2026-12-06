@@ -11025,4 +11025,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String creditDetailPaymentDayCountdown(int day, String countdown) {
     return 'Day $day · $countdown';
   }
+
+  @override
+  String get creditCardBillingDayRequired => 'Please select a billing day';
+
+  @override
+  String get creditCardPaymentDueDayRequired => 'Please select a payment due day';
+
+  @override
+  String get creditCardDaysSoftHint => 'Add billing and payment due days to enable current statement and payment reminders';
 }

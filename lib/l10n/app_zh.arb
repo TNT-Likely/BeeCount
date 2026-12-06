@@ -5017,5 +5017,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "creditCardBillingDayRequired": "请选择账单日",
+  "creditCardPaymentDueDayRequired": "请选择还款日",
+  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒"
 }

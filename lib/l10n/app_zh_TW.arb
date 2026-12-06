@@ -4335,5 +4335,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "creditCardBillingDayRequired": "請選擇帳單日",
+  "creditCardPaymentDueDayRequired": "請選擇還款日",
+  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒"
 }

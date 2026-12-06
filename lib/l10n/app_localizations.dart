@@ -20439,6 +20439,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Day {day} · {countdown}'**
   String creditDetailPaymentDayCountdown(int day, String countdown);
+
+  /// No description provided for @creditCardBillingDayRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a billing day'**
+  String get creditCardBillingDayRequired;
+
+  /// No description provided for @creditCardPaymentDueDayRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a payment due day'**
+  String get creditCardPaymentDueDayRequired;
+
+  /// No description provided for @creditCardDaysSoftHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add billing and payment due days to enable current statement and payment reminders'**
+  String get creditCardDaysSoftHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
