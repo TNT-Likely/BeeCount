@@ -28,7 +28,7 @@ on:
         required: false
         default: "true"
       android_version_code_floor:
-        description: "所有已交付正式版/Beta的最高Android versionCode；留空使用仓库变量ANDROID_VERSION_CODE_FLOOR，均空则拒绝构建"
+        description: "补充手工或其他渠道已交付的最高 Android versionCode，和仓库基线一起取最大值"
         required: false
         default: ""
 
@@ -81,6 +81,8 @@ jobs:
     name: Android (APK + AAB)
     runs-on: ubuntu-latest
     needs: [check-branch]
+    outputs:
+      build_number: ${{ steps.android_version.outputs.build_number }}
     if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success'
     steps:
       - name: Checkout
@@ -158,27 +160,31 @@ jobs:
           fi
 
       - name: Update pubspec.yaml version
+        id: android_version
         env:
           RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
-          ANDROID_VERSION_CODE_FLOOR: ${{ github.event.inputs.android_version_code_floor || vars.ANDROID_VERSION_CODE_FLOOR }}
+          ANDROID_VERSION_CODE_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+          ANDROID_OPERATOR_FLOOR: ${{ inputs.android_version_code_floor }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
-          VERSION="$RELEASE_VERSION_NAME"
-          echo "Updating pubspec.yaml version to: $VERSION"
-          # 备份原始 pubspec.yaml
-          cp pubspec.yaml pubspec.yaml.backup
-          CLEAN_VERSION=${VERSION#v}
-          if [[ -z "${ANDROID_VERSION_CODE_FLOOR:-}" ]]; then
-            echo "::error::必须设置全部已交付正式版/Beta的最高Android code，拒绝猜测或退回run_number。"
-            exit 1
+          PLAY_FLOOR=0
+          if [[ -n "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]]; then
+            env -u GOOGLE_PLAY_SERVICE_ACCOUNT_JSON python3 -m pip install --quiet google-api-python-client
+            PLAY_FLOOR=$(python3 tool/release/google_play_release.py floor)
+            echo "Google Play highest visible versionCode: $PLAY_FLOOR"
           fi
+          DELIVERY_FLOOR=$(python3 tool/release/release_floor.py read android \
+            --android-floor "$ANDROID_VERSION_CODE_FLOOR" \
+            --android-floor "$ANDROID_OPERATOR_FLOOR" --play-floor "$PLAY_FLOOR")
+          CLEAN_VERSION=${RELEASE_VERSION_NAME#v}
           python3 -m unittest discover -s tool/release -p 'test_android_version_code.py'
-          # 与本地APK共用全局floor：4.0.0 Beta为226..299；正式从300起，以后逐次+1。
-          # 每次本地实际交付后须更新floor；Beta序号不能替代真实已发最高code。
           BUILD_NUMBER=$(python3 tool/release/android_version_code.py "$CLEAN_VERSION" \
-            --minimum-code "$ANDROID_VERSION_CODE_FLOOR")
+            --minimum-code "$DELIVERY_FLOOR")
+          cp pubspec.yaml pubspec.yaml.backup
           sed -i "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
           grep "^version:" pubspec.yaml
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Build APK (release)
         run: |
@@ -295,97 +301,16 @@ jobs:
         if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || github.event_name == 'workflow_dispatch'
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
+          BUILD_NUMBER: ${{ steps.android_version.outputs.build_number }}
         run: |
-          VERSION="${{ steps.meta.outputs.tag_name }}"
-          AAB_FILE="build/app/outputs/bundle/prodRelease/beecount-${VERSION}.aab"
-
-          if [ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
-            echo "⚠️  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set, skipping Google Play upload"
+          set -euo pipefail
+          if [[ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]]; then
+            echo "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not set, skipping Google Play upload"
             exit 0
           fi
-
-          if [ ! -f "$AAB_FILE" ]; then
-            echo "❌ AAB file not found: $AAB_FILE"
-            exit 1
-          fi
-
-          echo "📤 Uploading $AAB_FILE to Google Play Console..."
-
-          # 保存服务账户 JSON 到临时文件
-          echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > /tmp/service-account.json
-
-          # 使用 Google Play Developer API 上传
-          # 安装 google-play CLI 工具
-          pip install google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client
-
-          # 创建上传脚本
-          cat > /tmp/upload_to_play.py << 'UPLOAD_SCRIPT'
-          import sys
-          import json
-          from google.oauth2 import service_account
-          from googleapiclient.discovery import build
-          from googleapiclient.http import MediaFileUpload
-
-          # 配置
-          PACKAGE_NAME = 'com.tntlikely.beecount'
-          AAB_FILE = sys.argv[1]
-          TRACK = 'production'  # internal, alpha, beta, production
-
-          # 认证
-          credentials = service_account.Credentials.from_service_account_file(
-              '/tmp/service-account.json',
-              scopes=['https://www.googleapis.com/auth/androidpublisher']
-          )
-
-          # 创建 API 客户端
-          service = build('androidpublisher', 'v3', credentials=credentials)
-
-          try:
-              # 创建编辑
-              edit = service.edits().insert(body={}, packageName=PACKAGE_NAME).execute()
-              edit_id = edit['id']
-              print(f"✅ Created edit: {edit_id}")
-
-              # 上传 AAB
-              media = MediaFileUpload(AAB_FILE, mimetype='application/octet-stream', resumable=True)
-              bundle = service.edits().bundles().upload(
-                  packageName=PACKAGE_NAME,
-                  editId=edit_id,
-                  media_body=media
-              ).execute()
-              version_code = bundle['versionCode']
-              print(f"✅ Uploaded AAB, version code: {version_code}")
-
-              # 分配到轨道
-              track_body = {
-                  'releases': [{
-                      'versionCodes': [version_code],
-                      'status': 'completed'
-                  }]
-              }
-              service.edits().tracks().update(
-                  packageName=PACKAGE_NAME,
-                  editId=edit_id,
-                  track=TRACK,
-                  body=track_body
-              ).execute()
-              print(f"✅ Assigned to {TRACK} track")
-
-              # 提交编辑
-              service.edits().commit(packageName=PACKAGE_NAME, editId=edit_id).execute()
-              print("✅ Changes committed to Google Play Console!")
-
-          except Exception as e:
-              print(f"❌ Upload failed: {e}")
-              sys.exit(1)
-          UPLOAD_SCRIPT
-
-          python /tmp/upload_to_play.py "$AAB_FILE"
-
-          # 清理
-          rm -f /tmp/service-account.json /tmp/upload_to_play.py
-
-          echo "✅ Successfully uploaded to Google Play Console (alpha track)!"
+          AAB_FILE="build/app/outputs/bundle/prodRelease/beecount-${RELEASE_VERSION_NAME}.aab"
+          python3 tool/release/google_play_release.py upload "$AAB_FILE" "$BUILD_NUMBER"
 
   ios:
     name: iOS (${{ matrix.variant }})
@@ -501,24 +426,23 @@ jobs:
         run: flutter pub get
 
       - name: Update pubspec.yaml version (iOS)
+        id: ios_version
         env:
           RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
-          ANDROID_VERSION_CODE_FLOOR: ${{ github.event.inputs.android_version_code_floor || vars.ANDROID_VERSION_CODE_FLOOR }}
-          IOS_BUILD_NUMBER_FLOOR: ${{ vars.IOS_BUILD_NUMBER_FLOOR || '0' }}
+          ANDROID_VERSION_CODE_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+          ANDROID_OPERATOR_FLOOR: ${{ inputs.android_version_code_floor }}
+          IOS_BUILD_NUMBER_FLOOR: ${{ vars.IOS_BUILD_NUMBER_FLOOR }}
         run: |
           set -euo pipefail
-          VERSION="$RELEASE_VERSION_NAME"
-          CLEAN_VERSION=${VERSION#v}
-          if [[ ! "${ANDROID_VERSION_CODE_FLOOR:-}" =~ ^[0-9]+$ || ! "${IOS_BUILD_NUMBER_FLOOR:-0}" =~ ^[0-9]+$ ]]; then
-            echo "::error::必须提供有效的已交付版本水位，拒绝退回工作流run_number。"
-            exit 1
-          fi
-          # iOS可能用过单独重试build；取两端最高水位，再复用300起的正式规则。
-          DELIVERY_FLOOR=$(python3 -c 'import os; print(max(int(os.environ["ANDROID_VERSION_CODE_FLOOR"]), int(os.environ.get("IOS_BUILD_NUMBER_FLOOR", "0") or "0")))')
+          CLEAN_VERSION=${RELEASE_VERSION_NAME#v}
+          DELIVERY_FLOOR=$(python3 tool/release/release_floor.py read ios \
+            --android-floor "$ANDROID_VERSION_CODE_FLOOR" \
+            --android-floor "$ANDROID_OPERATOR_FLOOR" --ios-floor "$IOS_BUILD_NUMBER_FLOOR")
           BUILD_NUMBER=$(python3 tool/release/android_version_code.py "$CLEAN_VERSION" --minimum-code "$DELIVERY_FLOOR")
           cp pubspec.yaml pubspec.yaml.backup
           sed -i "" "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
           grep "^version:" pubspec.yaml
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Setup iOS signing (optional)
         if: matrix.variant != 'public'
@@ -826,10 +750,12 @@ jobs:
           fi
 
       - name: Upload to TestFlight
+        id: testflight
         if: env.IOS_SIGNING_ENABLED == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          BUILD_NUMBER: ${{ steps.ios_version.outputs.build_number }}
         run: |
           set -euo pipefail
           VERSION="${{ steps.meta.outputs.tag_name }}"
@@ -849,6 +775,17 @@ jobs:
             exit 1
           fi
 
+          python3 - "$IPA_FILE" "$BUILD_NUMBER" <<'PY'
+          import plistlib
+          import re
+          import sys
+          import zipfile
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              plist, = (name for name in ipa.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name))
+              if str(plistlib.loads(ipa.read(plist))["CFBundleVersion"]) != sys.argv[2]:
+                  raise SystemExit("IPA build number differs from the allocated build number")
+          PY
+
           echo "📤 Uploading $IPA_FILE to TestFlight..."
           xcrun altool --upload-app \
             --type ios \
@@ -858,6 +795,13 @@ jobs:
             --verbose
 
           echo "✅ Successfully uploaded to TestFlight!"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+
+      - name: Record accepted TestFlight build number
+        if: steps.testflight.outputs.uploaded == 'true'
+        env:
+          BUILD_NUMBER: ${{ steps.ios_version.outputs.build_number }}
+        run: python3 tool/release/release_floor.py record ios "$BUILD_NUMBER"
 
       - name: Upload iOS artifacts
         if: matrix.variant != 'app-store'
@@ -998,6 +942,12 @@ jobs:
             dist/ios/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Record published Android APK build number
+        if: steps.meta.outputs.create_release == 'true'
+        env:
+          BUILD_NUMBER: ${{ needs.android.outputs.build_number }}
+        run: python3 tool/release/release_floor.py record android "$BUILD_NUMBER"
 
       - name: Send Telegram notification
         if: ${{ steps.meta.outputs.create_release == 'true' }}
