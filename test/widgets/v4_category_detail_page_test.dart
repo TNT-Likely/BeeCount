@@ -15,6 +15,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -80,7 +81,11 @@ void main() {
     await db.close();
   });
   Future<void> open(WidgetTester tester,
-      {Size size = const Size(398, 844), double scale = 1}) async {
+      {Size size = const Size(398, 844),
+      double scale = 1,
+      Locale locale = const Locale('zh'),
+      int? categoryId,
+      String categoryName = '餐饮'}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -89,7 +94,7 @@ void main() {
         container: container,
         child: MaterialApp(
             theme: beeTheme(),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
@@ -103,7 +108,8 @@ void main() {
                             context,
                             MaterialPageRoute<void>(
                                 builder: (_) => CategoryDetailPage(
-                                    categoryId: parent, categoryName: '餐饮'))),
+                                    categoryId: categoryId ?? parent,
+                                    categoryName: categoryName))),
                         child: const Text('打开分类')))))));
     await tester.tap(find.text('打开分类'));
     await tester.pumpAndSettle();
@@ -239,4 +245,67 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+
+  for (final locale in const [
+    Locale('zh'),
+    Locale('zh', 'TW'),
+    Locale('en'),
+  ]) {
+    testWidgets('跨年账单日期分组头展示完整年份与星期 (${locale.toLanguageTag()})', (tester) async {
+      final crossYearCategory = await repo.createCategory(
+          name: '交通', kind: 'expense', icon: 'directions_car');
+      final date2019 = DateTime(2019, 10, 28, 11, 36);
+      final date2015 = DateTime(2015, 11, 24, 9, 15);
+      final tx2019 = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 88.88,
+          categoryId: crossYearCategory,
+          happenedAt: date2019);
+      final tx2015 = await repo.addTransaction(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 66.75,
+          categoryId: crossYearCategory,
+          happenedAt: date2015);
+
+      await open(tester,
+          locale: locale,
+          categoryId: crossYearCategory,
+          categoryName: '交通');
+      final scrollable = find
+          .descendant(
+              of: find.byType(CategoryDetailSections),
+              matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(
+          find.byKey(ValueKey('category-transaction-$tx2015')), 300,
+          scrollable: scrollable);
+      await tester.pumpAndSettle();
+
+      final expected2019 =
+          DateFormat.yMMMEd(locale.toLanguageTag()).format(date2019);
+      final expected2015 =
+          DateFormat.yMMMEd(locale.toLanguageTag()).format(date2015);
+      expect(expected2019, contains('2019'));
+      expect(expected2015, contains('2015'));
+
+      final titles = tester
+          .widgetList<BeeTransactionDayHeader>(
+              find.byType(BeeTransactionDayHeader))
+          .map((header) => header.title)
+          .toList();
+      expect(titles, containsAll([expected2019, expected2015]));
+      expect(find.byKey(ValueKey('category-transaction-$tx2019')),
+          findsOneWidget);
+      expect(find.byKey(ValueKey('category-transaction-$tx2015')),
+          findsOneWidget);
+      if (locale == const Locale('zh')) {
+        expect(expected2019, '2019年10月28日周一');
+        expect(expected2015, '2015年11月24日周二');
+      }
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  }
 }
