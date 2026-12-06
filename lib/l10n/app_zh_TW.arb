@@ -4176,5 +4176,110 @@
       }
     }
   },
-  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟"
+  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
+  "creditStatementDueTitle": "本期應還",
+  "creditStatementBilledRange": "{range} · 已出帳",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "結帳日 {billingDate} · 繳款日 {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "結帳日 {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "結帳日 每月{billingDay}日 · 繳款日 每月{dueDay}日",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "結帳日 每月{billingDay}日",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "剩 {days} 天",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "今日繳款",
+  "creditStatementPaidOff": "已繳清",
+  "creditStatementDetailsShort": "明細",
+  "creditStatementUnbilledHint": "未出帳消費 {amount}（計入下期）",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "結帳日後暫無新增未出帳消費",
+  "creditStatementRuleButton": "口徑",
+  "creditStatementExpandBreakdown": "查看本期明細",
+  "creditStatementCollapseBreakdown": "收起本期明細",
+  "creditStatementCarryover": "上期結轉",
+  "creditStatementOpeningOverpayment": "期初溢繳款",
+  "creditStatementCycleExpense": "本期消費",
+  "creditStatementCashOutSublabel": "其中含預借現金 / 轉出",
+  "creditStatementCashOutBadge": "單獨標註",
+  "creditStatementCycleRefund": "本期退款",
+  "creditStatementCycleRepayment": "週期內還款",
+  "creditStatementTotalDue": "本期應還合計",
+  "creditStatementRuleSummaryPrefix": "歸屬規則：",
+  "creditStatementRuleModify": "修改",
+  "creditStatementDisclaimer": "依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。",
+  "creditStatementLoadFailed": "本期帳單載入失敗",
+  "creditStatementLoadFailedDetail": "總欠款不受影響，可重試讀取本地帳期統計。",
+  "creditBillingDayRuleTitle": "結帳日當天消費歸屬",
+  "creditBillingDayRuleNextCycle": "計入下期（預設）",
+  "creditBillingDayRuleCurrentCycle": "計入本期",
+  "creditBillingDayRuleNextCycleShort": "結帳日當天計入下期",
+  "creditBillingDayRuleCurrentCycleShort": "結帳日當天計入本期",
+  "creditBillingDayRuleNeedDay": "請先選擇結帳日後再設定當天消費歸屬。",
+  "creditBillingDayRuleNextCycleDesc": "結帳日（每月{day}日）當天消費計入下一帳期，符合多數銀行規則。",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "結帳日（每月{day}日）當天消費計入當期帳單。",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  }
 }

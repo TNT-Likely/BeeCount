@@ -11285,4 +11285,130 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pollLoadFailed => 'Unable to load the poll. Check your network or open it in your browser.';
+
+  @override
+  String get creditStatementDueTitle => 'Statement due';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · Billed';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return 'Bill $billingDate · Due $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return 'Bill $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return 'Statement day $billingDay · Due day $dueDay';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return 'Statement day $billingDay';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '${days}d left';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => 'Due today';
+
+  @override
+  String get creditStatementPaidOff => 'Paid off';
+
+  @override
+  String get creditStatementDetailsShort => 'Details';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return 'Unbilled spending $amount (next cycle)';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => 'No new unbilled spending since statement date';
+
+  @override
+  String get creditStatementRuleButton => 'Rule';
+
+  @override
+  String get creditStatementExpandBreakdown => 'Show statement breakdown';
+
+  @override
+  String get creditStatementCollapseBreakdown => 'Hide statement breakdown';
+
+  @override
+  String get creditStatementCarryover => 'Previous carryover';
+
+  @override
+  String get creditStatementOpeningOverpayment => 'Opening credit';
+
+  @override
+  String get creditStatementCycleExpense => 'Cycle spending';
+
+  @override
+  String get creditStatementCashOutSublabel => 'Includes cash advance / transfer out';
+
+  @override
+  String get creditStatementCashOutBadge => 'Noted';
+
+  @override
+  String get creditStatementCycleRefund => 'Cycle refunds';
+
+  @override
+  String get creditStatementCycleRepayment => 'Cycle repayments';
+
+  @override
+  String get creditStatementTotalDue => 'Total statement due';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => 'Rule: ';
+
+  @override
+  String get creditStatementRuleModify => 'Edit';
+
+  @override
+  String get creditStatementDisclaimer => 'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.';
+
+  @override
+  String get creditStatementLoadFailed => 'Failed to load statement';
+
+  @override
+  String get creditStatementLoadFailedDetail => 'Total debt is unaffected. Retry to recalculate the local billing cycle.';
+
+  @override
+  String get creditBillingDayRuleTitle => 'Statement-day transactions';
+
+  @override
+  String get creditBillingDayRuleNextCycle => 'Next cycle (default)';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => 'Current cycle';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => 'Statement day counts toward next cycle';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => 'Statement day counts toward current cycle';
+
+  @override
+  String get creditBillingDayRuleNeedDay => 'Select a statement day first to configure same-day attribution.';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return 'Transactions on day $day are counted in the next billing cycle (standard for most banks).';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return 'Transactions on day $day are counted in the current billing cycle.';
+  }
 }

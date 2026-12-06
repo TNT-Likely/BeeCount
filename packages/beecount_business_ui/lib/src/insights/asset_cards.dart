@@ -246,6 +246,7 @@ class BeeCompactAccountRow extends StatelessWidget {
       this.badge,
       this.status,
       this.progress,
+      this.creditStatementBanner,
       this.creditLeft,
       this.creditRight,
       this.onRestore,
@@ -253,6 +254,7 @@ class BeeCompactAccountRow extends StatelessWidget {
       this.includedLabel});
   final String name, subtitle, amount;
   final Widget icon;
+  final Widget? creditStatementBanner;
   final bool hidden;
   final VoidCallback onTap, onEdit;
   final String? converted,
@@ -371,13 +373,23 @@ class BeeCompactAccountRow extends StatelessWidget {
                                                     color: theme.hintColor))
                                         ])))
                           ]))))),
-      if (progress != null || creditLeft != null || creditRight != null)
+      if (creditStatementBanner != null ||
+          progress != null ||
+          creditLeft != null ||
+          creditRight != null)
         Padding(
             padding: const EdgeInsets.fromLTRB(60, 0, 15, 12),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (creditStatementBanner != null) ...[
+                    creditStatementBanner!,
+                    if (progress != null ||
+                        creditLeft != null ||
+                        creditRight != null)
+                      const SizedBox(height: 8),
+                  ],
                   if (progress != null) ...[
                     ClipRRect(
                         borderRadius: BorderRadius.circular(4),

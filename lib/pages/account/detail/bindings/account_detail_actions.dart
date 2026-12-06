@@ -22,6 +22,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
 
   void _refresh() {
     ref.invalidate(accountStatsProvider(c.account.id));
+    ref.invalidate(creditCardStatementProvider(c.account.id));
     ref.invalidate(accountCategoryStatsProvider);
     ref.invalidate(accountPeriodCategoryStatsProvider);
     ref.invalidate(accountDetailReferencesProvider);
@@ -30,13 +31,14 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
   }
 
   Future<void> _edit() async {
-    final ledger = ref.read(currentLedgerProvider).valueOrNull;
-    if (ledger == null || c.account.id < 0) return;
+    if (c.account.id < 0) return;
+    final int ledgerId = ref.read(currentLedgerProvider).valueOrNull?.id ??
+        ref.read(currentLedgerIdProvider);
     final changed = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
             builder: (_) =>
-                AccountEditPage(account: c.account, ledgerId: ledger.id)));
+                AccountEditPage(account: c.account, ledgerId: ledgerId)));
     if (changed == true && mounted) _refresh();
   }
 

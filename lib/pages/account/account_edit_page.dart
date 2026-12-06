@@ -11,6 +11,7 @@ import '../../services/billing/post_processor.dart';
 import '../../utils/currencies.dart';
 import '../../styles/tokens.dart';
 import '../../utils/account_type_utils.dart';
+import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
@@ -212,6 +213,8 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                     }),
                                 const SizedBox(height: 10),
                                 _creditDays(l),
+                                const SizedBox(height: 12),
+                                _creditBillingRule(l),
                                 const Divider(height: 20),
                                 _bankFields(l),
                                 const SizedBox(height: 8),
@@ -316,6 +319,52 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                 Expanded(child: due)
               ]);
       });
+
+  Widget _creditBillingRule(AppLocalizations l) {
+    final enabled = _billingDay != null;
+    final desc = !enabled
+        ? l.creditBillingDayRuleNeedDay
+        : _billingDayRule == CreditBillingDayRule.nextCycle
+            ? l.creditBillingDayRuleNextCycleDesc(_billingDay!)
+            : l.creditBillingDayRuleCurrentCycleDesc(_billingDay!);
+    return Column(
+      key: const ValueKey('account-credit-billing-rule'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l.creditBillingDayRuleTitle,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 8),
+        BeeSegmented<CreditBillingDayRule>(
+          key: const ValueKey('account-credit-billing-rule-segmented'),
+          items: [
+            BeeSegment(
+              CreditBillingDayRule.nextCycle,
+              l.creditBillingDayRuleNextCycle,
+            ),
+            BeeSegment(
+              CreditBillingDayRule.currentCycle,
+              l.creditBillingDayRuleCurrentCycle,
+            ),
+          ],
+          value: _billingDayRule,
+          onChanged: enabled
+              ? (value) => setState(() => _billingDayRule = value)
+              : null,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          desc,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.5,
+            color: Theme.of(context).hintColor,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _bankFields(AppLocalizations l) =>
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

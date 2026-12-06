@@ -11,6 +11,7 @@ import '../../../cloud/sync/transaction_sync_payload.dart' show readTransactionS
 import '../../../services/currency/rate_math.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
+import '../../../utils/credit_card_statement.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
@@ -2083,6 +2084,28 @@ class LocalRepository extends BaseRepository {
   @override
   Future<double> getCreditCardUsedAmount(int accountId) =>
       _accountRepo.getCreditCardUsedAmount(accountId);
+
+  @override
+  Future<CreditCardStatement?> getCreditCardStatement(
+    int accountId, {
+    CreditBillingDayRule rule = CreditBillingDayRule.nextCycle,
+    DateTime? now,
+  }) =>
+      _accountRepo.getCreditCardStatement(
+        accountId,
+        rule: rule,
+        now: now,
+      );
+
+  @override
+  Future<Map<int, CreditCardStatement>> getAllCreditCardStatements({
+    Map<int, CreditBillingDayRule> rules = const {},
+    DateTime? now,
+  }) =>
+      _accountRepo.getAllCreditCardStatements(
+        rules: rules,
+        now: now,
+      );
 
   @override
   Future<void> deleteAccount(int id) async {

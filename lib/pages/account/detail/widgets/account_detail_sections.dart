@@ -24,12 +24,15 @@ class AccountDetailSummary extends ConsumerWidget {
       this.ledgerCount = 0,
       this.onLedgers,
       this.onInfo,
+      this.onEditCreditRule,
+      this.initialExpandStatement = false,
       this.actions});
   final db.Account account;
   final AsyncValue<({double balance, double income, double expense})> stats;
   final VoidCallback onRetry, onRepay, onValue;
   final int ledgerCount;
-  final VoidCallback? onLedgers, onInfo;
+  final VoidCallback? onLedgers, onInfo, onEditCreditRule;
+  final bool initialExpandStatement;
   final Widget? actions;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,6 +89,11 @@ class AccountDetailSummary extends ConsumerWidget {
             final usage = available != null
                 ? (debt / account.creditLimit!).clamp(0.0, 1.0)
                 : null;
+            final statementAsync = credit && account.billingDay != null
+                ? ref.watch(creditCardStatementProvider(account.id))
+                : null;
+            final hasStatementCard = statementAsync != null &&
+                (statementAsync.valueOrNull?.hasHistory ?? false);
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -146,6 +154,15 @@ class AccountDetailSummary extends ConsumerWidget {
                     const SizedBox(height: 12),
                     actions!
                   ],
+                  if (credit && account.billingDay != null)
+                    _CreditStatementSection(
+                      account: account,
+                      initialExpanded: initialExpandStatement,
+                      hidden: hidden,
+                      compact: compact,
+                      symbol: symbol,
+                      onEditRule: onEditCreditRule,
+                    ),
                   if (metadata.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     BeeSurface(
@@ -156,8 +173,8 @@ class AccountDetailSummary extends ConsumerWidget {
                                 color: Theme.of(context).hintColor))),
                   ],
                   if (credit) ...[
-                    const SizedBox(height: 12),
-                    if (account.creditLimit != null)
+                    if (account.creditLimit != null) ...[
+                      const SizedBox(height: 12),
                       BeeSurface(
                           child: Row(children: [
                         Expanded(
@@ -168,38 +185,49 @@ class AccountDetailSummary extends ConsumerWidget {
                               child: Text(
                                   '${l.creditAvailable}\n${money(available)}')),
                       ])),
-                    const SizedBox(height: 8),
-                    BeeCreditCardTerms(
-                        usage: hidden ? null : usage,
-                        usageColor: usage == null
-                            ? null
-                            : usage < .5
-                                ? const Color(0xff25856d)
-                                : usage < .8
-                                    ? const Color(0xffaa8b29)
-                                    : scheme.error,
-                        estimateHint:
-                            available == null ? null : l.creditCardEstimateHint,
-                        billingLabel: account.billingDay != null &&
-                                account.paymentDueDay != null
-                            ? l.creditCardBillingInfo(
-                                account.billingDay!, account.paymentDueDay!)
-                            : null,
-                        paymentLabel: due == null
-                            ? null
-                            : due == 0
-                                ? l.creditCardPaymentDueToday
-                                : l.creditCardDaysUntilPayment(due),
-                        paymentColor: due == null
-                            ? null
-                            : due <= 3
-                                ? scheme.error
-                                : due <= 7
-                                    ? const Color(0xffaa8b29)
-                                    : scheme.primary,
-                        showRepayButton: actions == null,
-                        repayLabel: l.creditCardQuickRepay,
-                        onRepay: onRepay),
+                    ],
+                    if (!hasStatementCard ||
+                        usage != null ||
+                        actions == null) ...[
+                      SizedBox(height: account.creditLimit != null ? 8 : 12),
+                      BeeCreditCardTerms(
+                          usage: hidden ? null : usage,
+                          usageColor: usage == null
+                              ? null
+                              : usage < .5
+                                  ? const Color(0xff25856d)
+                                  : usage < .8
+                                      ? const Color(0xffaa8b29)
+                                      : scheme.error,
+                          estimateHint: available == null
+                              ? null
+                              : l.creditCardEstimateHint,
+                          billingLabel: hasStatementCard
+                              ? null
+                              : (account.billingDay != null &&
+                                      account.paymentDueDay != null
+                                  ? l.creditCardBillingInfo(
+                                      account.billingDay!,
+                                      account.paymentDueDay!)
+                                  : null),
+                          paymentLabel: hasStatementCard
+                              ? null
+                              : (due == null
+                                  ? null
+                                  : due == 0
+                                      ? l.creditCardPaymentDueToday
+                                      : l.creditCardDaysUntilPayment(due)),
+                          paymentColor: due == null
+                              ? null
+                              : due <= 3
+                                  ? scheme.error
+                                  : due <= 7
+                                      ? const Color(0xffaa8b29)
+                                      : scheme.primary,
+                          showRepayButton: actions == null,
+                          repayLabel: l.creditCardQuickRepay,
+                          onRepay: onRepay),
+                    ],
                   ],
                 ]);
           },
@@ -220,6 +248,192 @@ class AccountDetailSummary extends ConsumerWidget {
             onPressed: onValue),
       ],
     ]);
+  }
+}
+
+class _CreditStatementSection extends ConsumerStatefulWidget {
+  const _CreditStatementSection({
+    required this.account,
+    required this.initialExpanded,
+    required this.hidden,
+    required this.compact,
+    required this.symbol,
+    this.onEditRule,
+  });
+
+  final db.Account account;
+  final bool initialExpanded;
+  final bool hidden;
+  final bool compact;
+  final String symbol;
+  final VoidCallback? onEditRule;
+
+  @override
+  ConsumerState<_CreditStatementSection> createState() =>
+      _CreditStatementSectionState();
+}
+
+class _CreditStatementSectionState
+    extends ConsumerState<_CreditStatementSection> {
+  late bool _expanded = widget.initialExpanded;
+
+  @override
+  void didUpdateWidget(covariant _CreditStatementSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.account.id != widget.account.id) {
+      _expanded = widget.initialExpanded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final statementAsync =
+        ref.watch(creditCardStatementProvider(widget.account.id));
+
+    String number(double value) => widget.hidden
+        ? '••••'
+        : widget.compact
+            ? formatDisplayAmount(
+                value,
+                currencyCode: widget.account.currency,
+                useCompactFormat: true,
+                isChineseLocale:
+                    Localizations.localeOf(context).languageCode == 'zh',
+                signed: false,
+              )
+            : formatMoneyCompact(value, trimZeros: false);
+
+    String money(double value) =>
+        widget.hidden ? '••••' : '${widget.symbol}${number(value)}';
+
+    String md(DateTime d) =>
+        '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+
+    return statementAsync.when(
+      skipLoadingOnReload: true,
+      loading: () => const Padding(
+        padding: EdgeInsets.only(top: 12),
+        child: BeeCreditStatementSkeleton(),
+      ),
+      error: (_, __) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: BeeSurface(
+          child: BeeStatus(
+            label: l.creditStatementLoadFailed,
+            detail: l.creditStatementLoadFailedDetail,
+            tone: BeeTone.error,
+            action: BeeButton(
+              label: l.v4RecordingRetry,
+              compact: true,
+              kind: BeeButtonKind.secondary,
+              onPressed: () =>
+                  ref.invalidate(creditCardStatementProvider(widget.account.id)),
+            ),
+          ),
+        ),
+      ),
+      data: (stmt) {
+        if (stmt == null || !stmt.hasHistory) {
+          return const SizedBox.shrink();
+        }
+        final dueDays = stmt.cycle.daysUntilDue;
+        final (badgeLabel, badgeTone) = stmt.isPaidOff
+            ? (l.creditStatementPaidOff, BeeTone.success)
+            : dueDays == null
+                ? (null, BeeTone.neutral)
+                : dueDays == 0
+                    ? (l.creditStatementDueTodayShort, BeeTone.error)
+                    : (
+                        l.creditStatementDaysLeft(dueDays),
+                        dueDays <= 3
+                            ? BeeTone.error
+                            : dueDays <= 7
+                                ? BeeTone.warning
+                                : BeeTone.neutral,
+                      );
+
+        final range = '${md(stmt.cycle.start)} – ${md(stmt.cycle.displayEndDate)}';
+        final billingDay = widget.account.billingDay!;
+        final dueDay = widget.account.paymentDueDay;
+        final datesLabel = dueDay != null
+            ? l.creditStatementDatesMonthly(billingDay, dueDay)
+            : l.creditStatementBillingDayOnly(billingDay);
+
+        final unbilledHint = stmt.unbilledExpense > 0.005
+            ? l.creditStatementUnbilledHint(money(stmt.unbilledExpense))
+            : l.creditStatementNoUnbilledHint;
+
+        final carryoverRow = stmt.openingOverpayment > 0.005
+            ? BeeStatementBreakdownRow(
+                label: l.creditStatementOpeningOverpayment,
+                value: '−${money(stmt.openingOverpayment)}',
+                valueTone: BeeTone.success,
+              )
+            : BeeStatementBreakdownRow(
+                label: l.creditStatementCarryover,
+                value: money(stmt.carryoverDebt),
+              );
+
+        final expenseRow = BeeStatementBreakdownRow(
+          label: l.creditStatementCycleExpense,
+          value: '+${money(stmt.cycleExpense)}',
+          subLabel: stmt.hasCashOut ? l.creditStatementCashOutSublabel : null,
+          subBadge: stmt.hasCashOut ? l.creditStatementCashOutBadge : null,
+          subValue: stmt.hasCashOut ? money(stmt.cashOutExpense) : null,
+        );
+
+        final refundRow = BeeStatementBreakdownRow(
+          label: l.creditStatementCycleRefund,
+          value: '−${money(stmt.refund)}',
+          valueTone: BeeTone.success,
+        );
+
+        final repaymentRow = BeeStatementBreakdownRow(
+          label: l.creditStatementCycleRepayment,
+          value: '−${money(stmt.repayment)}',
+          valueTone: BeeTone.success,
+        );
+
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: BeeCreditStatementCard(
+            key: ValueKey('credit-statement-card-${widget.account.id}'),
+            title: l.creditStatementDueTitle,
+            cycleLabel: l.creditStatementBilledRange(range),
+            datesLabel: datesLabel,
+            badgeLabel: badgeLabel,
+            badgeTone: badgeTone,
+            amount: number(stmt.statementDue),
+            prefix: widget.hidden ? '' : widget.symbol,
+            hidden: widget.hidden,
+            unbilledHint: unbilledHint,
+            ruleActionLabel:
+                widget.onEditRule == null ? null : l.creditStatementRuleButton,
+            onRuleTap: widget.onEditRule,
+            expanded: _expanded,
+            onToggleExpanded: () => setState(() => _expanded = !_expanded),
+            expandLabel: l.creditStatementExpandBreakdown,
+            collapseLabel: l.creditStatementCollapseBreakdown,
+            breakdownRows: [
+              carryoverRow,
+              expenseRow,
+              refundRow,
+              repaymentRow,
+            ],
+            totalLabel: l.creditStatementTotalDue,
+            totalValue: money(stmt.statementDue),
+            ruleSummaryLabel: l.creditStatementRuleSummaryPrefix,
+            ruleSummaryValue: stmt.rule == CreditBillingDayRule.nextCycle
+                ? l.creditBillingDayRuleNextCycleShort
+                : l.creditBillingDayRuleCurrentCycleShort,
+            ruleModifyLabel:
+                widget.onEditRule == null ? null : l.creditStatementRuleModify,
+            disclaimer: l.creditStatementDisclaimer,
+          ),
+        );
+      },
+    );
   }
 }
 

@@ -254,7 +254,9 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
   Set<String> configScopes = {'ledgers', 'accounts', 'categories', 'tags'};
   String pin = '';
   bool balanceAdjustmentRecord = false;
-  bool overviewHidden = false, accountsEnabled = true;
+  bool overviewHidden = false,
+      accountsEnabled = true,
+      creditStatementExpanded = true;
   int overviewChart = 0, overviewPoint = 5;
   int _chartSlice = -1;
   String accountType = 'cash', accountTypeGroup = 'daily';
@@ -1774,6 +1776,49 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                 paymentLabel: '今天是还款日 · 未设置额度',
                 repayLabel: '记一笔还款',
                 onRepay: () => record('未设置额度也可还款')),
+            const SizedBox(height: 12),
+            BeeCreditStatementCard(
+              title: '本期应还',
+              cycleLabel: '11/05 – 12/04 · 已出账',
+              datesLabel: '账单日 每月5日 · 还款日 每月23日',
+              badgeLabel: '剩 17 天',
+              amount: '3,253.50',
+              prefix: '¥',
+              unbilledHint: '未出账消费 ¥1,466.50（计入下期）',
+              ruleActionLabel: '口径',
+              onRuleTap: () => record('进入账户编辑调整账单日归属'),
+              expanded: creditStatementExpanded,
+              onToggleExpanded: () => setState(
+                  () => creditStatementExpanded = !creditStatementExpanded),
+              expandLabel: '查看本期明细',
+              collapseLabel: '收起本期明细',
+              breakdownRows: const [
+                BeeStatementBreakdownRow(label: '上期结转', value: '¥520.00'),
+                BeeStatementBreakdownRow(
+                  label: '本期消费',
+                  value: '+¥5,120.00',
+                  subLabel: '其中含取现 / 转出',
+                  subBadge: '单独标注',
+                  subValue: '¥500.00',
+                ),
+                BeeStatementBreakdownRow(
+                  label: '本期退款',
+                  value: '−¥86.50',
+                  valueTone: BeeTone.success,
+                ),
+                BeeStatementBreakdownRow(
+                  label: '周期内还款',
+                  value: '−¥2,300.00',
+                  valueTone: BeeTone.success,
+                ),
+              ],
+              totalLabel: '本期应还合计',
+              totalValue: '¥3,253.50',
+              ruleSummaryLabel: '归属规则：',
+              ruleSummaryValue: '账单日当天计入下期',
+              ruleModifyLabel: '修改',
+              disclaimer: '按已记流水与设定账单日估算，实际应还以银行为准。',
+            ),
             const SizedBox(height: 12),
             const BeeResourceHero(
                 title: '旅行',

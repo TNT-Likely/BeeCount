@@ -20103,6 +20103,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to load the poll. Check your network or open it in your browser.'**
   String get pollLoadFailed;
+
+  /// No description provided for @creditStatementDueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement due'**
+  String get creditStatementDueTitle;
+
+  /// No description provided for @creditStatementBilledRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{range} · Billed'**
+  String creditStatementBilledRange(String range);
+
+  /// No description provided for @creditStatementDatesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill {billingDate} · Due {dueDate}'**
+  String creditStatementDatesShort(String billingDate, String dueDate);
+
+  /// No description provided for @creditStatementBillDateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill {billingDate}'**
+  String creditStatementBillDateOnly(String billingDate);
+
+  /// No description provided for @creditStatementDatesMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day {billingDay} · Due day {dueDay}'**
+  String creditStatementDatesMonthly(int billingDay, int dueDay);
+
+  /// No description provided for @creditStatementBillingDayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day {billingDay}'**
+  String creditStatementBillingDayOnly(int billingDay);
+
+  /// No description provided for @creditStatementDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String creditStatementDaysLeft(int days);
+
+  /// No description provided for @creditStatementDueTodayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get creditStatementDueTodayShort;
+
+  /// No description provided for @creditStatementPaidOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid off'**
+  String get creditStatementPaidOff;
+
+  /// No description provided for @creditStatementDetailsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get creditStatementDetailsShort;
+
+  /// No description provided for @creditStatementUnbilledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbilled spending {amount} (next cycle)'**
+  String creditStatementUnbilledHint(String amount);
+
+  /// No description provided for @creditStatementNoUnbilledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No new unbilled spending since statement date'**
+  String get creditStatementNoUnbilledHint;
+
+  /// No description provided for @creditStatementRuleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule'**
+  String get creditStatementRuleButton;
+
+  /// No description provided for @creditStatementExpandBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Show statement breakdown'**
+  String get creditStatementExpandBreakdown;
+
+  /// No description provided for @creditStatementCollapseBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide statement breakdown'**
+  String get creditStatementCollapseBreakdown;
+
+  /// No description provided for @creditStatementCarryover.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous carryover'**
+  String get creditStatementCarryover;
+
+  /// No description provided for @creditStatementOpeningOverpayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening credit'**
+  String get creditStatementOpeningOverpayment;
+
+  /// No description provided for @creditStatementCycleExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle spending'**
+  String get creditStatementCycleExpense;
+
+  /// No description provided for @creditStatementCashOutSublabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes cash advance / transfer out'**
+  String get creditStatementCashOutSublabel;
+
+  /// No description provided for @creditStatementCashOutBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Noted'**
+  String get creditStatementCashOutBadge;
+
+  /// No description provided for @creditStatementCycleRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle refunds'**
+  String get creditStatementCycleRefund;
+
+  /// No description provided for @creditStatementCycleRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle repayments'**
+  String get creditStatementCycleRepayment;
+
+  /// No description provided for @creditStatementTotalDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Total statement due'**
+  String get creditStatementTotalDue;
+
+  /// No description provided for @creditStatementRuleSummaryPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule: '**
+  String get creditStatementRuleSummaryPrefix;
+
+  /// No description provided for @creditStatementRuleModify.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get creditStatementRuleModify;
+
+  /// No description provided for @creditStatementDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.'**
+  String get creditStatementDisclaimer;
+
+  /// No description provided for @creditStatementLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load statement'**
+  String get creditStatementLoadFailed;
+
+  /// No description provided for @creditStatementLoadFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Total debt is unaffected. Retry to recalculate the local billing cycle.'**
+  String get creditStatementLoadFailedDetail;
+
+  /// No description provided for @creditBillingDayRuleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement-day transactions'**
+  String get creditBillingDayRuleTitle;
+
+  /// No description provided for @creditBillingDayRuleNextCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next cycle (default)'**
+  String get creditBillingDayRuleNextCycle;
+
+  /// No description provided for @creditBillingDayRuleCurrentCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current cycle'**
+  String get creditBillingDayRuleCurrentCycle;
+
+  /// No description provided for @creditBillingDayRuleNextCycleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day counts toward next cycle'**
+  String get creditBillingDayRuleNextCycleShort;
+
+  /// No description provided for @creditBillingDayRuleCurrentCycleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day counts toward current cycle'**
+  String get creditBillingDayRuleCurrentCycleShort;
+
+  /// No description provided for @creditBillingDayRuleNeedDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a statement day first to configure same-day attribution.'**
+  String get creditBillingDayRuleNeedDay;
+
+  /// No description provided for @creditBillingDayRuleNextCycleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions on day {day} are counted in the next billing cycle (standard for most banks).'**
+  String creditBillingDayRuleNextCycleDesc(int day);
+
+  /// No description provided for @creditBillingDayRuleCurrentCycleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions on day {day} are counted in the current billing cycle.'**
+  String creditBillingDayRuleCurrentCycleDesc(int day);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -5840,5 +5840,110 @@
       }
     }
   },
-  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser."
+  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser.",
+  "creditStatementDueTitle": "Statement due",
+  "creditStatementBilledRange": "{range} · Billed",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "Bill {billingDate} · Due {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "Bill {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "Statement day {billingDay} · Due day {dueDay}",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "Statement day {billingDay}",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "{days}d left",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "Due today",
+  "creditStatementPaidOff": "Paid off",
+  "creditStatementDetailsShort": "Details",
+  "creditStatementUnbilledHint": "Unbilled spending {amount} (next cycle)",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "No new unbilled spending since statement date",
+  "creditStatementRuleButton": "Rule",
+  "creditStatementExpandBreakdown": "Show statement breakdown",
+  "creditStatementCollapseBreakdown": "Hide statement breakdown",
+  "creditStatementCarryover": "Previous carryover",
+  "creditStatementOpeningOverpayment": "Opening credit",
+  "creditStatementCycleExpense": "Cycle spending",
+  "creditStatementCashOutSublabel": "Includes cash advance / transfer out",
+  "creditStatementCashOutBadge": "Noted",
+  "creditStatementCycleRefund": "Cycle refunds",
+  "creditStatementCycleRepayment": "Cycle repayments",
+  "creditStatementTotalDue": "Total statement due",
+  "creditStatementRuleSummaryPrefix": "Rule: ",
+  "creditStatementRuleModify": "Edit",
+  "creditStatementDisclaimer": "Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.",
+  "creditStatementLoadFailed": "Failed to load statement",
+  "creditStatementLoadFailedDetail": "Total debt is unaffected. Retry to recalculate the local billing cycle.",
+  "creditBillingDayRuleTitle": "Statement-day transactions",
+  "creditBillingDayRuleNextCycle": "Next cycle (default)",
+  "creditBillingDayRuleCurrentCycle": "Current cycle",
+  "creditBillingDayRuleNextCycleShort": "Statement day counts toward next cycle",
+  "creditBillingDayRuleCurrentCycleShort": "Statement day counts toward current cycle",
+  "creditBillingDayRuleNeedDay": "Select a statement day first to configure same-day attribution.",
+  "creditBillingDayRuleNextCycleDesc": "Transactions on day {day} are counted in the next billing cycle (standard for most banks).",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "Transactions on day {day} are counted in the current billing cycle.",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  }
 }

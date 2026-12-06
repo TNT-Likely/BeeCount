@@ -130,9 +130,11 @@ class AccountTypeGroupBinding extends ConsumerStatefulWidget {
   final bool compact;
   final Color primaryColor;
   final Map<int, ({double balance, double expense, double income})>? allStats;
+  final Map<int, CreditCardStatement>? allStatements;
   final AccountCardDisplayData? display;
   final void Function(int oldIndex, int newIndex) onReorder;
   final void Function(db.Account account) onTap;
+  final void Function(db.Account account)? onStatementTap;
   final void Function(db.Account account) onEdit;
 
   const AccountTypeGroupBinding({
@@ -142,9 +144,11 @@ class AccountTypeGroupBinding extends ConsumerStatefulWidget {
     required this.accounts,
     required this.primaryColor,
     this.allStats,
+    this.allStatements,
     this.display,
     required this.onReorder,
     required this.onTap,
+    this.onStatementTap,
     required this.onEdit,
   });
 
@@ -175,8 +179,12 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
                   primaryColor: widget.primaryColor,
                   typeColor: typeColor,
                   stats: widget.allStats?[account.id],
+                  statement: widget.allStatements?[account.id],
                   display: widget.display,
                   onTap: () => widget.onTap(account),
+                  onStatementTap: widget.onStatementTap == null
+                      ? null
+                      : () => widget.onStatementTap!(account),
                   onEdit: () => widget.onEdit(account))
           ]);
     }
@@ -221,10 +229,12 @@ class _AccountTypeGroupState extends ConsumerState<AccountTypeGroupBinding> {
 class HiddenAccountsSectionBinding extends ConsumerStatefulWidget {
   final List<db.Account> accounts;
   final Map<int, ({double balance, double expense, double income})>? allStats;
+  final Map<int, CreditCardStatement>? allStatements;
   final AccountCardDisplayData? display;
   final bool compact;
   final Color primaryColor;
   final void Function(db.Account account) onTap;
+  final void Function(db.Account account)? onStatementTap;
   final void Function(db.Account account) onEdit;
   final void Function(db.Account account) onRestore;
 
@@ -233,9 +243,11 @@ class HiddenAccountsSectionBinding extends ConsumerStatefulWidget {
     this.compact = false,
     required this.accounts,
     required this.allStats,
+    this.allStatements,
     this.display,
     required this.primaryColor,
     required this.onTap,
+    this.onStatementTap,
     required this.onEdit,
     required this.onRestore,
   });
@@ -303,8 +315,12 @@ class _HiddenAccountsSectionState
                       primaryColor: widget.primaryColor,
                       typeColor: mutedColor,
                       stats: widget.allStats?[account.id],
+                      statement: widget.allStatements?[account.id],
                       display: display,
                       onTap: () => widget.onTap(account),
+                      onStatementTap: widget.onStatementTap == null
+                          ? null
+                          : () => widget.onStatementTap!(account),
                       onEdit: () => widget.onEdit(account),
                       onRestore: () => widget.onRestore(account))
               ]))
@@ -365,8 +381,10 @@ class AccountCardBinding extends ConsumerWidget {
   final Color primaryColor;
   final Color typeColor;
   final ({double balance, double expense, double income})? stats;
+  final CreditCardStatement? statement;
   final AccountCardDisplayData? display;
   final VoidCallback onTap;
+  final VoidCallback? onStatementTap;
   final VoidCallback onEdit;
 
   /// 「已隐藏」分区卡片的恢复回调(账户隐藏 #240)。非空时才渲染「已隐藏」
@@ -380,8 +398,10 @@ class AccountCardBinding extends ConsumerWidget {
     required this.primaryColor,
     required this.typeColor,
     this.stats,
+    this.statement,
     this.display,
     required this.onTap,
+    this.onStatementTap,
     required this.onEdit,
     this.onRestore,
   });
@@ -498,6 +518,49 @@ class AccountCardBinding extends ConsumerWidget {
     final dates = account.billingDay != null && account.paymentDueDay != null
         ? l.creditCardBillingInfo(account.billingDay!, account.paymentDueDay!)
         : null;
+    Widget? statementBanner;
+    if (account.type == 'credit_card' &&
+        statement != null &&
+        statement!.hasHistory) {
+      final stmt = statement!;
+      String md(DateTime d) =>
+          '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+      final dueDays = stmt.cycle.daysUntilDue;
+      final (badgeLabel, badgeTone) = stmt.isPaidOff
+          ? (l.creditStatementPaidOff, BeeTone.success)
+          : dueDays == null
+              ? (null, BeeTone.neutral)
+              : dueDays == 0
+                  ? (l.creditStatementDueTodayShort, BeeTone.error)
+                  : (
+                      l.creditStatementDaysLeft(dueDays),
+                      dueDays <= 3
+                          ? BeeTone.error
+                          : dueDays <= 7
+                              ? BeeTone.warning
+                              : BeeTone.neutral,
+                    );
+      final datesLabel = stmt.cycle.dueDate != null
+          ? l.creditStatementDatesShort(
+              md(stmt.cycle.statementDate),
+              md(stmt.cycle.dueDate!),
+            )
+          : l.creditStatementBillDateOnly(md(stmt.cycle.statementDate));
+      final statementAmount = compactMoney
+          ? amount(stmt.statementDue)
+          : '${getCurrencySymbol(account.currency)}${formatMoneyCompact(stmt.statementDue, trimZeros: false)}';
+      statementBanner = BeeCreditStatementBanner(
+        key: ValueKey('credit-statement-banner-${account.id}'),
+        label: l.creditStatementDueTitle,
+        amount: statementAmount,
+        hidden: hidden,
+        badgeLabel: badgeLabel,
+        badgeTone: badgeTone,
+        datesLabel: datesLabel,
+        actionLabel: l.creditStatementDetailsShort,
+        onTap: onStatementTap ?? onTap,
+      );
+    }
     final metadata = [
       if (account.cardLastFour?.isNotEmpty == true)
         '•• ${account.cardLastFour}',
@@ -533,6 +596,7 @@ class AccountCardBinding extends ConsumerWidget {
         progress: credit != null && (account.creditLimit ?? 0) > 0
             ? (credit.debt / account.creditLimit!).clamp(0.0, 1.0)
             : null,
+        creditStatementBanner: statementBanner,
         creditLeft: credit?.estimatedAvailable != null
             ? '${l.creditAvailable} ${amount(credit!.estimatedAvailable!)}'
             : null,
