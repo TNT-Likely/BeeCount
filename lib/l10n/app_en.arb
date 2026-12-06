@@ -5840,5 +5840,173 @@
       }
     }
   },
-  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser."
+  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser.",
+  "creditStatementDueTitle": "Statement due",
+  "creditStatementBilledRange": "{range} · Billed",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "Bill {billingDate} · Due {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "Bill {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "Statement day {billingDay} · Due day {dueDay}",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "Statement day {billingDay}",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "{days}d left",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "Due today",
+  "creditStatementPaidOff": "Paid off",
+  "creditStatementDetailsShort": "Details",
+  "creditStatementUnbilledHint": "Unbilled spending {amount} (next cycle)",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "No new unbilled spending since statement date",
+  "creditStatementRuleButton": "Rule",
+  "creditStatementExpandBreakdown": "Show statement breakdown",
+  "creditStatementCollapseBreakdown": "Hide statement breakdown",
+  "creditStatementCarryover": "Previous carryover",
+  "creditStatementOpeningOverpayment": "Opening credit",
+  "creditStatementCycleExpense": "Cycle spending",
+  "creditStatementCashOutSublabel": "Includes cash advance / transfer out",
+  "creditStatementCashOutBadge": "Noted",
+  "creditStatementCycleRefund": "Cycle refunds",
+  "creditStatementCycleRepayment": "Cycle repayments",
+  "creditStatementTotalDue": "Total statement due",
+  "creditStatementRuleSummaryPrefix": "Rule: ",
+  "creditStatementRuleModify": "Edit",
+  "creditStatementDisclaimer": "Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.",
+  "creditStatementLoadFailed": "Failed to load statement",
+  "creditStatementLoadFailedDetail": "Total debt is unaffected. Retry to recalculate the local billing cycle.",
+  "creditBillingDayRuleTitle": "Statement-day transactions",
+  "creditBillingDayRuleNextCycle": "Next cycle (default)",
+  "creditBillingDayRuleCurrentCycle": "Current cycle",
+  "creditBillingDayRuleNextCycleShort": "Statement day counts toward next cycle",
+  "creditBillingDayRuleCurrentCycleShort": "Statement day counts toward current cycle",
+  "creditBillingDayRuleNeedDay": "Select a statement day first to configure same-day attribution.",
+  "creditBillingDayRuleNextCycleDesc": "Transactions on day {day} are counted in the next billing cycle (standard for most banks).",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "Transactions on day {day} are counted in the current billing cycle.",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "Credit & Account",
+  "creditDetailAccountInfo": "Account Info",
+  "creditDetailUsedPercent": "{percent} used",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "Total Debt (in Net Worth)",
+  "creditDetailOverpaymentNetWorth": "Overpayment (in Net Worth)",
+  "creditDetailUnbilledNextCycle": "Unbilled (Next Cycle)",
+  "creditDetailUnbilledLabel": "Unbilled",
+  "creditDetailUnbilledNone": "None",
+  "creditDetailTotalDebtLabel": "Total Debt",
+  "creditDetailCardNoteLabel": "Note",
+  "creditDetailPaymentDueLabel": "Payment Due",
+  "creditDetailSetBillingDayPrompt": "Set a billing day to calculate statement due",
+  "creditDetailSetBillingDayAction": "Set up",
+  "creditDetailEstimateFootnote": "Available credit and statement due are estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFootnote": "Estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFallbackError": "Failed to load statement; showing total debt instead",
+  "creditDetailDatesCompact": "Bills day {billingDay} · Due day {dueDay}",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "Bills day {billingDay}",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "Billing day in current",
+  "creditDetailPaymentDayCountdown": "Day {day} · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "Please select a billing day",
+  "creditCardPaymentDueDayRequired": "Please select a payment due day",
+  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders",
+  "creditDetailBillingDayMissingTitle": "Billing day not set · Statement disabled",
+  "creditDetailBillingDayMissingBody": "Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.",
+  "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
+  "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
+  "creditListBillingDayMissingTag": "Set billing day ›",
+  "creditListPaymentDueMissingTag": "Set due day ›"
 }

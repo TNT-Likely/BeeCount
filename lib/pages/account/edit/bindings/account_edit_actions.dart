@@ -12,6 +12,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   late String _selectedCurrency;
   int? _billingDay;
   int? _paymentDueDay;
+  CreditBillingDayRule _billingDayRule = CreditBillingDayRule.nextCycle;
   bool _reminderEnabled = false;
   int _reminderDaysBefore = 3;
   bool _saving = false;
@@ -88,10 +89,14 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           prefs.getBool('cc_reminder_enabled_${widget.account!.id}') ?? false;
       final daysBefore =
           prefs.getInt('cc_reminder_days_${widget.account!.id}') ?? 3;
+      final billingRule = CreditBillingDayRule.fromStorage(
+        prefs.getString(CreditBillingDayRule.prefKey(widget.account!.id)),
+      );
       if (mounted) {
         setState(() {
           _reminderEnabled = enabled;
           _reminderDaysBefore = daysBefore;
+          _billingDayRule = billingRule;
         });
       }
     }
@@ -262,6 +267,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         _creditLimitController.clear();
         _billingDay = null;
         _paymentDueDay = null;
+        _billingDayRule = CreditBillingDayRule.nextCycle;
         _reminderEnabled = false;
       }
       final wasBankOrCredit =
@@ -421,9 +427,20 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           ref.read(tagListRefreshProvider.notifier).state++;
         }
 
-        // 保存还款提醒设置
+        // 保存还款提醒与账单日归属设置
         if (isCreditCard || wasCreditCard) {
           await _saveReminderSettings(widget.account!.id);
+          if (isCreditCard) {
+            await CreditCardBillingRuleStore.save(
+              widget.account!.id,
+              _billingDayRule,
+            );
+          } else {
+            await CreditCardBillingRuleStore.clear(widget.account!.id);
+          }
+          if (!balanceNeedsUpdate) {
+            ref.read(statsRefreshProvider.notifier).state++;
+          }
         }
       } else {
         final isBankOrCredit =
@@ -452,9 +469,11 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           note: noteText.isNotEmpty ? noteText : null,
         );
 
-        // 保存还款提醒设置
+        // 保存还款提醒与账单日归属设置
         if (isCreditCard) {
           await _saveReminderSettings(id);
+          await CreditCardBillingRuleStore.save(id, _billingDayRule);
+          ref.read(statsRefreshProvider.notifier).state++;
         }
       }
 

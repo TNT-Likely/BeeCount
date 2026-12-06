@@ -10763,6 +10763,227 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pollLoadFailed => '无法加载投票页，请检查网络或使用浏览器打开';
+
+  @override
+  String get creditStatementDueTitle => '本期应还';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · 已出账';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return '账单日 $billingDate · 还款日 $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return '账单日 $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return '账单日 每月$billingDay日 · 还款日 每月$dueDay日';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return '账单日 每月$billingDay日';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => '今天还款';
+
+  @override
+  String get creditStatementPaidOff => '已还清';
+
+  @override
+  String get creditStatementDetailsShort => '明细';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return '未出账消费 $amount（计入下期）';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => '账单日后暂无新增未出账消费';
+
+  @override
+  String get creditStatementRuleButton => '口径';
+
+  @override
+  String get creditStatementExpandBreakdown => '查看本期明细';
+
+  @override
+  String get creditStatementCollapseBreakdown => '收起本期明细';
+
+  @override
+  String get creditStatementCarryover => '上期结转';
+
+  @override
+  String get creditStatementOpeningOverpayment => '期初溢缴款';
+
+  @override
+  String get creditStatementCycleExpense => '本期消费';
+
+  @override
+  String get creditStatementCashOutSublabel => '其中含取现 / 转出';
+
+  @override
+  String get creditStatementCashOutBadge => '单独标注';
+
+  @override
+  String get creditStatementCycleRefund => '本期退款';
+
+  @override
+  String get creditStatementCycleRepayment => '周期内还款';
+
+  @override
+  String get creditStatementTotalDue => '本期应还合计';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => '归属规则：';
+
+  @override
+  String get creditStatementRuleModify => '修改';
+
+  @override
+  String get creditStatementDisclaimer => '按已记流水与设定账单日估算，账单日后的消费与还款计入下期，实际应还以银行为准。';
+
+  @override
+  String get creditStatementLoadFailed => '本期账单加载失败';
+
+  @override
+  String get creditStatementLoadFailedDetail => '总欠款不受影响，可重试读取本地账期统计。';
+
+  @override
+  String get creditBillingDayRuleTitle => '账单日当天消费归属';
+
+  @override
+  String get creditBillingDayRuleNextCycle => '计入下期（默认）';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => '计入本期';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => '账单日当天计入下期';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => '账单日当天计入本期';
+
+  @override
+  String get creditBillingDayRuleNeedDay => '请先选择账单日后再设置当天消费归属。';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return '账单日（每月$day日）当天消费计入下一账期，符合多数银行规则。';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return '账单日（每月$day日）当天消费计入当期账单。';
+  }
+
+  @override
+  String get creditDetailLimitAndAccount => '额度与账户';
+
+  @override
+  String get creditDetailAccountInfo => '账户信息';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '已用 $percent';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => '当前总欠款（计入净资产）';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => '当前溢缴款（计入净资产）';
+
+  @override
+  String get creditDetailUnbilledNextCycle => '未出账消费（计入下期）';
+
+  @override
+  String get creditDetailUnbilledLabel => '未出账消费';
+
+  @override
+  String get creditDetailUnbilledNone => '暂无';
+
+  @override
+  String get creditDetailTotalDebtLabel => '当前总欠款';
+
+  @override
+  String get creditDetailCardNoteLabel => '卡片备注';
+
+  @override
+  String get creditDetailPaymentDueLabel => '还款日';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => '设置账单日后可自动计算本期应还';
+
+  @override
+  String get creditDetailSetBillingDayAction => '去设置';
+
+  @override
+  String get creditDetailEstimateFootnote => '估算可用与本期应还均按已记流水计算，实际以银行为准。';
+
+  @override
+  String get creditDetailStatementFootnote => '按已记流水估算，实际应还以银行为准。';
+
+  @override
+  String get creditDetailStatementFallbackError => '本期账单计算失败，已回退展示总欠款';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return '每月$billingDay日出账 · $dueDay日还款';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return '每月$billingDay日出账';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => '账单日计入本期';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return '每月$day日 · $countdown';
+  }
+
+  @override
+  String get creditCardBillingDayRequired => '请选择账单日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '请选择还款日';
+
+  @override
+  String get creditCardDaysSoftHint => '补充账单日与还款日，以启用本期账单与还款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未设置账单日，本期账单未启用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未设置还款日，还款提醒未启用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '补充还款日后，可显示还款倒计时并开启到期还款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未设账单日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未设还款日 ›';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21356,4 +21577,225 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pollLoadFailed => '無法載入投票頁，請檢查網路或使用瀏覽器開啟';
+
+  @override
+  String get creditStatementDueTitle => '本期應還';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · 已出帳';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return '結帳日 $billingDate · 繳款日 $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return '結帳日 $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return '結帳日 每月$billingDay日 · 繳款日 每月$dueDay日';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return '結帳日 每月$billingDay日';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => '今日繳款';
+
+  @override
+  String get creditStatementPaidOff => '已繳清';
+
+  @override
+  String get creditStatementDetailsShort => '明細';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return '未出帳消費 $amount（計入下期）';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => '結帳日後暫無新增未出帳消費';
+
+  @override
+  String get creditStatementRuleButton => '口徑';
+
+  @override
+  String get creditStatementExpandBreakdown => '查看本期明細';
+
+  @override
+  String get creditStatementCollapseBreakdown => '收起本期明細';
+
+  @override
+  String get creditStatementCarryover => '上期結轉';
+
+  @override
+  String get creditStatementOpeningOverpayment => '期初溢繳款';
+
+  @override
+  String get creditStatementCycleExpense => '本期消費';
+
+  @override
+  String get creditStatementCashOutSublabel => '其中含預借現金 / 轉出';
+
+  @override
+  String get creditStatementCashOutBadge => '單獨標註';
+
+  @override
+  String get creditStatementCycleRefund => '本期退款';
+
+  @override
+  String get creditStatementCycleRepayment => '週期內還款';
+
+  @override
+  String get creditStatementTotalDue => '本期應還合計';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => '歸屬規則：';
+
+  @override
+  String get creditStatementRuleModify => '修改';
+
+  @override
+  String get creditStatementDisclaimer => '依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。';
+
+  @override
+  String get creditStatementLoadFailed => '本期帳單載入失敗';
+
+  @override
+  String get creditStatementLoadFailedDetail => '總欠款不受影響，可重試讀取本地帳期統計。';
+
+  @override
+  String get creditBillingDayRuleTitle => '結帳日當天消費歸屬';
+
+  @override
+  String get creditBillingDayRuleNextCycle => '計入下期（預設）';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => '計入本期';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => '結帳日當天計入下期';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => '結帳日當天計入本期';
+
+  @override
+  String get creditBillingDayRuleNeedDay => '請先選擇結帳日後再設定當天消費歸屬。';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return '結帳日（每月$day日）當天消費計入下一帳期，符合多數銀行規則。';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return '結帳日（每月$day日）當天消費計入當期帳單。';
+  }
+
+  @override
+  String get creditDetailLimitAndAccount => '額度與帳戶';
+
+  @override
+  String get creditDetailAccountInfo => '帳戶資訊';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '已用 $percent';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => '目前總欠款（計入淨資產）';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => '目前溢繳款（計入淨資產）';
+
+  @override
+  String get creditDetailUnbilledNextCycle => '未出帳消費（計入下期）';
+
+  @override
+  String get creditDetailUnbilledLabel => '未出帳消費';
+
+  @override
+  String get creditDetailUnbilledNone => '暫無';
+
+  @override
+  String get creditDetailTotalDebtLabel => '目前總欠款';
+
+  @override
+  String get creditDetailCardNoteLabel => '卡片備註';
+
+  @override
+  String get creditDetailPaymentDueLabel => '繳款日';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => '設定結帳日後可自動計算本期應還';
+
+  @override
+  String get creditDetailSetBillingDayAction => '去設定';
+
+  @override
+  String get creditDetailEstimateFootnote => '估算可用與本期應還均依已記流水計算，實際以銀行為準。';
+
+  @override
+  String get creditDetailStatementFootnote => '依已記流水估算，實際應還以銀行為準。';
+
+  @override
+  String get creditDetailStatementFallbackError => '本期帳單計算失敗，已回退顯示總欠款';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return '每月$billingDay日結帳 · $dueDay日繳款';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return '每月$billingDay日結帳';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => '結帳日計入本期';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return '每月$day日 · $countdown';
+  }
+
+  @override
+  String get creditCardBillingDayRequired => '請選擇帳單日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '請選擇還款日';
+
+  @override
+  String get creditCardDaysSoftHint => '補充帳單日與還款日，以啟用本期帳單與還款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未設定結帳日，本期帳單未啟用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未設定還款日，還款提醒未啟用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '補充還款日後，可顯示還款倒數並開啟到期還款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未設結帳日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未設還款日 ›';
 }

@@ -4858,5 +4858,173 @@
       }
     }
   },
-  "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开"
+  "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开",
+  "creditStatementDueTitle": "本期应还",
+  "creditStatementBilledRange": "{range} · 已出账",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "账单日 {billingDate} · 还款日 {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "账单日 {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "账单日 每月{billingDay}日 · 还款日 每月{dueDay}日",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "账单日 每月{billingDay}日",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "剩 {days} 天",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "今天还款",
+  "creditStatementPaidOff": "已还清",
+  "creditStatementDetailsShort": "明细",
+  "creditStatementUnbilledHint": "未出账消费 {amount}（计入下期）",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "账单日后暂无新增未出账消费",
+  "creditStatementRuleButton": "口径",
+  "creditStatementExpandBreakdown": "查看本期明细",
+  "creditStatementCollapseBreakdown": "收起本期明细",
+  "creditStatementCarryover": "上期结转",
+  "creditStatementOpeningOverpayment": "期初溢缴款",
+  "creditStatementCycleExpense": "本期消费",
+  "creditStatementCashOutSublabel": "其中含取现 / 转出",
+  "creditStatementCashOutBadge": "单独标注",
+  "creditStatementCycleRefund": "本期退款",
+  "creditStatementCycleRepayment": "周期内还款",
+  "creditStatementTotalDue": "本期应还合计",
+  "creditStatementRuleSummaryPrefix": "归属规则：",
+  "creditStatementRuleModify": "修改",
+  "creditStatementDisclaimer": "按已记流水与设定账单日估算，账单日后的消费与还款计入下期，实际应还以银行为准。",
+  "creditStatementLoadFailed": "本期账单加载失败",
+  "creditStatementLoadFailedDetail": "总欠款不受影响，可重试读取本地账期统计。",
+  "creditBillingDayRuleTitle": "账单日当天消费归属",
+  "creditBillingDayRuleNextCycle": "计入下期（默认）",
+  "creditBillingDayRuleCurrentCycle": "计入本期",
+  "creditBillingDayRuleNextCycleShort": "账单日当天计入下期",
+  "creditBillingDayRuleCurrentCycleShort": "账单日当天计入本期",
+  "creditBillingDayRuleNeedDay": "请先选择账单日后再设置当天消费归属。",
+  "creditBillingDayRuleNextCycleDesc": "账单日（每月{day}日）当天消费计入下一账期，符合多数银行规则。",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "账单日（每月{day}日）当天消费计入当期账单。",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "额度与账户",
+  "creditDetailAccountInfo": "账户信息",
+  "creditDetailUsedPercent": "已用 {percent}",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "当前总欠款（计入净资产）",
+  "creditDetailOverpaymentNetWorth": "当前溢缴款（计入净资产）",
+  "creditDetailUnbilledNextCycle": "未出账消费（计入下期）",
+  "creditDetailUnbilledLabel": "未出账消费",
+  "creditDetailUnbilledNone": "暂无",
+  "creditDetailTotalDebtLabel": "当前总欠款",
+  "creditDetailCardNoteLabel": "卡片备注",
+  "creditDetailPaymentDueLabel": "还款日",
+  "creditDetailSetBillingDayPrompt": "设置账单日后可自动计算本期应还",
+  "creditDetailSetBillingDayAction": "去设置",
+  "creditDetailEstimateFootnote": "估算可用与本期应还均按已记流水计算，实际以银行为准。",
+  "creditDetailStatementFootnote": "按已记流水估算，实际应还以银行为准。",
+  "creditDetailStatementFallbackError": "本期账单计算失败，已回退展示总欠款",
+  "creditDetailDatesCompact": "每月{billingDay}日出账 · {dueDay}日还款",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "每月{billingDay}日出账",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "账单日计入本期",
+  "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "请选择账单日",
+  "creditCardPaymentDueDayRequired": "请选择还款日",
+  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒",
+  "creditDetailBillingDayMissingTitle": "未设置账单日，本期账单未启用",
+  "creditDetailBillingDayMissingBody": "当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。",
+  "creditDetailPaymentDueMissingTitle": "未设置还款日，还款提醒未启用",
+  "creditDetailPaymentDueMissingBody": "补充还款日后，可显示还款倒计时并开启到期还款提醒。",
+  "creditListBillingDayMissingTag": "未设账单日 ›",
+  "creditListPaymentDueMissingTag": "未设还款日 ›"
 }
