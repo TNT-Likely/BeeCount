@@ -10957,4 +10957,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String creditBillingDayRuleCurrentCycleDesc(int day) {
     return 'Transactions on day $day are counted in the current billing cycle.';
   }
+
+  @override
+  String get creditDetailLimitAndAccount => 'Credit & Account';
+
+  @override
+  String get creditDetailAccountInfo => 'Account Info';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '$percent used';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => 'Total Debt (in Net Worth)';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => 'Overpayment (in Net Worth)';
+
+  @override
+  String get creditDetailUnbilledNextCycle => 'Unbilled (Next Cycle)';
+
+  @override
+  String get creditDetailUnbilledLabel => 'Unbilled';
+
+  @override
+  String get creditDetailUnbilledNone => 'None';
+
+  @override
+  String get creditDetailTotalDebtLabel => 'Total Debt';
+
+  @override
+  String get creditDetailCardNoteLabel => 'Note';
+
+  @override
+  String get creditDetailPaymentDueLabel => 'Payment Due';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => 'Set a billing day to calculate statement due';
+
+  @override
+  String get creditDetailSetBillingDayAction => 'Set up';
+
+  @override
+  String get creditDetailEstimateFootnote => 'Available credit and statement due are estimated from recorded transactions; refer to your bank statement.';
+
+  @override
+  String get creditDetailStatementFootnote => 'Estimated from recorded transactions; refer to your bank statement.';
+
+  @override
+  String get creditDetailStatementFallbackError => 'Failed to load statement; showing total debt instead';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return 'Bills day $billingDay · Due day $dueDay';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return 'Bills day $billingDay';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => 'Billing day in current';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return 'Day $day · $countdown';
+  }
 }

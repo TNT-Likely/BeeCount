@@ -256,7 +256,8 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
   bool balanceAdjustmentRecord = false;
   bool overviewHidden = false,
       accountsEnabled = true,
-      creditStatementExpanded = true;
+      creditStatementExpanded = true,
+      creditSecondaryExpanded = false;
   int overviewChart = 0, overviewPoint = 5;
   int _chartSlice = -1;
   String accountType = 'cash', accountTypeGroup = 'daily';
@@ -1777,16 +1778,19 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                 repayLabel: '记一笔还款',
                 onRepay: () => record('未设置额度也可还款')),
             const SizedBox(height: 12),
-            BeeCreditStatementCard(
-              title: '本期应还',
-              cycleLabel: '11/05 – 12/04 · 已出账',
-              datesLabel: '账单日 每月5日 · 还款日 每月23日',
-              badgeLabel: '剩 17 天',
+            BeeCreditStatementHeroCard(
+              title: '招行 Visa 白金',
+              subtitle: '招商银行 · •• 8862 · CNY',
+              icon: const BeeLineIcon('CreditCard', size: 22),
+              heroLabel: '本期应还',
               amount: '3,253.50',
               prefix: '¥',
-              unbilledHint: '未出账消费 ¥1,466.50（计入下期）',
+              badgeLabel: '剩 17 天',
+              cycleLabel: '11/05 – 12/04',
+              datesLabel: '每月5日出账 · 23日还款',
               ruleActionLabel: '口径',
               onRuleTap: () => record('进入账户编辑调整账单日归属'),
+              showBreakdownToggle: true,
               expanded: creditStatementExpanded,
               onToggleExpanded: () => setState(
                   () => creditStatementExpanded = !creditStatementExpanded),
@@ -1814,10 +1818,33 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
               ],
               totalLabel: '本期应还合计',
               totalValue: '¥3,253.50',
+              reconcileRows: const [
+                BeeCreditDetailRow(label: '未出账消费（计入下期）', value: '¥1,466.50'),
+                BeeCreditDetailRow(label: '当前总欠款（计入净资产）', value: '¥4,720.00'),
+              ],
               ruleSummaryLabel: '归属规则：',
               ruleSummaryValue: '账单日当天计入下期',
               ruleModifyLabel: '修改',
-              disclaimer: '按已记流水与设定账单日估算，实际应还以银行为准。',
+              disclaimer: '按已记流水估算，实际应还以银行为准。',
+            ),
+            const SizedBox(height: 12),
+            BeeCreditSecondaryCard(
+              title: '额度与账户',
+              expanded: creditSecondaryExpanded,
+              onToggleExpanded: () => setState(
+                  () => creditSecondaryExpanded = !creditSecondaryExpanded),
+              usagePercentLabel: '已用 15.7%',
+              usage: 4720 / 30000,
+              usageColor: const Color(0xff25856d),
+              creditLimitLabel: '信用额度',
+              creditLimitValue: '¥30,000.00',
+              availableLabel: '估算可用',
+              availableValue: '¥25,280.00',
+              detailRows: const [
+                BeeCreditDetailRow(label: '当前总欠款', value: '¥4,720.00'),
+                BeeCreditDetailRow(label: '卡片备注', value: '日常消费主卡'),
+              ],
+              footnote: '估算可用与本期应还均按已记流水计算，实际以银行为准。',
             ),
             const SizedBox(height: 12),
             const BeeResourceHero(

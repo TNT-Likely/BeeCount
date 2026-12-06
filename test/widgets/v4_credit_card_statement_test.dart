@@ -58,7 +58,7 @@ void main() {
       name: '招行 Visa 白金',
       type: 'credit_card',
       initialBalance: 0,
-      creditLimit: 20000,
+      creditLimit: 30000,
       billingDay: 5,
       paymentDueDay: 23,
       bankName: '招商银行',
@@ -73,14 +73,23 @@ void main() {
       creditLimit: 10000,
       cardLastFour: '3104',
     );
-    // 合成数据：上期结转 520 + 普通消费 4620 + 取现转出 500 - 退款 86.50 - 周期内还款 2300 = 3253.50
-    // 账单日 12/05 当天消费 1466.50（默认计入下期未出账，总欠款 = 4720.00）
+    // 合成数据：上期消费 1520 - 部分还款 1000 = 结转 520；
+    // 本期普通消费 4620 + 取现转出 500 - 2 笔退款 (50 + 36.50 = 86.50) - 周期内还款 2300 = 3253.50
+    // 账单日 12/05 当天消费 1466.50（默认计入下期未出账，总欠款 = 4720.00，可用 = 25280.00）
     await repo.addTransaction(
       ledgerId: 1,
       type: 'expense',
-      amount: 520.00,
+      amount: 1520.00,
       accountId: cardId,
-      happenedAt: DateTime(2026, 10, 20, 12, 0),
+      happenedAt: DateTime(2026, 10, 15, 12, 0),
+    );
+    await repo.addTransaction(
+      ledgerId: 1,
+      type: 'transfer',
+      amount: 1000.00,
+      accountId: bankId,
+      toAccountId: cardId,
+      happenedAt: DateTime(2026, 10, 25, 9, 0),
     );
     await repo.addTransaction(
       ledgerId: 1,
@@ -100,9 +109,16 @@ void main() {
     await repo.addTransaction(
       ledgerId: 1,
       type: 'income',
-      amount: 86.50,
+      amount: 50.00,
       accountId: cardId,
-      happenedAt: DateTime(2026, 11, 25, 14, 0),
+      happenedAt: DateTime(2026, 11, 22, 14, 0),
+    );
+    await repo.addTransaction(
+      ledgerId: 1,
+      type: 'income',
+      amount: 36.50,
+      accountId: cardId,
+      happenedAt: DateTime(2026, 11, 25, 16, 30),
     );
     await repo.addTransaction(
       ledgerId: 1,
@@ -225,37 +241,80 @@ void main() {
     await waitForFinder(tester, find.byKey(ValueKey('credit-statement-card-$cardId')));
 
     expect(find.byType(AccountDetailPage), findsOneWidget);
-    expect(find.byKey(const ValueKey('credit-statement-breakdown')), findsOneWidget);
-    expect(find.text('上期结转'), findsOneWidget);
-    expect(find.text('¥520.00'), findsOneWidget);
-    expect(find.text('本期消费'), findsOneWidget);
-    expect(find.text('+¥5,120.00'), findsOneWidget);
-    expect(find.text('其中含取现 / 转出'), findsOneWidget);
-    expect(find.text('单独标注'), findsOneWidget);
-    expect(find.text('¥500.00'), findsOneWidget);
-    expect(find.text('本期退款'), findsOneWidget);
-    expect(find.text('−¥86.50'), findsOneWidget);
-    expect(find.text('周期内还款'), findsOneWidget);
-    expect(find.text('−¥2,300.00'), findsOneWidget);
+    expect(find.byType(BeeAccountSummaryCard), findsNothing);
+    expect(find.byType(BeeCreditStatementHeroCard), findsOneWidget);
+    final breakdown = find.byKey(const ValueKey('credit-statement-breakdown'));
+    expect(breakdown, findsOneWidget);
+    expect(find.text('招商银行 · •• 8862 · CNY'), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('上期结转')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('¥520.00')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('本期消费')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('+¥5,120.00')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('其中含取现 / 转出')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('单独标注')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('¥500.00')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('本期退款')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('−¥86.50')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('周期内还款')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('−¥2,300.00')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('未出账消费（计入下期）')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('¥1,466.50')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('当前总欠款（计入净资产）')), findsOneWidget);
+    expect(find.descendant(of: breakdown, matching: find.text('¥4,720.00')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
 
-  testWidgets('详情页折叠/展开明细、跳转修改归属口径为计入本期后即时重算为 ¥4,720.00', (tester) async {
+  testWidgets('详情页 v2 单一主数字层级、默认折叠降噪、展开次级卡与切换计入本期即时重算', (tester) async {
     final card = (await repo.getAccount(cardId))!;
     await pumpApp(tester, AccountDetailPage(account: card));
     await waitForFinder(tester, find.byKey(ValueKey('credit-statement-card-$cardId')));
 
-    // 默认收起，主卡展示大字 3,253.50 与未出账提示
-    expect(find.byKey(const ValueKey('credit-statement-breakdown')), findsNothing);
-    expect(find.text('11/05 – 12/04 · 已出账'), findsOneWidget);
-    expect(find.text('未出账消费 ¥1,466.50（计入下期）'), findsOneWidget);
+    // v2 单一主数字层级：仅展示本期应还唯一 Hero，无双主卡
+    final hero = tester.widget<BeeCreditStatementHeroCard>(
+      find.byKey(ValueKey('credit-statement-card-$cardId')),
+    );
+    expect(find.byType(BeeAccountSummaryCard), findsNothing);
+    expect(hero.heroLabel, '本期应还');
+    expect(hero.amount, '3,253.50');
+    expect(hero.subtitle, '招商银行 · •• 8862 · CNY');
+    expect(find.text('11/05 – 12/04'), findsOneWidget);
+    expect(find.text('每月5日出账 · 23日还款'), findsOneWidget);
 
-    // 点击展开明细
-    await tester.ensureVisible(find.byKey(const ValueKey('credit-statement-toggle')));
+    // 默认折叠态首屏降噪：本期明细与额度/账户均收起，总欠款/额度/估算可用/脚注不常驻打扰
+    expect(find.byKey(const ValueKey('credit-statement-breakdown')), findsNothing);
+    expect(find.byKey(const ValueKey('credit-secondary-body')), findsNothing);
+    expect(find.text('额度与账户'), findsOneWidget);
+    expect(find.text('已用 15.7%'), findsOneWidget);
+    expect(find.text('当前总欠款（计入净资产）'), findsNothing);
+    expect(find.text('¥30,000.00'), findsNothing);
+    expect(find.text('¥25,280.00'), findsNothing);
+    expect(find.textContaining('按已记流水'), findsNothing);
+
+    // 展开「额度与账户」次级卡：统一展示信用额度、估算可用、当前总欠款、备注、净资产/账本与精简脚注
+    await tester.ensureVisible(find.byKey(const ValueKey('credit-secondary-toggle')));
+    await tester.tap(find.byKey(const ValueKey('credit-secondary-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('credit-secondary-body')), findsOneWidget);
+    expect(find.text('信用额度'), findsOneWidget);
+    expect(find.text('¥30,000.00'), findsOneWidget);
+    expect(find.text('估算可用'), findsOneWidget);
+    expect(find.text('¥25,280.00'), findsOneWidget);
+    expect(find.text('当前总欠款'), findsOneWidget);
+    expect(find.text('¥4,720.00'), findsOneWidget);
+    expect(find.text('日常消费主卡'), findsOneWidget);
+    expect(find.text('估算可用与本期应还均按已记流水计算，实际以银行为准。'), findsOneWidget);
+
+    // 收起次级卡并滚回顶部后展开「查看本期明细」
+    await tester.tap(find.byKey(const ValueKey('credit-secondary-toggle')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('credit-statement-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('credit-statement-breakdown')), findsOneWidget);
+    expect(find.text('未出账消费（计入下期）'), findsOneWidget);
+    expect(find.text('当前总欠款（计入净资产）'), findsOneWidget);
 
     // 点击明细内归属规则入口进入 AccountEditPage
     await tester.ensureVisible(find.byKey(const ValueKey('credit-statement-rule-link')));
@@ -276,45 +335,58 @@ void main() {
     expect(prefs.getString(CreditBillingDayRule.prefKey(cardId)), 'current_cycle');
 
     // 返回详情页后立即刷新为 11/06 – 12/05 与 ¥4,720.00
-    await waitForFinder(tester, find.text('11/06 – 12/05 · 已出账'));
-    expect(find.text('11/06 – 12/05 · 已出账'), findsOneWidget);
+    await waitForFinder(tester, find.text('11/06 – 12/05'));
+    expect(find.text('11/06 – 12/05'), findsOneWidget);
+    expect(find.text('账单日计入本期'), findsOneWidget);
     expect(find.text('+¥6,586.50'), findsOneWidget);
-    expect(find.text('账单日后暂无新增未出账消费'), findsOneWidget);
+    expect(find.text('暂无'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
   });
 
-  testWidgets('加载态占位不阻塞总欠款，错误态可重试恢复，已还清与隐私隐藏正确', (tester) async {
+  testWidgets('加载态局部骨架、错误态回退总欠款可重试恢复、已还清与隐私隐藏正确', (tester) async {
     final card = (await repo.getAccount(cardId))!;
 
-    // 1) 加载态：先挡住账单查询，总欠款卡片依然可见，局部渲染骨架
+    // 1) 加载态：先挡住账单查询，主卡头部即刻渲染、主数字局部骨架，不阻塞操作按钮
     repo.gate = Completer<void>();
     await pumpApp(tester, AccountDetailPage(account: card));
-    await waitForFinder(tester, find.byType(BeeAccountSummaryCard));
-    expect(find.byType(BeeCreditStatementSkeleton), findsOneWidget);
+    await waitForFinder(tester, find.byKey(ValueKey('credit-statement-hero-$cardId')));
     expect(
-      tester.widget<BeeAccountSummaryCard>(find.byType(BeeAccountSummaryCard)).amount,
-      '4,720.00',
+      tester
+          .widget<BeeCreditStatementHeroCard>(
+            find.byKey(ValueKey('credit-statement-hero-$cardId')),
+          )
+          .loading,
+      isTrue,
     );
+    expect(find.text('记一笔还款'), findsOneWidget);
 
-    // 2) 错误态：触发异常 -> 展示局部 BeeStatus 与重试按钮
+    // 2) 错误态：触发异常 -> 主数字安全回退总欠款 4,720.00 + 内联重试条
     repo.failOnce = true;
     repo.gate!.complete();
     repo.gate = null;
-    await waitForFinder(tester, find.text('本期账单加载失败'));
+    await waitForFinder(tester, find.byKey(const ValueKey('credit-statement-inline-error')));
+    expect(
+      tester
+          .widget<BeeCreditStatementHeroCard>(
+            find.byKey(ValueKey('credit-statement-hero-$cardId')),
+          )
+          .amount,
+      '4,720.00',
+    );
     expect(find.text('重试'), findsOneWidget);
 
-    // 点击重试恢复
+    // 点击重试恢复账单 Hero
     await tester.ensureVisible(find.text('重试'));
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     await waitForFinder(tester, find.byKey(ValueKey('credit-statement-card-$cardId')));
 
-    // 3) 隐私隐藏：所有金额遮罩为 ••••
+    // 3) 隐私隐藏：所有金额与已用比例遮罩为 •••• / ••%
     container.read(hideAmountsProvider.notifier).state = true;
     await tester.pumpAndSettle();
     expect(find.textContaining('3,253.50'), findsNothing);
-    expect(find.textContaining('1,466.50'), findsNothing);
+    expect(find.text('已用 ••%'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // 4) 已还清状态：补一笔周期内还款使本期应还归零
@@ -334,12 +406,19 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('未设账单日编辑页归属口径置灰提示，详情页回退展示总欠款与原有条款', (tester) async {
+  testWidgets('未设账单日编辑页归属口径置灰提示，详情页回退当前欠款 Hero 与折叠额度卡', (tester) async {
     final fallback = (await repo.getAccount(fallbackCardId))!;
     await pumpApp(tester, AccountDetailPage(account: fallback));
-    await waitForFinder(tester, find.byType(BeeAccountSummaryCard));
-    expect(find.byType(BeeCreditStatementCard), findsNothing);
-    expect(find.byType(BeeCreditCardTerms), findsOneWidget);
+    await waitForFinder(tester, find.byKey(ValueKey('credit-statement-hero-$fallbackCardId')));
+    final hero = tester.widget<BeeCreditStatementHeroCard>(
+      find.byKey(ValueKey('credit-statement-hero-$fallbackCardId')),
+    );
+    expect(hero.heroLabel, '当前欠款');
+    expect(hero.amount, '800.00');
+    expect(find.byKey(const ValueKey('credit-statement-fallback-prompt')), findsOneWidget);
+    expect(find.text('设置账单日后可自动计算本期应还'), findsOneWidget);
+    expect(find.byKey(ValueKey('credit-secondary-card-$fallbackCardId')), findsOneWidget);
+    expect(find.byKey(const ValueKey('credit-secondary-body')), findsNothing);
 
     await pumpApp(tester, AccountEditPage(ledgerId: 1, account: fallback));
     await waitForFinder(
@@ -355,7 +434,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('暗黑模式 + 320px/375px 小屏 + 三语（zh/zh_TW/en）无溢出', (tester) async {
+  testWidgets('暗黑模式 + 320px/375px 小屏 + 三语（zh/zh_TW/en）折叠与展开无溢出', (tester) async {
     final card = (await repo.getAccount(cardId))!;
     for (final cfg in [
       (
@@ -364,6 +443,7 @@ void main() {
         brightness: Brightness.dark,
         locale: const Locale('zh'),
         expectTitle: '本期应还',
+        expectSecondary: '额度与账户',
       ),
       (
         size: const Size(375, 667),
@@ -371,6 +451,7 @@ void main() {
         brightness: Brightness.light,
         locale: const Locale('zh', 'TW'),
         expectTitle: '本期應還',
+        expectSecondary: '額度與帳戶',
       ),
       (
         size: const Size(320, 568),
@@ -378,6 +459,7 @@ void main() {
         brightness: Brightness.dark,
         locale: const Locale('en'),
         expectTitle: 'Statement due',
+        expectSecondary: 'Credit & Account',
       ),
     ]) {
       await pumpApp(
@@ -390,6 +472,16 @@ void main() {
       );
       await waitForFinder(tester, find.text(cfg.expectTitle));
       expect(find.text(cfg.expectTitle), findsOneWidget);
+      expect(find.text(cfg.expectSecondary), findsOneWidget);
+      final toggle = find.byKey(const ValueKey('credit-secondary-toggle'));
+      final list = find.byKey(const ValueKey('account-detail-content'));
+      for (var i = 0; i < 10 && tester.getCenter(toggle).dy > cfg.size.height - 80; i++) {
+        await tester.drag(list, const Offset(0, -240));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('credit-secondary-body')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await close(tester);
     }

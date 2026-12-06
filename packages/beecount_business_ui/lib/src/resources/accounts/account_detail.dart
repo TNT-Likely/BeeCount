@@ -2,6 +2,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/money.dart';
+import 'account_summary.dart';
 
 /// Credit and repayment presentation. The App supplies balances, dates and actions.
 class BeeCreditCardTerms extends StatelessWidget {
@@ -736,6 +737,983 @@ class BeeCreditStatementSkeleton extends StatelessWidget {
           bar(0.52, 34),
           const SizedBox(height: 12),
           bar(1.0, 44, radius: 13),
+        ],
+      ),
+    );
+  }
+}
+
+/// 信用卡详情次级信息对账行 / 属性键值行。
+class BeeCreditDetailRow {
+  const BeeCreditDetailRow({required this.label, required this.value});
+  final String label;
+  final String value;
+}
+
+/// 信用卡详情页 v2 单一主数字 Hero 卡片。
+/// 账单模式适用时以「本期应还」作为顶部唯一 Hero，内置默认折叠的「查看本期明细」
+///（含四项构成、取现/转出标注、未出账/当前总欠款对账行与归属规则修改入口）；
+/// 未设账单日/无流水时无缝回退「当前欠款」Hero + 去设置轻提示；
+/// 加载态保留头部并以局部骨架占位，错误态安全回退「当前欠款」并附内联重试条。
+class BeeCreditStatementHeroCard extends StatelessWidget {
+  const BeeCreditStatementHeroCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.heroLabel,
+    required this.amount,
+    this.prefix,
+    this.hidden = false,
+    this.onPrivacy,
+    this.privacyLabel,
+    this.badgeLabel,
+    this.badgeTone = BeeTone.neutral,
+    this.cycleLabel,
+    this.datesLabel,
+    this.ruleTagLabel,
+    this.ruleActionLabel,
+    this.onRuleTap,
+    this.loading = false,
+    this.errorLabel,
+    this.retryLabel,
+    this.onRetry,
+    this.fallbackPromptLabel,
+    this.fallbackActionLabel,
+    this.onFallbackAction,
+    this.showBreakdownToggle = false,
+    this.expanded = false,
+    this.onToggleExpanded,
+    this.expandLabel,
+    this.collapseLabel,
+    this.breakdownRows = const [],
+    this.totalLabel,
+    this.totalValue,
+    this.reconcileRows = const [],
+    this.ruleSummaryLabel,
+    this.ruleSummaryValue,
+    this.ruleModifyLabel,
+    this.disclaimer,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget icon;
+  final String heroLabel;
+  final String amount;
+  final String? prefix;
+  final bool hidden;
+  final VoidCallback? onPrivacy;
+  final String? privacyLabel;
+  final String? badgeLabel;
+  final BeeTone badgeTone;
+  final String? cycleLabel;
+  final String? datesLabel;
+  final String? ruleTagLabel;
+  final String? ruleActionLabel;
+  final VoidCallback? onRuleTap;
+  final bool loading;
+  final String? errorLabel;
+  final String? retryLabel;
+  final VoidCallback? onRetry;
+  final String? fallbackPromptLabel;
+  final String? fallbackActionLabel;
+  final VoidCallback? onFallbackAction;
+  final bool showBreakdownToggle;
+  final bool expanded;
+  final VoidCallback? onToggleExpanded;
+  final String? expandLabel;
+  final String? collapseLabel;
+  final List<BeeStatementBreakdownRow> breakdownRows;
+  final String? totalLabel;
+  final String? totalValue;
+  final List<BeeCreditDetailRow> reconcileRows;
+  final String? ruleSummaryLabel;
+  final String? ruleSummaryValue;
+  final String? ruleModifyLabel;
+  final String? disclaimer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final muted = theme.hintColor;
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width <= 340;
+    final heroSize = width <= 340 ? 31.0 : (width <= 380 ? 35.0 : 39.0);
+
+    Widget skelBar(double widthFactor, double height, {double radius = 8}) =>
+        FractionallySizedBox(
+          widthFactor: widthFactor,
+          alignment: Alignment.centerLeft,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: cards.soft,
+              borderRadius: BorderRadius.circular(radius),
+            ),
+          ),
+        );
+
+    return BeeSurface(
+      padding: EdgeInsets.fromLTRB(
+        narrow ? 14 : 18,
+        narrow ? 15 : 18,
+        narrow ? 14 : 18,
+        narrow ? 13 : 15,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 1. 顶部身份行（银行与尾号并入副标题）+ 右侧倒计时/已还清状态胶囊
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: cards.soft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: icon,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (badgeLabel != null) ...[
+                const SizedBox(width: 8),
+                _StatementBadgePill(label: badgeLabel!, tone: badgeTone),
+              ],
+            ],
+          ),
+          const SizedBox(height: 15),
+
+          // 2. 主数字区域（加载态局部骨架 / 正常或回退唯一 Hero）
+          if (loading) ...[
+            Text(
+              heroLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: muted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            skelBar(0.56, 38),
+            const SizedBox(height: 10),
+            skelBar(0.48, 12),
+            const SizedBox(height: 14),
+            skelBar(1.0, 44, radius: 13),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        heroLabel,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: muted,
+                        ),
+                      ),
+                      if (onPrivacy != null)
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            tooltip: privacyLabel,
+                            onPressed: onPrivacy,
+                            icon: BeeLineIcon(
+                              hidden ? 'EyeOff' : 'Eye',
+                              size: 14,
+                              color: muted,
+                            ),
+                          ),
+                        ),
+                      if (cycleLabel != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cards.soft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            cycleLabel!,
+                            style: TextStyle(fontSize: 10, color: muted),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (ruleActionLabel != null && onRuleTap != null)
+                  TextButton.icon(
+                    onPressed: onRuleTap,
+                    style: TextButton.styleFrom(
+                      foregroundColor: muted,
+                      minimumSize: const Size(44, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: BeeLineIcon(
+                      'SlidersHorizontal',
+                      size: 12,
+                      color: muted,
+                    ),
+                    label: Text(
+                      ruleActionLabel!,
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            BeeMoney(
+              alignment: Alignment.centerLeft,
+              amount: amount,
+              prefix: hidden || prefix == null || prefix!.isEmpty
+                  ? null
+                  : prefix,
+              hidden: hidden,
+              size: heroSize,
+              prefixSize: 20,
+              lineHeight: 1.22,
+            ),
+            if (datesLabel != null || ruleTagLabel != null) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (datesLabel != null)
+                    Text(
+                      datesLabel!,
+                      style: TextStyle(fontSize: 11.5, color: muted),
+                    ),
+                  if (ruleTagLabel != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cards.soft,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        ruleTagLabel!,
+                        style: TextStyle(fontSize: 10, color: muted),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+
+            // 错误态内联提示条（Hero 已回退展示当前总欠款）
+            if (errorLabel != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const ValueKey('credit-statement-inline-error'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: beeToneColor(context, BeeTone.error).withValues(
+                    alpha: theme.brightness == Brightness.dark ? .16 : .10,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    BeeLineIcon(
+                      'CircleAlert',
+                      size: 15,
+                      color: beeToneColor(context, BeeTone.error),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        errorLabel!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: beeToneColor(context, BeeTone.error),
+                        ),
+                      ),
+                    ),
+                    if (retryLabel != null && onRetry != null) ...[
+                      const SizedBox(width: 8),
+                      BeeButton(
+                        label: retryLabel!,
+                        compact: true,
+                        kind: BeeButtonKind.secondary,
+                        onPressed: onRetry,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+
+            // 回退态（未设账单日）轻量设置引导条
+            if (fallbackPromptLabel != null && onFallbackAction != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: cards.soft,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  key: const ValueKey('credit-statement-fallback-prompt'),
+                  onTap: onFallbackAction,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              fallbackPromptLabel!,
+                              style: TextStyle(fontSize: 11.5, color: muted),
+                            ),
+                          ),
+                          if (fallbackActionLabel != null) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              fallbackActionLabel!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: theme.brightness == Brightness.dark
+                                    ? theme.colorScheme.primary
+                                    : Color.lerp(
+                                        theme.colorScheme.primary,
+                                        theme.colorScheme.onSurface,
+                                        0.45,
+                                      ),
+                              ),
+                            ),
+                            BeeLineIcon(
+                              'ChevronRight',
+                              size: 13,
+                              color: muted,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+
+            // 3. 账单模式内置折叠「查看本期明细」
+            if (showBreakdownToggle &&
+                onToggleExpanded != null &&
+                expandLabel != null &&
+                collapseLabel != null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: cards.soft,
+                borderRadius: BorderRadius.circular(13),
+                child: InkWell(
+                  key: const ValueKey('credit-statement-toggle'),
+                  onTap: onToggleExpanded,
+                  borderRadius: BorderRadius.circular(13),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          BeeLineIcon(
+                            'ReceiptText',
+                            size: 14,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              expanded ? collapseLabel! : expandLabel!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          BeeLineIcon(
+                            expanded ? 'ChevronUp' : 'ChevronDown',
+                            size: 15,
+                            color: muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (expanded) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: const ValueKey('credit-statement-breakdown'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cards.soft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final row in breakdownRows) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  row.label,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                hidden ? '••••' : row.value,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.valueTone == null
+                                      ? theme.colorScheme.onSurface
+                                      : beeToneColor(context, row.valueTone!),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (row.subLabel != null)
+                          Container(
+                            margin: const EdgeInsets.only(left: 4, bottom: 5),
+                            padding: const EdgeInsets.only(
+                              left: 10,
+                              top: 2,
+                              bottom: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: theme.colorScheme.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 5,
+                                    runSpacing: 3,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        row.subLabel!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: muted,
+                                        ),
+                                      ),
+                                      if (row.subBadge != null)
+                                        _StatementBadgePill(
+                                          label: row.subBadge!,
+                                          tone: BeeTone.neutral,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                if (row.subValue != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    hidden ? '••••' : row.subValue!,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: muted,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                      ],
+                      if (totalLabel != null && totalValue != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Divider(height: 1, color: cards.divider),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  totalLabel!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                hidden ? '••••' : totalValue!,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (reconcileRows.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Divider(height: 1, color: cards.divider),
+                        ),
+                        for (final item in reconcileRows)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 3),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item.label,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: muted,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  hidden ? '••••' : item.value,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: theme.colorScheme.onSurface,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                      if (ruleSummaryLabel != null &&
+                          ruleSummaryValue != null) ...[
+                        const SizedBox(height: 8),
+                        Material(
+                          color: cards.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            key: const ValueKey('credit-statement-rule-link'),
+                            onTap: onRuleTap,
+                            borderRadius: BorderRadius.circular(10),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 40),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text.rich(
+                                        TextSpan(
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: muted,
+                                          ),
+                                          children: [
+                                            TextSpan(text: ruleSummaryLabel),
+                                            TextSpan(
+                                              text: ruleSummaryValue,
+                                              style: TextStyle(
+                                                color:
+                                                    theme.colorScheme.onSurface,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (ruleModifyLabel != null &&
+                                        onRuleTap != null) ...[
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        ruleModifyLabel!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: muted,
+                                        ),
+                                      ),
+                                      BeeLineIcon(
+                                        'ChevronRight',
+                                        size: 12,
+                                        color: muted,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (disclaimer != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          disclaimer!,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: muted,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 信用卡详情页 v2 合并次级卡（「额度与账户」/「账户信息」）。
+/// 默认折叠：仅展示单行标题 + 已用比例 + 4px 进度条，零多余货币数字与常驻脚注；
+/// 展开后统一呈现信用额度、估算可用、当前总欠款、可选还款日/备注、净资产/关联账本与精简脚注。
+class BeeCreditSecondaryCard extends StatelessWidget {
+  const BeeCreditSecondaryCard({
+    super.key,
+    required this.title,
+    required this.expanded,
+    required this.onToggleExpanded,
+    this.usagePercentLabel,
+    this.usage,
+    this.usageColor,
+    this.hidden = false,
+    this.creditLimitLabel,
+    this.creditLimitValue,
+    this.availableLabel,
+    this.availableValue,
+    this.detailRows = const [],
+    this.conversion,
+    this.properties = const [],
+    this.footnote,
+  });
+
+  final String title;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
+  final String? usagePercentLabel;
+  final double? usage;
+  final Color? usageColor;
+  final bool hidden;
+  final String? creditLimitLabel;
+  final String? creditLimitValue;
+  final String? availableLabel;
+  final String? availableValue;
+  final List<BeeCreditDetailRow> detailRows;
+  final Widget? conversion;
+  final List<BeeAccountProperty> properties;
+  final String? footnote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final muted = theme.hintColor;
+    final narrow = MediaQuery.sizeOf(context).width <= 340;
+
+    return BeeSurface(
+      padding: EdgeInsets.symmetric(
+        horizontal: narrow ? 13 : 16,
+        vertical: narrow ? 11 : 13,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            key: const ValueKey('credit-secondary-toggle'),
+            onTap: onToggleExpanded,
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (usagePercentLabel != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      usagePercentLabel!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: muted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  BeeLineIcon(
+                    expanded ? 'ChevronUp' : 'ChevronDown',
+                    size: 15,
+                    color: muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (usage != null && !hidden) ...[
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: usage!.clamp(0.0, 1.0),
+                minHeight: 4,
+                color: usageColor,
+                backgroundColor: cards.soft,
+              ),
+            ),
+          ],
+          if (expanded) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: cards.divider),
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('credit-secondary-body'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (creditLimitLabel != null && creditLimitValue != null) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                creditLimitLabel!,
+                                style: TextStyle(fontSize: 11, color: muted),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                hidden ? '••••' : creditLimitValue!,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (availableLabel != null &&
+                            availableValue != null) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  availableLabel!,
+                                  style: TextStyle(fontSize: 11, color: muted),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  hidden ? '••••' : availableValue!,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  for (final row in detailRows)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          Text(
+                            row.label,
+                            style: TextStyle(fontSize: 12, color: muted),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              row.value,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (conversion != null) conversion!,
+                  if (properties.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Divider(height: 1, color: cards.divider),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < properties.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 7),
+                          Expanded(
+                            child: InkWell(
+                              onTap: properties[i].onPressed,
+                              splashFactory: NoSplash.splashFactory,
+                              highlightColor: Colors.transparent,
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 44),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      properties[i].label,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        color: muted,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Row(
+                                      children: [
+                                        if (properties[i].icon != null) ...[
+                                          properties[i].icon!,
+                                          const SizedBox(width: 3),
+                                        ],
+                                        Flexible(
+                                          child: Text(
+                                            properties[i].value,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        if (properties[i].onPressed != null)
+                                          BeeLineIcon(
+                                            'ChevronRight',
+                                            size: 10,
+                                            color: muted,
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                  if (footnote != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      footnote!,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: muted,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

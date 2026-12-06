@@ -5945,5 +5945,59 @@
         "type": "int"
       }
     }
+  },
+  "creditDetailLimitAndAccount": "Credit & Account",
+  "creditDetailAccountInfo": "Account Info",
+  "creditDetailUsedPercent": "{percent} used",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "Total Debt (in Net Worth)",
+  "creditDetailOverpaymentNetWorth": "Overpayment (in Net Worth)",
+  "creditDetailUnbilledNextCycle": "Unbilled (Next Cycle)",
+  "creditDetailUnbilledLabel": "Unbilled",
+  "creditDetailUnbilledNone": "None",
+  "creditDetailTotalDebtLabel": "Total Debt",
+  "creditDetailCardNoteLabel": "Note",
+  "creditDetailPaymentDueLabel": "Payment Due",
+  "creditDetailSetBillingDayPrompt": "Set a billing day to calculate statement due",
+  "creditDetailSetBillingDayAction": "Set up",
+  "creditDetailEstimateFootnote": "Available credit and statement due are estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFootnote": "Estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFallbackError": "Failed to load statement; showing total debt instead",
+  "creditDetailDatesCompact": "Bills day {billingDay} · Due day {dueDay}",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "Bills day {billingDay}",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "Billing day in current",
+  "creditDetailPaymentDayCountdown": "Day {day} · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
   }
 }

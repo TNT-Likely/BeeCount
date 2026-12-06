@@ -4281,5 +4281,59 @@
         "type": "int"
       }
     }
+  },
+  "creditDetailLimitAndAccount": "額度與帳戶",
+  "creditDetailAccountInfo": "帳戶資訊",
+  "creditDetailUsedPercent": "已用 {percent}",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "目前總欠款（計入淨資產）",
+  "creditDetailOverpaymentNetWorth": "目前溢繳款（計入淨資產）",
+  "creditDetailUnbilledNextCycle": "未出帳消費（計入下期）",
+  "creditDetailUnbilledLabel": "未出帳消費",
+  "creditDetailUnbilledNone": "暫無",
+  "creditDetailTotalDebtLabel": "目前總欠款",
+  "creditDetailCardNoteLabel": "卡片備註",
+  "creditDetailPaymentDueLabel": "繳款日",
+  "creditDetailSetBillingDayPrompt": "設定結帳日後可自動計算本期應還",
+  "creditDetailSetBillingDayAction": "去設定",
+  "creditDetailEstimateFootnote": "估算可用與本期應還均依已記流水計算，實際以銀行為準。",
+  "creditDetailStatementFootnote": "依已記流水估算，實際應還以銀行為準。",
+  "creditDetailStatementFallbackError": "本期帳單計算失敗，已回退顯示總欠款",
+  "creditDetailDatesCompact": "每月{billingDay}日結帳 · {dueDay}日繳款",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "每月{billingDay}日結帳",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "結帳日計入本期",
+  "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
   }
 }
