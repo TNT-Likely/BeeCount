@@ -49,6 +49,15 @@ class BillingImageService {
     return image == null ? null : File(image.path);
   }
 
+  Future<List<File>> pickGalleryImages({required bool keepOriginal}) async {
+    final images = await _picker.pickMultiImage(
+      maxWidth: keepOriginal ? null : maxDimension.toDouble(),
+      maxHeight: keepOriginal ? null : maxDimension.toDouble(),
+      imageQuality: keepOriginal ? null : quality,
+    );
+    return images.map((x) => File(x.path)).toList();
+  }
+
   Future<BillingImageFiles> prepare(File file,
       {required bool keepOriginal}) async {
     if (!keepOriginal) return BillingImageFiles(file, file);

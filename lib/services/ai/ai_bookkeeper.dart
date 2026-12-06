@@ -70,6 +70,15 @@ class AiBookkeeper {
     return _engine.extractFromText(text, context, billGuard: billGuard);
   }
 
+  Future<List<BillInfo>> extractImageBills(
+      {required File image,
+      required int ledgerId,
+      String billGuard = ''}) async {
+    final context = await AiExtractionContext.forLedger(
+        repository: _repo, ledgerId: ledgerId);
+    return _engine.extractFromImage(image, context, billGuard: billGuard);
+  }
+
   /// 图片记账(相册 / 相机 / 自动截图)
   ///
   /// [billGuard] 前置过滤段，截图/自动路径传入 [PromptBuilder.billGuardForImage]，
@@ -86,12 +95,8 @@ class AiBookkeeper {
     Future<void> Function(int txId, int index)? onSaved,
     void Function()? onSaving,
   }) async {
-    final context = await AiExtractionContext.forLedger(
-      repository: _repo,
-      ledgerId: ledgerId,
-    );
-    final bills =
-        await _engine.extractFromImage(image, context, billGuard: billGuard);
+    final bills = await extractImageBills(
+        image: image, ledgerId: ledgerId, billGuard: billGuard);
     return persistBills(
       bills: bills,
       ledgerId: ledgerId,

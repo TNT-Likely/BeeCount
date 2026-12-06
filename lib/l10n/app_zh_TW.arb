@@ -1,4 +1,12 @@
 {
+  "galleryBatchTitle": "相簿多選記帳",
+  "galleryConcurrency": "同時辨識張數",
+  "galleryProgress": "已處理 {done}/{total} 張圖片",
+  "gallerySummary": "{total} 張圖片中有 {success} 張已記帳，共儲存 {bills} 筆。",
+  "galleryImageIssue": "第 {index} 張：{issue}",
+  "galleryRecognitionFailed": "辨識失敗。",
+  "galleryAttachmentFailed": "帳單已儲存，但附件儲存失敗。",
+  "galleryRetry": "重試辨識失敗的圖片",
     "agentQueryFlowCount": "{count} 筆{flow}",
     "agentQueryOpenBills": "查看 {countLabel}",
     "agentQueryIncomeAndExpense": "收支",
