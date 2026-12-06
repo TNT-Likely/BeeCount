@@ -11034,4 +11034,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditCardDaysSoftHint => 'Add billing and payment due days to enable current statement and payment reminders';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => 'Billing day not set · Statement disabled';
+
+  @override
+  String get creditDetailBillingDayMissingBody => 'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => 'Payment due day not set · Reminders disabled';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => 'Add a payment due day to show due countdown and enable payment reminders.';
+
+  @override
+  String get creditListBillingDayMissingTag => 'Set billing day ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => 'Set due day ›';
 }

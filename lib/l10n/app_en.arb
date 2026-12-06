@@ -6002,5 +6002,11 @@
   },
   "creditCardBillingDayRequired": "Please select a billing day",
   "creditCardPaymentDueDayRequired": "Please select a payment due day",
-  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders"
+  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders",
+  "creditDetailBillingDayMissingTitle": "Billing day not set · Statement disabled",
+  "creditDetailBillingDayMissingBody": "Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.",
+  "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
+  "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
+  "creditListBillingDayMissingTag": "Set billing day ›",
+  "creditListPaymentDueMissingTag": "Set due day ›"
 }

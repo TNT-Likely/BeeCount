@@ -231,8 +231,22 @@ void main() {
     expect(find.descendant(of: banner, matching: find.text('剩 17 天')), findsOneWidget);
     expect(find.descendant(of: banner, matching: find.text('账单日 12/05 · 还款日 12/23')), findsOneWidget);
 
-    // 未设账单日的备用卡不显示摘要条，仅回退展示总欠款
+    // 未设账单日的备用卡不显示本期应还摘要条，但展示最小侵入轻标识「未设账单日 ›」
     expect(find.byKey(ValueKey('credit-statement-banner-$fallbackCardId')), findsNothing);
+    final missingTag = find.byKey(const ValueKey('account-credit-missing-days-tag'));
+    expect(missingTag, findsOneWidget);
+    expect(find.text('未设账单日 ›'), findsOneWidget);
+
+    // 点击列表轻标识直达编辑页
+    await tester.ensureVisible(missingTag);
+    await tester.pumpAndSettle();
+    await tester.tap(missingTag);
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, find.byType(AccountEditPage));
+    expect(find.byKey(const ValueKey('account-credit-days-soft-hint')), findsOneWidget);
+    Navigator.of(tester.element(find.byType(AccountEditPage))).pop();
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, banner);
 
     // 点击本期应还摘要条进入详情页并默认展开本期明细
     await tester.ensureVisible(banner);
@@ -406,7 +420,26 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('未设账单日编辑页归属口径置灰提示，详情页回退当前欠款 Hero 与折叠额度卡', (tester) async {
+  testWidgets('未设账单日/还款日老卡在详情页显示强提示横幅，点击直达编辑页补全后强提示消失', (tester) async {
+    Future<void> pickDay(ValueKey<String> key, int day) async {
+      final field = find.byKey(key);
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (find.byType(CloseButton).evaluate().isNotEmpty) break;
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      final option = find.descendant(
+        of: find.byType(BeeSheet),
+        matching: find.text('$day'),
+      );
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
     final fallback = (await repo.getAccount(fallbackCardId))!;
     await pumpApp(tester, AccountDetailPage(account: fallback));
     await waitForFinder(tester, find.byKey(ValueKey('credit-statement-hero-$fallbackCardId')));
@@ -415,23 +448,119 @@ void main() {
     );
     expect(hero.heroLabel, '当前欠款');
     expect(hero.amount, '800.00');
-    expect(find.byKey(const ValueKey('credit-statement-fallback-prompt')), findsOneWidget);
-    expect(find.text('设置账单日后可自动计算本期应还'), findsOneWidget);
+    final prompt = find.byKey(const ValueKey('credit-statement-fallback-prompt'));
+    expect(prompt, findsOneWidget);
+    expect(find.text('未设置账单日，本期账单未启用'), findsOneWidget);
+    expect(find.text('当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。'), findsOneWidget);
+    expect(find.text('去设置'), findsOneWidget);
     expect(find.byKey(ValueKey('credit-secondary-card-$fallbackCardId')), findsOneWidget);
     expect(find.byKey(const ValueKey('credit-secondary-body')), findsNothing);
 
-    await pumpApp(tester, AccountEditPage(ledgerId: 1, account: fallback));
-    await waitForFinder(
-      tester,
-      find.byKey(const ValueKey('account-credit-billing-rule')),
-    );
+    // 点击详情页强提示横幅直达编辑页，呼应编辑页软提示且归属口径置灰
+    await tester.tap(prompt);
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, find.byType(AccountEditPage));
+    expect(find.byKey(const ValueKey('account-credit-days-soft-hint')), findsOneWidget);
+    expect(find.text('补充账单日与还款日，以启用本期账单与还款提醒'), findsOneWidget);
     final seg = tester.widget<BeeSegmented<CreditBillingDayRule>>(
       find.byKey(const ValueKey('account-credit-billing-rule-segmented')),
     );
     expect(seg.onChanged, isNull);
     expect(find.text('请先选择账单日后再设置当天消费归属。'), findsOneWidget);
+
+    // 仅补充账单日并保存 -> 返回详情页仍提示补全还款日
+    await pickDay(const ValueKey('account-billing-day'), 5);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, find.text('未设置还款日，还款提醒未启用'));
+    expect(find.text('未设置账单日，本期账单未启用'), findsNothing);
+    expect(find.text('未设置还款日，还款提醒未启用'), findsOneWidget);
+
+    // 再次点击强提示进入编辑页补全还款日 -> 软提示消失 -> 保存返回详情页强提示彻底消失
+    await tester.tap(prompt);
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, find.byType(AccountEditPage));
+    await pickDay(const ValueKey('account-payment-due-day'), 23);
+    expect(find.byKey(const ValueKey('account-credit-days-soft-hint')), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    await waitForFinder(tester, find.text('每月5日出账 · 23日还款'));
+    expect(prompt, findsNothing);
+    expect(find.text('未设置账单日，本期账单未启用'), findsNothing);
+    expect(find.text('未设置还款日，还款提醒未启用'), findsNothing);
     expect(tester.takeException(), isNull);
     await close(tester);
+  });
+
+  testWidgets('未设账单日强提示横幅与列表轻标识覆盖简/繁/英三语及 320px 暗黑小屏无溢出', (tester) async {
+    final fallback = (await repo.getAccount(fallbackCardId))!;
+    for (final cfg in const [
+      (
+        locale: Locale('zh'),
+        size: Size(320, 568),
+        scale: 1.4,
+        brightness: Brightness.dark,
+        title: '未设置账单日，本期账单未启用',
+        action: '去设置',
+        tag: '未设账单日 ›',
+      ),
+      (
+        locale: Locale('zh', 'TW'),
+        size: Size(375, 667),
+        scale: 1.0,
+        brightness: Brightness.light,
+        title: '未設定結帳日，本期帳單未啟用',
+        action: '去設定',
+        tag: '未設結帳日 ›',
+      ),
+      (
+        locale: Locale('en'),
+        size: Size(320, 568),
+        scale: 1.2,
+        brightness: Brightness.dark,
+        title: 'Billing day not set · Statement disabled',
+        action: 'Set up',
+        tag: 'Set billing day ›',
+      ),
+    ]) {
+      await pumpApp(
+        tester,
+        AccountDetailPage(account: fallback),
+        size: cfg.size,
+        scale: cfg.scale,
+        brightness: cfg.brightness,
+        locale: cfg.locale,
+      );
+      await waitForFinder(tester, find.text(cfg.title));
+      expect(find.text(cfg.title), findsOneWidget);
+      expect(find.text(cfg.action), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+
+      await pumpApp(
+        tester,
+        const AccountsPage(),
+        size: cfg.size,
+        scale: cfg.scale,
+        brightness: cfg.brightness,
+        locale: cfg.locale,
+      );
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      await tester.scrollUntilVisible(
+        find.text(cfg.tag),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(cfg.tag), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    }
   });
 
   testWidgets('暗黑模式 + 320px/375px 小屏 + 三语（zh/zh_TW/en）折叠与展开无溢出', (tester) async {

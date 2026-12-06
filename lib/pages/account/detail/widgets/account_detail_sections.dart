@@ -440,6 +440,16 @@ class _CreditAccountDetailSummaryState
               : l.creditBillingDayRuleCurrentCycleShort,
           ruleModifyLabel:
               widget.onEditCreditRule == null ? null : l.creditStatementRuleModify,
+          fallbackPromptTitle: account.paymentDueDay == null &&
+                  widget.onEditCreditRule != null
+              ? l.creditDetailPaymentDueMissingTitle
+              : null,
+          fallbackPromptLabel: account.paymentDueDay == null &&
+                  widget.onEditCreditRule != null
+              ? l.creditDetailPaymentDueMissingBody
+              : null,
+          fallbackActionLabel: l.creditDetailSetBillingDayAction,
+          onFallbackAction: widget.onEditCreditRule,
           disclaimer: l.creditDetailStatementFootnote,
         );
       }
@@ -453,6 +463,9 @@ class _CreditAccountDetailSummaryState
                 )
               : l.creditDetailBillingDayCompact(account.billingDay!))
           : null;
+      final missingBillingDay = account.billingDay == null;
+      final missingPaymentDueDay =
+          !missingBillingDay && account.paymentDueDay == null;
       return BeeCreditStatementHeroCard(
         key: ValueKey('credit-statement-hero-${account.id}'),
         title: account.name,
@@ -465,10 +478,20 @@ class _CreditAccountDetailSummaryState
         onPrivacy: widget.onPrivacy,
         privacyLabel: widget.hidden ? l.v4AmountsShow : l.v4AmountsHide,
         datesLabel: fallbackDatesLabel,
-        fallbackPromptLabel:
-            account.billingDay == null && widget.onEditCreditRule != null
-                ? l.creditDetailSetBillingDayPrompt
-                : null,
+        fallbackPromptTitle: widget.onEditCreditRule == null
+            ? null
+            : missingBillingDay
+                ? l.creditDetailBillingDayMissingTitle
+                : missingPaymentDueDay
+                    ? l.creditDetailPaymentDueMissingTitle
+                    : null,
+        fallbackPromptLabel: widget.onEditCreditRule == null
+            ? null
+            : missingBillingDay
+                ? l.creditDetailBillingDayMissingBody
+                : missingPaymentDueDay
+                    ? l.creditDetailPaymentDueMissingBody
+                    : null,
         fallbackActionLabel: l.creditDetailSetBillingDayAction,
         onFallbackAction: widget.onEditCreditRule,
       );

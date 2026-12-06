@@ -10966,6 +10966,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creditCardDaysSoftHint => '补充账单日与还款日，以启用本期账单与还款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未设置账单日，本期账单未启用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未设置还款日，还款提醒未启用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '补充还款日后，可显示还款倒计时并开启到期还款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未设账单日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未设还款日 ›';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21762,4 +21780,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get creditCardDaysSoftHint => '補充帳單日與還款日，以啟用本期帳單與還款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未設定結帳日，本期帳單未啟用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未設定還款日，還款提醒未啟用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '補充還款日後，可顯示還款倒數並開啟到期還款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未設結帳日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未設還款日 ›';
 }

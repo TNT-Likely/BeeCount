@@ -4338,5 +4338,11 @@
   },
   "creditCardBillingDayRequired": "請選擇帳單日",
   "creditCardPaymentDueDayRequired": "請選擇還款日",
-  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒"
+  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒",
+  "creditDetailBillingDayMissingTitle": "未設定結帳日，本期帳單未啟用",
+  "creditDetailBillingDayMissingBody": "目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。",
+  "creditDetailPaymentDueMissingTitle": "未設定還款日，還款提醒未啟用",
+  "creditDetailPaymentDueMissingBody": "補充還款日後，可顯示還款倒數並開啟到期還款提醒。",
+  "creditListBillingDayMissingTag": "未設結帳日 ›",
+  "creditListPaymentDueMissingTag": "未設還款日 ›"
 }

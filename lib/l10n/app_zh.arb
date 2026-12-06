@@ -5020,5 +5020,11 @@
   },
   "creditCardBillingDayRequired": "请选择账单日",
   "creditCardPaymentDueDayRequired": "请选择还款日",
-  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒"
+  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒",
+  "creditDetailBillingDayMissingTitle": "未设置账单日，本期账单未启用",
+  "creditDetailBillingDayMissingBody": "当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。",
+  "creditDetailPaymentDueMissingTitle": "未设置还款日，还款提醒未启用",
+  "creditDetailPaymentDueMissingBody": "补充还款日后，可显示还款倒计时并开启到期还款提醒。",
+  "creditListBillingDayMissingTag": "未设账单日 ›",
+  "creditListPaymentDueMissingTag": "未设还款日 ›"
 }

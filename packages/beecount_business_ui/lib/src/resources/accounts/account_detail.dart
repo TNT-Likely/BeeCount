@@ -778,6 +778,7 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
     this.errorLabel,
     this.retryLabel,
     this.onRetry,
+    this.fallbackPromptTitle,
     this.fallbackPromptLabel,
     this.fallbackActionLabel,
     this.onFallbackAction,
@@ -816,6 +817,7 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
   final String? errorLabel;
   final String? retryLabel;
   final VoidCallback? onRetry;
+  final String? fallbackPromptTitle;
   final String? fallbackPromptLabel;
   final String? fallbackActionLabel;
   final VoidCallback? onFallbackAction;
@@ -1087,59 +1089,153 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
               ),
             ],
 
-            // 回退态（未设账单日）轻量设置引导条
-            if (fallbackPromptLabel != null && onFallbackAction != null) ...[
+            // 未设账单日/还款日强提示横幅（清晰说明未启用能力并一键引导至编辑页）
+            if ((fallbackPromptTitle != null || fallbackPromptLabel != null) &&
+                onFallbackAction != null) ...[
               const SizedBox(height: 12),
-              Material(
-                color: cards.soft,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
-                  key: const ValueKey('credit-statement-fallback-prompt'),
-                  onTap: onFallbackAction,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
+              Builder(builder: (context) {
+                final dark = theme.brightness == Brightness.dark;
+                final warning = beeToneColor(context, BeeTone.warning);
+                final stackAction =
+                    narrow || MediaQuery.textScalerOf(context).scale(12) > 15;
+                final iconBadge = Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: warning.withValues(alpha: dark ? .22 : .16),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: BeeLineIcon(
+                    'CircleAlert',
+                    size: 16,
+                    color: warning,
+                  ),
+                );
+                final textColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (fallbackPromptTitle != null)
+                      Text(
+                        fallbackPromptTitle!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: warning,
+                          height: 1.35,
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              fallbackPromptLabel!,
-                              style: TextStyle(fontSize: 11.5, color: muted),
-                            ),
-                          ),
-                          if (fallbackActionLabel != null) ...[
-                            const SizedBox(width: 8),
+                    if (fallbackPromptLabel != null) ...[
+                      if (fallbackPromptTitle != null)
+                        const SizedBox(height: 3),
+                      Text(
+                        fallbackPromptLabel!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: .82),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+                final actionPill = fallbackActionLabel == null
+                    ? null
+                    : Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: warning,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Text(
                               fallbackActionLabel!,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: theme.brightness == Brightness.dark
-                                    ? theme.colorScheme.primary
-                                    : Color.lerp(
-                                        theme.colorScheme.primary,
-                                        theme.colorScheme.onSurface,
-                                        0.45,
-                                      ),
+                                color: dark
+                                    ? const Color(0xff262829)
+                                    : Colors.white,
                               ),
                             ),
+                            const SizedBox(width: 2),
                             BeeLineIcon(
                               'ChevronRight',
-                              size: 13,
-                              color: muted,
+                              size: 12,
+                              color: dark
+                                  ? const Color(0xff262829)
+                                  : Colors.white,
                             ),
                           ],
-                        ],
+                        ),
+                      );
+                return Material(
+                  color: warning.withValues(alpha: dark ? .18 : .11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    side: BorderSide(
+                      color: warning.withValues(alpha: dark ? .42 : .32),
+                      width: 1,
+                    ),
+                  ),
+                  child: InkWell(
+                    key: const ValueKey('credit-statement-fallback-prompt'),
+                    onTap: onFallbackAction,
+                    borderRadius: BorderRadius.circular(13),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        child: stackAction
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      iconBadge,
+                                      const SizedBox(width: 9),
+                                      Expanded(child: textColumn),
+                                    ],
+                                  ),
+                                  if (actionPill != null) ...[
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: actionPill,
+                                    ),
+                                  ],
+                                ],
+                              )
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  iconBadge,
+                                  const SizedBox(width: 10),
+                                  Expanded(child: textColumn),
+                                  if (actionPill != null) ...[
+                                    const SizedBox(width: 10),
+                                    actionPill,
+                                  ],
+                                ],
+                              ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              }),
             ],
 
             // 3. 账单模式内置折叠「查看本期明细」

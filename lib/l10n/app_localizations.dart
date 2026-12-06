@@ -20457,6 +20457,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add billing and payment due days to enable current statement and payment reminders'**
   String get creditCardDaysSoftHint;
+
+  /// No description provided for @creditDetailBillingDayMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing day not set · Statement disabled'**
+  String get creditDetailBillingDayMissingTitle;
+
+  /// No description provided for @creditDetailBillingDayMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.'**
+  String get creditDetailBillingDayMissingBody;
+
+  /// No description provided for @creditDetailPaymentDueMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment due day not set · Reminders disabled'**
+  String get creditDetailPaymentDueMissingTitle;
+
+  /// No description provided for @creditDetailPaymentDueMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a payment due day to show due countdown and enable payment reminders.'**
+  String get creditDetailPaymentDueMissingBody;
+
+  /// No description provided for @creditListBillingDayMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Set billing day ›'**
+  String get creditListBillingDayMissingTag;
+
+  /// No description provided for @creditListPaymentDueMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Set due day ›'**
+  String get creditListPaymentDueMissingTag;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

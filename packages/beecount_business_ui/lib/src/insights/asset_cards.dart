@@ -249,13 +249,14 @@ class BeeCompactAccountRow extends StatelessWidget {
       this.creditStatementBanner,
       this.creditLeft,
       this.creditRight,
+      this.creditRightWarning = false,
       this.onRestore,
       this.restoreLabel,
       this.includedLabel});
   final String name, subtitle, amount;
   final Widget icon;
   final Widget? creditStatementBanner;
-  final bool hidden;
+  final bool hidden, creditRightWarning;
   final VoidCallback onTap, onEdit;
   final String? converted,
       badge,
@@ -410,9 +411,32 @@ class BeeCompactAccountRow extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 9, color: theme.hintColor)),
                         if (creditRight != null)
-                          Text(creditRight!,
-                              style: TextStyle(
-                                  fontSize: 9, color: theme.hintColor))
+                          creditRightWarning
+                              ? Material(
+                                  key: const ValueKey(
+                                      'account-credit-missing-days-tag'),
+                                  color: beeToneColor(context, BeeTone.warning)
+                                      .withValues(
+                                          alpha: theme.brightness ==
+                                                  Brightness.dark
+                                              ? .18
+                                              : .12),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: onEdit,
+                                      child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          child: Text(creditRight!,
+                                              style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: beeToneColor(context,
+                                                      BeeTone.warning))))))
+                              : Text(creditRight!,
+                                  style: TextStyle(
+                                      fontSize: 9, color: theme.hintColor))
                       ])
                 ])),
       if (onRestore != null && restoreLabel != null)

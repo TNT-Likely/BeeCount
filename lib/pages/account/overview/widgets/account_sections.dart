@@ -515,9 +515,18 @@ class AccountCardBinding extends ConsumerWidget {
     final credit = account.type == 'credit_card' && balance != null
         ? CreditCardAmounts(balance, limit: account.creditLimit)
         : null;
+    final creditMissingBillingDay =
+        account.type == 'credit_card' && account.billingDay == null;
+    final creditMissingPaymentDueDay = account.type == 'credit_card' &&
+        !creditMissingBillingDay &&
+        account.paymentDueDay == null;
     final dates = account.billingDay != null && account.paymentDueDay != null
         ? l.creditCardBillingInfo(account.billingDay!, account.paymentDueDay!)
-        : null;
+        : creditMissingBillingDay
+            ? l.creditListBillingDayMissingTag
+            : creditMissingPaymentDueDay
+                ? l.creditListPaymentDueMissingTag
+                : null;
     Widget? statementBanner;
     if (account.type == 'credit_card' &&
         statement != null &&
@@ -601,6 +610,8 @@ class AccountCardBinding extends ConsumerWidget {
             ? '${l.creditAvailable} ${amount(credit!.estimatedAvailable!)}'
             : null,
         creditRight: credit != null ? dates : null,
+        creditRightWarning:
+            creditMissingBillingDay || creditMissingPaymentDueDay,
         onRestore: onRestore,
         restoreLabel: l.accountRestore,
         includedLabel: l.v4AssetsHiddenIncluded);
