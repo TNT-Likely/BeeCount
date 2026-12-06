@@ -98,7 +98,8 @@ void main() {
   });
 
   group('honor tier & reward unlock rules', () {
-    test('maintainer TNT-Likely always receives highest Co-Creator tier & all 3 skins',
+    test(
+        'maintainer TNT-Likely always receives highest Co-Creator tier & all 3 skins',
         () {
       final profile = GitHubCommunityProfile(
         login: 'TNT-Likely',
@@ -110,8 +111,8 @@ void main() {
       expect(profile.primaryTier, GitHubHonorTier.coCreator);
       expect(profile.hasPosterChopHonor, isTrue);
       expect(profile.unlockedCommunitySkinIds, equals(kAllCommunitySkinIds));
-      for (final tier in GitHubHonorTier.values
-          .where((t) => t != GitHubHonorTier.none)) {
+      for (final tier
+          in GitHubHonorTier.values.where((t) => t != GitHubHonorTier.none)) {
         expect(profile.hasUnlockedTier(tier), isTrue);
       }
     });
@@ -142,8 +143,7 @@ void main() {
         fetchedAt: DateTime(2026, 11, 29),
       );
       expect(builder.primaryTier, GitHubHonorTier.builder);
-      expect(
-          builder.unlockedCommunitySkinIds, {kCommunitySkinWoodblockLamp});
+      expect(builder.unlockedCommunitySkinIds, {kCommunitySkinWoodblockLamp});
       expect(builder.hasPosterChopHonor, isTrue);
 
       final core = GitHubCommunityProfile(
@@ -203,7 +203,8 @@ void main() {
   group('GitHubCommunityService mocked API', () {
     test('aggregates 6 repos, rate limit headers, star & supporters.json',
         () async {
-      final supportersRaw = File('docs/donate/supporters.json').readAsStringSync();
+      final supportersRaw =
+          File('docs/donate/supporters.json').readAsStringSync();
       final supportersB64 = base64Encode(utf8.encode(supportersRaw));
 
       final adapter = _FakeHttpAdapter((options) {
@@ -277,7 +278,8 @@ void main() {
         ..httpClientAdapter = adapter;
       final service = GitHubCommunityService(dio: dio);
 
-      final profile = await service.verifyAndFetchProfile('ghp_test_token_1234');
+      final profile =
+          await service.verifyAndFetchProfile('ghp_test_token_1234');
       expect(profile.login, 'HowcanoeWang');
       expect(profile.rateLimit?.limit, 5000);
       expect(profile.rateLimit?.remaining, 4988);
@@ -303,7 +305,8 @@ void main() {
       );
     });
 
-    test('falls back to bundled supporters.json offline and dynamically updates cache when remote succeeds',
+    test(
+        'falls back to bundled supporters.json offline and dynamically updates cache when remote succeeds',
         () async {
       final bundledRaw = File('docs/donate/supporters.json').readAsStringSync();
       String? savedCache;
@@ -314,15 +317,18 @@ void main() {
         if (path == '/user') {
           return _jsonBody({'login': 'fishdivinity', 'name': 'fishdivinity'});
         }
-        if (path == '/search/issues') return _jsonBody({'total_count': 0, 'items': []});
+        if (path == '/search/issues') {
+          return _jsonBody({'total_count': 0, 'items': []});
+        }
         if (path.endsWith('/commits')) return _jsonBody([]);
         if (path == '/user/starred/TNT-Likely/BeeCount') {
           return ResponseBody.fromString('', 404);
         }
         return _jsonBody({}, statusCode: 404);
       });
-      final offlineDio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
-        ..httpClientAdapter = offlineAdapter;
+      final offlineDio =
+          Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+            ..httpClientAdapter = offlineAdapter;
       final offlineService = GitHubCommunityService(
         dio: offlineDio,
         bundledSupportersLoader: () async => bundledRaw,
@@ -330,7 +336,8 @@ void main() {
         cachedSupportersSaver: (raw) async => savedCache = raw,
       );
 
-      final offlineProfile = await offlineService.verifyAndFetchProfile('ghp_ok');
+      final offlineProfile =
+          await offlineService.verifyAndFetchProfile('ghp_ok');
       expect(offlineProfile.donation?.amountCny, 150);
       expect(offlineProfile.primaryTier, GitHubHonorTier.hiveGuardian);
 
@@ -348,12 +355,15 @@ void main() {
         if (path == '/user') {
           return _jsonBody({'login': 'brand_new_donor', 'name': 'New Patron'});
         }
-        if (path == '/search/issues') return _jsonBody({'total_count': 0, 'items': []});
+        if (path == '/search/issues') {
+          return _jsonBody({'total_count': 0, 'items': []});
+        }
         if (path.endsWith('/commits')) return _jsonBody([]);
         if (path == '/user/starred/TNT-Likely/BeeCount') {
           return ResponseBody.fromString('', 404);
         }
-        if (path == '/repos/TNT-Likely/BeeCount/contents/docs/donate/supporters.json') {
+        if (path ==
+            '/repos/TNT-Likely/BeeCount/contents/docs/donate/supporters.json') {
           return _jsonBody({
             'encoding': 'base64',
             'content': base64Encode(utf8.encode(updatedJson)),
@@ -361,8 +371,9 @@ void main() {
         }
         return _jsonBody({}, statusCode: 404);
       });
-      final onlineDio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
-        ..httpClientAdapter = onlineAdapter;
+      final onlineDio =
+          Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+            ..httpClientAdapter = onlineAdapter;
       final onlineService = GitHubCommunityService(
         dio: onlineDio,
         bundledSupportersLoader: () async => bundledRaw,
@@ -378,6 +389,80 @@ void main() {
   });
 
   group('UpdateChecker with GitHub token & rate-limit handling', () {
+    const apk =
+        'https://github.com/TNT-Likely/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
+    Map<String, dynamic> release(String url) => {
+          'tag_name': 'v9.9.9',
+          'body': 'Release',
+          'draft': false,
+          'prerelease': false,
+          'html_url':
+              'https://github.com/TNT-Likely/BeeCount/releases/tag/v9.9.9',
+          'assets': [
+            {'name': 'beecount-9.9.9.apk', 'browser_download_url': url}
+          ],
+        };
+    test(
+        'valid mirror response avoids official request and sends no credentials',
+        () async {
+      final adapter = _FakeHttpAdapter((_) => _jsonBody(release(apk)));
+      final client = Dio(BaseOptions(
+          headers: {'Authorization': 'sentinel', 'Cookie': 'secret'}))
+        ..httpClientAdapter = adapter;
+      final result = await UpdateChecker.checkUpdate(
+          dio: client,
+          tokenOverride: 'test-token',
+          currentVersionOverride: () async => '4.1.1');
+      expect(result.downloadUrl, apk);
+      final request = adapter.requests.single;
+      expect(request.uri.host, 'gh-proxy.com');
+      expect(request.followRedirects, isFalse);
+      expect(request.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('authorization')));
+      expect(request.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('cookie')));
+    });
+
+    for (final problem in [
+      'unexpected link',
+      'HTML',
+      'empty assets',
+      'timeout',
+      'rate limited',
+      'draft',
+      'wrong repository'
+    ]) {
+      test('$problem on mirror falls back to authenticated official API',
+          () async {
+        final adapter = _FakeHttpAdapter((opts) {
+          if (opts.uri.host == 'api.github.com') return _jsonBody(release(apk));
+          if (problem == 'timeout') {
+            throw DioException.connectionTimeout(
+                timeout: const Duration(seconds: 1), requestOptions: opts);
+          }
+          if (problem == 'HTML') return ResponseBody.fromString('<html/>', 200);
+          if (problem == 'rate limited') return _jsonBody({}, statusCode: 429);
+          final data = release(problem == 'unexpected link'
+              ? 'https://example.org/file.apk'
+              : apk);
+          if (problem == 'empty assets') data['assets'] = [];
+          if (problem == 'draft') data['draft'] = true;
+          if (problem == 'wrong repository') {
+            data['html_url'] =
+                'https://github.com/other/project/releases/tag/v9.9.9';
+          }
+          return _jsonBody(data);
+        });
+        final result = await UpdateChecker.checkUpdate(
+            dio: Dio()..httpClientAdapter = adapter,
+            tokenOverride: 'test',
+            currentVersionOverride: () async => '4.1.1');
+        expect(adapter.requests.map((r) => r.uri.host),
+            ['gh-proxy.com', 'api.github.com']);
+        expect(adapter.requests.last.headers['Authorization'], 'Bearer test');
+        expect(result.downloadUrl, apk);
+      });
+    }
     test('sends Bearer token when configured and detects update', () async {
       await GitHubTokenStore.saveToken('ghp_update_token_9999');
       final adapter = _FakeHttpAdapter((options) {
@@ -388,7 +473,8 @@ void main() {
             'assets': [
               {
                 'name': 'beecount-9.9.9.apk',
-                'browser_download_url': 'https://example.com/beecount-9.9.9.apk',
+                'browser_download_url':
+                    'https://example.com/beecount-9.9.9.apk',
               },
             ],
           },
@@ -407,7 +493,7 @@ void main() {
       expect(result.hasUpdate, isTrue);
       expect(result.version, '9.9.9');
       expect(
-        adapter.requests.first.headers['Authorization'],
+        adapter.requests.last.headers['Authorization'],
         'Bearer ghp_update_token_9999',
       );
     });
@@ -416,6 +502,9 @@ void main() {
       await GitHubTokenStore.saveToken('ghp_expired_token_1111');
       var callCount = 0;
       final adapter = _FakeHttpAdapter((options) {
+        if (options.uri.host != 'api.github.com') {
+          return _jsonBody({}, statusCode: 503);
+        }
         callCount++;
         if (callCount == 1) {
           return _jsonBody({'message': 'Bad credentials'}, statusCode: 401);
@@ -435,7 +524,7 @@ void main() {
       expect(result.hasUpdate, isFalse);
       expect(result.message, '__UPDATE_ALREADY_LATEST_SIMPLE__');
       expect(callCount, 2);
-      expect(adapter.requests[1].headers['Authorization'], isNull);
+      expect(adapter.requests.last.headers['Authorization'], isNull);
       expect(await GitHubTokenStore.isTokenMarkedInvalid(), isTrue);
     });
 
@@ -459,7 +548,8 @@ void main() {
       );
       expect(result.hasUpdate, isFalse);
       expect(result.message, '__UPDATE_CHECK_RATE_LIMITED__');
-      expect(adapter.requests.length, 1);
+      expect(adapter.requests.map((r) => r.uri.host),
+          ['gh-proxy.com', 'api.github.com']);
     });
   });
 
@@ -475,7 +565,8 @@ void main() {
       expect(container.read(headerSkinProvider), kHeaderSkinNone);
     });
 
-    testWidgets('GitHubCommunityPage renders bound TNT-Likely Co-Creator passport & Scheme A chop',
+    testWidgets(
+        'GitHubCommunityPage renders bound TNT-Likely Co-Creator passport & Scheme A chop',
         (tester) async {
       final profile = GitHubCommunityProfile(
         login: 'TNT-Likely',
@@ -509,7 +600,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('github-passport-card')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('github-passport-card')), findsOneWidget);
       expect(find.text('蜂巢共创者'), findsAtLeastNWidgets(1));
       expect(find.text('4990 / 5000'), findsOneWidget);
       expect(find.text('CO-CREATOR'), findsOneWidget);
