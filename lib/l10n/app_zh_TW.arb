@@ -4176,5 +4176,8 @@
       }
     }
   },
-  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟"
+  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
+  "creditCardBillingDayRequired": "請選擇帳單日",
+  "creditCardPaymentDueDayRequired": "請選擇還款日",
+  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒"
 }

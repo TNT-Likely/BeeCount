@@ -5840,5 +5840,8 @@
       }
     }
   },
-  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser."
+  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser.",
+  "creditCardBillingDayRequired": "Please select a billing day",
+  "creditCardPaymentDueDayRequired": "Please select a payment due day",
+  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders"
 }

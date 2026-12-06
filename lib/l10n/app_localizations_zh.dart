@@ -10763,6 +10763,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pollLoadFailed => '无法加载投票页，请检查网络或使用浏览器打开';
+
+  @override
+  String get creditCardBillingDayRequired => '请选择账单日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '请选择还款日';
+
+  @override
+  String get creditCardDaysSoftHint => '补充账单日与还款日，以启用本期账单与还款提醒';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21356,4 +21365,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pollLoadFailed => '無法載入投票頁，請檢查網路或使用瀏覽器開啟';
+
+  @override
+  String get creditCardBillingDayRequired => '請選擇帳單日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '請選擇還款日';
+
+  @override
+  String get creditCardDaysSoftHint => '補充帳單日與還款日，以啟用本期帳單與還款提醒';
 }

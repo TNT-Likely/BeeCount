@@ -4858,5 +4858,8 @@
       }
     }
   },
-  "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开"
+  "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开",
+  "creditCardBillingDayRequired": "请选择账单日",
+  "creditCardPaymentDueDayRequired": "请选择还款日",
+  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒"
 }

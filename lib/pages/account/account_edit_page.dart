@@ -212,6 +212,12 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                     }),
                                 const SizedBox(height: 10),
                                 _creditDays(l),
+                                if (isEditing &&
+                                    (_billingDay == null ||
+                                        _paymentDueDay == null)) ...[
+                                  const SizedBox(height: 8),
+                                  _creditDaysSoftHint(l),
+                                ],
                                 const Divider(height: 20),
                                 _bankFields(l),
                                 const SizedBox(height: 8),
@@ -300,22 +306,43 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
   Widget _creditDays(AppLocalizations l) =>
       LayoutBuilder(builder: (context, bounds) {
         final billing = _AccountCreditDayField(
+            key: const ValueKey('account-billing-day'),
             label: l.billingDay,
             value: _billingDay,
+            required: !isEditing,
+            requiredMessage: l.creditCardBillingDayRequired,
             onChanged: (v) => setState(() => _billingDay = v));
         final due = _AccountCreditDayField(
+            key: const ValueKey('account-payment-due-day'),
             label: l.paymentDueDay,
             value: _paymentDueDay,
+            required: !isEditing,
+            requiredMessage: l.creditCardPaymentDueDayRequired,
             onChanged: (v) => setState(() => _paymentDueDay = v));
         return bounds.maxWidth < 300 ||
                 MediaQuery.textScalerOf(context).scale(12) > 14
-            ? Column(children: [billing, due])
-            : Row(children: [
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [billing, const SizedBox(height: 4), due])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: billing),
                 const SizedBox(width: 8),
                 Expanded(child: due)
               ]);
       });
+
+  Widget _creditDaysSoftHint(AppLocalizations l) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+        key: const ValueKey('account-credit-days-soft-hint'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+            color: beeToneColor(context, BeeTone.warning)
+                .withValues(alpha: dark ? .14 : .10),
+            borderRadius: BorderRadius.circular(12)),
+        child:
+            BeeStatus(label: l.creditCardDaysSoftHint, tone: BeeTone.warning));
+  }
 
   Widget _bankFields(AppLocalizations l) =>
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -339,42 +366,118 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
 
 class _AccountCreditDayField extends StatelessWidget {
   const _AccountCreditDayField(
-      {required this.label, required this.value, required this.onChanged});
+      {super.key,
+      required this.label,
+      required this.value,
+      required this.onChanged,
+      this.required = false,
+      this.requiredMessage});
   final String label;
   final int? value;
   final ValueChanged<int?> onChanged;
+  final bool required;
+  final String? requiredMessage;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return BeeMenuRow(
-        title: label,
-        subtitle: value == null ? l.selectDay : l.dayOfMonth(value!),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (value != null)
-            IconButton(
-                tooltip: l.commonRemove,
-                onPressed: () => onChanged(null),
-                icon: const BeeLineIcon('X', size: 16)),
-          const BeeLineIcon('ChevronDown', size: 16)
-        ]),
-        onTap: () => showBeeSheet<void>(context,
-            title: label,
-            child: SingleChildScrollView(
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-              for (var day = 1; day <= 28; day++)
-                SizedBox(
-                    width: 58,
-                    height: 44,
-                    child: BeeButton(
-                        compact: true,
-                        label: '$day',
-                        kind: value == day
-                            ? BeeButtonKind.primary
-                            : BeeButtonKind.secondary,
-                        onPressed: () {
-                          onChanged(day);
-                          Navigator.pop(context);
-                        })),
-            ]))));
+    final theme = Theme.of(context);
+    final errorColor = theme.colorScheme.error;
+    return FormField<int>(
+        initialValue: value,
+        validator: (selected) =>
+            required && selected == null ? requiredMessage : null,
+        builder: (field) {
+          void update(int? next) {
+            field.didChange(next);
+            if (field.hasError) field.validate();
+            onChanged(next);
+          }
+
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                    container: true,
+                    child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () => showBeeSheet<void>(context,
+                            title: label,
+                            child: SingleChildScrollView(
+                                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                              for (var day = 1; day <= 28; day++)
+                                SizedBox(
+                                    width: 58,
+                                    height: 44,
+                                    child: BeeButton(
+                                        compact: true,
+                                        label: '$day',
+                                        kind: value == day
+                                            ? BeeButtonKind.primary
+                                            : BeeButtonKind.secondary,
+                                        onPressed: () {
+                                          update(day);
+                                          Navigator.pop(context);
+                                        })),
+                            ]))),
+                        child: Container(
+                            constraints: const BoxConstraints(minHeight: 53),
+                            decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(13),
+                                border: field.hasError
+                                    ? Border.all(color: errorColor, width: 1.2)
+                                    : null),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 10, horizontal: 12),
+                            child: Row(children: [
+                              Expanded(
+                                  child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Flexible(
+                                              child: Text(label,
+                                                  style: const TextStyle(
+                                                      fontSize: 14))),
+                                          if (required)
+                                            Text(' *',
+                                                style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: errorColor)),
+                                        ]),
+                                    Text(
+                                        value == null
+                                            ? l.selectDay
+                                            : l.dayOfMonth(value!),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: field.hasError
+                                                ? errorColor
+                                                : theme.hintColor)),
+                                  ])),
+                              const SizedBox(width: 8),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                if (value != null)
+                                  IconButton(
+                                      tooltip: l.commonRemove,
+                                      onPressed: () => update(null),
+                                      icon: const BeeLineIcon('X', size: 16)),
+                                const BeeLineIcon('ChevronDown', size: 16)
+                              ]),
+                            ])))),
+                if (field.hasError)
+                  Padding(
+                      padding: const EdgeInsets.only(left: 12, top: 6),
+                      child: Text(field.errorText!,
+                          style: TextStyle(fontSize: 12, color: errorColor))),
+              ]);
+        });
   }
 }
