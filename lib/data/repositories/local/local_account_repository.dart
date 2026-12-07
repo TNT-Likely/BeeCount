@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../db.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../utils/account_type_utils.dart';
+import '../../../utils/credit_card_statement.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../account_repository.dart';
 import '../exceptions.dart';
@@ -992,5 +993,164 @@ class LocalAccountRepository implements AccountRepository {
     return rows
         .map((r) => (r.read<String>('currency')).toUpperCase())
         .toSet();
+  }
+
+  @override
+  Future<CreditCardStatement?> getCreditCardStatement(
+    int accountId, {
+    CreditBillingDayRule rule = CreditBillingDayRule.nextCycle,
+    DateTime? now,
+  }) async {
+    final account = await getAccount(accountId);
+    if (account == null ||
+        account.type != 'credit_card' ||
+        account.billingDay == null) {
+      return null;
+    }
+
+    final referenceNow = now ?? DateTime.now();
+    final cycle = resolveLatestCreditBillingCycle(
+      billingDay: account.billingDay!,
+      paymentDueDay: account.paymentDueDay,
+      rule: rule,
+      now: referenceNow,
+    );
+    final todayEndExclusive = DateTime(
+      referenceNow.year,
+      referenceNow.month,
+      referenceNow.day,
+    ).add(const Duration(days: 1));
+
+    final row = await db.customSelect(
+      '''
+      SELECT
+        COUNT(*) AS total_count,
+        COALESCE(SUM(CASE
+          WHEN happened_at < ?2 THEN
+            (CASE
+              WHEN account_id = ?1 AND type = 'income' THEN amount
+              WHEN account_id = ?1 AND type IN ('expense', 'transfer') THEN -amount
+              ELSE 0 END) +
+            (CASE
+              WHEN to_account_id = ?1 AND type = 'transfer' THEN amount
+              ELSE 0 END)
+          ELSE 0 END), 0) AS opening_delta,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'expense'
+          THEN amount ELSE 0 END), 0) AS normal_expense,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'transfer'
+            AND (to_account_id IS NULL OR to_account_id != ?1)
+          THEN amount ELSE 0 END), 0) AS cash_out_expense,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'income'
+          THEN amount ELSE 0 END), 0) AS cycle_refund,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND to_account_id = ?1 AND type = 'transfer'
+            AND (account_id IS NULL OR account_id != ?1)
+          THEN amount ELSE 0 END), 0) AS cycle_repayment,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?3 AND happened_at < ?4 AND account_id = ?1 AND
+            (type = 'expense' OR (type = 'transfer' AND (to_account_id IS NULL OR to_account_id != ?1)))
+          THEN amount ELSE 0 END), 0) AS unbilled_expense
+      FROM transactions
+      WHERE (account_id = ?1 OR to_account_id = ?1)
+        AND NOT (type = 'transfer' AND account_id = ?1 AND to_account_id = ?1)
+        AND $_kExcludeJoinedSharedLedgerSql
+      ''',
+      variables: [
+        d.Variable.withInt(accountId),
+        d.Variable<DateTime>(cycle.start),
+        d.Variable<DateTime>(cycle.endExclusive),
+        d.Variable<DateTime>(todayEndExclusive),
+      ],
+      readsFrom: {db.transactions, db.ledgers},
+    ).getSingle();
+
+    final totalCount = (row.data['total_count'] as num).toInt();
+    if (totalCount == 0) return null;
+
+    return CreditCardStatement(
+      accountId: accountId,
+      cycle: cycle,
+      rule: rule,
+      openingBalance:
+          account.initialBalance + (row.data['opening_delta'] as num).toDouble(),
+      normalExpense: (row.data['normal_expense'] as num).toDouble(),
+      cashOutExpense: (row.data['cash_out_expense'] as num).toDouble(),
+      refund: (row.data['cycle_refund'] as num).toDouble(),
+      repayment: (row.data['cycle_repayment'] as num).toDouble(),
+      unbilledExpense: (row.data['unbilled_expense'] as num).toDouble(),
+      totalTransactionCount: totalCount,
+    );
+  }
+
+  @override
+  Future<Map<int, CreditCardStatement>> getAllCreditCardStatements({
+    Map<int, CreditBillingDayRule> rules = const {},
+    DateTime? now,
+  }) async {
+    final cards = await (db.select(db.accounts)
+          ..where((a) => a.type.equals('credit_card') & a.billingDay.isNotNull()))
+        .get();
+    if (cards.isEmpty) return const {};
+
+    final referenceNow = now ?? DateTime.now();
+    final cardIds = cards.map((c) => c.id).toList();
+    final cardIdSet = cardIds.toSet();
+    final sharedIds = await _sharedLedgerIds();
+
+    final query = db.selectOnly(db.transactions)
+      ..addColumns([
+        db.transactions.type,
+        db.transactions.amount,
+        db.transactions.accountId,
+        db.transactions.toAccountId,
+        db.transactions.happenedAt,
+      ])
+      ..where(
+        (db.transactions.accountId.isIn(cardIds) |
+            db.transactions.toAccountId.isIn(cardIds)) &
+            db.transactions.ledgerId.isNotIn(sharedIds),
+      );
+
+    final rows = await query.get();
+    final byCard = <int, List<CreditCardTxEntry>>{};
+    for (final r in rows) {
+      final entry = CreditCardTxEntry(
+        type: r.read(db.transactions.type)!,
+        amount: r.read(db.transactions.amount)!,
+        accountId: r.read(db.transactions.accountId),
+        toAccountId: r.read(db.transactions.toAccountId),
+        happenedAt: r.read(db.transactions.happenedAt)!,
+      );
+      if (entry.accountId != null && cardIdSet.contains(entry.accountId)) {
+        (byCard[entry.accountId!] ??= []).add(entry);
+      }
+      if (entry.toAccountId != null &&
+          entry.toAccountId != entry.accountId &&
+          cardIdSet.contains(entry.toAccountId)) {
+        (byCard[entry.toAccountId!] ??= []).add(entry);
+      }
+    }
+
+    final result = <int, CreditCardStatement>{};
+    for (final card in cards) {
+      final txs = byCard[card.id];
+      if (txs == null || txs.isEmpty) continue;
+      final statement = computeCreditCardStatementFromRows(
+        accountId: card.id,
+        initialBalance: card.initialBalance,
+        billingDay: card.billingDay!,
+        paymentDueDay: card.paymentDueDay,
+        rule: rules[card.id] ?? CreditBillingDayRule.nextCycle,
+        transactions: txs,
+        now: referenceNow,
+      );
+      if (statement != null) {
+        result[card.id] = statement;
+      }
+    }
+    return result;
   }
 }

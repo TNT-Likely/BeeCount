@@ -246,14 +246,17 @@ class BeeCompactAccountRow extends StatelessWidget {
       this.badge,
       this.status,
       this.progress,
+      this.creditStatementBanner,
       this.creditLeft,
       this.creditRight,
+      this.creditRightWarning = false,
       this.onRestore,
       this.restoreLabel,
       this.includedLabel});
   final String name, subtitle, amount;
   final Widget icon;
-  final bool hidden;
+  final Widget? creditStatementBanner;
+  final bool hidden, creditRightWarning;
   final VoidCallback onTap, onEdit;
   final String? converted,
       badge,
@@ -371,13 +374,23 @@ class BeeCompactAccountRow extends StatelessWidget {
                                                     color: theme.hintColor))
                                         ])))
                           ]))))),
-      if (progress != null || creditLeft != null || creditRight != null)
+      if (creditStatementBanner != null ||
+          progress != null ||
+          creditLeft != null ||
+          creditRight != null)
         Padding(
             padding: const EdgeInsets.fromLTRB(60, 0, 15, 12),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (creditStatementBanner != null) ...[
+                    creditStatementBanner!,
+                    if (progress != null ||
+                        creditLeft != null ||
+                        creditRight != null)
+                      const SizedBox(height: 8),
+                  ],
                   if (progress != null) ...[
                     ClipRRect(
                         borderRadius: BorderRadius.circular(4),
@@ -398,9 +411,32 @@ class BeeCompactAccountRow extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 9, color: theme.hintColor)),
                         if (creditRight != null)
-                          Text(creditRight!,
-                              style: TextStyle(
-                                  fontSize: 9, color: theme.hintColor))
+                          creditRightWarning
+                              ? Material(
+                                  key: const ValueKey(
+                                      'account-credit-missing-days-tag'),
+                                  color: beeToneColor(context, BeeTone.warning)
+                                      .withValues(
+                                          alpha: theme.brightness ==
+                                                  Brightness.dark
+                                              ? .18
+                                              : .12),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: onEdit,
+                                      child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          child: Text(creditRight!,
+                                              style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: beeToneColor(context,
+                                                      BeeTone.warning))))))
+                              : Text(creditRight!,
+                                  style: TextStyle(
+                                      fontSize: 9, color: theme.hintColor))
                       ])
                 ])),
       if (onRestore != null && restoreLabel != null)

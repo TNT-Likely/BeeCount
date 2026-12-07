@@ -1,4 +1,5 @@
 import '../db.dart';
+import '../../utils/credit_card_statement.dart';
 
 /// 账户余额修改后的落库结果。
 class AccountBalanceUpdateResult {
@@ -102,6 +103,19 @@ abstract class AccountRepository {
 
   /// 获取信用卡已用额度（负余额 = 欠款额度）
   Future<double> getCreditCardUsedAmount(int accountId);
+
+  /// 获取单张信用卡的本期账单摘要（未设账单日或无历史流水返回 null）
+  Future<CreditCardStatement?> getCreditCardStatement(
+    int accountId, {
+    CreditBillingDayRule rule = CreditBillingDayRule.nextCycle,
+    DateTime? now,
+  });
+
+  /// 批量获取所有已设账单日信用卡的本期账单摘要（单次查询，无 N+1）
+  Future<Map<int, CreditCardStatement>> getAllCreditCardStatements({
+    Map<int, CreditBillingDayRule> rules = const {},
+    DateTime? now,
+  });
 
   /// 删除账户
   Future<void> deleteAccount(int id);
