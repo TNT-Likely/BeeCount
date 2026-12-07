@@ -17,6 +17,7 @@ import '../data/db.dart';
 import 'shared_ledger_providers.dart';
 import '../cloud/sync/sync_coordinator.dart';
 import '../cloud/sync/sync_engine.dart';
+import '../cloud/sync/version_gate.dart';
 import '../cloud/sync/sync_providers.dart' as sync_p;
 import '../cloud/transactions_sync_manager.dart';
 import '../models/ledger_display_item.dart';
@@ -508,19 +509,47 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     final db = ref.read(databaseProvider);
 
     // 版本匹配守护：仅在触发必须档（低于 min 版本）时暂停云同步，本地记账不受影响。
-    engine.versionGuard = () async {
-      final runtimeBlock = ref.read(cloudVersionRuntimeBlockProvider);
-      if (runtimeBlock != null && runtimeBlock.isBlocking) {
-        return runtimeBlock;
-      }
-      try {
-        return await ref
-            .read(cloudVersionCompatibilityProvider.future)
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {
-        return null;
-      }
-    };
+    //
+    // issue #152 加固：判定不得读缓存 provider —— 会话跨越服务端升级后缓存仍旧
+    // 版本且被拦同步永不重探；4.1.1 探测失败回落旧快照同样误报。改为带 TTL 的
+    // 实时校验（versionGuard 调用点在引擎 SQLite 事务/同步锁之前，锁外）：
+    // 60s 内沿用上次成功结果；过期现场实时校验；失败 fail-open 放行（真实不
+    // 兼容由同步请求本身暴露）；服务端明确返回旧版本仍拦截。校验成功同步更新
+    // compat 缓存与持久化快照，首页提示卡/云同步页随之自动修正。
+    final beeCloudProvider = runtime.provider is BeeCountCloudProvider
+        ? runtime.provider as BeeCountCloudProvider
+        : null;
+    if (beeCloudProvider != null) {
+      final versionGate = SyncVersionGate(
+        fetchServerVersion: beeCloudProvider.fetchServerVersion,
+        currentAppVersion: () => ref.read(currentAppVersionProvider.future),
+        onVerified: (info) =>
+            applyVerifiedCloudServerInfo(ref, beeCloudProvider, info),
+      );
+      engine.versionGuard = () async {
+        final runtimeBlock = ref.read(cloudVersionRuntimeBlockProvider);
+        if (runtimeBlock != null && runtimeBlock.isBlocking) {
+          return runtimeBlock;
+        }
+        return versionGate.resolve();
+      };
+    } else {
+      // SyncEngine 仅在 BeeCount Cloud 分支构造（provider 必为
+      // BeeCountCloudProvider）；此分支只作防御兜底，维持旧缓存判定语义。
+      engine.versionGuard = () async {
+        final runtimeBlock = ref.read(cloudVersionRuntimeBlockProvider);
+        if (runtimeBlock != null && runtimeBlock.isBlocking) {
+          return runtimeBlock;
+        }
+        try {
+          return await ref
+              .read(cloudVersionCompatibilityProvider.future)
+              .timeout(const Duration(seconds: 4));
+        } catch (_) {
+          return null;
+        }
+      };
+    }
     engine.onUpgradeRequired = (compatibility) {
       ref.read(cloudVersionRuntimeBlockProvider.notifier).state = compatibility;
     };
@@ -910,6 +939,46 @@ Future<Set<String>> loadPersistedCloudCapabilities(
       .toSet();
 }
 
+/// 将一次成功探测的服务端版本信息落到 per-origin 持久化快照与能力缓存
+/// （`beecountCloudServerInfoProvider` 探测成功与同步入口实时校验成功共用，
+/// 作为断网/重启时的零网络兜底数据源）。
+Future<void> persistCloudServerInfoSnapshot(
+  BeeCountCloudProvider cloud,
+  BeeCountCloudServerVersion info,
+) async {
+  final baseUrl = cloud.baseUrl;
+  if (baseUrl != null && baseUrl.isNotEmpty) {
+    await CloudServiceStore.recordCloudRecurringSupport(
+      baseUrl: baseUrl,
+      apiPrefix: cloud.apiPrefix ?? '/api/v1',
+      supported: info.capabilities.contains('recurring_rules_v1'),
+    );
+  }
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(
+    _cloudServerInfoPrefsKey(cloud),
+    jsonEncode(info.toJson()),
+  );
+  await prefs.setStringList(
+    _cloudCapabilitiesPrefsKey(cloud),
+    info.capabilities.toList(),
+  );
+}
+
+/// 同步入口实时版本校验成功后的共享落地：写 per-origin 快照并失效 compat
+/// 缓存链，首页提示卡/我的页徽标/云同步页 watch 同一数据源，随之自动修正。
+/// 校验失败路径不会走到这里（不覆盖现有缓存）。
+Future<void> applyVerifiedCloudServerInfo(
+  Ref ref,
+  BeeCountCloudProvider cloud,
+  BeeCountCloudServerVersion info,
+) async {
+  if (info.version.isEmpty) return;
+  await persistCloudServerInfoSnapshot(cloud, info);
+  ref.invalidate(beecountCloudServerInfoProvider);
+  ref.invalidate(cloudVersionCompatibilityProvider);
+}
+
 /// BeeCount Cloud 公开 `/version` 完整信息（版本号、App 最低/推荐版本与能力）。
 ///
 /// 仅在切换云服务实例、手动「重新检测」或云同步页下拉刷新时重新探测，
@@ -924,23 +993,7 @@ final beecountCloudServerInfoProvider =
           const Duration(seconds: 6),
         );
     if (info.version.isNotEmpty) {
-      final baseUrl = cloud.baseUrl;
-      if (baseUrl != null && baseUrl.isNotEmpty) {
-        await CloudServiceStore.recordCloudRecurringSupport(
-          baseUrl: baseUrl,
-          apiPrefix: cloud.apiPrefix ?? '/api/v1',
-          supported: info.capabilities.contains('recurring_rules_v1'),
-        );
-      }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _cloudServerInfoPrefsKey(cloud),
-        jsonEncode(info.toJson()),
-      );
-      await prefs.setStringList(
-        _cloudCapabilitiesPrefsKey(cloud),
-        info.capabilities.toList(),
-      );
+      await persistCloudServerInfoSnapshot(cloud, info);
     }
     return info.version.isEmpty ? null : info;
   } catch (_) {
