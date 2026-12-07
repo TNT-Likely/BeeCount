@@ -98,4 +98,34 @@ void main() {
     expect(find.textContaining('1 USD ='), findsNothing);
     expect(find.textContaining('≈ 86.40 CNY'), findsOneWidget);
   });
+
+  testWidgets('外币输入运算符待输入右操作数时折算预览不归零，且旧版键盘支持切换与退格删运算符', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers (id, name, currency) VALUES (1, 'L', 'CNY')");
+    await tester.pumpWidget(host(
+      initialCurrencyCode: 'USD',
+      initialAmount: 12,
+      initialNativeAmount: 86.4,
+    ));
+    await tester.pumpAndSettle();
+
+    // 长按 +/× 切换到乘法并应用 ×：尚未输入右操作数，折算预览保持 ≈ 86.40 CNY
+    await tester.longPress(find.text('+/×'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('≈ 86.40 CNY'), findsOneWidget);
+
+    // 再次长按 +/× 切回 +：不把 12 × 0 算成 0，折算仍保持 ≈ 86.40 CNY
+    await tester.longPress(find.text('+/×'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('≈ 86.40 CNY'), findsOneWidget);
+
+    // 按退格删除运算符并还原 12，再按退格编辑左操作数为 1（折算 ≈ 7.20 CNY）
+    await tester.tap(find.byIcon(Icons.backspace_outlined));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('≈ 86.40 CNY'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.backspace_outlined));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('≈ 7.20 CNY'), findsOneWidget);
+  });
 }
