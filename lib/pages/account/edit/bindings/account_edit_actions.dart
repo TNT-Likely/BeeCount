@@ -416,28 +416,46 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           }
         }
 
-        if (repo is LocalRepository) {
-          await repo.db.transaction(persist);
-        } else {
-          await persist();
+        // 先落盘账单日归属偏好，再执行 repo.updateAccount() 记录 user-global
+        // account sync change，确保外发 push payload 必然读取到最新偏好；若后续
+        // DB 事务失败则回滚还原旧偏好。
+        final accountId = widget.account!.id;
+        CreditBillingDayRule? previousRule;
+        final touchedBillingRule = isCreditCard || wasCreditCard;
+        if (touchedBillingRule) {
+          previousRule = await CreditCardBillingRuleStore.loadStored(accountId);
+          if (isCreditCard) {
+            await CreditCardBillingRuleStore.save(accountId, _billingDayRule);
+          } else {
+            await CreditCardBillingRuleStore.clear(accountId);
+          }
+        }
+
+        try {
+          if (repo is LocalRepository) {
+            await repo.db.transaction(persist);
+          } else {
+            await persist();
+          }
+        } catch (_) {
+          if (touchedBillingRule) {
+            if (previousRule != null) {
+              await CreditCardBillingRuleStore.save(accountId, previousRule);
+            } else {
+              await CreditCardBillingRuleStore.clear(accountId);
+            }
+          }
+          rethrow;
         }
         if (balanceNeedsUpdate) {
-          ref.invalidate(accountStatsProvider(widget.account!.id));
+          ref.invalidate(accountStatsProvider(accountId));
           ref.read(statsRefreshProvider.notifier).state++;
           ref.read(tagListRefreshProvider.notifier).state++;
         }
 
-        // 保存还款提醒与账单日归属设置
-        if (isCreditCard || wasCreditCard) {
-          await _saveReminderSettings(widget.account!.id);
-          if (isCreditCard) {
-            await CreditCardBillingRuleStore.save(
-              widget.account!.id,
-              _billingDayRule,
-            );
-          } else {
-            await CreditCardBillingRuleStore.clear(widget.account!.id);
-          }
+        // 保存还款提醒并刷新统计（归属偏好已在 DB 写入前落盘）
+        if (touchedBillingRule) {
+          await _saveReminderSettings(accountId);
           if (!balanceNeedsUpdate) {
             ref.read(statsRefreshProvider.notifier).state++;
           }
@@ -469,10 +487,27 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           note: noteText.isNotEmpty ? noteText : null,
         );
 
-        // 保存还款提醒与账单日归属设置
+        // 保存还款提醒与账单日归属设置；若并发后台同步已在落盘前冻结/推送
+        // create change，补记一次 account update change 保证最新归属偏好上传。
         if (isCreditCard) {
-          await _saveReminderSettings(id);
           await CreditCardBillingRuleStore.save(id, _billingDayRule);
+          if (repo is LocalRepository && repo.changeTracker != null) {
+            final created = await repo.getAccount(id);
+            final syncId = created?.syncId;
+            if (syncId != null) {
+              final pending = await repo.changeTracker!
+                  .pendingEntity('account', syncId);
+              if (pending == null || pending.wireJson != null) {
+                await repo.changeTracker!.recordUserGlobalChange(
+                  entityType: 'account',
+                  entityId: id,
+                  entitySyncId: syncId,
+                  action: 'update',
+                );
+              }
+            }
+          }
+          await _saveReminderSettings(id);
           ref.read(statsRefreshProvider.notifier).state++;
         }
       }
@@ -512,6 +547,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           danger: true);
       if (!confirmed || !mounted) return;
       await repo.deleteAccount(widget.account!.id);
+      await CreditCardBillingRuleStore.clear(widget.account!.id);
       if (mounted) {
         PostProcessor.sync(ref, ledgerId: widget.ledgerId);
         Navigator.pop(context, true);

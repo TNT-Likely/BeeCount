@@ -326,6 +326,15 @@ extension SyncEngineApplyExt on SyncEngine {
       if (existing != null) {
         await (db.delete(db.accounts)..where((a) => a.id.equals(existing.id)))
             .go();
+        try {
+          await CreditCardBillingRuleStore.clear(existing.id);
+        } catch (e, st) {
+          logger.warning(
+            'SyncEngine',
+            'pull: 删除账户后清理账单日归属规则失败: account=${existing.id} $e',
+            st,
+          );
+        }
         logger.debug('SyncEngine', 'pull: 删除账户 $syncId');
       }
       return;
@@ -413,6 +422,32 @@ extension SyncEngineApplyExt on SyncEngine {
           );
       activePullCache?.putAccount(syncId, localId);
       logger.debug('SyncEngine', 'pull: 新增账户 $syncId');
+    }
+
+    // 信用卡账单日当天消费归属偏好(#697,缺键保护):
+    // 仅当 payload 含 billingDayRule 键时更新本地 SharedPreferences;
+    // 旧客户端 partial update 不含该键时保留本地值不覆盖;
+    // 若账户类型已由信用卡切为非信用卡,同步清理遗留偏好。
+    try {
+      if (payload.containsKey('billingDayRule')) {
+        final rawRule = payload['billingDayRule'];
+        final parsedRule = rawRule is String
+            ? CreditBillingDayRule.tryFromStorage(rawRule)
+            : null;
+        if (type == 'credit_card' && parsedRule != null) {
+          await CreditCardBillingRuleStore.save(localId, parsedRule);
+        } else {
+          await CreditCardBillingRuleStore.clear(localId);
+        }
+      } else if (type != 'credit_card' && existing?.type == 'credit_card') {
+        await CreditCardBillingRuleStore.clear(localId);
+      }
+    } catch (e, st) {
+      logger.warning(
+        'SyncEngine',
+        'pull: 同步信用卡账单日归属规则失败(保留本地状态): account=$localId $e',
+        st,
+      );
     }
 
     // 登记"已从 server 拉到本地"的标记,防止 _backfillLegacyUserGlobalChanges

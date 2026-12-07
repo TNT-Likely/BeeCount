@@ -18,6 +18,14 @@ enum CreditBillingDayRule {
     return nextCycle;
   }
 
+  /// 仅当 [raw] 为合法已落盘枚举值（`next_cycle` / `current_cycle`）时返回对应规则，
+  /// 缺失或非法值返回 `null`，供 Cloud 同步缺键保护与防御性解析使用。
+  static CreditBillingDayRule? tryFromStorage(String? raw) {
+    if (raw == currentCycle.storageValue) return currentCycle;
+    if (raw == nextCycle.storageValue) return nextCycle;
+    return null;
+  }
+
   /// SharedPreferences key，与 `cc_reminder_enabled_<id>` / `cc_reminder_days_<id>` 保持同一命名规范。
   static String prefKey(int accountId) => 'cc_billing_day_rule_$accountId';
 }

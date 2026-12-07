@@ -38,7 +38,24 @@ extension SyncEngineSerializationExt on SyncEngine {
               ..where((a) => a.id.equals(entityId)))
             .getSingleOrNull();
         if (account == null) return <String, dynamic>{};
-        return EntitySerializer.serializeAccount(account);
+        String? billingDayRule;
+        if (account.type == 'credit_card') {
+          try {
+            billingDayRule =
+                (await CreditCardBillingRuleStore.loadStored(account.id))
+                    ?.storageValue;
+          } catch (e, st) {
+            logger.warning(
+              'SyncEngine',
+              '读取信用卡账单日归属规则失败(降级省略): account=${account.id} $e',
+              st,
+            );
+          }
+        }
+        return EntitySerializer.serializeAccount(
+          account,
+          billingDayRule: billingDayRule,
+        );
 
       case 'exchange_rate_override':
         // 按 entityId 反查行,跟 account 分支同款;行已删(delete change)
@@ -579,6 +596,14 @@ extension SyncEngineSerializationExt on SyncEngine {
     final accounts = await (db.select(db.accounts)
           ..where((a) => a.ledgerId.equals(ledger.id)))
         .get();
+    Map<int, CreditBillingDayRule> billingRules = const {};
+    if (accounts.any((a) => a.type == 'credit_card')) {
+      try {
+        billingRules = await CreditCardBillingRuleStore.loadAll();
+      } catch (e, st) {
+        logger.warning('SyncEngine', '批量读取信用卡账单日归属规则失败(降级省略): $e', st);
+      }
+    }
     final categories = await db.select(db.categories).get();
     final tags = await db.select(db.tags).get();
 
@@ -617,8 +642,14 @@ extension SyncEngineSerializationExt on SyncEngine {
       'currency': ledger.currency,
       'monthStartDay': ledger.monthStartDay,
       'count': items.length,
-      'accounts':
-          accounts.map((a) => EntitySerializer.serializeAccount(a)).toList(),
+      'accounts': accounts
+          .map((a) => EntitySerializer.serializeAccount(
+                a,
+                billingDayRule: a.type == 'credit_card'
+                    ? billingRules[a.id]?.storageValue
+                    : null,
+              ))
+          .toList(),
       'categories': categories.map((c) {
         String? parentName;
         String? parentSyncId;

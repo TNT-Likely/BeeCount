@@ -19,8 +19,14 @@ class CreditCardBillingRuleStore {
   static const _prefix = 'cc_billing_day_rule_';
 
   static Future<CreditBillingDayRule> load(int accountId) async {
+    return await loadStored(accountId) ?? CreditBillingDayRule.nextCycle;
+  }
+
+  /// 仅读取已显式落盘的归属偏好；未落盘或非法值返回 `null`，避免同步层
+  /// 把未配置本地偏好的卡误序列化为默认值覆盖远端。
+  static Future<CreditBillingDayRule?> loadStored(int accountId) async {
     final prefs = await SharedPreferences.getInstance();
-    return CreditBillingDayRule.fromStorage(
+    return CreditBillingDayRule.tryFromStorage(
       prefs.getString(CreditBillingDayRule.prefKey(accountId)),
     );
   }
@@ -32,7 +38,8 @@ class CreditCardBillingRuleStore {
       if (!key.startsWith(_prefix)) continue;
       final id = int.tryParse(key.substring(_prefix.length));
       if (id == null) continue;
-      map[id] = CreditBillingDayRule.fromStorage(prefs.getString(key));
+      final parsed = CreditBillingDayRule.tryFromStorage(prefs.getString(key));
+      if (parsed != null) map[id] = parsed;
     }
     return map;
   }

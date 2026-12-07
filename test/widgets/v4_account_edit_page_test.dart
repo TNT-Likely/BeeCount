@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -7,6 +8,7 @@ import 'package:beecount/data/repositories/account_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/credit_card_statement.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +37,49 @@ class _FailingAdjustmentRepository extends LocalRepository {
         note: note);
     if (fail) throw StateError('Synthetic adjustment rollback');
     return result;
+  }
+}
+
+class _RuleSyncInspectRepository extends LocalRepository {
+  _RuleSyncInspectRepository(super.db, {super.changeTracker});
+  CreditBillingDayRule? ruleObservedDuringUpdate;
+  bool failUpdate = false;
+
+  @override
+  Future<void> updateAccount(
+    int id, {
+    String? name,
+    String? type,
+    String? currency,
+    double? initialBalance,
+    double? creditLimit,
+    int? billingDay,
+    int? paymentDueDay,
+    bool clearCreditCardFields = false,
+    String? bankName,
+    String? cardLastFour,
+    String? note,
+    bool clearMetadataFields = false,
+    bool? hidden,
+  }) async {
+    ruleObservedDuringUpdate = await CreditCardBillingRuleStore.loadStored(id);
+    if (failUpdate) throw StateError('Synthetic updateAccount failure');
+    await super.updateAccount(
+      id,
+      name: name,
+      type: type,
+      currency: currency,
+      initialBalance: initialBalance,
+      creditLimit: creditLimit,
+      billingDay: billingDay,
+      paymentDueDay: paymentDueDay,
+      clearCreditCardFields: clearCreditCardFields,
+      bankName: bankName,
+      cardLastFour: cardLastFour,
+      note: note,
+      clearMetadataFields: clearMetadataFields,
+      hidden: hidden,
+    );
   }
 }
 
@@ -685,4 +730,62 @@ void main() {
       await close(tester);
     });
   }
+
+  testWidgets('编辑信用卡仅切换归属规则时先写偏好再记同步变更，DB 失败自动回滚偏好', (tester) async {
+    final tracker = ChangeTracker(db);
+    final inspectRepo = _RuleSyncInspectRepository(db, changeTracker: tracker);
+    container.dispose();
+    repo = inspectRepo;
+    container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      repositoryProvider.overrideWithValue(repo),
+      currentLedgerIdProvider.overrideWith((ref) => 1),
+      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+    ]);
+    final id = await repo.createAccount(
+      ledgerId: 1,
+      name: '归属同步测试卡',
+      type: 'credit_card',
+      billingDay: 5,
+      paymentDueDay: 23,
+      syncId: 'cc-rule-sync-widget',
+    );
+    await tracker.markPushed(
+      (await tracker.getUnpushedChangesForLedger(0)).map((c) => c.id).toList(),
+    );
+    await CreditCardBillingRuleStore.save(id, CreditBillingDayRule.nextCycle);
+
+    // 1. DB 写入失败时，归属偏好回滚回旧值 nextCycle
+    inspectRepo.failUpdate = true;
+    final account = (await repo.getAccount(id))!;
+    await open(tester, account: account);
+    final seg = find.byKey(const ValueKey('account-credit-billing-rule-segmented'));
+    await tester.ensureVisible(seg);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('计入本期'));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(inspectRepo.ruleObservedDuringUpdate, CreditBillingDayRule.currentCycle);
+    expect(await CreditCardBillingRuleStore.loadStored(id), CreditBillingDayRule.nextCycle);
+    expect(await tracker.getUnpushedChangesForLedger(0), isEmpty);
+
+    // 2. DB 正常写入时，updateAccount 阶段即可读到最新 currentCycle，并登记 user-global account change
+    inspectRepo.failUpdate = false;
+    inspectRepo.ruleObservedDuringUpdate = null;
+    await save(tester);
+    expect(inspectRepo.ruleObservedDuringUpdate, CreditBillingDayRule.currentCycle);
+    expect(await CreditCardBillingRuleStore.loadStored(id), CreditBillingDayRule.currentCycle);
+    final unpushed = await tracker.getUnpushedChangesForLedger(0);
+    expect(
+      unpushed.any(
+        (c) =>
+            c.entityType == 'account' &&
+            c.entitySyncId == 'cc-rule-sync-widget' &&
+            c.action == 'update',
+      ),
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 }
