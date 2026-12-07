@@ -10,11 +10,9 @@ import 'package:beecount_business_ui/cloud_backup.dart';
 import '../../../../providers.dart';
 import '../../../shared/dialogs/app_dialogs.dart' show AppDialog;
 import '../../../../l10n/app_localizations.dart';
-import '../../../../services/billing/post_processor.dart';
 import '../../../../cloud/sync_service.dart';
-import '../../../../cloud/transactions_sync_manager.dart';
+import '../cloud_backup_operations.dart';
 import '../../../auth/login_page.dart';
-import '../../sync_preview_dialog.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 
 /// Cache the original auth query outside build; page repaints must not log in again.
@@ -376,150 +374,18 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
   }
 
   Future<void> _upload(SyncService sync, int ledgerId) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-
     setState(() => uploadBusy = true);
-    // 标记为上传中
-    final uploadingIds = container.read(uploadingLedgerIdsProvider);
-    container.read(uploadingLedgerIdsProvider.notifier).state = {
-      ...uploadingIds,
-      ledgerId
-    };
-
     try {
-      await sync.uploadCurrentLedger(ledgerId: ledgerId);
-      if (!mounted) return;
-
-      // 刷新账本列表
-      container.read(ledgerListRefreshProvider.notifier).state++;
-
-      await AppDialog.info(context,
-          title: AppLocalizations.of(context).mineUploadSuccess,
-          message: AppLocalizations.of(context).mineUploadSuccessMessage);
-      Future(() async {
-        try {
-          await sync.refreshCloudFingerprint(ledgerId: ledgerId);
-        } catch (_) {}
-        try {
-          const maxAttempts = 6;
-          var delay = const Duration(milliseconds: 500);
-          for (var i = 0; i < maxAttempts; i++) {
-            final stNow = await sync.getStatus(ledgerId: ledgerId);
-            if (stNow.diff == SyncDiff.inSync) {
-              container.read(lastSyncStatusProvider(ledgerId).notifier).state =
-                  stNow;
-              break;
-            }
-            if (i < maxAttempts - 1) {
-              await Future.delayed(delay);
-              delay *= 2;
-            }
-          }
-          container.read(syncStatusRefreshProvider.notifier).state++;
-          // 再次刷新账本列表确保状态更新
-          container.read(ledgerListRefreshProvider.notifier).state++;
-        } catch (_) {}
-      });
-    } catch (e) {
-      if (!mounted) return;
-      await AppDialog.info(context,
-          title: AppLocalizations.of(context).commonFailed, message: '$e');
+      await uploadCloudBackup(context, ref);
     } finally {
       if (mounted) setState(() => uploadBusy = false);
-      // 移除上传中标记
-      final uploadingIds = container.read(uploadingLedgerIdsProvider);
-      container.read(uploadingLedgerIdsProvider.notifier).state =
-          uploadingIds.where((id) => id != ledgerId).toSet();
     }
   }
 
   Future<void> _download(SyncService sync, int ledgerId) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-
     setState(() => downloadBusy = true);
     try {
-      // 尝试使用 diff 预览模式
-      final syncManager = sync is TransactionsSyncManager ? sync : null;
-
-      if (syncManager != null) {
-        final previewResult = await syncManager.downloadAndPreview(
-          ledgerId: ledgerId,
-        );
-
-        if (!mounted) return;
-
-        if (previewResult == null) {
-          // 云端无数据
-          await AppDialog.info(context,
-              title: AppLocalizations.of(context).mineDownloadComplete,
-              message: AppLocalizations.of(context).mineDownloadResult(0));
-        } else if (previewResult.preview != null) {
-          // v6+ 格式，有 diff 预览
-          final preview = previewResult.preview!;
-          if (preview.isEmpty) {
-            await AppDialog.info(context,
-                title: AppLocalizations.of(context).mineDownloadComplete,
-                message: AppLocalizations.of(context).syncPreviewEmpty);
-          } else {
-            final primaryColor = container.read(primaryColorProvider);
-            final selected = await showSyncPreviewDialog(
-              context,
-              preview: preview,
-              primaryColor: primaryColor,
-            );
-
-            if (selected != null && selected.isNotEmpty && mounted) {
-              final result = await syncManager.applyPreviewChanges(
-                ledgerId: ledgerId,
-                selectedChanges: selected,
-                importData: previewResult.importData,
-              );
-
-              if (!mounted) return;
-              await AppDialog.info(context,
-                  title: AppLocalizations.of(context).mineDownloadComplete,
-                  message: AppLocalizations.of(context)
-                      .syncPreviewApplied(result.totalCount));
-
-              PostProcessor.runAfterDownloadC(container);
-            }
-          }
-        } else {
-          // 旧格式（v5 及以下），全量替换
-          final confirmed = await AppDialog.confirm<bool>(
-                context,
-                title: AppLocalizations.of(context).syncPreviewOldFormat,
-                message:
-                    AppLocalizations.of(context).syncPreviewOldFormatMessage,
-              ) ??
-              false;
-
-          if (confirmed && mounted) {
-            final res = await syncManager.restoreLegacyBackupToCurrentLedger(
-                ledgerId: ledgerId);
-            if (!mounted) return;
-            await AppDialog.info(context,
-                title: AppLocalizations.of(context).mineDownloadComplete,
-                message: AppLocalizations.of(context)
-                    .mineDownloadResult(res.inserted));
-            PostProcessor.runAfterDownloadC(container);
-          }
-        }
-      } else {
-        // 非 TransactionsSyncManager，走原逻辑
-        final res =
-            await sync.downloadAndRestoreToCurrentLedger(ledgerId: ledgerId);
-        if (!mounted) return;
-        await AppDialog.info(context,
-            title: AppLocalizations.of(context).mineDownloadComplete,
-            message:
-                AppLocalizations.of(context).mineDownloadResult(res.inserted));
-        PostProcessor.runAfterDownloadC(container);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      await AppDialog.error(context,
-          title: AppLocalizations.of(context).commonFailed, message: '$e');
+      await downloadCloudBackup(context, ref);
     } finally {
       if (mounted) setState(() => downloadBusy = false);
     }

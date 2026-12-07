@@ -9,9 +9,11 @@ void main() {
     String text = '午饭 35',
     bool isForeground = true,
     bool allowsExplicitMemory = false,
+    List<Map<String, Object?>> toolData = const [],
   }) =>
       AgentRequest(
         text: text,
+        toolData: toolData,
         scope: AgentScope(
           id: 'user-1',
           ledgerId: 1,
@@ -32,6 +34,8 @@ void main() {
             allowsExplicitMemory: true));
     for (final name in [
       'record_transaction_from_text',
+      'update_transaction',
+      'create_category',
       'save_explicit_memory',
       'forget_memory'
     ]) {
@@ -49,6 +53,63 @@ void main() {
             .decide(readOnly, AgentToolCall(name: 'get_period_overview'))
             .isAllowed,
         isTrue);
+  });
+
+  test('ledger write tools require explicit current-message intent', () {
+    final update = AgentToolCall(
+      name: 'update_transaction',
+      arguments: const {'transactionId': 42, 'amount': 48},
+    );
+    final create = AgentToolCall(
+      name: 'create_category',
+      arguments: const {'name': '宠物', 'kind': 'expense'},
+    );
+
+    expect(
+      policy
+          .decide(
+            request(text: '把第 42 笔改成 48 元', toolData: [
+              {
+                'name': 'query_transactions',
+                'data': {
+                  'items': [
+                    {'id': 42, 'ledgerId': 1}
+                  ]
+                }
+              }
+            ]),
+            update,
+          )
+          .isAllowed,
+      isTrue,
+    );
+    expect(policy.decide(request(text: '把第 42 笔改成 48 元'), update).isAllowed,
+        isFalse);
+    expect(
+      policy.decide(request(text: '新增一个宠物支出分类'), create).isAllowed,
+      isTrue,
+    );
+    expect(policy.decide(request(text: '最近花了多少'), update).isAllowed, isFalse);
+    expect(
+        policy.decide(request(text: '不要修改第 42 笔'), update).isAllowed, isFalse);
+    expect(
+      policy
+          .decide(request(text: '新增一个宠物支出分类', isForeground: false), create)
+          .isAllowed,
+      isFalse,
+    );
+    expect(
+      policy
+          .decide(
+            request(text: '把第 42 笔改成 48 元'),
+            AgentToolCall(
+              name: 'update_transaction',
+              arguments: const {'transactionId': 42, 'ledgerId': 2},
+            ),
+          )
+          .isAllowed,
+      isFalse,
+    );
   });
 
   test('P0 policy permits record only for the current foreground user text',

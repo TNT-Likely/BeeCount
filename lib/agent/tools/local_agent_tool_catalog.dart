@@ -281,6 +281,73 @@ final class LocalAgentToolCatalog {
       },
     ),
     core.AgentNativeToolDefinition(
+      name: 'update_transaction',
+      description:
+          '修改当前账本中用户明确指出的一笔已有交易，属于写操作，需要通过权限策略。transactionId 必须来自本轮 query_transactions 的真实查询结果；不知道 ID 时先查询，禁止猜测、批量更新或跨账本修改。只能修改当前交易类型允许的字段，不能修改交易类型。只传需要改变的字段，未传字段保持不变。金额必须大于零；note 传空字符串可清空备注。成功后返回实际落库的完整交易，失败时不得声称已修改。',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'transactionId': {
+            'type': 'integer',
+            'description': '本次查询返回的交易 ID。',
+            'minimum': 1,
+          },
+          'amount': {'type': 'number', 'exclusiveMinimum': 0},
+          'categoryId': {
+            'type': 'integer',
+            'description': '本次查询返回的分类 ID。与 categoryName 二选一。'
+          },
+          'categoryName': {
+            'type': 'string',
+            'description': '已有分类的完整名称；重名或不匹配会失败，不会自动创建。'
+          },
+          'accountId': {'type': 'integer', 'description': '已有账户 ID。'},
+          'accountName': {'type': 'string', 'description': '已有账户完整名称。'},
+          'toAccountId': {'type': 'integer', 'description': '转账的已有目标账户 ID。'},
+          'toAccountName': {'type': 'string', 'description': '转账目标账户完整名称。'},
+          'happenedAt': {
+            'type': 'string',
+            'description': '新的交易时间，ISO 8601 格式；仅用户明确要求修改时传入。'
+          },
+          'note': {'type': 'string', 'maxLength': 160},
+          'excludeFromStats': {
+            'type': 'boolean',
+            'description': '是否从收支统计排除；仅用户明确要求时修改。'
+          },
+          'excludeFromBudget': {
+            'type': 'boolean',
+            'description': '是否从预算用量排除；仅用户明确要求时修改。'
+          },
+        },
+        'required': ['transactionId'],
+        'additionalProperties': false,
+      },
+    ),
+    core.AgentNativeToolDefinition(
+      name: 'create_category',
+      description:
+          '在当前账本中新建一个支出或收入分类，属于写操作，需要通过权限策略。只有用户当前消息明确要求新建分类时调用；修改交易分类不会自动创建。name 为 1-10 个字符，同类型重名会失败。默认创建一级分类；只有用户明确指定已有父分类时才传 parentId 或 parentName。icon 可省略，由应用选择默认图标。成功结果返回实际分类 ID，不要复用失败或推测的 ID。',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'name': {'type': 'string', 'minLength': 1, 'maxLength': 10},
+          'kind': {
+            'type': 'string',
+            'enum': ['expense', 'income'],
+            'description': 'expense 为支出，income 为收入。'
+          },
+          'icon': {
+            'type': 'string',
+            'description': '可选，应用支持的 Material 分类图标 key。'
+          },
+          'parentId': {'type': 'integer', 'description': '可选，已有同类型一级分类 ID。'},
+          'parentName': {'type': 'string', 'description': '可选，已有同类型一级分类完整名称。'},
+        },
+        'required': ['name', 'kind'],
+        'additionalProperties': false,
+      },
+    ),
+    core.AgentNativeToolDefinition(
       name: 'forget_memory',
       description:
           '删除用户明确指定的本地记忆，只影响当前应用中的本地记录，属于写操作，需要通过权限策略。只有用户明确要求忘记且提供目标记忆 ID 时才可调用。结果返回 forgotten，不泄露其他账本信息。',

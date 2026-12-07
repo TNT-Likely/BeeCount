@@ -20,9 +20,11 @@ import '../../services/billing/bill_creation_service.dart'
     show BillCategoryNeedsChoice;
 import '../../services/data/tag_seed_service.dart';
 import '../../utils/month_range.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 import '../memory/agent_memory_repository.dart';
 import 'local_agent_tool_catalog.dart';
 import 'local_agent_transaction_summary.dart';
+import 'local_agent_write_gateway.dart';
 
 final class AgentCategoryReference {
   const AgentCategoryReference({
@@ -67,6 +69,26 @@ final class AgentTagReference {
   final String name;
 
   Map<String, Object?> toToolData() => {'id': id, 'name': name};
+}
+
+final class AgentLedgerReferences {
+  const AgentLedgerReferences({
+    required this.accounts,
+    required this.expenseCategories,
+    required this.incomeCategories,
+  });
+
+  final List<AgentAccountReference> accounts;
+  final List<AgentCategoryReference> expenseCategories;
+  final List<AgentCategoryReference> incomeCategories;
+
+  Map<String, Object?> toContextData() => {
+        'accounts': accounts.map((item) => item.toToolData()).toList(),
+        'expenseCategories':
+            expenseCategories.map((item) => item.toToolData()).toList(),
+        'incomeCategories':
+            incomeCategories.map((item) => item.toToolData()).toList(),
+      };
 }
 
 final class AgentTransactionSummary {
@@ -295,6 +317,8 @@ final class AgentRecordToolResult {
 /// Narrow app-facing port so tools can be tested without a full repository
 /// mock and cannot access any cloud data path.
 abstract interface class LocalAgentToolGateway {
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId);
+
   Future<List<AgentTransactionSummary>> queryTransactions({
     required int ledgerId,
     required DateTime start,
@@ -330,6 +354,14 @@ abstract interface class LocalAgentToolGateway {
     BillInfo? entry,
     AppLocalizations? l10n,
   });
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  });
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  });
   Future<int> saveExplicitMemory({
     required int? ledgerId,
     required String content,
@@ -359,6 +391,48 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
   final LocalAgentTransactionSummaryDataSource _summaryDataSource;
   final AiBookkeeper _bookkeeper;
   final AgentMemoryRepository _memoryRepository;
+  late final BeeCountLocalAgentWriteGateway _writeGateway =
+      BeeCountLocalAgentWriteGateway(_repository, _database);
+
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async {
+    final ledger = await _repository.getLedgerById(ledgerId);
+    final currency = _ledgerCurrency(ledger);
+    final pickerContext = await _database.loadLedgerPickerContext(ledgerId);
+    final accounts = (await _database.filterAccountsForLedger(
+            await _repository.getAllAccounts(), pickerContext))
+        .take(50)
+        .map((account) => AgentAccountReference(
+              id: account.id,
+              name: account.name,
+              currency: _currencyOr(account.currency, fallback: currency),
+            ))
+        .toList();
+    final localCategories = await _repository.getAllCategories();
+    Future<List<Category>> categoriesFor(String kind) async {
+      final categories = await _database.filterCategoriesForLedger(
+          localCategories, pickerContext,
+          kind: kind, topLevelOnly: false);
+      return pickerContext?.isEditorInShared ?? false
+          ? categories
+          : categories.where((category) => category.kind == kind).toList();
+    }
+
+    List<AgentCategoryReference> references(List<Category> categories) =>
+        categories
+            .take(50)
+            .map((category) => AgentCategoryReference(
+                  id: category.id,
+                  name: category.name,
+                  icon: category.icon,
+                ))
+            .toList();
+    return AgentLedgerReferences(
+      accounts: accounts,
+      expenseCategories: references(await categoriesFor('expense')),
+      incomeCategories: references(await categoriesFor('income')),
+    );
+  }
 
   @override
   Future<List<AgentTransactionSummary>> queryTransactions({
@@ -605,6 +679,20 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
     ];
   }
 
+  @override
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  }) =>
+      _writeGateway.updateTransaction(ledgerId: ledgerId, input: input);
+
+  @override
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  }) =>
+      _writeGateway.createCategory(ledgerId: ledgerId, input: input);
+
   Future<List<AgentTransactionSummary>> _summarizeTransactions(
     List<
             ({
@@ -622,7 +710,7 @@ final class BeeCountLocalAgentToolGateway implements LocalAgentToolGateway {
     final ledgerCurrency = _ledgerCurrency(ledger);
     return rows
         .map(
-          (row) => _agentTransactionSummary(
+          (row) => agentTransactionSummary(
             transaction: row.t,
             category: row.category,
             account: row.account,
@@ -671,7 +759,7 @@ AgentBudgetUsageSummary _budgetUsage(BudgetUsage usage) =>
       status: usage.status,
     );
 
-AgentTransactionSummary _agentTransactionSummary({
+AgentTransactionSummary agentTransactionSummary({
   required Transaction transaction,
   required Category? category,
   required Account? account,
@@ -801,6 +889,14 @@ final class LocalAgentTools {
         'record_transaction_from_text',
         _recordTransaction,
       ),
+      'update_transaction': _CallbackTool(
+        'update_transaction',
+        _updateTransaction,
+      ),
+      'create_category': _CallbackTool(
+        'create_category',
+        _createCategory,
+      ),
       'save_explicit_memory': _CallbackTool(
         'save_explicit_memory',
         _saveMemory,
@@ -852,6 +948,34 @@ final class LocalAgentTools {
         'query_transactions',
         resident: true,
         terms: const ['最近几笔', '明细', '交易记录', '账单', '哪几笔', 'details'],
+      ),
+      descriptor(
+        'update_transaction',
+        terms: const [
+          '修改账单',
+          '改金额',
+          '改分类',
+          '改备注',
+          '记错了',
+          '更正',
+          'update transaction',
+          'correct transaction',
+        ],
+        singleUse: true,
+      ),
+      descriptor(
+        'create_category',
+        resident: true,
+        terms: const [
+          '新增分类',
+          '添加分类',
+          '创建类别',
+          '新建分类',
+          'create category',
+          'add category',
+        ],
+        singleUse: true,
+        matcher: _looksLikeCategoryCreation,
       ),
       descriptor(
         'get_period_overview',
@@ -1281,6 +1405,71 @@ final class LocalAgentTools {
     return result.toToolData();
   }
 
+  Future<Map<String, Object?>> _updateTransaction(AgentToolCall call) async {
+    if (scope.ledgerId == null) return const {'success': false};
+    final id = call.arguments['transactionId'];
+    if (id is! int || id < 1) {
+      return const {
+        'success': false,
+        'error': 'invalid_transaction_id',
+        'retryable': false,
+      };
+    }
+    final amount = call.arguments['amount'];
+    final happenedAt = call.arguments['happenedAt'];
+    final parsedDate =
+        happenedAt is String ? DateTime.tryParse(happenedAt) : null;
+    if (amount != null && amount is! num ||
+        happenedAt != null && parsedDate == null) {
+      return const {
+        'success': false,
+        'error': 'invalid_update_arguments',
+        'retryable': true,
+      };
+    }
+    return gateway.updateTransaction(
+      ledgerId: _ledgerId,
+      input: AgentTransactionUpdateInput(
+        transactionId: id,
+        amount: amount is num ? amount.toDouble() : null,
+        type: call.arguments['type'] as String?,
+        categoryId: call.arguments['categoryId'] as int?,
+        categoryName: call.arguments['categoryName'] as String?,
+        accountId: call.arguments['accountId'] as int?,
+        accountName: call.arguments['accountName'] as String?,
+        toAccountId: call.arguments['toAccountId'] as int?,
+        toAccountName: call.arguments['toAccountName'] as String?,
+        happenedAt: parsedDate,
+        note: call.arguments['note'] as String?,
+        excludeFromStats: call.arguments['excludeFromStats'] as bool?,
+        excludeFromBudget: call.arguments['excludeFromBudget'] as bool?,
+      ),
+    );
+  }
+
+  Future<Map<String, Object?>> _createCategory(AgentToolCall call) async {
+    if (scope.ledgerId == null) return const {'success': false};
+    final name = call.arguments['name'];
+    final kind = call.arguments['kind'];
+    if (name is! String || kind is! String) {
+      return const {
+        'success': false,
+        'error': 'invalid_category_arguments',
+        'retryable': true,
+      };
+    }
+    return gateway.createCategory(
+      ledgerId: _ledgerId,
+      input: AgentCategoryWriteInput(
+        name: name,
+        kind: kind,
+        icon: call.arguments['icon'] as String?,
+        parentId: call.arguments['parentId'] as int?,
+        parentName: call.arguments['parentName'] as String?,
+      ),
+    );
+  }
+
   Future<Map<String, Object?>> _saveMemory(AgentToolCall call) async {
     final content = call.arguments['content'];
     if (content is! String || content.trim().isEmpty) {
@@ -1521,6 +1710,12 @@ String? _clip(String? value, int maximumLength) {
   if (value == null || value.length <= maximumLength) return value;
   return '${value.substring(0, maximumLength)}…';
 }
+
+bool _looksLikeCategoryCreation(String query) => RegExp(
+      r'(?:新增|添加|创建|新建).{0,16}(?:分类|类别)|'
+      r'(?:分类|类别).{0,16}(?:新增|添加|创建|新建)|'
+      r'(?:create|add).{0,24}categor',
+    ).hasMatch(query);
 
 bool _looksLikeTransactionEntry(String query) {
   if (!RegExp(r'\d+(?:\.\d+)?').hasMatch(query)) return false;

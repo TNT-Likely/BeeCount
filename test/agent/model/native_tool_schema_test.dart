@@ -48,6 +48,8 @@ void main() {
         'get_budget_status',
         'get_recurring_transactions',
         'record_transaction_from_text',
+        'update_transaction',
+        'create_category',
         'save_explicit_memory',
         'forget_memory',
       ]),
@@ -117,6 +119,17 @@ void main() {
       containsPair('description', '原始交易文本，必须逐字等于用户当前消息。'),
     );
     expect(recordParameters['required'], contains('sourceText'));
+    final updateParameters =
+        definitions['update_transaction']!['parameters'] as Map;
+    expect(updateParameters['required'], ['transactionId']);
+    expect(updateParameters['additionalProperties'], isFalse);
+    final categoryParameters =
+        definitions['create_category']!['parameters'] as Map;
+    expect(categoryParameters['required'], ['name', 'kind']);
+    expect(
+      (categoryParameters['properties'] as Map)['kind']['enum'],
+      ['expense', 'income'],
+    );
 
     final memoryParameters =
         definitions['save_explicit_memory']!['parameters'] as Map;

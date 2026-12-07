@@ -44,6 +44,7 @@ import 'package:beecount/agent/permission/agent_tool_permission.dart';
 import 'package:beecount/agent/runtime/agent_execution_settings.dart';
 import 'package:beecount/agent/permission/shared_preferences_agent_tool_permission_store.dart';
 import 'package:beecount/agent/tools/local_agent_tools.dart';
+import 'package:beecount/agent/tools/local_agent_write_gateway.dart';
 import 'package:beecount/data/db.dart' hide AgentToolCall;
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/services/ai/agent_app_facade.dart';
@@ -139,6 +140,124 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('category request exposes the write tool and creates a real category',
+      () async {
+    final model = _FakeModel([
+      AgentTurn.toolCalls([
+        AgentToolCall(
+          id: 'create-pet-category',
+          name: 'create_category',
+          arguments: const {'name': '宠物', 'kind': 'expense'},
+        ),
+      ]),
+      const AgentTurn.finalText('已新增宠物支出分类。'),
+    ]);
+    final facade = AgentAppFacade(
+      memoryRepository: LocalAgentMemoryRepository(db),
+      toolGateway: gateway,
+      permissionStore: _MemoryPermissionStore(),
+      model: model,
+    );
+
+    final response = await facade.processMessage(
+      message: '新增一个宠物支出分类',
+      ledgerId: 1,
+    );
+
+    expect(response.text, '已新增宠物支出分类。');
+    expect(
+      model.requests.first.availableToolNames,
+      contains('create_category'),
+    );
+    expect(gateway.createdCategories, [
+      (ledgerId: 1, name: '宠物', kind: 'expense'),
+    ]);
+  });
+
+  test('queries a transaction before authorizing its explicit correction',
+      () async {
+    gateway.queryResults = [
+      AgentTransactionSummary(
+        id: 42,
+        ledgerId: 1,
+        type: 'expense',
+        amount: 35,
+        happenedAt: DateTime(2026, 11, 29),
+        note: '午饭',
+        category: const AgentCategoryReference(id: 7, name: '餐饮'),
+      ),
+    ];
+    final facade = AgentAppFacade(
+      memoryRepository: LocalAgentMemoryRepository(db),
+      toolGateway: gateway,
+      permissionStore: _MemoryPermissionStore(
+        permissionOverrides: const {
+          'update_transaction': AgentToolPermission.ask,
+        },
+      ),
+      model: _FakeModel([
+        AgentTurn.toolCalls([
+          AgentToolCall(
+            id: 'find-transaction',
+            name: 'query_transactions',
+            arguments: const {
+              'categoryNames': ['餐饮'],
+              'start': '2026-11-01T00:00:00.000',
+              'end': '2026-12-01T00:00:00.000',
+            },
+          ),
+        ]),
+        AgentTurn.toolCalls([
+          AgentToolCall(
+            id: 'update-transaction',
+            name: 'update_transaction',
+            arguments: const {'transactionId': 42, 'amount': 48},
+          ),
+        ]),
+        const AgentTurn.finalText('金额已改为 48 元。'),
+      ]),
+    );
+
+    final iterator = StreamIterator(
+      facade.processMessageEvents(
+        message: '把刚才那笔餐饮改成 48 元',
+        ledgerId: 1,
+      ),
+    );
+
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isA<AgentToolStartedEvent>());
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isA<AgentToolCompletedEvent>());
+    expect(await iterator.moveNext(), isTrue);
+    final requested = iterator.current as AgentToolAuthorizationRequestedEvent;
+    expect(
+      requested.request.toolName,
+      'update_transaction',
+    );
+    expect(requested.request.arguments, {'transactionId': 42, 'amount': 48});
+    expect(gateway.updatedTransactionIds, isEmpty);
+
+    expect(
+      facade.resolveToolAuthorization(
+        requested.request.authorizationId,
+        AgentToolAuthorizationChoice.allowOnce,
+      ),
+      isTrue,
+    );
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isA<AgentToolStartedEvent>());
+    expect(await iterator.moveNext(), isTrue);
+    expect(iterator.current, isA<AgentToolCompletedEvent>());
+    expect(await iterator.moveNext(), isTrue);
+    expect(
+      (iterator.current as AgentRunCompletedEvent).result.response.text,
+      '金额已改为 48 元。',
+    );
+    expect(await iterator.moveNext(), isFalse);
+    expect(gateway.updatedTransactionIds, [42]);
   });
 
   test('an ambiguous category asks for its children without a receipt',
@@ -1522,8 +1641,23 @@ final class _CapturingModel implements AgentModel {
 }
 
 final class _FakeGateway implements LocalAgentToolGateway {
+  @override
+  Future<AgentLedgerReferences> getLedgerReferences(int ledgerId) async =>
+      const AgentLedgerReferences(
+        accounts: [
+          AgentAccountReference(id: 1, name: '微信支付', currency: 'CNY'),
+        ],
+        expenseCategories: [
+          AgentCategoryReference(id: 2, name: '餐饮'),
+        ],
+        incomeCategories: [],
+      );
+
   final List<String> recordedTexts = [];
   final List<String> savedMemories = [];
+  final List<int> updatedTransactionIds = [];
+  final List<({int ledgerId, String name, String kind})> createdCategories = [];
+  List<AgentTransactionSummary> queryResults = const [];
   bool throwOnQuery = false;
   AgentRecordToolResult recordResult = const AgentRecordToolResult(
     success: true,
@@ -1570,7 +1704,7 @@ final class _FakeGateway implements LocalAgentToolGateway {
     required DateTime end,
   }) async {
     if (throwOnQuery) throw StateError('query failed');
-    return const [];
+    return queryResults;
   }
 
   @override
@@ -1630,6 +1764,25 @@ final class _FakeGateway implements LocalAgentToolGateway {
   }
 
   @override
+  Future<Map<String, Object?>> updateTransaction({
+    required int ledgerId,
+    required AgentTransactionUpdateInput input,
+  }) async {
+    updatedTransactionIds.add(input.transactionId);
+    return {'success': true, 'transactionId': input.transactionId};
+  }
+
+  @override
+  Future<Map<String, Object?>> createCategory({
+    required int ledgerId,
+    required AgentCategoryWriteInput input,
+  }) async {
+    createdCategories
+        .add((ledgerId: ledgerId, name: input.name, kind: input.kind));
+    return {'success': true, 'categoryId': 42};
+  }
+
+  @override
   Future<int> saveExplicitMemory({
     required int? ledgerId,
     required String content,
@@ -1642,17 +1795,21 @@ final class _FakeGateway implements LocalAgentToolGateway {
 final class _MemoryPermissionStore implements AgentToolPermissionStore {
   _MemoryPermissionStore({
     this.permission = AgentToolPermission.alwaysAllow,
+    this.permissionOverrides = const {},
     this.failsPersistence = false,
     this.onPersist,
   });
 
   final AgentToolPermission permission;
+  final Map<String, AgentToolPermission> permissionOverrides;
   final bool failsPersistence;
   final Future<void> Function()? onPersist;
 
   @override
   Future<AgentToolPermission?> permissionFor(String toolName) async =>
-      AgentToolPermissionCatalog.find(toolName) == null ? null : permission;
+      AgentToolPermissionCatalog.find(toolName) == null
+          ? null
+          : permissionOverrides[toolName] ?? permission;
 
   @override
   Future<Map<String, AgentToolPermission>> readAll() async => {

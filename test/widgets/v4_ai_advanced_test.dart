@@ -431,12 +431,12 @@ void main() {
     expect(memory.forgets, 0);
     expect(find.text('Private preference B'), findsOneWidget);
   });
-  scenario('权限9原项默认与两枚举逐项核对', (t) async {
+  scenario('权限原项默认与两枚举逐项核对', (t) async {
     expect(AgentToolPermission.values, hasLength(2));
-    expect(AgentToolPermissionCatalog.descriptors, hasLength(9));
+    expect(AgentToolPermissionCatalog.descriptors, hasLength(11));
     expect(
         AgentToolPermissionCatalog.descriptors.where((d) => d.mutatesLocalData),
-        hasLength(3));
+        hasLength(5));
     await show(t, const AgentPermissionsPage());
     for (final d in AgentToolPermissionCatalog.descriptors) {
       expect(await permissions.permissionFor(d.toolName), d.defaultPermission);
