@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import '../../ai/core/ai_extraction_context.dart';
 import '../../ai/core/ai_extraction_engine.dart';
 import '../../ai/core/bill_info.dart';
@@ -70,6 +72,25 @@ class AiBookkeeper {
     return _engine.extractFromText(text, context, billGuard: billGuard);
   }
 
+  /// 仅从图片提取账单信息(不落库,用于编辑器回填草稿)。
+  Future<List<BillInfo>> extractImageBills({
+    required File image,
+    required int ledgerId,
+    String billGuard = '',
+    CancelToken? cancelToken,
+  }) async {
+    final context = await AiExtractionContext.forLedger(
+      repository: _repo,
+      ledgerId: ledgerId,
+    );
+    return _engine.extractFromImage(
+      image,
+      context,
+      billGuard: billGuard,
+      cancelToken: cancelToken,
+    );
+  }
+
   /// 图片记账(相册 / 相机 / 自动截图)
   ///
   /// [billGuard] 前置过滤段，截图/自动路径传入 [PromptBuilder.billGuardForImage]，
@@ -85,13 +106,18 @@ class AiBookkeeper {
     AppLocalizations? l10n,
     Future<void> Function(int txId, int index)? onSaved,
     void Function()? onSaving,
+    CancelToken? cancelToken,
   }) async {
     final context = await AiExtractionContext.forLedger(
       repository: _repo,
       ledgerId: ledgerId,
     );
-    final bills =
-        await _engine.extractFromImage(image, context, billGuard: billGuard);
+    final bills = await _engine.extractFromImage(
+      image,
+      context,
+      billGuard: billGuard,
+      cancelToken: cancelToken,
+    );
     return persistBills(
       bills: bills,
       ledgerId: ledgerId,
