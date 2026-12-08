@@ -97,6 +97,9 @@ class LocalAccountRepository implements AccountRepository {
     String? cardLastFour,
     String? note,
     String? syncId,
+    String? accountCode,
+    int? parentId,
+    int level = 1,
   }) async {
     // 撞同名抛 DuplicateNameException(name 全局唯一)。静默路径(import /
     // app-link 等)请改用 [upsertAccount]。
@@ -133,6 +136,9 @@ class LocalAccountRepository implements AccountRepository {
         cardLastFour: d.Value(cardLastFour),
         note: d.Value(note),
         syncId: d.Value(syncId ?? _uuid.v4()),
+        accountCode: d.Value(accountCode),
+        parentId: d.Value(parentId),
+        level: d.Value(level),
       );
 
       final id = await db.into(db.accounts).insert(companion);
@@ -184,6 +190,9 @@ class LocalAccountRepository implements AccountRepository {
     String? note,
     bool clearMetadataFields = false,
     bool? hidden,
+    String? accountCode,
+    int? parentId,
+    int? level,
   }) async {
     await (db.update(db.accounts)..where((a) => a.id.equals(id))).write(
       AccountsCompanion(
@@ -198,6 +207,13 @@ class LocalAccountRepository implements AccountRepository {
         cardLastFour: clearMetadataFields ? const d.Value(null) : (cardLastFour != null ? d.Value(cardLastFour) : const d.Value.absent()),
         note: clearMetadataFields ? const d.Value(null) : (note != null ? d.Value(note) : const d.Value.absent()),
         hidden: hidden == null ? const d.Value.absent() : d.Value(hidden),
+        accountCode: accountCode != null
+            ? d.Value(accountCode.isEmpty ? null : accountCode)
+            : const d.Value.absent(),
+        parentId: parentId != null
+            ? (parentId == -1 ? const d.Value(null) : d.Value(parentId))
+            : const d.Value.absent(),
+        level: level != null ? d.Value(level) : const d.Value.absent(),
       ),
     );
   }

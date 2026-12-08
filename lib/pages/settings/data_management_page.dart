@@ -9,6 +9,7 @@ import 'attachments/bindings/attachment_transfer_actions.dart';
 import '../data/import_page.dart';
 import '../data/export_page.dart';
 import '../data/full_data_export_page.dart';
+import '../account/accounts_page.dart';
 import '../category/category_manage_page.dart';
 import '../category/category_migration_page.dart';
 import '../tag/tag_manage_page.dart';
@@ -109,6 +110,8 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
               menu(l.mineExport, 'FileDown', const ExportPage())
             ]),
             section(l.v4DataCategories, [
+              menu(l.accountsTitle, 'Wallet',
+                  const AccountsPage(), '1000/2000 chart of accounts & hierarchy'),
               menu(l.mineCategoryManagement, 'Shapes',
                   const CategoryManagePage(), l.mineCategoryManagementSubtitle),
               menu(

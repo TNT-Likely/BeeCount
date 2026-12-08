@@ -11,6 +11,7 @@ import '../../services/billing/post_processor.dart';
 import '../../utils/currencies.dart';
 import '../../styles/tokens.dart';
 import '../../utils/account_type_utils.dart';
+import '../../utils/chart_of_accounts.dart';
 import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
@@ -21,11 +22,15 @@ part 'edit/bindings/account_edit_actions.dart';
 class AccountEditPage extends ConsumerStatefulWidget {
   final db.Account? account; // null表示新建
   final int ledgerId;
+  final db.Account? parentAccount;
+  final AccountingClass? initialAccountingClass;
 
   const AccountEditPage({
     super.key,
     this.account,
     required this.ledgerId,
+    this.parentAccount,
+    this.initialAccountingClass,
   });
 
   @override
@@ -52,6 +57,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
     'insurance',
     'social_fund',
     'loan',
+    'equity',
   ];
 
   @override
@@ -79,7 +85,33 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                       child: Form(
                           key: _formKey,
                           child: BeePageBody(eager: true, children: [
-                            section('type', [
+                            if (!isEditing)
+                              section('accounting-class', [
+                                const Text(
+                                  'Accounting Class (Chart of Accounts)',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final cls in AccountingClass.values)
+                                      ChoiceChip(
+                                        label: Text(
+                                            '${cls.rootCode} ${cls.label}'),
+                                        selected: _accountingClass == cls,
+                                        onSelected: (_) =>
+                                            _selectAccountingClass(cls),
+                                      ),
+                                  ],
+                                ),
+                              ]),
+                            if (_accountingClass != AccountingClass.revenue &&
+                                _accountingClass != AccountingClass.expenses)
+                              section('type', [
                               BeeAccountTypePicker(
                                   key: const ValueKey('account-type-group'),
                                   groups: [
@@ -113,7 +145,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                   onGroupChanged: (value) => setState(() =>
                                       _typeTab = value == 'daily' ? 0 : 1),
                                   onChanged: _selectType)
-                            ]),
+                              ]),
                             section('basic', [
                               BeeField(
                                   key: const ValueKey('account-name'),
@@ -126,6 +158,28 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                       ? null
                                       : l.accountNameRequired),
                               const SizedBox(height: 10),
+                              BeeField(
+                                  key: const ValueKey('account-code'),
+                                  label: 'Account Number (1000–5000)',
+                                  hint: 'e.g. 1000, 2000, 3000, 4000, 5000',
+                                  controller: _accountCodeController,
+                                  keyboardType: TextInputType.number,
+                                  onChanged: (_) => _codeManuallyEdited = true),
+                              const SizedBox(height: 10),
+                              if (_accountingClass != AccountingClass.revenue &&
+                                  _accountingClass != AccountingClass.expenses) ...[
+                              BeeMenuRow(
+                                  key: const ValueKey('account-parent'),
+                                  title: 'Parent Account',
+                                  subtitle: _parentAccount == null
+                                      ? 'Top-level (${_accountingClass.rootCode} ${_accountingClass.label})'
+                                      : '${effectiveAccountCode(_parentAccount!)} · ${_parentAccount!.name}',
+                                  leading: const Icon(
+                                      Icons.account_tree_outlined,
+                                      size: 20),
+                                  onTap: _pickParentAccount),
+                              const SizedBox(height: 10),
+                              ],
                               BeeMenuRow(
                                   key: const ValueKey('account-currency'),
                                   title: l.ledgersCurrency,

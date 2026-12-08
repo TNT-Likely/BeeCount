@@ -3687,14 +3687,18 @@
   "recalcForeignTxDone": "已重算 {count} 笔外币交易的折算值",
   "@recalcForeignTxDone": {
     "placeholders": {
-      "count": {}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "txCurrencyPickerTitle": "选择币种",
   "recalcSyncCountHint": "将重算并同步 {count} 笔交易",
   "@recalcSyncCountHint": {
     "placeholders": {
-      "count": {}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "exportCsvHeaderCurrency": "币种",
@@ -5032,5 +5036,6 @@
   "aiErrorNotFound": "接口或模型不存在 (HTTP 404)：请检查 Base URL 与模型名称",
   "aiErrorTimeout": "连接超时：请检查网络、Base URL 或本地服务是否响应",
   "aiErrorCleartextBlocked": "明文 HTTP 被系统拦截：请使用 HTTPS 或开启 HTTP 支持",
-  "aiErrorCannotReachServer": "无法连接服务器：请检查 Base URL、Wi-Fi 防火墙或本地服务是否已开启"
+  "aiErrorCannotReachServer": "无法连接服务器：请检查 Base URL、Wi-Fi 防火墙或本地服务是否已开启",
+  "aiErrorReasoningTruncated": "模型在思考阶段耗尽了 token，未能输出正文；请调大上下文/max_tokens 或改用非思考模型"
 }

@@ -64,7 +64,8 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -72,7 +73,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -84,7 +86,8 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -1340,7 +1343,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Batch Operations ({selected}/{total})'**
-  String searchBatchModeWithCount(Object selected, Object total);
+  String searchBatchModeWithCount(int selected, int total);
 
   /// No description provided for @searchExitBatchMode.
   ///
@@ -1364,7 +1367,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} selected'**
-  String searchSelectedCount(Object count);
+  String searchSelectedCount(int count);
 
   /// No description provided for @searchBatchSetNote.
   ///
@@ -1400,7 +1403,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Set the same note for the selected {count} transactions'**
-  String searchBatchSetNoteMessage(Object count);
+  String searchBatchSetNoteMessage(int count);
 
   /// No description provided for @searchBatchSetNoteHint.
   ///
@@ -1418,31 +1421,31 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete failed: {error}'**
-  String searchBatchDeleteFailed(Object error);
+  String searchBatchDeleteFailed(String error);
 
   /// No description provided for @searchBatchSetNoteSuccess.
   ///
   /// In en, this message translates to:
   /// **'Successfully set note for {count} transactions'**
-  String searchBatchSetNoteSuccess(Object count);
+  String searchBatchSetNoteSuccess(int count);
 
   /// No description provided for @searchBatchSetNoteFailed.
   ///
   /// In en, this message translates to:
   /// **'Set note failed: {error}'**
-  String searchBatchSetNoteFailed(Object error);
+  String searchBatchSetNoteFailed(String error);
 
   /// No description provided for @searchBatchChangeCategorySuccess.
   ///
   /// In en, this message translates to:
   /// **'Successfully changed category for {count} transactions'**
-  String searchBatchChangeCategorySuccess(Object count);
+  String searchBatchChangeCategorySuccess(int count);
 
   /// No description provided for @searchBatchChangeCategoryFailed.
   ///
   /// In en, this message translates to:
   /// **'Change category failed: {error}'**
-  String searchBatchChangeCategoryFailed(Object error);
+  String searchBatchChangeCategoryFailed(String error);
 
   /// No description provided for @searchResultsCount.
   ///
@@ -1706,7 +1709,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Are you sure to clear all transactions in ledger \"{name}\"? This action cannot be undone.\\nThe ledger will be kept, only transaction data will be deleted.'**
-  String ledgersClearMessage(Object name);
+  String ledgersClearMessage(String name);
 
   /// No description provided for @ledgerDefaultName.
   ///
@@ -1778,7 +1781,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Are you sure to delete local ledger \"{name}\"?\\nCloud backup will be kept and you can restore it anytime.'**
-  String ledgersDeleteLocalMessage(Object name);
+  String ledgersDeleteLocalMessage(String name);
 
   /// No description provided for @ledgersDeleteLocalSuccess.
   ///
@@ -2468,7 +2471,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Imported {done} / {total} records, success {ok}, failed {fail}'**
-  String importProgressDetail(Object done, Object fail, Object ok, Object total);
+  String importProgressDetail(
+      Object done, Object fail, Object ok, Object total);
 
   /// No description provided for @importBackgroundImport.
   ///
@@ -3842,7 +3846,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Progress: {done}/{total}, Success {ok}, Failed {fail}'**
-  String mineImportProgressSubtitle(Object done, Object fail, Object ok, Object total);
+  String mineImportProgressSubtitle(
+      Object done, Object fail, Object ok, Object total);
 
   /// No description provided for @mineImportCompleteTitle.
   ///
@@ -4364,7 +4369,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Saved to {path}'**
-  String categoryShareSuccess(Object path);
+  String categoryShareSuccess(String path);
 
   /// No description provided for @categoryShareSubject.
   ///
@@ -5576,7 +5581,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Migrate {count} transactions from \"{fromName}\" to \"{toName}\"?\n\nThis operation cannot be undone!'**
-  String categoryMigrationConfirmMessage(Object count, Object fromName, Object toName);
+  String categoryMigrationConfirmMessage(
+      Object count, Object fromName, Object toName);
 
   /// No description provided for @categoryMigrationConfirmOk.
   ///
@@ -5594,7 +5600,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Successfully migrated {count} transactions from \"{fromName}\" to \"{toName}\".'**
-  String categoryMigrationCompleteMessage(Object count, Object fromName, Object toName);
+  String categoryMigrationCompleteMessage(
+      Object count, Object fromName, Object toName);
 
   /// No description provided for @categoryMigrationFailedTitle.
   ///
@@ -6632,7 +6639,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Found update package:\\n\\nFile name: {fileName}\\nSize: {fileSize}MB\\nDownload time: {time}\\n\\nInstall immediately?'**
-  String updateInstallPackageFoundMessage(String fileName, String fileSize, String time);
+  String updateInstallPackageFoundMessage(
+      String fileName, String fileSize, String time);
 
   /// No description provided for @updateMultiplePackagesFoundMessage.
   ///
@@ -12578,7 +12586,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Exporting {attachmentCount} attachment(s) + {iconCount} icon(s) ({current}/{total})'**
-  String attachmentExportProgressDetail(int attachmentCount, int iconCount, int current, int total);
+  String attachmentExportProgressDetail(
+      int attachmentCount, int iconCount, int current, int total);
 
   /// No description provided for @attachmentExportSuccess.
   ///
@@ -12620,7 +12629,8 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Imported {imported}, Skipped {skipped}, Overwritten {overwritten}, Failed {failed}'**
-  String attachmentImportResult(int imported, int skipped, int overwritten, int failed);
+  String attachmentImportResult(
+      int imported, int skipped, int overwritten, int failed);
 
   /// No description provided for @attachmentImportFailed.
   ///
@@ -20529,9 +20539,16 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot reach server: check Base URL, Wi-Fi/firewall, or local server'**
   String get aiErrorCannotReachServer;
+
+  /// No description provided for @aiErrorReasoningTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Model exhausted tokens while thinking before producing a reply; increase context/max tokens or use a non-thinking model'**
+  String get aiErrorReasoningTruncated;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -20540,36 +20557,41 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'ko', 'ru', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'ko', 'ru', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
   // Lookup logic when language+country codes are specified.
   switch (locale.languageCode) {
-    case 'zh': {
-  switch (locale.countryCode) {
-    case 'TW': return AppLocalizationsZhTw();
-   }
-  break;
-   }
+    case 'zh':
+      {
+        switch (locale.countryCode) {
+          case 'TW':
+            return AppLocalizationsZhTw();
+        }
+        break;
+      }
   }
 
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'ko': return AppLocalizationsKo();
-    case 'ru': return AppLocalizationsRu();
-    case 'zh': return AppLocalizationsZh();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'ko':
+      return AppLocalizationsKo();
+    case 'ru':
+      return AppLocalizationsRu();
+    case 'zh':
+      return AppLocalizationsZh();
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

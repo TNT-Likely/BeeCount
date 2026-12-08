@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'ai/providers/ai_provider_manager.dart';
 import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
 import 'pages/auth/bindings/login_2fa_challenge_view.dart';
@@ -104,6 +105,8 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   // 初始化应用模式（需要在生成重复交易之前，确保模式正确）
   // 直接从 SharedPreferences 读取并设置到 appModeProvider
   await _initializeAppMode(container);
+
+  await AIProviderManager.seedFromEnvironment();
 
   // 注意：不再在启动时生成重复交易
   // 周期交易生成已移至 appSplashInitProvider 中（等待数据库完全初始化后执行）

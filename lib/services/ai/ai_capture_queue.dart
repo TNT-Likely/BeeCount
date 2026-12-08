@@ -11,6 +11,12 @@ import 'billing_image_service.dart';
 
 enum CaptureJobStatus { queued, running, waitingRetry, failed, ready }
 
+typedef ConsumedCaptureBill = ({
+  BillInfo bill,
+  List<File> files,
+  bool keepOriginal,
+});
+
 class CaptureJob {
   final String id;
   final List<File> files;
@@ -144,12 +150,32 @@ class AiCaptureQueueNotifier extends StateNotifier<List<CaptureJob>> {
 
   /// Pops and returns the next ready [BillInfo] (keeping remaining bills from
   /// the same job if an image yielded multiple bills).
-  BillInfo? consumeNextReady() {
+  BillInfo? consumeNextReady() => consumeNextReadyWithFiles()?.bill;
+
+  /// Pops and returns the next ready [BillInfo] along with its source image
+  /// files and [keepOriginal] preference.
+  ConsumedCaptureBill? consumeNextReadyWithFiles() {
     final idx = state.indexWhere(
       (j) => j.status == CaptureJobStatus.ready && j.bills.isNotEmpty,
     );
     if (idx < 0) return null;
+    return _consumeAt(idx);
+  }
 
+  /// Pops and returns the next ready [BillInfo] from a specific [jobId] along
+  /// with its source image files.
+  ConsumedCaptureBill? consumeJobWithFiles(String jobId) {
+    final idx = state.indexWhere(
+      (j) =>
+          j.id == jobId &&
+          j.status == CaptureJobStatus.ready &&
+          j.bills.isNotEmpty,
+    );
+    if (idx < 0) return null;
+    return _consumeAt(idx);
+  }
+
+  ConsumedCaptureBill _consumeAt(int idx) {
     final job = state[idx];
     final nextBill = job.bills.first;
     final remaining = job.bills.skip(1).toList();
@@ -164,7 +190,7 @@ class AiCaptureQueueNotifier extends StateNotifier<List<CaptureJob>> {
           if (i == idx) job.copyWith(bills: remaining) else state[i],
       ];
     }
-    return nextBill;
+    return (bill: nextBill, files: job.files, keepOriginal: job.keepOriginal);
   }
 
   Future<void> _pump() async {
@@ -287,6 +313,13 @@ class AiCaptureQueueNotifier extends StateNotifier<List<CaptureJob>> {
             j.status == CaptureJobStatus.queued,
       );
       if (!hasActive) {
+        state = [
+          for (final j in state)
+            if (j.id == jobId && j.status == CaptureJobStatus.waitingRetry)
+              j.copyWith(status: CaptureJobStatus.queued, clearRetryAfter: true)
+            else
+              j,
+        ];
         unawaited(_pump());
       }
     });

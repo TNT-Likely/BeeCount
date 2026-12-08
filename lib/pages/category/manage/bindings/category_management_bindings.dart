@@ -5,11 +5,13 @@ class _CategoryGridView extends ConsumerStatefulWidget {
   final List<({db.Category category, int transactionCount})>
       categoriesWithCount;
   final String kind;
+  final bool treeView;
   final VoidCallback onAddCategory;
 
   const _CategoryGridView({
     required this.categoriesWithCount,
     required this.kind,
+    this.treeView = false,
     required this.tools,
     required this.transferSetting,
     required this.onAddCategory,
@@ -21,6 +23,7 @@ class _CategoryGridView extends ConsumerStatefulWidget {
 
 class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
   List<_CategoryItem> _flatList = [];
+  final Set<int> _collapsedCategoryIds = {};
   bool _isLoading = true;
   Future<void> _sortWrites = Future<void>.value();
   int _pendingSortWrites = 0;
@@ -100,6 +103,10 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     // 数据还未加载完成
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (widget.treeView) {
+      return _buildHierarchyTreeView(context);
     }
 
     // 过滤出一级分类
@@ -247,6 +254,172 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
       ),
     );
     if (mounted) _loadData();
+  }
+
+  Widget _buildHierarchyTreeView(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
+    final cs = Theme.of(context).colorScheme;
+    final kindRows = widget.categoriesWithCount
+        .where((r) => r.category.kind == widget.kind)
+        .toList();
+    final countsById = {
+      for (final r in kindRows) r.category.id: r.transactionCount,
+    };
+    final treeNodes =
+        buildCategoryTree(kindRows.map((r) => r.category).toList());
+
+    final rows = <Widget>[];
+    void visit(HierarchyTreeNode<db.Category> node) {
+      final cat = node.item;
+      final hasChildren = node.children.isNotEmpty;
+      final isCollapsed = _collapsedCategoryIds.contains(cat.id);
+      final count = countsById[cat.id] ?? 0;
+
+      rows.add(
+        Padding(
+          padding: EdgeInsets.only(left: node.depth * 18.0, bottom: 6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _onEditCategory(cat),
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                children: [
+                  if (hasChildren)
+                    InkWell(
+                      onTap: () => setState(() {
+                        if (isCollapsed) {
+                          _collapsedCategoryIds.remove(cat.id);
+                        } else {
+                          _collapsedCategoryIds.add(cat.id);
+                        }
+                      }),
+                      child: Icon(
+                        isCollapsed
+                            ? Icons.chevron_right
+                            : Icons.expand_more,
+                        size: 18,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 18),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      effectiveCategoryCode(cat),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  RecordingCategoryIcon(category: cat, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      CategoryUtils.getDisplayName(cat.name, context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (count > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Add sub-category',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 17,
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () => _onAddSubCategory(cat),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      if (hasChildren && !isCollapsed) {
+        for (final child in node.children) {
+          visit(child);
+        }
+      }
+    }
+
+    for (final root in treeNodes) {
+      visit(root);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(17, 8, 17, 24),
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: primaryColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                widget.kind == 'income' ? '4000' : '5000',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: primaryColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                widget.kind == 'income'
+                    ? l10n.categoryIncome
+                    : l10n.categoryExpense,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: widget.onAddCategory,
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(l10n.categoryNew),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (rows.isEmpty)
+          BeeStatus(label: l10n.categoryEmpty)
+        else
+          ...rows,
+      ],
+    );
   }
 }
 

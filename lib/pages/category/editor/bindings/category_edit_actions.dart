@@ -3,6 +3,8 @@ part of '../../category_edit_page.dart';
 mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  late final TextEditingController _codeController;
+  bool _codeManuallyEdited = false;
   Timer? _debounce;
   bool _busy = false,
       _picking = false,
@@ -20,6 +22,9 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     super.initState();
     final category = widget.category;
     _nameController = TextEditingController(text: category?.name ?? '');
+    _codeController =
+        TextEditingController(text: category?.categoryCode ?? '');
+    _codeManuallyEdited = (category?.categoryCode ?? '').isNotEmpty;
     _icon = categoryLineIconNames.containsKey(category?.icon)
         ? category!.icon!
         : 'category';
@@ -44,12 +49,28 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
       if (_duplicate && mounted) setState(() => _duplicate = false);
       _debounce = Timer(const Duration(milliseconds: 500), _checkDuplicate);
     });
+    if (!isEditing && !_codeManuallyEdited) {
+      _initSuggestedCategoryCode();
+    }
+  }
+
+  Future<void> _initSuggestedCategoryCode() async {
+    try {
+      final cats = await ref.read(categoriesProvider.future);
+      if (!mounted || _codeManuallyEdited) return;
+      _codeController.text = suggestCategoryCode(
+        cats,
+        kind: widget.kind,
+        parent: _parent,
+      );
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _nameController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -215,16 +236,20 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
         return;
       }
       if (!mounted) return;
+      final codeText = _codeController.text.trim();
+      final targetLevel = _isSubCategory && _parent != null
+          ? (_parent!.level + 1)
+          : 1;
       await database.transaction(() async {
         final id = widget.category?.id ??
-            (_isSubCategory
-                ? await repo.createSubCategory(
-                    parentId: _parent!.id,
-                    name: name,
-                    kind: widget.kind,
-                    icon: _icon)
-                : await repo.createCategory(
-                    name: name, kind: widget.kind, icon: _icon));
+            await repo.createCategory(
+              name: name,
+              kind: widget.kind,
+              icon: _icon,
+              parentId: _isSubCategory ? _parent?.id : null,
+              level: targetLevel,
+              categoryCode: codeText.isNotEmpty ? codeText : null,
+            );
         if (_iconSource == BeeCategoryIconSource.custom && _newImage) {
           // Promotion may remove the temporary crop; retain its saved path for a
           // retry if a later database operation rolls back. Never remove old or
@@ -237,7 +262,9 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
           await repo.updateCategory(id,
               name: name,
               icon: _icon,
-              parentId: _isSubCategory ? _parent?.id : null);
+              parentId: _isSubCategory ? _parent?.id : -1,
+              level: targetLevel,
+              categoryCode: codeText);
         }
         await repo.updateCategoryIcon(id,
             iconType: _iconSource == BeeCategoryIconSource.custom

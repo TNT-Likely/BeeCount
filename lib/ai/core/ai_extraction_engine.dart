@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../providers/ai_provider_factory.dart';
 import '../../services/system/logger_service.dart';
+import '../../utils/app_localizations_resolver.dart';
 import 'ai_extraction_context.dart';
 import 'bill_info.dart';
 import 'json_response_parser.dart';
@@ -81,11 +82,16 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       return const [];
     }
     try {
+      final localeCode = resolveAppLocalizations(null).localeName;
+      final isZh = localeCode.startsWith('zh');
       final prompt = _promptBuilder.build(
         context: context,
-        inputSource: '从以下支付账单文本中',
+        inputSource: isZh
+            ? '从以下支付账单文本中'
+            : 'From the following payment bill text, ',
         billGuard: billGuard,
         ocrText: text,
+        localeCode: localeCode,
       );
       logger.debug(_tag, '文本 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');
@@ -117,10 +123,15 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       return const [];
     }
     try {
+      final localeCode = resolveAppLocalizations(null).localeName;
+      final isZh = localeCode.startsWith('zh');
       final prompt = _promptBuilder.build(
         context: context,
-        inputSource: '分析支付账单截图，从中',
+        inputSource: isZh
+            ? '分析支付账单截图，从中'
+            : 'Analyze this payment receipt/bill image and ',
         billGuard: billGuard,
+        localeCode: localeCode,
       );
       logger.debug(_tag, '图片 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');

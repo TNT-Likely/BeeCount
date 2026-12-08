@@ -649,7 +649,7 @@ void _pushAppearanceToCloud(Ref ref) {
 // 收支颜色方案Provider（默认红色收入、绿色支出）
 // true = 红色收入、绿色支出
 // false = 红色支出、绿色收入
-final incomeExpenseColorSchemeProvider = StateProvider<bool>((ref) => true);
+final incomeExpenseColorSchemeProvider = StateProvider<bool>((ref) => false);
 
 // 收支颜色方案持久化初始化
 final incomeExpenseColorSchemeInitProvider = FutureProvider<void>((ref) async {

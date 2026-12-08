@@ -32,6 +32,9 @@ class AIProviderFactory {
       receiveTimeout: const Duration(seconds: 60),
     ));
     _dio!.options.baseUrl = config.baseUrl;
+    _dio!.options.receiveTimeout = _isLocalEndpoint(config.baseUrl)
+        ? const Duration(seconds: 180)
+        : const Duration(seconds: 60);
     _dio!.options.headers = {
       'Authorization': 'Bearer ${config.apiKey}',
       'Content-Type': 'application/json',
@@ -762,7 +765,7 @@ class AIProviderFactory {
           {
             ...base,
             'tool_choice': 'auto',
-            if (_isLocalEndpoint(config.baseUrl)) 'max_tokens': 128,
+            if (_isLocalEndpoint(config.baseUrl)) 'max_tokens': 2048,
           },
         );
       } on DioException catch (error) {
@@ -903,7 +906,7 @@ class AIProviderFactory {
             config,
             testImage,
             isLocal ? 'Reply with OK' : '描述这张图片',
-            maxTokens: isLocal ? 128 : null,
+            maxTokens: isLocal ? 2048 : null,
           );
         }
 
@@ -1196,8 +1199,7 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
-      final effectiveMaxTokens =
-          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
+      final effectiveMaxTokens = maxTokens;
       final response = await _postChatCompletions(dio, {
         'model': config.textModel,
         'messages': messages,
@@ -1229,8 +1231,7 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
-      final effectiveMaxTokens =
-          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
+      final effectiveMaxTokens = maxTokens;
       final response = await dio.post(
         '/chat/completions',
         cancelToken: cancelToken,
@@ -1367,11 +1368,25 @@ class AIProviderFactory {
     if (choices is! List || choices.isEmpty || choices.first is! Map) {
       throw AIException('服务商返回了无法识别的$capability响应（缺少 choices）');
     }
-    final message = (choices.first as Map)['message'];
-    if (message is! Map || message['content'] is! String) {
+    final firstChoice = choices.first as Map;
+    final message = firstChoice['message'];
+    if (message is! Map) {
       throw AIException('服务商返回了无法识别的$capability响应（缺少消息内容）');
     }
-    return message['content'] as String;
+    final content = message['content'];
+    if (content is String && content.trim().isNotEmpty) {
+      return content;
+    }
+    final reasoning = message['reasoning_content'];
+    final finishReason = firstChoice['finish_reason'];
+    if ((reasoning is String && reasoning.trim().isNotEmpty) ||
+        finishReason == 'length') {
+      throw AIException(resolveAppLocalizations(null).aiErrorReasoningTruncated);
+    }
+    if (content is! String) {
+      throw AIException('服务商返回了无法识别的$capability响应（缺少消息内容）');
+    }
+    return content;
   }
 
   /// 提取 Dio 错误信息

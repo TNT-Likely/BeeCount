@@ -62,6 +62,10 @@ class Accounts extends Table {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+  TextColumn get accountCode => text().nullable()(); // 会计科目编号 (如 1000, 1100, 2000)
+  IntColumn get parentId => integer().nullable()(); // 父账户ID，null 表示一级账户
+  IntColumn get level =>
+      integer().withDefault(const Constant(1))(); // 层级：1=一级，2+=子账户
 }
 
 /// 自动汇率本地缓存。日期键 append-only;可随时整表重建 → **不进同步**(README D2)。
@@ -106,6 +110,7 @@ class Categories extends Table {
   TextColumn get customIconPath => text().nullable()(); // 自定义图标本地路径
   TextColumn get communityIconId => text().nullable()(); // 社区图标ID（预留）
   TextColumn get syncId => text().nullable()(); // 跨设备同步唯一标识 (UUID)
+  TextColumn get categoryCode => text().nullable()(); // 会计科目编号 (如 4000, 5000)
 }
 
 class Transactions extends Table {
@@ -532,7 +537,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1306,6 +1311,16 @@ class BeeDatabase extends _$BeeDatabase {
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
             }
           }
+          if (from < 38) {
+            await _addColumnIfMissing('accounts', 'account_code',
+                'ALTER TABLE accounts ADD COLUMN account_code TEXT;');
+            await _addColumnIfMissing('accounts', 'parent_id',
+                'ALTER TABLE accounts ADD COLUMN parent_id INTEGER;');
+            await _addColumnIfMissing('accounts', 'level',
+                'ALTER TABLE accounts ADD COLUMN level INTEGER NOT NULL DEFAULT 1;');
+            await _addColumnIfMissing('categories', 'category_code',
+                'ALTER TABLE categories ADD COLUMN category_code TEXT;');
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1355,6 +1370,8 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(category_sync_id_override)',
       'CREATE INDEX IF NOT EXISTS idx_categories_parent_id '
           'ON categories(parent_id)',
+      'CREATE INDEX IF NOT EXISTS idx_accounts_parent_id '
+          'ON accounts(parent_id)',
       'CREATE INDEX IF NOT EXISTS idx_local_changes_pending '
           'ON local_changes(pushed_at, ledger_id)',
       'CREATE INDEX IF NOT EXISTS idx_attachments_file_name '
