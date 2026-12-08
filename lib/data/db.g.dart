@@ -654,6 +654,25 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("hidden" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _accountCodeMeta =
+      const VerificationMeta('accountCode');
+  @override
+  late final GeneratedColumn<String> accountCode = GeneratedColumn<String>(
+      'account_code', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _parentIdMeta =
+      const VerificationMeta('parentId');
+  @override
+  late final GeneratedColumn<int> parentId = GeneratedColumn<int>(
+      'parent_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+      'level', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -672,7 +691,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         cardLastFour,
         note,
         syncId,
-        hidden
+        hidden,
+        accountCode,
+        parentId,
+        level
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -765,6 +787,20 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       context.handle(_hiddenMeta,
           hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta));
     }
+    if (data.containsKey('account_code')) {
+      context.handle(
+          _accountCodeMeta,
+          accountCode.isAcceptableOrUnknown(
+              data['account_code']!, _accountCodeMeta));
+    }
+    if (data.containsKey('parent_id')) {
+      context.handle(_parentIdMeta,
+          parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta));
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+          _levelMeta, level.isAcceptableOrUnknown(data['level']!, _levelMeta));
+    }
     return context;
   }
 
@@ -808,6 +844,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
       hidden: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}hidden'])!,
+      accountCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}account_code']),
+      parentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}parent_id']),
+      level: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}level'])!,
     );
   }
 
@@ -838,6 +880,9 @@ class Account extends DataClass implements Insertable<Account> {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   final bool hidden;
+  final String? accountCode;
+  final int? parentId;
+  final int level;
   const Account(
       {required this.id,
       required this.ledgerId,
@@ -855,7 +900,10 @@ class Account extends DataClass implements Insertable<Account> {
       this.cardLastFour,
       this.note,
       this.syncId,
-      required this.hidden});
+      required this.hidden,
+      this.accountCode,
+      this.parentId,
+      required this.level});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -894,6 +942,13 @@ class Account extends DataClass implements Insertable<Account> {
       map['sync_id'] = Variable<String>(syncId);
     }
     map['hidden'] = Variable<bool>(hidden);
+    if (!nullToAbsent || accountCode != null) {
+      map['account_code'] = Variable<String>(accountCode);
+    }
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<int>(parentId);
+    }
+    map['level'] = Variable<int>(level);
     return map;
   }
 
@@ -931,6 +986,13 @@ class Account extends DataClass implements Insertable<Account> {
       syncId:
           syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
       hidden: Value(hidden),
+      accountCode: accountCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountCode),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
+      level: Value(level),
     );
   }
 
@@ -955,6 +1017,9 @@ class Account extends DataClass implements Insertable<Account> {
       note: serializer.fromJson<String?>(json['note']),
       syncId: serializer.fromJson<String?>(json['syncId']),
       hidden: serializer.fromJson<bool>(json['hidden']),
+      accountCode: serializer.fromJson<String?>(json['accountCode']),
+      parentId: serializer.fromJson<int?>(json['parentId']),
+      level: serializer.fromJson<int>(json['level']),
     );
   }
   @override
@@ -978,6 +1043,9 @@ class Account extends DataClass implements Insertable<Account> {
       'note': serializer.toJson<String?>(note),
       'syncId': serializer.toJson<String?>(syncId),
       'hidden': serializer.toJson<bool>(hidden),
+      'accountCode': serializer.toJson<String?>(accountCode),
+      'parentId': serializer.toJson<int?>(parentId),
+      'level': serializer.toJson<int>(level),
     };
   }
 
@@ -998,7 +1066,10 @@ class Account extends DataClass implements Insertable<Account> {
           Value<String?> cardLastFour = const Value.absent(),
           Value<String?> note = const Value.absent(),
           Value<String?> syncId = const Value.absent(),
-          bool? hidden}) =>
+          bool? hidden,
+          Value<String?> accountCode = const Value.absent(),
+          Value<int?> parentId = const Value.absent(),
+          int? level}) =>
       Account(
         id: id ?? this.id,
         ledgerId: ledgerId ?? this.ledgerId,
@@ -1019,6 +1090,9 @@ class Account extends DataClass implements Insertable<Account> {
         note: note.present ? note.value : this.note,
         syncId: syncId.present ? syncId.value : this.syncId,
         hidden: hidden ?? this.hidden,
+        accountCode: accountCode.present ? accountCode.value : this.accountCode,
+        parentId: parentId.present ? parentId.value : this.parentId,
+        level: level ?? this.level,
       );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -1047,6 +1121,10 @@ class Account extends DataClass implements Insertable<Account> {
       note: data.note.present ? data.note.value : this.note,
       syncId: data.syncId.present ? data.syncId.value : this.syncId,
       hidden: data.hidden.present ? data.hidden.value : this.hidden,
+      accountCode:
+          data.accountCode.present ? data.accountCode.value : this.accountCode,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
+      level: data.level.present ? data.level.value : this.level,
     );
   }
 
@@ -1069,7 +1147,10 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
-          ..write('hidden: $hidden')
+          ..write('hidden: $hidden, ')
+          ..write('accountCode: $accountCode, ')
+          ..write('parentId: $parentId, ')
+          ..write('level: $level')
           ..write(')'))
         .toString();
   }
@@ -1092,7 +1173,10 @@ class Account extends DataClass implements Insertable<Account> {
       cardLastFour,
       note,
       syncId,
-      hidden);
+      hidden,
+      accountCode,
+      parentId,
+      level);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1113,7 +1197,10 @@ class Account extends DataClass implements Insertable<Account> {
           other.cardLastFour == this.cardLastFour &&
           other.note == this.note &&
           other.syncId == this.syncId &&
-          other.hidden == this.hidden);
+          other.hidden == this.hidden &&
+          other.accountCode == this.accountCode &&
+          other.parentId == this.parentId &&
+          other.level == this.level);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -1134,6 +1221,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<String?> note;
   final Value<String?> syncId;
   final Value<bool> hidden;
+  final Value<String?> accountCode;
+  final Value<int?> parentId;
+  final Value<int> level;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.ledgerId = const Value.absent(),
@@ -1152,6 +1242,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
     this.hidden = const Value.absent(),
+    this.accountCode = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.level = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -1171,6 +1264,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
     this.hidden = const Value.absent(),
+    this.accountCode = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.level = const Value.absent(),
   })  : ledgerId = Value(ledgerId),
         name = Value(name);
   static Insertable<Account> custom({
@@ -1191,6 +1287,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? note,
     Expression<String>? syncId,
     Expression<bool>? hidden,
+    Expression<String>? accountCode,
+    Expression<int>? parentId,
+    Expression<int>? level,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1210,6 +1309,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (note != null) 'note': note,
       if (syncId != null) 'sync_id': syncId,
       if (hidden != null) 'hidden': hidden,
+      if (accountCode != null) 'account_code': accountCode,
+      if (parentId != null) 'parent_id': parentId,
+      if (level != null) 'level': level,
     });
   }
 
@@ -1230,7 +1332,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       Value<String?>? cardLastFour,
       Value<String?>? note,
       Value<String?>? syncId,
-      Value<bool>? hidden}) {
+      Value<bool>? hidden,
+      Value<String?>? accountCode,
+      Value<int?>? parentId,
+      Value<int>? level}) {
     return AccountsCompanion(
       id: id ?? this.id,
       ledgerId: ledgerId ?? this.ledgerId,
@@ -1249,6 +1354,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       note: note ?? this.note,
       syncId: syncId ?? this.syncId,
       hidden: hidden ?? this.hidden,
+      accountCode: accountCode ?? this.accountCode,
+      parentId: parentId ?? this.parentId,
+      level: level ?? this.level,
     );
   }
 
@@ -1306,6 +1414,15 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (hidden.present) {
       map['hidden'] = Variable<bool>(hidden.value);
     }
+    if (accountCode.present) {
+      map['account_code'] = Variable<String>(accountCode.value);
+    }
+    if (parentId.present) {
+      map['parent_id'] = Variable<int>(parentId.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
     return map;
   }
 
@@ -1328,7 +1445,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
-          ..write('hidden: $hidden')
+          ..write('hidden: $hidden, ')
+          ..write('accountCode: $accountCode, ')
+          ..write('parentId: $parentId, ')
+          ..write('level: $level')
           ..write(')'))
         .toString();
   }
@@ -1410,6 +1530,12 @@ class $CategoriesTable extends Categories
   late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
       'sync_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryCodeMeta =
+      const VerificationMeta('categoryCode');
+  @override
+  late final GeneratedColumn<String> categoryCode = GeneratedColumn<String>(
+      'category_code', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1422,7 +1548,8 @@ class $CategoriesTable extends Categories
         iconType,
         customIconPath,
         communityIconId,
-        syncId
+        syncId,
+        categoryCode
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1485,6 +1612,12 @@ class $CategoriesTable extends Categories
       context.handle(_syncIdMeta,
           syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
     }
+    if (data.containsKey('category_code')) {
+      context.handle(
+          _categoryCodeMeta,
+          categoryCode.isAcceptableOrUnknown(
+              data['category_code']!, _categoryCodeMeta));
+    }
     return context;
   }
 
@@ -1516,6 +1649,8 @@ class $CategoriesTable extends Categories
           DriftSqlType.string, data['${effectivePrefix}community_icon_id']),
       syncId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
+      categoryCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_code']),
     );
   }
 
@@ -1537,6 +1672,7 @@ class Category extends DataClass implements Insertable<Category> {
   final String? customIconPath;
   final String? communityIconId;
   final String? syncId;
+  final String? categoryCode;
   const Category(
       {required this.id,
       required this.name,
@@ -1548,7 +1684,8 @@ class Category extends DataClass implements Insertable<Category> {
       required this.iconType,
       this.customIconPath,
       this.communityIconId,
-      this.syncId});
+      this.syncId,
+      this.categoryCode});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1573,6 +1710,9 @@ class Category extends DataClass implements Insertable<Category> {
     if (!nullToAbsent || syncId != null) {
       map['sync_id'] = Variable<String>(syncId);
     }
+    if (!nullToAbsent || categoryCode != null) {
+      map['category_code'] = Variable<String>(categoryCode);
+    }
     return map;
   }
 
@@ -1596,6 +1736,9 @@ class Category extends DataClass implements Insertable<Category> {
           : Value(communityIconId),
       syncId:
           syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
+      categoryCode: categoryCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryCode),
     );
   }
 
@@ -1614,6 +1757,7 @@ class Category extends DataClass implements Insertable<Category> {
       customIconPath: serializer.fromJson<String?>(json['customIconPath']),
       communityIconId: serializer.fromJson<String?>(json['communityIconId']),
       syncId: serializer.fromJson<String?>(json['syncId']),
+      categoryCode: serializer.fromJson<String?>(json['categoryCode']),
     );
   }
   @override
@@ -1631,6 +1775,7 @@ class Category extends DataClass implements Insertable<Category> {
       'customIconPath': serializer.toJson<String?>(customIconPath),
       'communityIconId': serializer.toJson<String?>(communityIconId),
       'syncId': serializer.toJson<String?>(syncId),
+      'categoryCode': serializer.toJson<String?>(categoryCode),
     };
   }
 
@@ -1645,7 +1790,8 @@ class Category extends DataClass implements Insertable<Category> {
           String? iconType,
           Value<String?> customIconPath = const Value.absent(),
           Value<String?> communityIconId = const Value.absent(),
-          Value<String?> syncId = const Value.absent()}) =>
+          Value<String?> syncId = const Value.absent(),
+          Value<String?> categoryCode = const Value.absent()}) =>
       Category(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -1661,6 +1807,8 @@ class Category extends DataClass implements Insertable<Category> {
             ? communityIconId.value
             : this.communityIconId,
         syncId: syncId.present ? syncId.value : this.syncId,
+        categoryCode:
+            categoryCode.present ? categoryCode.value : this.categoryCode,
       );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
@@ -1679,6 +1827,9 @@ class Category extends DataClass implements Insertable<Category> {
           ? data.communityIconId.value
           : this.communityIconId,
       syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      categoryCode: data.categoryCode.present
+          ? data.categoryCode.value
+          : this.categoryCode,
     );
   }
 
@@ -1695,14 +1846,15 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('iconType: $iconType, ')
           ..write('customIconPath: $customIconPath, ')
           ..write('communityIconId: $communityIconId, ')
-          ..write('syncId: $syncId')
+          ..write('syncId: $syncId, ')
+          ..write('categoryCode: $categoryCode')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, name, kind, icon, sortOrder, parentId,
-      level, iconType, customIconPath, communityIconId, syncId);
+      level, iconType, customIconPath, communityIconId, syncId, categoryCode);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1717,7 +1869,8 @@ class Category extends DataClass implements Insertable<Category> {
           other.iconType == this.iconType &&
           other.customIconPath == this.customIconPath &&
           other.communityIconId == this.communityIconId &&
-          other.syncId == this.syncId);
+          other.syncId == this.syncId &&
+          other.categoryCode == this.categoryCode);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
@@ -1732,6 +1885,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String?> customIconPath;
   final Value<String?> communityIconId;
   final Value<String?> syncId;
+  final Value<String?> categoryCode;
   const CategoriesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1744,6 +1898,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.customIconPath = const Value.absent(),
     this.communityIconId = const Value.absent(),
     this.syncId = const Value.absent(),
+    this.categoryCode = const Value.absent(),
   });
   CategoriesCompanion.insert({
     this.id = const Value.absent(),
@@ -1757,6 +1912,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.customIconPath = const Value.absent(),
     this.communityIconId = const Value.absent(),
     this.syncId = const Value.absent(),
+    this.categoryCode = const Value.absent(),
   })  : name = Value(name),
         kind = Value(kind);
   static Insertable<Category> custom({
@@ -1771,6 +1927,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<String>? customIconPath,
     Expression<String>? communityIconId,
     Expression<String>? syncId,
+    Expression<String>? categoryCode,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1784,6 +1941,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (customIconPath != null) 'custom_icon_path': customIconPath,
       if (communityIconId != null) 'community_icon_id': communityIconId,
       if (syncId != null) 'sync_id': syncId,
+      if (categoryCode != null) 'category_code': categoryCode,
     });
   }
 
@@ -1798,7 +1956,8 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       Value<String>? iconType,
       Value<String?>? customIconPath,
       Value<String?>? communityIconId,
-      Value<String?>? syncId}) {
+      Value<String?>? syncId,
+      Value<String?>? categoryCode}) {
     return CategoriesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -1811,6 +1970,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       customIconPath: customIconPath ?? this.customIconPath,
       communityIconId: communityIconId ?? this.communityIconId,
       syncId: syncId ?? this.syncId,
+      categoryCode: categoryCode ?? this.categoryCode,
     );
   }
 
@@ -1850,6 +2010,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (syncId.present) {
       map['sync_id'] = Variable<String>(syncId.value);
     }
+    if (categoryCode.present) {
+      map['category_code'] = Variable<String>(categoryCode.value);
+    }
     return map;
   }
 
@@ -1866,7 +2029,8 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('iconType: $iconType, ')
           ..write('customIconPath: $customIconPath, ')
           ..write('communityIconId: $communityIconId, ')
-          ..write('syncId: $syncId')
+          ..write('syncId: $syncId, ')
+          ..write('categoryCode: $categoryCode')
           ..write(')'))
         .toString();
   }
@@ -13509,6 +13673,9 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String?> note,
   Value<String?> syncId,
   Value<bool> hidden,
+  Value<String?> accountCode,
+  Value<int?> parentId,
+  Value<int> level,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
@@ -13528,6 +13695,9 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String?> note,
   Value<String?> syncId,
   Value<bool> hidden,
+  Value<String?> accountCode,
+  Value<int?> parentId,
+  Value<int> level,
 });
 
 class $$AccountsTableFilterComposer
@@ -13590,6 +13760,15 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<bool> get hidden => $composableBuilder(
       column: $table.hidden, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get accountCode => $composableBuilder(
+      column: $table.accountCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get parentId => $composableBuilder(
+      column: $table.parentId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get level => $composableBuilder(
+      column: $table.level, builder: (column) => ColumnFilters(column));
 }
 
 class $$AccountsTableOrderingComposer
@@ -13654,6 +13833,15 @@ class $$AccountsTableOrderingComposer
 
   ColumnOrderings<bool> get hidden => $composableBuilder(
       column: $table.hidden, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get accountCode => $composableBuilder(
+      column: $table.accountCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get parentId => $composableBuilder(
+      column: $table.parentId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get level => $composableBuilder(
+      column: $table.level, builder: (column) => ColumnOrderings(column));
 }
 
 class $$AccountsTableAnnotationComposer
@@ -13715,6 +13903,15 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<bool> get hidden =>
       $composableBuilder(column: $table.hidden, builder: (column) => column);
+
+  GeneratedColumn<String> get accountCode => $composableBuilder(
+      column: $table.accountCode, builder: (column) => column);
+
+  GeneratedColumn<int> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
+  GeneratedColumn<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
 }
 
 class $$AccountsTableTableManager extends RootTableManager<
@@ -13757,6 +13954,9 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
+            Value<String?> accountCode = const Value.absent(),
+            Value<int?> parentId = const Value.absent(),
+            Value<int> level = const Value.absent(),
           }) =>
               AccountsCompanion(
             id: id,
@@ -13776,6 +13976,9 @@ class $$AccountsTableTableManager extends RootTableManager<
             note: note,
             syncId: syncId,
             hidden: hidden,
+            accountCode: accountCode,
+            parentId: parentId,
+            level: level,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -13795,6 +13998,9 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
+            Value<String?> accountCode = const Value.absent(),
+            Value<int?> parentId = const Value.absent(),
+            Value<int> level = const Value.absent(),
           }) =>
               AccountsCompanion.insert(
             id: id,
@@ -13814,6 +14020,9 @@ class $$AccountsTableTableManager extends RootTableManager<
             note: note,
             syncId: syncId,
             hidden: hidden,
+            accountCode: accountCode,
+            parentId: parentId,
+            level: level,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -13846,6 +14055,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<String?> customIconPath,
   Value<String?> communityIconId,
   Value<String?> syncId,
+  Value<String?> categoryCode,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -13859,6 +14069,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String?> customIconPath,
   Value<String?> communityIconId,
   Value<String?> syncId,
+  Value<String?> categoryCode,
 });
 
 class $$CategoriesTableFilterComposer
@@ -13904,6 +14115,9 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<String> get syncId => $composableBuilder(
       column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryCode => $composableBuilder(
+      column: $table.categoryCode, builder: (column) => ColumnFilters(column));
 }
 
 class $$CategoriesTableOrderingComposer
@@ -13949,6 +14163,10 @@ class $$CategoriesTableOrderingComposer
 
   ColumnOrderings<String> get syncId => $composableBuilder(
       column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryCode => $composableBuilder(
+      column: $table.categoryCode,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -13992,6 +14210,9 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<String> get syncId =>
       $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryCode => $composableBuilder(
+      column: $table.categoryCode, builder: (column) => column);
 }
 
 class $$CategoriesTableTableManager extends RootTableManager<
@@ -14028,6 +14249,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             Value<String?> customIconPath = const Value.absent(),
             Value<String?> communityIconId = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
+            Value<String?> categoryCode = const Value.absent(),
           }) =>
               CategoriesCompanion(
             id: id,
@@ -14041,6 +14263,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             customIconPath: customIconPath,
             communityIconId: communityIconId,
             syncId: syncId,
+            categoryCode: categoryCode,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -14054,6 +14277,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             Value<String?> customIconPath = const Value.absent(),
             Value<String?> communityIconId = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
+            Value<String?> categoryCode = const Value.absent(),
           }) =>
               CategoriesCompanion.insert(
             id: id,
@@ -14067,6 +14291,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             customIconPath: customIconPath,
             communityIconId: communityIconId,
             syncId: syncId,
+            categoryCode: categoryCode,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

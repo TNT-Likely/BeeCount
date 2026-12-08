@@ -165,10 +165,64 @@ $_currencyFieldSpec
       '\n'
       '判断后，不是账单则返回JSON空数组[]，是账单则继续。\n';
 
+  static const String billGuardForImageEn =
+      'First determine whether the input image is a bill/receipt. '
+      'The following are typically NOT bills (for reference, not exhaustive):\n'
+      '- Desktop/mobile home screen screenshots\n'
+      '- Chat logs, social media feeds/posts\n'
+      '- News, articles, web browsing pages\n'
+      '- Photos, selfies, landscapes\n'
+      '- App main screens, settings pages\n'
+      '\n'
+      'If it is NOT a bill, return an empty JSON array [] immediately. '
+      'If it IS a bill, proceed.\n';
+
+  static String localizedBillGuardForImage(String localeCode) =>
+      localeCode.startsWith('zh') ? billGuardForImage : billGuardForImageEn;
+
+  static String localizedDefaultTemplate(String localeCode) {
+    if (localeCode.startsWith('zh')) return defaultTemplate;
+    return '''{{BILL_GUARD}}{{INPUT_SOURCE}}extract bookkeeping transactions and return a JSON array.
+
+Current time: {{CURRENT_TIME}}
+User language: $localeCode (write text values such as "note" in this language unless the receipt text is clearly in another language, and match category/account names from the provided lists).
+
+{{OCR_TEXT}}
+
+{{CATEGORIES}}{{ACCOUNTS}}{{CURRENCIES}}
+
+Output format:
+- Always return a JSON array; even for a single transaction, wrap it as [{...}]
+- When multiple independent expenses/incomes/transfers appear, return one object per transaction in chronological order
+- Combine multiple items on a single receipt paid together into one transaction unless split/reimbursement is indicated
+
+Field specification:
+1. amount: numeric amount (negative for expense, positive for income)
+2. time: ISO8601 format, infer when possible:
+   - Explicit time (e.g. "14:30", "2025-11-25") -> use directly
+   - Relative dates (yesterday, last week) -> compute exact date
+   - Time of day (morning -> 09:00, noon -> 12:00, evening -> 19:00)
+   - If omitted -> use current time
+3. note: concise merchant/item description (<=15 words/chars)
+4. category: pick an exact match from the user's Categories list below (use "Transfer" for transfers)
+5. type: income, expense, or transfer
+6. account: pick an exact match from the user's Accounts list below (for income/expense)
+7. from_account: source account (for transfer only)
+8. to_account: destination account (for transfer only)
+9. tag/tags: optional string or string array
+10. currency: 3-letter uppercase ISO 4217 code (e.g. USD, EUR, GBP, JPY, CNY), NEVER a symbol like \$; omit if same as the ledger base currency
+
+Notice: Return ONLY a JSON array ([{...}] or []). Do not return null for time when inferable, keep note concise, and use ISO 4217 currency codes.''';
+  }
+
   /// Hardcoded fallback 分类(context 不提供时使用)
   static const String _hardcodedCategoryHint = '分类列表：\n'
       '支出：餐饮、交通、购物、娱乐、居家、通讯、水电、医疗、教育\n'
       '收入：工资、理财、红包、奖金、报销、兼职';
+
+  static const String _hardcodedCategoryHintEn = 'Categories:\n'
+      'Expense: Food, Transport, Shopping, Entertainment, Home, Telecom, Utilities, Medical, Education\n'
+      'Income: Salary, Investment, Gift, Bonus, Reimbursement, Part-time';
 
   /// 拼装最终 prompt。
   ///
@@ -182,7 +236,10 @@ $_currencyFieldSpec
     String billGuard = '',
     String ocrText = '',
     DateTime? now,
+    String localeCode = 'zh',
   }) {
+    final effectiveLocale = localeCode;
+    final isZh = effectiveLocale.startsWith('zh');
     final ts = now ?? DateTime.now();
     final currentDate = '${ts.year}-${_pad(ts.month)}-${_pad(ts.day)}';
     final currentTime = '$currentDate ${_pad(ts.hour)}:${_pad(ts.minute)}';
@@ -190,55 +247,58 @@ $_currencyFieldSpec
     final template = (context.customPromptTemplate != null &&
             context.customPromptTemplate!.trim().isNotEmpty)
         ? context.customPromptTemplate!
-        : defaultTemplate;
+        : localizedDefaultTemplate(effectiveLocale);
+
+    final effectiveBillGuard = billGuard == billGuardForImage
+        ? localizedBillGuardForImage(effectiveLocale)
+        : billGuard;
 
     return template
-        .replaceAll('{{BILL_GUARD}}', billGuard)
+        .replaceAll('{{BILL_GUARD}}', effectiveBillGuard)
         .replaceAll('{{INPUT_SOURCE}}', inputSource)
         .replaceAll('{{CURRENT_TIME}}', currentTime)
         .replaceAll('{{CURRENT_DATE}}', currentDate)
         .replaceAll('{{OCR_TEXT}}', ocrText)
-        .replaceAll('{{CATEGORIES}}', _buildCategoryHint(context))
-        .replaceAll('{{ACCOUNTS}}', _buildAccountHint(context))
-        .replaceAll('{{CURRENCIES}}', _buildCurrencyHint(context));
+        .replaceAll('{{CATEGORIES}}', _buildCategoryHint(context, isZh: isZh))
+        .replaceAll('{{ACCOUNTS}}', _buildAccountHint(context, isZh: isZh))
+        .replaceAll('{{CURRENCIES}}', _buildCurrencyHint(context, isZh: isZh));
   }
 
-  String _buildCategoryHint(AiExtractionContext ctx) {
+  String _buildCategoryHint(AiExtractionContext ctx, {bool isZh = true}) {
     if (ctx.expenseCategories.isEmpty && ctx.incomeCategories.isEmpty) {
-      return _hardcodedCategoryHint;
+      return isZh ? _hardcodedCategoryHint : _hardcodedCategoryHintEn;
     }
     final parts = <String>[];
     if (ctx.expenseCategories.isNotEmpty) {
-      parts.add('支出：${ctx.expenseCategories.join('、')}');
+      parts.add(isZh
+          ? '支出：${ctx.expenseCategories.join('、')}'
+          : 'Expense: ${ctx.expenseCategories.join(', ')}');
     }
     if (ctx.incomeCategories.isNotEmpty) {
-      parts.add('收入：${ctx.incomeCategories.join('、')}');
+      parts.add(isZh
+          ? '收入：${ctx.incomeCategories.join('、')}'
+          : 'Income: ${ctx.incomeCategories.join(', ')}');
     }
-    return '分类列表：\n${parts.join('\n')}';
+    return isZh
+        ? '分类列表：\n${parts.join('\n')}'
+        : 'Categories:\n${parts.join('\n')}';
   }
 
   /// 账户清单。**只有币种 ≠ 账本本位币的账户才标注币种** —— 单币种账本渲染出
   /// 的字符串与加多币种之前逐字相同(零噪声、零回归)。
-  String _buildAccountHint(AiExtractionContext ctx) {
+  String _buildAccountHint(AiExtractionContext ctx, {bool isZh = true}) {
     if (ctx.accounts.isEmpty) return '';
     final base = ctx.ledgerCurrency.toUpperCase();
     final parts = ctx.accounts.map((a) {
       final code = a.currency.toUpperCase();
       return (code.isEmpty || code == base) ? a.name : '${a.name}($code)';
     });
-    return '\n账户列表：${parts.join('、')}';
+    return isZh
+        ? '\n账户列表：${parts.join('、')}'
+        : '\nAccounts: ${parts.join(', ')}';
   }
 
-  /// 币种提示 = 主币种 + 账本内的外币账户币种 + **「中文说法 → ISO 代码」对照表**。
-  ///
-  /// 对照表从 [zhAliasesForCode] 生成(与解析器同一份别名表),覆盖:
-  /// ① 账本自己在用的币种 —— 哪怕是 KES 这种长尾也带上,它对这个用户最相关;
-  /// ② [kCommonCurrencyCodes] 常用币种 —— 用户在单币种账本里说「花了 45 美元」
-  ///    同样要认得,所以不按「有没有外币账户」裁剪。
-  ///
-  /// 只靠一句「填 ISO 代码」是不够的:实测「日元」能识别而「美元」漏填,就是
-  /// 因为示例里只有 JPY 一个样例、模型没有可套的模式(见 [_currencyFieldSpec])。
-  String _buildCurrencyHint(AiExtractionContext ctx) {
+  String _buildCurrencyHint(AiExtractionContext ctx, {bool isZh = true}) {
     final base = ctx.ledgerCurrency.toUpperCase();
     final ledgerOthers = ctx.availableCurrencies
         .map((c) => c.toUpperCase())
@@ -247,9 +307,12 @@ $_currencyFieldSpec
         .toList()
       ..sort();
 
-    final buf = StringBuffer('\n账本主币种：$base');
+    final buf = StringBuffer(
+        isZh ? '\n账本主币种：$base' : '\nLedger base currency: $base');
     if (ledgerOthers.isNotEmpty) {
-      buf.write('；账本内已有外币账户：${ledgerOthers.join('、')}');
+      buf.write(isZh
+          ? '；账本内已有外币账户：${ledgerOthers.join('、')}'
+          : '; foreign-currency accounts in ledger: ${ledgerOthers.join(', ')}');
     }
 
     // 账本在用的排前面(更相关),再补常用币种;主币种不需要(相同就省略字段)
@@ -257,17 +320,18 @@ $_currencyFieldSpec
       ...ledgerOthers,
       ...kCommonCurrencyCodes.map((c) => c.toUpperCase()),
     }..remove(base);
-    final rows = <String>[];
-    for (final code in codes) {
-      // limit:1 —— 对照表只给**一个规范名**。别名表里还登记了繁体变体(歐元/
-      // 港幣)和口语(美金/美刀),那些是给**解析**用的,写进 prompt 只是白烧
-      // token:模型自己就知道美金=美元,输出的都是 code。
-      final names = zhAliasesForCode(code, limit: 1);
-      rows.add(names.isEmpty ? code : '${names.first}=$code');
-    }
-    if (rows.isNotEmpty) {
-      buf.write('\n币种对照（原文出现左边说法时，currency 填右边代码）：'
-          '${rows.join('、')}');
+    if (isZh) {
+      final rows = <String>[];
+      for (final code in codes) {
+        final names = zhAliasesForCode(code, limit: 1);
+        rows.add(names.isEmpty ? code : '${names.first}=$code');
+      }
+      if (rows.isNotEmpty) {
+        buf.write('\n币种对照（原文出现左边说法时，currency 填右边代码）：'
+            '${rows.join('、')}');
+      }
+    } else if (codes.isNotEmpty) {
+      buf.write('\nCommon ISO 4217 currency codes: ${codes.join(', ')}');
     }
     return buf.toString();
   }

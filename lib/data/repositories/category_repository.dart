@@ -18,6 +18,7 @@ abstract class CategoryRepository {
     int level = 1,
     int? parentId,
     String? syncId,
+    String? categoryCode,
   });
 
   /// 创建二级分类。撞同名同样抛 [DuplicateNameException]。
@@ -40,6 +41,7 @@ abstract class CategoryRepository {
     String? icon,
     int? parentId,
     int? level,
+    String? categoryCode,
   });
 
   /// 删除分类

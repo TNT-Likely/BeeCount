@@ -270,6 +270,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final String? initialNote;
   final int? initialAccountId;
   final List<int>? initialTagIds; // 初始标签ID列表
+  final List<File>? initialPendingAttachments;
   final bool showAccountPicker; // 是否显示账户选择
   final bool allowContinueAdding; // 双击完成后回到分类选择继续新建
   final FutureOr<void> Function(AmountEditorResult) onSubmit;
@@ -305,6 +306,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialNote,
     this.initialAccountId,
     this.initialTagIds,
+    this.initialPendingAttachments,
     this.showAccountPicker = false,
     this.allowContinueAdding = false,
     required this.onSubmit,
@@ -407,6 +409,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     _excludeFromBudget = widget.initialExcludeFromBudget;
     _selectedAccountId = widget.initialAccountId;
     _selectedTagIds = List.from(widget.initialTagIds ?? []);
+    _pendingAttachments = List.from(widget.initialPendingAttachments ?? []);
     _pickedCurrency = widget.initialCurrencyCode?.toUpperCase();
     // 编辑外币交易:汇率行初值 = 该笔隐含汇率(nativeAmount / amount),
     // 只改备注/分类时折算基准不漂移(01 §4.2)。

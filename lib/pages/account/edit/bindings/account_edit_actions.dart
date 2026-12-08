@@ -8,8 +8,12 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   late final TextEditingController _bankNameController;
   late final TextEditingController _cardLastFourController;
   late final TextEditingController _noteController;
+  late final TextEditingController _accountCodeController;
   late String _selectedType;
   late String _selectedCurrency;
+  late AccountingClass _accountingClass;
+  db.Account? _parentAccount;
+  bool _codeManuallyEdited = false;
   int? _billingDay;
   int? _paymentDueDay;
   CreditBillingDayRule _billingDayRule = CreditBillingDayRule.nextCycle;
@@ -50,13 +54,154 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     _cardLastFourController =
         TextEditingController(text: widget.account?.cardLastFour ?? '');
     _noteController = TextEditingController(text: widget.account?.note ?? '');
-    _selectedType = widget.account?.type ?? 'cash';
-    _selectedCurrency = widget.account?.currency ?? 'CNY';
+    _accountCodeController =
+        TextEditingController(text: widget.account?.accountCode ?? '');
+    _codeManuallyEdited = (widget.account?.accountCode ?? '').isNotEmpty;
+    _parentAccount = widget.parentAccount;
+    _accountingClass = widget.account != null
+        ? accountingClassForAccount(widget.account!)
+        : widget.initialAccountingClass ??
+            (widget.parentAccount != null
+                ? accountingClassForAccount(widget.parentAccount!)
+                : AccountingClass.assets);
+    _selectedType = widget.account?.type ??
+        widget.parentAccount?.type ??
+        switch (_accountingClass) {
+          AccountingClass.liabilities => 'credit_card',
+          AccountingClass.equity => 'equity',
+          _ => 'cash',
+        };
+    _selectedCurrency = widget.account?.currency ??
+        widget.parentAccount?.currency ??
+        'CNY';
     _billingDay = widget.account?.billingDay;
     _paymentDueDay = widget.account?.paymentDueDay;
-    _typeTab = isValuationOnlyType(_selectedType) ? 1 : 0;
+    _typeTab = isValuationOnlyType(_selectedType) || _selectedType == 'equity'
+        ? 1
+        : 0;
     if (hasEditableCurrentBalance) _loadEditableCurrentBalance();
     _loadReminderSettings();
+    _initHierarchyDefaults();
+  }
+
+  Future<void> _initHierarchyDefaults() async {
+    try {
+      final accounts = await ref.read(repositoryProvider).getAllAccounts();
+      if (!mounted) return;
+      if (widget.account?.parentId != null && _parentAccount == null) {
+        final match = accounts
+            .where((a) => a.id == widget.account!.parentId)
+            .firstOrNull;
+        if (match != null) {
+          setState(() => _parentAccount = match);
+        }
+      }
+      if (!isEditing && !_codeManuallyEdited && _accountCodeController.text.isEmpty) {
+        if (_accountingClass == AccountingClass.revenue ||
+            _accountingClass == AccountingClass.expenses) {
+          final cats = await ref.read(categoriesProvider.future);
+          if (!mounted) return;
+          _accountCodeController.text = suggestCategoryCode(
+            cats,
+            kind: _accountingClass == AccountingClass.revenue
+                ? 'income'
+                : 'expense',
+          );
+        } else {
+          _accountCodeController.text = suggestAccountCode(
+            accounts,
+            type: _selectedType,
+            parent: _parentAccount,
+            accountingClass: _accountingClass,
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pickParentAccount() async {
+    final accounts = await ref.read(repositoryProvider).getAllAccounts();
+    if (!mounted) return;
+    final selfId = widget.account?.id;
+    // Exclude self and any direct/indirect descendants to prevent cycles.
+    final excluded = <int>{};
+    if (selfId != null) {
+      excluded.add(selfId);
+      var added = true;
+      while (added) {
+        added = false;
+        for (final a in accounts) {
+          if (a.parentId != null &&
+              excluded.contains(a.parentId) &&
+              excluded.add(a.id)) {
+            added = true;
+          }
+        }
+      }
+    }
+    final effectiveCodes = computeEffectiveAccountCodes(accounts);
+    final tree = buildAccountTree(accounts);
+    final flattened = <({db.Account account, int depth})>[];
+    void visit(HierarchyTreeNode<db.Account> node) {
+      if (!excluded.contains(node.item.id)) {
+        flattened.add((account: node.item, depth: node.depth));
+      }
+      for (final child in node.children) {
+        visit(child);
+      }
+    }
+    for (final root in tree) {
+      visit(root);
+    }
+
+    final picked = await showBeeSheet<({bool clear, db.Account? account})>(
+      context,
+      title: 'Parent Account',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const BeeLineIcon('Layers', size: 20),
+              title: Text(
+                  'None (Level 1 under ${_accountingClass.rootCode} ${_accountingClass.label})'),
+              trailing: _parentAccount == null
+                  ? const Icon(Icons.check, size: 18)
+                  : null,
+              onTap: () => Navigator.pop(context, (clear: true, account: null)),
+            ),
+            for (final entry in flattened)
+              Padding(
+                padding: EdgeInsets.only(left: entry.depth * 14.0),
+                child: ListTile(
+                  leading: AccountTypeIcon(type: entry.account.type, size: 20),
+                  title: Text(
+                      '${effectiveCodes[entry.account.id] ?? effectiveAccountCode(entry.account)} · ${entry.account.name}'),
+                  subtitle: Text(
+                      'Level ${entry.account.level} · ${getAccountTypeLabel(context, entry.account.type)}'),
+                  trailing: _parentAccount?.id == entry.account.id
+                      ? const Icon(Icons.check, size: 18)
+                      : null,
+                  onTap: () => Navigator.pop(
+                      context, (clear: false, account: entry.account)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _parentAccount = picked.clear ? null : picked.account;
+      if (!_codeManuallyEdited) {
+        _accountCodeController.text = suggestAccountCode(
+          accounts,
+          type: _selectedType,
+          parent: _parentAccount,
+        );
+      }
+    });
   }
 
   Future<void> _loadEditableCurrentBalance() async {
@@ -110,6 +255,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     _bankNameController.dispose();
     _cardLastFourController.dispose();
     _noteController.dispose();
+    _accountCodeController.dispose();
     super.dispose();
   }
 
@@ -245,6 +391,33 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     }
   }
 
+  void _selectAccountingClass(AccountingClass cls) {
+    setState(() {
+      _accountingClass = cls;
+      _parentAccount = null;
+      _codeManuallyEdited = false;
+      switch (cls) {
+        case AccountingClass.assets:
+          if (isLiabilityType(_selectedType) || _selectedType == 'equity') {
+            _selectedType = 'cash';
+            _typeTab = 0;
+          }
+        case AccountingClass.liabilities:
+          if (!isLiabilityType(_selectedType)) {
+            _selectedType = 'credit_card';
+            _typeTab = 0;
+          }
+        case AccountingClass.equity:
+          _selectedType = 'equity';
+          _typeTab = 1;
+        case AccountingClass.revenue:
+        case AccountingClass.expenses:
+          break;
+      }
+    });
+    _refreshSuggestedCode();
+  }
+
   /// 切换账户类型：复用旧逻辑——离开信用卡/银行卡时清空对应字段。
   void _selectType(String type) {
     setState(() {
@@ -263,6 +436,13 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         }
       }
       _selectedType = type;
+      if (type == 'equity') {
+        _accountingClass = AccountingClass.equity;
+      } else if (isLiabilityType(type)) {
+        _accountingClass = AccountingClass.liabilities;
+      } else {
+        _accountingClass = AccountingClass.assets;
+      }
       if (oldType == 'credit_card' && type != 'credit_card') {
         _creditLimitController.clear();
         _billingDay = null;
@@ -277,7 +457,35 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         _bankNameController.clear();
         _cardLastFourController.clear();
       }
+      if (!isEditing && !_codeManuallyEdited) {
+        _refreshSuggestedCode();
+      }
     });
+  }
+
+  Future<void> _refreshSuggestedCode() async {
+    try {
+      if (_accountingClass == AccountingClass.revenue ||
+          _accountingClass == AccountingClass.expenses) {
+        final cats = await ref.read(categoriesProvider.future);
+        if (!mounted || _codeManuallyEdited) return;
+        _accountCodeController.text = suggestCategoryCode(
+          cats,
+          kind: _accountingClass == AccountingClass.revenue
+              ? 'income'
+              : 'expense',
+        );
+        return;
+      }
+      final accounts = await ref.read(repositoryProvider).getAllAccounts();
+      if (!mounted || _codeManuallyEdited) return;
+      _accountCodeController.text = suggestAccountCode(
+        accounts,
+        type: _selectedType,
+        parent: _parentAccount,
+        accountingClass: _accountingClass,
+      );
+    } catch (_) {}
   }
 
   Future<void> _save() async {
@@ -305,6 +513,34 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     try {
       final repo = ref.read(repositoryProvider);
       final name = _nameController.text.trim();
+      if (!isEditing &&
+          (_accountingClass == AccountingClass.revenue ||
+              _accountingClass == AccountingClass.expenses)) {
+        final kind = _accountingClass == AccountingClass.revenue
+            ? 'income'
+            : 'expense';
+        if (await repo.isCategoryNameDuplicate(name: name, kind: kind)) {
+          if (!mounted) return;
+          setState(() {
+            _isNameDuplicate = true;
+            _nameErrorText = AppLocalizations.of(context).categoryNameDuplicate;
+          });
+          return;
+        }
+        final codeText = _accountCodeController.text.trim();
+        await repo.createCategory(
+          name: name,
+          kind: kind,
+          icon: 'category',
+          categoryCode: codeText.isNotEmpty ? codeText : null,
+        );
+        ref.read(categoryListRefreshProvider.notifier).state++;
+        if (mounted) {
+          PostProcessor.sync(ref, ledgerId: widget.ledgerId);
+          Navigator.of(context).pop(true);
+        }
+        return;
+      }
       final accounts = await repo.getAllAccounts();
       if (!mounted) return;
       if (accounts.any((account) =>
@@ -389,6 +625,9 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         final cardLastFour =
             isBankOrCredit ? _cardLastFourController.text.trim() : null;
         final noteText = _noteController.text.trim();
+        final accountCodeText = _accountCodeController.text.trim();
+        final targetLevel =
+            _parentAccount == null ? 1 : (_parentAccount!.level + 1);
 
         Future<void> persist() async {
           await repo.updateAccount(
@@ -404,6 +643,9 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             bankName: bankName ?? '',
             cardLastFour: cardLastFour ?? '',
             note: noteText,
+            accountCode: accountCodeText,
+            parentId: _parentAccount?.id ?? -1,
+            level: targetLevel,
           );
 
           if (balanceNeedsUpdate) {
@@ -468,6 +710,9 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         final cardLastFourText =
             isBankOrCredit ? _cardLastFourController.text.trim() : null;
         final noteText = _noteController.text.trim();
+        final accountCodeText = _accountCodeController.text.trim();
+        final targetLevel =
+            _parentAccount == null ? 1 : (_parentAccount!.level + 1);
 
         final id = await repo.createAccount(
           ledgerId: widget.ledgerId,
@@ -485,6 +730,9 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
               ? cardLastFourText
               : null,
           note: noteText.isNotEmpty ? noteText : null,
+          accountCode: accountCodeText.isNotEmpty ? accountCodeText : null,
+          parentId: _parentAccount?.id,
+          level: targetLevel,
         );
 
         // 保存还款提醒与账单日归属设置；若并发后台同步已在落盘前冻结/推送

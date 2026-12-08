@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -53,13 +53,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get agentQueryStatsExcluded => 'Excludes internal transfers and bills excluded from statistics';
+  String get agentQueryStatsExcluded =>
+      'Excludes internal transfers and bills excluded from statistics';
 
   @override
-  String get agentQueryStatsIncluded => 'Includes bills marked as excluded from statistics. Internal transfers are excluded.';
+  String get agentQueryStatsIncluded =>
+      'Includes bills marked as excluded from statistics. Internal transfers are excluded.';
 
   @override
-  String get agentQueryRetained => 'The explanation was interrupted. Your checked results are available.';
+  String get agentQueryRetained =>
+      'The explanation was interrupted. Your checked results are available.';
 
   @override
   String get agentQueryResume => 'Continue explanation';
@@ -97,25 +100,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentDepthAuto => 'Automatic';
 
   @override
-  String get agentDepthAutoDescription => 'Adjusts to your question. Multi-step reviews can use up to 8 rounds.';
+  String get agentDepthAutoDescription =>
+      'Adjusts to your question. Multi-step reviews can use up to 8 rounds.';
 
   @override
-  String get agentReceiptUnavailable => 'Some bills on this receipt have been removed from this ledger.';
+  String get agentReceiptUnavailable =>
+      'Some bills on this receipt have been removed from this ledger.';
 
   @override
-  String get agentReceiptInterrupted => 'Your bills were saved. The rest of the reply was interrupted.';
+  String get agentReceiptInterrupted =>
+      'Your bills were saved. The rest of the reply was interrupted.';
 
   @override
-  String get agentReceiptPartlySaved => 'Some entries could not be saved. Only the saved entries are shown.';
+  String get agentReceiptPartlySaved =>
+      'Some entries could not be saved. Only the saved entries are shown.';
 
   @override
-  String get agentQueryPartial => 'Some requested checks are still pending. You can continue from here.';
+  String get agentQueryPartial =>
+      'Some requested checks are still pending. You can continue from here.';
 
   @override
   String get agentMonthlyReview => 'Review this period';
 
   @override
-  String get agentMonthlyReviewPrompt => 'Review the period shown in Insights. Compare income, expenses and categories with the previous comparable period, and explain the largest changes.';
+  String get agentMonthlyReviewPrompt =>
+      'Review the period shown in Insights. Compare income, expenses and categories with the previous comparable period, and explain the largest changes.';
 
   @override
   String get agentActivityPreparing => 'Preparing your answer…';
@@ -180,37 +189,43 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentSuggestionHealthTitle => 'Financial health';
 
   @override
-  String get agentSuggestionHealthPrompt => 'Analyze this month\'s income, expenses, balance and savings rate, and list monthly spending for the last six months. Give financial health observations and suggestions based on tool results; explain any data limitations.';
+  String get agentSuggestionHealthPrompt =>
+      'Analyze this month\'s income, expenses, balance and savings rate, and list monthly spending for the last six months. Give financial health observations and suggestions based on tool results; explain any data limitations.';
 
   @override
   String get agentSuggestionSummaryTitle => 'Monthly spending summary';
 
   @override
-  String get agentSuggestionSummaryPrompt => 'Summarize this month\'s spending, analyze the main top-level categories and their shares, and suggest ways to save. Use actual tool results and explain any data limitations.';
+  String get agentSuggestionSummaryPrompt =>
+      'Summarize this month\'s spending, analyze the main top-level categories and their shares, and suggest ways to save. Use actual tool results and explain any data limitations.';
 
   @override
   String get agentSuggestionAnalysisTitle => 'Category analysis';
 
   @override
-  String get agentSuggestionAnalysisPrompt => 'Analyze this month\'s top-level spending categories and shares, and suggest improvements. Do not judge spending as unreasonable from its share alone; explain any data limitations.';
+  String get agentSuggestionAnalysisPrompt =>
+      'Analyze this month\'s top-level spending categories and shares, and suggest improvements. Do not judge spending as unreasonable from its share alone; explain any data limitations.';
 
   @override
   String get agentSuggestionBudgetTitle => 'Budget planning';
 
   @override
-  String get agentSuggestionBudgetPrompt => 'Use this month\'s income, expenses and balance, top-level category spending shares, and monthly spending trend for the last six months to suggest next month\'s category budgets. Give advice only; do not create or modify budgets. Explain any data limitations.';
+  String get agentSuggestionBudgetPrompt =>
+      'Use this month\'s income, expenses and balance, top-level category spending shares, and monthly spending trend for the last six months to suggest next month\'s category budgets. Give advice only; do not create or modify budgets. Explain any data limitations.';
 
   @override
   String get agentSuggestionAnomalyTitle => 'Spending check';
 
   @override
-  String get agentSuggestionAnomalyPrompt => 'Review transaction details and the income and expense overview for the last thirty days. Flag large or repeated transactions worth reviewing and explain the evidence. This is only a preliminary check of returned details, not a scan of all transactions; do not label normal purchases as abnormal.';
+  String get agentSuggestionAnomalyPrompt =>
+      'Review transaction details and the income and expense overview for the last thirty days. Flag large or repeated transactions worth reviewing and explain the evidence. This is only a preliminary check of returned details, not a scan of all transactions; do not label normal purchases as abnormal.';
 
   @override
   String get agentSuggestionSavingTitle => 'Saving tips';
 
   @override
-  String get agentSuggestionSavingPrompt => 'Analyze this month\'s top-level spending categories and shares and the monthly spending trend for the last six months. Offer three to five practical saving tips based on tool results, without inferring personal circumstances. Explain any data limitations.';
+  String get agentSuggestionSavingPrompt =>
+      'Analyze this month\'s top-level spending categories and shares and the monthly spending trend for the last six months. Offer three to five practical saving tips based on tool results, without inferring personal circumstances. Explain any data limitations.';
 
   @override
   String get agentFollowUpTitle => 'Explore further';
@@ -269,7 +284,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiConsentTitle => 'AI 기능을 켜기 전에';
 
   @override
-  String get aiConsentBody => 'AI 기능을 사용하면 관련 데이터가 사용자가 설정한 제3자 AI 제공업체로 전송됩니다:\n\n• 전송 대상: 기본값은 즈푸 GLM(open.bigmodel.cn, 즈푸 운영)이며, 다른 제3자 AI 서비스를 설정한 경우 해당 제공업체로 전송됩니다.\n• 전송 내용: 인식/대화를 위해 직접 사용하는 콘텐츠 — 영수증 이미지, 음성 녹음, 입력한 텍스트, 그리고 인식/분석을 완료하는 데 필요한 카테고리 이름, 계정 이름 및 관련 거래 기록.\n• 목적: 사용자가 직접 시작한 영수증 인식, 기록, 대화에만 사용되며 BeeCount 자체는 이 데이터를 수집하거나 저장하지 않습니다.\n\n해당 데이터는 제3자 제공업체의 자체 개인정보 처리방침에 따라 처리됩니다. 켜면 위와 같은 데이터 공유에 동의하는 것입니다.';
+  String get aiConsentBody =>
+      'AI 기능을 사용하면 관련 데이터가 사용자가 설정한 제3자 AI 제공업체로 전송됩니다:\n\n• 전송 대상: 기본값은 즈푸 GLM(open.bigmodel.cn, 즈푸 운영)이며, 다른 제3자 AI 서비스를 설정한 경우 해당 제공업체로 전송됩니다.\n• 전송 내용: 인식/대화를 위해 직접 사용하는 콘텐츠 — 영수증 이미지, 음성 녹음, 입력한 텍스트, 그리고 인식/분석을 완료하는 데 필요한 카테고리 이름, 계정 이름 및 관련 거래 기록.\n• 목적: 사용자가 직접 시작한 영수증 인식, 기록, 대화에만 사용되며 BeeCount 자체는 이 데이터를 수집하거나 저장하지 않습니다.\n\n해당 데이터는 제3자 제공업체의 자체 개인정보 처리방침에 따라 처리됩니다. 켜면 위와 같은 데이터 공유에 동의하는 것입니다.';
 
   @override
   String get aiConsentAgree => '동의하고 켜기';
@@ -379,7 +395,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get voiceRecordingSuccess => '음성 기록 성공';
 
   @override
-  String get voiceMicPermissionRestricted => 'Microphone access is restricted by device management policy';
+  String get voiceMicPermissionRestricted =>
+      'Microphone access is restricted by device management policy';
 
   @override
   String get voiceRecordingNoLedger => '가계부를 찾을 수 없습니다';
@@ -394,7 +411,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get voiceRecordingPermissionDeniedTitle => '마이크 권한 필요';
 
   @override
-  String get voiceRecordingPermissionDeniedMessage => '음성 기록에는 마이크 권한이 필요합니다. 시스템 설정에서 BeeCount의 마이크 접근을 허용해 주세요.';
+  String get voiceRecordingPermissionDeniedMessage =>
+      '음성 기록에는 마이크 권한이 필요합니다. 시스템 설정에서 BeeCount의 마이크 접근을 허용해 주세요.';
 
   @override
   String voiceRecordingStartFailed(String error) {
@@ -683,7 +701,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchBatchMode => '일괄 작업';
 
   @override
-  String searchBatchModeWithCount(Object selected, Object total) {
+  String searchBatchModeWithCount(int selected, int total) {
     return '일괄 작업 ($selected/$total)';
   }
 
@@ -697,7 +715,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchDeselectAll => '전체 선택 해제';
 
   @override
-  String searchSelectedCount(Object count) {
+  String searchSelectedCount(int count) {
     return '$count개 선택됨';
   }
 
@@ -719,7 +737,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchBatchSetNoteTitle => '메모 일괄 설정';
 
   @override
-  String searchBatchSetNoteMessage(Object count) {
+  String searchBatchSetNoteMessage(int count) {
     return '선택한 $count건의 거래에 동일한 메모를 설정합니다';
   }
 
@@ -732,27 +750,27 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String searchBatchDeleteFailed(Object error) {
+  String searchBatchDeleteFailed(String error) {
     return '삭제 실패: $error';
   }
 
   @override
-  String searchBatchSetNoteSuccess(Object count) {
+  String searchBatchSetNoteSuccess(int count) {
     return '$count건의 거래에 메모를 설정했습니다';
   }
 
   @override
-  String searchBatchSetNoteFailed(Object error) {
+  String searchBatchSetNoteFailed(String error) {
     return '메모 설정 실패: $error';
   }
 
   @override
-  String searchBatchChangeCategorySuccess(Object count) {
+  String searchBatchChangeCategorySuccess(int count) {
     return '$count건의 거래 카테고리를 변경했습니다';
   }
 
   @override
-  String searchBatchChangeCategoryFailed(Object error) {
+  String searchBatchChangeCategoryFailed(String error) {
     return '카테고리 변경 실패: $error';
   }
 
@@ -789,10 +807,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchClearFilter => '필터 지우기';
 
   @override
-  String get searchBatchCategoryTransferError => '선택한 거래에 이체가 포함되어 있어 카테고리를 변경할 수 없습니다';
+  String get searchBatchCategoryTransferError =>
+      '선택한 거래에 이체가 포함되어 있어 카테고리를 변경할 수 없습니다';
 
   @override
-  String get searchBatchCategoryTypeError => '선택한 거래의 유형이 다릅니다. 수입 또는 지출 중 하나만 선택해 주세요';
+  String get searchBatchCategoryTypeError =>
+      '선택한 거래의 유형이 다릅니다. 수입 또는 지출 중 하나만 선택해 주세요';
 
   @override
   String get searchDateStart => '시작';
@@ -816,7 +836,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsTotalAmount => '합계';
 
   @override
-  String get analyticsNoDataSubtext => '좌우로 스와이프해 기간을 전환하거나 버튼을 눌러 수입/지출을 전환하세요';
+  String get analyticsNoDataSubtext =>
+      '좌우로 스와이프해 기간을 전환하거나 버튼을 눌러 수입/지출을 전환하세요';
 
   @override
   String get analyticsSwipeHint => '좌우로 스와이프해 기간 전환';
@@ -863,7 +884,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get splashSecuritySummary => 'Local data · Open source';
 
   @override
-  String get splashSecurityCaption => 'Optional cloud sync. Your data, your choice.';
+  String get splashSecurityCaption =>
+      'Optional cloud sync. Your data, your choice.';
 
   @override
   String get splashSecurityLocalTitle => 'Local storage';
@@ -875,7 +897,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get splashSecuritySyncTitle => 'Optional cloud sync';
 
   @override
-  String get splashSecurityFootnote => 'Start without an account. Cloud sync is optional.';
+  String get splashSecurityFootnote =>
+      'Start without an account. Cloud sync is optional.';
 
   @override
   String get splashInitializing => '데이터 초기화 중...';
@@ -890,7 +913,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgersClear => '가계부 비우기';
 
   @override
-  String ledgersClearMessage(Object name) {
+  String ledgersClearMessage(String name) {
     return '가계부 \"$name\"의 모든 거래를 비우시겠습니까? 이 작업은 되돌릴 수 없습니다.\\n가계부 자체는 유지되며 거래 데이터만 삭제됩니다.';
   }
 
@@ -907,7 +930,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgersDeleteConfirm => '가계부 삭제';
 
   @override
-  String get ledgersDeleteMessage => '이 가계부와 모든 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.\\n클라우드에 백업이 있는 경우 함께 삭제됩니다.';
+  String get ledgersDeleteMessage =>
+      '이 가계부와 모든 기록을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.\\n클라우드에 백업이 있는 경우 함께 삭제됩니다.';
 
   @override
   String get ledgersDeleted => '삭제됨';
@@ -928,7 +952,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgersDeleteLocalTitle => '로컬 가계부 삭제';
 
   @override
-  String ledgersDeleteLocalMessage(Object name) {
+  String ledgersDeleteLocalMessage(String name) {
     return '로컬 가계부 \"$name\"를 삭제하시겠습니까?\\n클라우드 백업은 유지되며 언제든지 복원할 수 있습니다.';
   }
 
@@ -948,7 +972,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgersMonthStartDay => '월 시작일';
 
   @override
-  String get ledgersMonthStartDayHint => '통계와 예산은 이 날짜(1~28)를 매월 기간의 시작으로 사용합니다';
+  String get ledgersMonthStartDayHint =>
+      '통계와 예산은 이 날짜(1~28)를 매월 기간의 시작으로 사용합니다';
 
   @override
   String get ledgersMonthStartDayNatural => '1일 (달력 기준)';
@@ -1122,7 +1147,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryGenerateDefaultHierarchical => '2단계 카테고리';
 
   @override
-  String get categoryGenerateDefaultHint => '기존 카테고리는 유지하고 이름이 같은 기본 카테고리는 건너뜁니다.';
+  String get categoryGenerateDefaultHint =>
+      '기존 카테고리는 유지하고 이름이 같은 기본 카테고리는 건너뜁니다.';
 
   @override
   String categoryGenerateDefaultSuccess(int count) {
@@ -1236,7 +1262,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importCategoryMapping => '카테고리 매핑';
 
   @override
-  String get importNoDataParsed => '파싱된 데이터가 없습니다. 이전 페이지로 돌아가 CSV 내용이나 구분자를 확인해 주세요.';
+  String get importNoDataParsed =>
+      '파싱된 데이터가 없습니다. 이전 페이지로 돌아가 CSV 내용이나 구분자를 확인해 주세요.';
 
   @override
   String get importFieldDate => '날짜';
@@ -1268,7 +1295,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importCategoryNotSelected => '카테고리가 선택되지 않았습니다';
 
   @override
-  String get importCategoryMappingDescription => '각 카테고리 이름에 해당하는 로컬 카테고리를 선택하세요:';
+  String get importCategoryMappingDescription =>
+      '각 카테고리 이름에 해당하는 로컬 카테고리를 선택하세요:';
 
   @override
   String get importKeepOriginalName => '원래 이름 유지';
@@ -1303,7 +1331,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importInProgress => '가져오는 중';
 
   @override
-  String importProgressDetail(Object done, Object fail, Object ok, Object total) {
+  String importProgressDetail(
+      Object done, Object fail, Object ok, Object total) {
     return '$total건 중 $done건 가져옴, 성공 $ok, 실패 $fail';
   }
 
@@ -1737,7 +1766,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharePosterSaveSuccess => '갤러리에 저장되었습니다';
 
   @override
-  String get shareGuidanceCopyText => 'BeeCount로 지출을 기록하세요 - 오픈소스, 무료, 광고 없음! 🐝 다운로드: https://github.com/TNT-Likely/BeeCount';
+  String get shareGuidanceCopyText =>
+      'BeeCount로 지출을 기록하세요 - 오픈소스, 무료, 광고 없음! 🐝 다운로드: https://github.com/TNT-Likely/BeeCount';
 
   @override
   String get shareGuidanceCopied => '텍스트가 복사되었습니다';
@@ -2018,7 +2048,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineLogoutConfirmTitle => '로그아웃';
 
   @override
-  String get mineLogoutConfirmMessage => '로그아웃하시겠습니까?\n로그아웃하면 클라우드 동기화를 사용할 수 없습니다.';
+  String get mineLogoutConfirmMessage =>
+      '로그아웃하시겠습니까?\n로그아웃하면 클라우드 동기화를 사용할 수 없습니다.';
 
   @override
   String get mineLogoutButton => '로그아웃';
@@ -2036,7 +2067,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineImportProgressTitle => '백그라운드에서 가져오는 중...';
 
   @override
-  String mineImportProgressSubtitle(Object done, Object fail, Object ok, Object total) {
+  String mineImportProgressSubtitle(
+      Object done, Object fail, Object ok, Object total) {
     return '진행: $done/$total, 성공 $ok, 실패 $fail';
   }
 
@@ -2139,7 +2171,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubStarGuideTitle => '프로젝트에 스타를 남기는 방법';
 
   @override
-  String get githubStarGuideContent => '아래 버튼을 눌러 GitHub를 연 후, 이미지에 표시된 영역을 눌러 스타를 완료하세요';
+  String get githubStarGuideContent =>
+      '아래 버튼을 눌러 GitHub를 연 후, 이미지에 표시된 영역을 눌러 스타를 완료하세요';
 
   @override
   String get githubStarGuideButton => 'GitHub로 이동';
@@ -2163,7 +2196,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryMigrationDescription => '카테고리 마이그레이션 안내';
 
   @override
-  String get categoryMigrationDescriptionContent => '• 한 카테고리의 모든 거래 기록을 다른 카테고리로 이전합니다\n• 마이그레이션 후 원본 카테고리의 모든 거래 데이터가 대상 카테고리로 옮겨집니다\n• 이 작업은 되돌릴 수 없으니 신중하게 선택해 주세요';
+  String get categoryMigrationDescriptionContent =>
+      '• 한 카테고리의 모든 거래 기록을 다른 카테고리로 이전합니다\n• 마이그레이션 후 원본 카테고리의 모든 거래 데이터가 대상 카테고리로 옮겨집니다\n• 이 작업은 되돌릴 수 없으니 신중하게 선택해 주세요';
 
   @override
   String get categoryMigrationTypeLabel => '유형 선택';
@@ -2190,7 +2224,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryMigrationCannotTitle => '마이그레이션 불가';
 
   @override
-  String get categoryMigrationCannotMessage => '선택한 카테고리는 마이그레이션할 수 없습니다. 카테고리 상태를 확인해 주세요.';
+  String get categoryMigrationCannotMessage =>
+      '선택한 카테고리는 마이그레이션할 수 없습니다. 카테고리 상태를 확인해 주세요.';
 
   @override
   String get categoryExpenseType => '지출 카테고리';
@@ -2311,7 +2346,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryShareScopeAll => '전체 카테고리';
 
   @override
-  String categoryShareSuccess(Object path) {
+  String categoryShareSuccess(String path) {
     return '$path에 저장되었습니다';
   }
 
@@ -2376,7 +2411,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categorySubCategoryDescriptionEnabled => '이 카테고리는 상위 카테고리에 속합니다';
 
   @override
-  String get categorySubCategoryDescriptionDisabled => '이 카테고리는 독립적인 최상위 카테고리입니다';
+  String get categorySubCategoryDescriptionDisabled =>
+      '이 카테고리는 독립적인 최상위 카테고리입니다';
 
   @override
   String get categoryParentCategoryTitle => '상위 카테고리';
@@ -2399,10 +2435,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryParentRequiredTitle => '오류';
 
   @override
-  String get categoryExpenseList => '식사-교통-쇼핑-오락-홈리빙-가족-통신비-공과금-주거-의료-교육-반려동물-운동-디지털-여행-술담배-육아-미용-수리-인간관계-학습-자동차-택시-지하철-배달음식-관리비-주차-기부-선물-세금-음료-의류-간식-축의금-과일-게임-도서-데이트-인테리어-생활용품-복권-주식-사회보험-택배-업무';
+  String get categoryExpenseList =>
+      '식사-교통-쇼핑-오락-홈리빙-가족-통신비-공과금-주거-의료-교육-반려동물-운동-디지털-여행-술담배-육아-미용-수리-인간관계-학습-자동차-택시-지하철-배달음식-관리비-주차-기부-선물-세금-음료-의류-간식-축의금-과일-게임-도서-데이트-인테리어-생활용품-복권-주식-사회보험-택배-업무';
 
   @override
-  String get categoryIncomeList => '급여-투자-세뱃돈-보너스-환급-아르바이트-선물받음-이자-환불-투자수익-중고거래-사회복지-세금환급-주택공적금';
+  String get categoryIncomeList =>
+      '급여-투자-세뱃돈-보너스-환급-아르바이트-선물받음-이자-환불-투자수익-중고거래-사회복지-세금환급-주택공적금';
 
   @override
   String get categoryExpenseDining => '식사-아침-점심-저녁-배달의민족-쿠팡이츠-요기요-외식-식비';
@@ -2582,19 +2620,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceAmountFormatCompact => '간략 표시';
 
   @override
-  String get appearanceAmountFormatCompactDesc => '큰 금액을 축약합니다. 예: 12.3K (계좌 잔액에만 적용)';
+  String get appearanceAmountFormatCompactDesc =>
+      '큰 금액을 축약합니다. 예: 12.3K (계좌 잔액에만 적용)';
 
   @override
   String get appearanceSkinAnimation => 'Skin Animation';
 
   @override
-  String get appearanceSkinAnimationDesc => 'Turn off to freeze animated skins on a still frame and save power';
+  String get appearanceSkinAnimationDesc =>
+      'Turn off to freeze animated skins on a still frame and save power';
 
   @override
   String get appearanceShowTransactionTime => '거래 시간 표시';
 
   @override
-  String get appearanceShowTransactionTimeDesc => '거래 목록에 시간을 표시하고, 편집 시 시간 선택을 허용합니다';
+  String get appearanceShowTransactionTimeDesc =>
+      '거래 목록에 시간을 표시하고, 편집 시 시간 선택을 허용합니다';
 
   @override
   String get appearanceNoteDisplay => '메모 표시';
@@ -2665,7 +2706,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fontSettingsPreview => '실시간 미리보기';
 
   @override
-  String get fontSettingsPreviewText => '오늘 점심으로 23.50을 지출해서 기록했습니다;\n이번 달 45일 동안 320건 기록했습니다;\n꾸준함이 곧 성공입니다!';
+  String get fontSettingsPreviewText =>
+      '오늘 점심으로 23.50을 지출해서 기록했습니다;\n이번 달 45일 동안 320건 기록했습니다;\n꾸준함이 곧 성공입니다!';
 
   @override
   String fontSettingsCurrentLevel(Object level, Object scale) {
@@ -2679,7 +2721,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fontSettingsCustomAdjust => '사용자 지정 조정';
 
   @override
-  String get fontSettingsDescription => '안내: 이 설정은 모든 기기에서 1.0배 기준으로 일관된 화면을 보장하며, 기기 간 차이는 자동으로 보정됩니다. 이 기준을 바탕으로 값을 조정해 개인화된 배율을 적용하세요.';
+  String get fontSettingsDescription =>
+      '안내: 이 설정은 모든 기기에서 1.0배 기준으로 일관된 화면을 보장하며, 기기 간 차이는 자동으로 보정됩니다. 이 기준을 바탕으로 값을 조정해 개인화된 배율을 적용하세요.';
 
   @override
   String get fontSettingsExtraSmall => '매우 작게';
@@ -2784,7 +2827,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reminderDailySubtitle => '활성화하면 지정한 시간에 기록하라는 알림을 보냅니다';
 
   @override
-  String get reminderDailyBody => 'Don\'t forget to record today\'s income and expenses 💰';
+  String get reminderDailyBody =>
+      'Don\'t forget to record today\'s income and expenses 💰';
 
   @override
   String get reminderTimeTitle => '알림 시간';
@@ -2882,7 +2926,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reminderChannelAdviceBanner => '• 배너 알림을 허용하세요';
 
   @override
-  String get reminderChannelAdviceXiaomi => '• 샤오미(Xiaomi) 기기는 채널을 개별적으로 설정해야 합니다';
+  String get reminderChannelAdviceXiaomi =>
+      '• 샤오미(Xiaomi) 기기는 채널을 개별적으로 설정해야 합니다';
 
   @override
   String get reminderChannelGood => '✅ 알림 채널이 잘 설정되어 있습니다';
@@ -2894,13 +2939,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reminderAppSettingsMessage => '설정에서 알림을 허용하고 배터리 최적화를 꺼주세요';
 
   @override
-  String get reminderDescription => '팁: 기록 알림을 활성화하면 시스템이 매일 지정한 시간에 알림을 보내 수입과 지출 기록을 상기시켜 줍니다.';
+  String get reminderDescription =>
+      '팁: 기록 알림을 활성화하면 시스템이 매일 지정한 시간에 알림을 보내 수입과 지출 기록을 상기시켜 줍니다.';
 
   @override
-  String get reminderIOSInstructions => '🍎 iOS 알림 설정:\n• 설정 > 알림 > 꿀벌 가계부\n• \"알림 허용\" 활성화\n• 알림 스타일 설정: 배너 또는 알림창\n• 소리와 진동 활성화\n\n⚠️ 중요 안내:\n• iOS 로컬 알림은 앱 프로세스에 의존합니다\n• 작업 관리자에서 앱을 강제 종료하지 마세요\n• 앱이 백그라운드나 포그라운드에 있을 때 알림이 작동합니다\n• 강제 종료하면 알림이 작동하지 않습니다\n\n💡 사용 팁:\n• 홈 버튼을 눌러 앱을 종료하기만 하면 됩니다\n• iOS가 백그라운드 앱을 자동으로 관리합니다\n• 알림을 받으려면 앱을 백그라운드에 유지하세요';
+  String get reminderIOSInstructions =>
+      '🍎 iOS 알림 설정:\n• 설정 > 알림 > 꿀벌 가계부\n• \"알림 허용\" 활성화\n• 알림 스타일 설정: 배너 또는 알림창\n• 소리와 진동 활성화\n\n⚠️ 중요 안내:\n• iOS 로컬 알림은 앱 프로세스에 의존합니다\n• 작업 관리자에서 앱을 강제 종료하지 마세요\n• 앱이 백그라운드나 포그라운드에 있을 때 알림이 작동합니다\n• 강제 종료하면 알림이 작동하지 않습니다\n\n💡 사용 팁:\n• 홈 버튼을 눌러 앱을 종료하기만 하면 됩니다\n• iOS가 백그라운드 앱을 자동으로 관리합니다\n• 알림을 받으려면 앱을 백그라운드에 유지하세요';
 
   @override
-  String get reminderAndroidInstructions => '알림이 제대로 오지 않는다면 다음을 확인하세요:\n• 앱의 알림 전송이 허용되어 있는지\n• 앱의 배터리 최적화/절전 모드를 꺼두었는지\n• 앱의 백그라운드 실행과 자동 시작이 허용되어 있는지\n• Android 12 이상은 정확한 알람 권한이 필요합니다\n\n📱 샤오미(Xiaomi) 기기 특별 설정:\n• 설정 > 앱 관리 > 꿀벌 가계부 > 알림 관리\n• \"기록 알림\" 채널을 누르세요\n• 중요도를 \"긴급\" 또는 \"높음\"으로 설정하세요\n• \"배너 알림\", \"소리\", \"진동\"을 활성화하세요\n• 보안센터 > 앱 관리 > 권한 > 자동 실행\n\n🔒 백그라운드 고정 방법:\n• 최근 작업 목록에서 꿀벌 가계부를 찾으세요\n• 앱 카드를 아래로 당겨 잠금 아이콘을 표시하세요\n• 잠금 아이콘을 눌러 정리되지 않도록 하세요';
+  String get reminderAndroidInstructions =>
+      '알림이 제대로 오지 않는다면 다음을 확인하세요:\n• 앱의 알림 전송이 허용되어 있는지\n• 앱의 배터리 최적화/절전 모드를 꺼두었는지\n• 앱의 백그라운드 실행과 자동 시작이 허용되어 있는지\n• Android 12 이상은 정확한 알람 권한이 필요합니다\n\n📱 샤오미(Xiaomi) 기기 특별 설정:\n• 설정 > 앱 관리 > 꿀벌 가계부 > 알림 관리\n• \"기록 알림\" 채널을 누르세요\n• 중요도를 \"긴급\" 또는 \"높음\"으로 설정하세요\n• \"배너 알림\", \"소리\", \"진동\"을 활성화하세요\n• 보안센터 > 앱 관리 > 권한 > 자동 실행\n\n🔒 백그라운드 고정 방법:\n• 최근 작업 목록에서 꿀벌 가계부를 찾으세요\n• 앱 카드를 아래로 당겨 잠금 아이콘을 표시하세요\n• 잠금 아이콘을 눌러 정리되지 않도록 하세요';
 
   @override
   String get categoryDetailLoadFailed => '불러오기 실패';
@@ -2945,7 +2993,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryMigrationConfirmTitle => '마이그레이션 확인';
 
   @override
-  String categoryMigrationConfirmMessage(Object count, Object fromName, Object toName) {
+  String categoryMigrationConfirmMessage(
+      Object count, Object fromName, Object toName) {
     return '\"$fromName\"의 거래 $count건을 \"$toName\"(으)로 마이그레이션하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다!';
   }
 
@@ -2956,7 +3005,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryMigrationCompleteTitle => '마이그레이션 완료';
 
   @override
-  String categoryMigrationCompleteMessage(Object count, Object fromName, Object toName) {
+  String categoryMigrationCompleteMessage(
+      Object count, Object fromName, Object toName) {
     return '\"$fromName\"의 거래 $count건을 \"$toName\"(으)로 마이그레이션했습니다.';
   }
 
@@ -3010,7 +3060,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudMultiDeviceWarningTitle => '여러 기기 사용 팁';
 
   @override
-  String get cloudMultiDeviceWarningMessage => '기기를 전환하기 전에 업로드하고, 새 기기에서는 편집 전에 다운로드하세요. 같은 가계부를 두 기기에서 동시에 편집하지 마세요. 자세히 보려면 눌러주세요 →';
+  String get cloudMultiDeviceWarningMessage =>
+      '기기를 전환하기 전에 업로드하고, 새 기기에서는 편집 전에 다운로드하세요. 같은 가계부를 두 기기에서 동시에 편집하지 마세요. 자세히 보려면 눌러주세요 →';
 
   @override
   String get cloudWebdavUrlLabel => 'WebDAV 서버 URL';
@@ -3112,7 +3163,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authErrorInvalidCredentials => '이메일 또는 비밀번호가 올바르지 않습니다.';
 
   @override
-  String get authErrorEmailNotConfirmed => '이메일이 인증되지 않았습니다. 로그인하기 전에 이메일에서 인증을 완료해 주세요.';
+  String get authErrorEmailNotConfirmed =>
+      '이메일이 인증되지 않았습니다. 로그인하기 전에 이메일에서 인증을 완료해 주세요.';
 
   @override
   String get authErrorRateLimit => '시도 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
@@ -3127,7 +3179,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authErrorEmailInvalid => '이메일 주소가 올바르지 않습니다. 철자를 확인해 주세요.';
 
   @override
-  String get authErrorWeakPassword => '비밀번호가 너무 단순합니다. 영문과 숫자를 포함해 6자 이상 입력해 주세요.';
+  String get authErrorWeakPassword =>
+      '비밀번호가 너무 단순합니다. 영문과 숫자를 포함해 6자 이상 입력해 주세요.';
 
   @override
   String get importSelectCsvFile => '가져올 파일을 선택하세요 (CSV/TSV/XLSX 지원)';
@@ -3136,7 +3189,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportTitle => '내보내기';
 
   @override
-  String get exportDescription => '지원되는 내보내기 유형:\n• 거래 (수입/지출/이체)\n• 카테고리\n• 계정\n\n아래 버튼을 눌러 저장 위치를 선택하면 현재 가계부를 CSV 파일로 내보냅니다.';
+  String get exportDescription =>
+      '지원되는 내보내기 유형:\n• 거래 (수입/지출/이체)\n• 카테고리\n• 계정\n\n아래 버튼을 눌러 저장 위치를 선택하면 현재 가계부를 CSV 파일로 내보냅니다.';
 
   @override
   String get exportButtonIOS => '내보내기 및 공유';
@@ -3415,7 +3469,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateCannotOpenLink => '링크를 열 수 없습니다';
 
   @override
-  String get updateManualVisit => '브라우저에서 직접 방문해 주세요:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
+  String get updateManualVisit =>
+      '브라우저에서 직접 방문해 주세요:\\nhttps://github.com/TNT-Likely/BeeCount/releases';
 
   @override
   String get updateNoLocalApkTitle => '업데이트 패키지를 찾을 수 없습니다';
@@ -3439,7 +3494,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateInstallFailedTitle => '설치 실패';
 
   @override
-  String get updateInstallFailedMessage => 'APK 설치 프로그램을 시작할 수 없습니다. 파일 권한을 확인해 주세요.';
+  String get updateInstallFailedMessage =>
+      'APK 설치 프로그램을 시작할 수 없습니다. 파일 권한을 확인해 주세요.';
 
   @override
   String get updateErrorTitle => '오류';
@@ -3472,7 +3528,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloadCompletedManual => '다운로드가 완료되었습니다. 수동으로 설치할 수 있습니다';
 
   @override
-  String get updateDownloadCompletedDialog => '다운로드가 완료되었습니다. 수동으로 설치해 주세요 (대화상자 예외)';
+  String get updateDownloadCompletedDialog =>
+      '다운로드가 완료되었습니다. 수동으로 설치해 주세요 (대화상자 예외)';
 
   @override
   String get updateDownloadCompletedContext => '다운로드가 완료되었습니다. 수동으로 설치해 주세요';
@@ -3500,10 +3557,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get updateNoLocalApkFoundMessage => '다운로드된 업데이트 패키지 파일을 찾을 수 없습니다.\\n\\n먼저 \"업데이트 확인\"을 통해 새 버전을 다운로드해 주세요.';
+  String get updateNoLocalApkFoundMessage =>
+      '다운로드된 업데이트 패키지 파일을 찾을 수 없습니다.\\n\\n먼저 \"업데이트 확인\"을 통해 새 버전을 다운로드해 주세요.';
 
   @override
-  String updateInstallPackageFoundMessage(String fileName, String fileSize, String time) {
+  String updateInstallPackageFoundMessage(
+      String fileName, String fileSize, String time) {
     return '업데이트 패키지를 발견했습니다:\\n\\n파일명: $fileName\\n크기: ${fileSize}MB\\n다운로드 시각: $time\\n\\n지금 설치하시겠습니까?';
   }
 
@@ -3537,7 +3596,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateCachedVersionTitle => '다운로드된 버전을 발견했습니다';
 
   @override
-  String get updateCachedVersionMessage => '이전에 다운로드한 설치 패키지를 발견했습니다... \\\"확인\\\"을 눌러 지금 설치하거나, \\\"취소\\\"를 눌러 닫으세요...';
+  String get updateCachedVersionMessage =>
+      '이전에 다운로드한 설치 패키지를 발견했습니다... \\\"확인\\\"을 눌러 지금 설치하거나, \\\"취소\\\"를 눌러 닫으세요...';
 
   @override
   String get updateConfirmDownload => '지금 다운로드 및 설치';
@@ -3552,7 +3612,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateMirrorSelectTitle => '다운로드 가속 서버 선택';
 
   @override
-  String get updateMirrorSelectHint => '다운로드가 느리다면 가속 미러 서버를 선택하세요. \"테스트\"를 눌러 지연 시간을 확인할 수 있습니다.';
+  String get updateMirrorSelectHint =>
+      '다운로드가 느리다면 가속 미러 서버를 선택하세요. \"테스트\"를 눌러 지연 시간을 확인할 수 있습니다.';
 
   @override
   String get updateMirrorTestButton => '테스트';
@@ -3574,7 +3635,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateMirrorSettingTitle => '다운로드 가속 서버';
 
   @override
-  String get updateNotificationPermissionGuideText => '다운로드 진행 알림이 꺼져 있지만 다운로드 기능에는 영향이 없습니다. 진행 상황을 보려면:';
+  String get updateNotificationPermissionGuideText =>
+      '다운로드 진행 알림이 꺼져 있지만 다운로드 기능에는 영향이 없습니다. 진행 상황을 보려면:';
 
   @override
   String get updateNotificationGuideStep1 => '시스템 설정 > 앱 관리로 이동';
@@ -3730,7 +3792,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get webdavConfiguredTitle => 'WebDAV 클라우드 서비스가 설정되었습니다';
 
   @override
-  String get webdavConfiguredMessage => 'WebDAV 클라우드 서비스는 설정 시 입력한 인증 정보를 사용하므로 추가 로그인이 필요하지 않습니다.';
+  String get webdavConfiguredMessage =>
+      'WebDAV 클라우드 서비스는 설정 시 입력한 인증 정보를 사용하므로 추가 로그인이 필요하지 않습니다.';
 
   @override
   String get recurringTransactionTitle => '정기 결제';
@@ -3804,7 +3867,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recurringTransactionUsageTitle => '사용 안내';
 
   @override
-  String get recurringTransactionUsageContent => '정기 결제는 앱을 완전히 새로 시작할 때 자동으로 스캔되어 생성됩니다. 날짜를 설정하면 해당 날짜 이후 처음 실행될 때 시스템이 관련 거래를 생성합니다. 예를 들어 11월 27일로 설정하면 11월 27일 이후 첫 실행 시 자동으로 거래가 기록됩니다.';
+  String get recurringTransactionUsageContent =>
+      '정기 결제는 앱을 완전히 새로 시작할 때 자동으로 스캔되어 생성됩니다. 날짜를 설정하면 해당 날짜 이후 처음 실행될 때 시스템이 관련 거래를 생성합니다. 예를 들어 11월 27일로 설정하면 11월 27일 이후 첫 실행 시 자동으로 거래가 기록됩니다.';
 
   @override
   String get ledgerSelectTitle => '가계부 선택';
@@ -3819,7 +3883,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncNotLoggedInMessage => '로그인하지 않음';
 
   @override
-  String get syncCloudBackupCorruptedMessage => '클라우드 백업 내용이 손상되었습니다. 이전 버전의 인코딩 문제일 수 있습니다. \'현재 가계부를 클라우드에 업로드\'를 눌러 덮어써 복구해 주세요.';
+  String get syncCloudBackupCorruptedMessage =>
+      '클라우드 백업 내용이 손상되었습니다. 이전 버전의 인코딩 문제일 수 있습니다. \'현재 가계부를 클라우드에 업로드\'를 눌러 덮어써 복구해 주세요.';
 
   @override
   String get syncNoCloudBackupMessage => '클라우드 백업이 없음';
@@ -3987,7 +4052,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudIcloudHelpFaq4 => '동일한 Apple ID를 사용하는 기기끼리 자동으로 동기화됩니다';
 
   @override
-  String get cloudIcloudHelpNote => 'iCloud 동기화는 Apple ID를 사용하므로 별도의 설정이 필요하지 않습니다';
+  String get cloudIcloudHelpNote =>
+      'iCloud 동기화는 Apple ID를 사용하므로 별도의 설정이 필요하지 않습니다';
 
   @override
   String get cloudSupabaseHelpTitle => 'Supabase 설정 가이드';
@@ -4149,7 +4215,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudS3HelpStep5 => '5. 엔드포인트, 액세스 키, 시크릿 키, 버킷 이름을 붙여넣으세요';
 
   @override
-  String get cloudS3HelpNote => '권장: Cloudflare R2는 10GB의 무료 저장 공간을 제공하며 트래픽 비용이 없습니다';
+  String get cloudS3HelpNote =>
+      '권장: Cloudflare R2는 10GB의 무료 저장 공간을 제공하며 트래픽 비용이 없습니다';
 
   @override
   String get cloudStatusNotTested => '테스트하지 않음';
@@ -4175,7 +4242,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudErrorWebdavNotSupported => '서버가 WebDAV 프로토콜을 지원하지 않습니다';
 
   @override
-  String get cloudErrorAuthFailedCredentials => '인증 실패: 사용자 이름 또는 비밀번호가 올바르지 않습니다';
+  String get cloudErrorAuthFailedCredentials =>
+      '인증 실패: 사용자 이름 또는 비밀번호가 올바르지 않습니다';
 
   @override
   String get cloudErrorAccessDenied => '접근 거부: 권한을 확인해 주세요';
@@ -4209,7 +4277,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudSwitchConfirmTitle => '클라우드 서비스 전환';
 
   @override
-  String get cloudSwitchConfirmMessage => '클라우드 서비스를 전환하면 현재 계정이 로그아웃됩니다. 전환하시겠습니까?';
+  String get cloudSwitchConfirmMessage =>
+      '클라우드 서비스를 전환하면 현재 계정이 로그아웃됩니다. 전환하시겠습니까?';
 
   @override
   String get cloudSwitchFailedTitle => '전환 실패';
@@ -4274,25 +4343,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountBalanceAdjustmentTitle => 'Confirm balance change';
 
   @override
-  String get accountBalanceAdjustmentChooseAction => 'Choose how to save this balance change';
+  String get accountBalanceAdjustmentChooseAction =>
+      'Choose how to save this balance change';
 
   @override
   String get accountBalanceAdjustmentOnly => 'Balance only';
 
   @override
-  String get accountBalanceAdjustmentOnlyMessage => 'No transaction will be created. Historical balance trends will use the new balance as their baseline.';
+  String get accountBalanceAdjustmentOnlyMessage =>
+      'No transaction will be created. Historical balance trends will use the new balance as their baseline.';
 
   @override
   String get accountBalanceAdjustmentCreate => 'Create transaction';
 
   @override
-  String get accountBalanceAdjustmentCreateMessage => 'Also add a regular income or expense under the Balance category, included in income, expense, and budget statistics.';
+  String get accountBalanceAdjustmentCreateMessage =>
+      'Also add a regular income or expense under the Balance category, included in income, expense, and budget statistics.';
 
   @override
   String get accountBalanceAdjustmentConfirmOnly => 'Confirm balance only';
 
   @override
-  String get accountBalanceAdjustmentConfirmCreate => 'Confirm and create transaction';
+  String get accountBalanceAdjustmentConfirmCreate =>
+      'Confirm and create transaction';
 
   @override
   String get accountBalanceCurrent => 'Current balance';
@@ -4395,7 +4468,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountHideConfirmTitle => 'Hide this account?';
 
   @override
-  String get accountHideConfirmBody => 'It won\'t be selectable for new records; history and balance are kept and you can restore it anytime.';
+  String get accountHideConfirmBody =>
+      'It won\'t be selectable for new records; history and balance are kept and you can restore it anytime.';
 
   @override
   String accountHideRecurringWarn(int count) {
@@ -4418,7 +4492,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateCorruptedFileTitle => '손상된 설치 패키지';
 
   @override
-  String get updateCorruptedFileMessage => '이전에 다운로드한 설치 패키지가 불완전하거나 손상되었습니다. 삭제하고 다시 다운로드하시겠습니까?';
+  String get updateCorruptedFileMessage =>
+      '이전에 다운로드한 설치 패키지가 불완전하거나 손상되었습니다. 삭제하고 다시 다운로드하시겠습니까?';
 
   @override
   String get welcomeTitle => 'BeeCount에 오신 것을 환영합니다';
@@ -4427,7 +4502,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeDescription => '사용자의 개인정보를 진심으로 존중하는 가계부 앱';
 
   @override
-  String get welcomeCurrencyDescription => '선호하는 통화를 선택하세요. 설정에서 언제든지 변경할 수 있습니다';
+  String get welcomeCurrencyDescription =>
+      '선호하는 통화를 선택하세요. 설정에서 언제든지 변경할 수 있습니다';
 
   @override
   String get welcomeCreateDefaultLedger => '기본 가계부 만들기';
@@ -4451,16 +4527,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeCloudSyncTitle => '선택적 클라우드 동기화';
 
   @override
-  String get welcomeCloudSyncDescription => 'BeeCount는 다양한 동기화 방식을 지원합니다 - 내 데이터는 내가 관리합니다';
+  String get welcomeCloudSyncDescription =>
+      'BeeCount는 다양한 동기화 방식을 지원합니다 - 내 데이터는 내가 관리합니다';
 
   @override
   String get welcomeCloudSyncFeature1 => '클라우드 없이 완전히 오프라인으로 사용 가능';
 
   @override
-  String get welcomeCloudSyncFeature2 => 'BeeCount 클라우드 셀프 호스팅 (실시간 다중 기기 + 웹 UI)';
+  String get welcomeCloudSyncFeature2 =>
+      'BeeCount 클라우드 셀프 호스팅 (실시간 다중 기기 + 웹 UI)';
 
   @override
-  String get welcomeCloudSyncFeature3 => '또는 iCloud / WebDAV / Supabase / S3 중 선택';
+  String get welcomeCloudSyncFeature3 =>
+      '또는 iCloud / WebDAV / Supabase / S3 중 선택';
 
   @override
   String get widgetManagement => '홈 화면 위젯';
@@ -4472,31 +4551,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get widgetPreview => '위젯 미리보기';
 
   @override
-  String get widgetPreviewDesc => '위젯은 현재 가계부의 실제 데이터를 자동으로 표시하며, 테마 색상은 앱 설정을 따릅니다';
+  String get widgetPreviewDesc =>
+      '위젯은 현재 가계부의 실제 데이터를 자동으로 표시하며, 테마 색상은 앱 설정을 따릅니다';
 
   @override
   String get widgetGalleryTitle => 'Widget Gallery';
 
   @override
-  String get widgetGalleryDesc => 'Previews use sample data — the real widget shows your current ledger and follows your theme color.';
+  String get widgetGalleryDesc =>
+      'Previews use sample data — the real widget shows your current ledger and follows your theme color.';
 
   @override
   String get widgetGalleryGlanceTitle => 'Overview';
 
   @override
-  String get widgetGalleryGlanceDesc => 'Today\'s and this month\'s income and expenses at a glance';
+  String get widgetGalleryGlanceDesc =>
+      'Today\'s and this month\'s income and expenses at a glance';
 
   @override
-  String get widgetGalleryNetWorthDesc => 'Total assets, liabilities and net worth trend';
+  String get widgetGalleryNetWorthDesc =>
+      'Total assets, liabilities and net worth trend';
 
   @override
   String get widgetGalleryQuickAddTitle => 'Quick Add';
 
   @override
-  String get widgetGalleryQuickAddDesc => 'See your frequent categories and tap to add an expense.';
+  String get widgetGalleryQuickAddDesc =>
+      'See your frequent categories and tap to add an expense.';
 
   @override
-  String get widgetGalleryBudgetDesc => 'Track your budget progress at a glance';
+  String get widgetGalleryBudgetDesc =>
+      'Track your budget progress at a glance';
 
   @override
   String get widgetGalleryRecentDesc => 'See your latest transactions';
@@ -4508,7 +4593,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get widgetDashboardTitle => 'This Month';
 
   @override
-  String get widgetGalleryDashboardDesc => 'Income, trend and recent transactions in one view';
+  String get widgetGalleryDashboardDesc =>
+      'Income, trend and recent transactions in one view';
 
   @override
   String get widgetGalleryConsumptionRhythmDesc => '최근 30일의 소비 흐름을 확인하세요';
@@ -4556,13 +4642,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutWidget => '위젯 정보';
 
   @override
-  String get widgetDescription => '위젯은 오늘과 이번 달의 수입/지출 데이터를 자동으로 동기화해 표시하며, 30분마다 새로고침됩니다. 앱을 열면 즉시 업데이트됩니다.';
+  String get widgetDescription =>
+      '위젯은 오늘과 이번 달의 수입/지출 데이터를 자동으로 동기화해 표시하며, 30분마다 새로고침됩니다. 앱을 열면 즉시 업데이트됩니다.';
 
   @override
   String get widgetQuickEntryTitle => '빠른 입력';
 
   @override
-  String get widgetQuickEntryDesc => '위젯의 왼쪽을 누르면 지출을 빠르게 추가하고, 오른쪽을 누르면 수입을 추가합니다. 단축어에서 beecount://new?type=transfer 를 사용해 이체를 빠르게 시작할 수도 있습니다.';
+  String get widgetQuickEntryDesc =>
+      '위젯의 왼쪽을 누르면 지출을 빠르게 추가하고, 오른쪽을 누르면 수입을 추가합니다. 단축어에서 beecount://new?type=transfer 를 사용해 이체를 빠르게 시작할 수도 있습니다.';
 
   @override
   String get appName => 'BeeCount';
@@ -4595,7 +4683,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get featureDescription => '기능 설명';
 
   @override
-  String get featureDescriptionContent => '결제 페이지를 스크린샷으로 찍으면 시스템이 자동으로 금액과 가맹점 정보를 인식해 지출 기록을 생성합니다.\n\n⚡ 인식 속도: 2~3초 (일부 기기에서는 더 걸릴 수 있음)\n🤖 스마트 카테고리 매칭\n📝 메모 자동 입력\n\n⚠️ 참고:\n• 기기마다 스크린샷 저장 속도가 달라 5~10초 정도 지연될 수 있습니다\n• 시스템 구현 방식에 따라 일부 기기에서는 작동하지 않을 수 있습니다\n• 이미 인식한 스크린샷은 자동으로 건너뜁니다\n• Android의 범위 지정 저장소 제한(Android 10 이상)으로 인해 앱이 시스템 스크린샷을 삭제할 수 없습니다. 수동으로 정리해야 합니다';
+  String get featureDescriptionContent =>
+      '결제 페이지를 스크린샷으로 찍으면 시스템이 자동으로 금액과 가맹점 정보를 인식해 지출 기록을 생성합니다.\n\n⚡ 인식 속도: 2~3초 (일부 기기에서는 더 걸릴 수 있음)\n🤖 스마트 카테고리 매칭\n📝 메모 자동 입력\n\n⚠️ 참고:\n• 기기마다 스크린샷 저장 속도가 달라 5~10초 정도 지연될 수 있습니다\n• 시스템 구현 방식에 따라 일부 기기에서는 작동하지 않을 수 있습니다\n• 이미 인식한 스크린샷은 자동으로 건너뜁니다\n• Android의 범위 지정 저장소 제한(Android 10 이상)으로 인해 앱이 시스템 스크린샷을 삭제할 수 없습니다. 수동으로 정리해야 합니다';
 
   @override
   String get autoBilling => '자동 기록';
@@ -4622,13 +4711,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoBillingBatteryGuideTitle => '배터리 최적화 설정';
 
   @override
-  String get autoBillingBatteryDesc => '자동 기록을 사용하려면 앱이 백그라운드에서 계속 실행되어야 합니다. 일부 기기는 화면이 꺼지면 백그라운드 앱을 자동으로 정리해 자동 기록이 실패할 수 있습니다. 정상 작동을 위해 배터리 최적화를 꺼두는 것을 권장합니다.';
+  String get autoBillingBatteryDesc =>
+      '자동 기록을 사용하려면 앱이 백그라운드에서 계속 실행되어야 합니다. 일부 기기는 화면이 꺼지면 백그라운드 앱을 자동으로 정리해 자동 기록이 실패할 수 있습니다. 정상 작동을 위해 배터리 최적화를 꺼두는 것을 권장합니다.';
 
   @override
   String get autoBillingCheckBattery => '배터리 최적화 확인';
 
   @override
-  String get autoBillingBatteryWarning => '⚠️ 배터리 최적화가 꺼져 있지 않습니다. 시스템이 앱을 자동으로 정리해 자동 기록이 실패할 수 있습니다. 위의 \"설정\" 버튼을 눌러 배터리 최적화를 꺼주세요.';
+  String get autoBillingBatteryWarning =>
+      '⚠️ 배터리 최적화가 꺼져 있지 않습니다. 시스템이 앱을 자동으로 정리해 자동 기록이 실패할 수 있습니다. 위의 \"설정\" 버튼을 눌러 배터리 최적화를 꺼주세요.';
 
   @override
   String get enableFailed => '활성화 실패';
@@ -4637,13 +4728,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get disableFailed => '비활성화 실패';
 
   @override
-  String get iosAutoFeatureDesc => 'iOS \"단축어\" 앱을 사용해 스크린샷에서 결제 정보를 자동으로 인식하고 거래를 생성합니다. 설정을 완료하면 스크린샷을 찍을 때마다 자동으로 실행됩니다.';
+  String get iosAutoFeatureDesc =>
+      'iOS \"단축어\" 앱을 사용해 스크린샷에서 결제 정보를 자동으로 인식하고 거래를 생성합니다. 설정을 완료하면 스크린샷을 찍을 때마다 자동으로 실행됩니다.';
 
   @override
   String get iosAutoShortcutConfigTitle => '설정 단계:';
 
   @override
-  String get iosAutoShortcutStep1 => '\"단축어\" 앱을 열고 오른쪽 상단의 \"+\"를 눌러 새 단축어를 만드세요';
+  String get iosAutoShortcutStep1 =>
+      '\"단축어\" 앱을 열고 오른쪽 상단의 \"+\"를 눌러 새 단축어를 만드세요';
 
   @override
   String get iosAutoShortcutStep2 => '\"스크린샷 찍기\" 동작을 추가하세요';
@@ -4652,22 +4745,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get iosAutoShortcutStep3 => '\"BeeCount - 자동 기록\" 동작을 검색해 추가하세요';
 
   @override
-  String get iosAutoShortcutStep4 => '\"BeeCount\"의 스크린샷 매개변수를 이전 단계의 \"스크린샷\"으로 설정하세요';
+  String get iosAutoShortcutStep4 =>
+      '\"BeeCount\"의 스크린샷 매개변수를 이전 단계의 \"스크린샷\"으로 설정하세요';
 
   @override
-  String get iosAutoShortcutStep5 => '(선택 사항) 설정 > 손쉬운 사용 > 터치 > 뒷면 탭으로 이동해 이 단축어를 연결하세요';
+  String get iosAutoShortcutStep5 =>
+      '(선택 사항) 설정 > 손쉬운 사용 > 터치 > 뒷면 탭으로 이동해 이 단축어를 연결하세요';
 
   @override
-  String get iosAutoShortcutStep6 => '완료! 결제할 때 휴대폰 뒷면을 두 번 두드리면 빠르게 기록할 수 있습니다';
+  String get iosAutoShortcutStep6 =>
+      '완료! 결제할 때 휴대폰 뒷면을 두 번 두드리면 빠르게 기록할 수 있습니다';
 
   @override
-  String get iosAutoShortcutRecommendedTip => '✅ 권장: 단축어를 \"뒷면 탭\"에 연결하면 결제 시 휴대폰 뒷면을 두 번 두드리는 것만으로 자동으로 스크린샷을 찍고 결제 내역을 인식합니다. 수동 스크린샷이 필요 없습니다.';
+  String get iosAutoShortcutRecommendedTip =>
+      '✅ 권장: 단축어를 \"뒷면 탭\"에 연결하면 결제 시 휴대폰 뒷면을 두 번 두드리는 것만으로 자동으로 스크린샷을 찍고 결제 내역을 인식합니다. 수동 스크린샷이 필요 없습니다.';
 
   @override
   String get iosAutoBackTapTitle => '💡 뒷면 두 번 탭으로 실행 (권장)';
 
   @override
-  String get iosAutoBackTapDesc => '설정 > 손쉬운 사용 > 터치 > 뒷면 탭\n• \"두 번 탭\" 또는 \"세 번 탭\"을 선택하세요\n• 방금 만든 단축어를 선택하세요\n• 설정 후에는 결제 시 휴대폰 뒷면을 두 번 두드리면 스크린샷 없이 자동으로 기록됩니다';
+  String get iosAutoBackTapDesc =>
+      '설정 > 손쉬운 사용 > 터치 > 뒷면 탭\n• \"두 번 탭\" 또는 \"세 번 탭\"을 선택하세요\n• 방금 만든 단축어를 선택하세요\n• 설정 후에는 결제 시 휴대폰 뒷면을 두 번 두드리면 스크린샷 없이 자동으로 기록됩니다';
 
   @override
   String get iosAutoTutorialTitle => '동영상 튜토리얼';
@@ -4679,7 +4777,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get iosAutoImportTitle => '한 번에 단축어 받기';
 
   @override
-  String get iosAutoImportDesc => '아래 버튼을 눌러 미리 만들어진 \"스크린샷 → 자동 기록\" 단축어를 가져오세요 — \"스크린샷 찍기\" 동작을 추가하거나 매개변수를 수동으로 연결할 필요가 없습니다. 가져온 후에는 \"뒷면 탭\"에 연결하는 것을 권장합니다.';
+  String get iosAutoImportDesc =>
+      '아래 버튼을 눌러 미리 만들어진 \"스크린샷 → 자동 기록\" 단축어를 가져오세요 — \"스크린샷 찍기\" 동작을 추가하거나 매개변수를 수동으로 연결할 필요가 없습니다. 가져온 후에는 \"뒷면 탭\"에 연결하는 것을 권장합니다.';
 
   @override
   String get iosAutoImportButton => '단축어 받기';
@@ -4691,7 +4790,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get iosAutoManualConfigTitle => '수동 설정 (고급)';
 
   @override
-  String get iosAutoManualConfigDesc => '한 번에 가져오기를 사용할 수 없다면 아래 단계를 따라 직접 단축어를 만드세요.';
+  String get iosAutoManualConfigDesc =>
+      '한 번에 가져오기를 사용할 수 없다면 아래 단계를 따라 직접 단축어를 만드세요.';
 
   @override
   String get aiSettingsTitle => 'AI 어시스턴트';
@@ -4703,7 +4803,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiEnableTitle => 'AI 어시스턴트 활성화';
 
   @override
-  String get aiEnableSubtitle => 'AI 비전으로 영수증 스크린샷을 인식해 금액, 가맹점, 시간을 추출하고 자연어 대화를 지원합니다';
+  String get aiEnableSubtitle =>
+      'AI 비전으로 영수증 스크린샷을 인식해 금액, 가맹점, 시간을 추출하고 자연어 대화를 지원합니다';
 
   @override
   String get aiEnableToastOn => 'AI 어시스턴트가 활성화되었습니다';
@@ -4771,7 +4872,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiOcrNoAmount => '유효한 금액을 인식하지 못했습니다. 직접 추가해 주세요';
 
   @override
-  String get aiNotConfiguredHint => 'AI 서비스가 설정되지 않았습니다. \"내 정보 → AI 설정\"에서 설정해 주세요.';
+  String get aiNotConfiguredHint =>
+      'AI 서비스가 설정되지 않았습니다. \"내 정보 → AI 설정\"에서 설정해 주세요.';
 
   @override
   String get aiOcrCheckLog => '인식에 실패했습니다. 자세한 내용은 로그를 확인해 주세요.';
@@ -4783,7 +4885,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiNotConfiguredNotificationTitle => '❌ 스크린샷을 인식할 수 없습니다';
 
   @override
-  String get aiNotConfiguredNotificationBody => 'AI 서비스가 설정되지 않았습니다. 눌러서 설정하세요.';
+  String get aiNotConfiguredNotificationBody =>
+      'AI 서비스가 설정되지 않았습니다. 눌러서 설정하세요.';
 
   @override
   String get autoBillingNotifyDetectedTitle => '✅ 스크린샷이 감지되었습니다';
@@ -4795,7 +4898,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoBillingNotifyRecognizingScreenshotTitle => '스크린샷 인식 중...';
 
   @override
-  String get autoBillingNotifyVisionAnalyzingBody => 'AI 비전으로 결제 정보를 분석하고 있습니다. 잠시만 기다려 주세요';
+  String get autoBillingNotifyVisionAnalyzingBody =>
+      'AI 비전으로 결제 정보를 분석하고 있습니다. 잠시만 기다려 주세요';
 
   @override
   String get autoBillingNotifyRecognizingTextTitle => '⏳ 인식 중';
@@ -4807,13 +4911,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoBillingNotifyRecognizeFailedTitle => '❌ 인식 실패';
 
   @override
-  String get autoBillingNotifyRecognizeFailedBody => '스크린샷에서 결제 정보를 추출하지 못했습니다. AI 설정이나 이미지를 확인해 주세요.';
+  String get autoBillingNotifyRecognizeFailedBody =>
+      '스크린샷에서 결제 정보를 추출하지 못했습니다. AI 설정이나 이미지를 확인해 주세요.';
 
   @override
   String get autoBillingNotifyNoBillTitle => '영수증을 찾을 수 없습니다';
 
   @override
-  String get autoBillingNotifyNoBillBody => '이 스크린샷에서 결제 정보를 찾지 못했습니다 — 영수증이 아닐 수 있습니다.';
+  String get autoBillingNotifyNoBillBody =>
+      '이 스크린샷에서 결제 정보를 찾지 못했습니다 — 영수증이 아닐 수 있습니다.';
 
   @override
   String get autoBillingNotifyFileUnavailableTitle => '인식 실패';
@@ -4825,7 +4931,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoBillingNotifyNoLedgerTitle => '❌ 자동 기록 실패';
 
   @override
-  String get autoBillingNotifyNoLedgerBody => '사용 가능한 가계부가 없습니다. 먼저 가계부를 만들어 주세요.';
+  String get autoBillingNotifyNoLedgerBody =>
+      '사용 가능한 가계부가 없습니다. 먼저 가계부를 만들어 주세요.';
 
   @override
   String get autoBillingNotifyNoAmountBody => '금액을 인식하지 못했습니다';
@@ -4876,10 +4983,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get aiPromptVarCurrencies => 'Ledger base currency + foreign-currency accounts in use';
+  String get aiPromptVarCurrencies =>
+      'Ledger base currency + foreign-currency accounts in use';
 
   @override
-  String get aiPromptVarBillGuard => 'Non-bill filter (injected for screenshot / auto bookkeeping only)';
+  String get aiPromptVarBillGuard =>
+      'Non-bill filter (injected for screenshot / auto bookkeeping only)';
 
   @override
   String aiPromptMissingVarsHint(String vars) {
@@ -4925,58 +5034,69 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudTutorialTitle => '시작하기';
 
   @override
-  String get cloudTutorialIntro => 'BeeCount 클라우드는 실시간 다중 기기 협업을 지원하는 셀프 호스팅 동기화 서버입니다. 사용 방법은 간단합니다:';
+  String get cloudTutorialIntro =>
+      'BeeCount 클라우드는 실시간 다중 기기 협업을 지원하는 셀프 호스팅 동기화 서버입니다. 사용 방법은 간단합니다:';
 
   @override
   String get cloudTutorialStep1Title => '1단계: 서버 배포 또는 참여';
 
   @override
-  String get cloudTutorialStep1Desc => 'Docker 명령어 한 줄로 셀프 호스팅할 수 있습니다 (GitHub README의 Docker 가이드 참고). 또는 지인/팀이 운영하는 기존 BeeCount 클라우드 서버에 참여하세요.';
+  String get cloudTutorialStep1Desc =>
+      'Docker 명령어 한 줄로 셀프 호스팅할 수 있습니다 (GitHub README의 Docker 가이드 참고). 또는 지인/팀이 운영하는 기존 BeeCount 클라우드 서버에 참여하세요.';
 
   @override
   String get cloudTutorialStep2Title => '2단계: 계정 받기';
 
   @override
-  String get cloudTutorialStep2Desc => 'BeeCount 클라우드는 (공개 서버 악용을 막기 위해) 자체 가입 기능을 제공하지 않습니다. 직접 호스팅하는 경우: Docker를 처음 실행하면 로그에 무작위 관리자 이메일과 비밀번호가 출력되니 이를 사용하세요. 다른 사람의 서버에 참여하는 경우: 관리자에게 웹 → 사용자에서 계정을 만들어 달라고 요청하세요.';
+  String get cloudTutorialStep2Desc =>
+      'BeeCount 클라우드는 (공개 서버 악용을 막기 위해) 자체 가입 기능을 제공하지 않습니다. 직접 호스팅하는 경우: Docker를 처음 실행하면 로그에 무작위 관리자 이메일과 비밀번호가 출력되니 이를 사용하세요. 다른 사람의 서버에 참여하는 경우: 관리자에게 웹 → 사용자에서 계정을 만들어 달라고 요청하세요.';
 
   @override
   String get cloudTutorialStep3Title => '3단계: 로그인 및 동기화 활성화';
 
   @override
-  String get cloudTutorialStep3Desc => '앱에서 BeeCount 클라우드를 선택하고 서버 URL과 2단계에서 받은 계정을 입력하세요. 첫 로그인 시 로컬 가계부 전체가 업로드되며, 이후의 모든 변경 사항은 실시간으로 전송됩니다.';
+  String get cloudTutorialStep3Desc =>
+      '앱에서 BeeCount 클라우드를 선택하고 서버 URL과 2단계에서 받은 계정을 입력하세요. 첫 로그인 시 로컬 가계부 전체가 업로드되며, 이후의 모든 변경 사항은 실시간으로 전송됩니다.';
 
   @override
   String get cloudTutorialStep4Title => '4단계: 다른 기기에서 로그인';
 
   @override
-  String get cloudTutorialStep4Desc => '휴대폰 / 태블릿 / 웹 — 같은 계정으로 즉시 상태를 공유합니다. 변경 사항은 몇 초 안에 전파됩니다.';
+  String get cloudTutorialStep4Desc =>
+      '휴대폰 / 태블릿 / 웹 — 같은 계정으로 즉시 상태를 공유합니다. 변경 사항은 몇 초 안에 전파됩니다.';
 
   @override
   String get cloudTutorialTipTitle => '팁';
 
   @override
-  String get cloudTutorialTipDesc => '웹 UI는 서버 URL에 있습니다. 브라우저에서 열어 가계부와 멤버를 관리하고 로그를 확인하세요.';
+  String get cloudTutorialTipDesc =>
+      '웹 UI는 서버 URL에 있습니다. 브라우저에서 열어 가계부와 멤버를 관리하고 로그를 확인하세요.';
 
   @override
   String get cloudTutorialFeaturesTitle => '기능';
 
   @override
-  String get cloudTutorialFeature1 => '📱 실시간 다중 기기: 휴대폰 A + 휴대폰 B + 웹을 하나의 계정으로, 1초 이내 동기화';
+  String get cloudTutorialFeature1 =>
+      '📱 실시간 다중 기기: 휴대폰 A + 휴대폰 B + 웹을 하나의 계정으로, 1초 이내 동기화';
 
   @override
-  String get cloudTutorialFeature2 => '🌐 웹 UI 내장: Docker 이미지 하나에 서버와 웹이 모두 포함되어 바로 브라우저로 사용 가능';
+  String get cloudTutorialFeature2 =>
+      '🌐 웹 UI 내장: Docker 이미지 하나에 서버와 웹이 모두 포함되어 바로 브라우저로 사용 가능';
 
   @override
-  String get cloudTutorialFeature3 => '👥 다중 사용자 분리: 하나의 서버에 여러 사용자, 데이터는 완전히 분리';
+  String get cloudTutorialFeature3 =>
+      '👥 다중 사용자 분리: 하나의 서버에 여러 사용자, 데이터는 완전히 분리';
 
   @override
-  String get cloudTutorialFeature4 => '🤝 공유 가계부: 가족/팀을 초대해 하나의 가계부를 몇 초 단위로 동기화';
+  String get cloudTutorialFeature4 =>
+      '🤝 공유 가계부: 가족/팀을 초대해 하나의 가계부를 몇 초 단위로 동기화';
 
   @override
   String get cloudTutorialGotIt => '확인했습니다';
 
   @override
-  String get cloudSyncHint => '다운로드 시 차이점을 자동으로 비교해 선택적으로 미리 볼 수 있습니다. 실시간이 아니므로 여러 기기에서 동시에 같은 가계부를 편집하지 마세요. 동기화 범위는 가계부 데이터(연결된 계정, 카테고리, 태그 포함)이며 첨부파일은 제외됩니다.';
+  String get cloudSyncHint =>
+      '다운로드 시 차이점을 자동으로 비교해 선택적으로 미리 볼 수 있습니다. 실시간이 아니므로 여러 기기에서 동시에 같은 가계부를 편집하지 마세요. 동기화 범위는 가계부 데이터(연결된 계정, 카테고리, 태그 포함)이며 첨부파일은 제외됩니다.';
 
   @override
   String get cloudSyncNow => '지금 동기화';
@@ -5008,7 +5128,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dataManagementPageSubtitle => '거래 데이터와 카테고리를 관리하세요';
 
   @override
-  String get dataManagementAttachmentHint => '데이터를 복원할 때는 먼저 첨부파일 패키지를 가져온 후 가계부 데이터(CSV 또는 클라우드 동기화)를 가져와야 첨부파일이 올바르게 연결됩니다.';
+  String get dataManagementAttachmentHint =>
+      '데이터를 복원할 때는 먼저 첨부파일 패키지를 가져온 후 가계부 데이터(CSV 또는 클라우드 동기화)를 가져와야 첨부파일이 올바르게 연결됩니다.';
 
   @override
   String get smartBilling => '스마트 기록';
@@ -5023,7 +5144,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingPageSubtitle => 'AI 및 자동화 기록 기능';
 
   @override
-  String get smartBillingGuideHint => '홈 화면 하단 중앙의 + 버튼을 길게 눌러 이 기능들을 빠르게 사용할 수 있습니다';
+  String get smartBillingGuideHint =>
+      '홈 화면 하단 중앙의 + 버튼을 길게 눌러 이 기능들을 빠르게 사용할 수 있습니다';
 
   @override
   String get smartBillingImageBilling => '이미지로 기록';
@@ -5032,10 +5154,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingImageBillingDesc => '갤러리에서 결제 스크린샷을 선택해 인식합니다';
 
   @override
-  String get smartBillingImageBillingGuide => '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'갤러리\'를 선택하면 이미지로 기록할 수 있습니다. \"내 정보 → AI 설정\"에서 AI 서비스를 설정해야 하며, 비전 모델이 스크린샷에서 금액, 가맹점, 시간 등을 추출합니다.';
+  String get smartBillingImageBillingGuide =>
+      '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'갤러리\'를 선택하면 이미지로 기록할 수 있습니다. \"내 정보 → AI 설정\"에서 AI 서비스를 설정해야 하며, 비전 모델이 스크린샷에서 금액, 가맹점, 시간 등을 추출합니다.';
 
   @override
-  String get smartBillingVisionAIRequired => '이미지 인식에는 AI 비전 서비스가 필요합니다. 먼저 \"내 정보 → AI 설정\"에서 설정해 주세요.';
+  String get smartBillingVisionAIRequired =>
+      '이미지 인식에는 AI 비전 서비스가 필요합니다. 먼저 \"내 정보 → AI 설정\"에서 설정해 주세요.';
 
   @override
   String get smartBillingCameraBilling => '카메라로 기록';
@@ -5044,7 +5168,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingCameraBillingDesc => '결제 화면을 촬영해 인식합니다';
 
   @override
-  String get smartBillingCameraBillingGuide => '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'카메라\'를 선택하면 카메라로 기록할 수 있습니다. \"내 정보 → AI 설정\"에서 AI 서비스를 설정해야 하며, 비전 모델이 사진에서 금액, 가맹점, 시간 등을 추출합니다.';
+  String get smartBillingCameraBillingGuide =>
+      '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'카메라\'를 선택하면 카메라로 기록할 수 있습니다. \"내 정보 → AI 설정\"에서 AI 서비스를 설정해야 하며, 비전 모델이 사진에서 금액, 가맹점, 시간 등을 추출합니다.';
 
   @override
   String get smartBillingVoiceBilling => '음성으로 기록';
@@ -5053,10 +5178,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingVoiceBillingDesc => '음성 입력으로 빠르게 기록합니다';
 
   @override
-  String get smartBillingVoiceBillingGuide => '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'음성\'을 선택하면 음성으로 기록할 수 있습니다. 음성 기록에는 음성을 텍스트로 변환하고 영수증 정보를 추출하는 AI가 필요합니다.';
+  String get smartBillingVoiceBillingGuide =>
+      '홈 화면 하단 중앙의 + 버튼을 길게 누르고 \'음성\'을 선택하면 음성으로 기록할 수 있습니다. 음성 기록에는 음성을 텍스트로 변환하고 영수증 정보를 추출하는 AI가 필요합니다.';
 
   @override
-  String get smartBillingAIRequired => '음성 기록에는 AI 음성 서비스가 필요합니다. 먼저 \"내 정보 → AI 설정\"에서 설정해 주세요.';
+  String get smartBillingAIRequired =>
+      '음성 기록에는 AI 음성 서비스가 필요합니다. 먼저 \"내 정보 → AI 설정\"에서 설정해 주세요.';
 
   @override
   String get smartBillingAutoTags => '태그 자동 연결';
@@ -5068,7 +5195,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingAutoAttachment => '첨부파일 자동 추가';
 
   @override
-  String get smartBillingAutoAttachmentDesc => '사진으로 기록할 때 원본 이미지를 자동으로 첨부파일로 추가합니다';
+  String get smartBillingAutoAttachmentDesc =>
+      '사진으로 기록할 때 원본 이미지를 자동으로 첨부파일로 추가합니다';
 
   @override
   String get autoScreenshotBillingIosTitle => '자동 기록';
@@ -5083,10 +5211,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareBillingDesc => '알리페이/위챗의 결제 스크린샷을 공유해 기록합니다';
 
   @override
-  String get shareBillingGuide => '알리페이, 위챗, 사진 앱 등에서 결제 스크린샷을 보면 \"공유\"를 누르고 \"BeeCount\"를 선택하세요. 금액, 가맹점, 시간을 자동으로 인식해 거래를 생성합니다 — 스크린샷을 먼저 저장할 필요가 없습니다.';
+  String get shareBillingGuide =>
+      '알리페이, 위챗, 사진 앱 등에서 결제 스크린샷을 보면 \"공유\"를 누르고 \"BeeCount\"를 선택하세요. 금액, 가맹점, 시간을 자동으로 인식해 거래를 생성합니다 — 스크린샷을 먼저 저장할 필요가 없습니다.';
 
   @override
-  String get shareBillingActionHint => '공유 후 백그라운드에서 자동으로 인식됩니다 — BeeCount를 열 필요가 없습니다';
+  String get shareBillingActionHint =>
+      '공유 후 백그라운드에서 자동으로 인식됩니다 — BeeCount를 열 필요가 없습니다';
 
   @override
   String get automation => '자동화';
@@ -5158,7 +5288,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutDeveloperStoryTitle => '개발자로부터';
 
   @override
-  String get aboutDeveloperStory => '저는 2015년 인턴 시절부터 가계부를 쓰기 시작해서 10년 넘게 그 습관을 이어오고 있습니다. 광고, 유료 결제, 개인정보 유출 위험, 그리고 앱 서비스 종료에 대한 걱정 때문에 직접 만들어보기로 했습니다 — 처음에는 저와 가족을 위한 작은 도구로 시작했죠.\n\n2025년 9월, BeeCount의 첫 버전을 출시했습니다. 솔직히 누가 써줄지 전혀 알 수 없었습니다. 하지만 점차 피드백이 들어오기 시작했습니다 — 드디어 깔끔한 가계부 앱을 찾았다는 분도 있었고, 좋은 제안을 해주신 분도 있었고, 조용히 별점 5개를 남겨주신 분도 있었습니다. 그 하나하나의 메시지가 계속할 가치가 있다는 걸 일깨워 주었습니다.\n\nBeeCount는 광고도, 구독료도 없는 완전한 오픈소스입니다. 모든 데이터는 사용자의 기기에만 저장되며 어떤 제3자 서버로도 업로드되지 않습니다. 하지만 앱을 출시하고 유지하는 데는 비용이 듭니다 — 개발자 계정, 서버 등의 비용은 현재 커뮤니티 후원으로 충당하고 있으며, 모든 시스템 업데이트와 버그 수정, 신규 기능은 본업 외 시간에 만들고 있습니다.\n\nBeeCount가 도움이 되셨다면, 평점이나 공유, 후원 한 번이 이 작은 프로젝트가 더 멀리 나아가는 데 큰 힘이 됩니다. 믿어주셔서 감사합니다.';
+  String get aboutDeveloperStory =>
+      '저는 2015년 인턴 시절부터 가계부를 쓰기 시작해서 10년 넘게 그 습관을 이어오고 있습니다. 광고, 유료 결제, 개인정보 유출 위험, 그리고 앱 서비스 종료에 대한 걱정 때문에 직접 만들어보기로 했습니다 — 처음에는 저와 가족을 위한 작은 도구로 시작했죠.\n\n2025년 9월, BeeCount의 첫 버전을 출시했습니다. 솔직히 누가 써줄지 전혀 알 수 없었습니다. 하지만 점차 피드백이 들어오기 시작했습니다 — 드디어 깔끔한 가계부 앱을 찾았다는 분도 있었고, 좋은 제안을 해주신 분도 있었고, 조용히 별점 5개를 남겨주신 분도 있었습니다. 그 하나하나의 메시지가 계속할 가치가 있다는 걸 일깨워 주었습니다.\n\nBeeCount는 광고도, 구독료도 없는 완전한 오픈소스입니다. 모든 데이터는 사용자의 기기에만 저장되며 어떤 제3자 서버로도 업로드되지 않습니다. 하지만 앱을 출시하고 유지하는 데는 비용이 듭니다 — 개발자 계정, 서버 등의 비용은 현재 커뮤니티 후원으로 충당하고 있으며, 모든 시스템 업데이트와 버그 수정, 신규 기능은 본업 외 시간에 만들고 있습니다.\n\nBeeCount가 도움이 되셨다면, 평점이나 공유, 후원 한 번이 이 작은 프로젝트가 더 멀리 나아가는 데 큰 힘이 됩니다. 믿어주셔서 감사합니다.';
 
   @override
   String get aboutRelatedProducts => '더 많은 제품';
@@ -5170,7 +5301,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutBeeAssetsSubtitle => '전체 자산 포트폴리오를 시각화하세요';
 
   @override
-  String get aboutBeeAssetsIntro => 'BeeCount가 일상적인 현금 흐름에 집중한다면, BeeAssets는 그 자매 제품으로 자산 포트폴리오 시각화에 집중합니다: 계좌별 순자산 추이, 부동산/투자/암호화폐 분류, 수익률, 보유 기간, 자산 배분 분석까지 확인할 수 있습니다.';
+  String get aboutBeeAssetsIntro =>
+      'BeeCount가 일상적인 현금 흐름에 집중한다면, BeeAssets는 그 자매 제품으로 자산 포트폴리오 시각화에 집중합니다: 계좌별 순자산 추이, 부동산/투자/암호화폐 분류, 수익률, 보유 기간, 자산 배분 분석까지 확인할 수 있습니다.';
 
   @override
   String get aboutBeeDNS => 'BeeDNS';
@@ -5179,13 +5311,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutBeeDNSSubtitle => '간단하고 효율적인 DNS 관리 도구';
 
   @override
-  String get aboutBeeDNSIntro => 'Cloudflare와 Aliyun에 도메인이 흩어져 있나요? BeeDNS는 이를 한곳에 모아줍니다: 레코드 일괄 편집, A/AAAA 전환, 리졸루션 이전, 서브도메인 일괄 관리까지 — 더 이상 여러 제공업체 콘솔을 오갈 필요가 없습니다.';
+  String get aboutBeeDNSIntro =>
+      'Cloudflare와 Aliyun에 도메인이 흩어져 있나요? BeeDNS는 이를 한곳에 모아줍니다: 레코드 일괄 편집, A/AAAA 전환, 리졸루션 이전, 서브도메인 일괄 관리까지 — 더 이상 여러 제공업체 콘솔을 오갈 필요가 없습니다.';
 
   @override
   String get productPromoAndroidTitle => '베타 접근 요청';
 
   @override
-  String get productPromoAndroidMessage => '이 앱은 현재 Google Play에서 비공개 테스트 중이며 초대를 통해서만 이용할 수 있습니다.\n\n신청 방법: Google 계정 이메일(필수)과 간단한 사용 목적(선택)을 적어 이메일을 보내주세요. 1~3일 내로 답변드리고 베타 화이트리스트에 추가해 드립니다.';
+  String get productPromoAndroidMessage =>
+      '이 앱은 현재 Google Play에서 비공개 테스트 중이며 초대를 통해서만 이용할 수 있습니다.\n\n신청 방법: Google 계정 이메일(필수)과 간단한 사용 목적(선택)을 적어 이메일을 보내주세요. 1~3일 내로 답변드리고 베타 화이트리스트에 추가해 드립니다.';
 
   @override
   String get productPromoOpenStore => '앱스토어에서 열기';
@@ -5203,7 +5337,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get productPromoCopiedToast => '이메일 주소가 클립보드에 복사되었습니다';
 
   @override
-  String get productPromoMailUnavailable => '메일 앱을 찾을 수 없습니다. 주소가 복사되었으니 아무 메일 앱에나 붙여넣어 보내주세요.';
+  String get productPromoMailUnavailable =>
+      '메일 앱을 찾을 수 없습니다. 주소가 복사되었으니 아무 메일 앱에나 붙여넣어 보내주세요.';
 
   @override
   String get productPromoEmailButton => '이메일 보내기';
@@ -5258,7 +5393,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get logCenterClearConfirmTitle => '로그 지우기';
 
   @override
-  String get logCenterClearConfirmMessage => '모든 로그를 지우시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  String get logCenterClearConfirmMessage =>
+      '모든 로그를 지우시겠습니까? 이 작업은 되돌릴 수 없습니다.';
 
   @override
   String get logCenterCleared => '로그가 지워졌습니다';
@@ -5300,7 +5436,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get logShareOriginalHint => 'Original logs may include email addresses, transaction details or server addresses.';
+  String get logShareOriginalHint =>
+      'Original logs may include email addresses, transaction details or server addresses.';
 
   @override
   String get logSharePreview => 'File preview';
@@ -5318,7 +5455,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get logShareLoadFailed => 'Couldn’t prepare the log file.';
 
   @override
-  String get logShareFailed => 'Couldn’t open the share sheet. Retry or save this file.';
+  String get logShareFailed =>
+      'Couldn’t open the share sheet. Retry or save this file.';
 
   @override
   String get logShareSaveFile => 'Save file';
@@ -5339,7 +5477,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get configImportExportInfoTitle => '기능 설명';
 
   @override
-  String get configImportExportInfoMessage => '이 기능은 클라우드 서비스 설정, AI 설정 등 앱 설정을 내보내고 가져오는 데 사용됩니다. 설정 파일은 확인과 편집이 쉬운 YAML 형식을 사용합니다.\n\n⚠️ 설정 파일에는 API 키, 비밀번호 등 민감한 정보가 포함되어 있으니 안전하게 보관해 주세요.';
+  String get configImportExportInfoMessage =>
+      '이 기능은 클라우드 서비스 설정, AI 설정 등 앱 설정을 내보내고 가져오는 데 사용됩니다. 설정 파일은 확인과 편집이 쉬운 YAML 형식을 사용합니다.\n\n⚠️ 설정 파일에는 API 키, 비밀번호 등 민감한 정보가 포함되어 있으니 안전하게 보관해 주세요.';
 
   @override
   String get configExportTitle => '설정 내보내기';
@@ -5461,7 +5600,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgersConflictTitle => '동기화 충돌';
 
   @override
-  String get ledgersConflictMessage => '로컬과 클라우드 가계부 데이터가 일치하지 않습니다. 처리 방법을 선택해 주세요:';
+  String get ledgersConflictMessage =>
+      '로컬과 클라우드 가계부 데이터가 일치하지 않습니다. 처리 방법을 선택해 주세요:';
 
   @override
   String ledgersConflictLocalInfo(int count) {
@@ -5702,7 +5842,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get iosVersionWarningTitle => 'iOS 16.0 이상이 필요합니다';
 
   @override
-  String get iosVersionWarningDesc => '스크린샷 자동 기록 기능은 iOS 16에서 도입된 App Intents 프레임워크를 사용합니다. 사용 중인 기기는 이전 버전이라 이 기능을 지원하지 않습니다.\n\n이 기능을 사용하려면 iOS 16 이상으로 업그레이드해 주세요.';
+  String get iosVersionWarningDesc =>
+      '스크린샷 자동 기록 기능은 iOS 16에서 도입된 App Intents 프레임워크를 사용합니다. 사용 중인 기기는 이전 버전이라 이 기능을 지원하지 않습니다.\n\n이 기능을 사용하려면 iOS 16 이상으로 업그레이드해 주세요.';
 
   @override
   String get aiChatTitle => 'AI 어시스턴트';
@@ -5714,7 +5855,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatClearHistoryDialogTitle => '대화 기록 지우기';
 
   @override
-  String get aiChatClearHistoryDialogContent => '모든 대화 기록을 지우시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  String get aiChatClearHistoryDialogContent =>
+      '모든 대화 기록을 지우시겠습니까? 이 작업은 되돌릴 수 없습니다.';
 
   @override
   String get aiChatInputHint => '예: 커피 한 잔에 3,500원 썼어';
@@ -5726,13 +5868,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentSuggestionOverviewTitle => 'This month\'s totals';
 
   @override
-  String get agentSuggestionOverviewPrompt => 'Summarize this month\'s income, expenses and balance.';
+  String get agentSuggestionOverviewPrompt =>
+      'Summarize this month\'s income, expenses and balance.';
 
   @override
   String get agentSuggestionCategoryTitle => 'Category shares';
 
   @override
-  String get agentSuggestionCategoryPrompt => 'What are this month\'s spending shares by top-level category?';
+  String get agentSuggestionCategoryPrompt =>
+      'What are this month\'s spending shares by top-level category?';
 
   @override
   String get aiQuickCommandsOpen => 'Open suggestions';
@@ -5747,7 +5891,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatEmptyStartTitle => 'Start with a transaction or a question';
 
   @override
-  String get aiChatEmptyStartDescription => 'I\'ll answer from this ledger and ask for permission when needed.';
+  String get aiChatEmptyStartDescription =>
+      'I\'ll answer from this ledger and ask for permission when needed.';
 
   @override
   String get aiChatEmptyMonthExpense => 'This month\'s spending';
@@ -5761,13 +5906,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get aiChatEmptyQuestionExample => 'Try asking: What did I spend the most on this month?';
+  String get aiChatEmptyQuestionExample =>
+      'Try asking: What did I spend the most on this month?';
 
   @override
-  String get aiChatEmptyFirstTransactionTitle => 'Start with today\'s first transaction';
+  String get aiChatEmptyFirstTransactionTitle =>
+      'Start with today\'s first transaction';
 
   @override
-  String get aiChatEmptyFirstTransactionDescription => 'Tell me the amount and purpose, and I\'ll help record it.';
+  String get aiChatEmptyFirstTransactionDescription =>
+      'Tell me the amount and purpose, and I\'ll help record it.';
 
   @override
   String get aiChatEmptyFirstTransactionExample => 'For example: Lunch cost 28';
@@ -5811,16 +5959,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatSendFailed => '전송 실패';
 
   @override
-  String get agentRunFailed => 'AI service is temporarily unavailable. Please try again later.';
+  String get agentRunFailed =>
+      'AI service is temporarily unavailable. Please try again later.';
 
   @override
-  String get agentNativeToolsUnsupported => 'This model can chat normally, but it does not support the native tool calls required to read or change ledger data. Open Settings > AI Settings > Provider Management to test or switch models.';
+  String get agentNativeToolsUnsupported =>
+      'This model can chat normally, but it does not support the native tool calls required to read or change ledger data. Open Settings > AI Settings > Provider Management to test or switch models.';
 
   @override
-  String get agentTurnTimedOut => 'The AI response timed out. Please try again shortly.';
+  String get agentTurnTimedOut =>
+      'The AI response timed out. Please try again shortly.';
 
   @override
-  String get agentRecordIncomplete => 'The transaction details are incomplete. Please include an amount and purpose, then try again.';
+  String get agentRecordIncomplete =>
+      'The transaction details are incomplete. Please include an amount and purpose, then try again.';
 
   @override
   String agentRecordChooseSubcategory(String parent, String choices) {
@@ -5839,7 +5991,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get agentStepsExceeded => 'This request took too many steps. Please simplify it and try again.';
+  String get agentStepsExceeded =>
+      'This request took too many steps. Please simplify it and try again.';
 
   @override
   String agentExecutingTool(Object tool) {
@@ -5884,22 +6037,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentPermissionsTitle => 'AI Assistant permissions';
 
   @override
-  String get agentPermissionsIntro => 'Choose what AI Assistant can do here. Read-only tools only view data; tools that change data ask for authorization before running.';
+  String get agentPermissionsIntro =>
+      'Choose what AI Assistant can do here. Read-only tools only view data; tools that change data ask for authorization before running.';
 
   @override
   String get agentPermissionsReadOnlySection => 'Read-only tools';
 
   @override
-  String get agentPermissionsReadOnlySectionDescription => 'View ledger information without changing anything.';
+  String get agentPermissionsReadOnlySectionDescription =>
+      'View ledger information without changing anything.';
 
   @override
   String get agentPermissionsWriteSection => 'Data-changing tools';
 
   @override
-  String get agentPermissionsWriteSectionDescription => 'These can change your ledger or local memories; asking every time is recommended.';
+  String get agentPermissionsWriteSectionDescription =>
+      'These can change your ledger or local memories; asking every time is recommended.';
 
   @override
-  String get agentPermissionsDefaultsActive => 'All tools are using their default policies';
+  String get agentPermissionsDefaultsActive =>
+      'All tools are using their default policies';
 
   @override
   String agentPermissionsModifiedCount(int count) {
@@ -5913,7 +6070,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentPermissionsRestoreTitle => 'Restore default permissions?';
 
   @override
-  String get agentPermissionsRestoreDescription => 'This clears every Always allow setting and restores each tool\'s default permission.';
+  String get agentPermissionsRestoreDescription =>
+      'This clears every Always allow setting and restores each tool\'s default permission.';
 
   @override
   String get agentPermissionsRestoreConfirm => 'Restore';
@@ -5928,31 +6086,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentPermissionWaiting => 'Waiting for your authorization';
 
   @override
-  String get agentPermissionWriteFailed => 'Could not save permission settings. Please try again.';
+  String get agentPermissionWriteFailed =>
+      'Could not save permission settings. Please try again.';
 
   @override
-  String get agentAuthorizationPersistenceFailed => 'Permission could not be saved; this operation still follows your choice.';
+  String get agentAuthorizationPersistenceFailed =>
+      'Permission could not be saved; this operation still follows your choice.';
 
   @override
-  String get agentToolQueryTransactionsDescription => 'View transactions in the current ledger for a selected time range.';
+  String get agentToolQueryTransactionsDescription =>
+      'View transactions in the current ledger for a selected time range.';
 
   @override
-  String get agentToolSpendingSummaryDescription => 'Summarize spending in the current ledger for a selected time range.';
+  String get agentToolSpendingSummaryDescription =>
+      'Summarize spending in the current ledger for a selected time range.';
 
   @override
-  String get agentToolTransactionSummaryDescription => 'Aggregate transactions in the current ledger by type, category, tag, account, or time period.';
+  String get agentToolTransactionSummaryDescription =>
+      'Aggregate transactions in the current ledger by type, category, tag, account, or time period.';
 
   @override
-  String get agentToolBudgetStatusDescription => 'View the budget status for the current ledger.';
+  String get agentToolBudgetStatusDescription =>
+      'View the budget status for the current ledger.';
 
   @override
-  String get agentToolRecurringTransactionsDescription => 'View enabled recurring transactions in the current ledger.';
+  String get agentToolRecurringTransactionsDescription =>
+      'View enabled recurring transactions in the current ledger.';
 
   @override
-  String get agentToolRecordTransactionDescription => 'Record a transaction from the original text you sent.';
+  String get agentToolRecordTransactionDescription =>
+      'Record a transaction from the original text you sent.';
 
   @override
-  String get agentToolSaveMemoryDescription => 'Save something you explicitly asked the assistant to remember.';
+  String get agentToolSaveMemoryDescription =>
+      'Save something you explicitly asked the assistant to remember.';
 
   @override
   String get agentToolForgetMemoryDescription => 'Delete a saved local memory.';
@@ -5975,7 +6142,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentAuthorizationParameters => 'Information used this time';
 
   @override
-  String get agentAuthorizationNoParameters => 'No parameters need to be shown.';
+  String get agentAuthorizationNoParameters =>
+      'No parameters need to be shown.';
 
   @override
   String get agentAuthorizationSourceText => 'Original transaction text';
@@ -6074,10 +6242,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get donationDescription => '설명';
 
   @override
-  String get donationDescriptionDetail => 'BeeCount를 사용해 주셔서 감사합니다! 이 앱이 도움이 되었다면 개발자에게 커피 한 잔을 사주는 것으로 응원해 주세요. 여러분의 후원이 계속 발전할 수 있는 원동력이 됩니다.';
+  String get donationDescriptionDetail =>
+      'BeeCount를 사용해 주셔서 감사합니다! 이 앱이 도움이 되었다면 개발자에게 커피 한 잔을 사주는 것으로 응원해 주세요. 여러분의 후원이 계속 발전할 수 있는 원동력이 됩니다.';
 
   @override
-  String get donationNoFeatures => '안내: 후원해도 별도 기능이 잠금 해제되지 않습니다. 모든 기능은 완전히 무료로 유지됩니다.';
+  String get donationNoFeatures =>
+      '안내: 후원해도 별도 기능이 잠금 해제되지 않습니다. 모든 기능은 완전히 무료로 유지됩니다.';
 
   @override
   String get donationNoProducts => '이용 가능한 상품이 없습니다';
@@ -6097,7 +6267,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandFinancialHealthDesc => '수입-지출 균형과 저축률을 분석합니다';
 
   @override
-  String get aiQuickCommandFinancialHealthPrompt => '다음 데이터를 바탕으로 제 재정 건강 상태를 분석해 주세요:\n\n[monthlyStats]\n\n[recentTrends]\n\n수입-지출 균형, 저축률, 소비 추세 관점에서 전문적인 분석과 제안을 제공해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandFinancialHealthPrompt =>
+      '다음 데이터를 바탕으로 제 재정 건강 상태를 분석해 주세요:\n\n[monthlyStats]\n\n[recentTrends]\n\n수입-지출 균형, 저축률, 소비 추세 관점에서 전문적인 분석과 제안을 제공해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get aiQuickCommandMonthlyExpenseTitle => '월간 지출 요약';
@@ -6106,7 +6277,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandMonthlyExpenseDesc => '월간 지출 분석과 제안';
 
   @override
-  String get aiQuickCommandMonthlyExpensePrompt => '다음 데이터를 바탕으로 제 월간 지출을 요약해 주세요:\n\n[monthlyStats]\n\n[categoryStats]\n\n어느 카테고리의 비중이 가장 높은지 분석하고 개선 제안을 제공해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandMonthlyExpensePrompt =>
+      '다음 데이터를 바탕으로 제 월간 지출을 요약해 주세요:\n\n[monthlyStats]\n\n[categoryStats]\n\n어느 카테고리의 비중이 가장 높은지 분석하고 개선 제안을 제공해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get aiQuickCommandCategoryAnalysisTitle => '카테고리 분석';
@@ -6115,7 +6287,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandCategoryAnalysisDesc => '카테고리별 지출 분포를 분석합니다';
 
   @override
-  String get aiQuickCommandCategoryAnalysisPrompt => '다음 데이터를 바탕으로 카테고리별 지출을 분석해 주세요:\n\n[categoryStats]\n\n불합리한 지출 비율이 있는지 짚어주고 개선 제안을 제공해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandCategoryAnalysisPrompt =>
+      '다음 데이터를 바탕으로 카테고리별 지출을 분석해 주세요:\n\n[categoryStats]\n\n불합리한 지출 비율이 있는지 짚어주고 개선 제안을 제공해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get aiQuickCommandBudgetPlanningTitle => '예산 계획';
@@ -6124,7 +6297,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandBudgetPlanningDesc => '스마트 예산 제안';
 
   @override
-  String get aiQuickCommandBudgetPlanningPrompt => '다음 데이터를 바탕으로 합리적인 예산을 계획하도록 도와주세요:\n\n[monthlyStats]\n\n[recentTrends]\n\n카테고리별 구체적인 예산 금액과 실행 제안을 제공해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandBudgetPlanningPrompt =>
+      '다음 데이터를 바탕으로 합리적인 예산을 계획하도록 도와주세요:\n\n[monthlyStats]\n\n[recentTrends]\n\n카테고리별 구체적인 예산 금액과 실행 제안을 제공해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get aiQuickCommandAbnormalExpenseTitle => '이상 지출 알림';
@@ -6133,7 +6307,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandAbnormalExpenseDesc => '특이한 지출을 찾아냅니다';
 
   @override
-  String get aiQuickCommandAbnormalExpensePrompt => '다음 데이터를 바탕으로 이상한 지출이 있는지 확인해 주세요:\n\n[recentTransactions]\n\n[monthlyStats]\n\n평소보다 눈에 띄게 높은 지출을 찾아 분석해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandAbnormalExpensePrompt =>
+      '다음 데이터를 바탕으로 이상한 지출이 있는지 확인해 주세요:\n\n[recentTransactions]\n\n[monthlyStats]\n\n평소보다 눈에 띄게 높은 지출을 찾아 분석해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get aiQuickCommandSavingTipsTitle => '절약 팁';
@@ -6142,7 +6317,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiQuickCommandSavingTipsDesc => '개인 맞춤형 절약 제안';
 
   @override
-  String get aiQuickCommandSavingTipsPrompt => '다음 데이터를 바탕으로 실용적인 절약 제안을 제공해 주세요:\n\n[categoryStats]\n\n[recentTrends]\n\n구체적이고 실천 가능한 제안을 3~5가지 제공해 주세요. 한국어로 답변해 주세요.';
+  String get aiQuickCommandSavingTipsPrompt =>
+      '다음 데이터를 바탕으로 실용적인 절약 제안을 제공해 주세요:\n\n[categoryStats]\n\n[recentTrends]\n\n구체적이고 실천 가능한 제안을 3~5가지 제공해 주세요. 한국어로 답변해 주세요.';
 
   @override
   String get billCardUnknownLedger => '알 수 없는 가계부';
@@ -6163,7 +6339,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiPromptEditEntry => '프롬프트 편집기';
 
   @override
-  String get aiPromptEditEntryDesc => 'AI 영수증 인식 프롬프트를 사용자 지정하고 다른 사람과 공유할 수 있습니다';
+  String get aiPromptEditEntryDesc =>
+      'AI 영수증 인식 프롬프트를 사용자 지정하고 다른 사람과 공유할 수 있습니다';
 
   @override
   String get aiPromptVariables => '변수';
@@ -6196,7 +6373,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiPromptResetConfirmTitle => '기본값으로 재설정';
 
   @override
-  String get aiPromptResetConfirmMessage => '기본 프롬프트로 재설정하시겠습니까? 사용자 지정 내용이 사라집니다.';
+  String get aiPromptResetConfirmMessage =>
+      '기본 프롬프트로 재설정하시겠습니까? 사용자 지정 내용이 사라집니다.';
 
   @override
   String get aiPromptPasted => '붙여넣기 완료';
@@ -6205,7 +6383,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiPromptPreviewTitle => '프롬프트 미리보기';
 
   @override
-  String get aiPromptPreviewNote => '미리보기는 변수에 예시 데이터를 사용합니다. 실행 시에는 실제 데이터가 사용됩니다.';
+  String get aiPromptPreviewNote =>
+      '미리보기는 변수에 예시 데이터를 사용합니다. 실행 시에는 실제 데이터가 사용됩니다.';
 
   @override
   String get aiPromptVarInputSource => '입력 소스 설명, 예: \"다음 결제 영수증 텍스트로부터\"';
@@ -6243,7 +6422,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get aiCustomBaseUrlHelper => '표준 채팅 완성 API URL, 예: https://api.example.com/v1';
+  String get aiCustomBaseUrlHelper =>
+      '표준 채팅 완성 API URL, 예: https://api.example.com/v1';
 
   @override
   String get aiTextModelTitle => '텍스트 모델';
@@ -6267,7 +6447,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tagManageGenerateDefault => '기본 태그 생성';
 
   @override
-  String get tagManageGenerateDefaultConfirm => '기본 태그를 생성하시겠습니까? 이름이 같은 기존 태그는 덮어쓰지 않습니다.';
+  String get tagManageGenerateDefaultConfirm =>
+      '기본 태그를 생성하시겠습니까? 이름이 같은 기존 태그는 덮어쓰지 않습니다.';
 
   @override
   String get tagManageGenerateDefaultSuccess => '기본 태그가 생성되었습니다';
@@ -6618,7 +6799,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String attachmentExportProgressDetail(int attachmentCount, int iconCount, int current, int total) {
+  String attachmentExportProgressDetail(
+      int attachmentCount, int iconCount, int current, int total) {
     return '첨부파일 $attachmentCount개 + 아이콘 $iconCount개 내보내는 중 ($current/$total)';
   }
 
@@ -6645,7 +6827,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String attachmentImportResult(int imported, int skipped, int overwritten, int failed) {
+  String attachmentImportResult(
+      int imported, int skipped, int overwritten, int failed) {
     return '가져옴 $imported개, 건너뜀 $skipped개, 덮어씀 $overwritten개, 실패 $failed개';
   }
 
@@ -6687,7 +6870,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shortcutsIntroTitle => '빠른 기록';
 
   @override
-  String get shortcutsIntroDesc => '단축어를 사용하면 앱을 먼저 열지 않고도 홈 화면에서 음성 기록, 카메라 기록 등 기능을 바로 실행할 수 있습니다.';
+  String get shortcutsIntroDesc =>
+      '단축어를 사용하면 앱을 먼저 열지 않고도 홈 화면에서 음성 기록, 카메라 기록 등 기능을 바로 실행할 수 있습니다.';
 
   @override
   String get availableShortcuts => '사용 가능한 단축어';
@@ -6765,7 +6949,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shortcutsTip => '팁';
 
   @override
-  String get shortcutsTipDesc => '단축어를 사용하려면 AI 기능이 필요합니다. AI가 활성화되어 있고 API 키가 설정되어 있는지 확인하세요.';
+  String get shortcutsTipDesc =>
+      '단축어를 사용하려면 AI 기능이 필요합니다. AI가 활성화되어 있고 API 키가 설정되어 있는지 확인하세요.';
 
   @override
   String get shortcutOpenShortcutsApp => '단축어 앱 열기';
@@ -6774,7 +6959,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shortcutAutoAdd => '자동 기록 API';
 
   @override
-  String get shortcutAutoAddDesc => 'URL 매개변수로 영수증을 자동으로 생성합니다. 단축어 및 자동화 도구와 함께 사용하면 편리합니다.';
+  String get shortcutAutoAddDesc =>
+      'URL 매개변수로 영수증을 자동으로 생성합니다. 단축어 및 자동화 도구와 함께 사용하면 편리합니다.';
 
   @override
   String get shortcutAutoAddExample => 'URL 예시:';
@@ -6994,7 +7180,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncPreviewOldFormat => '이전 클라우드 형식, 전체 교체가 필요합니다';
 
   @override
-  String get syncPreviewOldFormatMessage => '클라우드 데이터에 동기화 ID가 없습니다. 로컬 데이터를 지우고 클라우드에서 다시 가져옵니다.';
+  String get syncPreviewOldFormatMessage =>
+      '클라우드 데이터에 동기화 ID가 없습니다. 로컬 데이터를 지우고 클라우드에서 다시 가져옵니다.';
 
   @override
   String syncPreviewApplied(int count) {
@@ -7011,13 +7198,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudSyncGuideHowItWorks => '작동 방식';
 
   @override
-  String get cloudSyncGuideHowItem1 => '업로드: 현재 가계부의 모든 데이터를 묶어 클라우드에 업로드하고 기존 클라우드 데이터를 대체합니다';
+  String get cloudSyncGuideHowItem1 =>
+      '업로드: 현재 가계부의 모든 데이터를 묶어 클라우드에 업로드하고 기존 클라우드 데이터를 대체합니다';
 
   @override
-  String get cloudSyncGuideHowItem2 => '다운로드: 클라우드 데이터를 가져와 로컬 기록과 하나씩 비교합니다 — 적용할 변경 사항을 직접 선택할 수 있습니다';
+  String get cloudSyncGuideHowItem2 =>
+      '다운로드: 클라우드 데이터를 가져와 로컬 기록과 하나씩 비교합니다 — 적용할 변경 사항을 직접 선택할 수 있습니다';
 
   @override
-  String get cloudSyncGuideHowItem3 => '클라우드에는 항상 가장 최근에 업로드된 스냅샷만 저장되며 버전 기록은 없습니다';
+  String get cloudSyncGuideHowItem3 =>
+      '클라우드에는 항상 가장 최근에 업로드된 스냅샷만 저장되며 버전 기록은 없습니다';
 
   @override
   String get cloudSyncGuideCorrect => '올바른 사용법';
@@ -7032,19 +7222,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudSyncGuideCorrectItem3 => '변경 사항을 적용하기 전에 미리보기를 꼼꼼히 확인하세요';
 
   @override
-  String get cloudSyncGuideCorrectItem4 => '편집 → 업로드 → 기기 전환 → 다운로드 → 편집 순서를 따르세요';
+  String get cloudSyncGuideCorrectItem4 =>
+      '편집 → 업로드 → 기기 전환 → 다운로드 → 편집 순서를 따르세요';
 
   @override
   String get cloudSyncGuideWrong => '피해야 할 사용법';
 
   @override
-  String get cloudSyncGuideWrongItem1 => '두 기기에서 동시에 같은 가계부를 편집하는 것 — 나중에 업로드한 쪽이 이전 것을 덮어씁니다';
+  String get cloudSyncGuideWrongItem1 =>
+      '두 기기에서 동시에 같은 가계부를 편집하는 것 — 나중에 업로드한 쪽이 이전 것을 덮어씁니다';
 
   @override
-  String get cloudSyncGuideWrongItem2 => '업로드 직후 바로 다운로드하는 것 — 클라우드 서비스는 수 초에서 수 분의 동기화 지연이 있을 수 있으니 잠시 기다려 주세요';
+  String get cloudSyncGuideWrongItem2 =>
+      '업로드 직후 바로 다운로드하는 것 — 클라우드 서비스는 수 초에서 수 분의 동기화 지연이 있을 수 있으니 잠시 기다려 주세요';
 
   @override
-  String get cloudSyncGuideWrongItem3 => '오랫동안 동기화하지 않다가 한 번에 많은 변경 사항을 다운로드하는 것 — 중요한 차이를 놓치기 쉽습니다';
+  String get cloudSyncGuideWrongItem3 =>
+      '오랫동안 동기화하지 않다가 한 번에 많은 변경 사항을 다운로드하는 것 — 중요한 차이를 놓치기 쉽습니다';
 
   @override
   String get cloudSyncGuideLimitations => '알려진 제한 사항';
@@ -7053,13 +7247,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudSyncGuideLimitItem1 => '실시간이 아닙니다: 업로드와 다운로드를 수동으로 눌러야 합니다';
 
   @override
-  String get cloudSyncGuideLimitItem2 => '충돌 병합이 없습니다: 양쪽의 편집을 자동으로 병합하지 않으며 마지막 업로드가 우선합니다';
+  String get cloudSyncGuideLimitItem2 =>
+      '충돌 병합이 없습니다: 양쪽의 편집을 자동으로 병합하지 않으며 마지막 업로드가 우선합니다';
 
   @override
-  String get cloudSyncGuideLimitItem3 => '클라우드 서비스 지연: 업로드된 파일을 다른 기기가 읽을 수 있게 되기까지 사용하는 클라우드 제공업체에 따라 수 초에서 수 분이 걸릴 수 있습니다';
+  String get cloudSyncGuideLimitItem3 =>
+      '클라우드 서비스 지연: 업로드된 파일을 다른 기기가 읽을 수 있게 되기까지 사용하는 클라우드 제공업체에 따라 수 초에서 수 분이 걸릴 수 있습니다';
 
   @override
-  String get cloudSyncGuideLimitItem4 => '첨부파일은 제외됩니다: 거래의 이미지 첨부파일은 동기화되지 않으므로 데이터 관리에서 별도로 내보내세요';
+  String get cloudSyncGuideLimitItem4 =>
+      '첨부파일은 제외됩니다: 거래의 이미지 첨부파일은 동기화되지 않으므로 데이터 관리에서 별도로 내보내세요';
 
   @override
   String get mineMultiDeviceSyncTitle => '다중 기기 동기화';
@@ -7331,25 +7528,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudSyncHelpModesTitle => '세 가지 동기화 모드';
 
   @override
-  String get cloudSyncHelpModesBody => '• 증분 동기화 (자동, 매일): 항목을 추가하거나 편집하면 해당 변경 사항만 자동으로 업로드/다운로드됩니다 — 빠르고 수동 작업이 필요 없습니다. 항상 실행되는 방식입니다.\n• 전체 업로드: 클라우드 동기화를 처음 활성화하거나 이 가계부에 대한 클라우드 데이터가 아직 없을 때, 로컬 데이터 전체가 한 번에 클라우드로 전송됩니다.\n• 전체 다운로드: 새 기기, 재설치 후, 또는 로컬이 비어 있을 때 클라우드에서 모든 데이터를 가져옵니다.';
+  String get cloudSyncHelpModesBody =>
+      '• 증분 동기화 (자동, 매일): 항목을 추가하거나 편집하면 해당 변경 사항만 자동으로 업로드/다운로드됩니다 — 빠르고 수동 작업이 필요 없습니다. 항상 실행되는 방식입니다.\n• 전체 업로드: 클라우드 동기화를 처음 활성화하거나 이 가계부에 대한 클라우드 데이터가 아직 없을 때, 로컬 데이터 전체가 한 번에 클라우드로 전송됩니다.\n• 전체 다운로드: 새 기기, 재설치 후, 또는 로컬이 비어 있을 때 클라우드에서 모든 데이터를 가져옵니다.';
 
   @override
   String get cloudSyncHelpWhenFullTitle => '전체 동기화는 언제 발생하나요?';
 
   @override
-  String get cloudSyncHelpWhenFullBody => '전체 동기화는 한쪽이 비어 있을 때만 자동으로 실행됩니다 (클라우드 동기화 최초 활성화 / 새 기기 / 재설치 / 로컬 또는 클라우드 데이터 삭제 후). 양쪽 모두 데이터가 있는 한 동기화는 증분 방식을 유지하며 스스로 다시 시작하지 않습니다. 강제로 전체 재동기화를 하려면 먼저 해당 쪽의 데이터를 지워야 합니다.';
+  String get cloudSyncHelpWhenFullBody =>
+      '전체 동기화는 한쪽이 비어 있을 때만 자동으로 실행됩니다 (클라우드 동기화 최초 활성화 / 새 기기 / 재설치 / 로컬 또는 클라우드 데이터 삭제 후). 양쪽 모두 데이터가 있는 한 동기화는 증분 방식을 유지하며 스스로 다시 시작하지 않습니다. 강제로 전체 재동기화를 하려면 먼저 해당 쪽의 데이터를 지워야 합니다.';
 
   @override
   String get cloudSyncHelpStuckTitle => '동기화가 가끔 멈추는 이유';
 
   @override
-  String get cloudSyncHelpStuckBody => '• 전체 업로드/다운로드는 이어받기를 지원하지 않습니다: 네트워크가 끊기거나 앱이 백그라운드에서 종료되면 이어서 진행하지 않고 처음부터 다시 시작합니다. 데이터가 클 경우 안정적인 네트워크(Wi-Fi 권장)를 사용하고 완료될 때까지 다른 곳으로 전환하지 마세요.\n• 증분 동기화는 이어받기가 안전하며 일상적인 사용에서는 영향을 받지 않습니다.';
+  String get cloudSyncHelpStuckBody =>
+      '• 전체 업로드/다운로드는 이어받기를 지원하지 않습니다: 네트워크가 끊기거나 앱이 백그라운드에서 종료되면 이어서 진행하지 않고 처음부터 다시 시작합니다. 데이터가 클 경우 안정적인 네트워크(Wi-Fi 권장)를 사용하고 완료될 때까지 다른 곳으로 전환하지 마세요.\n• 증분 동기화는 이어받기가 안전하며 일상적인 사용에서는 영향을 받지 않습니다.';
 
   @override
   String get cloudSyncHelpTroubleshootTitle => '문제 해결';
 
   @override
-  String get cloudSyncHelpTroubleshootBody => '• 먼저 이 페이지를 아래로 당겨 정밀 검사를 실행하고 로컬과 클라우드를 비교하세요.\n• 그래도 해결되지 않으면 로그 센터를 열어 동기화 로그(실패 원인 포함)를 확인하고 신고해 주세요.';
+  String get cloudSyncHelpTroubleshootBody =>
+      '• 먼저 이 페이지를 아래로 당겨 정밀 검사를 실행하고 로컬과 클라우드를 비교하세요.\n• 그래도 해결되지 않으면 로그 센터를 열어 동기화 로그(실패 원인 포함)를 확인하고 신고해 주세요.';
 
   @override
   String get cloudSyncHelpOpenLogCenter => '로그 센터 열기';
@@ -7400,8 +7601,10 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'In the past 7 days, Cloud could not accept $count local edits because of version conflicts.',
-      one: 'In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.',
+      other:
+          'In the past 7 days, Cloud could not accept $count local edits because of version conflicts.',
+      one:
+          'In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.',
     );
     return '$_temp0';
   }
@@ -7426,10 +7629,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get twofaMethodRecovery => '복구 코드';
 
   @override
-  String get twofaTotpHint => '인증 앱(Google Authenticator / 1Password / Authy 등)에 표시된 6자리 코드를 입력하세요.';
+  String get twofaTotpHint =>
+      '인증 앱(Google Authenticator / 1Password / Authy 등)에 표시된 6자리 코드를 입력하세요.';
 
   @override
-  String get twofaRecoveryHint => '2단계 인증을 활성화할 때 저장한 복구 코드를 입력하세요 (예: abcd-efgh). 각 코드는 한 번만 사용할 수 있습니다.';
+  String get twofaRecoveryHint =>
+      '2단계 인증을 활성화할 때 저장한 복구 코드를 입력하세요 (예: abcd-efgh). 각 코드는 한 번만 사용할 수 있습니다.';
 
   @override
   String get twofaTotpInputPlaceholder => '6자리 코드';
@@ -7490,7 +7695,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharedJoinEnterCode => '초대 코드 입력';
 
   @override
-  String get sharedJoinEnterCodeHint => '대문자와 숫자 6자리입니다. 공유 링크를 누르면 이 단계를 건너뛸 수 있습니다.';
+  String get sharedJoinEnterCodeHint =>
+      '대문자와 숫자 6자리입니다. 공유 링크를 누르면 이 단계를 건너뛸 수 있습니다.';
 
   @override
   String get sharedJoinPreviewButton => '코드 확인';
@@ -7532,7 +7738,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sharedJoinCodeFormatError => '초대 코드는 6자리 문자/숫자여야 합니다.';
 
   @override
-  String get sharedJoinInvalidOrExpired => '초대 코드가 유효하지 않거나 만료되었습니다. 초대한 사람에게 새 코드를 요청하세요.';
+  String get sharedJoinInvalidOrExpired =>
+      '초대 코드가 유효하지 않거나 만료되었습니다. 초대한 사람에게 새 코드를 요청하세요.';
 
   @override
   String get sharedJoinAlreadyMember => '이미 이 가계부의 멤버입니다.';
@@ -7580,10 +7787,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get sharedInviteWarning => '⚠️ 초대 코드를 공개 그룹이나 SNS에 게시하지 마세요. 코드를 가진 사람은 누구나 참여할 수 있습니다. 유출되었다면 멤버 화면에서 취소하고 다시 생성하세요.';
+  String get sharedInviteWarning =>
+      '⚠️ 초대 코드를 공개 그룹이나 SNS에 게시하지 마세요. 코드를 가진 사람은 누구나 참여할 수 있습니다. 유출되었다면 멤버 화면에서 취소하고 다시 생성하세요.';
 
   @override
-  String get sharedInviteInstruction => '코드나 짧은 링크를 상대방에게 전달하세요. BeeCount를 설치한 후 링크를 누르거나 \"내 정보 → 공유 가계부 참여\"에서 코드를 입력하면 됩니다.';
+  String get sharedInviteInstruction =>
+      '코드나 짧은 링크를 상대방에게 전달하세요. BeeCount를 설치한 후 링크를 누르거나 \"내 정보 → 공유 가계부 참여\"에서 코드를 입력하면 됩니다.';
 
   @override
   String sharedInviteShareText(String ledger, String code, String url) {
@@ -7813,7 +8022,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ratesEmptyHint => '계정에서 서로 다른 통화를 사용하면 여기에 환율이 표시됩니다';
 
   @override
-  String get rateDisclaimer => '출처: 공개 환율 데이터, 매일 업데이트됩니다. 환산은 참고용이며 은행 환율과 다를 수 있습니다.';
+  String get rateDisclaimer =>
+      '출처: 공개 환율 데이터, 매일 업데이트됩니다. 환산은 참고용이며 은행 환율과 다를 수 있습니다.';
 
   @override
   String convertedNetWorth(String currency) {
@@ -7872,7 +8082,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get netWorthTrendLineLiabilities => '총 부채';
 
   @override
-  String get netWorthTrendMultiCurrencyNote => '과거 순자산은 통화별 원 금액의 합계이며 환산되지 않았습니다';
+  String get netWorthTrendMultiCurrencyNote =>
+      '과거 순자산은 통화별 원 금액의 합계이며 환산되지 않았습니다';
 
   @override
   String get txFlagExcludeFromStats => '수입/지출 통계에서 제외';
@@ -7916,10 +8127,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get txRateMissingHint => 'Please enter the rate for this entry before saving';
+  String get txRateMissingHint =>
+      'Please enter the rate for this entry before saving';
 
   @override
-  String get txCrossCurrencyTransferBlocked => 'Cross-currency transfers are not supported yet. Record two entries or use same-currency accounts.';
+  String get txCrossCurrencyTransferBlocked =>
+      'Cross-currency transfers are not supported yet. Record two entries or use same-currency accounts.';
 
   @override
   String get ledgerBaseCurrencyLabel => 'Primary currency';
@@ -7930,10 +8143,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get ledgerCurrencyChangeRecalcHint => 'Changing the base currency will reconvert all history at current rates';
+  String get ledgerCurrencyChangeRecalcHint =>
+      'Changing the base currency will reconvert all history at current rates';
 
   @override
-  String get recalcForeignTxBanner => 'Unconverted foreign-currency transactions detected in this ledger';
+  String get recalcForeignTxBanner =>
+      'Unconverted foreign-currency transactions detected in this ledger';
 
   @override
   String get recalcForeignTxAction => 'Reconvert at current rates';
@@ -8276,31 +8491,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentAssistantSettingsTitle => 'AI Assistant';
 
   @override
-  String get agentAssistantSettingsSubtitle => 'Manage how the assistant uses local data and tools.';
+  String get agentAssistantSettingsSubtitle =>
+      'Manage how the assistant uses local data and tools.';
 
   @override
   String get agentAssistantPermissionsEntry => 'Permissions';
 
   @override
-  String get agentAssistantPermissionsEntryDescription => 'Choose when data-changing tools need your approval.';
+  String get agentAssistantPermissionsEntryDescription =>
+      'Choose when data-changing tools need your approval.';
 
   @override
   String get agentAssistantMemoryEntry => 'Local memory';
 
   @override
-  String get agentAssistantMemoryEntryDescription => 'View and remove memories kept only on this device.';
+  String get agentAssistantMemoryEntryDescription =>
+      'View and remove memories kept only on this device.';
 
   @override
   String get agentAssistantActivityEntry => 'Recent activity';
 
   @override
-  String get agentAssistantActivityEntryDescription => 'Review local tool calls and their outcomes.';
+  String get agentAssistantActivityEntryDescription =>
+      'Review local tool calls and their outcomes.';
 
   @override
   String get agentExecutionDepthEntry => 'Execution depth';
 
   @override
-  String get agentExecutionDepthEntryDescription => 'Higher limits can handle more steps but may take longer.';
+  String get agentExecutionDepthEntryDescription =>
+      'Higher limits can handle more steps but may take longer.';
 
   @override
   String agentExecutionDepthSelected(int turns) {
@@ -8326,7 +8546,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentMemoryTitle => 'Local memory';
 
   @override
-  String get agentMemoryIntro => 'These memories stay on this device and apply only to the current ledger.';
+  String get agentMemoryIntro =>
+      'These memories stay on this device and apply only to the current ledger.';
 
   @override
   String get agentMemoryEmpty => 'No local memories yet.';
@@ -8335,7 +8556,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentMemoryDeleteTitle => 'Delete this memory?';
 
   @override
-  String get agentMemoryDeleteDescription => 'The assistant will no longer use this memory.';
+  String get agentMemoryDeleteDescription =>
+      'The assistant will no longer use this memory.';
 
   @override
   String get agentMemoryClear => 'Clear current ledger memories';
@@ -8344,13 +8566,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentMemoryClearTitle => 'Clear all current ledger memories?';
 
   @override
-  String get agentMemoryClearDescription => 'This removes every local memory for this ledger and cannot be undone.';
+  String get agentMemoryClearDescription =>
+      'This removes every local memory for this ledger and cannot be undone.';
 
   @override
   String get agentActivityTitle => 'Recent activity';
 
   @override
-  String get agentActivityIntro => 'This activity history is stored locally and is never synced.';
+  String get agentActivityIntro =>
+      'This activity history is stored locally and is never synced.';
 
   @override
   String get agentActivityEmpty => 'No assistant activity yet.';
@@ -8386,19 +8610,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentRunStop => 'Stop';
 
   @override
-  String get agentQueryValidationFailed => 'The query parameters could not be corrected, so a reliable result is unavailable. Please try again.';
+  String get agentQueryValidationFailed =>
+      'The query parameters could not be corrected, so a reliable result is unavailable. Please try again.';
 
   @override
   String get annualReportInsightsTitle => 'Annual Insights';
 
   @override
-  String get annualReportInsightsSubtitle => 'Discover your spending habits through data';
+  String get annualReportInsightsSubtitle =>
+      'Discover your spending habits through data';
 
   @override
   String get annualReportAveragePerRecord => 'Average Spending per Record';
 
   @override
-  String get annualReportAveragePerRecordDesc => 'Average amount per bookkeeping record';
+  String get annualReportAveragePerRecordDesc =>
+      'Average amount per bookkeeping record';
 
   @override
   String get annualReportDailyAverage => 'Daily Average Spending';
@@ -8410,19 +8637,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annualReportMonthlyAverage => 'Monthly Average Spending';
 
   @override
-  String get annualReportMonthlyAverageDesc => 'Average amount spent each month';
+  String get annualReportMonthlyAverageDesc =>
+      'Average amount spent each month';
 
   @override
   String get annualReportBusiestMonth => 'Most Active Month';
 
   @override
-  String get annualReportBusiestMonthDesc => 'Month with the most bookkeeping activity';
+  String get annualReportBusiestMonthDesc =>
+      'Month with the most bookkeeping activity';
 
   @override
   String get annualReportCategoryCount => 'Spending Categories';
 
   @override
-  String get annualReportCategoryCountDesc => 'Number of spending categories used';
+  String get annualReportCategoryCountDesc =>
+      'Number of spending categories used';
 
   @override
   String annualReportCategoryCountValue(int count) {
@@ -8439,16 +8669,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annualReportSavingsRate => 'Savings Rate';
 
   @override
-  String get annualReportSavingsRatePositive => 'The share of your income saved this year';
+  String get annualReportSavingsRatePositive =>
+      'The share of your income saved this year';
 
   @override
-  String get annualReportSavingsRateNegative => 'Spending exceeded income this year';
+  String get annualReportSavingsRateNegative =>
+      'Spending exceeded income this year';
 
   @override
   String get annualReportComparisonTitle => 'Income vs. Expense';
 
   @override
-  String get annualReportComparisonSubtitle => 'Compare monthly income and expenses';
+  String get annualReportComparisonSubtitle =>
+      'Compare monthly income and expenses';
 
   @override
   String get annualReportHighestIncome => 'Highest Income';
@@ -8474,7 +8707,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annualReportSavingsPositive => 'Congratulations on your savings';
 
   @override
-  String get annualReportSavingsNegative => 'Spending exceeded income this year';
+  String get annualReportSavingsNegative =>
+      'Spending exceeded income this year';
 
   @override
   String get annualReportMonthlyExpenseTrend => 'Monthly Spending Trend';
@@ -8486,7 +8720,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get annualReportNotAchieved => 'Not Achieved';
 
   @override
-  String get annualReportDownloadHint => 'Scan to download BeeCount and start bookkeeping';
+  String get annualReportDownloadHint =>
+      'Scan to download BeeCount and start bookkeeping';
 
   @override
   String get attachmentKeepOriginal => 'Keep Original Attachments';
@@ -8498,10 +8733,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionCopyAction => 'Copy as new transaction';
 
   @override
-  String get transactionCopyUnavailable => 'This transaction cannot be copied. Check the ledger and your access.';
+  String get transactionCopyUnavailable =>
+      'This transaction cannot be copied. Check the ledger and your access.';
 
   @override
-  String get aiChatGenericFailure => 'Sorry, something went wrong. Please try again.';
+  String get aiChatGenericFailure =>
+      'Sorry, something went wrong. Please try again.';
 
   @override
   String get aiChatRecordSuccessOne => '✅ Transaction recorded';
@@ -8528,13 +8765,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reminderBackupChannelName => 'Recording reminder (backup)';
 
   @override
-  String get reminderBackupChannelDescription => 'Backup channel for recording reminders';
+  String get reminderBackupChannelDescription =>
+      'Backup channel for recording reminders';
 
   @override
   String get autoBillingChannelName => 'Screenshot recognition';
 
   @override
-  String get autoBillingChannelDescription => 'Notifications for automatic screenshot recognition';
+  String get autoBillingChannelDescription =>
+      'Notifications for automatic screenshot recognition';
 
   @override
   String get appLinkOpenVoiceBilling => 'Open voice billing';
@@ -8703,10 +8942,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get orphanFileNoRef => 'Attachment file has no DB reference';
 
   @override
-  String get orphanCustomIconNoRef => 'Category custom icon has no DB reference';
+  String get orphanCustomIconNoRef =>
+      'Category custom icon has no DB reference';
 
   @override
-  String get orphanSharedIconNoRef => 'Shared category icon cache has no DB reference';
+  String get orphanSharedIconNoRef =>
+      'Shared category icon cache has no DB reference';
 
   @override
   String orphanSyncChangeTitle(String id) {
@@ -8750,13 +8991,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get aiProviderNotConfiguredTextUsable => 'No usable text chat provider configured';
+  String get aiProviderNotConfiguredTextUsable =>
+      'No usable text chat provider configured';
 
   @override
   String get aiProviderNotConfiguredVision => 'No vision provider configured';
 
   @override
-  String get aiProviderNotConfiguredSpeech => 'No speech-to-text provider configured';
+  String get aiProviderNotConfiguredSpeech =>
+      'No speech-to-text provider configured';
 
   @override
   String get aiProviderNoVisionModel => 'No vision model configured';
@@ -8814,7 +9057,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get attachmentArchiveMissing => 'The archive file does not exist';
 
   @override
-  String get attachmentArchiveInvalidFormat => 'Invalid archive format: metadata.json is missing';
+  String get attachmentArchiveInvalidFormat =>
+      'Invalid archive format: metadata.json is missing';
 
   @override
   String get categoryPackageCompressFailed => 'Compression failed';
@@ -8823,16 +9067,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryPackageFileMissing => 'The file does not exist';
 
   @override
-  String get categoryPackageMissingYaml => 'Invalid category package: categories.yaml is missing';
+  String get categoryPackageMissingYaml =>
+      'Invalid category package: categories.yaml is missing';
 
   @override
-  String get categoryPackageInvalidFormat => 'Invalid configuration file format';
+  String get categoryPackageInvalidFormat =>
+      'Invalid configuration file format';
 
   @override
   String get configExportInvalidYaml => 'Invalid YAML format';
 
   @override
-  String get configExportTransferCategoryMissing => 'The transfer category does not exist';
+  String get configExportTransferCategoryMissing =>
+      'The transfer category does not exist';
 
   @override
   String configExportFileMissing(String path) {
@@ -8848,13 +9095,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ledgerMissing => 'The ledger does not exist';
 
   @override
-  String get sharedLedgerBalanceRestricted => 'Shared-ledger members cannot update account balances';
+  String get sharedLedgerBalanceRestricted =>
+      'Shared-ledger members cannot update account balances';
 
   @override
   String get accountMissing => 'The account does not exist';
 
   @override
-  String get syncCloudUnavailable => 'Cloud service unavailable. Check your configuration or sign-in';
+  String get syncCloudUnavailable =>
+      'Cloud service unavailable. Check your configuration or sign-in';
 
   @override
   String syncHealthLedgerMissing(String id) {
@@ -8878,19 +9127,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditCardOverpayment => 'Overpayment';
 
   @override
-  String get creditCardDebtHint => 'Enter your total outstanding debt as a positive amount; enter 0 if none.';
+  String get creditCardDebtHint =>
+      'Enter your total outstanding debt as a positive amount; enter 0 if none.';
 
   @override
-  String get creditCardOverpaymentHint => 'Enter the positive amount remaining on the card after overpaying.';
+  String get creditCardOverpaymentHint =>
+      'Enter the positive amount remaining on the card after overpaying.';
 
   @override
-  String get creditCardAmountInvalid => 'Enter a valid amount; credit-card debt or overpayment must be non-negative.';
+  String get creditCardAmountInvalid =>
+      'Enter a valid amount; credit-card debt or overpayment must be non-negative.';
 
   @override
-  String get creditCardReminderDueRequired => 'Set a payment due day before enabling reminders.';
+  String get creditCardReminderDueRequired =>
+      'Set a payment due day before enabling reminders.';
 
   @override
-  String get creditCardEstimateHint => 'Estimated from recorded transactions; check your bank for the actual available amount.';
+  String get creditCardEstimateHint =>
+      'Estimated from recorded transactions; check your bank for the actual available amount.';
 
   @override
   String get accountAllFlows => 'All transactions';
@@ -8905,13 +9159,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get positiveAssetBalance => 'Positive asset balances';
 
   @override
-  String get negativeAssetBalanceHint => 'Negative account balances are deducted from total assets.';
+  String get negativeAssetBalanceHint =>
+      'Negative account balances are deducted from total assets.';
 
   @override
   String get importAccountCurrencyPreview => 'Confirm account currencies';
 
   @override
-  String get importAccountCurrencyPreviewHint => 'Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.';
+  String get importAccountCurrencyPreviewHint =>
+      'Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.';
 
   @override
   String get importCurrencyInvalid => 'Invalid currency; correct this row:';
@@ -8932,13 +9188,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionReceiptTags => 'Tags';
 
   @override
-  String get transactionReceiptFooter => 'Little moments, thoughtfully recorded';
+  String get transactionReceiptFooter =>
+      'Little moments, thoughtfully recorded';
 
   @override
-  String get transactionReceiptUnavailable => 'Unable to generate a receipt. Check that this transaction still exists.';
+  String get transactionReceiptUnavailable =>
+      'Unable to generate a receipt. Check that this transaction still exists.';
 
   @override
-  String get transactionReceiptShareFailed => 'Unable to share. Please try again.';
+  String get transactionReceiptShareFailed =>
+      'Unable to share. Please try again.';
 
   @override
   String get v4RecordingMoreCategories => 'More categories';
@@ -8953,7 +9212,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4RecordingCategoryColumnsFive => '5';
 
   @override
-  String get v4RecordingCategoryColumnsScope => 'Applies to income and expense entry on this device';
+  String get v4RecordingCategoryColumnsScope =>
+      'Applies to income and expense entry on this device';
 
   @override
   String get v4RecordingCalculationHint => 'Calculate with + − × ÷';
@@ -8980,7 +9240,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4RecordingDiscardTitle => 'Discard this entry?';
 
   @override
-  String get v4RecordingDiscardMessage => 'Your unsaved amount, note and selections will be cleared.';
+  String get v4RecordingDiscardMessage =>
+      'Your unsaved amount, note and selections will be cleared.';
 
   @override
   String get v4RateInvalid => 'Enter a valid exchange rate greater than 0';
@@ -8994,7 +9255,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4CategoryToolsTitle => 'Category tools';
 
   @override
-  String get v4CategoryToolsHint => 'Sort, import, share and default categories';
+  String get v4CategoryToolsHint =>
+      'Sort, import, share and default categories';
 
   @override
   String get v4AttachmentPending => 'Pending save';
@@ -9054,7 +9316,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4SearchLedgerAmount => 'Converted amount';
 
   @override
-  String get v4SearchInvalidRange => 'Enter valid nonnegative amounts and check the range';
+  String get v4SearchInvalidRange =>
+      'Enter valid nonnegative amounts and check the range';
 
   @override
   String get v4SearchSetTags => 'Set tags';
@@ -9136,7 +9399,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4MineSupportGroup => 'Support us';
 
   @override
-  String get v4ConfigImportWarning => 'Import replaces existing configuration. Back up your current configuration first.';
+  String get v4ConfigImportWarning =>
+      'Import replaces existing configuration. Back up your current configuration first.';
 
   @override
   String get v4CategoryPresetIcons => 'Preset icons';
@@ -9145,22 +9409,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4CategoryCommonIcons => 'Common';
 
   @override
-  String get v4CategoryImageHint => 'Keep original colors and transparency. Crop to a square after choosing.';
+  String get v4CategoryImageHint =>
+      'Keep original colors and transparency. Crop to a square after choosing.';
 
   @override
-  String get welcomePreferencesLater => 'You can change these preferences later.';
+  String get welcomePreferencesLater =>
+      'You can change these preferences later.';
 
   @override
   String get welcomeRestoreTitle => 'Welcome back.';
 
   @override
-  String get welcomeRestoreDescription => 'Restore your familiar ledgers and keep recording your days.';
+  String get welcomeRestoreDescription =>
+      'Restore your familiar ledgers and keep recording your days.';
 
   @override
-  String get welcomeReadyDescription => 'Record your days with confidence. Your data stays in your control.';
+  String get welcomeReadyDescription =>
+      'Record your days with confidence. Your data stays in your control.';
 
   @override
-  String get welcomeCloudLater => 'No setup is needed now. Enable it later in Me > Cloud services.';
+  String get welcomeCloudLater =>
+      'No setup is needed now. Enable it later in Me > Cloud services.';
 
   @override
   String get welcomeSelectBackup => 'Choose backup file';
@@ -9181,13 +9450,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeAttachmentRestoreTitle => 'Bring your memories back, too.';
 
   @override
-  String get welcomeAttachmentRestoreDescription => 'Restore receipts and their transaction links, or import them later.';
+  String get welcomeAttachmentRestoreDescription =>
+      'Restore receipts and their transaction links, or import them later.';
 
   @override
-  String get welcomeAttachmentBackupDescription => 'TAR.GZ · Receipts, screenshots and attachments';
+  String get welcomeAttachmentBackupDescription =>
+      'TAR.GZ · Receipts, screenshots and attachments';
 
   @override
-  String get welcomeImportAttachmentsContinue => 'Import attachments and finish';
+  String get welcomeImportAttachmentsContinue =>
+      'Import attachments and finish';
 
   @override
   String get v4QuickAddSlideHint => 'Hold, slide to an action, and release';
@@ -9208,7 +9480,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4TagDistribution => 'Category distribution';
 
   @override
-  String get v4TagOriginalLedgerTotals => 'Totals use each ledger’s original amounts';
+  String get v4TagOriginalLedgerTotals =>
+      'Totals use each ledger’s original amounts';
 
   @override
   String get v4TagToolsTitle => 'Tag tools';
@@ -9315,7 +9588,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4InsightsCategoryShare => 'Category share';
 
   @override
-  String get v4InsightsShareHint => 'Tap a category to view its share of the total';
+  String get v4InsightsShareHint =>
+      'Tap a category to view its share of the total';
 
   @override
   String get v4InsightsTapBar => 'Tap a column to see its amount';
@@ -9324,13 +9598,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4InsightsAverageTitle => 'How the average is calculated';
 
   @override
-  String get v4InsightsAverageDays => 'Uses elapsed days in this period, including days without entries. Future dates are excluded.';
+  String get v4InsightsAverageDays =>
+      'Uses elapsed days in this period, including days without entries. Future dates are excluded.';
 
   @override
-  String get v4InsightsAverageMonths => 'Uses elapsed months in this year, including months without entries. Future months are excluded.';
+  String get v4InsightsAverageMonths =>
+      'Uses elapsed months in this year, including months without entries. Future months are excluded.';
 
   @override
-  String get v4InsightsAverageYears => 'Uses the years spanned by the ledger, including years without entries. Future years are excluded.';
+  String get v4InsightsAverageYears =>
+      'Uses the years spanned by the ledger, including years without entries. Future years are excluded.';
 
   @override
   String get v4InsightsDaysUnit => 'days';
@@ -9360,7 +9637,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4InsightsSortedByAmount => 'Sorted by amount';
 
   @override
-  String get v4InsightsNoData => 'Choose another period or use the tabs above to switch between expenses, income and balance.';
+  String get v4InsightsNoData =>
+      'Choose another period or use the tabs above to switch between expenses, income and balance.';
 
   @override
   String v4InsightsTrendTitle(String type) {
@@ -9393,7 +9671,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4AssetsCurrencyView => 'Amount display';
 
   @override
-  String get v4AssetsHiddenIncluded => 'Hidden accounts remain included in net worth.';
+  String get v4AssetsHiddenIncluded =>
+      'Hidden accounts remain included in net worth.';
 
   @override
   String v4AssetsIncludesHidden(int count) {
@@ -9404,10 +9683,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4AssetsOrder => 'Account order';
 
   @override
-  String get v4AssetsOrderHint => 'Reorder within an account type. Balances stay unchanged.';
+  String get v4AssetsOrderHint =>
+      'Reorder within an account type. Balances stay unchanged.';
 
   @override
-  String get v4AssetsSeparateCurrencyHint => 'View each currency separately; currencies are not added together.';
+  String get v4AssetsSeparateCurrencyHint =>
+      'View each currency separately; currencies are not added together.';
 
   @override
   String get v4AssetsOriginal => 'Original';
@@ -9451,7 +9732,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4SharePosterPromoInvite => 'Make a record of your days.';
 
   @override
-  String get v4SharePosterOpenSourceBody => 'Your data stays yours. Our code stays open.\nKeep bookkeeping simple, together.';
+  String get v4SharePosterOpenSourceBody =>
+      'Your data stays yours. Our code stays open.\nKeep bookkeeping simple, together.';
 
   @override
   String get v4SharePosterOpenSourceAction => 'Explore the source';
@@ -9484,16 +9766,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4AccountNetIncome => 'Net income';
 
   @override
-  String get v4AccountStatsExcludeTransfers => 'Transfers are excluded from income and expenses';
+  String get v4AccountStatsExcludeTransfers =>
+      'Transfers are excluded from income and expenses';
 
   @override
-  String get v4AccountBalanceRangeNote => 'Current balance is unaffected by the selected range.';
+  String get v4AccountBalanceRangeNote =>
+      'Current balance is unaffected by the selected range.';
 
   @override
   String get v4AccountNoTrend => 'No historical records in this range';
 
   @override
-  String get v4AccountNoPeer => 'Add another account in this currency before transferring.';
+  String get v4AccountNoPeer =>
+      'Add another account in this currency before transferring.';
 
   @override
   String get v4AccountActions => 'Account actions';
@@ -9510,7 +9795,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceCardMaterial => 'Skin card material';
 
   @override
-  String get appearanceCardMaterialDescription => 'Adjust cards over a skin. List rows share their outer card; the bottom navigation stays opaque.';
+  String get appearanceCardMaterialDescription =>
+      'Adjust cards over a skin. List rows share their outer card; the bottom navigation stays opaque.';
 
   @override
   String get appearanceCardTransparency => 'Card transparency';
@@ -9580,13 +9866,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4HomeSummaryFullDescription => 'Emphasizes spending above income, balance, and budget';
+  String get v4HomeSummaryFullDescription =>
+      'Emphasizes spending above income, balance, and budget';
 
   @override
-  String get v4HomeSummaryCompactDescription => 'Shows the budget ring with spending, income, and balance';
+  String get v4HomeSummaryCompactDescription =>
+      'Shows the budget ring with spending, income, and balance';
 
   @override
-  String get v4HomeSummarySlidingDescription => 'Keeps the budget ring in place while you swipe between totals';
+  String get v4HomeSummarySlidingDescription =>
+      'Keeps the budget ring in place while you swipe between totals';
 
   @override
   String get v4HomeBudgetExceeded => 'Over';
@@ -9598,13 +9887,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordingProgressRecognizing => 'Reading your bill';
 
   @override
-  String get recordingProgressRecognizingDetail => 'Organizing amounts, categories and notes';
+  String get recordingProgressRecognizingDetail =>
+      'Organizing amounts, categories and notes';
 
   @override
-  String get recordingProgressSavingDetail => 'Saving the entries from this recognition';
+  String get recordingProgressSavingDetail =>
+      'Saving the entries from this recognition';
 
   @override
-  String get recordingProgressSlow => 'This is taking a little longer. Processing is continuing.';
+  String get recordingProgressSlow =>
+      'This is taking a little longer. Processing is continuing.';
 
   @override
   String get v4RecurringNotGeneratedYet => 'Not generated yet';
@@ -9644,7 +9936,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4RecurringAccountMissingWarning => 'Linked account is missing; please reselect';
+  String get v4RecurringAccountMissingWarning =>
+      'Linked account is missing; please reselect';
 
   @override
   String v4RecurringMonthlyOnDay(String freq, int day) {
@@ -9665,10 +9958,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4RecurringPreviewEmptyEnded => 'Past the end date; no further bills will be scheduled.';
+  String get v4RecurringPreviewEmptyEnded =>
+      'Past the end date; no further bills will be scheduled.';
 
   @override
-  String get v4RecurringPreviewPausedHint => 'This rule is paused; enable it to resume automatic recording.';
+  String get v4RecurringPreviewPausedHint =>
+      'This rule is paused; enable it to resume automatic recording.';
 
   @override
   String get v4RecurringPreviewDueToday => 'Today · Generates on save';
@@ -9720,16 +10015,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4RecurringUsageSummary => '앱을 열거나 돌아오면 예정된 거래가 자동으로 기록됩니다. 규칙을 눌러 일정을 수정하세요.';
+  String get v4RecurringUsageSummary =>
+      '앱을 열거나 돌아오면 예정된 거래가 자동으로 기록됩니다. 규칙을 눌러 일정을 수정하세요.';
 
   @override
   String get fullDataExportTitle => 'Export all data';
 
   @override
-  String get fullDataExportSubtitle => 'All ledgers, image attachments, and settings · ZIP';
+  String get fullDataExportSubtitle =>
+      'All ledgers, image attachments, and settings · ZIP';
 
   @override
-  String get fullDataExportDescription => 'Package all ledgers on this device into one ZIP. Open it to browse CSV records and image attachments by ledger name.';
+  String get fullDataExportDescription =>
+      'Package all ledgers on this device into one ZIP. Open it to browse CSV records and image attachments by ledger name.';
 
   @override
   String get fullDataExportLedgers => 'All ledgers and records';
@@ -9738,10 +10036,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fullDataExportAttachments => 'Image attachments';
 
   @override
-  String get fullDataExportConfiguration => 'Accounts, categories, tags, and other settings';
+  String get fullDataExportConfiguration =>
+      'Accounts, categories, tags, and other settings';
 
   @override
-  String get fullDataExportPrivacy => 'The ZIP contains personal bookkeeping data. Keep it somewhere safe.';
+  String get fullDataExportPrivacy =>
+      'The ZIP contains personal bookkeeping data. Keep it somewhere safe.';
 
   @override
   String get fullDataExportGenerate => 'Generate ZIP';
@@ -9784,10 +10084,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fullDataExportAgain => 'Generate again';
 
   @override
-  String get fullDataExportError => 'Could not generate the ZIP. Check available storage and try again.';
+  String get fullDataExportError =>
+      'Could not generate the ZIP. Check available storage and try again.';
 
   @override
-  String get fullDataExportShareError => 'Could not open the share sheet. Try again.';
+  String get fullDataExportShareError =>
+      'Could not open the share sheet. Try again.';
 
   @override
   String get transactionMoveAction => 'Move to ledger';
@@ -9796,13 +10098,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transactionMoveChooseLedger => 'Choose a destination ledger';
 
   @override
-  String get transactionMoveNoTarget => 'Choose another personal ledger with the same base currency.';
+  String get transactionMoveNoTarget =>
+      'Choose another personal ledger with the same base currency.';
 
   @override
   String get transactionMoveConfirmTitle => 'Confirm move';
 
   @override
-  String transactionMoveConfirmMessage(int count, String source, String target) {
+  String transactionMoveConfirmMessage(
+      int count, String source, String target) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -9830,22 +10134,27 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get transactionMoveChanged => 'The ledger or selected transactions changed. Refresh and select again.';
+  String get transactionMoveChanged =>
+      'The ledger or selected transactions changed. Refresh and select again.';
 
   @override
-  String get transactionMoveUnsynced => 'Sync both ledgers and their attachments before moving.';
+  String get transactionMoveUnsynced =>
+      'Sync both ledgers and their attachments before moving.';
 
   @override
-  String get transactionMovePending => 'Waiting for cloud confirmation. The app will retry when it reconnects.';
+  String get transactionMovePending =>
+      'Waiting for cloud confirmation. The app will retry when it reconnects.';
 
   @override
-  String get transactionMoveFailed => 'Could not move the transactions. Check your connection and try again.';
+  String get transactionMoveFailed =>
+      'Could not move the transactions. Check your connection and try again.';
 
   @override
   String get cloudRecurringOwner => 'Posted by Cloud';
 
   @override
-  String get cloudRecurringPausedService => 'Automatic posting is disabled on this server.';
+  String get cloudRecurringPausedService =>
+      'Automatic posting is disabled on this server.';
 
   @override
   String get cloudRecurringPending => 'Local recurring bills';
@@ -9857,10 +10166,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudRecurringReview => 'Review';
 
   @override
-  String get cloudRecurringSimilar => 'A similar Cloud rule exists. Link it or keep both.';
+  String get cloudRecurringSimilar =>
+      'A similar Cloud rule exists. Link it or keep both.';
 
   @override
-  String get cloudRecurringInvalid => 'Check the linked category, account and schedule.';
+  String get cloudRecurringInvalid =>
+      'Check the linked category, account and schedule.';
 
   @override
   String get cloudRecurringAdopt => 'Transfer to Cloud';
@@ -9869,16 +10180,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudRecurringCreateSeparate => 'Create a separate Cloud rule';
 
   @override
-  String get cloudRecurringLink => 'Select the matching Cloud rule, or create a separate one.';
+  String get cloudRecurringLink =>
+      'Select the matching Cloud rule, or create a separate one.';
 
   @override
-  String get cloudRecurringConflict => 'This rule has changed or is being posted. Review the latest version.';
+  String get cloudRecurringConflict =>
+      'This rule has changed or is being posted. Review the latest version.';
 
   @override
-  String get cloudRecurringUpgrade => 'Cannot load recurring rules for this ledger. Sync the ledger and check that the server supports recurring rules.';
+  String get cloudRecurringUpgrade =>
+      'Cannot load recurring rules for this ledger. Sync the ledger and check that the server supports recurring rules.';
 
   @override
-  String get cloudRecurringCached => 'Offline · Showing cached rules. Cloud continues using the last confirmed schedule.';
+  String get cloudRecurringCached =>
+      'Offline · Showing cached rules. Cloud continues using the last confirmed schedule.';
 
   @override
   String get cloudRecurringDraft => 'Local draft awaiting submission';
@@ -9893,22 +10208,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudRecurringZone => 'Rule time zone';
 
   @override
-  String get cloudRecurringConfirm => 'Confirm the posting dates to save this rule to Cloud.';
+  String get cloudRecurringConfirm =>
+      'Confirm the posting dates to save this rule to Cloud.';
 
   @override
-  String get cloudRecurringDistinct => 'Confirm this is a separate recurring bill';
+  String get cloudRecurringDistinct =>
+      'Confirm this is a separate recurring bill';
 
   @override
   String get cloudRecurringConflictDraft => 'Edit the latest rule';
 
   @override
-  String get cloudRecurringManualReview => 'This local copy has edits or attachments. Review both entries before removing the duplicate.';
+  String get cloudRecurringManualReview =>
+      'This local copy has edits or attachments. Review both entries before removing the duplicate.';
 
   @override
-  String get cloudRecurringDeletedHistory => 'A cloud transaction was deleted in the following history. Confirm to remove its local copy as well.';
+  String get cloudRecurringDeletedHistory =>
+      'A cloud transaction was deleted in the following history. Confirm to remove its local copy as well.';
 
   @override
-  String get cloudRecurringKeepCloud => 'These periods already have a transaction. Keep the confirmed one and remove its unsubmitted local copy.';
+  String get cloudRecurringKeepCloud =>
+      'These periods already have a transaction. Keep the confirmed one and remove its unsubmitted local copy.';
 
   @override
   String get cloudRecurringDraftChanges => 'Changes in your draft';
@@ -9920,7 +10240,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cloudRecurringYearMonth => 'Month';
 
   @override
-  String get cloudRecurringSyncFirst => 'Sync this ledger before transferring its rules.';
+  String get cloudRecurringSyncFirst =>
+      'Sync this ledger before transferring its rules.';
 
   @override
   String get aiChatNavigation => 'Conversation options';
@@ -10022,10 +10343,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentAnswerCurrentBill => 'View current bill';
 
   @override
-  String get agentAnswerBillChanged => 'The bill has changed since this answer.';
+  String get agentAnswerBillChanged =>
+      'The bill has changed since this answer.';
 
   @override
-  String get agentAnswerBillGone => 'The original bill is no longer in this ledger. Its recorded values are shown here.';
+  String get agentAnswerBillGone =>
+      'The original bill is no longer in this ledger. Its recorded values are shown here.';
 
   @override
   String get agentAnswerCurrentAmount => 'Current amount';
@@ -10034,16 +10357,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentAnswerCurrentAccount => 'Current account';
 
   @override
-  String get agentAnswerLegacyEvidence => 'This older answer saved its filters only. You can use them to look up the current bills.';
+  String get agentAnswerLegacyEvidence =>
+      'This older answer saved its filters only. You can use them to look up the current bills.';
 
   @override
   String get agentAnswerLookupCurrent => 'Look up current bills';
 
   @override
-  String get agentAnswerCurrentResults => 'Current bills matching the original filters';
+  String get agentAnswerCurrentResults =>
+      'Current bills matching the original filters';
 
   @override
-  String get agentAnswerSnapshotUnavailable => 'The saved evidence could not be read.';
+  String get agentAnswerSnapshotUnavailable =>
+      'The saved evidence could not be read.';
 
   @override
   String get aiChatStartTitle => 'What would you like to explore?';
@@ -10085,7 +10411,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get aiChatStartCompare => 'How did spending change from the previous period?';
+  String get aiChatStartCompare =>
+      'How did spending change from the previous period?';
 
   @override
   String aiChatStartComparePrompt(String start, String end) {
@@ -10110,13 +10437,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatStartNoBills => 'Start with your first transaction';
 
   @override
-  String get aiChatStartNoBillsDetail => 'This ledger has no transactions yet. Enter an amount and what it was for to record your first expense.';
+  String get aiChatStartNoBillsDetail =>
+      'This ledger has no transactions yet. Enter an amount and what it was for to record your first expense.';
 
   @override
   String get aiChatStartNoModel => 'Select a text model first';
 
   @override
-  String get aiChatStartNoModelDetail => 'Connect a text service so the assistant can understand your questions and use ledger tools.';
+  String get aiChatStartNoModelDetail =>
+      'Connect a text service so the assistant can understand your questions and use ledger tools.';
 
   @override
   String get aiChatStartModelSettings => 'Open AI service settings';
@@ -10197,7 +10526,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get skinRedeemDetails => 'Enter an offer code in the App Store sheet to unlock the collection it covers.';
+  String get skinRedeemDetails =>
+      'Enter an offer code in the App Store sheet to unlock the collection it covers.';
 
   @override
   String get skinPreviewExpand => 'Full-screen preview';
@@ -10343,10 +10673,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get cloudVersionRecheckStillMismatch => 'Versions still mismatch. Please upgrade and try again.';
+  String get cloudVersionRecheckStillMismatch =>
+      'Versions still mismatch. Please upgrade and try again.';
 
   @override
-  String get cloudVersionRecheckFailed => 'Unable to reach server. Check your network and try again.';
+  String get cloudVersionRecheckFailed =>
+      'Unable to reach server. Check your network and try again.';
 
   @override
   String cloudTestSuccessVersionMatched(String version) {
@@ -10377,7 +10709,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountsEmptyTitle => 'Track your assets & liabilities';
 
   @override
-  String get accountsEmptyDescription => 'Add your everyday accounts to see net worth, balance trends, and multi-currency breakdown.';
+  String get accountsEmptyDescription =>
+      'Add your everyday accounts to see net worth, balance trends, and multi-currency breakdown.';
 
   @override
   String get accountsEmptyAction => 'Add your first account';
@@ -10398,22 +10731,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubCommunityTitle => 'GitHub Community';
 
   @override
-  String get githubRateLimitUpdateHint => 'Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.';
+  String get githubRateLimitUpdateHint =>
+      'Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.';
 
   @override
   String get githubConfigureTokenAction => 'Set Token';
 
   @override
-  String get githubAboutEntrySubtitleWithUpdate => 'Add a read-only token to lift update rate limits and unlock honors';
+  String get githubAboutEntrySubtitleWithUpdate =>
+      'Add a read-only token to lift update rate limits and unlock honors';
 
   @override
-  String get githubAboutEntrySubtitleCommunityOnly => 'Link a read-only token to view ecosystem contributions & honors';
+  String get githubAboutEntrySubtitleCommunityOnly =>
+      'Link a read-only token to view ecosystem contributions & honors';
 
   @override
   String get githubAboutEntryExpired => 'Token expired — tap to update';
 
   @override
-  String get githubUpdateBoostedSubtitle => 'GitHub Token active (5,000 req/hr)';
+  String get githubUpdateBoostedSubtitle =>
+      'GitHub Token active (5,000 req/hr)';
 
   @override
   String get githubTokenSetupTitle => 'Personal Access Token (PAT)';
@@ -10428,10 +10765,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubQuotaAnonTag => 'Anon 60/h';
 
   @override
-  String get githubTokenSetupDescWithUpdate => 'Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.';
+  String get githubTokenSetupDescWithUpdate =>
+      'Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.';
 
   @override
-  String get githubTokenSetupDescCommunityOnly => 'Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.';
+  String get githubTokenSetupDescCommunityOnly =>
+      'Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.';
 
   @override
   String githubTokenExpiredDesc(String token) {
@@ -10454,16 +10793,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubTokenCreateAction => 'Create';
 
   @override
-  String get githubTokenSecurityNote => 'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.';
+  String get githubTokenSecurityNote =>
+      'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.';
 
   @override
-  String get githubTokenInvalidError => 'Invalid or expired token (HTTP 401/403). Please check and try again.';
+  String get githubTokenInvalidError =>
+      'Invalid or expired token (HTTP 401/403). Please check and try again.';
 
   @override
-  String get githubRateLimitedError => 'GitHub API rate limit reached. Please try again later.';
+  String get githubRateLimitedError =>
+      'GitHub API rate limit reached. Please try again later.';
 
   @override
-  String get githubNetworkError => 'Unable to reach GitHub. Please check your network and try again.';
+  String get githubNetworkError =>
+      'Unable to reach GitHub. Please check your network and try again.';
 
   @override
   String get githubRefreshAction => 'Refresh';
@@ -10522,7 +10865,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubStatIssues => 'Issues';
 
   @override
-  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across BeeCount repositories.';
+  String get githubContributionsEmpty =>
+      'No commits, PRs, or issues found yet across BeeCount repositories.';
 
   @override
   String get githubDonationTitle => 'Project Support';
@@ -10531,10 +10875,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubDonationVerified => 'Verified';
 
   @override
-  String get githubDonationThanks => 'Thank you for supporting BeeCount — every contribution helps the project grow steadily.';
+  String get githubDonationThanks =>
+      'Thank you for supporting BeeCount — every contribution helps the project grow steadily.';
 
   @override
-  String get githubMaintainerHonorNote => 'Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.';
+  String get githubMaintainerHonorNote =>
+      'Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.';
 
   @override
   String githubDonationNotFound(String login) {
@@ -10556,19 +10902,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubRewardHaloTitle => 'Profile Avatar Halo & Badge';
 
   @override
-  String get githubRewardHaloDesc => 'Display your honor ring and pill badge on the Mine screen';
+  String get githubRewardHaloDesc =>
+      'Display your honor ring and pill badge on the Mine screen';
 
   @override
   String get githubRewardGreetingTitle => 'Community Greeting Subtitle';
 
   @override
-  String get githubRewardGreetingDesc => 'Replace the default Mine slogan with a personal thank-you line';
+  String get githubRewardGreetingDesc =>
+      'Replace the default Mine slogan with a personal thank-you line';
 
   @override
   String get githubRewardPosterChopTitle => 'Share Poster Ink Seal';
 
   @override
-  String get githubRewardPosterChopDesc => 'Stamp your minimalist woodblock seal onto exported share cards & annual reports';
+  String get githubRewardPosterChopDesc =>
+      'Stamp your minimalist woodblock seal onto exported share cards & annual reports';
 
   @override
   String get githubRewardPosterChopPreview => 'Preview on exported posters';
@@ -10583,7 +10932,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubUnbindTitle => 'Unlink GitHub Token';
 
   @override
-  String get githubUnbindMessage => 'This removes the locally saved token and resets any active community skins or honor decorations.';
+  String get githubUnbindMessage =>
+      'This removes the locally saved token and resets any active community skins or honor decorations.';
 
   @override
   String get githubUnbindConfirm => 'Unlink';
@@ -10645,7 +10995,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineProfileBindGitHub => 'Link GitHub';
 
   @override
-  String get mineProfileBindGitHubSubtitle => 'Unlock open-source badges, halos & skins';
+  String get mineProfileBindGitHubSubtitle =>
+      'Unlock open-source badges, halos & skins';
 
   @override
   String get githubHonorTiersAction => 'Honor Tiers';
@@ -10654,7 +11005,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubHonorTiersTitle => 'Community Honor Tiers';
 
   @override
-  String get githubHonorTiersSubtitle => 'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.';
+  String get githubHonorTiersSubtitle =>
+      'Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.';
 
   @override
   String get githubHonorTierCurrentHighest => 'Current · Highest Tier';
@@ -10666,16 +11018,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubHonorTierUnlocked => 'Unlocked';
 
   @override
-  String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
+  String get githubHonorRuleStargazer =>
+      'Star the main repo TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
+  String get githubHonorRuleBuilder =>
+      '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
+  String get githubHonorRuleCoreContributor =>
+      '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
 
   @override
-  String get githubHonorRuleSupporter => 'Total support > ¥0 (matched in supporters registry)';
+  String get githubHonorRuleSupporter =>
+      'Total support > ¥0 (matched in supporters registry)';
 
   @override
   String get githubHonorRuleGoldPatron => 'Total support ≥ ¥50';
@@ -10684,19 +11040,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubHonorRuleHiveGuardian => 'Total support ≥ ¥150';
 
   @override
-  String get githubHonorRuleCoCreator => 'Both code contribution & support, or project maintainer (highest tier)';
+  String get githubHonorRuleCoCreator =>
+      'Both code contribution & support, or project maintainer (highest tier)';
 
   @override
   String get githubHonorRewardStargazer => 'Dotted star ring · Stargazer badge';
 
   @override
-  String get githubHonorRewardCode => 'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop';
+  String get githubHonorRewardCode =>
+      'Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop';
 
   @override
-  String get githubHonorRewardDonation => 'Amber gold halo · Honey Jar skin · Supporter chop';
+  String get githubHonorRewardDonation =>
+      'Amber gold halo · Honey Jar skin · Supporter chop';
 
   @override
-  String get githubHonorRewardCoCreator => 'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop';
+  String get githubHonorRewardCoCreator =>
+      'Double crown halo · All 3 collector skins · Vermilion Co-Creator chop';
 
   @override
   String get v4InsightsCustomRangeTitle => 'Custom range';
@@ -10755,7 +11115,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get v4InsightsCustomInvalidOrder => 'Start date cannot be after end date';
+  String get v4InsightsCustomInvalidOrder =>
+      'Start date cannot be after end date';
 
   @override
   String get v4InsightsCustomFutureDate => 'End date cannot be after today';
@@ -10770,7 +11131,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4InsightsBucketYear => 'Yearly';
 
   @override
-  String get v4InsightsAverageCustomDays => 'Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.';
+  String get v4InsightsAverageCustomDays =>
+      'Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.';
 
   @override
   String get v4InsightsCustomPosterSubtitle => 'Custom range summary';
@@ -10830,7 +11192,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get pollLoadFailed => 'Unable to load the poll. Check your network or open it in your browser.';
+  String get pollLoadFailed =>
+      'Unable to load the poll. Check your network or open it in your browser.';
 
   @override
   String get creditStatementDueTitle => 'Statement due';
@@ -10880,7 +11243,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get creditStatementNoUnbilledHint => 'No new unbilled spending since statement date';
+  String get creditStatementNoUnbilledHint =>
+      'No new unbilled spending since statement date';
 
   @override
   String get creditStatementRuleButton => 'Rule';
@@ -10901,7 +11265,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditStatementCycleExpense => 'Cycle spending';
 
   @override
-  String get creditStatementCashOutSublabel => 'Includes cash advance / transfer out';
+  String get creditStatementCashOutSublabel =>
+      'Includes cash advance / transfer out';
 
   @override
   String get creditStatementCashOutBadge => 'Noted';
@@ -10922,13 +11287,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditStatementRuleModify => 'Edit';
 
   @override
-  String get creditStatementDisclaimer => 'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.';
+  String get creditStatementDisclaimer =>
+      'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.';
 
   @override
   String get creditStatementLoadFailed => 'Failed to load statement';
 
   @override
-  String get creditStatementLoadFailedDetail => 'Total debt is unaffected. Retry to recalculate the local billing cycle.';
+  String get creditStatementLoadFailedDetail =>
+      'Total debt is unaffected. Retry to recalculate the local billing cycle.';
 
   @override
   String get creditBillingDayRuleTitle => 'Statement-day transactions';
@@ -10940,13 +11307,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditBillingDayRuleCurrentCycle => 'Current cycle';
 
   @override
-  String get creditBillingDayRuleNextCycleShort => 'Statement day counts toward next cycle';
+  String get creditBillingDayRuleNextCycleShort =>
+      'Statement day counts toward next cycle';
 
   @override
-  String get creditBillingDayRuleCurrentCycleShort => 'Statement day counts toward current cycle';
+  String get creditBillingDayRuleCurrentCycleShort =>
+      'Statement day counts toward current cycle';
 
   @override
-  String get creditBillingDayRuleNeedDay => 'Select a statement day first to configure same-day attribution.';
+  String get creditBillingDayRuleNeedDay =>
+      'Select a statement day first to configure same-day attribution.';
 
   @override
   String creditBillingDayRuleNextCycleDesc(int day) {
@@ -10994,19 +11364,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditDetailPaymentDueLabel => 'Payment Due';
 
   @override
-  String get creditDetailSetBillingDayPrompt => 'Set a billing day to calculate statement due';
+  String get creditDetailSetBillingDayPrompt =>
+      'Set a billing day to calculate statement due';
 
   @override
   String get creditDetailSetBillingDayAction => 'Set up';
 
   @override
-  String get creditDetailEstimateFootnote => 'Available credit and statement due are estimated from recorded transactions; refer to your bank statement.';
+  String get creditDetailEstimateFootnote =>
+      'Available credit and statement due are estimated from recorded transactions; refer to your bank statement.';
 
   @override
-  String get creditDetailStatementFootnote => 'Estimated from recorded transactions; refer to your bank statement.';
+  String get creditDetailStatementFootnote =>
+      'Estimated from recorded transactions; refer to your bank statement.';
 
   @override
-  String get creditDetailStatementFallbackError => 'Failed to load statement; showing total debt instead';
+  String get creditDetailStatementFallbackError =>
+      'Failed to load statement; showing total debt instead';
 
   @override
   String creditDetailDatesCompact(int billingDay, int dueDay) {
@@ -11030,26 +11404,60 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creditCardBillingDayRequired => 'Please select a billing day';
 
   @override
-  String get creditCardPaymentDueDayRequired => 'Please select a payment due day';
+  String get creditCardPaymentDueDayRequired =>
+      'Please select a payment due day';
 
   @override
-  String get creditCardDaysSoftHint => 'Add billing and payment due days to enable current statement and payment reminders';
+  String get creditCardDaysSoftHint =>
+      'Add billing and payment due days to enable current statement and payment reminders';
 
   @override
-  String get creditDetailBillingDayMissingTitle => 'Billing day not set · Statement disabled';
+  String get creditDetailBillingDayMissingTitle =>
+      'Billing day not set · Statement disabled';
 
   @override
-  String get creditDetailBillingDayMissingBody => 'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.';
+  String get creditDetailBillingDayMissingBody =>
+      'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.';
 
   @override
-  String get creditDetailPaymentDueMissingTitle => 'Payment due day not set · Reminders disabled';
+  String get creditDetailPaymentDueMissingTitle =>
+      'Payment due day not set · Reminders disabled';
 
   @override
-  String get creditDetailPaymentDueMissingBody => 'Add a payment due day to show due countdown and enable payment reminders.';
+  String get creditDetailPaymentDueMissingBody =>
+      'Add a payment due day to show due countdown and enable payment reminders.';
 
   @override
   String get creditListBillingDayMissingTag => 'Set billing day ›';
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String get aiErrorRateLimited =>
+      '요청 한도 초과 (HTTP 429): 잠시 후 다시 시도하거나 모델을 변경하세요';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '인증 실패 (HTTP $status): API 키를 확인하세요';
+  }
+
+  @override
+  String get aiErrorNotFound =>
+      '엔드포인트 또는 모델을 찾을 수 없습니다 (HTTP 404): Base URL과 모델명을 확인하세요';
+
+  @override
+  String get aiErrorTimeout => '연결 시간 초과: 네트워크, Base URL 또는 로컬 서버 상태를 확인하세요';
+
+  @override
+  String get aiErrorCleartextBlocked =>
+      '시스템 정책에 의해 HTTP 통신이 차단되었습니다: HTTPS를 사용하거나 HTTP를 허용하세요';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '서버에 연결할 수 없습니다: Base URL, Wi-Fi/방화벽 또는 로컬 서버 상태를 확인하세요';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      '모델이 생각 단계에서 토큰을 모두 소모해 응답을 생성하지 못했습니다. 컨텍스트/max_tokens를 늘리거나 일반 모델을 사용하세요';
 }

@@ -427,6 +427,16 @@
   "searchNoResults": "No matching results found",
   "searchBatchMode": "Batch Operations",
   "searchBatchModeWithCount": "Batch Operations ({selected}/{total})",
+  "@searchBatchModeWithCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "searchExitBatchMode": "Exit Batch Mode",
   "searchSelectAll": "Select All",
   "searchDeselectAll": "Deselect All",
@@ -2738,8 +2748,12 @@
   "agentRecordChooseSubcategory": "No entries were saved. Please add one of these {parent} categories to your original request and send it again: {choices}.",
   "@agentRecordChooseSubcategory": {
     "placeholders": {
-      "parent": { "type": "String" },
-      "choices": { "type": "String" }
+      "parent": {
+        "type": "String"
+      },
+      "choices": {
+        "type": "String"
+      }
     }
   },
   "agentRecordCreated": "Created {count, plural, =1{1 transaction} other{{count} transactions}}.",
@@ -3475,9 +3489,21 @@
   "budgetSetupHint": "Set a budget to control monthly spending",
   "budgetSetupAction": "Set up",
   "cloudSyncPushConflicts": "Cloud retained its version for {count} conflicting edit(s).",
-  "@cloudSyncPushConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSyncPushUnconfirmed": "{count} change(s) have not been confirmed and remain queued.",
-  "@cloudSyncPushUnconfirmed": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushUnconfirmed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",
@@ -3510,7 +3536,13 @@
   "syncHealthRowTag": "Tags",
   "syncHealthRowUnpushed": "Pending pushes",
   "syncHealthRecentConflicts": "{count, plural, =1{In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.} other{In the past 7 days, Cloud could not accept {count} local edits because of version conflicts.}}",
-  "@syncHealthRecentConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@syncHealthRecentConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthValue": "Local {local} · Cloud {remote}",
   "@syncHealthValue": {
     "placeholders": {
@@ -4944,7 +4976,9 @@
   "v4HomeSummaryStyleOption": "{style} summary",
   "@v4HomeSummaryStyleOption": {
     "placeholders": {
-      "style": { "type": "String" }
+      "style": {
+        "type": "String"
+      }
     }
   },
   "v4HomeSummaryFullDescription": "Emphasizes spending above income, balance, and budget",
@@ -5209,7 +5243,9 @@
   "agentAnswerMonthBalance": "{month} balance",
   "@agentAnswerMonthBalance": {
     "placeholders": {
-      "month": { "type": "String" }
+      "month": {
+        "type": "String"
+      }
     }
   },
   "agentAnswerAccountBreakdown": "Spending by account",
@@ -6008,5 +6044,89 @@
   "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
   "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
   "creditListBillingDayMissingTag": "Set billing day ›",
-  "creditListPaymentDueMissingTag": "Set due day ›"
+  "creditListPaymentDueMissingTag": "Set due day ›",
+  "@searchSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@searchBatchSetNoteMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@searchBatchDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchBatchSetNoteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@searchBatchSetNoteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchBatchChangeCategorySuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@searchBatchChangeCategoryFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@ledgersClearMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@ledgersDeleteLocalMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@categoryShareSuccess": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "aiErrorRateLimited": "Rate limited (HTTP 429): provider is busy, please retry or switch model",
+  "aiErrorAuthFailed": "Authentication failed (HTTP {status}): check your API key",
+  "@aiErrorAuthFailed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrorNotFound": "Endpoint or model not found (HTTP 404): check Base URL and model name",
+  "aiErrorTimeout": "Connection timed out: check network, Base URL, or local server",
+  "aiErrorCleartextBlocked": "Cleartext HTTP blocked by system policy: use HTTPS or enable HTTP",
+  "aiErrorCannotReachServer": "Cannot reach server: check Base URL, Wi-Fi/firewall, or local server",
+  "aiErrorReasoningTruncated": "Model exhausted tokens while thinking before producing a reply; increase context/max tokens or use a non-thinking model"
 }

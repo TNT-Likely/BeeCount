@@ -19,6 +19,7 @@
     <string name="widget_dashboard_name">综合仪表盘</string>
     <string name="widget_consumption_rhythm_name">消费节奏</string>
     <string name="widget_bee_trail_name">记账连续蜂迹</string>
+    <string name="widget_ai_capture_name">AI Quick Expense</string>
 
     <!-- 桌面小组件:选择器里名称下方的一句描述(android:description)。 -->
     <string name="widget_description">查看今日和本月的收支情况</string>
@@ -30,6 +31,7 @@
     <string name="widget_dashboard_description">收支、趋势与最近交易一屏看尽</string>
     <string name="widget_consumption_rhythm_description">近 30 天消费节奏一眼看清</string>
     <string name="widget_bee_trail_description">用蜂巢格养成每日记账习惯</string>
+    <string name="widget_ai_capture_description">Quickly add expenses from home screen via Camera, Image, or Voice</string>
 
     <!-- 通知渠道兜底名(NotificationReceiver 在渠道缺失时创建)。正常流程
          渠道由 Flutter 侧以应用内语言创建,此处仅作系统语言兜底。 -->

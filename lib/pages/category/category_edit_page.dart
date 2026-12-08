@@ -15,6 +15,7 @@ import '../shared/resources/bindings/recording_category_icon.dart';
 import '../../services/billing/post_processor.dart';
 import '../../services/system/logger_service.dart';
 import '../../utils/category_utils.dart';
+import '../../utils/chart_of_accounts.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
 import '../transaction/category_detail_page.dart';
@@ -93,6 +94,16 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                                       ? l.categoryNameDuplicate
                                       : null),
                       const SizedBox(height: 10),
+                      BeeField(
+                          label: widget.kind == 'income'
+                              ? 'Category Number (4000 Revenue)'
+                              : 'Category Number (5000 Expense)',
+                          hint: widget.kind == 'income' ? 'e.g. 4000, 4100' : 'e.g. 5000, 5100',
+                          controller: _codeController,
+                          keyboardType: TextInputType.number,
+                          enabled: !_busy,
+                          onChanged: (_) => _codeManuallyEdited = true),
+                      const SizedBox(height: 10),
                       BeeMenuRow(
                           title: widget.kind == 'expense'
                               ? l.categoryExpenseType
@@ -114,9 +125,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                               ? l.categorySubCategoryDescriptionEnabled
                               : l.categorySubCategoryDescriptionDisabled,
                           value: _isSubCategory,
-                          onChanged: _busy ||
-                                  isEditing ||
-                                  widget.parentCategory != null
+                          onChanged: _busy || widget.parentCategory != null
                               ? null
                               : (v) => setState(() {
                                     _isSubCategory = v;
@@ -124,11 +133,11 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                                   })),
                       if (_isSubCategory)
                         BeeMenuRow(
-                            title: l.categoryParentCategoryTitle,
+                            title:
+                                '${l.categoryParentCategoryTitle} (Level ${_parent == null ? 2 : _parent!.level + 1})',
                             subtitle: _parent == null
                                 ? l.categoryParentCategoryHint
-                                : CategoryUtils.getDisplayName(
-                                    _parent!.name, context),
+                                : '${CategoryUtils.getDisplayName(_parent!.name, context)} → Level ${_parent!.level + 1}',
                             leading: _parent == null
                                 ? const BeeLineIcon('Shapes', size: 20)
                                 : RecordingCategoryIcon(

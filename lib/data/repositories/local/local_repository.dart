@@ -1368,6 +1368,7 @@ class LocalRepository extends BaseRepository {
     int level = 1,
     int? parentId,
     String? syncId,
+    String? categoryCode,
   }) async {
     final id = await _categoryRepo.createCategory(
       name: name,
@@ -1377,6 +1378,7 @@ class LocalRepository extends BaseRepository {
       level: level,
       parentId: parentId,
       syncId: syncId,
+      categoryCode: categoryCode,
     );
     if (changeTracker != null) {
       final cat = await _categoryRepo.getCategoryById(id);
@@ -1425,11 +1427,19 @@ class LocalRepository extends BaseRepository {
 
   @override
   Future<void> updateCategory(int id,
-      {String? name, String? icon, int? parentId, int? level}) async {
+      {String? name,
+      String? icon,
+      int? parentId,
+      int? level,
+      String? categoryCode}) async {
     final cat =
         changeTracker != null ? await _categoryRepo.getCategoryById(id) : null;
     await _categoryRepo.updateCategory(id,
-        name: name, icon: icon, parentId: parentId, level: level);
+        name: name,
+        icon: icon,
+        parentId: parentId,
+        level: level,
+        categoryCode: categoryCode);
     if (cat?.syncId != null) {
       await changeTracker!.recordUserGlobalChange(
         entityType: 'category',
@@ -1892,6 +1902,9 @@ class LocalRepository extends BaseRepository {
     String? cardLastFour,
     String? note,
     String? syncId,
+    String? accountCode,
+    int? parentId,
+    int level = 1,
   }) async {
     final id = await _accountRepo.createAccount(
       ledgerId: ledgerId,
@@ -1906,6 +1919,9 @@ class LocalRepository extends BaseRepository {
       cardLastFour: cardLastFour,
       note: note,
       syncId: syncId,
+      accountCode: accountCode,
+      parentId: parentId,
+      level: level,
     );
     if (changeTracker != null) {
       final account = await _accountRepo.getAccount(id);
@@ -1959,6 +1975,9 @@ class LocalRepository extends BaseRepository {
     String? note,
     bool clearMetadataFields = false,
     bool? hidden,
+    String? accountCode,
+    int? parentId,
+    int? level,
   }) async {
     final account =
         changeTracker != null ? await _accountRepo.getAccount(id) : null;
@@ -1977,6 +1996,9 @@ class LocalRepository extends BaseRepository {
       note: note,
       clearMetadataFields: clearMetadataFields,
       hidden: hidden,
+      accountCode: accountCode,
+      parentId: parentId,
+      level: level,
     );
     if (account?.syncId != null) {
       await changeTracker!.recordUserGlobalChange(

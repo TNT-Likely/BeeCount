@@ -92,6 +92,8 @@ IconData getIconForAccountType(String type) {
       return Icons.health_and_safety_outlined;
     case 'social_fund':
       return Icons.account_balance_outlined;
+    case 'equity':
+      return Icons.pie_chart_outline;
     case 'other':
       return Icons.account_balance_outlined;
     default:
@@ -129,6 +131,8 @@ String getAccountTypeLabel(BuildContext context, String type) {
       return l10n.accountTypeInsurance;
     case 'social_fund':
       return l10n.accountTypeSocialFund;
+    case 'equity':
+      return 'Equity';
     case 'other':
       return l10n.accountTypeOther;
     default:

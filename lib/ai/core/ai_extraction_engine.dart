@@ -1,7 +1,10 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import '../providers/ai_provider_factory.dart';
 import '../../services/system/logger_service.dart';
+import '../../utils/app_localizations_resolver.dart';
 import 'ai_extraction_context.dart';
 import 'bill_info.dart';
 import 'json_response_parser.dart';
@@ -31,6 +34,7 @@ abstract class AiExtractionEngine {
     File image,
     AiExtractionContext context, {
     String billGuard = '',
+    CancelToken? cancelToken,
   });
 
   /// 从音频提取账单信息(语音转文字 → 文本提取)。
@@ -78,11 +82,16 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       return const [];
     }
     try {
+      final localeCode = resolveAppLocalizations(null).localeName;
+      final isZh = localeCode.startsWith('zh');
       final prompt = _promptBuilder.build(
         context: context,
-        inputSource: '从以下支付账单文本中',
+        inputSource: isZh
+            ? '从以下支付账单文本中'
+            : 'From the following payment bill text, ',
         billGuard: billGuard,
         ocrText: text,
+        localeCode: localeCode,
       );
       logger.debug(_tag, '文本 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');
@@ -107,16 +116,22 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
     File image,
     AiExtractionContext context, {
     String billGuard = '',
+    CancelToken? cancelToken,
   }) async {
     if (!await image.exists()) {
       logger.warning(_tag, '图片文件不存在');
       return const [];
     }
     try {
+      final localeCode = resolveAppLocalizations(null).localeName;
+      final isZh = localeCode.startsWith('zh');
       final prompt = _promptBuilder.build(
         context: context,
-        inputSource: '分析支付账单截图，从中',
+        inputSource: isZh
+            ? '分析支付账单截图，从中'
+            : 'Analyze this payment receipt/bill image and ',
         billGuard: billGuard,
+        localeCode: localeCode,
       );
       logger.debug(_tag, '图片 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');
@@ -125,6 +140,7 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
         image,
         prompt,
         logTag: _tag,
+        cancelToken: cancelToken,
       );
       return _parser.parse(response);
     } on AIException catch (e) {

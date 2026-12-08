@@ -1,9 +1,14 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../ai/providers/ai_provider_config.dart';
+import '../../../../ai/providers/ai_provider_factory.dart';
+import '../../../../ai/providers/local_network_url.dart';
+import '../../../../ai/providers/remote_model_catalog.dart';
+import '../../../../config/ai_feature_flags.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/ai_chat_providers.dart';
 import '../../../../services/system/logger_service.dart';
@@ -22,6 +27,8 @@ class AIProviderEditor extends ConsumerStatefulWidget {
 
 class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
   AIProviderEditorController? controller;
+  final Map<String, List<RemoteModel>> _modelCache = {};
+  bool _fetchingModels = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -120,13 +127,18 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
                   secret ? l.aiCloudApiKeyHintCustom : c.modelHint(capability),
               helper:
                   !secret && input.text.isEmpty ? l.aiModelInputHelper : null,
-              suffixIcon: !secret
-                  ? null
-                  : BeeIconButton(
+              suffixIcon: secret
+                  ? BeeIconButton(
                       label:
                           c.obscure ? l.aiProviderShowKey : l.aiProviderHideKey,
                       icon: BeeLineIcon(c.obscure ? 'EyeOff' : 'Eye', size: 18),
-                      onPressed: c.toggleObscure)));
+                      onPressed: c.toggleObscure)
+                  : c.builtIn || !AiFeatureFlags.enableModelCatalogBrowser
+                      ? null
+                      : IconButton(
+                          tooltip: 'Browse models (Free / Paid)',
+                          icon: const Icon(Icons.manage_search_rounded, size: 20),
+                          onPressed: () => _pickModel(c, capability, input))));
     }
 
     final allSuccess = c.statuses.values.every((s) => s == TestStatus.success),
@@ -138,6 +150,44 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
           Text(l.aiProviderBasicInfo,
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          if (!c.builtIn) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                ActionChip(
+                  label: const Text('OpenRouter', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'OpenRouter';
+                    c.url.text = 'https://openrouter.ai/api/v1';
+                  },
+                ),
+                ActionChip(
+                  label: const Text('Google Gemini', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'Google Gemini';
+                    c.url.text = 'https://generativelanguage.googleapis.com/v1beta/openai';
+                  },
+                ),
+                ActionChip(
+                  label: const Text('LM Studio', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'LM Studio (Local)';
+                    c.url.text = 'http://localhost:1234/v1';
+                    if (c.key.text.trim().isEmpty) c.key.text = 'lm-studio';
+                  },
+                ),
+                ActionChip(
+                  label: const Text('OpenAI', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'OpenAI';
+                    c.url.text = 'https://api.openai.com/v1';
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           BeeField(
               label: l.aiProviderName,
@@ -213,11 +263,526 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
     }
   }
 
+  Future<void> _pickModel(
+    AIProviderEditorController c,
+    ProviderTestCapability capability,
+    TextEditingController target,
+  ) async {
+    if (_fetchingModels) return;
+    final baseUrl = c.url.text.trim().replaceAll(RegExp(r'/+$'), '');
+    if (baseUrl.isEmpty) {
+      showBeeToast(context, 'Enter Base URL first', tone: BeeTone.warning);
+      return;
+    }
+
+    final apiKey = c.key.text.trim();
+    final cacheKey = '$baseUrl|$apiKey';
+    List<RemoteModel>? models = _modelCache[cacheKey];
+    final isLmStudio =
+        AiFeatureFlags.enableLmStudioSupport && isLocalNetworkUrl(baseUrl);
+    if (models == null || isLmStudio) {
+      _fetchingModels = true;
+      showBeeToast(context, 'Fetching models...');
+      try {
+        final dio = Dio(BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+          headers: {
+            if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+          },
+        ));
+        List? rawList;
+        if (isLmStudio) {
+          try {
+            final origin = _originOf(baseUrl);
+            final v0 = await dio.get('$origin/api/v0/models');
+            if (v0.data is Map && v0.data['data'] is List) {
+              rawList = v0.data['data'] as List;
+            }
+          } catch (_) {
+            // Fall back to /v1/models below.
+          }
+        }
+        if (rawList == null) {
+          final resp = await dio.get('$baseUrl/models');
+          rawList = (resp.data is Map ? resp.data['data'] : null) as List?;
+        }
+        models = (rawList ?? const [])
+            .whereType<Map>()
+            .map((m) => RemoteModel.fromJson(Map<String, dynamic>.from(m)))
+            .where((m) => m.id.isNotEmpty && m.modelType != 'embeddings')
+            .toList()
+          ..sort((a, b) {
+            if (a.loadState != b.loadState) {
+              if (a.loadState == ModelLoadState.loaded) return -1;
+              if (b.loadState == ModelLoadState.loaded) return 1;
+            }
+            if (a.isRecommended != b.isRecommended) {
+              return a.isRecommended ? -1 : 1;
+            }
+            final aFree = a.isFree == true ? 0 : (a.isFree == null ? 1 : 2);
+            final bFree = b.isFree == true ? 0 : (b.isFree == null ? 1 : 2);
+            if (aFree != bFree) return aFree.compareTo(bFree);
+            return a.displayName.compareTo(b.displayName);
+          });
+        _modelCache[cacheKey] = models;
+      } catch (e) {
+        if (!mounted) return;
+        showBeeToast(
+          context,
+          'Failed to load models: ${AIProviderFactory.userFacingError(e)}',
+          tone: BeeTone.error,
+        );
+        return;
+      } finally {
+        _fetchingModels = false;
+      }
+    }
+
+    final favorites = await FavoriteModelsStore.load();
+    if (!mounted) return;
+    final selected = await showModalBottomSheet<RemoteModel>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => _ModelPickerSheet(
+        models: models!,
+        capability: capability,
+        initialValue: target.text.trim(),
+        initialFavorites: favorites,
+        isLmStudio: isLmStudio,
+      ),
+    );
+    if (selected != null && mounted) {
+      target.text = selected.id;
+      if (isLmStudio && capability == ProviderTestCapability.text) {
+        await _ensureLmStudioModelLoadedAndAsserted(
+          baseUrl: baseUrl,
+          apiKey: apiKey,
+          model: selected,
+        );
+      }
+    }
+  }
+
+  static String _originOf(String baseUrl) {
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return baseUrl;
+    return uri.hasPort
+        ? '${uri.scheme}://${uri.host}:${uri.port}'
+        : '${uri.scheme}://${uri.host}';
+  }
+
+  Future<void> _ensureLmStudioModelLoadedAndAsserted({
+    required String baseUrl,
+    required String apiKey,
+    required RemoteModel model,
+  }) async {
+    final wasUnloaded = model.loadState == ModelLoadState.unloaded;
+    showBeeToast(
+      context,
+      wasUnloaded
+          ? 'Loading ${model.id} in LM Studio...'
+          : 'Verifying ${model.id} connection...',
+    );
+    try {
+      final dio = Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 90),
+        headers: {
+          'Content-Type': 'application/json',
+          if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+        },
+      ));
+      await dio.post(
+        '$baseUrl/chat/completions',
+        data: {
+          'model': model.id,
+          'messages': [
+            {'role': 'user', 'content': 'ping'},
+          ],
+          'max_tokens': 128,
+        },
+      );
+      _modelCache.remove('$baseUrl|$apiKey');
+      if (!mounted) return;
+      showBeeToast(
+        context,
+        '${model.id} is loaded & connected',
+        tone: BeeTone.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showBeeToast(
+        context,
+        'LM Studio load/check failed: ${AIProviderFactory.userFacingError(e)}',
+        tone: BeeTone.error,
+      );
+    }
+  }
+
   Future<void> _openTutorial() async {
     final uri = Uri.parse(
         WebsiteUrls.docsAi('overview', Localizations.localeOf(context)));
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
+  }
+}
+
+enum _PriceFilter { all, free, paid }
+
+class _ModelPickerSheet extends StatefulWidget {
+  const _ModelPickerSheet({
+    required this.models,
+    required this.capability,
+    required this.initialValue,
+    required this.initialFavorites,
+    this.isLmStudio = false,
+  });
+
+  final List<RemoteModel> models;
+  final ProviderTestCapability capability;
+  final String initialValue;
+  final Set<String> initialFavorites;
+  final bool isLmStudio;
+
+  @override
+  State<_ModelPickerSheet> createState() => _ModelPickerSheetState();
+}
+
+class _ModelPickerSheetState extends State<_ModelPickerSheet> {
+  final TextEditingController _search = TextEditingController();
+  _PriceFilter _priceFilter = _PriceFilter.all;
+  bool _loadedOnly = false;
+  bool _recommendedOnly = false;
+  bool _favoritesOnly = false;
+  late Set<String> _favorites;
+
+  @override
+  void initState() {
+    super.initState();
+    _favorites = Set<String>.from(widget.initialFavorites);
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleFavorite(String modelId) async {
+    final next = await FavoriteModelsStore.toggle(modelId);
+    if (!mounted) return;
+    setState(() => _favorites = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _search.text.trim().toLowerCase();
+    final filtered = widget.models.where((m) {
+      if (!m.supports(widget.capability.name)) return false;
+      if (_loadedOnly && m.loadState != ModelLoadState.loaded) return false;
+      if (_recommendedOnly && !m.isRecommended) return false;
+      if (_favoritesOnly && !_favorites.contains(m.id)) return false;
+      if (_priceFilter == _PriceFilter.free && m.isFree != true) return false;
+      if (_priceFilter == _PriceFilter.paid && m.isFree != false) return false;
+      if (q.isNotEmpty &&
+          !m.id.toLowerCase().contains(q) &&
+          !m.displayName.toLowerCase().contains(q) &&
+          !(m.vendor?.toLowerCase().contains(q) ?? false)) {
+        return false;
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) {
+        final aFav = _favorites.contains(a.id);
+        final bFav = _favorites.contains(b.id);
+        if (aFav != bFav) return aFav ? -1 : 1;
+        if (a.loadState != b.loadState) {
+          if (a.loadState == ModelLoadState.loaded) return -1;
+          if (b.loadState == ModelLoadState.loaded) return 1;
+        }
+        if (a.isRecommended != b.isRecommended) {
+          return a.isRecommended ? -1 : 1;
+        }
+        final aFree = a.isFree == true ? 0 : (a.isFree == null ? 1 : 2);
+        final bFree = b.isFree == true ? 0 : (b.isFree == null ? 1 : 2);
+        if (aFree != bFree) return aFree.compareTo(bFree);
+        return a.displayName.compareTo(b.displayName);
+      });
+
+    final favCount = widget.models
+        .where(
+            (m) => m.supports(widget.capability.name) && _favorites.contains(m.id))
+        .length;
+    final recCount = widget.models
+        .where((m) => m.supports(widget.capability.name) && m.isRecommended)
+        .length;
+
+    final capLabel = switch (widget.capability) {
+      ProviderTestCapability.text => 'Text',
+      ProviderTestCapability.vision => 'Vision',
+      ProviderTestCapability.speech => 'Speech / Audio',
+    };
+
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.fromBrightness(theme.brightness);
+    final cs = theme.colorScheme;
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.80,
+      decoration: BoxDecoration(
+        color: cards.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            16, 12, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Select $capLabel Model (${filtered.length})',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search model name, vendor, or id...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                filled: true,
+                fillColor: cards.soft,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (widget.isLmStudio) ...[
+                    FilterChip(
+                      label: const Text('Loaded'),
+                      selected: _loadedOnly,
+                      onSelected: (v) => setState(() => _loadedOnly = v),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  FilterChip(
+                    avatar: Icon(
+                      _favoritesOnly
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 16,
+                    ),
+                    label: Text(
+                        favCount > 0 ? 'Favorites ($favCount)' : 'Favorites'),
+                    selected: _favoritesOnly,
+                    onSelected: (v) => setState(() => _favoritesOnly = v),
+                  ),
+                  const SizedBox(width: 6),
+                  if (recCount > 0) ...[
+                    FilterChip(
+                      avatar: const Icon(Icons.auto_awesome_rounded, size: 15),
+                      label: Text('Recommended ($recCount)'),
+                      selected: _recommendedOnly,
+                      onSelected: (v) => setState(() => _recommendedOnly = v),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _priceFilter == _PriceFilter.all,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.all),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Free'),
+                    selected: _priceFilter == _PriceFilter.free,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.free),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Paid'),
+                    selected: _priceFilter == _PriceFilter.paid,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.paid),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(child: Text('No matching models found'))
+                  : ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (ctx, i) {
+                        final m = filtered[i];
+                        final isSelected = m.id == widget.initialValue;
+                        final isFav = _favorites.contains(m.id);
+                        return ListTile(
+                          dense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 6),
+                          selected: isSelected,
+                          selectedTileColor:
+                              cs.primary.withValues(alpha: 0.08),
+                          leading: IconButton(
+                            tooltip: isFav
+                                ? 'Remove from favorites'
+                                : 'Add to favorites',
+                            icon: Icon(
+                              isFav
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: isFav ? cs.primary : cs.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            onPressed: () => _toggleFavorite(m.id),
+                          ),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  m.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              if (m.isRecommended) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: cs.tertiaryContainer,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'REC',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: cs.onTertiaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m.id,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11, color: cs.onSurfaceVariant),
+                              ),
+                              if (m.capabilityLabels.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 4,
+                                  runSpacing: 2,
+                                  children: [
+                                    for (final cap in m.capabilityLabels)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: cards.soft,
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          cap,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                          trailing: Builder(builder: (_) {
+                            final isLoaded =
+                                m.loadState == ModelLoadState.loaded;
+                            final isUnloaded =
+                                m.loadState == ModelLoadState.unloaded;
+                            final label = isLoaded
+                                ? 'LOADED'
+                                : isUnloaded
+                                    ? 'UNLOADED'
+                                    : m.isFree == true
+                                        ? 'FREE'
+                                        : m.isFree == false
+                                            ? 'PAID'
+                                            : 'API';
+                            final bg = isLoaded || m.isFree == true
+                                ? cs.primary.withValues(alpha: 0.14)
+                                : m.isFree == false
+                                    ? cs.error.withValues(alpha: 0.12)
+                                    : cards.soft;
+                            final fg = isLoaded || m.isFree == true
+                                ? cs.primary
+                                : m.isFree == false
+                                    ? cs.error
+                                    : cs.onSurfaceVariant;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: bg,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                ),
+                              ),
+                            );
+                          }),
+                          onTap: () => Navigator.pop(ctx, m),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

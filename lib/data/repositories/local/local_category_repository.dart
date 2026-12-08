@@ -33,6 +33,7 @@ class LocalCategoryRepository implements CategoryRepository {
     int level = 1,
     int? parentId,
     String? syncId,
+    String? categoryCode,
   }) async {
     // 撞同名抛 DuplicateNameException((name,kind) 联合唯一,跨 kind 可同名)。caller 显式 handle:
     //   - UI 主动建 → 先过 isCategoryNameDuplicate 警告;真冲突 try/catch 弹 toast
@@ -57,6 +58,7 @@ class LocalCategoryRepository implements CategoryRepository {
         level: d.Value(level),
         parentId: d.Value(parentId),
         syncId: d.Value(syncId ?? _uuid.v4()),
+        categoryCode: d.Value(categoryCode),
       ),
     );
   }
@@ -100,6 +102,7 @@ class LocalCategoryRepository implements CategoryRepository {
     String? icon,
     int? parentId,
     int? level,
+    String? categoryCode,
   }) async {
     await (db.update(db.categories)..where((c) => c.id.equals(id))).write(
       CategoriesCompanion(
@@ -110,6 +113,9 @@ class LocalCategoryRepository implements CategoryRepository {
             ? (parentId == -1 ? const d.Value(null) : d.Value(parentId))
             : const d.Value.absent(),
         level: level != null ? d.Value(level) : const d.Value.absent(),
+        categoryCode: categoryCode != null
+            ? d.Value(categoryCode.isEmpty ? null : categoryCode)
+            : const d.Value.absent(),
       ),
     );
   }

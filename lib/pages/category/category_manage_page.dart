@@ -17,6 +17,7 @@ import '../../services/data/seed_service.dart';
 import '../../services/system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/category_utils.dart';
+import '../../utils/chart_of_accounts.dart';
 import 'category_edit_page.dart';
 
 part 'manage/bindings/category_management_actions.dart';
@@ -42,6 +43,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
 
   @override
   late TabController _tabController;
+  bool _treeView = false;
 
   @override
   void initState() {
@@ -85,6 +87,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           _CategoryGridView(
             categoriesWithCount: categoriesWithCount,
             kind: 'expense',
+            treeView: _treeView,
             tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
             transferSetting:
                 _buildTransferIconSetting(context, l10n, primaryColor),
@@ -93,6 +96,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           _CategoryGridView(
             categoriesWithCount: categoriesWithCount,
             kind: 'income',
+            treeView: _treeView,
             tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
             transferSetting:
                 _buildTransferIconSetting(context, l10n, primaryColor),
@@ -109,6 +113,14 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
             title: l10n.categoryTitle,
             leading: const BackButton(),
             actions: [
+              BeeIconButton(
+                  label: 'Category Hierarchy Tree',
+                  icon: Icon(
+                      _treeView
+                          ? Icons.grid_view_outlined
+                          : Icons.account_tree_outlined,
+                      size: 20),
+                  onPressed: () => setState(() => _treeView = !_treeView)),
               BeeIconButton(
                   label: l10n.categoryNew,
                   icon: const BeeLineIcon('Plus'),
