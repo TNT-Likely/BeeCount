@@ -10984,6 +10984,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => '未设还款日 ›';
+
+  @override
+  String get aiErrorRateLimited => '请求过于频繁 (HTTP 429)：服务商限流，请稍后再试或切换模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '认证失败 (HTTP $status)：请检查 API Key 权限';
+  }
+
+  @override
+  String get aiErrorNotFound => '接口或模型不存在 (HTTP 404)：请检查 Base URL 与模型名称';
+
+  @override
+  String get aiErrorTimeout => '连接超时：请检查网络、Base URL 或本地服务是否响应';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系统拦截：请使用 HTTPS 或开启 HTTP 支持';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '无法连接服务器：请检查 Base URL、Wi-Fi 防火墙或本地服务是否已开启';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21798,4 +21819,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get creditListPaymentDueMissingTag => '未設還款日 ›';
+
+  @override
+  String get aiErrorRateLimited => '請求過於頻繁 (HTTP 429)：服務商限流，請稍後再試或切換模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '驗證失敗 (HTTP $status)：請檢查 API Key 權限';
+  }
+
+  @override
+  String get aiErrorNotFound => '介面或模型不存在 (HTTP 404)：請檢查 Base URL 與模型名稱';
+
+  @override
+  String get aiErrorTimeout => '連線逾時：請檢查網路、Base URL 或本機服務是否回應';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系統攔截：請使用 HTTPS 或開啟 HTTP 支援';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '無法連線伺服器：請檢查 Base URL、Wi-Fi 防火牆或本機服務是否已開啟';
 }

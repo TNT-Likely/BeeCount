@@ -6008,5 +6008,18 @@
   "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
   "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
   "creditListBillingDayMissingTag": "Set billing day ›",
-  "creditListPaymentDueMissingTag": "Set due day ›"
+  "creditListPaymentDueMissingTag": "Set due day ›",
+  "aiErrorRateLimited": "Rate limited (HTTP 429): provider is busy, please retry or switch model",
+  "aiErrorAuthFailed": "Authentication failed (HTTP {status}): check your API key",
+  "@aiErrorAuthFailed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrorNotFound": "Endpoint or model not found (HTTP 404): check Base URL and model name",
+  "aiErrorTimeout": "Connection timed out: check network, Base URL, or local server",
+  "aiErrorCleartextBlocked": "Cleartext HTTP blocked by system policy: use HTTPS or enable HTTP",
+  "aiErrorCannotReachServer": "Cannot reach server: check Base URL, Wi-Fi/firewall, or local server"
 }

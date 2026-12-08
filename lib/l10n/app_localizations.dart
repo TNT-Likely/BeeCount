@@ -20493,6 +20493,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set due day ›'**
   String get creditListPaymentDueMissingTag;
+
+  /// No description provided for @aiErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited (HTTP 429): provider is busy, please retry or switch model'**
+  String get aiErrorRateLimited;
+
+  /// No description provided for @aiErrorAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed (HTTP {status}): check your API key'**
+  String aiErrorAuthFailed(int status);
+
+  /// No description provided for @aiErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint or model not found (HTTP 404): check Base URL and model name'**
+  String get aiErrorNotFound;
+
+  /// No description provided for @aiErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timed out: check network, Base URL, or local server'**
+  String get aiErrorTimeout;
+
+  /// No description provided for @aiErrorCleartextBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleartext HTTP blocked by system policy: use HTTPS or enable HTTP'**
+  String get aiErrorCleartextBlocked;
+
+  /// No description provided for @aiErrorCannotReachServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach server: check Base URL, Wi-Fi/firewall, or local server'**
+  String get aiErrorCannotReachServer;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

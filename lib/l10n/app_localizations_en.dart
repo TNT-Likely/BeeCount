@@ -11052,4 +11052,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String get aiErrorRateLimited =>
+      'Rate limited (HTTP 429): provider is busy, please retry or switch model';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return 'Authentication failed (HTTP $status): check your API key';
+  }
+
+  @override
+  String get aiErrorNotFound =>
+      'Endpoint or model not found (HTTP 404): check Base URL and model name';
+
+  @override
+  String get aiErrorTimeout =>
+      'Connection timed out: check network, Base URL, or local server';
+
+  @override
+  String get aiErrorCleartextBlocked =>
+      'Cleartext HTTP blocked by system policy: use HTTPS or enable HTTP';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      'Cannot reach server: check Base URL, Wi-Fi/firewall, or local server';
 }

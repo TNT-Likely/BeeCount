@@ -4344,5 +4344,11 @@
   "creditDetailPaymentDueMissingTitle": "未設定還款日，還款提醒未啟用",
   "creditDetailPaymentDueMissingBody": "補充還款日後，可顯示還款倒數並開啟到期還款提醒。",
   "creditListBillingDayMissingTag": "未設結帳日 ›",
-  "creditListPaymentDueMissingTag": "未設還款日 ›"
+  "creditListPaymentDueMissingTag": "未設還款日 ›",
+  "aiErrorRateLimited": "請求過於頻繁 (HTTP 429)：服務商限流，請稍後再試或切換模型",
+  "aiErrorAuthFailed": "驗證失敗 (HTTP {status})：請檢查 API Key 權限",
+  "aiErrorNotFound": "介面或模型不存在 (HTTP 404)：請檢查 Base URL 與模型名稱",
+  "aiErrorTimeout": "連線逾時：請檢查網路、Base URL 或本機服務是否回應",
+  "aiErrorCleartextBlocked": "明文 HTTP 被系統攔截：請使用 HTTPS 或開啟 HTTP 支援",
+  "aiErrorCannotReachServer": "無法連線伺服器：請檢查 Base URL、Wi-Fi 防火牆或本機服務是否已開啟"
 }

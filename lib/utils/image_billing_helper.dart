@@ -37,6 +37,58 @@ class ImageBillingHelper {
   ) =>
       _processImageBilling(context, ref, ImageSource.camera);
 
+  /// Picks and confirms one or more receipt images for non-blocking background
+  /// queuing without showing a blocking progress dialog.
+  static Future<({List<File> files, int ledgerId, bool keepOriginal})?>
+      pickAndConfirmForQueue(
+    BuildContext context,
+    WidgetRef ref,
+    ImageSource source,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final imageService = BillingImageService();
+    final keepOriginal = await ref.read(attachmentKeepOriginalProvider.future);
+    final initialFile =
+        await imageService.pickImage(source, keepOriginal: keepOriginal);
+    if (initialFile == null || !context.mounted) return null;
+
+    final confirmedFiles = AiFeatureFlags.enableReceiptConfirmDialog
+        ? await _confirmImages(
+            context: context,
+            initialFile: initialFile,
+            initialSource: source,
+            imageService: imageService,
+            keepOriginal: keepOriginal,
+            l10n: l10n,
+          )
+        : [initialFile];
+    if (confirmedFiles == null ||
+        confirmedFiles.isEmpty ||
+        !context.mounted) {
+      return null;
+    }
+
+    if (!await AIProviderManager.isCapabilityConfigured(
+        AICapabilityType.vision)) {
+      if (!context.mounted) return null;
+      showBeeToast(context, l10n.aiNotConfiguredHint, tone: BeeTone.warning);
+      return null;
+    }
+
+    final currentLedger = await ref.read(currentLedgerProvider.future);
+    if (currentLedger == null) {
+      if (!context.mounted) return null;
+      showBeeToast(context, l10n.aiOcrNoLedger, tone: BeeTone.warning);
+      return null;
+    }
+
+    return (
+      files: confirmedFiles,
+      ledgerId: currentLedger.id,
+      keepOriginal: keepOriginal,
+    );
+  }
+
   /// 仅提取账单草稿（不直接入库），用于交易编辑器内人工确认后再提交。
   static Future<List<BillInfo>?> extractOnlyForDraft(
     BuildContext context,

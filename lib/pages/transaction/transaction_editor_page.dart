@@ -16,6 +16,7 @@ import '../ai/providers/bindings/ai_provider_editor.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/ai_config_providers.dart';
+import '../../services/ai/ai_capture_queue.dart';
 import '../../utils/image_billing_helper.dart';
 import '../../utils/voice_billing_helper.dart';
 import '../../data/db.dart';
@@ -322,11 +323,27 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   }
 
   Future<void> _captureImageDraft(ImageSource source) async {
-    final bills =
-        await ImageBillingHelper.extractOnlyForDraft(context, ref, source);
-    if (bills == null || bills.isEmpty || !mounted) return;
+    final picked =
+        await ImageBillingHelper.pickAndConfirmForQueue(context, ref, source);
+    if (picked == null || !mounted) return;
+    ref.read(aiCaptureQueueProvider.notifier).enqueueBatch(
+          picked.files,
+          ledgerId: picked.ledgerId,
+          keepOriginal: picked.keepOriginal,
+        );
+    showBeeToast(
+      context,
+      'Queued ${picked.files.length} item(s) in background',
+    );
+  }
 
-    final bill = bills.first;
+  Future<void> _applyNextReadyDraft() async {
+    final bill = ref.read(aiCaptureQueueProvider.notifier).consumeNextReady();
+    if (bill == null || !mounted) return;
+    await _applyBillDraft(bill);
+  }
+
+  Future<void> _applyBillDraft(BillInfo bill) async {
     if (bill.type == BillType.transfer) {
       showBeeToast(
         context,
@@ -397,10 +414,39 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     });
     showBeeToast(
       context,
-      bills.length > 1
-          ? 'Extracted ${bills.length} items — prefilled #1 for review'
-          : 'Extracted — review and save',
+      'Extracted — review and save',
       tone: BeeTone.success,
+    );
+  }
+
+  void _showCaptureErrorDialog(CaptureJob job) {
+    final l10n = AppLocalizations.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => BeeDialog(
+        title: Text(job.label),
+        content: Text(job.errorMessage ?? l10n.aiChatGenericFailure),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(aiCaptureQueueProvider.notifier).dismiss(job.id);
+            },
+            child: Text(l10n.commonDelete),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(aiCaptureQueueProvider.notifier).retryManual(job.id);
+            },
+            child: Text(l10n.aiProviderTestAllRetry),
+          ),
+        ],
+      ),
     );
   }
 
@@ -655,6 +701,133 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     context, ref)
                                 : null,
                           ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              if (AiFeatureFlags.enableQuickCaptureBarInEditor &&
+                  widget.editingTransactionId == null)
+                Builder(builder: (context) {
+                  final jobs = ref.watch(aiCaptureQueueProvider);
+                  if (jobs.isEmpty) return const SizedBox.shrink();
+                  final cs = Theme.of(context).colorScheme;
+                  final readyCount = jobs
+                      .where((j) => j.status == CaptureJobStatus.ready)
+                      .length;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          if (readyCount > 0) ...[
+                            ActionChip(
+                              avatar: Icon(Icons.check_circle_outline,
+                                  size: 16, color: cs.primary),
+                              label: Text(
+                                readyCount == 1
+                                    ? 'Fill Draft'
+                                    : 'Fill Next ($readyCount)',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              onPressed: _applyNextReadyDraft,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          for (final job in jobs) ...[
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: job.status == CaptureJobStatus.failed
+                                    ? cs.errorContainer
+                                    : cards.soft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (job.status == CaptureJobStatus.running)
+                                    const SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 1.8),
+                                    )
+                                  else if (job.status ==
+                                      CaptureJobStatus.waitingRetry)
+                                    Icon(Icons.schedule,
+                                        size: 14, color: cs.tertiary)
+                                  else if (job.status == CaptureJobStatus.failed)
+                                    Icon(Icons.error_outline,
+                                        size: 14, color: cs.error)
+                                  else if (job.status == CaptureJobStatus.ready)
+                                    Icon(Icons.check_circle,
+                                        size: 14, color: cs.primary)
+                                  else
+                                    Icon(Icons.hourglass_empty,
+                                        size: 14, color: cs.onSurfaceVariant),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    switch (job.status) {
+                                      CaptureJobStatus.queued => 'Queued',
+                                      CaptureJobStatus.running => 'Processing',
+                                      CaptureJobStatus.waitingRetry =>
+                                        'Retry 15s',
+                                      CaptureJobStatus.failed => 'Failed',
+                                      CaptureJobStatus.ready => 'Ready',
+                                    },
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          job.status == CaptureJobStatus.failed
+                                              ? cs.onErrorContainer
+                                              : cs.onSurface,
+                                    ),
+                                  ),
+                                  if (job.status == CaptureJobStatus.failed ||
+                                      job.status ==
+                                          CaptureJobStatus.waitingRetry) ...[
+                                    const SizedBox(width: 2),
+                                    InkWell(
+                                      onTap: () => _showCaptureErrorDialog(job),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 15,
+                                          color: job.status ==
+                                                  CaptureJobStatus.failed
+                                              ? cs.error
+                                              : cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (job.status ==
+                                      CaptureJobStatus.failed) ...[
+                                    const SizedBox(width: 2),
+                                    InkWell(
+                                      onTap: () => ref
+                                          .read(aiCaptureQueueProvider.notifier)
+                                          .retryManual(job.id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.refresh_rounded,
+                                          size: 15,
+                                          color: cs.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -11052,4 +11052,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String get aiErrorRateLimited =>
+      '요청 한도 초과 (HTTP 429): 잠시 후 다시 시도하거나 모델을 변경하세요';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '인증 실패 (HTTP $status): API 키를 확인하세요';
+  }
+
+  @override
+  String get aiErrorNotFound =>
+      '엔드포인트 또는 모델을 찾을 수 없습니다 (HTTP 404): Base URL과 모델명을 확인하세요';
+
+  @override
+  String get aiErrorTimeout => '연결 시간 초과: 네트워크, Base URL 또는 로컬 서버 상태를 확인하세요';
+
+  @override
+  String get aiErrorCleartextBlocked =>
+      '시스템 정책에 의해 HTTP 통신이 차단되었습니다: HTTPS를 사용하거나 HTTP를 허용하세요';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '서버에 연결할 수 없습니다: Base URL, Wi-Fi/방화벽 또는 로컬 서버 상태를 확인하세요';
 }

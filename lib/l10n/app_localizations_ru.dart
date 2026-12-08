@@ -11506,4 +11506,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String get aiErrorRateLimited =>
+      'Превышен лимит запросов (HTTP 429): повторите позже или смените модель';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return 'Ошибка авторизации (HTTP $status): проверьте API-ключ';
+  }
+
+  @override
+  String get aiErrorNotFound =>
+      'Адрес или модель не найдены (HTTP 404): проверьте Base URL и имя модели';
+
+  @override
+  String get aiErrorTimeout =>
+      'Превышено время ожидания: проверьте сеть, Base URL или локальный сервер';
+
+  @override
+  String get aiErrorCleartextBlocked =>
+      'HTTP-трафик заблокирован системой: используйте HTTPS или разрешите HTTP';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      'Не удаётся подключиться к серверу: проверьте Base URL, Wi-Fi/брандмауэр или локальный сервер';
 }
