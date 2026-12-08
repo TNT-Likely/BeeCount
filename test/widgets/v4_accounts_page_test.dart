@@ -61,15 +61,19 @@ void main() {
       {Size size = const Size(398, 844),
       double scale = 1,
       Brightness brightness = Brightness.light,
-      Locale locale = const Locale('zh')}) async {
+      Locale locale = const Locale('zh'),
+      TargetPlatform? platform}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final baseTheme = beeTheme(brightness: brightness);
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-            theme: beeTheme(brightness: brightness),
+            theme: platform == null
+                ? baseTheme
+                : baseTheme.copyWith(platform: platform),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(scale)),
@@ -652,6 +656,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(await repo.getAllAccounts(), before);
     expect(await repo.getTransactionsByLedger(1), isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('iOS 多账户默认账户选择与资产搜索可拖动滚动到底部且搜索框固定', (tester) async {
+    final ids = <int>[];
+    for (var i = 0; i < 22; i++) {
+      ids.add(await repo.createAccount(
+          ledgerId: 1,
+          name: '高频银行卡$i',
+          currency: 'CNY',
+          type: 'bank_card',
+          initialBalance: 100 + i.toDouble()));
+    }
+    await open(tester,
+        size: const Size(390, 844),
+        brightness: Brightness.dark,
+        platform: TargetPlatform.iOS);
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+
+    // 1. 打开默认支出账户选择弹窗，在 iOS BouncingScrollPhysics 下拖动滚到末项
+    await tester.tap(find.byTooltip(l.commonSettings));
+    await ready(tester, find.text(l.commonSettings));
+    await tester.tap(find.text(l.commonSettings).last);
+    await ready(tester, find.byType(BeeAccountPreferences));
+    await tester.tap(find.text(l.accountDefaultExpenseTitle));
+    await ready(tester, find.byType(BeeAccountPicker));
+
+    final searchField = find.descendant(
+        of: find.byType(BeeAccountPicker), matching: find.byType(TextField));
+    final searchTopBefore = tester.getTopLeft(searchField).dy;
+    final pickerScrollable = find.descendant(
+        of: find.byType(BeeAccountPicker),
+        matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down));
+    expect(pickerScrollable, findsOneWidget);
+
+    final lastItem = find.descendant(
+        of: find.byType(BeeAccountPicker),
+        matching:
+            find.byWidgetPredicate((w) => w is Text && w.data == '高频银行卡21'));
+    await tester.scrollUntilVisible(lastItem, 320,
+        scrollable: pickerScrollable, maxScrolls: 30);
+    await tester.pumpAndSettle();
+    expect(lastItem, findsOneWidget);
+    // 搜索框固定吸顶，不随列表滚走
+    expect(tester.getTopLeft(searchField).dy, closeTo(searchTopBefore, 0.5));
+    await tester.tap(lastItem);
+    await tester.pumpAndSettle();
+    expect(
+        (await SharedPreferences.getInstance())
+            .getInt('default_expense_account_id'),
+        ids.last);
+
+    // 2. 关闭设置 Sheet，验证资产搜索弹窗在 iOS 下同样可顺滑滚动到底
+    Navigator.of(tester.element(find.byType(BeeSheet))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.commonSearch));
+    await ready(tester, find.byType(BeeAccountPicker));
+    final searchScrollable = find.descendant(
+        of: find.byType(BeeAccountPicker),
+        matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down));
+    final searchLastItem = find.descendant(
+        of: find.byType(BeeAccountPicker),
+        matching:
+            find.byWidgetPredicate((w) => w is Text && w.data == '高频银行卡21'));
+    await tester.scrollUntilVisible(searchLastItem, 320,
+        scrollable: searchScrollable, maxScrolls: 30);
+    await tester.pumpAndSettle();
+    expect(searchLastItem, findsOneWidget);
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 }

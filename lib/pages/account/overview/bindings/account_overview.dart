@@ -733,6 +733,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     await showBeeDialog<void>(sheet,
         title:
             income ? l.accountDefaultIncomeTitle : l.accountDefaultExpenseTitle,
+        scrollable: false,
         child: Builder(
             builder: (dialog) => BeeAccountPicker(
                     accounts: [
