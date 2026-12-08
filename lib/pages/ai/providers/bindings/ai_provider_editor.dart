@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../ai/providers/ai_provider_config.dart';
 import '../../../../ai/providers/ai_provider_factory.dart';
 import '../../../../ai/providers/local_network_url.dart';
+import '../../../../ai/providers/remote_model_catalog.dart';
 import '../../../../config/ai_feature_flags.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/ai_chat_providers.dart';
@@ -26,7 +27,7 @@ class AIProviderEditor extends ConsumerStatefulWidget {
 
 class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
   AIProviderEditorController? controller;
-  final Map<String, List<_RemoteModel>> _modelCache = {};
+  final Map<String, List<RemoteModel>> _modelCache = {};
   bool _fetchingModels = false;
   @override
   void didChangeDependencies() {
@@ -276,7 +277,7 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
 
     final apiKey = c.key.text.trim();
     final cacheKey = '$baseUrl|$apiKey';
-    List<_RemoteModel>? models = _modelCache[cacheKey];
+    List<RemoteModel>? models = _modelCache[cacheKey];
     final isLmStudio =
         AiFeatureFlags.enableLmStudioSupport && isLocalNetworkUrl(baseUrl);
     if (models == null || isLmStudio) {
@@ -308,7 +309,7 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
         }
         models = (rawList ?? const [])
             .whereType<Map>()
-            .map((m) => _RemoteModel.fromJson(Map<String, dynamic>.from(m)))
+            .map((m) => RemoteModel.fromJson(Map<String, dynamic>.from(m)))
             .where((m) => m.id.isNotEmpty && m.modelType != 'embeddings')
             .toList()
           ..sort((a, b) {
@@ -316,10 +317,13 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
               if (a.loadState == ModelLoadState.loaded) return -1;
               if (b.loadState == ModelLoadState.loaded) return 1;
             }
+            if (a.isRecommended != b.isRecommended) {
+              return a.isRecommended ? -1 : 1;
+            }
             final aFree = a.isFree == true ? 0 : (a.isFree == null ? 1 : 2);
             final bFree = b.isFree == true ? 0 : (b.isFree == null ? 1 : 2);
             if (aFree != bFree) return aFree.compareTo(bFree);
-            return a.id.compareTo(b.id);
+            return a.displayName.compareTo(b.displayName);
           });
         _modelCache[cacheKey] = models;
       } catch (e) {
@@ -335,8 +339,9 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
       }
     }
 
+    final favorites = await FavoriteModelsStore.load();
     if (!mounted) return;
-    final selected = await showModalBottomSheet<_RemoteModel>(
+    final selected = await showModalBottomSheet<RemoteModel>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -344,6 +349,7 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
         models: models!,
         capability: capability,
         initialValue: target.text.trim(),
+        initialFavorites: favorites,
         isLmStudio: isLmStudio,
       ),
     );
@@ -370,7 +376,7 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
   Future<void> _ensureLmStudioModelLoadedAndAsserted({
     required String baseUrl,
     required String apiKey,
-    required _RemoteModel model,
+    required RemoteModel model,
   }) async {
     final wasUnloaded = model.loadState == ModelLoadState.unloaded;
     showBeeToast(
@@ -426,100 +432,19 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
 
 enum _PriceFilter { all, free, paid }
 
-enum ModelLoadState { unknown, loaded, unloaded }
-
-class _RemoteModel {
-  final String id;
-  final String name;
-  final bool? isFree;
-  final List<String> inputModalities;
-  final ModelLoadState loadState;
-  final String? modelType;
-
-  const _RemoteModel({
-    required this.id,
-    required this.name,
-    required this.isFree,
-    required this.inputModalities,
-    this.loadState = ModelLoadState.unknown,
-    this.modelType,
-  });
-
-  factory _RemoteModel.fromJson(Map<String, dynamic> json) {
-    var id = (json['id'] ?? '').toString();
-    if (id.startsWith('models/')) {
-      id = id.substring('models/'.length);
-    }
-    final name = (json['name'] ?? id).toString();
-    final pricing = json['pricing'] is Map ? json['pricing'] as Map : null;
-    final bool? isFree;
-    if (id.endsWith(':free')) {
-      isFree = true;
-    } else if (pricing != null) {
-      final promptPrice = pricing['prompt']?.toString();
-      final completionPrice = pricing['completion']?.toString();
-      isFree = promptPrice == '0' && completionPrice == '0';
-    } else {
-      isFree = null;
-    }
-    final rawState = json['state']?.toString().toLowerCase();
-    final loadState = switch (rawState) {
-      'loaded' => ModelLoadState.loaded,
-      'not-loaded' || 'unloaded' => ModelLoadState.unloaded,
-      _ => ModelLoadState.unknown,
-    };
-    final modelType = json['type']?.toString().toLowerCase();
-    final arch = json['architecture'] is Map ? json['architecture'] as Map : null;
-    final rawMods = arch?['input_modalities'];
-    var mods = rawMods is List
-        ? rawMods.map((e) => e.toString().toLowerCase()).toList()
-        : <String>[];
-    if (mods.isEmpty && modelType != null) {
-      if (modelType == 'vlm') {
-        mods = ['text', 'image'];
-      } else if (modelType == 'llm') {
-        mods = ['text'];
-      }
-    }
-    return _RemoteModel(
-      id: id,
-      name: name,
-      isFree: isFree,
-      inputModalities: mods,
-      loadState: loadState,
-      modelType: modelType,
-    );
-  }
-
-  bool supports(ProviderTestCapability capability) {
-    if (inputModalities.isEmpty) {
-      return switch (capability) {
-        ProviderTestCapability.text => true,
-        ProviderTestCapability.vision => true,
-        ProviderTestCapability.speech => id.toLowerCase().contains('whisper') ||
-            id.toLowerCase().contains('audio') ||
-            id.toLowerCase().contains('omni'),
-      };
-    }
-    return switch (capability) {
-      ProviderTestCapability.text => inputModalities.contains('text'),
-      ProviderTestCapability.vision => inputModalities.contains('image'),
-      ProviderTestCapability.speech => inputModalities.contains('audio'),
-    };
-  }
-}
-
 class _ModelPickerSheet extends StatefulWidget {
   const _ModelPickerSheet({
     required this.models,
     required this.capability,
     required this.initialValue,
+    required this.initialFavorites,
     this.isLmStudio = false,
   });
 
-  final List<_RemoteModel> models;
+  final List<RemoteModel> models;
   final ProviderTestCapability capability;
   final String initialValue;
+  final Set<String> initialFavorites;
   final bool isLmStudio;
 
   @override
@@ -530,6 +455,15 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
   final TextEditingController _search = TextEditingController();
   _PriceFilter _priceFilter = _PriceFilter.all;
   bool _loadedOnly = false;
+  bool _recommendedOnly = false;
+  bool _favoritesOnly = false;
+  late Set<String> _favorites;
+
+  @override
+  void initState() {
+    super.initState();
+    _favorites = Set<String>.from(widget.initialFavorites);
+  }
 
   @override
   void dispose() {
@@ -537,21 +471,54 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
     super.dispose();
   }
 
+  Future<void> _toggleFavorite(String modelId) async {
+    final next = await FavoriteModelsStore.toggle(modelId);
+    if (!mounted) return;
+    setState(() => _favorites = next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = _search.text.trim().toLowerCase();
     final filtered = widget.models.where((m) {
-      if (!m.supports(widget.capability)) return false;
+      if (!m.supports(widget.capability.name)) return false;
       if (_loadedOnly && m.loadState != ModelLoadState.loaded) return false;
+      if (_recommendedOnly && !m.isRecommended) return false;
+      if (_favoritesOnly && !_favorites.contains(m.id)) return false;
       if (_priceFilter == _PriceFilter.free && m.isFree != true) return false;
       if (_priceFilter == _PriceFilter.paid && m.isFree != false) return false;
       if (q.isNotEmpty &&
           !m.id.toLowerCase().contains(q) &&
-          !m.name.toLowerCase().contains(q)) {
+          !m.displayName.toLowerCase().contains(q) &&
+          !(m.vendor?.toLowerCase().contains(q) ?? false)) {
         return false;
       }
       return true;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final aFav = _favorites.contains(a.id);
+        final bFav = _favorites.contains(b.id);
+        if (aFav != bFav) return aFav ? -1 : 1;
+        if (a.loadState != b.loadState) {
+          if (a.loadState == ModelLoadState.loaded) return -1;
+          if (b.loadState == ModelLoadState.loaded) return 1;
+        }
+        if (a.isRecommended != b.isRecommended) {
+          return a.isRecommended ? -1 : 1;
+        }
+        final aFree = a.isFree == true ? 0 : (a.isFree == null ? 1 : 2);
+        final bFree = b.isFree == true ? 0 : (b.isFree == null ? 1 : 2);
+        if (aFree != bFree) return aFree.compareTo(bFree);
+        return a.displayName.compareTo(b.displayName);
+      });
+
+    final favCount = widget.models
+        .where(
+            (m) => m.supports(widget.capability.name) && _favorites.contains(m.id))
+        .length;
+    final recCount = widget.models
+        .where((m) => m.supports(widget.capability.name) && m.isRecommended)
+        .length;
 
     final capLabel = switch (widget.capability) {
       ProviderTestCapability.text => 'Text',
@@ -564,7 +531,7 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
     final cs = theme.colorScheme;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.78,
+      height: MediaQuery.of(context).size.height * 0.80,
       decoration: BoxDecoration(
         color: cards.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -595,7 +562,7 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
               controller: _search,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Search model id or name...',
+                hintText: 'Search model name, vendor, or id...',
                 prefixIcon: const Icon(Icons.search, size: 20),
                 isDense: true,
                 filled: true,
@@ -607,34 +574,62 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (widget.isLmStudio)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (widget.isLmStudio) ...[
+                    FilterChip(
+                      label: const Text('Loaded'),
+                      selected: _loadedOnly,
+                      onSelected: (v) => setState(() => _loadedOnly = v),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   FilterChip(
-                    label: const Text('Loaded Only'),
-                    selected: _loadedOnly,
-                    onSelected: (v) => setState(() => _loadedOnly = v),
+                    avatar: Icon(
+                      _favoritesOnly
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 16,
+                    ),
+                    label: Text(
+                        favCount > 0 ? 'Favorites ($favCount)' : 'Favorites'),
+                    selected: _favoritesOnly,
+                    onSelected: (v) => setState(() => _favoritesOnly = v),
                   ),
-                ChoiceChip(
-                  label: const Text('All'),
-                  selected: _priceFilter == _PriceFilter.all,
-                  onSelected: (_) =>
-                      setState(() => _priceFilter = _PriceFilter.all),
-                ),
-                ChoiceChip(
-                  label: const Text('Free'),
-                  selected: _priceFilter == _PriceFilter.free,
-                  onSelected: (_) =>
-                      setState(() => _priceFilter = _PriceFilter.free),
-                ),
-                ChoiceChip(
-                  label: const Text('Paid'),
-                  selected: _priceFilter == _PriceFilter.paid,
-                  onSelected: (_) =>
-                      setState(() => _priceFilter = _PriceFilter.paid),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  if (recCount > 0) ...[
+                    FilterChip(
+                      avatar: const Icon(Icons.auto_awesome_rounded, size: 15),
+                      label: Text('Recommended ($recCount)'),
+                      selected: _recommendedOnly,
+                      onSelected: (v) => setState(() => _recommendedOnly = v),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _priceFilter == _PriceFilter.all,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.all),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Free'),
+                    selected: _priceFilter == _PriceFilter.free,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.free),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Paid'),
+                    selected: _priceFilter == _PriceFilter.paid,
+                    onSelected: (_) =>
+                        setState(() => _priceFilter = _PriceFilter.paid),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             Expanded(
@@ -646,24 +641,99 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                       itemBuilder: (ctx, i) {
                         final m = filtered[i];
                         final isSelected = m.id == widget.initialValue;
+                        final isFav = _favorites.contains(m.id);
                         return ListTile(
                           dense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 6),
                           selected: isSelected,
                           selectedTileColor:
                               cs.primary.withValues(alpha: 0.08),
-                          title: Text(
-                            m.id,
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w500),
+                          leading: IconButton(
+                            tooltip: isFav
+                                ? 'Remove from favorites'
+                                : 'Add to favorites',
+                            icon: Icon(
+                              isFav
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: isFav ? cs.primary : cs.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            onPressed: () => _toggleFavorite(m.id),
                           ),
-                          subtitle: m.inputModalities.isEmpty
-                              ? null
-                              : Text(
-                                  m.inputModalities.join(' · '),
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: cs.onSurfaceVariant),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  m.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600),
                                 ),
+                              ),
+                              if (m.isRecommended) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: cs.tertiaryContainer,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'REC',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: cs.onTertiaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m.id,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11, color: cs.onSurfaceVariant),
+                              ),
+                              if (m.capabilityLabels.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 4,
+                                  runSpacing: 2,
+                                  children: [
+                                    for (final cap in m.capabilityLabels)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: cards.soft,
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          cap,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
                           trailing: Builder(builder: (_) {
                             final isLoaded =
                                 m.loadState == ModelLoadState.loaded;
