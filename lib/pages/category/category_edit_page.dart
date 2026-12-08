@@ -133,11 +133,11 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                                   })),
                       if (_isSubCategory)
                         BeeMenuRow(
-                            title: l.categoryParentCategoryTitle,
+                            title:
+                                '${l.categoryParentCategoryTitle} (Level ${_parent == null ? 2 : _parent!.level + 1})',
                             subtitle: _parent == null
                                 ? l.categoryParentCategoryHint
-                                : CategoryUtils.getDisplayName(
-                                    _parent!.name, context),
+                                : '${CategoryUtils.getDisplayName(_parent!.name, context)} → Level ${_parent!.level + 1}',
                             leading: _parent == null
                                 ? const BeeLineIcon('Shapes', size: 20)
                                 : RecordingCategoryIcon(

@@ -170,10 +170,10 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                   _accountingClass != AccountingClass.expenses) ...[
                               BeeMenuRow(
                                   key: const ValueKey('account-parent'),
-                                  title: 'Parent Account',
+                                  title: 'Parent Account (Level ${_parentAccount == null ? 1 : _parentAccount!.level + 1})',
                                   subtitle: _parentAccount == null
-                                      ? 'Top-level (${_accountingClass.rootCode} ${_accountingClass.label})'
-                                      : '${effectiveAccountCode(_parentAccount!)} · ${_parentAccount!.name}',
+                                      ? 'Top-level · Level 1 (${_accountingClass.rootCode} ${_accountingClass.label})'
+                                      : '${effectiveAccountCode(_parentAccount!)} · ${_parentAccount!.name} → Level ${_parentAccount!.level + 1}',
                                   leading: const Icon(
                                       Icons.account_tree_outlined,
                                       size: 20),

@@ -858,6 +858,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     required AccountCardDisplayData accountDisplay,
   }) {
     final visible = accounts.where((a) => !a.hidden).toList();
+    final effectiveAccountCodes = computeEffectiveAccountCodes(visible);
     final treeNodes = buildAccountTree(visible);
     final assetRoots = treeNodes
         .where((n) => accountingClassForAccount(n.item) == AccountingClass.assets)
@@ -870,6 +871,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
         .where((n) => accountingClassForAccount(n.item) == AccountingClass.equity)
         .toList();
     final allCategories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final effectiveCategoryCodes = computeEffectiveCategoryCodes(allCategories);
     final revenueTree = buildCategoryTree(
         allCategories.where((c) => c.kind == 'income').toList());
     final expenseTree = buildCategoryTree(
@@ -928,7 +930,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        effectiveAccountCode(acc),
+                        effectiveAccountCodes[acc.id] ??
+                            effectiveAccountCode(acc),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -1063,7 +1066,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        effectiveCategoryCode(cat),
+                        effectiveCategoryCodes[cat.id] ??
+                            effectiveCategoryCode(cat),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

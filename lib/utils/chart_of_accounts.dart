@@ -67,26 +67,89 @@ String effectiveAccountCode(db.Account account) {
   return _baseBucketForAccountType(account.type).toString();
 }
 
+String _nextChildCodeForParent(String parentCode, Set<String> usedCodes) {
+  final trimmed = parentCode.trim();
+  final parsed = int.tryParse(trimmed);
+  if (parsed != null && trimmed.endsWith('0')) {
+    var candidate = parsed + 1;
+    while (usedCodes.contains(candidate.toString())) {
+      candidate += 1;
+    }
+    return candidate.toString();
+  }
+  var suffix = 1;
+  while (usedCodes.contains('$trimmed$suffix')) {
+    suffix += 1;
+  }
+  return '$trimmed$suffix';
+}
+
+/// Computes hierarchical accounting codes for all [accounts], assigning
+/// sequential 10-step codes (`1010`, `1020`, ...) to root accounts and
+/// 1-step child codes (`1011`, `1012`, ...) under parents when `accountCode`
+/// is null/empty.
+Map<int, String> computeEffectiveAccountCodes(List<db.Account> accounts) {
+  final codes = <int, String>{};
+  final used = <String>{};
+  for (final a in accounts) {
+    final explicit = a.accountCode?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      codes[a.id] = explicit;
+      used.add(explicit);
+    }
+  }
+
+  final tree = buildAccountTree(accounts);
+  final rootNextByClass = <AccountingClass, int>{
+    AccountingClass.assets: 1010,
+    AccountingClass.liabilities: 2010,
+    AccountingClass.equity: 3010,
+    AccountingClass.revenue: 4010,
+    AccountingClass.expenses: 5010,
+  };
+
+  void visit(HierarchyTreeNode<db.Account> node, String? parentCode) {
+    final acc = node.item;
+    var code = codes[acc.id];
+    if (code == null) {
+      if (parentCode != null) {
+        code = _nextChildCodeForParent(parentCode, used);
+      } else {
+        final cls = accountingClassForAccount(acc);
+        var candidate = rootNextByClass[cls]!;
+        while (used.contains(candidate.toString())) {
+          candidate += 10;
+        }
+        code = candidate.toString();
+        rootNextByClass[cls] = candidate + 10;
+      }
+      codes[acc.id] = code;
+      used.add(code);
+    }
+    for (final child in node.children) {
+      visit(child, code);
+    }
+  }
+
+  for (final root in tree) {
+    visit(root, null);
+  }
+  return codes;
+}
+
 String suggestAccountCode(
   List<db.Account> existing, {
   required String type,
   db.Account? parent,
   AccountingClass? accountingClass,
 }) {
-  final usedCodes = existing
-      .map((a) => a.accountCode?.trim())
-      .whereType<String>()
-      .where((c) => c.isNotEmpty)
-      .toSet();
+  final effectiveMap = computeEffectiveAccountCodes(existing);
+  final usedCodes = effectiveMap.values.toSet();
 
   if (parent != null) {
-    final parentCode = int.tryParse(effectiveAccountCode(parent)) ??
-        _baseBucketForAccountType(parent.type);
-    var candidate = parentCode + 10;
-    while (usedCodes.contains(candidate.toString())) {
-      candidate += 10;
-    }
-    return candidate.toString();
+    final parentCode =
+        effectiveMap[parent.id] ?? effectiveAccountCode(parent);
+    return _nextChildCodeForParent(parentCode, usedCodes);
   }
 
   var candidate = switch (accountingClass) {
@@ -118,10 +181,17 @@ List<HierarchyTreeNode<db.Account>> buildAccountTree(
   }
 
   int compareAccounts(db.Account a, db.Account b) {
-    final codeA = int.tryParse(effectiveAccountCode(a)) ?? 999999;
-    final codeB = int.tryParse(effectiveAccountCode(b)) ?? 999999;
-    final codeCmp = codeA.compareTo(codeB);
-    if (codeCmp != 0) return codeCmp;
+    final explicitA = a.accountCode?.trim();
+    final explicitB = b.accountCode?.trim();
+    if (explicitA != null &&
+        explicitA.isNotEmpty &&
+        explicitB != null &&
+        explicitB.isNotEmpty) {
+      final codeA = int.tryParse(explicitA) ?? 999999;
+      final codeB = int.tryParse(explicitB) ?? 999999;
+      final codeCmp = codeA.compareTo(codeB);
+      if (codeCmp != 0) return codeCmp;
+    }
     final sortCmp = a.sortOrder.compareTo(b.sortOrder);
     if (sortCmp != 0) return sortCmp;
     return a.id.compareTo(b.id);
@@ -152,31 +222,74 @@ String effectiveCategoryCode(db.Category category) {
   return category.kind == 'income' ? '4010' : '5010';
 }
 
+/// Computes hierarchical accounting codes for all [categories] of a kind,
+/// assigning `4010`, `4020`, ... (income) or `5010`, `5020`, ... (expense) to
+/// level-1 categories, and `4011`, `4012`, ... / `5011`, `5012`, ... to children.
+Map<int, String> computeEffectiveCategoryCodes(
+    List<db.Category> categories) {
+  final codes = <int, String>{};
+  final usedByKind = <String, Set<String>>{'income': {}, 'expense': {}};
+  for (final c in categories) {
+    final explicit = c.categoryCode?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      codes[c.id] = explicit;
+      usedByKind.putIfAbsent(c.kind, () => {}).add(explicit);
+    }
+  }
+
+  final nextRootByKind = <String, int>{'income': 4010, 'expense': 5010};
+  for (final kind in ['income', 'expense']) {
+    final kindCats = categories.where((c) => c.kind == kind).toList();
+    final tree = buildCategoryTree(kindCats);
+    final used = usedByKind[kind]!;
+
+    void visit(HierarchyTreeNode<db.Category> node, String? parentCode) {
+      final cat = node.item;
+      var code = codes[cat.id];
+      if (code == null) {
+        if (parentCode != null) {
+          code = _nextChildCodeForParent(parentCode, used);
+        } else {
+          var candidate = nextRootByKind[kind] ?? 5010;
+          while (used.contains(candidate.toString())) {
+            candidate += 10;
+          }
+          code = candidate.toString();
+          nextRootByKind[kind] = candidate + 10;
+        }
+        codes[cat.id] = code;
+        used.add(code);
+      }
+      for (final child in node.children) {
+        visit(child, code);
+      }
+    }
+
+    for (final root in tree) {
+      visit(root, null);
+    }
+  }
+  return codes;
+}
+
 String suggestCategoryCode(
   List<db.Category> existing, {
   required String kind,
   db.Category? parent,
 }) {
-  final usedCodes = existing
-      .where((c) => c.kind == kind)
-      .map((c) => c.categoryCode?.trim())
-      .whereType<String>()
-      .where((c) => c.isNotEmpty)
-      .toSet();
+  final kindCats = existing.where((c) => c.kind == kind).toList();
+  final effectiveMap = computeEffectiveCategoryCodes(kindCats);
+  final usedCodes = effectiveMap.values.toSet();
 
   if (parent != null) {
-    final parentCode = int.tryParse(effectiveCategoryCode(parent)) ??
-        (kind == 'income' ? 4010 : 5010);
-    var candidate = parentCode + 10;
-    while (usedCodes.contains(candidate.toString())) {
-      candidate += 10;
-    }
-    return candidate.toString();
+    final parentCode =
+        effectiveMap[parent.id] ?? effectiveCategoryCode(parent);
+    return _nextChildCodeForParent(parentCode, usedCodes);
   }
 
   var candidate = kind == 'income' ? 4010 : 5010;
   while (usedCodes.contains(candidate.toString())) {
-    candidate += 100;
+    candidate += 10;
   }
   return candidate.toString();
 }
@@ -193,10 +306,17 @@ List<HierarchyTreeNode<db.Category>> buildCategoryTree(
   }
 
   int compareCategories(db.Category a, db.Category b) {
-    final codeA = int.tryParse(effectiveCategoryCode(a)) ?? 999999;
-    final codeB = int.tryParse(effectiveCategoryCode(b)) ?? 999999;
-    final codeCmp = codeA.compareTo(codeB);
-    if (codeCmp != 0) return codeCmp;
+    final explicitA = a.categoryCode?.trim();
+    final explicitB = b.categoryCode?.trim();
+    if (explicitA != null &&
+        explicitA.isNotEmpty &&
+        explicitB != null &&
+        explicitB.isNotEmpty) {
+      final codeA = int.tryParse(explicitA) ?? 999999;
+      final codeB = int.tryParse(explicitB) ?? 999999;
+      final codeCmp = codeA.compareTo(codeB);
+      if (codeCmp != 0) return codeCmp;
+    }
     final sortCmp = a.sortOrder.compareTo(b.sortOrder);
     if (sortCmp != 0) return sortCmp;
     return a.id.compareTo(b.id);

@@ -179,7 +179,12 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
                               .category),
                       onCancel: () => Navigator.pop(context));
                 })));
-    if (mounted && selected != null) setState(() => _parent = selected);
+    if (mounted && selected != null) {
+      setState(() => _parent = selected);
+      if (!isEditing && !_codeManuallyEdited) {
+        _initSuggestedCategoryCode();
+      }
+    }
   }
 
   Future<void> _pickIcon() async {

@@ -266,8 +266,9 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     final countsById = {
       for (final r in kindRows) r.category.id: r.transactionCount,
     };
-    final treeNodes =
-        buildCategoryTree(kindRows.map((r) => r.category).toList());
+    final kindCats = kindRows.map((r) => r.category).toList();
+    final effectiveCategoryCodes = computeEffectiveCategoryCodes(kindCats);
+    final treeNodes = buildCategoryTree(kindCats);
 
     final rows = <Widget>[];
     void visit(HierarchyTreeNode<db.Category> node) {
@@ -321,7 +322,8 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      effectiveCategoryCode(cat),
+                      effectiveCategoryCodes[cat.id] ??
+                          effectiveCategoryCode(cat),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,

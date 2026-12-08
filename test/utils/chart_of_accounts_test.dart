@@ -60,7 +60,7 @@ Category _cat({
 
 void main() {
   group('Chart of Accounts helpers', () {
-    test('suggests 1010-series for assets and 2010-series for liabilities', () {
+    test('suggests 1010-series for assets and 1011 for child accounts', () {
       final existing = [
         _acc(id: 1, name: 'Cash', type: 'cash', code: '1010'),
         _acc(id: 2, name: 'Card', type: 'credit_card', code: '2010'),
@@ -69,7 +69,7 @@ void main() {
       expect(suggestAccountCode(existing, type: 'credit_card'), '2020');
       expect(
         suggestAccountCode(existing, type: 'cash', parent: existing.first),
-        '1020',
+        '1011',
       );
     });
 
@@ -93,16 +93,39 @@ void main() {
       expect(tree[1].item.name, 'Credit Card');
     });
 
-    test('suggests 4010-series for income and 5010-series for expense', () {
+    test('suggests 4010-series for income, 4011 for child under 4010', () {
       final existing = [
-        _cat(id: 1, name: 'Salary', kind: 'income', code: '4010'),
-        _cat(id: 2, name: 'Food', kind: 'expense', code: '5010'),
+        _cat(id: 1, name: 'Salary', kind: 'income'),
+        _cat(id: 2, name: 'Base Salary', kind: 'income', parentId: 1, level: 2),
+        _cat(id: 3, name: 'Food', kind: 'expense'),
       ];
-      expect(suggestCategoryCode(existing, kind: 'income'), '4110');
-      expect(suggestCategoryCode(existing, kind: 'expense'), '5110');
+      final computed = computeEffectiveCategoryCodes(existing);
+      expect(computed[1], '4010');
+      expect(computed[2], '4011');
+      expect(computed[3], '5010');
+      expect(suggestCategoryCode(existing, kind: 'income'), '4020');
+      expect(suggestCategoryCode(existing, kind: 'expense'), '5020');
       expect(
-        suggestCategoryCode(existing, kind: 'expense', parent: existing[1]),
-        '5020',
+        suggestCategoryCode(existing, kind: 'income', parent: existing[0]),
+        '4012',
+      );
+    });
+
+    test('supports deep 5-level numbering (4010 -> 4011 -> 40111 -> 401111)', () {
+      final cats = [
+        _cat(id: 1, name: 'Salary', kind: 'income'),
+        _cat(id: 2, name: 'Base Salary', kind: 'income', parentId: 1, level: 2),
+        _cat(id: 3, name: 'Q1 Base', kind: 'income', parentId: 2, level: 3),
+        _cat(id: 4, name: 'Jan Base', kind: 'income', parentId: 3, level: 4),
+      ];
+      final computed = computeEffectiveCategoryCodes(cats);
+      expect(computed[1], '4010');
+      expect(computed[2], '4011');
+      expect(computed[3], '40111');
+      expect(computed[4], '401111');
+      expect(
+        suggestCategoryCode(cats, kind: 'income', parent: cats[3]),
+        '4011111',
       );
     });
 

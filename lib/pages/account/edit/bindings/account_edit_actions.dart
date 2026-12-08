@@ -139,9 +139,20 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         }
       }
     }
-    final candidates = accounts.where((a) => !excluded.contains(a.id)).toList()
-      ..sort((a, b) =>
-          effectiveAccountCode(a).compareTo(effectiveAccountCode(b)));
+    final effectiveCodes = computeEffectiveAccountCodes(accounts);
+    final tree = buildAccountTree(accounts);
+    final flattened = <({db.Account account, int depth})>[];
+    void visit(HierarchyTreeNode<db.Account> node) {
+      if (!excluded.contains(node.item.id)) {
+        flattened.add((account: node.item, depth: node.depth));
+      }
+      for (final child in node.children) {
+        visit(child);
+      }
+    }
+    for (final root in tree) {
+      visit(root);
+    }
 
     final picked = await showBeeSheet<({bool clear, db.Account? account})>(
       context,
@@ -154,22 +165,27 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
             ListTile(
               leading: const BeeLineIcon('Layers', size: 20),
               title: Text(
-                  'None (Top-level ${isLiabilityType(_selectedType) ? '2000 Liabilities' : '1000 Assets'})'),
+                  'None (Level 1 under ${_accountingClass.rootCode} ${_accountingClass.label})'),
               trailing: _parentAccount == null
                   ? const Icon(Icons.check, size: 18)
                   : null,
               onTap: () => Navigator.pop(context, (clear: true, account: null)),
             ),
-            for (final acc in candidates)
-              ListTile(
-                leading: AccountTypeIcon(type: acc.type, size: 20),
-                title: Text('${effectiveAccountCode(acc)} · ${acc.name}'),
-                subtitle: Text(getAccountTypeLabel(context, acc.type)),
-                trailing: _parentAccount?.id == acc.id
-                    ? const Icon(Icons.check, size: 18)
-                    : null,
-                onTap: () =>
-                    Navigator.pop(context, (clear: false, account: acc)),
+            for (final entry in flattened)
+              Padding(
+                padding: EdgeInsets.only(left: entry.depth * 14.0),
+                child: ListTile(
+                  leading: AccountTypeIcon(type: entry.account.type, size: 20),
+                  title: Text(
+                      '${effectiveCodes[entry.account.id] ?? effectiveAccountCode(entry.account)} · ${entry.account.name}'),
+                  subtitle: Text(
+                      'Level ${entry.account.level} · ${getAccountTypeLabel(context, entry.account.type)}'),
+                  trailing: _parentAccount?.id == entry.account.id
+                      ? const Icon(Icons.check, size: 18)
+                      : null,
+                  onTap: () => Navigator.pop(
+                      context, (clear: false, account: entry.account)),
+                ),
               ),
           ],
         ),
