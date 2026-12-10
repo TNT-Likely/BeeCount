@@ -1,4 +1,5 @@
-import '../../../../data/db.dart' as db;
+import '../../../../data/category_rollup.dart';
+import '../../../../data/repositories/base_repository.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../utils/analytics_average.dart';
 
@@ -36,14 +37,7 @@ String formatCustomRangeLabel(DateTime start, DateTime endInclusive,
   return '$y1.${two(start.month)}.${two(start.day)} - $y2.${two(endInclusive.month)}.${two(endInclusive.day)}';
 }
 
-typedef AnalyticsCategory = ({
-  int? id,
-  String name,
-  db.Category? category,
-  double total,
-  List<
-      ({int id, db.Category category, String name, double total})> subCategories
-});
+typedef AnalyticsCategory = CategoryRollup;
 
 class AnalyticsResult {
   const AnalyticsResult(
@@ -74,7 +68,7 @@ class AnalyticsResult {
 /// A period has three views of the same data. Load them together so changing
 /// the selected view never tears down the page or labels stale expense values
 /// as income while another request is in flight.
-Future<Map<String, AnalyticsResult>> loadAnalyticsViews(dynamic repo,
+Future<Map<String, AnalyticsResult>> loadAnalyticsViews(BaseRepository repo,
     {required int ledgerId,
     required String scope,
     required DateTime selMonth,
@@ -95,7 +89,7 @@ Future<Map<String, AnalyticsResult>> loadAnalyticsViews(dynamic repo,
   });
 }
 
-Future<AnalyticsResult> loadAnalyticsData(dynamic repo,
+Future<AnalyticsResult> loadAnalyticsData(BaseRepository repo,
     {required int ledgerId,
     required String scope,
     required String type,
@@ -312,7 +306,7 @@ double _getSumFromSeries(dynamic seriesData) {
 
 // 加载分类数据并聚合
 Future<List<dynamic>> _loadCategoryData(
-  dynamic repo,
+  BaseRepository repo,
   int ledgerId,
   String type,
   DateTime start,
@@ -320,33 +314,20 @@ Future<List<dynamic>> _loadCategoryData(
   Future<dynamic> seriesFuture,
 ) async {
   final results = await Future.wait<dynamic>([
-    repo.totalsByCategoryWithHierarchy(
+    repo.categoryRollups(
         ledgerId: ledgerId, type: type, start: start, end: end),
     seriesFuture,
     repo.countByTypeInRange(
         ledgerId: ledgerId, type: type, start: start, end: end),
-    repo.getSharedSyntheticCategoriesForLedger(ledgerId),
   ]);
 
-  final hierarchyData = results[0] as List<
-      ({
-        int? id,
-        String name,
-        String? icon,
-        int? parentId,
-        int level,
-        double total
-      })>;
-  final sharedSynthetic = results[3] as Map<int, db.Category>;
-  final aggregated =
-      await _aggregateTopLevelCategories(hierarchyData, repo, sharedSynthetic);
-
+  final aggregated = results[0] as List<AnalyticsCategory>;
   return [aggregated, results[1], results[2]];
 }
 
 // 加载结余数据并聚合
 Future<List<dynamic>> _loadBalanceData(
-  dynamic repo,
+  BaseRepository repo,
   int ledgerId,
   DateTime start,
   DateTime end,
@@ -355,7 +336,7 @@ Future<List<dynamic>> _loadBalanceData(
   Future<dynamic> expenseSeriesFuture,
 ) async {
   final results = await Future.wait<dynamic>([
-    repo.totalsByCategoryWithHierarchy(
+    repo.categoryRollups(
         ledgerId: ledgerId, type: 'expense', start: start, end: end),
     seriesFuture,
     repo.countByTypeInRange(
@@ -364,22 +345,9 @@ Future<List<dynamic>> _loadBalanceData(
     expenseSeriesFuture,
     repo.countByTypeInRange(
         ledgerId: ledgerId, type: 'income', start: start, end: end),
-    repo.getSharedSyntheticCategoriesForLedger(ledgerId),
   ]);
 
-  final hierarchyData = results[0] as List<
-      ({
-        int? id,
-        String name,
-        String? icon,
-        int? parentId,
-        int level,
-        double total
-      })>;
-  final sharedSynthetic = results[6] as Map<int, db.Category>;
-  final aggregated =
-      await _aggregateTopLevelCategories(hierarchyData, repo, sharedSynthetic);
-
+  final aggregated = results[0] as List<AnalyticsCategory>;
   return [
     aggregated,
     results[1],
@@ -388,172 +356,4 @@ Future<List<dynamic>> _loadBalanceData(
     results[4],
     results[5]
   ];
-}
-
-// 聚合一级分类数据（将二级分类金额聚合到一级分类）
-Future<
-    List<
-        ({
-          int? id,
-          String name,
-          db.Category? category,
-          double total,
-          List<
-              ({
-                int id,
-                db.Category category,
-                String name,
-                double total
-              })> subCategories
-        })>> _aggregateTopLevelCategories(
-    List<
-            ({
-              int? id,
-              String name,
-              String? icon,
-              int? parentId,
-              int level,
-              double total
-            })>
-        hierarchyData,
-    dynamic repo,
-    Map<int, db.Category> sharedSynthetic) async {
-  // 1. 先收集所有一级分类的完整信息
-  // §7 共享账本:Editor 的 tx 用 SharedLedger* 表(synthetic 负 id),
-  // 主表 getCategoryById 查不到。topLevelNames/Icons 兜底从 hierarchyData
-  // 直接取,渲染时不再依赖 db.Category 对象。
-  final topLevelInfo = <int, db.Category>{};
-  final topLevelNames = <int?, String>{};
-  final topLevelIcons = <int?, String?>{};
-  for (final item in hierarchyData) {
-    if (item.level == 1) {
-      topLevelNames[item.id] = item.name;
-      topLevelIcons[item.id] = item.icon;
-      if (item.id != null && item.id! > 0) {
-        // 主表正 id:查 db.Category
-        final category = await repo.getCategoryById(item.id!);
-        if (category != null) {
-          topLevelInfo[item.id!] = category;
-        }
-      } else if (item.id != null && item.id! < 0) {
-        // SharedLedger* synthetic 负 id:从 sharedSynthetic 取合成 Category
-        // (含 iconType/customIconPath,UI 能正确渲染自定义图标)
-        final synthetic = sharedSynthetic[item.id!];
-        if (synthetic != null) {
-          topLevelInfo[item.id!] = synthetic;
-        }
-      }
-    }
-  }
-
-  // 2. 收集所有需要查询的父分类ID（二级分类的父分类，但在topLevelInfo中不存在的）
-  final parentIdsToQuery = <int>{};
-  for (final item in hierarchyData) {
-    if (item.level == 2 &&
-        item.parentId != null &&
-        !topLevelInfo.containsKey(item.parentId!)) {
-      parentIdsToQuery.add(item.parentId!);
-    }
-  }
-
-  // 3. 查询缺失的父分类信息
-  // §7 共享账本:负 id 是 SharedLedger* 的 synthetic id,主表 getCategoryById
-  // 查不到 — fallback 到 sharedSynthetic map(已含所有 SharedLedger 分类)。
-  // 顺便补 topLevelNames / topLevelIcons,让结果阶段(line 1146+)能正确
-  // fallback 渲染 L1 分类名字 / 图标。
-  for (final parentId in parentIdsToQuery) {
-    if (parentId < 0 && sharedSynthetic.containsKey(parentId)) {
-      final synthetic = sharedSynthetic[parentId]!;
-      topLevelInfo[parentId] = synthetic;
-      topLevelNames[parentId] = synthetic.name;
-      topLevelIcons[parentId] = synthetic.icon;
-      continue;
-    }
-    final category = await repo.getCategoryById(parentId);
-    if (category != null) {
-      topLevelInfo[parentId] = category;
-    }
-  }
-
-  // 4. 聚合金额，同时收集子分类明细
-  final topLevelMap = <int?, double>{};
-  final subCategoriesMap = <int?,
-      List<({int id, db.Category category, String name, double total})>>{};
-
-  for (final item in hierarchyData) {
-    if (item.level == 1) {
-      // 一级分类：累加金额
-      topLevelMap.update(item.id, (v) => v + item.total,
-          ifAbsent: () => item.total);
-    } else if (item.level == 2 && item.parentId != null) {
-      // 二级分类：累加到父分类
-      topLevelMap.update(item.parentId, (v) => v + item.total,
-          ifAbsent: () => item.total);
-      // 收集子分类明细 — §7 共享账本:负 id 的 L2 走 sharedSynthetic
-      // fallback,主表 getCategoryById 查不到。这样点击一级分类才能展开
-      // SharedLedger* 的子分类,点击子分类才能进 CategoryDetailPage。
-      if (item.id != null) {
-        db.Category? subCategory;
-        if (item.id! < 0) {
-          subCategory = sharedSynthetic[item.id!];
-        } else {
-          subCategory = await repo.getCategoryById(item.id!);
-        }
-        if (subCategory != null) {
-          subCategoriesMap.putIfAbsent(item.parentId, () => []);
-          subCategoriesMap[item.parentId]!.add((
-            id: item.id!,
-            category: subCategory,
-            name: item.name,
-            total: item.total,
-          ));
-        }
-      }
-    }
-  }
-
-  // 5. 对每个父分类的子分类按金额降序排列
-  for (final subs in subCategoriesMap.values) {
-    subs.sort((a, b) => b.total.compareTo(a.total));
-  }
-
-  // 6. 转换为列表并排序
-  final result = topLevelMap.entries.map((e) {
-    final id = e.key;
-    final total = e.value;
-    final subs = subCategoriesMap[id] ??
-        <({int id, db.Category category, String name, double total})>[];
-
-    // 获取一级分类信息
-    if (id != null && topLevelInfo.containsKey(id)) {
-      final category = topLevelInfo[id]!;
-      return (
-        id: id,
-        name: category.name,
-        category: category,
-        total: total,
-        subCategories: subs,
-      );
-    } else if (topLevelNames.containsKey(id)) {
-      // SharedLedger* 兜底:有 name 但 db.Category 为 null,UI 用 name fallback
-      return (
-        id: id,
-        name: topLevelNames[id]!,
-        category: null,
-        total: total,
-        subCategories: subs,
-      );
-    } else {
-      return (
-        id: id,
-        name: '未分类',
-        category: null,
-        total: total,
-        subCategories: subs,
-      );
-    }
-  }).toList()
-    ..sort((a, b) => b.total.compareTo(a.total));
-
-  return result;
 }

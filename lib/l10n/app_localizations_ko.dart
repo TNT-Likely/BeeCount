@@ -5823,11 +5823,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentRecordIncomplete => 'The transaction details are incomplete. Please include an amount and purpose, then try again.';
 
   @override
-  String agentRecordChooseSubcategory(String parent, String choices) {
-    return 'No entries were saved. Please add one of these $parent categories to your original request and send it again: $choices.';
-  }
-
-  @override
   String agentRecordCreated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11052,4 +11047,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String categoryPickerUseParent(String name) {
+    return 'Use \"$name\"';
+  }
+
+  @override
+  String get analyticsCategoryUnspecified => 'Unspecified';
+
+  @override
+  String get categoryDetailBackToFamily => 'View all';
+
+  @override
+  String get categoryDetailDirectOnlyHint => 'Direct transactions only';
 }

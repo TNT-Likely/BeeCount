@@ -358,9 +358,8 @@ void main() {
     expect((await repo.getCategoryById(expenseId))!.toJson(), expense.toJson());
     await close(tester);
   });
-  testWidgets('父分类选择保留有子分类或无直接账单的规则，排除一级直属账单分类', (tester) async {
+  testWidgets('一级已有直属账单仍可为它创建二级分类', (tester) async {
     final usedId = await repo.createCategory(name: '直接记账父分类', kind: 'expense');
-    final emptyId = await repo.createCategory(name: '可选空分类', kind: 'expense');
     final parentId =
         await repo.createCategory(name: '已有二级父分类', kind: 'expense');
     await repo.createSubCategory(
@@ -377,22 +376,10 @@ void main() {
     expect(find.text('直接记账父分类'), findsOneWidget);
     await tester.tap(find.text('直接记账父分类'));
     await idle(tester);
-    expect(find.byType(BeeCategoryPicker), findsOneWidget);
-    expect(
-        tester
-            .widget<BeeCategoryPicker>(find.byType(BeeCategoryPicker))
-            .items
-            .singleWhere((c) => c.label == '直接记账父分类')
-            .enabled,
-        isFalse);
-    expect(find.text('可选空分类'), findsWidgets);
-    expect(find.text('已有二级父分类'), findsWidgets);
-    expect((await repo.getCategoryById(emptyId))!.parentId, isNull);
-    await tester.tap(find.text('可选空分类').first);
-    await idle(tester);
+    expect(find.byType(BeeCategoryPicker), findsNothing);
     await tester.enterText(find.byType(TextFormField), '筛选后的子分类');
     await touch(tester, find.text(l(tester).commonSave));
-    expect((await repo.getSubCategories(emptyId)).single.name, '筛选后的子分类');
+    expect((await repo.getSubCategories(usedId)).single.name, '筛选后的子分类');
     await close(tester);
   });
   final frozenGeometry = jsonDecode(

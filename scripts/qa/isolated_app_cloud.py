@@ -32,6 +32,7 @@ SCENARIOS = {
     'transaction-copy': 'integration_test/transaction_copy_live_test.dart',
     'transaction-move': 'integration_test/transaction_ledger_move_live_test.dart',
     'category-parent': 'integration_test/category_parent_live_test.dart',
+    'parent-category-recording': 'integration_test/parent_category_recording_live_test.dart',
     'category-delete': 'integration_test/category_delete_live_test.dart',
     'web-transaction-images': 'integration_test/web_transaction_images_live_test.dart',
     'mcp-receipt-attachments': 'integration_test/mcp_receipt_attachments_live_test.dart',

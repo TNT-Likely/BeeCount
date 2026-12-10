@@ -28,10 +28,16 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
       migrationFrom!.id != migrationTo!.id;
   Future<void> selectMigrationFrom() async {
     if (migrationWorking || migrationType == null) return;
+    // 预查一次全账本直挂交易笔数（0 N+1）：允许迁移直挂在父分类上的交易，
+    // 同时保持 0 直挂交易的父分类不可作为迁移源。
+    final counts =
+        await ref.read(repositoryProvider).getAllCategoryTransactionCounts();
+    if (!mounted) return;
     final picked = await showCategorySelector(context,
         type: migrationType!,
         currentCategoryId: migrationFrom?.id,
-        includeParentCategories: false,
+        includeParentCategories: true,
+        categoryFilter: (c) async => (counts[c.id] ?? 0) > 0,
         showTransactionCount: true,
         ledgerId: ref.read(currentLedgerIdProvider));
     if (!mounted || picked == null) return;

@@ -266,9 +266,8 @@ void main() {
             .items
             .single
             .children
-            .single
-            .description,
-        '89.5%');
+            .map((item) => (item.label, item.description)),
+        [('统计午餐', '89.5%'), ('未细分', '10.5%')]);
     expect(find.byType(BeeAnalyticsProportion), findsOneWidget);
     expect(find.byType(BeeAnalyticsRankingList), findsOneWidget);
     final chart =

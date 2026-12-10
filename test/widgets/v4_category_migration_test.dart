@@ -175,7 +175,7 @@ void main() {
     await t.tap(find.widgetWithText(RecordingCategoryTile, name));
     await t.pumpAndSettle();
     if (find.byType(CategorySelectorDialog).evaluate().isNotEmpty) {
-      await t.tap(find.widgetWithText(RecordingSubcategoryChip, name));
+      await t.tap(find.byKey(const ValueKey('category-picker-use-parent')));
       await t.pumpAndSettle();
     }
     expect(find.byType(CategorySelectorDialog), findsNothing);
@@ -212,7 +212,9 @@ void main() {
     await ready(t, find.byType(CategorySelectorDialog));
     final selector =
         t.widget<CategorySelectorDialog>(find.byType(CategorySelectorDialog));
-    expect(selector.includeParentCategories, false);
+    expect(selector.includeParentCategories, true);
+    expect(await selector.categoryFilter!((await repo.getCategoryById(parent))!), isFalse);
+    expect(await selector.categoryFilter!((await repo.getCategoryById(source))!), isTrue);
     expect(selector.showTransactionCount, true);
     expect(selector.ledgerId, 1);
     expect(selector.type, 'expense');

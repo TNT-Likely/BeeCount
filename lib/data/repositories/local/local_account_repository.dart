@@ -761,15 +761,20 @@ class LocalAccountRepository implements AccountRepository {
           DateTime? endExclusive}) async {
     final results = await db.customSelect(
       '''
-      SELECT c.id, c.name, c.icon, SUM(t.amount) as total
+      SELECT COALESCE(p.id, c.id) AS id,
+             COALESCE(p.name, c.name) AS name,
+             CASE WHEN p.id IS NULL THEN c.icon ELSE p.icon END AS icon,
+             SUM(t.amount) AS total
       FROM transactions t
       LEFT JOIN categories c ON t.category_id = c.id
+      LEFT JOIN categories p ON c.level = 2 AND c.parent_id = p.id
+        AND c.kind = p.kind
       WHERE t.account_id = ?1 AND t.type = ?2
         AND t.exclude_from_stats = 0
         AND t.$_kExcludeJoinedSharedLedgerSql
         AND (?3 IS NULL OR t.happened_at >= ?3)
         AND (?4 IS NULL OR t.happened_at < ?4)
-      GROUP BY c.id
+      GROUP BY COALESCE(p.id, c.id)
       ORDER BY total DESC
       ''',
       variables: [

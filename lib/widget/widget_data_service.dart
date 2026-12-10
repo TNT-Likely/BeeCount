@@ -1,4 +1,6 @@
 import '../data/db.dart' show Transaction, Category, Account;
+import '../data/category_node.dart';
+import '../data/category_rollup.dart';
 import '../data/repositories/base_repository.dart';
 import '../data/repositories/budget_repository.dart' show BudgetOverview;
 import '../services/currency/rate_math.dart';
@@ -368,7 +370,8 @@ class WidgetDataService {
 
     // 补足(见方法文档):按 sortOrder 取账本可用支出分类,跳过已在列表里的。
     final used = items.map((e) => e.categoryId).toSet();
-    final usable = await repository.getUsableCategories('expense');
+    final usable = (await CategoryHierarchy.forLedger(repository, ledger))
+        .where((category) => category.kind == 'expense');
     for (final c in usable) {
       if (items.length >= limit) break;
       if (used.contains(c.id)) continue;
@@ -428,7 +431,7 @@ class WidgetDataService {
     final startDay = (ledger?.monthStartDay ?? 1).clamp(1, 28);
     final range = periodContaining(now, startDay);
 
-    final items = await repository.totalsByCategory(
+    final items = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'expense',
       start: range.start,
@@ -437,9 +440,8 @@ class WidgetDataService {
     final sum = _sumTotals(items);
     if (sum <= 0) return const [];
 
-    final sorted = [...items]..sort((a, b) => b.total.compareTo(a.total));
     return [
-      for (final item in sorted.take(top))
+      for (final item in items.take(top))
         (name: item.name, share: item.total / sum),
     ];
   }

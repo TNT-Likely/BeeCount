@@ -59,12 +59,14 @@ final tagDetailTransactionsProvider = StreamProvider.autoDispose
 
 class TagDetailRows {
   const TagDetailRows(
-      this.rows, this.tags, this.attachments, this.ledgers, this.currency);
+      this.rows, this.tags, this.attachments, this.ledgers, this.currency,
+      {this.categories = const {}});
   final List<SearchTransaction> rows;
   final Map<int, List<db.Tag>> tags;
   final Map<int, int> attachments;
   final Map<int, db.Ledger> ledgers;
   final DetailCurrencyProjection currency;
+  final Map<int, db.Category> categories;
 }
 
 /// Hydrate in batches, outside business-ui. Original transaction snapshots stay
@@ -76,6 +78,11 @@ final tagDetailRowsProvider = FutureProvider.autoDispose
   ref.watch(statsRefreshProvider);
   final repo = ref.watch(repositoryProvider);
   final categories = await repo.getAllCategoriesIncludingShared();
+  final categoriesById = {for (final category in categories) category.id: category};
+  final categoriesBySyncId = {
+    for (final category in categories)
+      if (category.syncId?.isNotEmpty == true) category.syncId!: category,
+  };
   final accounts = await repo.getAllAccounts();
   final currencyContext = await ref.watch(detailCurrencyContextProvider.future);
   final ledgers = currencyContext.ledgers;
@@ -103,11 +110,9 @@ final tagDetailRowsProvider = FutureProvider.autoDispose
   }
   return TagDetailRows(
       transactions.map((t) {
-        final category = categories
-            .where((c) => t.categorySyncIdOverride?.isNotEmpty == true
-                ? c.syncId == t.categorySyncIdOverride
-                : c.id == t.categoryId)
-            .firstOrNull;
+        final category = t.categorySyncIdOverride?.isNotEmpty == true
+            ? categoriesBySyncId[t.categorySyncIdOverride]
+            : categoriesById[t.categoryId];
         db.Account? account(int? id, String? syncId) => accounts
             .where((a) =>
                 syncId?.isNotEmpty == true ? a.syncId == syncId : a.id == id)
@@ -124,7 +129,8 @@ final tagDetailRowsProvider = FutureProvider.autoDispose
       tags,
       attachments,
       ledgers,
-      projectDetailCurrencyTransactions(currencyContext, transactions));
+      projectDetailCurrencyTransactions(currencyContext, transactions),
+      categories: categoriesById);
 });
 
 Color tagDetailColor(String? hex, Color fallback) {

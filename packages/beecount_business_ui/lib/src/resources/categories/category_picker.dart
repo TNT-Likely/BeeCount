@@ -17,6 +17,7 @@ class BeeCategoryPicker extends StatefulWidget {
       required this.cancelLabel,
       required this.onConfirm,
       required this.onCancel,
+      this.useParentLabelBuilder,
       this.initialParent,
       this.immediate = false,
       this.expandAllChildren = false});
@@ -24,6 +25,7 @@ class BeeCategoryPicker extends StatefulWidget {
   final String? selected;
   final String? initialParent;
   final String searchLabel, emptyLabel, confirmLabel, cancelLabel;
+  final String Function(String parentLabel)? useParentLabelBuilder;
   final ValueChanged<String> onConfirm;
   final VoidCallback onCancel;
   final bool immediate, expandAllChildren;
@@ -32,13 +34,30 @@ class BeeCategoryPicker extends StatefulWidget {
 }
 
 class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
-  late String? draft = widget.selected;
+  String? draft;
   late String? browseParent = widget.initialParent;
   String query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    draft = widget.selected ?? _initialEnabledParent();
+  }
+
+  String? _initialEnabledParent() {
+    final target = widget.initialParent;
+    if (target == null) return null;
+    final match =
+        widget.items.where((i) => i.id == target && i.enabled).firstOrNull;
+    return match?.id;
+  }
+
   @override
   void didUpdateWidget(covariant BeeCategoryPicker old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected) draft = widget.selected;
+    if (old.selected != widget.selected) {
+      draft = widget.selected ?? _initialEnabledParent();
+    }
   }
 
   void choose(BeeCategoryChoice item, {bool direct = false}) {
@@ -60,7 +79,7 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
     }
   }
 
-  Widget tile(BeeCategoryChoice item) {
+  Widget tile(BeeCategoryChoice item, {required bool expanded}) {
     final selected =
         item.id == draft || item.children.any((c) => c.id == draft);
     final navigable = item.enabled || item.children.isNotEmpty;
@@ -73,6 +92,8 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                   label: item.label,
                   icon: item.icon,
                   selected: selected,
+                  hasChildren: item.children.isNotEmpty,
+                  expanded: expanded,
                   onTap: navigable ? () => choose(item) : null),
               if (item.detail != null)
                 Padding(
@@ -100,6 +121,9 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
     final valid = widget.items.any((i) =>
         (i.id == draft && i.enabled) ||
         i.children.any((c) => c.id == draft && c.enabled));
+    final draftParent = widget.items
+        .where((i) => i.id == draft && i.enabled && i.children.isNotEmpty)
+        .firstOrNull;
     List<BeeCategoryChoice> childrenOf(BeeCategoryChoice parent) =>
         parent.children
             .where((c) =>
@@ -116,12 +140,10 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                     color: BeeCardTheme.of(context).soft,
                     borderRadius: BorderRadius.circular(14)),
                 child: RecordingSubcategoryGrid(
-                    items: [if (group.enabled) group, ...childrenOf(group)],
+                    items: childrenOf(group),
                     selected: draft,
                     onSelected: (id) => choose(
-                        id == group.id
-                            ? group
-                            : group.children.firstWhere((c) => c.id == id),
+                        group.children.firstWhere((c) => c.id == id),
                         direct: true)))
           ]
         ];
@@ -144,7 +166,10 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                                   children: row
                                       .map((i) => SizedBox(
                                           width: constraints.maxWidth / 4,
-                                          child: tile(i)))
+                                          child: tile(i,
+                                              expanded: i.children.isNotEmpty &&
+                                                  (widget.expandAllChildren ||
+                                                      parent?.id == i.id))))
                                       .toList());
                               if (widget.expandAllChildren) {
                                 return Column(
@@ -175,7 +200,7 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                                   children: rows);
                             }),
                           ])))),
-      if (!widget.immediate) ...[
+      if (!widget.immediate || draftParent != null) ...[
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -188,8 +213,15 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                   })),
           const SizedBox(width: 8),
           Expanded(
+              flex: widget.immediate ? 2 : 1,
               child: BeeButton(
-                  label: widget.confirmLabel,
+                  key: widget.immediate
+                      ? const ValueKey('category-picker-use-parent')
+                      : null,
+                  label: widget.immediate && draftParent != null
+                      ? widget.useParentLabelBuilder?.call(draftParent.label) ??
+                          '${widget.confirmLabel}「${draftParent.label}」'
+                      : widget.confirmLabel,
                   onPressed: valid ? () => widget.onConfirm(draft!) : null))
         ])
       ]

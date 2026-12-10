@@ -204,7 +204,7 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
             CategoryUtils.displayName(entry['name'] as String, l, kind: type),
         icon: BeeLineIcon(categoryLineIconNames[entry['icon']] ?? 'Shapes',
             size: 18),
-        enabled: children.isEmpty,
+        enabled: true,
         children: children,
       );
     }
@@ -230,6 +230,7 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
           emptyLabel: l.categoryEmpty,
           confirmLabel: l.commonConfirm,
           cancelLabel: l.commonCancel,
+          useParentLabelBuilder: l.categoryPickerUseParent,
           onCancel: () => Navigator.pop(context),
           onConfirm: (id) => Navigator.pop(context, id),
         ),

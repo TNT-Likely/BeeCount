@@ -63,14 +63,21 @@ class TagDetailSections extends ConsumerWidget {
       for (final row in rows)
         if (row.category != null) row.category!.id: row.category!
     };
+    final breakdownCategories = <int, db.Category>{};
     final breakdown = <int, ({double amount, int count})>{};
     for (final row in rows) {
-      if (row.category == null ||
+      final category = row.category;
+      if (category == null ||
           row.t.type != 'expense' ||
           row.t.excludeFromStats) {
         continue;
       }
-      final id = row.category!.id, old = breakdown[row.category!.id];
+      final parent = category.level == 2
+          ? resource?.categories[category.parentId]
+          : null;
+      final group = parent ?? category;
+      final id = group.id, old = breakdown[group.id];
+      breakdownCategories[id] = group;
       breakdown[id] = (
         amount: (old?.amount ?? 0) + (projection?.amounts[row.t.id] ?? 0),
         count: (old?.count ?? 0) + 1
@@ -143,16 +150,16 @@ class TagDetailSections extends ConsumerWidget {
                   BeeResourceBreakdownItem(
                       id: '$id',
                       label: CategoryUtils.getDisplayName(
-                          categories[id]!.name, context,
-                          kind: categories[id]!.kind),
+                          breakdownCategories[id]!.name, context,
+                          kind: breakdownCategories[id]!.kind),
                       amount: money(breakdown[id]!.amount),
                       detail: l.tagTransactionCount(breakdown[id]!.count),
                       fraction: hide || !complete || expense == 0
                           ? 0
                           : breakdown[id]!.amount / expense,
                       icon: RecordingCategoryIcon(
-                          category: categories[id]!, size: 18))
-              ], onSelected: (id) => onCategory(categories[int.parse(id)]!))
+                          category: breakdownCategories[id]!, size: 18))
+              ], onSelected: (id) => onCategory(breakdownCategories[int.parse(id)]!))
             ])),
       ],
       const SizedBox(height: 12),

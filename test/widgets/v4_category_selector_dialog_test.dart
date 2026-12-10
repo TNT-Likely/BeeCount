@@ -136,7 +136,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('允许父分类时先展开，再从二级条选择父分类；初始子分类保持高亮', (tester) async {
+  testWidgets('允许父分类时先展开，再通过底部确认；初始子分类保持高亮', (tester) async {
     await open(
         tester,
         CategorySelectorDialog(
@@ -148,7 +148,8 @@ void main() {
     await tester.tap(root('餐饮A'));
     await tester.pumpAndSettle();
     expect(chosen, isNull);
-    await tester.tap(child('餐饮A'));
+    expect(child('餐饮A'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('category-picker-use-parent')));
     await tester.pumpAndSettle();
     expect(chosen?.id, food);
   });

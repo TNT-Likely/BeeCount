@@ -232,6 +232,7 @@ class _CategorySelectorDialogState
               emptyLabel: l.categoryEmpty,
               confirmLabel: l.commonConfirm,
               cancelLabel: l.commonCancel,
+              useParentLabelBuilder: l.categoryPickerUseParent,
               onCancel: () => Navigator.pop(context),
               onConfirm: (id) => Navigator.pop(
                   context, records.firstWhere((c) => '${c.id}' == id)),

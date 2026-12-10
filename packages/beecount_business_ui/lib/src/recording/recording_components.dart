@@ -344,7 +344,11 @@ class RecordingCategoryTile extends StatelessWidget {
                                       expanded
                                           ? Icons.keyboard_arrow_up
                                           : Icons.keyboard_arrow_down,
-                                      size: 13)),
+                                      size: 13,
+                                      color: selected
+                                          ? theme.colorScheme.onPrimary
+                                          : theme
+                                              .colorScheme.onSurfaceVariant)),
                           ])),
                       const SizedBox(height: _labelGap),
                       Text(label,

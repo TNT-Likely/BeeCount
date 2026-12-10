@@ -879,8 +879,12 @@ class SyncEngine implements app.SyncService {
       }
     }
 
-    // categories
-    final categories = await db.select(db.categories).get();
+    // categories（按 level 升序登记，确保父分类先于二级子分类入队推送）
+    final categories = await db.select(db.categories).get()
+      ..sort((a, b) {
+        final cmp = a.level.compareTo(b.level);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
     for (final c in categories) {
       var syncId = c.syncId;
       if (syncId == null) {
@@ -1222,6 +1226,63 @@ class SyncEngine implements app.SyncService {
     return totalApplied;
   }
 
+  /// 保证单页 Pull 中 category 变更按父先于子（upsert: level 1 先于 level 2；
+  /// delete: level 2 先于 level 1）应用，避免二级分类先到导致找不到父分类。
+  /// 不打乱非 category 变更顺序，也不重排同一 entitySyncId 的多条变更。
+  List<BeeCountCloudSyncChange> _orderPullChanges(
+      List<BeeCountCloudSyncChange> changes) {
+    final categoryIndices = <int>[];
+    for (var i = 0; i < changes.length; i++) {
+      if (changes[i].entityType == 'category') categoryIndices.add(i);
+    }
+    if (categoryIndices.isEmpty) return changes;
+    final seenSyncIds = <String>{};
+    for (final idx in categoryIndices) {
+      if (!seenSyncIds.add(changes[idx].entitySyncId)) {
+        return changes;
+      }
+    }
+    int rankOf(BeeCountCloudSyncChange ch) {
+      final level = (ch.payload?['level'] as num?)?.toInt() ?? 1;
+      if (ch.action == 'delete') {
+        return level >= 2 ? 2 : 3;
+      }
+      return level <= 1 ? 0 : 1;
+    }
+
+    final sortedCats = [for (final idx in categoryIndices) changes[idx]]
+      ..sort((a, b) {
+        final cmp = rankOf(a).compareTo(rankOf(b));
+        return cmp != 0 ? cmp : a.changeId.compareTo(b.changeId);
+      });
+    final upsertPositions = {
+      for (var i = 0; i < sortedCats.length; i++)
+        if (sortedCats[i].action == 'upsert') sortedCats[i].entitySyncId: i,
+    };
+    final ordered = <BeeCountCloudSyncChange>[];
+    var nextCategory = 0;
+    for (final change in changes) {
+      if (change.entityType == 'category') {
+        if (nextCategory < sortedCats.length) {
+          ordered.add(sortedCats[nextCategory++]);
+        }
+        continue;
+      }
+      if (change.entityType == 'transaction' && change.action == 'upsert') {
+        // A parent moved into an earlier slot can delay its child. Keep any
+        // referenced category ahead of the transaction that needs its local ID.
+        final requiredCategory = upsertPositions[change.payload?['categoryId']];
+        if (requiredCategory != null) {
+          while (nextCategory <= requiredCategory) {
+            ordered.add(sortedCats[nextCategory++]);
+          }
+        }
+      }
+      ordered.add(change);
+    }
+    return ordered;
+  }
+
   /// 单页 apply。整页事务 try/catch:
   /// - 不可恢复异常 → rollback + 错误入 [pullErrors] + return blocked
   /// - SQLite busy/locked → 单条 retry 2 次
@@ -1230,10 +1291,11 @@ class SyncEngine implements app.SyncService {
     int applied = 0;
     int skipped = 0;
     BeeCountCloudSyncChange? failingChange;
+    final orderedChanges = _orderPullChanges(changes);
 
     try {
       await _applyWithAttachmentCleanup((removedFiles) async {
-        for (final ch in changes) {
+        for (final ch in orderedChanges) {
           failingChange = ch;
           final ok = await _applyOneWithBusyRetry(ch, removedFiles,
               restoring: restoring);

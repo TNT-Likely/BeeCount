@@ -99,17 +99,12 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
         all = await repo.db
             .filterCategoriesForLedger(all, scope, topLevelOnly: true);
       }
-      final parentsWithChildren = <int>{
-        for (final item in categories)
-          if (item.parentId != null) item.parentId!
-      };
       return [
         for (final c in all)
           (
             category: c,
             count: counts[c.id] ?? 0,
-            enabled:
-                parentsWithChildren.contains(c.id) || (counts[c.id] ?? 0) == 0,
+            enabled: true,
           )
       ];
     }();
