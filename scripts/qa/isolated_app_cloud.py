@@ -846,6 +846,27 @@ def restart_check(root, manifest, flutter):
                 if child is None or child['parent_id'] != parent['id'] or child['level'] != 2:
                     raise ValueError('Normal App restart lost a stable child category relationship')
         rows = dict(transactions=rows, parent_name=parent['name'], child_sync_ids=report['child_sync_ids'])
+    elif manifest.get('scenario') == 'parent-category-recording':
+        with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
+            db.row_factory = sqlite3.Row
+            ledger_sync_id = report['ledger_sync_id']
+            parent_sync_id = report['parent_sync_id']
+            child_sync_id = report['child_sync_id']
+            direct = dict(db.execute(
+                'SELECT t.sync_id, t.amount FROM transactions t JOIN ledgers l ON l.id=t.ledger_id '
+                'WHERE l.sync_id=? AND t.category_sync_id_override=? AND t.category_id IS NULL',
+                (ledger_sync_id, parent_sync_id)))
+            expected = {report['app_transaction_sync_id']: 20,
+                        report['cloud_transaction_sync_id']: 25}
+            if direct != expected:
+                raise ValueError('Normal App restart changed the shared ledger direct transactions')
+            child = db.execute(
+                'SELECT level, parent_sync_id FROM shared_ledger_categories '
+                'WHERE ledger_sync_id=? AND sync_id=?', (ledger_sync_id, child_sync_id)).fetchone()
+            if child is None or child['level'] != 2 or child['parent_sync_id'] != parent_sync_id:
+                raise ValueError('Normal App restart lost the shared ledger category hierarchy')
+        rows = dict(direct_transactions=direct, parent_sync_id=parent_sync_id,
+                    child_sync_id=child_sync_id)
     elif manifest.get('scenario') == 'cloud-version-compatibility':
         expected_ids = set(report['expected_tx_sync_ids'])
         actual_ids = {r['sync_id'] for r in rows}

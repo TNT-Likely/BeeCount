@@ -4,6 +4,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/main.dart' show MainApp;
 import 'package:beecount/pages/main/home_page.dart';
 import 'package:beecount/pages/transaction/category_detail/widgets/category_detail_sections.dart';
+import 'package:beecount/pages/transaction/search/bindings/search_results.dart';
 import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/providers.dart';
@@ -24,6 +25,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final cases = <Map<String, String>>[];
   binding.reportData = {
+    'run_id': runId,
     'scenario': 'parent-category-recording',
     'cases': cases
   };
@@ -42,20 +44,26 @@ void main() {
     expect(identity['database_is_isolated'], isTrue);
     await HomeWidget.setAppGroupId('group.com.tntlikely.beecount.qa');
 
-    final editor = await api('POST', '/api/v1/auth/register', body: {
+    final editorCredentials = {
       'email': email,
       'password': password,
       'client_type': 'app',
       'device_name': runId,
-    });
+    };
+    final registration =
+        await request('POST', '/api/v1/auth/register', body: editorCredentials);
+    final editor = registration.statusCode == 409
+        ? await api('POST', '/api/v1/auth/login', body: editorCredentials)
+        : jsonDecode(registration.body);
     final editorToken = editor['access_token'] as String;
+    final attempt = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final owner = await api('POST', '/api/v1/auth/register', body: {
-      'email': 'owner-$email',
+      'email': 'owner-$attempt-$email',
       'password': password,
       'client_type': 'web',
     });
     final ownerToken = owner['access_token'] as String;
-    final ledgerSyncId = 'parent-recording-$runId';
+    final ledgerSyncId = 'parent-recording-$runId-$attempt';
     const ledgerName = 'QA 一级分类记账';
     const parentName = 'QA 餐饮';
     const childName = 'QA 午餐';
@@ -109,7 +117,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('welcome_shown', true);
     await prefs.setString('selected_language', 'zh');
-    await prefs.setString('noteDisplayMode', 'note');
     await CloudServiceStore().saveAndActivate(const CloudServiceConfig(
       type: CloudBackendType.beecountCloud,
       name: 'Isolated QA Cloud',
@@ -119,7 +126,11 @@ void main() {
     ));
     final container = ProviderContainer();
     final repo = container.read(repositoryProvider) as LocalRepository;
-    final localParent =
+    final localCategories = await repo.getAllCategories();
+    final localParent = localCategories
+            .where((c) => c.name == parentName && c.kind == 'expense')
+            .firstOrNull
+            ?.id ??
         await repo.createCategory(name: parentName, kind: 'expense');
     final runtime = (await container.read(activeCloudRuntimeProvider.future))!;
     final cloud = runtime.provider! as BeeCountCloudProvider;
@@ -140,8 +151,11 @@ void main() {
     await sync();
     final parentId = syntheticIdForSyncId(parentSyncId);
     final childId = syntheticIdForSyncId(childSyncId);
-    final child = (await repo.getCategoryById(childId))!;
-    expect(child.parentId, parentId);
+    final child = await repo
+        .watchCategory(childId)
+        .first
+        .timeout(const Duration(seconds: 5));
+    expect(child?.parentId, parentId);
     final imported = (await repo.getTransactionsByLedger(ledger.id))
         .singleWhere((tx) => tx.syncId == childTxId);
     expect(imported.categorySyncIdOverride, childSyncId);
@@ -189,9 +203,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('01-app-parent-recording');
     await tap(keyed('recording-save'));
-    await waitFor(find.text(appNote));
-    final saved = (await repo.getTransactionsByLedger(ledger.id))
-        .singleWhere((tx) => tx.note == appNote);
+    final saved = (await repo
+            .transactionsWithCategoryAll(ledgerId: ledger.id)
+            .map((rows) => rows.where((row) => row.t.note == appNote))
+            .firstWhere((rows) => rows.isNotEmpty)
+            .timeout(const Duration(seconds: 10)))
+        .single
+        .t;
     expect((saved.amount, saved.categoryId, saved.categorySyncIdOverride),
         (20, null, parentSyncId));
     await sync();
@@ -239,7 +257,16 @@ void main() {
     await tap(find.text('搜索'));
     await waitFor(find.byType(SearchPage));
     await waitFor(find.text('$parentName · 未细分'));
-    expect(find.text(childNote), findsNothing);
+    final loadedSearch = find.byWidgetPredicate(
+      (widget) => widget is SearchResults && !widget.data.loading,
+      description: '已读取的交易搜索结果',
+    );
+    await waitFor(loadedSearch);
+    final search = tester.widget<SearchResults>(loadedSearch).data;
+    expect(search.error, isNull);
+    expect((search.filter.category?.id, search.filter.directOnly),
+        (parentId, true));
+    expect(search.results.map((row) => row.t.syncId), [saved.syncId]);
     await binding.takeScreenshot('03-app-direct-search');
     pass('P04', '统计未细分进入直属详情，占父子家族 20%，搜索沿用直属范围');
 
@@ -247,23 +274,36 @@ void main() {
     await sync();
     final ownerTx = (await repo.getTransactionsByLedger(ledger.id))
         .singleWhere((tx) => tx.syncId == ownerTxId);
-    expect((ownerTx.categoryId, ownerTx.categorySyncIdOverride),
-        (null, parentSyncId));
+    expect((
+      ownerTx.note,
+      ownerTx.amount,
+      ownerTx.categoryId,
+      ownerTx.categorySyncIdOverride
+    ), (
+      ownerNote,
+      25,
+      null,
+      parentSyncId
+    ));
     expect((await repo.getCategoryById(localParent))!.name, parentName);
-    pass('P05', 'Owner 写入一级交易后真实同步到 Editor，未关联 Editor 本地同名分类');
-
-    final navigator = Navigator.of(tester.element(find.byType(SearchPage)));
-    navigator.popUntil((route) => route.isFirst);
-    await tap(find.text('明细'));
-    await waitFor(find.text(ownerNote));
+    await waitFor(find.byWidgetPredicate(
+      (widget) =>
+          widget is SearchResults &&
+          !widget.data.loading &&
+          widget.data.results.any((row) => row.t.syncId == ownerTxId),
+      description: '直属搜索收到 Cloud 新交易',
+    ));
+    expect(search.results.map((row) => row.t.syncId),
+        unorderedEquals([saved.syncId, ownerTxId]));
     await binding.takeScreenshot('04-app-after-cloud');
+    pass('P05', 'Owner 写入一级交易后实时同步到 Editor 的直属搜索，未关联本地同名分类');
     binding.reportData!.addAll({
       'ledger_sync_id': ledgerSyncId,
       'parent_sync_id': parentSyncId,
       'child_sync_id': childSyncId,
       'app_transaction_sync_id': saved.syncId,
       'cloud_transaction_sync_id': ownerTxId,
-      'normal_ui_markers': [ownerNote, '25'],
+      'normal_ui_markers': ['25.00', parentName],
       'rollup': {
         'total': food['total'],
         'direct': food['direct_total'],
