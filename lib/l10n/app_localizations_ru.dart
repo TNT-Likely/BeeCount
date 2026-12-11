@@ -2281,6 +2281,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get categoryMigrationCannotMessage => 'Не удалось перенести транзакции. Проверьте состояние выбранных категорий.';
 
   @override
+  String get categoryMigrationSharedCategoryHint => 'You can migrate only your own categories here. Edit a shared transaction to change its category if you have permission.';
+
+  @override
   String get categoryExpenseType => 'Категория расходов';
 
   @override

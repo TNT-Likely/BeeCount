@@ -2193,6 +2193,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryMigrationCannotMessage => 'Selected categories cannot be migrated, please check category status.';
 
   @override
+  String get categoryMigrationSharedCategoryHint => 'You can migrate only your own categories here. Edit a shared transaction to change its category if you have permission.';
+
+  @override
   String get categoryExpenseType => 'Expense Category';
 
   @override

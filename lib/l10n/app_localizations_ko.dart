@@ -2193,6 +2193,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryMigrationCannotMessage => '선택한 카테고리는 마이그레이션할 수 없습니다. 카테고리 상태를 확인해 주세요.';
 
   @override
+  String get categoryMigrationSharedCategoryHint => 'You can migrate only your own categories here. Edit a shared transaction to change its category if you have permission.';
+
+  @override
   String get categoryExpenseType => '지출 카테고리';
 
   @override

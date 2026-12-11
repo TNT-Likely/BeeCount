@@ -29,6 +29,7 @@ typedef CategoryFilterCallback = Future<bool> Function(Category category);
 /// [onlyTopLevel] 是否只显示一级分类（不显示二级分类）
 /// [categoryFilter] 自定义过滤器，决定分类是否可选
 /// [title] 自定义标题
+/// [sharedCategoryHint] 当前选项来自共享账本所有者时显示的说明
 Future<Category?> showCategorySelector(
   BuildContext context, {
   required String type,
@@ -42,6 +43,7 @@ Future<Category?> showCategorySelector(
   bool onlyTopLevel = false,
   CategoryFilterCallback? categoryFilter,
   String? title,
+  String? sharedCategoryHint,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<Category>(
@@ -58,6 +60,7 @@ Future<Category?> showCategorySelector(
       onlyTopLevel: onlyTopLevel,
       categoryFilter: categoryFilter,
       title: title,
+      sharedCategoryHint: sharedCategoryHint,
     ),
   );
 }
@@ -74,6 +77,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
   final bool onlyTopLevel;
   final CategoryFilterCallback? categoryFilter;
   final String? title;
+  final String? sharedCategoryHint;
 
   const CategorySelectorDialog({
     super.key,
@@ -88,6 +92,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
     this.onlyTopLevel = false,
     this.categoryFilter,
     this.title,
+    this.sharedCategoryHint,
   });
 
   @override
@@ -215,7 +220,7 @@ class _CategorySelectorDialogState
               );
             }
 
-            return BeeCategoryPicker(
+            final picker = BeeCategoryPicker(
               key: ValueKey((
                 widget.type,
                 widget.ledgerId,
@@ -236,6 +241,16 @@ class _CategorySelectorDialogState
               onCancel: () => Navigator.pop(context),
               onConfirm: (id) => Navigator.pop(
                   context, records.firstWhere((c) => '${c.id}' == id)),
+            );
+            final hint = widget.sharedCategoryHint;
+            if (hint == null || !records.any((c) => c.id < 0)) return picker;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(hint, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 8),
+                Expanded(child: picker),
+              ],
             );
           },
         ),

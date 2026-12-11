@@ -1089,6 +1089,7 @@
   "categoryMigrationStartButton": "Start Migration",
   "categoryMigrationCannotTitle": "Cannot Migrate",
   "categoryMigrationCannotMessage": "Selected categories cannot be migrated, please check category status.",
+  "categoryMigrationSharedCategoryHint": "You can migrate only your own categories here. Edit a shared transaction to change its category if you have permission.",
   "categoryExpenseType": "Expense Category",
   "categoryIncomeType": "Income Category",
   "categoryDefaultTitle": "Default Category",

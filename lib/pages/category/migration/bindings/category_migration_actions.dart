@@ -39,7 +39,9 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
         includeParentCategories: true,
         categoryFilter: (c) async => (counts[c.id] ?? 0) > 0,
         showTransactionCount: true,
-        ledgerId: ref.read(currentLedgerIdProvider));
+        ledgerId: ref.read(currentLedgerIdProvider),
+        sharedCategoryHint:
+            AppLocalizations.of(context).categoryMigrationSharedCategoryHint);
     if (!mounted || picked == null) return;
     setState(() {
       migrationFrom = picked;
@@ -54,8 +56,11 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
         currentCategoryId: migrationTo?.id,
         includeParentCategories: true,
         excludeIds: [migrationFrom!.id],
+        categoryFilter: (c) async => c.id > 0,
         showTransactionCount: true,
-        ledgerId: ref.read(currentLedgerIdProvider));
+        ledgerId: ref.read(currentLedgerIdProvider),
+        sharedCategoryHint:
+            AppLocalizations.of(context).categoryMigrationSharedCategoryHint);
     if (mounted && picked != null) setState(() => migrationTo = picked);
   }
 

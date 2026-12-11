@@ -85,6 +85,7 @@ class RecordingSubcategoryGrid extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final width = box.maxWidth;
         final cell = (width - 3 * spacing) / 4;
+        final centerContent = items.any((item) => item.detail != null);
         return Wrap(spacing: spacing, runSpacing: spacing, children: [
           for (final item in items)
             Builder(builder: (context) {
@@ -113,6 +114,7 @@ class RecordingSubcategoryGrid extends StatelessWidget {
                                             child: item.icon),
                                         selected: item.id == selected,
                                         wrapLabel: true,
+                                        centerContent: centerContent,
                                         onTap: item.enabled
                                             ? () => onSelected(item.id)
                                             : null)))),
@@ -120,6 +122,7 @@ class RecordingSubcategoryGrid extends StatelessWidget {
                           Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(item.detail!,
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(
                                       fontSize: 10,
                                       color: Theme.of(context).hintColor))),

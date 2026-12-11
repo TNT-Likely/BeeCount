@@ -368,11 +368,13 @@ class RecordingSubcategoryChip extends StatelessWidget {
       required this.icon,
       required this.selected,
       required this.onTap,
-      this.wrapLabel = false});
+      this.wrapLabel = false,
+      this.centerContent = false});
   final String label;
   final Widget icon;
   final bool selected;
   final bool wrapLabel;
+  final bool centerContent;
   final VoidCallback? onTap;
 
   @override
@@ -390,24 +392,31 @@ class RecordingSubcategoryChip extends StatelessWidget {
             child: Padding(
                 padding: EdgeInsets.symmetric(
                     horizontal: wrapLabel ? 6 : 7, vertical: 7),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  icon,
-                  const SizedBox(width: 5),
-                  Flexible(
-                      child: Text(label,
-                          maxLines: wrapLabel ? null : 1,
-                          overflow: wrapLabel
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400))),
-                ])),
+                child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: centerContent
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.start,
+                    children: [
+                      icon,
+                      const SizedBox(width: 5),
+                      Flexible(
+                          child: Text(label,
+                              textAlign:
+                                  centerContent ? TextAlign.center : null,
+                              maxLines: wrapLabel ? null : 1,
+                              overflow: wrapLabel
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400))),
+                    ])),
           ),
         ),
       );

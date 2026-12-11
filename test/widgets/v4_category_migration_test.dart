@@ -11,6 +11,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -224,6 +225,73 @@ void main() {
         find.byType(BeeCategoryMigrationPair));
     expect(pair.fromName, isNull);
     expect(await tx(), hasLength(3));
+    await close(t);
+  });
+  testWidgets('共享账本的二级来源笔数居中并说明无法迁移的原因', (t) async {
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1,my_role='editor',sync_id='shared' WHERE id=1");
+    await db.customStatement('''
+      INSERT INTO shared_ledger_categories
+        (ledger_sync_id,sync_id,name,kind,level,parent_sync_id,sort_order,updated_at)
+      VALUES ('shared','owner-food','QA 餐饮','expense',1,NULL,0,1792713600),
+             ('shared','owner-lunch','QA 午餐','expense',2,'owner-food',0,1792713600)
+    ''');
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 38,
+        happenedAt: DateTime(2026, 10, 24),
+        categorySyncIdOverride: 'owner-lunch');
+    await open(t);
+    final strings = l(t);
+    final before = await tx();
+    await t.tap(find
+        .bySemanticsLabel(RegExp('^${strings.categoryMigrationFromLabel} ·')));
+    final chip = find.widgetWithText(RecordingSubcategoryChip, 'QA 午餐');
+    await ready(t, chip);
+    final countLabel = strings.tagTransactionCount(1);
+    final count = find.text(countLabel);
+    final textBounds = t
+        .renderObject<RenderParagraph>(count)
+        .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: countLabel.length))
+        .map((box) => box.toRect())
+        .reduce((first, second) => first.expandToInclude(second));
+    final chipWidget = t.widget<RecordingSubcategoryChip>(chip);
+    final labelBounds = t.getRect(find.text('QA 午餐'));
+    final iconBounds = t.getRect(find.byWidget(chipWidget.icon));
+    final center = t.getCenter(chip).dx;
+    expect(
+        textBounds.shift(t.getTopLeft(count)).center.dx, closeTo(center, .5));
+    expect(
+        labelBounds.expandToInclude(iconBounds).center.dx, closeTo(center, .5));
+    expect(
+        find.text(strings.categoryMigrationSharedCategoryHint), findsOneWidget);
+    expect(chipWidget.onTap, isNull);
+    await t.tap(chip);
+    await t.pumpAndSettle();
+    expect(find.byType(CategorySelectorDialog), findsOneWidget);
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    expect(
+        t
+            .widget<BeeCategoryMigrationPair>(
+                find.byType(BeeCategoryMigrationPair))
+            .fromName,
+        isNull);
+    expect(await tx(), before);
+    await close(t);
+
+    await open(t, preselect: source);
+    await t.tap(find
+        .bySemanticsLabel(RegExp('^${strings.categoryMigrationToLabel} ·')));
+    await ready(t, chip);
+    expect(
+        find.text(strings.categoryMigrationSharedCategoryHint), findsOneWidget);
+    expect(t.widget<RecordingSubcategoryChip>(chip).onTap, isNull);
+    expect(
+        find.byKey(const ValueKey('category-picker-use-parent')), findsNothing);
+    expect(await tx(), before);
     await close(t);
   });
   testWidgets('来源预选与父级目标保留，确认显示跨账本2笔；取消不写', (t) async {
