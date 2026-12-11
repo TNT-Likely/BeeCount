@@ -92,39 +92,25 @@ class RecordingSubcategoryGrid extends StatelessWidget {
               return SizedBox(
                   key: item.id == selected ? selectedAnchorKey : null,
                   width: cell * span + spacing * (span - 1),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ConstrainedBox(
-                            constraints: const BoxConstraints(
-                                minHeight: minimumItemHeight),
-                            child: Opacity(
-                                opacity: item.enabled ? 1 : .4,
-                                child: Tooltip(
-                                    message: item.label,
-                                    child: RecordingSubcategoryChip(
-                                        key: ValueKey(
-                                            'recording-category-${item.id}'),
-                                        label: item.label,
-                                        icon: SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: item.icon),
-                                        selected: item.id == selected,
-                                        wrapLabel: true,
-                                        onTap: item.enabled
-                                            ? () => onSelected(item.id)
-                                            : null)))),
-                        if (item.detail != null)
-                          Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(item.detail!,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 10,
-                                      color: Theme.of(context).hintColor))),
-                      ]));
+                  child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minHeight: minimumItemHeight),
+                      child: Opacity(
+                          opacity: item.enabled ? 1 : .4,
+                          child: Tooltip(
+                              message: item.label,
+                              child: RecordingSubcategoryChip(
+                                  key:
+                                      ValueKey('recording-category-${item.id}'),
+                                  label: item.label,
+                                  detail: item.detail,
+                                  icon: SizedBox(
+                                      width: 16, height: 16, child: item.icon),
+                                  selected: item.id == selected,
+                                  wrapLabel: true,
+                                  onTap: item.enabled
+                                      ? () => onSelected(item.id)
+                                      : null)))));
             }),
         ]);
       });

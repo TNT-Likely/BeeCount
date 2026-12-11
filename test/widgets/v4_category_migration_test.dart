@@ -256,14 +256,15 @@ void main() {
     await open(t);
     final strings = l(t);
     final before = await tx();
-    await t.tap(find.bySemanticsLabel(
-        RegExp('^' + strings.categoryMigrationFromLabel + ' ·')));
+    await t.tap(find
+        .bySemanticsLabel(RegExp('^${strings.categoryMigrationFromLabel} ·')));
     final chip = find.widgetWithText(RecordingSubcategoryChip, '合成咖啡');
     await ready(t, chip);
     expect(find.text('QA 餐饮'), findsNothing);
     expect(find.text('QA 午餐'), findsNothing);
     final countLabel = strings.tagTransactionCount(2);
-    final count = find.text(countLabel);
+    final count = find.descendant(of: chip, matching: find.text(countLabel));
+    expect(count, findsOneWidget);
     final textBounds = t
         .renderObject<RenderParagraph>(count)
         .getBoxesForSelection(
@@ -276,7 +277,9 @@ void main() {
     expect(textBounds.shift(t.getTopLeft(count)).center.dx,
         closeTo(bounds.center.dx, .5));
     expect(iconBounds.left, closeTo(bounds.left + 6, .5));
-    await t.tap(chip);
+    final tapArea = find.descendant(of: chip, matching: find.byType(InkWell));
+    expect(t.getRect(tapArea).contains(t.getCenter(count)), isTrue);
+    await t.tap(count);
     await t.pumpAndSettle();
     expect(find.byType(CategorySelectorDialog), findsNothing);
     expect(
