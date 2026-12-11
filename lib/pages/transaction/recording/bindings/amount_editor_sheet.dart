@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_category_section.dart';
 import '../../../../data/db.dart';
+import '../../../../data/recording_category_usage.dart';
+import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../providers/shared_ledger_providers.dart';
 import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -177,24 +179,37 @@ RecordingAuthor _author(
       image: absolute == null ? null : NetworkImage(absolute));
 }
 
-class _RecordingCategoryColumnsControl extends ConsumerStatefulWidget {
-  const _RecordingCategoryColumnsControl({required this.headingStyle});
+class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
+  const _RecordingCategoryPreferenceControl({
+    required this.heading,
+    required this.headingStyle,
+    required this.hint,
+    required this.items,
+    required this.preference,
+    required this.defaultValue,
+    required this.save,
+  });
 
+  final String heading;
   final TextStyle headingStyle;
+  final String hint;
+  final List<BeeSegment<T>> items;
+  final ProviderListenable<AsyncValue<T>> preference;
+  final T defaultValue;
+  final Future<void> Function(WidgetRef, T) save;
 
   @override
-  ConsumerState<_RecordingCategoryColumnsControl> createState() =>
-      _RecordingCategoryColumnsControlState();
+  ConsumerState<_RecordingCategoryPreferenceControl<T>> createState() =>
+      _RecordingCategoryPreferenceControlState<T>();
 }
 
-class _RecordingCategoryColumnsControlState
-    extends ConsumerState<_RecordingCategoryColumnsControl> {
+class _RecordingCategoryPreferenceControlState<T>
+    extends ConsumerState<_RecordingCategoryPreferenceControl<T>> {
   bool _saving = false;
   bool _saveFailed = false;
 
-  Future<void> _select(int columns) async {
-    if (_saving ||
-        ref.read(recordingCategoryColumnsProvider).valueOrNull == columns) {
+  Future<void> _select(T value) async {
+    if (_saving || ref.read(widget.preference).valueOrNull == value) {
       return;
     }
     setState(() {
@@ -203,9 +218,7 @@ class _RecordingCategoryColumnsControlState
     });
     var failed = false;
     try {
-      await ref
-          .read(recordingCategoryColumnsProvider.notifier)
-          .setColumns(columns);
+      await widget.save(ref, value);
     } catch (_) {
       failed = true;
     }
@@ -219,23 +232,20 @@ class _RecordingCategoryColumnsControlState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final preference = ref.watch(recordingCategoryColumnsProvider);
+    final preference = ref.watch(widget.preference);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(l10n.v4RecordingCategoryColumns, style: widget.headingStyle),
+        Text(widget.heading, style: widget.headingStyle),
         const SizedBox(height: 8),
-        BeeSegmented<int>(
-          items: [
-            BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
-            BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
-          ],
-          value: preference.valueOrNull ?? 4,
+        BeeSegmented<T>(
+          items: widget.items,
+          value: preference.valueOrNull ?? widget.defaultValue,
           onChanged: _saving || preference.isLoading ? null : _select,
         ),
         const SizedBox(height: 6),
-        Text(l10n.v4RecordingCategoryColumnsScope),
+        Text(widget.hint),
         if (_saveFailed) ...[
           const SizedBox(height: 8),
           BeeStatus(label: l10n.v4RecordingSaveFailed, tone: BeeTone.error),
@@ -1147,7 +1157,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       });
 
   Future<void> showRecordingOptions() =>
-      _showFlagsDialog(showCategoryColumns: true);
+      _showFlagsDialog(showCategoryPreferences: true);
 
   Future<void> _pickCardAccount() async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1457,7 +1467,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     return _buildRowContent(selectedTags, _pendingAttachments.length, []);
   }
 
-  Future<void> _showFlagsDialog({bool showCategoryColumns = false}) async {
+  Future<void> _showFlagsDialog({bool showCategoryPreferences = false}) async {
     if (widget.transactionKind == 'transfer') return;
     final l10n = AppLocalizations.of(context);
     final primary = ref.read(displaySkinPrimaryColorProvider);
@@ -1505,19 +1515,51 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             return _editorDialog(
               backgroundColor: BeeTokens.surface(context),
               title: Text(
-                showCategoryColumns
+                showCategoryPreferences
                     ? l10n.txFlagMoreOptions
                     : l10n.txFlagDialogTitle,
                 style:
                     headingStyle.copyWith(fontSize: 17.0.scaled(context, ref)),
               ),
-              content: showCategoryColumns
+              content: showCategoryPreferences
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _RecordingCategoryColumnsControl(
-                            headingStyle: headingStyle),
+                        _RecordingCategoryPreferenceControl<int>(
+                          heading: l10n.v4RecordingCategoryColumns,
+                          headingStyle: headingStyle,
+                          hint: l10n.v4RecordingCategoryColumnsScope,
+                          items: [
+                            BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
+                            BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
+                          ],
+                          preference: recordingCategoryColumnsProvider,
+                          defaultValue: 4,
+                          save: (ref, value) => ref
+                              .read(recordingCategoryColumnsProvider.notifier)
+                              .setColumns(value),
+                        ),
+                        const SizedBox(height: 14),
+                        _RecordingCategoryPreferenceControl<
+                            RecordingCategorySort>(
+                          heading: l10n.v4RecordingCategorySort,
+                          headingStyle: headingStyle,
+                          hint: l10n.v4RecordingCategorySortHint,
+                          items: [
+                            BeeSegment(RecordingCategorySort.custom,
+                                l10n.v4RecordingCategorySortCustom),
+                            BeeSegment(RecordingCategorySort.count,
+                                l10n.v4RecordingCategorySortCount),
+                            BeeSegment(RecordingCategorySort.recent,
+                                l10n.v4RecordingCategorySortRecent),
+                          ],
+                          preference: recordingCategorySortProvider,
+                          defaultValue: RecordingCategorySort.custom,
+                          save: (ref, value) => ref
+                              .read(recordingCategorySortProvider.notifier)
+                              .setSort(value),
+                        ),
                         const Divider(height: 24),
                         Text(l10n.txFlagDialogTitle, style: headingStyle),
                         flags,

@@ -7,12 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
+import '../../../../data/recording_category_usage.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_edit_page.dart';
 import '../../../category/category_manage_page.dart';
 import '../../../../providers.dart';
+import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../providers/shared_ledger_providers.dart';
+import '../../../../services/system/logger_service.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
@@ -30,6 +33,39 @@ final recordingCategoriesProvider = FutureProvider.family<List<Category>,
   final scope = await repo.db.loadLedgerPickerContext(query.ledgerId);
   return repo.db.filterCategoriesForLedger(all, scope,
       kind: query.kind, topLevelOnly: false);
+});
+
+typedef _RecordingCategoryDraft = ({int ledgerId, String kind, Object session});
+
+// Read usage once per draft and scope. The next editor (including "continue
+// adding") gets a fresh snapshot. Sync can still refresh the category list.
+final _categoryUsageProvider = FutureProvider.autoDispose
+    .family<List<RecordingCategoryUsage>, _RecordingCategoryDraft>(
+        (ref, draft) async {
+  final db = ref.watch(repositoryProvider.select(
+    (repo) => repo is LocalRepository ? repo.db : null,
+  ));
+  if (db == null) return const [];
+  try {
+    return await db.loadRecordingCategoryUsage(
+        ledgerId: draft.ledgerId, kind: draft.kind);
+  } catch (error) {
+    logger.warning('Recording', '读取分类排序数据失败', error);
+    return const [];
+  }
+});
+
+final _orderedCategoriesProvider = Provider.autoDispose
+    .family<AsyncValue<List<Category>>, _RecordingCategoryDraft>((ref, draft) {
+  final categories = ref.watch(recordingCategoriesProvider(
+      (ledgerId: draft.ledgerId, kind: draft.kind)));
+  final sort = ref.watch(recordingCategorySortProvider.select(
+      (preference) => preference.valueOrNull ?? RecordingCategorySort.custom));
+  if (sort == RecordingCategorySort.custom) return categories;
+  final usage = ref.watch(_categoryUsageProvider(draft));
+  if (usage.isLoading && !categories.hasError) return const AsyncLoading();
+  return categories.whenData((all) =>
+      orderRecordingCategories(all, usage.valueOrNull ?? const [], sort));
 });
 
 /// Compact presentation when the viewport cannot accommodate a full grid tile.
@@ -99,11 +135,14 @@ class RecordingCategorySection extends ConsumerStatefulWidget {
 
 class _RecordingCategorySectionState
     extends ConsumerState<RecordingCategorySection> {
+  final _draftSession = Object();
+  _RecordingCategoryDraft get _draft =>
+      (ledgerId: widget.ledgerId, kind: widget.kind, session: _draftSession);
   int? _expandedId;
   bool _hasExpansionOverride = false;
   final _childScroll = ScrollController();
   final _selectedChildAnchor = GlobalKey();
-  int? _revealedParent, _revealedChild;
+  int? _revealedParent, _revealedChild, _revealedChildIndex;
   bool _fallbackPending = false;
   VoidCallback? _detailsAction;
 
@@ -128,12 +167,16 @@ class _RecordingCategorySectionState
     super.dispose();
   }
 
-  void _revealChild(int parentId) {
-    if (_revealedParent == parentId && _revealedChild == widget.selectedId) {
+  void _revealChild(int parentId, int childIndex) {
+    if (childIndex < 0 ||
+        (_revealedParent == parentId &&
+            _revealedChild == widget.selectedId &&
+            _revealedChildIndex == childIndex)) {
       return;
     }
     _revealedParent = parentId;
     _revealedChild = widget.selectedId;
+    _revealedChildIndex = childIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final target = _selectedChildAnchor.currentContext;
@@ -168,6 +211,7 @@ class _RecordingCategorySectionState
 
   Future<void> _more({int? initialParent}) async {
     final l10n = AppLocalizations.of(context);
+    final draft = _draft;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
     final result = await showBeeSheet<Category>(
       context,
@@ -176,7 +220,7 @@ class _RecordingCategorySectionState
           height: MediaQuery.sizeOf(context).height * .65,
           child: Consumer(
               builder: (sheetContext, ref, _) => ref
-                  .watch(recordingCategoriesProvider(query))
+                  .watch(_orderedCategoriesProvider(draft))
                   .when(
                       skipLoadingOnReload: true,
                       loading: () =>
@@ -403,7 +447,10 @@ class _RecordingCategorySectionState
         onSelected: (id) => widget
             .onSelected(children.firstWhere((c) => c.id.toString() == id)),
       );
-      if (!widget.showAll) _revealChild(expandedParent!.id);
+      if (!widget.showAll) {
+        _revealChild(expandedParent!.id,
+            children.indexWhere((child) => child.id == widget.selectedId));
+      }
       return Container(
         key: const ValueKey('recording-subcategory-group'),
         margin: const EdgeInsets.symmetric(vertical: childGap),
@@ -497,7 +544,8 @@ class _RecordingCategorySectionState
                 MediaQuery.viewPaddingOf(context).vertical <
             720;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
-    return ref.watch(recordingCategoriesProvider(query)).when(
+    final ordered = ref.watch(_orderedCategoriesProvider(_draft));
+    return ordered.when(
       skipLoadingOnReload: true,
       loading: () {
         _placeMoreInDetails(false);

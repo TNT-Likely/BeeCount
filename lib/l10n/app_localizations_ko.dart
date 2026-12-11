@@ -8951,6 +8951,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get v4RecordingCategoryColumnsScope => 'Applies to income and expense entry on this device';
 
   @override
+  String get v4RecordingCategorySort => 'Category order';
+
+  @override
+  String get v4RecordingCategorySortCustom => 'Custom';
+
+  @override
+  String get v4RecordingCategorySortCount => 'By count';
+
+  @override
+  String get v4RecordingCategorySortRecent => 'Recent';
+
+  @override
+  String get v4RecordingCategorySortHint => 'Recent uses transaction dates in the current ledger';
+
+  @override
   String get v4RecordingCalculationHint => 'Calculate with + − × ÷';
 
   @override

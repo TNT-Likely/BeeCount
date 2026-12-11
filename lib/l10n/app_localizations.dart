@@ -16792,6 +16792,36 @@ abstract class AppLocalizations {
   /// **'Applies to income and expense entry on this device'**
   String get v4RecordingCategoryColumnsScope;
 
+  /// No description provided for @v4RecordingCategorySort.
+  ///
+  /// In en, this message translates to:
+  /// **'Category order'**
+  String get v4RecordingCategorySort;
+
+  /// No description provided for @v4RecordingCategorySortCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get v4RecordingCategorySortCustom;
+
+  /// No description provided for @v4RecordingCategorySortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'By count'**
+  String get v4RecordingCategorySortCount;
+
+  /// No description provided for @v4RecordingCategorySortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get v4RecordingCategorySortRecent;
+
+  /// No description provided for @v4RecordingCategorySortHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent uses transaction dates in the current ledger'**
+  String get v4RecordingCategorySortHint;
+
   /// No description provided for @v4RecordingCalculationHint.
   ///
   /// In en, this message translates to:
