@@ -7,10 +7,10 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:decimal/decimal.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
+import 'recording_amount_calculator.dart';
 import 'recording_category_section.dart';
 import '../../../../data/db.dart';
 import '../../../../providers/shared_ledger_providers.dart';
@@ -331,7 +331,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
 }
 
 class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
-  late String _amountStr;
+  late final RecordingAmountCalculator _calc;
   late DateTime _date;
   int? _selectedAccountId;
   bool _accountChoiceTouched = false;
@@ -342,7 +342,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   // and historical values need protection even before they have been edited.
   bool get hasContentToDiscard =>
       _hasCardDraft ||
-      (double.tryParse(_amountStr) ?? 0) != 0 ||
+      _calc.effectiveTotal != 0 ||
       _noteCtrl.text.trim().isNotEmpty ||
       _selectedTagIds.isNotEmpty ||
       _excludeFromStats ||
@@ -361,9 +361,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   final TextEditingController _noteCtrl = TextEditingController();
-  // 运算缓存：支持简单 + / - 键入累计
-  double _acc = 0;
-  String? _op; // 最近一次运算符，null 表示尚未进入运算模式
   // 两个运算符键各自独立的模式(false=加/减,true=乘/除),长按各自切换,互不影响。
   bool _mulKey1 = false; // 键1:+ ↔ ×
   bool _mulKey2 = false; // 键2:− ↔ ÷
@@ -422,13 +419,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _loadAccountCurrency(widget.initialAccountId!);
     }
     // 保留原始小数（最多两位），避免编辑已有记录时小数被截断为整数
-    final init = widget.initialAmount ?? 0;
-    final s = init.toStringAsFixed(2);
-    // 去除多余 0 和结尾的小数点
-    final trimmed = s.contains('.')
-        ? s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
-        : s;
-    _amountStr = trimmed.isEmpty ? '0' : trimmed;
+    _calc = RecordingAmountCalculator(initialAmount: widget.initialAmount);
     _noteCtrl.text = widget.initialNote ?? '';
 
     // 监听焦点变化
@@ -692,9 +683,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         if (mounted) _maybeAutoFetchRate();
       });
     }
-    final current = double.tryParse(_amountStr) ?? 0.0;
-    final amount = _op == null ? current : _compute(_acc, _op!, current).abs();
-    final preview = (rate != null && rate > 0) ? (amount * rate) : null;
+    final amount = _calc.effectiveTotal.abs();
+    final preview =
+        (rate != null && rate > 0 && amount.isFinite) ? (amount * rate) : null;
     final rateMissing = rate == null && !_fetchingRate;
 
     if (widget.cardLayout) {
@@ -721,34 +712,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   void _append(String s) {
-    setState(() {
-      if (s == '.') {
-        if (_amountStr.contains('.')) return;
-      }
-      // 限制两位小数
-      if (_amountStr.contains('.')) {
-        final dot = _amountStr.indexOf('.');
-        final decimals = _amountStr.length - dot - 1;
-        if (s != '.' && decimals >= 2) return;
-      }
-      // 去除前导 0
-      if (_amountStr == '0' && s != '.') {
-        _amountStr = s;
-      } else if (_amountStr == '-0' && s != '.') {
-        _amountStr = '-$s';
-      } else {
-        _amountStr += s;
-      }
-    });
+    setState(() => _calc.append(s));
     SystemSound.play(SystemSoundType.click);
   }
 
   void _backspace() {
-    setState(() {
-      if (_amountStr.isEmpty) return;
-      _amountStr = _amountStr.substring(0, _amountStr.length - 1);
-      if (_amountStr.isEmpty) _amountStr = '0';
-    });
+    setState(() => _calc.backspace());
     SystemSound.play(SystemSoundType.click);
   }
 
@@ -760,8 +729,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
 
-    final current = double.tryParse(_amountStr) ?? 0.0;
-    final total = _op == null ? current : _compute(_acc, _op!, current);
+    final total = _calc.effectiveTotal;
     if (!total.isFinite || total.abs() <= 0) return;
 
     setState(() => _isSubmitting = true);
@@ -855,47 +823,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     }
   }
 
-  /// 用 Decimal 精确运算(避免浮点漂移,如 0.1+0.2),左到右无运算符优先级,
-  /// 除零保护;结果四舍五入到最多两位小数(金额精度)。
-  double _compute(double a, String op, double b) {
-    final da = Decimal.parse(a.toStringAsFixed(2));
-    final db = Decimal.parse(b.toStringAsFixed(2));
-    final Decimal r;
-    switch (op) {
-      case '+':
-        r = da + db;
-        break;
-      case '-':
-        r = da - db;
-        break;
-      case '×':
-        r = da * db;
-        break;
-      case '÷':
-        if (db == Decimal.zero) return a; // 除零保护:保持被除数不变
-        r = (da.toRational() / db.toRational())
-            .toDecimal(scaleOnInfinitePrecision: 12);
-        break;
-      default:
-        return b;
-    }
-    return r.round(scale: 2).toDouble();
-  }
-
-  /// 运算符显示字形(减号用真减号 −,而非连字符 -)。
-  String _opGlyph(String op) {
-    switch (op) {
-      case '-':
-        return '−';
-      case '×':
-        return '×';
-      case '÷':
-        return '÷';
-      default:
-        return '+';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
@@ -904,37 +831,16 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final extraPadding =
         (_noteFieldHasFocus && keyboardHeight > 0) ? 100.0 : 0.0;
 
-    double parsed() => double.tryParse(_amountStr) ?? 0.0;
-
     void applyOp(String op) {
-      final cur = parsed();
-      if (_op == null) {
-        // 首次点击运算符，将当前值存入累加器
-        _acc = cur;
-      } else {
-        // 左到右:先把上一个运算符算掉
-        _acc = _compute(_acc, _op!, cur);
-      }
-      _op = op;
-      _amountStr = '0';
+      _calc.applyOperator(op);
       HapticFeedback.selectionClick();
       SystemSound.play(SystemSoundType.click);
       setState(() {});
     }
 
-    // 计算等号：完成当前运算，将结果存入 _amountStr，清空运算状态
+    // 计算等号：完成当前运算，将结果存入输入串，清空运算状态
     void applyEquals() {
-      if (_op == null) return; // 没有运算符，不执行
-      final cur = parsed();
-      final total = _compute(_acc, _op!, cur);
-      // 格式化结果
-      final s = total.abs().toStringAsFixed(2);
-      final trimmed = s.contains('.')
-          ? s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
-          : s;
-      _amountStr = trimmed.isEmpty ? '0' : trimmed;
-      _acc = 0;
-      _op = null;
+      if (!_calc.applyEquals()) return; // 没有运算符，不执行
       HapticFeedback.selectionClick();
       SystemSound.play(SystemSoundType.click);
       setState(() {});
@@ -964,23 +870,17 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             RecordingLegacyAmount(
-                amount: _amountStr,
+                amount: _calc.legacyAmountText,
                 currency: _buildCurrencyChip(context),
                 authors: widget.editingTransactionId == null
                     ? null
                     : _TxAuthorAvatars(
                         editingTransactionId: widget.editingTransactionId!),
-                accumulated: _acc
-                    .abs()
-                    .toStringAsFixed(2)
-                    .replaceFirst(RegExp(r'\.?0+$'), ''),
-                operator: _op == null ? null : _opGlyph(_op!),
-                result: _op == null
-                    ? null
-                    : _compute(_acc, _op!, parsed())
-                        .abs()
-                        .toStringAsFixed(2)
-                        .replaceFirst(RegExp(r'\.?0+$'), ''),
+                accumulated: _calc.legacyAccumulatedText,
+                operator: _calc.hasOperator
+                    ? RecordingAmountCalculator.operatorGlyph(_calc.operator!)
+                    : null,
+                result: _calc.legacyResultText,
                 conversion: _buildCurrencySection(context)),
             const SizedBox(height: 10),
             RecordingNoteField(
@@ -1063,15 +963,17 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 },
                 dateLabel: fmtDate(_date),
                 timeLabel: showTime ? fmtTime(_date) : null,
-                calculating: _op != null,
+                calculating: _calc.hasOperator,
                 saving: _isSubmitting,
-                enabled: (_op != null || parsed().abs() > 0) && !_isSubmitting,
+                enabled:
+                    (_calc.hasOperator || _calc.currentInputValue.abs() > 0) &&
+                        !_isSubmitting,
                 continueAdding: widget.allowContinueAdding,
                 finishLabel: AppLocalizations.of(context).commonFinish,
                 doubleTapLabel:
                     AppLocalizations.of(context).transactionDoubleTapHint,
                 onFinish: () {
-                  if (_op != null) {
+                  if (_calc.hasOperator) {
                     applyEquals();
                     return;
                   }
@@ -1099,8 +1001,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   bool get _hasCardDraft =>
       widget.externalDraftChanged ||
-      _op != null ||
-      (double.tryParse(_amountStr) ?? 0) != (widget.initialAmount ?? 0) ||
+      _calc.hasOperator ||
+      _calc.currentInputValue != (widget.initialAmount ?? 0) ||
       _noteCtrl.text != (widget.initialNote ?? '') ||
       _selectedAccountId != widget.initialAccountId ||
       _pickedCurrency != widget.initialCurrencyCode?.toUpperCase() ||
@@ -1140,11 +1042,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  void _clearCardAmount() => setState(() {
-        _amountStr = '0';
-        _acc = 0;
-        _op = null;
-      });
+  void _clearCardAmount() => setState(_calc.clear);
 
   Future<void> showRecordingOptions() =>
       _showFlagsDialog(showCategoryColumns: true);
@@ -1254,8 +1152,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Widget _buildCardLayout(BuildContext context, ValueChanged<String> applyOp,
       VoidCallback applyEquals) {
     final l10n = AppLocalizations.of(context);
-    final current = double.tryParse(_amountStr) ?? 0;
-    final total = _op == null ? current : _compute(_acc, _op!, current);
+    final total = _calc.effectiveTotal;
     final valid = widget.canSubmit &&
         total.isFinite &&
         total.abs() > 0 &&
@@ -1280,9 +1177,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             <TransactionAttachment>[];
     final attachmentCount =
         savedAttachments.length + _pendingAttachments.length;
-    final amount = _op == null
-        ? (_amountStr.contains('.') ? _amountStr : current.toStringAsFixed(2))
-        : '${_acc.toStringAsFixed(2)} ${_opGlyph(_op!)} $_amountStr';
+    final amount = _calc.cardDisplayText;
     Widget meta(String key, String icon, String label, VoidCallback onTap,
             {Widget? child}) =>
         RecordingMetaControl(
@@ -1308,7 +1203,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             name: ledger?.name ?? '',
             onTap: widget.onLedgerChanged == null ? null : _pickCardLedger),
         amount: amount,
-        hint: _op == null
+        hint: !_calc.hasOperator || !total.isFinite
             ? l10n.v4RecordingCalculationHint
             : '= ${total.abs().toStringAsFixed(2)}',
         conversion: _txCurrency() == ref.watch(currentLedgerCurrencyProvider)

@@ -1196,6 +1196,106 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  recordingTest('计算器切换运算符不归零、退格删除运算符及显式输入 0 与小数点补全', (tester) async {
+    String amountText() => tester
+        .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+        .data!;
+    bool saveEnabled() =>
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
+            .onPressed !=
+        null;
+
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+
+    // 1. 输入 12 ×：不补假 0，提示 = 12.00，保存按钮保持可用
+    await key(tester, '1');
+    await key(tester, '2');
+    await key(tester, '×');
+    expect(amountText(), '12.00 ×');
+    expect(find.text('= 12.00'), findsOneWidget);
+    expect(saveEnabled(), isTrue);
+
+    // 2. 未输入右操作数直接切换运算符：不把 12 × 0 算成 0
+    await key(tester, '+');
+    expect(amountText(), '12.00 +');
+    expect(find.text('= 12.00'), findsOneWidget);
+    await key(tester, '÷');
+    expect(amountText(), '12.00 ÷');
+    await key(tester, '×');
+    expect(amountText(), '12.00 ×');
+
+    // 3. 显式输入 0 参与乘法：12 × 0 = 0，保存禁用；退格后恢复 12.00 × 与保存可用
+    await key(tester, '0');
+    expect(amountText(), '12.00 × 0');
+    expect(find.text('= 0.00'), findsOneWidget);
+    expect(saveEnabled(), isFalse);
+    await key(tester, '⌫');
+    expect(amountText(), '12.00 ×');
+    expect(find.text('= 12.00'), findsOneWidget);
+    expect(saveEnabled(), isTrue);
+
+    // 4. 输入右操作数 3 后连续退格：删右操作数 -> 删运算符 -> 删左操作数
+    await key(tester, '3');
+    expect(amountText(), '12.00 × 3');
+    await key(tester, '⌫');
+    expect(amountText(), '12.00 ×');
+    await key(tester, '⌫');
+    expect(amountText(), '12.00');
+    await key(tester, '⌫');
+    expect(amountText(), '1.00');
+
+    // 5. 空右操作数直接按小数点自动补全 0.，如 1 + .5 = 1.5
+    await key(tester, '+');
+    await key(tester, '.');
+    expect(amountText(), '1.00 + 0.');
+    await key(tester, '5');
+    expect(amountText(), '1.00 + 0.5');
+    expect(find.text('= 1.50'), findsOneWidget);
+
+    // 6. 悬空运算符直接保存：先等号收敛为 1.5，再按 × 悬空直接点保存仍存 1.5
+    await press(tester, 'recording-equals');
+    await tester.pump();
+    expect(amountText(), '1.5');
+    await key(tester, '×');
+    expect(amountText(), '1.50 ×');
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = await db.select(db.transactions).get();
+    expect(saved, hasLength(1));
+    expect(saved.single.amount, 1.5);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('编辑已有金额输入运算符后退格还原不触发放弃草稿弹窗', (tester) async {
+    await open(tester,
+        page: TransactionEditorPage(
+          initialCategoryId: foodId,
+          initialKind: 'expense',
+          initialAmount: 12.5,
+          quickAdd: true,
+        ));
+    await key(tester, '×');
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '12.50 ×');
+    await key(tester, '⌫');
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '12.5');
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('打开记账'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   recordingTest('二级分类自定义图片使用真实图片，缺失图片可回退', (tester) async {
     final temporary = Directory.systemTemp.createTempSync('beecount-v4-icon-');
     const channel = MethodChannel('plugins.flutter.io/path_provider');

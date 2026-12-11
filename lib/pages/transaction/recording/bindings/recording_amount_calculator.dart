@@ -1,0 +1,230 @@
+import 'package:decimal/decimal.dart';
+
+/// 记账内置计算器状态机（纯逻辑，供 v4 卡片键盘、转账与旧版弹窗共用）。
+///
+/// 关键不变量：
+/// - `_operator == null` 时，`_input` 始终非空（最小为 `'0'`）。
+/// - `_operator != null` 时，`_input == ''` 表示尚未输入右操作数（待输入态）；
+///   `_input.isNotEmpty`（含 `'0'`）表示用户已显式输入右操作数。
+class RecordingAmountCalculator {
+  static const int maxIntegerDigits = 12;
+
+  String _input;
+  String? _leftInput;
+  double _accumulator = 0.0;
+  String? _operator;
+
+  RecordingAmountCalculator({double? initialAmount})
+      : _input = formatInputNumber(initialAmount ?? 0.0);
+
+  String get input => _input;
+  double get accumulator => _accumulator;
+  String? get operator => _operator;
+  bool get hasOperator => _operator != null;
+  bool get hasRightOperand => _operator != null && _input.isNotEmpty;
+  double get currentInputValue =>
+      _normalizeZero(double.tryParse(_input) ?? 0.0);
+
+  /// 当前表达式的有效计算结果（唯一事实源：供提交、实时预览、外币折算共用）。
+  double get effectiveTotal {
+    if (_operator == null) return currentInputValue;
+    if (_input.isEmpty) return _accumulator;
+    return compute(_accumulator, _operator!, currentInputValue);
+  }
+
+  /// v4 卡片主金额行文本（待输入态不补假 `0`、无尾随空格）。
+  String get cardDisplayText {
+    if (_operator == null) {
+      return _input.contains('.')
+          ? _input
+          : _normalizeZero(currentInputValue).toStringAsFixed(2);
+    }
+    final left = _normalizeZero(_accumulator).toStringAsFixed(2);
+    final glyph = operatorGlyph(_operator!);
+    return _input.isEmpty ? '$left $glyph' : '$left $glyph $_input';
+  }
+
+  /// 旧版弹窗左侧累加值文本（保留负号避免视觉误差）。
+  String get legacyAccumulatedText => formatInputNumber(_accumulator);
+
+  /// 旧版弹窗右侧输入文本（待输入态为空串，不补假 `0`）。
+  String get legacyAmountText => _input;
+
+  /// 旧版弹窗底部实时结果文本。
+  String? get legacyResultText {
+    if (_operator == null) return null;
+    final total = effectiveTotal;
+    if (!total.isFinite) return null;
+    return formatInputNumber(total.abs());
+  }
+
+  /// 键入数字 `'0'..'9'` 或小数点 `'.'`。
+  void append(String token) {
+    if (token == '.') {
+      if (_input.contains('.')) return;
+      if (_input.isEmpty) {
+        _input = '0.';
+      } else if (_input == '-') {
+        _input = '-0.';
+      } else {
+        _input += '.';
+      }
+      return;
+    }
+    if (token.length != 1 ||
+        token.codeUnitAt(0) < 48 ||
+        token.codeUnitAt(0) > 57) {
+      return;
+    }
+    if (_input.contains('.')) {
+      final decimals = _input.length - _input.indexOf('.') - 1;
+      if (decimals >= 2) return;
+      _input += token;
+      return;
+    }
+    if (_input.isEmpty || _input == '0') {
+      _input = token;
+      return;
+    }
+    if (_input == '-0') {
+      _input = '-$token';
+      return;
+    }
+    final intDigits =
+        _input.startsWith('-') ? _input.length - 1 : _input.length;
+    if (intDigits >= maxIntegerDigits) return;
+    _input += token;
+  }
+
+  /// 退格：删右操作数 -> 删运算符并还原左操作数 -> 删左操作数 -> 归 `'0'`。
+  void backspace() {
+    if (_operator != null) {
+      if (_input.isNotEmpty) {
+        _input = _input.substring(0, _input.length - 1);
+        if (_input == '-') _input = '';
+        return;
+      }
+      // 右操作数为空：删除运算符并还原左操作数为可编辑数字（优先保留原输入格式）
+      _input = _leftInput ?? formatInputNumber(_accumulator);
+      _leftInput = null;
+      _accumulator = 0.0;
+      _operator = null;
+      return;
+    }
+    if (_input.isEmpty) {
+      _input = '0';
+      return;
+    }
+    _input = _input.substring(0, _input.length - 1);
+    if (_input.isEmpty || _input == '-' || _input == '-0') {
+      _input = '0';
+    }
+  }
+
+  /// 按下运算符：
+  /// - 无运算符：锁存左操作数并进入待输入态；
+  /// - 已有运算符且尚未输入右操作数：原地替换运算符，不触发计算；
+  /// - 已有运算符且已输入右操作数：先从左到右算完上一步，再进入新运算符待输入态。
+  void applyOperator(String op) {
+    final normalizedOp = _normalizeOperator(op);
+    if (_operator == null) {
+      _accumulator = currentInputValue;
+      _leftInput = _input;
+    } else if (_input.isNotEmpty) {
+      final folded = compute(_accumulator, _operator!, currentInputValue);
+      if (!folded.isFinite) return;
+      _accumulator = folded;
+      _leftInput = null;
+    }
+    _operator = normalizedOp;
+    _input = '';
+  }
+
+  /// 按下等号：存在运算符时收敛为单数字结果，返回是否实际执行了结算。
+  bool applyEquals() {
+    if (_operator == null) return false;
+    final total = _input.isEmpty
+        ? _accumulator
+        : compute(_accumulator, _operator!, currentInputValue);
+    if (!total.isFinite) return false;
+    _input = formatInputNumber(total.abs());
+    _leftInput = null;
+    _accumulator = 0.0;
+    _operator = null;
+    return true;
+  }
+
+  /// 清空输入与运算状态。
+  void clear() {
+    _input = '0';
+    _leftInput = null;
+    _accumulator = 0.0;
+    _operator = null;
+  }
+
+  static String _normalizeOperator(String op) => op == '−' ? '-' : op;
+
+  static double _normalizeZero(double value) => value == 0 ? 0.0 : value;
+
+  static String formatInputNumber(double value) {
+    final normalized = value.isFinite ? _normalizeZero(value) : 0.0;
+    final fixed = normalized.toStringAsFixed(2);
+    if (fixed.contains('e') || fixed.contains('E')) {
+      return fixed;
+    }
+    final trimmed = fixed.contains('.')
+        ? fixed
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'\.$'), '')
+        : fixed;
+    return trimmed.isEmpty || trimmed == '-0' ? '0' : trimmed;
+  }
+
+  /// 运算符显示字形（减号用真减号 −，而非连字符 -）。
+  static String operatorGlyph(String op) {
+    switch (_normalizeOperator(op)) {
+      case '-':
+        return '−';
+      case '×':
+        return '×';
+      case '÷':
+        return '÷';
+      default:
+        return '+';
+    }
+  }
+
+  /// 用 Decimal 精确运算（避免浮点漂移，如 0.1 + 0.2），左到右无运算符优先级，
+  /// 除零保护且结果四舍五入到最多两位小数（金额精度），并防范溢出崩溃。
+  static double compute(double a, String op, double b) {
+    if (!a.isFinite || !b.isFinite) {
+      return double.nan;
+    }
+    final da = Decimal.parse(_normalizeZero(a).toStringAsFixed(2));
+    final db = Decimal.parse(_normalizeZero(b).toStringAsFixed(2));
+    final Decimal r;
+    switch (_normalizeOperator(op)) {
+      case '+':
+        r = da + db;
+        break;
+      case '-':
+        r = da - db;
+        break;
+      case '×':
+        r = da * db;
+        break;
+      case '÷':
+        if (db == Decimal.zero) return _normalizeZero(a);
+        r = (da.toRational() / db.toRational())
+            .toDecimal(scaleOnInfinitePrecision: 12);
+        break;
+      default:
+        return _normalizeZero(b);
+    }
+    final result = r.round(scale: 2).toDouble();
+    if (!result.isFinite) {
+      return double.nan;
+    }
+    return _normalizeZero(result);
+  }
+}
