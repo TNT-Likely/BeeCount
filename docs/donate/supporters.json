@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-11",
   "maintainers": [
     "TNT-Likely"
   ],
@@ -28,6 +28,11 @@
     {
       "github": "542474846",
       "name": "542474846",
+      "amountCny": 66
+    },
+    {
+      "github": "shd1ve",
+      "name": "wyhhhh",
       "amountCny": 66
     },
     {
