@@ -24,6 +24,7 @@ import '../ai/providers/ai_provider_manager.dart';
 import '../pages/ai/ai_provider_manage_page.dart'
     show aiProviderListRefreshProvider;
 import 'ai_config_providers.dart';
+import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
 import '../services/system/logger_service.dart';
@@ -598,7 +599,13 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             case ProfileField.incomeColor:
               _applyIncomeColorFromServer(ref, value as bool);
             case ProfileField.appearance:
-              _applyAppearanceFromServer(ref, value as Map<String, dynamic>);
+              final appearance = value as Map<String, dynamic>;
+              if (appearance.isNotEmpty) {
+                _applyAppearanceFromServer(ref, appearance);
+              }
+              unawaited(ref
+                  .read(recordingCategorySortProvider.notifier)
+                  .applyCloudAppearance(engine.provider, appearance));
             case ProfileField.displayName:
               _applyDisplayNameFromServer(ref, value as String);
             case ProfileField.primaryCurrency:
@@ -730,6 +737,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
         currentNoteHistoryScope: ref.read(noteHistoryScopeProvider).name,
         currentNoteHistorySort: ref.read(noteHistorySortProvider).name,
         currentNoteHistoryLimit: ref.read(noteHistoryLimitProvider),
+        currentRecordingCategorySort:
+            ref.read(recordingCategorySortProvider.notifier).configuredSort?.name,
       );
     });
 
@@ -1036,6 +1045,7 @@ Future<void> reconcileProfileToServer({
   required String currentNoteHistoryScope,
   required String currentNoteHistorySort,
   required int currentNoteHistoryLimit,
+  String? currentRecordingCategorySort,
 }) async {
   try {
     final cloud = await cloudProviderFuture;
@@ -1068,9 +1078,13 @@ Future<void> reconcileProfileToServer({
       }
     }
 
-    // appearance
-    if (profile.appearance == null || profile.appearance!.isEmpty) {
+    // A sort-only patch can arrive before initial appearance reconciliation.
+    final remoteAppearance = profile.appearance;
+    const sortKey = RecordingCategorySortPreference.preferenceKey;
+    if (remoteAppearance == null ||
+        remoteAppearance.keys.every((key) => key == sortKey)) {
       try {
+        final sort = remoteAppearance?[sortKey] ?? currentRecordingCategorySort;
         final appearance = <String, dynamic>{
           'header_decoration_style': currentHeaderStyle,
           'compact_amount': currentCompactAmount,
@@ -1080,6 +1094,7 @@ Future<void> reconcileProfileToServer({
           'note_history_scope': currentNoteHistoryScope,
           'note_history_sort': currentNoteHistorySort,
           'note_history_limit': currentNoteHistoryLimit,
+          if (sort != null) sortKey: sort,
         };
         await cloud.updateMyProfileAppearance(appearance: appearance);
         logger.info('CloudSync', 'reconcile: pushed appearance=$appearance');

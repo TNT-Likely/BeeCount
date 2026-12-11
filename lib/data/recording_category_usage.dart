@@ -4,7 +4,18 @@ import 'package:drift/drift.dart' show Variable;
 
 import 'db.dart';
 
-enum RecordingCategorySort { custom, count, recent }
+enum RecordingCategorySort {
+  custom,
+  count,
+  recent;
+
+  static RecordingCategorySort? fromName(Object? value) => switch (value) {
+        'custom' => custom,
+        'count' => count,
+        'recent' => recent,
+        _ => null,
+      };
+}
 
 typedef RecordingCategoryUsage = ({
   int? categoryId,
