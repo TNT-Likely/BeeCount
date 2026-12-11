@@ -783,7 +783,6 @@
     "categoryMigrationFailedTitle": "遷移失敗",
     "categoryMigrationFromHint": "選擇要遷出的分類",
     "categoryMigrationFromLabel": "遷出分類",
-    "categoryMigrationSharedCategoryHint": "此處僅支援遷移自己的分類。共享帳本成員可在有編輯權限的交易中修改分類。",
     "categoryMigrationStartButton": "開始遷移",
     "categoryMigrationTitle": "分類遷移",
     "categoryMigrationToHint": "選擇遷入的分類",

@@ -170,7 +170,8 @@ void main() {
             .singleWhere((c) => c.id == dialog.excludeIds!.single)
             .name,
         selectedName);
-    expect(dialog.ledgerId, 1);
+    expect(dialog.ledgerId, isNull);
+    expect(dialog.transactionCounts?[source], 2);
     await t.enterText(find.byType(TextField), name);
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(RecordingCategoryTile, name));
@@ -203,7 +204,7 @@ void main() {
           .map((r) => r.data)
           .toList();
 
-  testWidgets('来源先选、目标禁用；原分类弹窗保留类型、当前账本笔数和取消草稿', (t) async {
+  testWidgets('来源先选、目标禁用；个人分类弹窗保留类型、实际笔数和取消草稿', (t) async {
     await open(t);
     var pair = t.widget<BeeCategoryMigrationPair>(
         find.byType(BeeCategoryMigrationPair));
@@ -214,10 +215,14 @@ void main() {
     final selector =
         t.widget<CategorySelectorDialog>(find.byType(CategorySelectorDialog));
     expect(selector.includeParentCategories, true);
-    expect(await selector.categoryFilter!((await repo.getCategoryById(parent))!), isFalse);
-    expect(await selector.categoryFilter!((await repo.getCategoryById(source))!), isTrue);
-    expect(selector.showTransactionCount, true);
-    expect(selector.ledgerId, 1);
+    expect(
+        await selector.categoryFilter!((await repo.getCategoryById(parent))!),
+        isFalse);
+    expect(
+        await selector.categoryFilter!((await repo.getCategoryById(source))!),
+        isTrue);
+    expect(selector.transactionCounts?[source], 2);
+    expect(selector.ledgerId, isNull);
     expect(selector.type, 'expense');
     await t.tap(find.byType(CloseButton));
     await t.pumpAndSettle();
@@ -227,29 +232,37 @@ void main() {
     expect(await tx(), hasLength(3));
     await close(t);
   });
-  testWidgets('共享账本的二级来源笔数居中并说明无法迁移的原因', (t) async {
-    await db.customStatement(
-        "UPDATE ledgers SET is_shared=1,my_role='editor',sync_id='shared' WHERE id=1");
+  testWidgets('共享账本下只显示个人分类，二级笔数居中且名称保持左对齐', (t) async {
+    await db.customStatement('''
+      INSERT INTO ledgers(id,name,currency,sync_id,is_shared,my_role)
+      VALUES(3,'共享复核','CNY','shared',1,'editor')
+    ''');
     await db.customStatement('''
       INSERT INTO shared_ledger_categories
         (ledger_sync_id,sync_id,name,kind,level,parent_sync_id,sort_order,updated_at)
       VALUES ('shared','owner-food','QA 餐饮','expense',1,NULL,0,1792713600),
              ('shared','owner-lunch','QA 午餐','expense',2,'owner-food',0,1792713600)
     ''');
-    await repo.addTransaction(
-        ledgerId: 1,
-        type: 'expense',
-        amount: 38,
-        happenedAt: DateTime(2026, 10, 24),
-        categorySyncIdOverride: 'owner-lunch');
+    final local = (await repo.getCategoryById(source))!;
+    for (final syncId in ['owner-lunch', local.syncId!]) {
+      await repo.addTransaction(
+          ledgerId: 3,
+          type: 'expense',
+          amount: 38,
+          happenedAt: DateTime(2026, 10, 24),
+          categorySyncIdOverride: syncId);
+    }
+    container.read(currentLedgerIdProvider.notifier).state = 3;
     await open(t);
     final strings = l(t);
     final before = await tx();
-    await t.tap(find
-        .bySemanticsLabel(RegExp('^${strings.categoryMigrationFromLabel} ·')));
-    final chip = find.widgetWithText(RecordingSubcategoryChip, 'QA 午餐');
+    await t.tap(find.bySemanticsLabel(
+        RegExp('^' + strings.categoryMigrationFromLabel + ' ·')));
+    final chip = find.widgetWithText(RecordingSubcategoryChip, '合成咖啡');
     await ready(t, chip);
-    final countLabel = strings.tagTransactionCount(1);
+    expect(find.text('QA 餐饮'), findsNothing);
+    expect(find.text('QA 午餐'), findsNothing);
+    final countLabel = strings.tagTransactionCount(2);
     final count = find.text(countLabel);
     final textBounds = t
         .renderObject<RenderParagraph>(count)
@@ -258,39 +271,27 @@ void main() {
         .map((box) => box.toRect())
         .reduce((first, second) => first.expandToInclude(second));
     final chipWidget = t.widget<RecordingSubcategoryChip>(chip);
-    final labelBounds = t.getRect(find.text('QA 午餐'));
+    final bounds = t.getRect(chip);
     final iconBounds = t.getRect(find.byWidget(chipWidget.icon));
-    final center = t.getCenter(chip).dx;
-    expect(
-        textBounds.shift(t.getTopLeft(count)).center.dx, closeTo(center, .5));
-    expect(
-        labelBounds.expandToInclude(iconBounds).center.dx, closeTo(center, .5));
-    expect(
-        find.text(strings.categoryMigrationSharedCategoryHint), findsOneWidget);
-    expect(chipWidget.onTap, isNull);
+    expect(textBounds.shift(t.getTopLeft(count)).center.dx,
+        closeTo(bounds.center.dx, .5));
+    expect(iconBounds.left, closeTo(bounds.left + 6, .5));
     await t.tap(chip);
     await t.pumpAndSettle();
-    expect(find.byType(CategorySelectorDialog), findsOneWidget);
-    await t.tap(find.byType(CloseButton));
-    await t.pumpAndSettle();
+    expect(find.byType(CategorySelectorDialog), findsNothing);
     expect(
         t
             .widget<BeeCategoryMigrationPair>(
                 find.byType(BeeCategoryMigrationPair))
             .fromName,
-        isNull);
-    expect(await tx(), before);
-    await close(t);
-
-    await open(t, preselect: source);
-    await t.tap(find
-        .bySemanticsLabel(RegExp('^${strings.categoryMigrationToLabel} ·')));
-    await ready(t, chip);
+        '合成咖啡');
+    await targetSelect(t);
     expect(
-        find.text(strings.categoryMigrationSharedCategoryHint), findsOneWidget);
-    expect(t.widget<RecordingSubcategoryChip>(chip).onTap, isNull);
-    expect(
-        find.byKey(const ValueKey('category-picker-use-parent')), findsNothing);
+        t
+            .widget<BeeCategoryMigrationPair>(
+                find.byType(BeeCategoryMigrationPair))
+            .toName,
+        '目标父级');
     expect(await tx(), before);
     await close(t);
   });

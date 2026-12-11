@@ -4144,12 +4144,6 @@ abstract class AppLocalizations {
   /// **'Selected categories cannot be migrated, please check category status.'**
   String get categoryMigrationCannotMessage;
 
-  /// No description provided for @categoryMigrationSharedCategoryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'You can migrate only your own categories here. Edit a shared transaction to change its category if you have permission.'**
-  String get categoryMigrationSharedCategoryHint;
-
   /// No description provided for @categoryExpenseType.
   ///
   /// In en, this message translates to:

@@ -27,21 +27,18 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
       migrationTo != null &&
       migrationFrom!.id != migrationTo!.id;
   Future<void> selectMigrationFrom() async {
-    if (migrationWorking || migrationType == null) return;
-    // 预查一次全账本直挂交易笔数（0 N+1）：允许迁移直挂在父分类上的交易，
-    // 同时保持 0 直挂交易的父分类不可作为迁移源。
+    final kind = migrationType;
+    if (migrationWorking || kind == null) return;
+    // 迁移按个人分类跨账本更新。展示和选择复用实际会被迁移的直属笔数。
     final counts =
         await ref.read(repositoryProvider).getAllCategoryTransactionCounts();
-    if (!mounted) return;
+    if (!mounted || migrationWorking || migrationType != kind) return;
     final picked = await showCategorySelector(context,
-        type: migrationType!,
+        type: kind,
         currentCategoryId: migrationFrom?.id,
         includeParentCategories: true,
         categoryFilter: (c) async => (counts[c.id] ?? 0) > 0,
-        showTransactionCount: true,
-        ledgerId: ref.read(currentLedgerIdProvider),
-        sharedCategoryHint:
-            AppLocalizations.of(context).categoryMigrationSharedCategoryHint);
+        transactionCounts: counts);
     if (!mounted || picked == null) return;
     setState(() {
       migrationFrom = picked;
@@ -50,18 +47,20 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
   }
 
   Future<void> selectMigrationTo() async {
-    if (migrationWorking || migrationFrom == null) return;
+    final from = migrationFrom;
+    if (migrationWorking || from == null) return;
+    final counts =
+        await ref.read(repositoryProvider).getAllCategoryTransactionCounts();
+    if (!mounted || migrationWorking || migrationFrom != from) return;
     final picked = await showCategorySelector(context,
-        type: migrationFrom!.kind,
+        type: from.kind,
         currentCategoryId: migrationTo?.id,
         includeParentCategories: true,
-        excludeIds: [migrationFrom!.id],
-        categoryFilter: (c) async => c.id > 0,
-        showTransactionCount: true,
-        ledgerId: ref.read(currentLedgerIdProvider),
-        sharedCategoryHint:
-            AppLocalizations.of(context).categoryMigrationSharedCategoryHint);
-    if (mounted && picked != null) setState(() => migrationTo = picked);
+        excludeIds: [from.id],
+        transactionCounts: counts);
+    if (mounted && migrationFrom == from && picked != null) {
+      setState(() => migrationTo = picked);
+    }
   }
 
   Future<void> migrationMessage(String title, String message) =>

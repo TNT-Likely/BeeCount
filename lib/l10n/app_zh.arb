@@ -924,7 +924,6 @@
   "categoryMigrationStartButton": "开始迁移",
   "categoryMigrationCannotTitle": "无法迁移",
   "categoryMigrationCannotMessage": "选择的分类无法进行迁移，请检查分类状态。",
-  "categoryMigrationSharedCategoryHint": "此处仅支持迁移自己的分类。共享账本成员可在有编辑权限的流水中修改分类。",
   "categoryExpenseType": "支出分类",
   "categoryIncomeType": "收入分类",
   "categoryDefaultTitle": "默认分类",

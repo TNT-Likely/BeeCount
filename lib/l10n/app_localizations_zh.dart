@@ -2193,9 +2193,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryMigrationCannotMessage => '选择的分类无法进行迁移，请检查分类状态。';
 
   @override
-  String get categoryMigrationSharedCategoryHint => '此处仅支持迁移自己的分类。共享账本成员可在有编辑权限的流水中修改分类。';
-
-  @override
   String get categoryExpenseType => '支出分类';
 
   @override
@@ -13185,9 +13182,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryMigrationCannotMessage => '選擇的分類無法進行遷移，請檢查分類狀態。';
-
-  @override
-  String get categoryMigrationSharedCategoryHint => '此處僅支援遷移自己的分類。共享帳本成員可在有編輯權限的交易中修改分類。';
 
   @override
   String get categoryExpenseType => '支出分類';

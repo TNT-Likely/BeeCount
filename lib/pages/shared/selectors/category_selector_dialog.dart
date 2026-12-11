@@ -29,7 +29,7 @@ typedef CategoryFilterCallback = Future<bool> Function(Category category);
 /// [onlyTopLevel] 是否只显示一级分类（不显示二级分类）
 /// [categoryFilter] 自定义过滤器，决定分类是否可选
 /// [title] 自定义标题
-/// [sharedCategoryHint] 当前选项来自共享账本所有者时显示的说明
+/// [transactionCounts] 调用方预先查询的分类笔数，用于覆盖弹窗默认统计
 Future<Category?> showCategorySelector(
   BuildContext context, {
   required String type,
@@ -43,7 +43,7 @@ Future<Category?> showCategorySelector(
   bool onlyTopLevel = false,
   CategoryFilterCallback? categoryFilter,
   String? title,
-  String? sharedCategoryHint,
+  Map<int, int>? transactionCounts,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<Category>(
@@ -60,7 +60,7 @@ Future<Category?> showCategorySelector(
       onlyTopLevel: onlyTopLevel,
       categoryFilter: categoryFilter,
       title: title,
-      sharedCategoryHint: sharedCategoryHint,
+      transactionCounts: transactionCounts,
     ),
   );
 }
@@ -77,7 +77,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
   final bool onlyTopLevel;
   final CategoryFilterCallback? categoryFilter;
   final String? title;
-  final String? sharedCategoryHint;
+  final Map<int, int>? transactionCounts;
 
   const CategorySelectorDialog({
     super.key,
@@ -92,7 +92,7 @@ class CategorySelectorDialog extends ConsumerStatefulWidget {
     this.onlyTopLevel = false,
     this.categoryFilter,
     this.title,
-    this.sharedCategoryHint,
+    this.transactionCounts,
   });
 
   @override
@@ -194,18 +194,18 @@ class _CategorySelectorDialogState
                     !(widget.excludeIds?.contains(c.id) ?? false))
                 .toList();
             final parents = records.where((c) => c.parentId == null).toList();
+            final counts = widget.transactionCounts ?? data.counts;
             BeeCategoryChoice choice(Category category, {bool parent = false}) {
               final children = parent
                   ? records.where((c) => c.parentId == category.id).toList()
                   : <Category>[];
-              final count = data.counts[category.id] ?? 0;
+              final count = counts[category.id] ?? 0;
               final details = [
                 if (widget.type == 'all')
                   category.kind == 'income'
                       ? l.categoryIncome
                       : l.categoryExpense,
-                if (widget.showTransactionCount && count > 0)
-                  l.tagTransactionCount(count),
+                if (count > 0) l.tagTransactionCount(count),
               ];
               return BeeCategoryChoice(
                 id: '${category.id}',
@@ -220,7 +220,7 @@ class _CategorySelectorDialogState
               );
             }
 
-            final picker = BeeCategoryPicker(
+            return BeeCategoryPicker(
               key: ValueKey((
                 widget.type,
                 widget.ledgerId,
@@ -241,16 +241,6 @@ class _CategorySelectorDialogState
               onCancel: () => Navigator.pop(context),
               onConfirm: (id) => Navigator.pop(
                   context, records.firstWhere((c) => '${c.id}' == id)),
-            );
-            final hint = widget.sharedCategoryHint;
-            if (hint == null || !records.any((c) => c.id < 0)) return picker;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(hint, style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 8),
-                Expanded(child: picker),
-              ],
             );
           },
         ),
