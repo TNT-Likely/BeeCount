@@ -360,10 +360,8 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
   /// 跳转到列表顶部
   void jumpToTop() {
-    try {
-      _controller.sliverController.jumpToIndex(0);
-    } catch (e) {
-      // 跳转失败，忽略错误
+    if (_controller.hasClients) {
+      _controller.jumpTo(_controller.position.minScrollExtent);
     }
   }
 
@@ -765,6 +763,9 @@ class TransactionListState extends ConsumerState<TransactionList> {
         },
         childCount: _flatItems.length,
         keepPosition: true,
+        // Keep the reading position while browsing. At the top, a newly
+        // published day should become visible even after the scroll has settled.
+        keepPositionOffset: 1,
         onItemKey: (index) {
           final item = _flatItems[index];
           return item.$1 == 'transaction'
