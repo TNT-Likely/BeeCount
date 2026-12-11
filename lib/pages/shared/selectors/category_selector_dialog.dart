@@ -29,7 +29,7 @@ typedef CategoryFilterCallback = Future<bool> Function(Category category);
 /// [onlyTopLevel] 是否只显示一级分类（不显示二级分类）
 /// [categoryFilter] 自定义过滤器，决定分类是否可选
 /// [title] 自定义标题
-/// [transactionCounts] 调用方预先查询的分类笔数，用于覆盖弹窗默认统计
+/// [transactionCounts] 分类迁移传入的直属笔数，二级分类将笔数显示在名称后
 Future<Category?> showCategorySelector(
   BuildContext context, {
   required String type,
@@ -207,6 +207,10 @@ class _CategorySelectorDialogState
                       : l.categoryExpense,
                 if (count > 0) l.tagTransactionCount(count),
               ];
+              final detail = details.isEmpty ? null : details.join(' · ');
+              final inlineCount = !parent &&
+                  widget.type != 'all' &&
+                  widget.transactionCounts != null;
               return BeeCategoryChoice(
                 id: '${category.id}',
                 label: CategoryUtils.getDisplayName(category.name, context),
@@ -215,7 +219,8 @@ class _CategorySelectorDialogState
                     (!parent ||
                         children.isEmpty ||
                         widget.includeParentCategories),
-                detail: details.isEmpty ? null : details.join(' · '),
+                detail: inlineCount ? null : detail,
+                inlineDetail: inlineCount ? detail : null,
                 children: children.map((c) => choice(c)).toList(),
               );
             }

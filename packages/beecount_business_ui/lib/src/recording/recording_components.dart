@@ -369,13 +369,55 @@ class RecordingSubcategoryChip extends StatelessWidget {
       required this.selected,
       required this.onTap,
       this.detail,
+      this.inlineDetail,
       this.wrapLabel = false});
   final String label;
   final Widget icon;
   final bool selected;
   final String? detail;
+  final String? inlineDetail;
   final bool wrapLabel;
   final VoidCallback? onTap;
+
+  static TextStyle? _labelStyle(BuildContext context, bool selected) =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400);
+
+  static TextSpan _labelText(
+          BuildContext context, String label, String? inlineDetail,
+          {TextStyle? style}) =>
+      TextSpan(
+        text: label,
+        style: style,
+        children: [
+          if (inlineDetail != null)
+            TextSpan(
+              text: '\u00a0$inlineDetail',
+              style:
+                  TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
+            ),
+        ],
+      );
+
+  /// Measures the same caption shown by the chip, including an inline detail.
+  static TextPainter labelPainter(BuildContext context, String label,
+      {String? inlineDetail, bool selected = false, int? maxLines}) {
+    final defaults = DefaultTextStyle.of(context);
+    var style = defaults.style.merge(_labelStyle(context, selected));
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return TextPainter(
+      text: _labelText(context, label, inlineDetail, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      textHeightBehavior: defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+      maxLines: maxLines,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -385,13 +427,11 @@ class RecordingSubcategoryChip extends StatelessWidget {
       icon,
       const SizedBox(width: 5),
       Flexible(
-          child: Text(label,
+          child: Text.rich(_labelText(context, label, inlineDetail),
               maxLines: wrapLabel ? null : 1,
               overflow:
                   wrapLabel ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400))),
+              style: _labelStyle(context, selected))),
     ]);
     final content = detailText == null
         ? labelRow
