@@ -67,6 +67,42 @@ void main() {
   });
 
   group('apply 远端 change', () {
+    test('乱序分类与交易同页时先建立父子关系，父级交易仍直属', () async {
+      final ledger = await db.into(db.ledgers).insert(LedgersCompanion.insert(
+          name: '同步分类', syncId: const Value('category-ledger')));
+      provider.pushFakeChange(
+          entityType: 'category',
+          entitySyncId: 'child',
+          payload: {'name': '午餐', 'level': 2, 'parentSyncId': 'parent'});
+      void expense(String id, String category) {
+        provider.pushFakeChange(
+            ledgerId: 'category-ledger',
+            entitySyncId: id,
+            payload: {
+              'type': 'expense',
+              'categoryId': category,
+              'amount': 12,
+              'happenedAt': '2026-11-10T09:00:00Z',
+            });
+      }
+
+      expense('child-transaction', 'child');
+      provider.pushFakeChange(
+          entityType: 'category',
+          entitySyncId: 'parent',
+          payload: {'name': '餐饮', 'level': 1});
+      expense('parent-transaction', 'parent');
+
+      await engine.pull('category-ledger');
+      final categories = await db.select(db.categories).get();
+      final parent = categories.singleWhere((c) => c.syncId == 'parent');
+      final child = categories.singleWhere((c) => c.syncId == 'child');
+      expect(child.parentId, parent.id);
+      final transactions = await repo.getTransactionsByLedger(ledger);
+      expect({for (final tx in transactions) tx.syncId: tx.categoryId},
+          {'child-transaction': child.id, 'parent-transaction': parent.id});
+    });
+
     test('冷恢复包含本设备历史，后续增量仍跳过本设备回显', () async {
       void ownTag(String id) => provider.pushFakeChange(
         entityType: 'tag',

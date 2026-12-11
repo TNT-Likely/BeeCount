@@ -11068,12 +11068,6 @@ abstract class AppLocalizations {
   /// **'The transaction details are incomplete. Please include an amount and purpose, then try again.'**
   String get agentRecordIncomplete;
 
-  /// No description provided for @agentRecordChooseSubcategory.
-  ///
-  /// In en, this message translates to:
-  /// **'No entries were saved. Please add one of these {parent} categories to your original request and send it again: {choices}.'**
-  String agentRecordChooseSubcategory(String parent, String choices);
-
   /// No description provided for @agentRecordCreated.
   ///
   /// In en, this message translates to:
@@ -20493,6 +20487,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set due day ›'**
   String get creditListPaymentDueMissingTag;
+
+  /// No description provided for @categoryPickerUseParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use \"{name}\"'**
+  String categoryPickerUseParent(String name);
+
+  /// No description provided for @analyticsCategoryUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get analyticsCategoryUnspecified;
+
+  /// No description provided for @categoryDetailBackToFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get categoryDetailBackToFamily;
+
+  /// No description provided for @categoryDetailDirectOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct transactions only'**
+  String get categoryDetailDirectOnlyHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

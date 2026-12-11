@@ -197,8 +197,7 @@ class _RecordingCategorySectionState
                                     category.name, context),
                                 icon: RecordingCategoryIcon(
                                     category: category, size: 18),
-                                enabled:
-                                    !all.any((c) => c.parentId == category.id),
+                                enabled: true,
                                 children: withChildren
                                     ? all
                                         .where((c) => c.parentId == category.id)
@@ -269,7 +268,7 @@ class _RecordingCategorySectionState
         .map((category) => BeeCategoryChoice(
               id: category.id.toString(),
               label: label(category),
-              enabled: !childrenByParent.containsKey(category.id),
+              enabled: true,
               icon: RecordingCategoryIcon(
                 category: category,
                 size: 16,
@@ -372,14 +371,25 @@ class _RecordingCategorySectionState
         ),
         onTap: () {
           if (!hasChildren) {
+            setState(() {
+              _expandedId = null;
+              _hasExpansionOverride = true;
+            });
             widget.onSelected(category);
           } else if (!canExpand) {
             unawaited(_more(initialParent: category.id));
-          } else {
+          } else if (widget.selectedId == category.id &&
+              expandedId == category.id) {
             setState(() {
-              _expandedId = expandedId == category.id ? null : category.id;
+              _expandedId = null;
               _hasExpansionOverride = true;
             });
+          } else {
+            setState(() {
+              _expandedId = category.id;
+              _hasExpansionOverride = true;
+            });
+            widget.onSelected(category);
           }
         },
       );

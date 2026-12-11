@@ -344,7 +344,11 @@ class RecordingCategoryTile extends StatelessWidget {
                                       expanded
                                           ? Icons.keyboard_arrow_up
                                           : Icons.keyboard_arrow_down,
-                                      size: 13)),
+                                      size: 13,
+                                      color: selected
+                                          ? theme.colorScheme.onPrimary
+                                          : theme
+                                              .colorScheme.onSurfaceVariant)),
                           ])),
                       const SizedBox(height: _labelGap),
                       Text(label,
@@ -364,49 +368,105 @@ class RecordingSubcategoryChip extends StatelessWidget {
       required this.icon,
       required this.selected,
       required this.onTap,
+      this.detail,
+      this.inlineDetail,
       this.wrapLabel = false});
   final String label;
   final Widget icon;
   final bool selected;
+  final String? detail;
+  final String? inlineDetail;
   final bool wrapLabel;
   final VoidCallback? onTap;
 
-  @override
-  Widget build(BuildContext context) => Semantics(
-        selected: selected,
-        enabled: onTap != null,
-        button: true,
-        child: Material(
-          color:
-              selected ? BeeCardTheme.of(context).surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: wrapLabel ? 6 : 7, vertical: 7),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  icon,
-                  const SizedBox(width: 5),
-                  Flexible(
-                      child: Text(label,
-                          maxLines: wrapLabel ? null : 1,
-                          overflow: wrapLabel
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400))),
-                ])),
-          ),
-        ),
+  static TextStyle? _labelStyle(BuildContext context, bool selected) =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400);
+
+  static TextSpan _labelText(
+          BuildContext context, String label, String? inlineDetail,
+          {TextStyle? style}) =>
+      TextSpan(
+        text: label,
+        style: style,
+        children: [
+          if (inlineDetail != null)
+            TextSpan(
+              text: '\u00a0$inlineDetail',
+              style:
+                  TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
+            ),
+        ],
       );
+
+  /// Measures the same caption shown by the chip, including an inline detail.
+  static TextPainter labelPainter(BuildContext context, String label,
+      {String? inlineDetail, bool selected = false, int? maxLines}) {
+    final defaults = DefaultTextStyle.of(context);
+    var style = defaults.style.merge(_labelStyle(context, selected));
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return TextPainter(
+      text: _labelText(context, label, inlineDetail, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      textHeightBehavior: defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+      maxLines: maxLines,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final detailText = detail;
+    final labelRow = Row(mainAxisSize: MainAxisSize.min, children: [
+      icon,
+      const SizedBox(width: 5),
+      Flexible(
+          child: Text.rich(_labelText(context, label, inlineDetail),
+              maxLines: wrapLabel ? null : 1,
+              overflow:
+                  wrapLabel ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: _labelStyle(context, selected))),
+    ]);
+    final content = detailText == null
+        ? labelRow
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              labelRow,
+              const SizedBox(height: 2),
+              Text(detailText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 10, height: 1.2, color: theme.hintColor)),
+            ],
+          );
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      selected: selected,
+      enabled: onTap != null,
+      button: true,
+      child: Material(
+        color: selected ? BeeCardTheme.of(context).surface : Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: wrapLabel ? 6 : 7, vertical: 7),
+              child: content),
+        ),
+      ),
+    );
+  }
 }
 
 /// All four operators are directly available; calculation stays in the app.

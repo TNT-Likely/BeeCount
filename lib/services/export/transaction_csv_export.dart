@@ -2,8 +2,10 @@ import 'package:csv/csv.dart';
 
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
+import '../../data/repositories/local/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/category_utils.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 
 /// The original CSV contract, extracted from ExportPage without storage or UI.
 /// Reads the same current-ledger repository stream and never writes app data.
@@ -48,7 +50,7 @@ Future<String> buildTransactionExportCsv({
           : 'CNY')
       .toUpperCase();
 
-  // 缓存所有分类信息（包括父分类）
+  // 缓存所有分类信息（包括父分类及共享账本 Owner 镜像分类，确保 Editor 导出二级分类时能回填一级父类名）
   final incomeCategories = await repo.getTopLevelCategories('income');
   final expenseCategories = await repo.getTopLevelCategories('expense');
   final allCategories = <int, Category>{};
@@ -58,6 +60,33 @@ Future<String> buildTransactionExportCsv({
     final subCategories = await repo.getSubCategories(cat.id);
     for (final subCat in subCategories) {
       allCategories[subCat.id] = subCat;
+    }
+  }
+  if (repo is LocalRepository &&
+      ledgerData != null &&
+      ledgerData.isShared &&
+      ledgerData.myRole != 'owner' &&
+      (ledgerData.syncId ?? '').isNotEmpty) {
+    final sharedCats = await (repo.db.select(repo.db.sharedLedgerCategories)
+          ..where((c) => c.ledgerSyncId.equals(ledgerData.syncId!)))
+        .get();
+    for (final s in sharedCats) {
+      final sid = syntheticIdForSyncId(s.syncId);
+      allCategories[sid] = Category(
+        id: sid,
+        name: s.name,
+        kind: s.kind,
+        icon: s.icon,
+        sortOrder: s.sortOrder,
+        parentId: (s.parentSyncId != null && s.parentSyncId!.isNotEmpty)
+            ? syntheticIdForSyncId(s.parentSyncId!)
+            : null,
+        level: s.level,
+        iconType: s.iconType,
+        customIconPath: null,
+        communityIconId: null,
+        syncId: s.syncId,
+      );
     }
   }
 

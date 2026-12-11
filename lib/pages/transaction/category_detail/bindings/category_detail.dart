@@ -20,8 +20,11 @@ class CategoryDetailController extends ChangeNotifier {
       int? summaryLedgerId,
       this.initialStart,
       this.initialEnd,
+      this.initialDirectOnly = false,
       DateTime? now})
       : summaryLedgerId = summaryLedgerId ?? ledgerId,
+        _requestedDirectOnly = initialDirectOnly,
+        _directOnly = initialDirectOnly,
         anchor = initialStart ?? now ?? DateTime.now(),
         period = initialStart != null && initialEnd != null
             ? CategoryDetailPeriod.custom
@@ -46,6 +49,9 @@ class CategoryDetailController extends ChangeNotifier {
   bool get summaryComplete => currencyProjection?.complete ?? false;
   String? get summaryCurrency => currencyProjection?.targetCurrency;
   final DateTime? initialStart, initialEnd;
+  final bool initialDirectOnly;
+  bool _requestedDirectOnly, _directOnly;
+  bool get directOnly => _directOnly;
   DateTime anchor;
   CategoryDetailPeriod period;
   CategoryDetailSort sort = CategoryDetailSort.timeDesc;
@@ -56,10 +62,11 @@ class CategoryDetailController extends ChangeNotifier {
   Map<int, int> attachments = {};
   Map<int, Ledger> ledgers = {};
   Map<int, double> childAmounts = {};
+  Map<int, int> childCounts = {};
   List<double> trend = [];
   List<DateTime> trendDates = [];
-  int count = 0;
-  double amount = 0, average = 0, share = 0;
+  int count = 0, directCount = 0;
+  double amount = 0, average = 0, share = 0, directAmount = 0;
   bool loading = true,
       _disposed = false,
       _rowsReady = false,
@@ -152,6 +159,11 @@ class CategoryDetailController extends ChangeNotifier {
     unawaited(_refresh());
   }
 
+  Future<void> chooseDirectOnly(bool value) {
+    _requestedDirectOnly = value;
+    return _refresh();
+  }
+
   void chooseAnchor(DateTime value) {
     anchor = DateTime(value.year, value.month);
     unawaited(_refresh());
@@ -174,12 +186,17 @@ class CategoryDetailController extends ChangeNotifier {
               (scope.end == null || r.t.happenedAt.isBefore(scope.end!)))
           .toList();
       final family = {categoryId, ...children.map((c) => c.id)};
-      final selected =
-          inRange.where((r) => family.contains(r.category?.id)).toList();
+      final familyRows =
+          inRange.where((row) => family.contains(row.category?.id)).toList();
+      final showDirectOnly = _requestedDirectOnly;
+      final selected = showDirectOnly
+          ? familyRows.where((row) => row.category?.id == categoryId).toList()
+          : familyRows;
       final ids = selected.map((r) => r.t.id).toList();
       final rowTags = await repository.getTagsForTransactions(ids);
       final counts = await repository.getAttachmentCountsForTransactions(ids);
       if (_disposed || generation != _generation) return;
+      _directOnly = showDirectOnly;
       selected.sort((a, b) => switch (sort) {
             CategoryDetailSort.timeAsc =>
               a.t.happenedAt.compareTo(b.t.happenedAt),
@@ -198,11 +215,13 @@ class CategoryDetailController extends ChangeNotifier {
       currencyProjection = converted;
       amount = converted.total(selected.map((row) => row.t)) ?? 0;
       average = count == 0 ? 0 : amount / count;
-      final denominator = parent == null
-          ? inRange.where((row) => row.t.type == category?.kind)
-          : inRange.where((row) =>
-              row.category?.id == parent!.id ||
-              row.category?.parentId == parent!.id);
+      final denominator = showDirectOnly
+          ? familyRows
+          : parent == null
+              ? inRange.where((row) => row.t.type == category?.kind)
+              : inRange.where((row) =>
+                  row.category?.id == parent!.id ||
+                  row.category?.parentId == parent!.id);
       final denominatorRows = denominator.toList();
       final denominatorProjection = projectDetailCurrencyTransactions(
           currency, denominatorRows.map((row) => row.t));
@@ -211,20 +230,26 @@ class CategoryDetailController extends ChangeNotifier {
       shareComplete =
           converted.complete && denominatorProjection.complete && base != null;
       share = shareComplete && base != 0 ? amount / base! : 0;
-      childAmounts = {
-        for (final child in children)
-          child.id: converted.total(selected
-                  .where((row) => row.category?.id == child.id)
-                  .map((row) => row.t)) ??
-              0
-      };
+      childAmounts = {};
+      childCounts = {};
+      directAmount = 0;
+      directCount = 0;
       final buckets = <DateTime, double>{};
       for (final row in selected) {
+        final id = row.category!.id;
+        final value = converted.amounts[row.t.id] ?? 0;
+        if (id == categoryId) {
+          directCount++;
+          directAmount += value;
+        } else {
+          childCounts.update(id, (count) => count + 1, ifAbsent: () => 1);
+          childAmounts.update(id, (total) => total + value, ifAbsent: () => value);
+        }
         final date = row.t.happenedAt;
         final key = period == CategoryDetailPeriod.month
             ? DateTime(date.year, date.month, date.day)
             : DateTime(date.year, date.month);
-        buckets[key] = (buckets[key] ?? 0) + (converted.amounts[row.t.id] ?? 0);
+        buckets[key] = (buckets[key] ?? 0) + value;
       }
       final dates = buckets.keys.toList()..sort();
       trendDates = dates;

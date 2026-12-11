@@ -239,8 +239,12 @@ extension SyncEngineHealthChecks on SyncEngine {
       }
     }
 
-    // Categories
-    final categories = await db.select(db.categories).get();
+    // Categories（按 level 升序回填，确保一级父分类先于二级子分类推送）
+    final categories = await db.select(db.categories).get()
+      ..sort((a, b) {
+        final cmp = a.level.compareTo(b.level);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
     for (final cat in categories) {
       if (cat.syncId == null || cat.syncId!.isEmpty) continue;
       if (allPushedIds.contains(cat.syncId)) continue;

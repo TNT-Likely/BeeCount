@@ -127,27 +127,52 @@ extension SyncEngineApplyExt on SyncEngine {
     final toAccountName = payload['toAccountName'] as String?;
 
     // 解析关联实体 ID —— 优先用 syncId 映射（跨设备稳定），fallback 到名字。
-    // payload 里的 categoryId / accountId / toAccountId 是 server snapshot.items[i]
-    // 存的远端实体 syncId，B 设备 pull 后 category/account 已经上 syncId 了
-    // （P1 的 fallback 给 seed 补的，或 pull 新插入带的），按 syncId 查一定命中。
-    // 名字 fallback 兜住旧 snapshot payload 没 syncId 的老数据。
     // §7 v25:server payload.categoryId / accountId / toAccountId 是 syncId。
-    // 主表反查不到时(Editor 视角看 Owner 的 tx),检查 SharedLedger* 表 —
-    // 命中则写 *SyncIdOverride 字段(本地 int id 留 null)。
+    // 共享账本 Editor/Viewer 视角严格走 SharedLedgerCategories 镜像，防止同名
+    // 本地分类劫持 Owner 分类（尤其是有二级子分类的一级父分类）。
+    var isEditorSharedLedger = activePullCache?.isSharedMember(ledgerIdInt);
+    if (isEditorSharedLedger == null && ledgerIdInt > 0) {
+      final ledger = await (db.select(db.ledgers)
+            ..where((l) => l.id.equals(ledgerIdInt)))
+          .getSingleOrNull();
+      if (ledger != null) activePullCache?.putSharedMember(ledger);
+      isEditorSharedLedger =
+          ledger != null && ledger.isShared && ledger.myRole != 'owner';
+    }
+
     final rawCategoryId = payload['categoryId'] as String?;
-    int? categoryId = await _resolveCategoryIdBySyncId(rawCategoryId) ??
-        await _resolveCategoryId(
+    int? categoryId;
+    String? categorySyncIdOverride;
+    if (isEditorSharedLedger == true) {
+      if (rawCategoryId != null && rawCategoryId.isNotEmpty) {
+        categorySyncIdOverride = rawCategoryId;
+      } else if (categoryName != null && categoryName.isNotEmpty) {
+        final sharedByName = await (db.select(db.sharedLedgerCategories)
+              ..where((t) => t.ledgerSyncId.equals(change.ledgerId))
+              ..where((t) => t.name.equals(categoryName))
+              ..where((t) => t.kind.equals(categoryKind ?? type)))
+            .get();
+        if (sharedByName.length == 1) {
+          categorySyncIdOverride = sharedByName.single.syncId;
+        }
+      }
+    } else {
+      categoryId = await _resolveCategoryIdBySyncId(rawCategoryId);
+      if (categoryId == null &&
+          rawCategoryId != null &&
+          rawCategoryId.isNotEmpty) {
+        final shared = await (db.select(db.sharedLedgerCategories)
+              ..where((t) => t.ledgerSyncId.equals(change.ledgerId))
+              ..where((t) => t.syncId.equals(rawCategoryId)))
+            .getSingleOrNull();
+        if (shared != null) categorySyncIdOverride = shared.syncId;
+      }
+      if (categoryId == null && categorySyncIdOverride == null) {
+        categoryId = await _resolveCategoryId(
           categoryName: categoryName,
           categoryKind: categoryKind,
         );
-    String? categorySyncIdOverride;
-    if (categoryId == null &&
-        rawCategoryId != null &&
-        rawCategoryId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerCategories)
-            ..where((t) => t.syncId.equals(rawCategoryId)))
-          .getSingleOrNull();
-      if (shared != null) categorySyncIdOverride = shared.syncId;
+      }
     }
 
     final rawAccountId = (payload['accountId'] as String?) ??
@@ -498,14 +523,14 @@ extension SyncEngineApplyExt on SyncEngine {
 
     // 名称是展示/旧协议兜底；有稳定 ID 时不按过期名字挂到另一个分类。
     int? parentId;
-    if (parentSyncId != null && parentSyncId.isNotEmpty) {
+    if (level == 2 && parentSyncId != null && parentSyncId.isNotEmpty) {
       final parent = await (db.select(db.categories)
             ..where((c) => c.syncId.equals(parentSyncId))
             ..where((c) => c.kind.equals(kind))
             ..where((c) => c.level.equals(1)))
           .getSingleOrNull();
       if (parent?.id != existing?.id) parentId = parent?.id;
-    } else if (parentName != null && parentName.isNotEmpty) {
+    } else if (level == 2 && parentName != null && parentName.isNotEmpty) {
       final parent = await (db.select(db.categories)
             ..where((c) => c.name.equals(parentName))
             ..where((c) => c.kind.equals(kind))

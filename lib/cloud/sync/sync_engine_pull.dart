@@ -246,6 +246,7 @@ class SyncErrorStore {
 /// pull 结束清空。不跨 pull 复用,避免长期持有大 map。
 class LookupCache {
   final Map<String, int> _ledger = {};
+  final Map<int, bool> _sharedMember = {};
   final Map<String, int> _category = {};
   final Map<String, int> _account = {};
   final Map<String, int> _tag = {};
@@ -258,6 +259,7 @@ class LookupCache {
   Future<void> prime(BeeDatabase db) async {
     final ledgers = await db.select(db.ledgers).get();
     for (final l in ledgers) {
+      putSharedMember(l);
       final s = l.syncId;
       if (s != null && s.isNotEmpty) _ledger[s] = l.id;
     }
@@ -303,6 +305,9 @@ class LookupCache {
       (syncId == null || syncId.isEmpty) ? null : _tx[syncId];
 
   void putLedger(String syncId, int id) => _ledger[syncId] = id;
+  bool? isSharedMember(int ledgerId) => _sharedMember[ledgerId];
+  void putSharedMember(Ledger ledger) =>
+      _sharedMember[ledger.id] = ledger.isShared && ledger.myRole != 'owner';
   void putCategory(String syncId, int id) => _category[syncId] = id;
   void putAccount(String syncId, int id) => _account[syncId] = id;
   void putTag(String syncId, int id) => _tag[syncId] = id;

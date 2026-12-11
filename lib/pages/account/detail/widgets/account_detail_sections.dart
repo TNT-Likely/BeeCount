@@ -608,14 +608,16 @@ class _AccountDistributionState
     final hidden = ref.watch(hideAmountsProvider);
     final kind = widget.credit ? 'expense' : widget.value;
     final params = (accountId: widget.accountId, type: kind);
-    final data = widget.startDate == null && widget.endExclusive == null
+    final periodParams = (
+      accountId: widget.accountId,
+      type: kind,
+      start: widget.startDate,
+      end: widget.endExclusive,
+    );
+    final allTime = widget.startDate == null && widget.endExclusive == null;
+    final data = allTime
         ? ref.watch(accountCategoryStatsProvider(params))
-        : ref.watch(accountPeriodCategoryStatsProvider((
-            accountId: widget.accountId,
-            type: kind,
-            start: widget.startDate,
-            end: widget.endExclusive
-          )));
+        : ref.watch(accountPeriodCategoryStatsProvider(periodParams));
     return BeeSurface(
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -683,8 +685,13 @@ class _AccountDistributionState
               tone: BeeTone.error,
               action: BeeButton(
                   label: l.v4RecordingRetry,
-                  onPressed: () =>
-                      ref.invalidate(accountCategoryStatsProvider(params))))),
+                  onPressed: () {
+                    if (allTime) {
+                      ref.invalidate(accountCategoryStatsProvider(params));
+                    } else {
+                      ref.invalidate(accountPeriodCategoryStatsProvider(periodParams));
+                    }
+                  }))),
     ]));
   }
 }

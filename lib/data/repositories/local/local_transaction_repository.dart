@@ -372,7 +372,9 @@ class LocalTransactionRepository implements TransactionRepository {
       kind: s.kind,
       icon: s.icon,
       sortOrder: s.sortOrder,
-      parentId: null,
+      parentId: (s.parentSyncId != null && s.parentSyncId!.isNotEmpty)
+          ? syntheticIdForSyncId(s.parentSyncId!)
+          : null,
       level: s.level,
       iconType: s.iconType,
       customIconPath: s.iconType == 'custom' && s.iconCloudSha256 != null
@@ -1409,7 +1411,9 @@ class LocalTransactionRepository implements TransactionRepository {
               kind: s.kind,
               icon: s.icon,
               sortOrder: s.sortOrder,
-              parentId: null,
+              parentId: (s.parentSyncId != null && s.parentSyncId!.isNotEmpty)
+          ? syntheticIdForSyncId(s.parentSyncId!)
+          : null,
               level: s.level,
               iconType: s.iconType,
               customIconPath:

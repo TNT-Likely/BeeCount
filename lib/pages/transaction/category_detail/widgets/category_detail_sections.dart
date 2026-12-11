@@ -24,6 +24,8 @@ class CategoryDetailSections extends ConsumerWidget {
       required this.showAll,
       required this.onShowAll,
       required this.onChild,
+      required this.onDirectOnly,
+      required this.onBackToFamily,
       required this.onSort,
       required this.onRecord,
       required this.onDelete,
@@ -31,7 +33,7 @@ class CategoryDetailSections extends ConsumerWidget {
   final CategoryDetailController data;
   final bool allLedgers, showAll;
   final String? periodLabel;
-  final VoidCallback onShowAll, onRecord;
+  final VoidCallback onShowAll, onRecord, onDirectOnly, onBackToFamily;
   final ValueChanged<Category> onChild;
   final ValueChanged<CategoryDetailSort> onSort;
   final Future<void> Function(int transactionId, int ledgerId) onDelete;
@@ -71,6 +73,19 @@ class CategoryDetailSections extends ConsumerWidget {
             : l.exportTypeExpense;
     final metricLabel = currency;
     final rows = showAll ? c.rows : c.rows.take(4).toList();
+    const directItemId = 'direct';
+    BeeResourceBreakdownItem breakdownItem(
+        Category item, String id, String label, double value, int count) {
+      final fraction = hide || !complete || c.amount == 0 ? 0.0 : value / c.amount;
+      return BeeResourceBreakdownItem(
+          id: id,
+          label: label,
+          amount: money(value),
+          detail:
+              '${l.tagTransactionCount(count)} · ${hide ? '••••' : complete ? '${(fraction * 100).toStringAsFixed(1)}%' : '—'}',
+          fraction: fraction,
+          icon: RecordingCategoryIcon(category: item, size: 18));
+    }
     final days = <DateTime, ({double expense, double income})>{};
     for (final row in c.rows) {
       final date = DateUtils.dateOnly(row.t.happenedAt);
@@ -84,15 +99,22 @@ class CategoryDetailSections extends ConsumerWidget {
     final header =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeResourceHero(
-          beforeIdentity: c.parent == null
-              ? null
-              : BeeResourceParentLink(
-                  label: l.v4ResourceParent,
-                  name: name(c.parent!),
-                  onPressed: () => onChild(c.parent!)),
-          title: name(category),
+          beforeIdentity: c.directOnly
+              ? BeeResourceParentLink(
+                  label: l.categoryDetailBackToFamily,
+                  name: name(category),
+                  onPressed: onBackToFamily)
+              : c.parent == null
+                  ? null
+                  : BeeResourceParentLink(
+                      label: l.v4ResourceParent,
+                      name: name(c.parent!),
+                      onPressed: () => onChild(c.parent!)),
+          title: c.directOnly
+              ? '${name(category)} · ${l.analyticsCategoryUnspecified}'
+              : name(category),
           caption:
-              '${c.parent == null ? l.v4DetailCategoryChildren(c.children.length) : l.categorySubCategoryTitle} · $scope',
+              '${c.directOnly ? l.categoryDetailDirectOnlyHint : c.parent == null ? l.v4DetailCategoryChildren(c.children.length) : l.categorySubCategoryTitle} · $scope',
           icon: RecordingCategoryIcon(category: category, size: 22),
           amountLabel: l.v4DetailAmountLabel(period, kind),
           prefix: hide || !complete ? '' : symbol,
@@ -119,7 +141,7 @@ class CategoryDetailSections extends ConsumerWidget {
         detailCurrencyNotice(context, c.currencyProjection!),
       ],
       const SizedBox(height: 12),
-      if (c.children.isNotEmpty) ...[
+      if (!c.directOnly && c.children.isNotEmpty) ...[
         BeeSurface(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,25 +151,21 @@ class CategoryDetailSections extends ConsumerWidget {
                       fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               BeeResourceBreakdown(
-                  items: c.children.map((child) {
-                    final value = c.childAmounts[child.id] ?? 0;
-                    final count = c.rows
-                        .where((row) => row.category?.id == child.id)
-                        .length;
-                    final fraction = hide || !complete || c.amount == 0
-                        ? 0.0
-                        : value / c.amount;
-                    return BeeResourceBreakdownItem(
-                        id: '${child.id}',
-                        label: name(child),
-                        amount: money(value),
-                        detail:
-                            '${l.tagTransactionCount(count)} · ${hide ? '••••' : complete ? '${(fraction * 100).toStringAsFixed(1)}%' : '—'}',
-                        fraction: fraction,
-                        icon: RecordingCategoryIcon(category: child, size: 18));
-                  }).toList(),
-                  onSelected: (id) => onChild(
-                      c.children.singleWhere((child) => '${child.id}' == id))),
+                  items: [
+                    for (final child in c.children)
+                      breakdownItem(child, '${child.id}', name(child),
+                          c.childAmounts[child.id] ?? 0, c.childCounts[child.id] ?? 0),
+                    if (c.directCount > 0)
+                      breakdownItem(category, directItemId,
+                          l.analyticsCategoryUnspecified, c.directAmount, c.directCount),
+                  ],
+                  onSelected: (id) {
+                    if (id == directItemId) {
+                      onDirectOnly();
+                    } else {
+                      onChild(c.children.singleWhere((child) => '${child.id}' == id));
+                    }
+                  }),
             ])),
         const SizedBox(height: 12),
       ],

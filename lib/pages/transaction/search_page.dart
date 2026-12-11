@@ -147,7 +147,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
     final category = await showCategorySelector(context,
         type: kinds.single,
-        includeParentCategories: false,
+        includeParentCategories: true,
         showTransactionCount: true,
         ledgerId: c.ledgerId);
     if (!mounted || !identical(c, _data) || category == null) return;
@@ -223,10 +223,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   List<Widget> _filterChips(TransactionSearchController c, AppLocalizations l) {
     final f = c.filter;
+    final categoryName = CategoryUtils.displayName(f.category?.name, l,
+        kind: f.category?.kind ?? 'expense');
     final labels = <String, String>{
       if (f.category != null)
-        'category': CategoryUtils.displayName(f.category!.name, l,
-            kind: f.category!.kind),
+        'category': f.directOnly
+            ? '$categoryName · ${l.analyticsCategoryUnspecified}'
+            : categoryName,
       if (f.accountId != null)
         'account':
             c.accounts.where((a) => a.id == f.accountId).firstOrNull?.name ??
@@ -256,6 +259,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ? null
                 : (_) => c.applyFilter(TransactionSearchFilter(
                     category: e.key == 'category' ? null : f.category,
+                    directOnly: e.key != 'category' && f.directOnly,
                     accountId: e.key == 'account' ? null : f.accountId,
                     tagId: e.key == 'tag' ? null : f.tagId,
                     kind: e.key == 'kind' ? null : f.kind,

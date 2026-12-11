@@ -1,6 +1,7 @@
 /// 分享海报数据计算服务
 library;
 
+import '../../data/category_rollup.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../utils/month_range.dart';
 import '../../utils/report_period_elapsed.dart';
@@ -82,14 +83,14 @@ class SharePosterDataService {
     }
 
     // 4. 计算TOP分类
-    final expenseCategories = await repository.totalsByCategory(
+    final expenseCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'expense',
       start: startDate,
       end: endDate,
     );
 
-    final incomeCategories = await repository.totalsByCategory(
+    final incomeCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'income',
       start: startDate,
@@ -182,14 +183,14 @@ class SharePosterDataService {
     final recordCount = monthTransactions.length;
 
     // 4. 计算TOP分类
-    final expenseCategories = await repository.totalsByCategory(
+    final expenseCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'expense',
       start: startDate,
       end: endDate,
     );
 
-    final incomeCategories = await repository.totalsByCategory(
+    final incomeCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'income',
       start: startDate,
@@ -257,13 +258,13 @@ class SharePosterDataService {
     );
     final recordCount = transactions.length;
 
-    final expenseCategories = await repository.totalsByCategory(
+    final expenseCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'expense',
       start: clampedStart,
       end: endExclusive,
     );
-    final incomeCategories = await repository.totalsByCategory(
+    final incomeCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'income',
       start: clampedStart,
@@ -371,14 +372,14 @@ class SharePosterDataService {
     final startDate = DateTime(1970, 1, 1);
     final endDate = DateTime.now().add(const Duration(days: 1));
 
-    final expenseCategories = await repository.totalsByCategory(
+    final expenseCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'expense',
       start: startDate,
       end: endDate,
     );
 
-    final incomeCategories = await repository.totalsByCategory(
+    final incomeCategories = await repository.totalsByTopCategory(
       ledgerId: ledgerId,
       type: 'income',
       start: startDate,

@@ -74,7 +74,7 @@ abstract class CategoryRepository {
   /// 获取指定一级分类下的所有二级分类
   Future<List<Category>> getSubCategories(int parentId);
 
-  /// 获取可用于记账的分类（叶子分类）
+  /// 获取可用于记账的一级和二级分类
   Future<List<Category>> getUsableCategories(String kind);
 
   /// 检查分类名称是否重复(同 kind 内判重,跨 kind 允许同名)

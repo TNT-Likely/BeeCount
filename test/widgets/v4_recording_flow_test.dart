@@ -221,7 +221,7 @@ void main() {
   }
 
   for (final kind in ['expense', 'income']) {
-    recordingTest('$kind 有子分类的父类只展开，不启用保存；子类可正常记账', (tester) async {
+    recordingTest('$kind 父类可直接保存，切换父子与折叠保留选中项', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
       final child = kind == 'expense'
           ? lunchId
@@ -229,46 +229,47 @@ void main() {
               parentId: parent, name: '基本工资', kind: 'income');
       await open(tester, page: TransactionEditorPage(initialKind: kind));
       await key(tester, '8');
-      await category(tester, parent);
-      expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          isNull);
-      expect(
-          tester
-              .widget<FilledButton>(
-                  find.byKey(const ValueKey('recording-save')))
-              .onPressed,
-          isNull);
+      final editor = find.byType(AmountEditorSheet);
+      int? selected() => tester.widget<AmountEditorSheet>(editor).categoryId;
       final parentChip = find.descendant(
           of: find.byType(RecordingSubcategoryGrid),
           matching: find.byKey(ValueKey('recording-category-$parent')));
+      final panel = find.byType(RecordingSubcategoryGrid);
+      await category(tester, parent);
+      expect(selected(), parent);
+      expect(panel, findsOneWidget);
       expect(parentChip, findsNothing);
-      await category(tester, parent); // Collapsing must not choose it either.
       expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          isNull);
+          tester.widget<FilledButton>(
+              find.byKey(const ValueKey('recording-save'))).onPressed,
+          isNotNull);
+      await category(tester, parent);
+      expect(selected(), parent);
+      expect(panel, findsNothing);
       await category(tester, parent);
       await category(tester, child);
-      await category(tester, parent); // Keep the previous leaf selection.
-      expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          child);
+      expect(selected(), child);
+      await category(tester, parent);
+      expect(selected(), parent);
+      expect(panel, findsOneWidget);
+      if (kind == 'expense') {
+        final leaf = (await repo.getAllCategories())
+            .singleWhere((category) => category.name == '居家');
+        await category(tester, leaf.id);
+        expect(selected(), leaf.id);
+        expect(panel, findsNothing);
+        await category(tester, parent);
+      }
       await press(tester, 'recording-save');
       await tester.pumpAndSettle();
       final saved = (await db.select(db.transactions).get()).single;
-      expect(saved.categoryId, child);
+      expect(saved.categoryId, parent);
       expect(saved.type, kind);
       expect(saved.amount, 8);
       expect(tester.takeException(), isNull);
     });
 
-    recordingTest('$kind 更多分类中的父类不可确认，搜索后仍只能选子类', (tester) async {
+    recordingTest('$kind 更多分类可确认父类，也可以通过搜索选择二级', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
       final child = kind == 'expense'
           ? lunchId
@@ -294,10 +295,9 @@ void main() {
       final confirm = find.descendant(
           of: find.byType(BottomSheet),
           matching: find.widgetWithText(BeeButton, '确定'));
-      expect(tester.widget<BeeButton>(confirm).onPressed, isNull);
+      expect(tester.widget<BeeButton>(confirm).onPressed, isNotNull);
       expect(find.widgetWithText(RecordingSubcategoryChip, parentName),
           findsNothing);
-      expect(tester.widget<BeeButton>(confirm).onPressed, isNull);
       await tester.enterText(
           find.descendant(
               of: find.byType(BottomSheet), matching: find.byType(TextField)),
@@ -690,7 +690,7 @@ void main() {
     final saved = (await db.select(db.transactions).get()).single;
     expect(saved.amount, 32);
     expect(saved.note, '切换前的备注');
-    expect(saved.categoryId, lunchId);
+    expect(saved.categoryId, home.id);
     expect(saved.excludeFromBudget, isTrue);
     expect(tester.takeException(), isNull);
   });

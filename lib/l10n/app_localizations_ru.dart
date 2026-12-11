@@ -6015,11 +6015,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get agentRecordIncomplete => 'Не хватает данных о транзакции. Укажите сумму и назначение, затем попробуйте ещё раз.';
 
   @override
-  String agentRecordChooseSubcategory(String parent, String choices) {
-    return 'No entries were saved. Please add one of these $parent categories to your original request and send it again: $choices.';
-  }
-
-  @override
   String agentRecordCreated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11506,4 +11501,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String categoryPickerUseParent(String name) {
+    return 'Use \"$name\"';
+  }
+
+  @override
+  String get analyticsCategoryUnspecified => 'Unspecified';
+
+  @override
+  String get categoryDetailBackToFamily => 'View all';
+
+  @override
+  String get categoryDetailDirectOnlyHint => 'Direct transactions only';
 }

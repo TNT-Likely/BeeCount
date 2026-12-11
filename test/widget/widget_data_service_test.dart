@@ -666,7 +666,10 @@ void main() {
           amount: amt,
           categoryId: cat,
           happenedAt: now);
-      await tx(food, 500);
+      final lunch = await repo.createSubCategory(
+          parentId: food, name: '午餐', kind: 'expense');
+      await tx(food, 110);
+      await tx(lunch, 390);
       await tx(shop, 300);
       await tx(ride, 150);
       await tx(fun, 50); // 第 4 名,应被 Top3 截断

@@ -318,6 +318,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       context,
       type: _type,
       currentCategoryId: _selectedCategory?.id,
+      includeParentCategories: true,
     );
 
     if (selected != null && mounted) {

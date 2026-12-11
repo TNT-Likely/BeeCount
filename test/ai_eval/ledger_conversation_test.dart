@@ -361,7 +361,7 @@ void main() {
         (lunch.id, dining.id));
   });
 
-  test('多笔记账的第二笔只有一级分类时先澄清，前一笔不落库也不生成回执', () async {
+  test('多笔记账分别保存二级和一级分类，并生成同一回执', () async {
     const text = '午餐28元，另记一笔餐饮45元，没有更多说明。';
     final ledger = f.ledgers['main']!;
     final source = await createSource(text);
@@ -391,14 +391,15 @@ void main() {
     final sourceMessage = (await f.repository.getMessageById(source))!;
     final thread =
         await f.repository.watchMessages(sourceMessage.conversationId).first;
-    expect(await f.transactionCount(), before);
-    expect(thread.map((m) => m.id), [source]);
-    expect(jsonDecode(sourceMessage.metadata!) as Map,
-        isNot(contains('agentReceipt')));
+    expect(await f.transactionCount(), before + 2);
+    expect(thread.length, 2);
+    expect(jsonDecode(sourceMessage.metadata!) as Map, contains('agentReceipt'));
     expect(extractor.calls, 1);
-    expect(result['success'], false);
-    expect(result['error'], 'category_choice_required');
-    expect(result['categoryChoices'], unorderedEquals(['早餐', '午餐']));
+    expect(result['success'], true);
+    final ids = (result['transactionIds'] as List).cast<int>();
+    final direct = (await f.repository.getTransactionById(ids.last))!;
+    final category = (await f.repository.getCategoryById(direct.categoryId!))!;
+    expect((category.name, category.level, direct.amount), ('餐饮', 1, 45));
   });
 
   test('a scoped result can be replayed, paged and excluded without a write',

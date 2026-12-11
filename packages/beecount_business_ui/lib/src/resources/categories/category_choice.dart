@@ -7,10 +7,12 @@ class BeeCategoryChoice {
       required this.icon,
       this.children = const [],
       this.enabled = true,
-      this.detail});
+      this.detail,
+      this.inlineDetail});
   final String id, label;
   final Widget icon;
   final List<BeeCategoryChoice> children;
   final bool enabled;
   final String? detail;
+  final String? inlineDetail;
 }

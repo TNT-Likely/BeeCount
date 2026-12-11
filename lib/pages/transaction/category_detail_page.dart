@@ -32,12 +32,13 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
       this.startDate,
       this.endDate,
       this.periodLabel,
+      this.directOnly = false,
       this.allLedgers = false});
   final int categoryId;
   final String categoryName;
   final DateTime? startDate, endDate;
   final String? periodLabel;
-  final bool allLedgers;
+  final bool allLedgers, directOnly;
   @override
   ConsumerState<CategoryDetailPage> createState() => _CategoryDetailState();
 }
@@ -55,6 +56,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     if (_data != null &&
         _data!.ledgerId == ledgerId &&
         _data!.categoryId == widget.categoryId &&
+        _data!.initialDirectOnly == widget.directOnly &&
         _data!.initialStart == widget.startDate &&
         _data!.initialEnd == widget.endDate) {
       unawaited(_data!.setSummaryLedger(summaryLedgerId));
@@ -66,6 +68,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         categoryId: widget.categoryId,
         ledgerId: ledgerId,
         summaryLedgerId: summaryLedgerId,
+        initialDirectOnly: widget.directOnly,
         initialStart: widget.startDate,
         initialEnd: widget.endDate)
       ..sort = ref.read(categoryDetailSortProvider(widget.categoryId));
@@ -75,7 +78,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
   Future<void> _menu() async {
     final c = _data!, l = AppLocalizations.of(context);
     final category = c.category;
-    if (category == null || category.id < 0) return;
+    if (category == null || (category.id < 0 && widget.allLedgers)) return;
     final action = await showBeeSheet<String>(context,
         title: l.categoryDetailTooltip,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -84,6 +87,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                 title: l.searchTitle,
                 leading: const BeeLineIcon('Search'),
                 onTap: () => Navigator.pop(context, 'search')),
+          if (category.id >= 0) ...[
           BeeMenuRow(
               title: l.commonEdit,
               leading: const BeeLineIcon('PencilLine'),
@@ -96,6 +100,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
               title: l.mineCategoryManagement,
               leading: const BeeLineIcon('Shapes'),
               onTap: () => Navigator.pop(context, 'manage')),
+          ],
         ]));
     if (!mounted || action == null) return;
     await Navigator.push(
@@ -107,6 +112,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                   'search' => SearchPage(
                       initialFilter: TransactionSearchFilter(
                           category: category,
+                          directOnly: c.directOnly,
                           start: c.range.start,
                           end: c.range.end == null
                               ? null
@@ -143,6 +149,12 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                 endDate: range.end,
                 periodLabel: widget.periodLabel)));
     if (mounted) await c.refreshResources();
+  }
+
+  void _setDirectOnly(bool value) {
+    final c = _data!;
+    unawaited(c.chooseDirectOnly(value));
+    if (_showAll) setState(() => _showAll = false);
   }
 
   Future<void> _date() async {
@@ -205,7 +217,8 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                     BeeIconButton(
                         label: l.commonMore,
                         icon: const BeeLineIcon('Ellipsis'),
-                        onPressed: c.category == null || c.category!.id < 0
+                        onPressed: c.category == null ||
+                                (c.category!.id < 0 && widget.allLedgers)
                             ? null
                             : _menu)
                   ]),
@@ -284,6 +297,8 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                                   onShowAll: () =>
                                       setState(() => _showAll = !_showAll),
                                   onChild: _child,
+                                  onDirectOnly: () => _setDirectOnly(true),
+                                  onBackToFamily: () => _setDirectOnly(false),
                                   onRecord: _record,
                                   onSort: (value) {
                                     ref
