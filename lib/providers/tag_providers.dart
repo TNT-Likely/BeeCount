@@ -36,13 +36,15 @@ final allTagsProvider = FutureProvider<List<Tag>>((ref) async {
 
 /// §7 共享账本 picker:按当前 ledger 过滤后的 tags。
 /// Editor + 共享账本 → 只看 Owner mirror tags;单人账本 / Owner → 排除 mirror。
-final tagsForCurrentLedgerProvider = FutureProvider<List<Tag>>((ref) async {
+final tagsForCurrentLedgerProvider = FutureProvider<List<Tag>>((ref) =>
+    ref.watch(tagsForLedgerProvider(ref.watch(currentLedgerIdProvider)).future));
+
+final tagsForLedgerProvider = FutureProvider.family<List<Tag>, int>((ref, ledgerId) async {
   ref.watch(tagListRefreshProvider);
-  ref.watch(sharedResourceRefreshProvider);  // WS 推送后强制 rebuild
+  ref.watch(sharedResourceRefreshProvider);
   final repo = ref.watch(repositoryProvider);
   final all = await repo.getAllTags();
   if (repo is! LocalRepository) return all;
-  final ledgerId = ref.watch(currentLedgerIdProvider);
   final ctx = await repo.db.loadLedgerPickerContext(ledgerId);
   return repo.db.filterTagsForLedger(all, ctx);
 });

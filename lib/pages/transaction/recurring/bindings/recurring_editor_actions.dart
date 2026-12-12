@@ -12,6 +12,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
   int? _dayOfMonth;
   Category? _selectedCategory;
   int? _selectedAccountId, _selectedToAccountId, _selectedLedgerId;
+  Set<int>? _tagIds;
   late bool _enabled;
   bool _hasAttemptedSave = false, _saving = false, _initializing = true;
   bool _accountHidden = false, _toAccountHidden = false;
@@ -278,11 +279,37 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       currentLedgerId: _selectedLedgerId,
     );
 
-    if (selected != null && mounted) {
+    if (selected != null && mounted && selected != _selectedLedgerId) {
       setState(() {
         _selectedLedgerId = selected;
+        _tagIds = {};
       });
       await _loadLedgerCurrency();
+    }
+  }
+
+  List<Tag> _selectedTags(List<Tag> options) {
+    final chosen = _tagIds;
+    final original = widget.recurring?.tagSyncIds.toSet() ?? const <String>{};
+    return options
+        .where(
+            (tag) => chosen?.contains(tag.id) ?? original.contains(tag.syncId))
+        .toList();
+  }
+
+  Future<void> _selectTags(List<Tag> options) async {
+    final ledgerId = _selectedLedgerId;
+    final color = Theme.of(context).colorScheme.primary;
+    final chosen = await showRecurringTagPicker(
+      context,
+      tags: [
+        for (final tag in options)
+          BeeTagData('${tag.id}', tag.name, tagDetailColor(tag.color, color)),
+      ],
+      selected: _selectedTags(options).map((tag) => '${tag.id}').toSet(),
+    );
+    if (chosen != null && mounted && ledgerId == _selectedLedgerId) {
+      setState(() => _tagIds = chosen.map(int.parse).toSet());
     }
   }
 
@@ -451,6 +478,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
           lastGeneratedDate: null,
           updateLastGeneratedDate: shouldResetCursor,
           currencyCode: _currencyCode,
+          tagIds: _tagIds?.toList(),
         );
       } else {
         await repo.addRecurringTransaction(
@@ -469,12 +497,13 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
           startDate: normalizedStart,
           endDate: normalizedEnd,
           currencyCode: _currencyCode,
+          tagIds: _tagIds?.toList(),
         );
       }
 
       if (_enabled) {
-        final generatedLedgers = await RecurringTransactionService
-            .generatePendingTransactionsStatic(
+        final generatedLedgers =
+            await RecurringTransactionService.generatePendingTransactionsStatic(
           repository: repo,
           rescanIfBusy: true,
         );

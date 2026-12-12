@@ -200,6 +200,33 @@ void main() {
     expect(find.byType(CloudRuleEditor), findsNothing);
   }
 
+  for (final stableIds in [true, false]) {
+    testWidgets('Cloud editor submits selected tags (stable IDs: $stableIds)',
+        (tester) async {
+      final book = _RuleBook();
+      book.snapshot['tag_ids_supported'] = stableIds;
+      book.snapshot['tags'] = [
+        {'id': 'household', 'name': 'QA Household', 'color': '#F59E0B'},
+        {'id': 'fixed', 'name': 'QA Fixed', 'color': '#2563EB'},
+      ];
+      await open(tester, book);
+      await enter(tester, '18');
+      await pickCategory(tester);
+      final field = find.byKey(const ValueKey('recurring-editor-tags'));
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QA Household'));
+      await tester.tap(find.text('QA Fixed'));
+      await tester.tap(find.text(l.commonConfirm));
+      await tester.pumpAndSettle();
+      await save(tester);
+      final tx = book.requests.last['data']['transaction'] as RuleJson;
+      expect(tx[stableIds ? 'tag_ids' : 'tags'],
+          stableIds ? ['household', 'fixed'] : ['QA Household', 'QA Fixed']);
+    });
+  }
+
   testWidgets('legacy transfer uses the source account currency in the editor',
       (tester) async {
     final book = _RuleBook();
