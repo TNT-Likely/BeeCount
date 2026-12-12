@@ -13,6 +13,66 @@ class UpdateChecker {
   static final Dio _dio = Dio();
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/TNT-Likely/BeeCount/releases/latest';
+  static const _repoUrl = 'https://github.com/TNT-Likely/BeeCount';
+  static const _mirrorBudget = Duration(seconds: 6);
+
+  static Future<UpdateResult?> _tryMirror(
+      String currentVersion, HttpClientAdapter? adapter) async {
+    // Never inherit GitHub credentials or interceptors on the mirror client.
+    final mirror = Dio(BaseOptions(
+        connectTimeout: _mirrorBudget,
+        receiveTimeout: _mirrorBudget,
+        followRedirects: false));
+    if (adapter != null) mirror.httpClientAdapter = adapter;
+    final cancel = CancelToken();
+    try {
+      final response = await mirror
+          .get<Object?>('https://gh-proxy.com/$latestReleaseApiUrl',
+              options:
+                  Options(headers: {'Accept': 'application/vnd.github+json'}),
+              cancelToken: cancel)
+          .timeout(_mirrorBudget);
+      final data = response.data;
+      if (response.statusCode != 200 ||
+          data is! Map ||
+          data['draft'] != false ||
+          data['prerelease'] != false ||
+          (data['body'] != null && data['body'] is! String)) {
+        return null;
+      }
+      final tag = data['tag_name'];
+      if (tag is! String ||
+          !RegExp(r'^v?[0-9]+(?:\.[0-9]+){0,2}$').hasMatch(tag) ||
+          data['html_url'] != '$_repoUrl/releases/tag/$tag') {
+        return null;
+      }
+      final order = compareVersionNames(tag, currentVersion);
+      if (order == null || order < 0) return null;
+      final assets = data['assets'];
+      if (assets is! List) return null;
+      final apks = <Map>[];
+      for (final asset in assets) {
+        if (asset is! Map || asset['name'] is! String) return null;
+        final name = asset['name'] as String;
+        if (!name.endsWith('.apk')) continue;
+        if (!RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*\.apk$').hasMatch(name) ||
+            asset['browser_download_url'] !=
+                '$_repoUrl/releases/download/$tag/$name') {
+          return null;
+        }
+        apks.add(asset);
+      }
+      if (apks.isEmpty) return null;
+      logger.info('UpdateChecker', '已通过镜像获取发布信息: $tag');
+      return _releaseResult(currentVersion,
+          {'tag_name': tag, 'assets': apks, 'body': data['body']});
+    } on Exception {
+      return null;
+    } finally {
+      cancel.cancel();
+      if (adapter == null) mirror.close(force: true);
+    }
+  }
 
   /// 清理 release notes，移除 commit hash 和链接
   static String _cleanReleaseNotes(String body) {
@@ -98,6 +158,10 @@ class UpdateChecker {
 
       logger.info('UpdateChecker', '当前版本: $currentVersion');
 
+      final mirrored = await _tryMirror(currentVersion, dio?.httpClientAdapter);
+      if (mirrored != null) return mirrored;
+      logger.info('UpdateChecker', '镜像不可用或发布信息不符合预期，回退 GitHub');
+
       final client = dio ?? _dio;
       if (dio == null) {
         // 配置Dio超时
@@ -168,8 +232,8 @@ class UpdateChecker {
 
           // 命中速率限制（403 remaining==0 或 429）：立刻返回限流提示，不再无意义重试
           if (_isRateLimitedResponse(resp)) {
-            logger.warning('UpdateChecker',
-                'GitHub API 触发速率限制 (HTTP ${resp.statusCode})');
+            logger.warning(
+                'UpdateChecker', 'GitHub API 触发速率限制 (HTTP ${resp.statusCode})');
             return UpdateResult(
               hasUpdate: false,
               message: '__UPDATE_CHECK_RATE_LIMITED__',
@@ -187,8 +251,7 @@ class UpdateChecker {
           if (status == 401 &&
               activeToken != null &&
               !retriedAfterUnauthorized) {
-            logger.warning(
-                'UpdateChecker', 'GitHub Token 鉴权失败 (401)，降级为匿名检查');
+            logger.warning('UpdateChecker', 'GitHub Token 鉴权失败 (401)，降级为匿名检查');
             await GitHubTokenStore.markTokenInvalid(true);
             activeToken = null;
             retriedAfterUnauthorized = true;
@@ -217,37 +280,7 @@ class UpdateChecker {
 
       logger.info('UpdateChecker', 'GitHub API响应状态码: ${resp?.statusCode}');
       if (resp != null && resp.statusCode == 200) {
-        final data = resp.data;
-        final latestVersion = _normalizeVersion(data['tag_name']);
-
-        logger.info('UpdateChecker', '最新版本: $latestVersion');
-
-        if (_isNewerVersion(latestVersion, currentVersion)) {
-          // 找到 APK 下载链接 — v3.2.1 起 Release 含多个 APK(arm64 主包 /
-          // armeabi-v7a / x86_64 / universal),需要按设备选择,否则 arm64 真机
-          // 装到 armv7 包会走系统 32-bit 兼容层导致严重卡顿
-          final assets = data['assets'] as List;
-          final apkUrl = _pickApkUrl(assets, latestVersion);
-
-          if (apkUrl != null) {
-            return UpdateResult(
-              hasUpdate: true,
-              version: latestVersion,
-              downloadUrl: apkUrl,
-              releaseNotes: _cleanReleaseNotes(data['body'] ?? ''),
-            );
-          } else {
-            return UpdateResult(
-              hasUpdate: false,
-              message: '__UPDATE_NO_APK_FOUND__',
-            );
-          }
-        } else {
-          return UpdateResult(
-            hasUpdate: false,
-            message: '__UPDATE_ALREADY_LATEST_SIMPLE__',
-          );
-        }
+        return _releaseResult(currentVersion, resp.data);
       } else {
         final statusCode = resp?.statusCode ?? 'unknown';
         final responseData = resp?.data ?? 'no response';
@@ -263,6 +296,39 @@ class UpdateChecker {
       return UpdateResult(
         hasUpdate: false,
         message: '__UPDATE_CHECK_EXCEPTION__:$e',
+      );
+    }
+  }
+
+  static UpdateResult _releaseResult(String currentVersion, Map data) {
+    final latestVersion = _normalizeVersion(data['tag_name']);
+
+    logger.info('UpdateChecker', '最新版本: $latestVersion');
+
+    if (_isNewerVersion(latestVersion, currentVersion)) {
+      // 找到 APK 下载链接 — v3.2.1 起 Release 含多个 APK(arm64 主包 /
+      // armeabi-v7a / x86_64 / universal),需要按设备选择,否则 arm64 真机
+      // 装到 armv7 包会走系统 32-bit 兼容层导致严重卡顿
+      final assets = data['assets'] as List;
+      final apkUrl = _pickApkUrl(assets, latestVersion);
+
+      if (apkUrl != null) {
+        return UpdateResult(
+          hasUpdate: true,
+          version: latestVersion,
+          downloadUrl: apkUrl,
+          releaseNotes: _cleanReleaseNotes(data['body'] ?? ''),
+        );
+      } else {
+        return UpdateResult(
+          hasUpdate: false,
+          message: '__UPDATE_NO_APK_FOUND__',
+        );
+      }
+    } else {
+      return UpdateResult(
+        hasUpdate: false,
+        message: '__UPDATE_ALREADY_LATEST_SIMPLE__',
       );
     }
   }
