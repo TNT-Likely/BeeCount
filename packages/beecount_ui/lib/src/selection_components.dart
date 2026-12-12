@@ -140,38 +140,48 @@ class _BeeChoicePickerState<T> extends State<BeeChoicePicker<T>> {
             .toLowerCase()
             .contains(query.toLowerCase()))
         .toList();
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      BeeSearchField(
-          hint: widget.searchLabel,
-          onChanged: (v) => setState(() => query = v)),
-      const SizedBox(height: 8),
-      if (widget.loading)
-        const Padding(
-            padding: EdgeInsets.all(24), child: CircularProgressIndicator())
-      else if (widget.error != null)
-        BeeStatus(
+    return LayoutBuilder(builder: (context, constraints) {
+      final bounded = constraints.hasBoundedHeight;
+      Widget body;
+      if (widget.loading) {
+        body = const Padding(
+            padding: EdgeInsets.all(24), child: CircularProgressIndicator());
+      } else if (widget.error != null) {
+        body = BeeStatus(
             label: widget.error!,
             tone: BeeTone.error,
             action: widget.onRetry == null
                 ? null
                 : BeeButton(
-                    label: widget.retryLabel ?? '', onPressed: widget.onRetry))
-      else
-        Flexible(
-            child: items.isEmpty
-                ? BeeEmptyState(title: widget.emptyLabel)
-                : ListView(
-                    shrinkWrap: true,
-                    children: items
-                        .map((i) => BeeMenuRow(
-                            title: i.title,
-                            subtitle: i.subtitle,
-                            leading: i.leading,
-                            selected: i.value == widget.selected,
-                            onTap: () => widget.onSelected(i.value),
-                            divider: true))
-                        .toList())),
-    ]);
+                    label: widget.retryLabel ?? '', onPressed: widget.onRetry));
+      } else if (items.isEmpty) {
+        body = BeeEmptyState(title: widget.emptyLabel);
+      } else {
+        body = ListView(
+            shrinkWrap: true,
+            primary: false,
+            physics: bounded ? null : const NeverScrollableScrollPhysics(),
+            children: items
+                .map((i) => BeeMenuRow(
+                    title: i.title,
+                    subtitle: i.subtitle,
+                    leading: i.leading,
+                    selected: i.value == widget.selected,
+                    onTap: () => widget.onSelected(i.value),
+                    divider: true))
+                .toList());
+      }
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        BeeSearchField(
+            hint: widget.searchLabel,
+            onChanged: (v) => setState(() => query = v)),
+        const SizedBox(height: 8),
+        if (bounded && !widget.loading && widget.error == null)
+          Flexible(child: body)
+        else
+          body,
+      ]);
+    });
   }
 }
 
