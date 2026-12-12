@@ -13,7 +13,8 @@
 /// Synthetic id 规则:`_syntheticIdForSyncId(syncId)` 一律负数,稳定可复现。
 library;
 
-import 'package:drift/drift.dart' show OrderingTerm, Variable;
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, OrderingTerm, Variable;
 
 import '../data/db.dart';
 
@@ -157,6 +158,22 @@ extension SharedLedgerPickerFilter on BeeDatabase {
     return shared.map(_sharedTagAsMain).toList();
   }
 
+  /// Resolve rule references in the target ledger's dictionary at posting time.
+  Future<List<Tag>> resolveTagsBySyncIds(
+      Ledger ledger, List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    if (ledger.isShared && ledger.myRole != 'owner') {
+      final ledgerSyncId = ledger.syncId;
+      if (ledgerSyncId == null) return const [];
+      final shared = await (select(sharedLedgerTags)
+            ..where((t) =>
+                t.ledgerSyncId.equals(ledgerSyncId) & t.syncId.isIn(ids)))
+          .get();
+      return shared.map(_sharedTagAsMain).toList();
+    }
+    return (select(tags)..where((t) => t.syncId.isIn(ids))).get();
+  }
+
   /// 共享账本 Editor 视角的「最近使用」tags(#443)。
   ///
   /// 不能复用 `getRecentlyUsedTags`:那边查的是 `tags` ⨝ `transaction_tags` 主表
@@ -294,4 +311,3 @@ extension SharedLedgerPickerFilter on BeeDatabase {
     return null;
   }
 }
-

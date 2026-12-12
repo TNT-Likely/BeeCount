@@ -24,6 +24,7 @@ import '../../category/editor/bindings/category_line_icon_names.dart';
 import '../../shared/currency/currency_flag.dart';
 import '../../shared/selectors/currency_picker_sheet.dart';
 import '../../shared/selectors/ledger_selector_dialog.dart';
+import '../../tag/detail/bindings/tag_detail.dart' show tagDetailColor;
 import 'bindings/recurring_editor_controls.dart';
 import 'bindings/recurring_editor_pickers.dart';
 import 'bindings/recurring_editor_scaffold.dart';
@@ -167,6 +168,55 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
   }
 
   RuleJson? resource(String key, String group) => book.resource(tx, key, group);
+
+  Set<String> get selectedTagIds {
+    final ids = tx['tag_ids'] as List?;
+    if (ids != null) return ids.cast<String>().toSet();
+    final names = (tx['tags'] as List? ?? const []).toSet();
+    return {
+      for (final tag in book.tags)
+        if (names.contains(tag['name'])) tag['id'] as String,
+    };
+  }
+
+  List<String> get selectedTagNames {
+    if (tx['tag_ids'] == null) {
+      return (tx['tags'] as List? ?? const []).cast<String>();
+    }
+    final ids = selectedTagIds;
+    return [
+      for (final tag in book.tags)
+        if (ids.contains(tag['id'])) tag['name'] as String,
+    ];
+  }
+
+  Future<void> selectTags() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final color = Theme.of(context).colorScheme.primary;
+    final scope = book.scope;
+    final chosen = await showRecurringTagPicker(
+      context,
+      tags: [
+        for (final tag in book.tags)
+          BeeTagData(tag['id'] as String, tag['name'] as String,
+              tagDetailColor(tag['color'] as String?, color)),
+      ],
+      selected: selectedTagIds,
+    );
+    if (chosen == null || !mounted || scope != book.scope || busy) return;
+    updateDraft(() {
+      if (book.supportsTagIds) {
+        tx['tag_ids'] = chosen.toList();
+        tx['tags'] = null;
+      } else {
+        tx.remove('tag_ids');
+        tx['tags'] = [
+          for (final tag in book.tags)
+            if (chosen.contains(tag['id'])) tag['name'] as String,
+        ];
+      }
+    });
+  }
 
   void setRef(String key, String? id) {
     tx['${key}_id'] = id;
@@ -314,6 +364,8 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
             setRef(key, null);
           }
           tx['native_amount'] = null;
+          tx.remove('tag_ids');
+          tx.remove('tags');
         });
       }
     } catch (e) {
@@ -581,6 +633,8 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
         'time_zone': l.cloudRecurringZone,
         'currency': l.txCurrencyLabel,
         'category_id': l.categoryTitle,
+        'tag_ids': l.transactionReceiptTags,
+        'tags': l.transactionReceiptTags,
         'account_id': l.accountSelectTitle,
         'to_account_id': l.transferToAccount,
         'from_account_id': l.transferFromAccount,
@@ -719,6 +773,7 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
     final end = endDate;
     final dateFormat = DateFormat.yMd();
     final code = currency;
+    final tags = selectedTagNames;
 
     return RecurringEditorScaffold(
       editing: recordId != null,
@@ -768,6 +823,9 @@ class _CloudRuleEditorState extends ConsumerState<CloudRuleEditor> {
                   accountValue('to_account'), 'ArrowRightLeft',
                   select: () =>
                       selectAccount('to_account', l.transferToAccount)),
+              BeeRecurringEditorField.tags: field(l.transactionReceiptTags,
+                  tags.isEmpty ? l.tagSelectTitle : tags.join(', '), 'Tag',
+                  select: selectTags),
               BeeRecurringEditorField.frequency: field(
                   l.recurringTransactionFrequency,
                   frequency == RecurringFrequency.daily && interval > 1

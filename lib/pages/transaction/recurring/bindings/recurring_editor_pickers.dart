@@ -1,3 +1,5 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show BeeTagData, BeeTagPicker;
 import 'package:beecount_business_ui/recurring_editor.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
@@ -70,4 +72,45 @@ Future<DateTime?> showRecurringEditorDatePicker(
                     clamp(DateTime(
                         selected.year, selected.month, selected.day))))),
       ]));
+}
+
+Future<Set<String>?> showRecurringTagPicker(
+  BuildContext context, {
+  required List<BeeTagData> tags,
+  required Set<String> selected,
+}) {
+  final l = AppLocalizations.of(context);
+  return showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: BeeCardTheme.of(context).overlay,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+    builder: (context) {
+      final media = MediaQuery.of(context);
+      final compact = media.size.height - media.viewInsets.bottom < 500;
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight:
+                media.size.height * (media.viewInsets.bottom > 0 ? .9 : .75)),
+        child: BeeSheet(
+          title: l.tagSelectTitle,
+          child: BeeTagPicker(
+            compact: compact,
+            tags: tags,
+            initial: selected,
+            searchLabel: l.commonSearch,
+            selectionLabel: l.tagSelectHint,
+            allLabel: l.tagSelectAllTags,
+            clearLabel: l.v4ClearSelection,
+            confirmLabel: l.commonConfirm,
+            countLabel: l.searchSelectedCount,
+            emptyLabel: l.tagManageEmpty,
+            onConfirm: (ids) => Navigator.pop(context, ids),
+          ),
+        ),
+      );
+    },
+  );
 }
