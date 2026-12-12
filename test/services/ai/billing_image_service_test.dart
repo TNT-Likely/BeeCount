@@ -71,6 +71,18 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('gallery multi-select preserves file order and cancellation', () async {
+    when(() => picker.pickMultiImage(
+            maxWidth: 1920, maxHeight: 1920, imageQuality: 85))
+        .thenAnswer((_) async => [XFile('second.jpg'), XFile('first.jpg')]);
+    when(() => picker.pickMultiImage()).thenAnswer((_) async => []);
+    expect(
+        (await service.pickGalleryImages(keepOriginal: false))
+            .map((f) => f.path),
+        ['second.jpg', 'first.jpg']);
+    expect(await service.pickGalleryImages(keepOriginal: true), isEmpty);
+  });
+
   for (final source in ImageSource.values) {
     test('$source picker switches compression immediately', () async {
       final file = await File('${directory.path}/source.png')

@@ -100,6 +100,54 @@ abstract class AppLocalizations {
     Locale('zh', 'TW')
   ];
 
+  /// No description provided for @galleryBatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-image billing'**
+  String get galleryBatchTitle;
+
+  /// No description provided for @galleryConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Images recognized at once'**
+  String get galleryConcurrency;
+
+  /// No description provided for @galleryProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed {done} of {total} images'**
+  String galleryProgress(int done, int total);
+
+  /// No description provided for @gallerySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded bills from {success} of {total} images. Saved {bills} bills.'**
+  String gallerySummary(int success, int total, int bills);
+
+  /// No description provided for @galleryImageIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {index}: {issue}'**
+  String galleryImageIssue(int index, String issue);
+
+  /// No description provided for @galleryRecognitionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition failed.'**
+  String get galleryRecognitionFailed;
+
+  /// No description provided for @galleryAttachmentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill saved, but the attachment could not be saved.'**
+  String get galleryAttachmentFailed;
+
+  /// No description provided for @galleryRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed recognition'**
+  String get galleryRetry;
+
   /// No description provided for @agentQueryFlowCount.
   ///
   /// In en, this message translates to:
