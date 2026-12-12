@@ -5941,7 +5941,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportDescription.
   ///
   /// In en, this message translates to:
-  /// **'Export transactions from the current ledger to CSV.'**
+  /// **'Export transactions from the selected ledger to CSV.'**
   String get exportDescription;
 
   /// No description provided for @exportDateRange.

@@ -1266,7 +1266,7 @@
     "exportCsvHeaderTime": "時間",
     "exportCsvHeaderToAccount": "轉入帳戶",
     "exportCsvHeaderType": "類型",
-    "exportDescription": "將目前帳本的帳單匯出為 CSV。",
+    "exportDescription": "將所選帳本的帳單匯出為 CSV。",
     "exportDateRange": "時間範圍",
     "exportAllDates": "全部時間",
     "exportThisMonth": "本月",

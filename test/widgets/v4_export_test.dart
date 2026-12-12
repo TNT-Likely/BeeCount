@@ -326,6 +326,84 @@ void main() {
     expect(find.text(l.exportCountedButton(3)), findsOneWidget);
   });
 
+  scenario('选择另一账本仅影响本次导出，保留日期并写入对应流水', (t) async {
+    screen(t, const Size(398, 1000));
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1);
+    await seed(happenedAt: lastMonth, note: 'Current-ledger record');
+    await seed(id: 2, happenedAt: lastMonth, note: 'Current-ledger row two');
+    await seed(
+        id: 3, ledgerId: 2, happenedAt: lastMonth, note: 'Selected-ledger row');
+    await seed(
+        id: 4,
+        ledgerId: 2,
+        happenedAt: DateTime(now.year, now.month),
+        note: 'Out-of-range row');
+
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.exportLastMonth));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(2)), findsOneWidget);
+    final row = find.widgetWithText(BeeMenuRow, l.configIncludeLedgers);
+
+    await t.tap(row);
+    await t.pumpAndSettle();
+    expect(find.text(l.ledgerSelectTitle), findsOneWidget);
+    await t.tap(find.text('QA other ledger'));
+    await t.pumpAndSettle();
+
+    final container =
+        ProviderScope.containerOf(t.element(find.byType(ExportPage)));
+    expect(container.read(currentLedgerIdProvider), 1);
+    expect(find.text('QA other ledger'), findsOneWidget);
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+    expect(
+        t
+            .widget<BeeChoiceChip>(
+                find.widgetWithText(BeeChoiceChip, l.exportLastMonth))
+            .selected,
+        isTrue);
+
+    await t.tap(row);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('QA other ledger'), findsOneWidget);
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await startExport(t);
+    await pumpTask(t);
+    final rows = const CsvToListConverter(eol: '\n').convert(platform.csv!);
+    expect(rows.skip(1).map((row) => row[8]), ['Selected-ledger row']);
+    expect(container.read(currentLedgerIdProvider), 1);
+    await dismiss(t);
+  });
+
+  scenario('所选账本消失时要求重新选择，禁止下载旧范围', (t) async {
+    screen(t, const Size(398, 1000));
+    await seed(ledgerId: 2);
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(BeeMenuRow, l.configIncludeLedgers));
+    await t.pumpAndSettle();
+    await t.tap(find.text('QA other ledger'));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await (db.delete(db.ledgers)..where((ledger) => ledger.id.equals(2))).go();
+    await t.pumpAndSettle();
+    expect(find.text(l.ledgerSelectTitle), findsOneWidget);
+    expect(
+        t
+            .widget<BeeTransactionExport>(find.byType(BeeTransactionExport))
+            .onExport,
+        isNull);
+    expect(platform.writes, 0);
+  });
+
   scenario('自定义日期取消保留范围，确认后按本地日期写入CSV', (t) async {
     screen(t, const Size(398, 1000));
     final now = DateTime.now();
@@ -430,6 +508,13 @@ void main() {
         matching: find.byType(FilledButton));
     expect(t.widget<FilledButton>(button).onPressed, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+        t
+            .widget<BeeMenuRow>(
+                find.widgetWithText(BeeMenuRow, l.configIncludeLedgers))
+            .onTap,
+        isNull);
+
     platform.gate!.complete();
     await pumpTask(t);
     expect(platform.writes, 1);

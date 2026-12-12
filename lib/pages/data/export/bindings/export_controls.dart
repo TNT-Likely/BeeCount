@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../data/db.dart' show Ledger;
 import '../../../../data/repositories/transaction_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../shared/dialogs/app_dialogs.dart';
 import '../../../shared/pickers/wheel_date_picker.dart';
+import '../../../shared/selectors/ledger_selector_dialog.dart';
 import '../../../../services/export/transaction_csv_export.dart';
 import 'export_platform.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
@@ -34,8 +36,24 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
   bool exporting = false;
   double progress = 0;
   String? savedPath, errorMessage;
+  int? _selectedLedgerId;
   _ExportPeriod _period = _ExportPeriod.all;
   DateTimeRange? _customDates;
+
+  Future<void> _selectLedger(int ledgerId, List<Ledger>? candidates) async {
+    if (exporting) return;
+    final selected = await showLedgerSelector(
+      context,
+      currentLedgerId: ledgerId,
+      candidates: candidates,
+    );
+    if (!mounted || selected == null || selected == ledgerId) return;
+    setState(() {
+      _selectedLedgerId = selected;
+      savedPath = null;
+      errorMessage = null;
+    });
+  }
 
   DateTimeRange? get _selectedDates {
     final today = DateTime.now();
@@ -81,8 +99,11 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final platform = ref.watch(transactionExportPlatformProvider);
-    final ledgerId = ref.watch(currentLedgerIdProvider);
-    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final currentLedgerId = ref.watch(currentLedgerIdProvider);
+    final ledgerId = _selectedLedgerId ?? currentLedgerId;
+    final ledgerList = ref.watch(ledgersStreamProvider);
+    final ledgers = ledgerList.valueOrNull;
+    final ledger = ledgers?.where((item) => item.id == ledgerId).firstOrNull;
     final selectedDates = _selectedDates;
     final range = selectedDates == null
         ? null
@@ -92,12 +113,19 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
           );
     final countProvider =
         _exportCountProvider((ledgerId: ledgerId, range: range));
-    final transactionCount = ref.watch(countProvider);
-    final count = transactionCount.valueOrNull;
+    final transactionCount = ledger == null ? null : ref.watch(countProvider);
+    final count = transactionCount?.valueOrNull;
     final String actionLabel;
     String? actionHint;
     VoidCallback? onExport;
-    if (transactionCount.hasError) {
+    if (ledgers == null && ledgerList.hasError) {
+      actionLabel = l.exportRetryCount;
+      actionHint = l.commonError;
+      onExport = () => ref.invalidate(ledgersStreamProvider);
+    } else if (ledger == null && ledgers != null) {
+      actionLabel = l.ledgerSelectTitle;
+      if (ledgers.isEmpty) actionHint = l.ledgersEmpty;
+    } else if (transactionCount?.hasError == true) {
       actionLabel = l.exportRetryCount;
       actionHint = l.exportCountFailed;
       onExport = () => ref.invalidate(countProvider);
@@ -125,7 +153,8 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
         BeeTransactionExport(
             description: l.exportDescription,
             ledgerLabel: l.configIncludeLedgers,
-            ledgerName: ledger?.id == ledgerId ? ledger?.name : null,
+            ledgerName: ledger?.name,
+            onLedgerTap: () => _selectLedger(ledgerId, ledgers),
             scopeControl: BeeSurface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

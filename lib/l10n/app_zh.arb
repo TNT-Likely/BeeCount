@@ -1317,7 +1317,7 @@
     }
   },
   "exportTitle": "导出",
-  "exportDescription": "将当前账本的账单导出为 CSV。",
+  "exportDescription": "将所选账本的账单导出为 CSV。",
   "exportDateRange": "时间范围",
   "exportAllDates": "全部时间",
   "exportThisMonth": "本月",

@@ -11,6 +11,7 @@ class BeeTransactionExport extends StatelessWidget {
     required this.actionLabel,
     required this.onExport,
     this.ledgerName,
+    this.onLedgerTap,
     this.scopeControl,
     this.actionHint,
     this.exporting = false,
@@ -27,7 +28,7 @@ class BeeTransactionExport extends StatelessWidget {
   final List<String> fieldLabels;
   final bool exporting;
   final double progress;
-  final VoidCallback? onExport;
+  final VoidCallback? onExport, onLedgerTap;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +48,14 @@ class BeeTransactionExport extends StatelessWidget {
         const SizedBox(height: 12),
         Text(description,
             style: TextStyle(fontSize: 13, height: 1.6, color: muted)),
-        if (ledgerName != null) ...[
+        if (ledgerName != null || onLedgerTap != null) ...[
           const SizedBox(height: 14),
           const Divider(height: 1),
           BeeMenuRow(
               title: ledgerLabel,
               subtitle: ledgerName,
-              leading: const BeeLineIcon('BookOpen', size: 20)),
+              leading: const BeeLineIcon('BookOpen', size: 20),
+              onTap: exporting ? null : onLedgerTap),
         ],
       ])),
       if (scopeControl case final control?) ...[

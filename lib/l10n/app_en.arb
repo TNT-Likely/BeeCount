@@ -1429,7 +1429,7 @@
   "authErrorWeakPassword": "Password is too simple, please include letters and numbers, at least 6 characters.",
   "importSelectCsvFile": "Please select a file to import (CSV/TSV/XLSX supported)",
   "exportTitle": "Export",
-  "exportDescription": "Export transactions from the current ledger to CSV.",
+  "exportDescription": "Export transactions from the selected ledger to CSV.",
   "exportDateRange": "Time range",
   "exportAllDates": "All time",
   "exportThisMonth": "This month",

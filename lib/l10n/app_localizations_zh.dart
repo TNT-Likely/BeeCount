@@ -3136,7 +3136,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportTitle => '导出';
 
   @override
-  String get exportDescription => '将当前账本的账单导出为 CSV。';
+  String get exportDescription => '将所选账本的账单导出为 CSV。';
 
   @override
   String get exportDateRange => '时间范围';
@@ -14188,7 +14188,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get exportTitle => '匯出';
 
   @override
-  String get exportDescription => '將目前帳本的帳單匯出為 CSV。';
+  String get exportDescription => '將所選帳本的帳單匯出為 CSV。';
 
   @override
   String get exportDateRange => '時間範圍';

@@ -3136,7 +3136,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportTitle => 'Export';
 
   @override
-  String get exportDescription => 'Export transactions from the current ledger to CSV.';
+  String get exportDescription => 'Export transactions from the selected ledger to CSV.';
 
   @override
   String get exportDateRange => 'Time range';
