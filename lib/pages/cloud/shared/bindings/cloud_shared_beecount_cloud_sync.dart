@@ -7,6 +7,7 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../providers.dart';
+import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../cloud/cloud_version_policy.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -139,6 +140,8 @@ class _CloudSharedSyncControlsState
         currentNoteHistoryScope: ref.read(noteHistoryScopeProvider).name,
         currentNoteHistorySort: ref.read(noteHistorySortProvider).name,
         currentNoteHistoryLimit: ref.read(noteHistoryLimitProvider),
+        currentRecordingCategorySort:
+            ref.read(recordingCategorySortProvider.notifier).configuredSort?.name,
       );
       if (!active()) return;
       await engine.syncMyProfile();

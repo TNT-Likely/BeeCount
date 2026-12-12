@@ -8937,6 +8937,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4RecordingCategoryColumnsScope => '在本机的收支记账页生效';
 
   @override
+  String get v4RecordingCategorySort => '分类排序';
+
+  @override
+  String get v4RecordingCategorySortCustom => '自定义';
+
+  @override
+  String get v4RecordingCategorySortCount => '按笔数';
+
+  @override
+  String get v4RecordingCategorySortRecent => '最近使用';
+
+  @override
+  String get v4RecordingCategorySortHint => '最近使用按当前账本的账单日期排序';
+
+  @override
   String get v4RecordingCalculationHint => '支持 + − × ÷ 四则运算';
 
   @override
@@ -19926,6 +19941,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4RecordingCategoryColumnsScope => '在此裝置的收支記帳頁生效';
+
+  @override
+  String get v4RecordingCategorySort => '分類排序';
+
+  @override
+  String get v4RecordingCategorySortCustom => '自訂';
+
+  @override
+  String get v4RecordingCategorySortCount => '按筆數';
+
+  @override
+  String get v4RecordingCategorySortRecent => '最近使用';
+
+  @override
+  String get v4RecordingCategorySortHint => '最近使用按目前帳本的帳單日期排序';
 
   @override
   String get v4RecordingCalculationHint => '支援 + − × ÷ 四則運算';

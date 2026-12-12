@@ -1343,6 +1343,8 @@ class BeeDatabase extends _$BeeDatabase {
           'ON budgets(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_happened_at '
           'ON transactions(ledger_id, happened_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_type '
+          'ON transactions(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
           'ON transactions(category_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/recording_category_usage.dart';
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +22,7 @@ const _queryIndexes = {
   'idx_budgets_category',
   'idx_budgets_ledger_type',
   'idx_transactions_ledger_happened_at',
+  'idx_transactions_ledger_type',
   'idx_transactions_category_id',
   'idx_transactions_account_id',
   'idx_transactions_to_account_id',
@@ -99,6 +102,14 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
       'SELECT * FROM transactions WHERE ledger_id=7 ORDER BY happened_at DESC');
   expect(home, contains('idx_transactions_ledger_happened_at'));
   expect(home, isNot(contains('TEMP B-TREE')));
+  final categoryUsage = await db.customSelect(
+    'EXPLAIN QUERY PLAN $recordingCategoryUsageSql',
+    variables: [Variable.withInt(7), Variable.withString('expense')],
+  ).get();
+  expect(
+    categoryUsage.map((row) => row.read<String>('detail')).join('\n'),
+    contains('idx_transactions_ledger_type (ledger_id=? AND type=?)'),
+  );
   expect(
       await plan('SELECT COUNT(*) FROM transactions WHERE category_id=9'),
       contains('idx_transactions_category_id'));
@@ -197,6 +208,7 @@ void main() {
     final original = await _values(db);
     final oldIndexes = await _indexes(db);
     await db.customStatement('DROP INDEX idx_transactions_ledger_happened_at');
+    await db.customStatement('DROP INDEX idx_transactions_ledger_type');
     await db.customStatement('DROP INDEX idx_transactions_category_id');
     await db.customStatement('DROP INDEX idx_transactions_account_id');
     await db.customStatement('DROP INDEX idx_transactions_to_account_id');

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,6 +105,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   bool _cardReady = false;
   bool _cardInitFailed = false;
   bool _cardSaving = false;
+  bool _homeScrollScheduled = false;
   int? _cardInitialAccountId;
   late int _cardLedgerId;
   late DateTime _cardInitialDate;
@@ -239,8 +242,10 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     setState(() => _cardSaving = saving);
                                   }
                                 },
-                                onTransferComplete: () =>
-                                    Navigator.pop(context),
+                                onTransferComplete: () {
+                                  _showLatestAfterRecording();
+                                  Navigator.pop(context);
+                                },
                                 initialFromAccountId: widget.initialAccountId,
                                 initialToAccountId: widget.initialToAccountId,
                                 editingTransactionId:
@@ -407,6 +412,18 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     });
   }
 
+  void _showLatestAfterRecording() {
+    if (widget.editingTransactionId != null || _homeScrollScheduled) return;
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    _homeScrollScheduled = true;
+    final homeScroll = ref.read(homeScrollToTopProvider.notifier);
+    // Wait for the editor to exit, including after a series of saves.
+    unawaited(route.completed.then((_) {
+      if (homeScroll.mounted) homeScroll.state++;
+    }));
+  }
+
   Future<void> _saveTransaction(
     Category c,
     String kind,
@@ -422,6 +439,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         onCreated: (id) => _retryTransactionId = id);
     // 更新小组件数据（后台执行，不阻塞UI）
     if (mounted) {
+      _showLatestAfterRecording();
       updateAppWidget(ref);
     }
     _retryTransactionId = null;

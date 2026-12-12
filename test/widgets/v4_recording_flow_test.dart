@@ -6,11 +6,13 @@ import 'dart:ui' as ui;
 import 'package:beecount_ui/beecount_ui.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/recording_category_usage.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/recording_category_sort_provider.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
 import 'package:beecount/pages/shared/selectors/account_selector.dart';
@@ -109,6 +111,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     String skin = 'none',
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -171,7 +174,7 @@ void main() {
                   child: child!),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              locale: const Locale('zh'),
+              locale: locale,
               home: Builder(
                   builder: (context) => Scaffold(
                       body: Center(
@@ -240,8 +243,10 @@ void main() {
       expect(panel, findsOneWidget);
       expect(parentChip, findsNothing);
       expect(
-          tester.widget<FilledButton>(
-              find.byKey(const ValueKey('recording-save'))).onPressed,
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const ValueKey('recording-save')))
+              .onPressed,
           isNotNull);
       await category(tester, parent);
       expect(selected(), parent);
@@ -752,6 +757,176 @@ void main() {
     expect(find.byType(BeeCategoryPicker), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  recordingTest('三种分类排序共用主网格和更多分类，保留草稿并在下一笔更新', (tester) async {
+    final categories = await repo.getAllCategories();
+    final shopping = categories.singleWhere((c) => c.name == '购物').id;
+    final transport = categories.singleWhere((c) => c.name == '交通').id;
+    final coffee = await repo.createSubCategory(
+        parentId: foodId, name: '咖啡', kind: 'expense');
+    Future<void> seed(int categoryId, int day) async {
+      await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 1,
+        categoryId: categoryId,
+        happenedAt: DateTime(2025, 1, day),
+      );
+    }
+
+    await seed(lunchId, 1);
+    await seed(lunchId, 2);
+    await seed(coffee, 16);
+    for (var day = 3; day < 7; day++) {
+      await seed(shopping, day);
+    }
+    await seed(transport, 20);
+
+    await open(tester);
+    final header = find.byType(RecordingHeader);
+    final editor = find.byType(AmountEditorSheet);
+    final dialog = find.byType(BeeDialog);
+    final note = find.byKey(const ValueKey('recording-note'));
+    final amount = find.byKey(const ValueKey('recording-amount'));
+    final l10n = AppLocalizations.of(tester.element(header));
+    final sortControl = find.byType(BeeSegmented<RecordingCategorySort>);
+
+    List<String> parents() => tester
+        .widgetList<RecordingCategoryTile>(find.descendant(
+            of: find.byType(RecordingCategorySection),
+            matching: find.byType(RecordingCategoryTile)))
+        .map((tile) => tile.label)
+        .toList();
+    List<String> children() => tester
+        .widget<RecordingSubcategoryGrid>(find.byType(RecordingSubcategoryGrid))
+        .items
+        .map((item) => item.label)
+        .toList();
+    Future<void> showOptions() async {
+      await tester.tap(find.byTooltip(l10n.txFlagMoreOptions));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: dialog, matching: find.text(l10n.v4RecordingCategorySort)),
+          findsOneWidget);
+    }
+
+    Future<void> chooseSort(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: dialog, matching: find.text(l10n.commonConfirm)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(parents().take(3), ['餐饮', '饮品', '交通']);
+    await capture(tester, 'category-sort-custom');
+    await key(tester, '3');
+    await key(tester, '2');
+    await tester.enterText(note, '分类排序前的草稿');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await category(tester, foodId);
+    await category(tester, lunchId);
+
+    await showOptions();
+    expect(
+        tester.widget<BeeSegmented<RecordingCategorySort>>(sortControl).value,
+        RecordingCategorySort.custom);
+    await capture(tester, 'category-sort-options');
+    await chooseSort(l10n.v4RecordingCategorySortCount);
+    expect(parents().take(3), ['购物', '餐饮', '交通']);
+    expect(children(), ['午餐', '咖啡']);
+    await capture(tester, 'category-sort-count');
+
+    await showOptions();
+    await chooseSort(l10n.v4RecordingCategorySortRecent);
+    expect(parents().take(3), ['交通', '餐饮', '购物']);
+    expect(children(), ['咖啡', '午餐']);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, lunchId);
+    expect(tester.widget<Text>(amount).data, '32.00');
+    expect(tester.widget<TextField>(note).controller!.text, '分类排序前的草稿');
+    await capture(tester, 'category-sort-recent');
+
+    await press(tester, 'recording-more-categories');
+    await tester.pumpAndSettle();
+    final picker =
+        tester.widget<BeeCategoryPicker>(find.byType(BeeCategoryPicker));
+    expect(picker.items.take(3).map((item) => item.label), ['交通', '餐饮', '购物']);
+    expect(picker.items[1].children.map((item) => item.label), ['咖啡', '午餐']);
+    await capture(tester, 'category-sort-full-picker');
+    await tester.tap(find.text(l10n.commonCancel));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(tester.element(editor));
+    await seed(shopping, 31);
+    container.read(syncGenerationProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(parents().take(3), ['交通', '餐饮', '购物']);
+
+    await press(tester, 'recording-save-next');
+    await tester.pumpAndSettle();
+    expect(parents().take(3), ['餐饮', '购物', '交通']);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, isNull);
+    await capture(tester, 'category-sort-next');
+    final transactions = await db.select(db.transactions).get();
+    final saved = transactions.singleWhere((tx) => tx.note == '分类排序前的草稿');
+    expect(saved.categoryId, lunchId);
+    expect(saved.amount, 32);
+    expect(transactions.length, 10);
+    expect(
+        (await SharedPreferences.getInstance())
+            .getString(RecordingCategorySortPreference.preferenceKey),
+        'recent');
+
+    await showOptions();
+    await chooseSort(l10n.v4RecordingCategorySortCustom);
+    expect(parents().take(3), ['餐饮', '饮品', '交通']);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (locale, heading, custom, frequency, recent) in const [
+    (Locale('en'), 'Category order', 'Custom', 'By count', 'Recent'),
+    (Locale('zh', 'TW'), '分類排序', '自訂', '按筆數', '最近使用'),
+  ]) {
+    recordingTest('分类排序在 ${locale.toLanguageTag()} 窄屏大字号下可操作', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auto_sync': false,
+        RecordingCategorySortPreference.preferenceKey: 'recent',
+      });
+      await open(
+        tester,
+        page: const TransactionEditorPage(initialKind: 'income'),
+        size: const Size(320, 568),
+        textScale: 1.4,
+        brightness: Brightness.dark,
+        locale: locale,
+      );
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(RecordingHeader)));
+      await tester.tap(find.byTooltip(l10n.txFlagMoreOptions));
+      await tester.pumpAndSettle();
+      expect(find.text(heading), findsOneWidget);
+      final sort = find.byType(BeeSegmented<RecordingCategorySort>);
+      expect(tester.widget<BeeSegmented<RecordingCategorySort>>(sort).value,
+          RecordingCategorySort.recent);
+      for (final label in [custom, frequency, recent]) {
+        final choice = find.descendant(of: sort, matching: find.text(label));
+        await tester.ensureVisible(choice);
+        await tester.pumpAndSettle();
+        expect(choice.hitTestable(), findsOneWidget);
+      }
+      await capture(tester, 'category-sort-${locale.toLanguageTag()}-compact');
+      final byCount = find.descendant(of: sort, matching: find.text(frequency));
+      await tester.ensureVisible(byCount);
+      await tester.tap(byCount);
+      await tester.pumpAndSettle();
+      expect(tester.widget<BeeSegmented<RecordingCategorySort>>(sort).value,
+          RecordingCategorySort.count);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final size in [const Size(398, 844), const Size(320, 568)]) {
     recordingTest('更多分类选中末尾二级后完整露出，表单与键盘保持固定 $size', (tester) async {
