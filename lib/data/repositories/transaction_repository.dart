@@ -48,6 +48,9 @@ class BatchAttachmentData {
   });
 }
 
+/// Local calendar selection expressed as two instants with an exclusive end.
+typedef TransactionDateRange = ({DateTime start, DateTime endExclusive});
+
 /// 交易Repository接口
 /// 定义交易相关的所有数据操作
 abstract class TransactionRepository {
@@ -105,7 +108,13 @@ abstract class TransactionRepository {
     required int limit,
   });
 
-  /// 获取指定时间范围内的交易及其分类、转出/转入账户。
+  /// Watch the count in one ledger, including all transaction types.
+  Stream<int> watchTransactionCount({
+    required int ledgerId,
+    TransactionDateRange? range,
+  });
+
+  /// 获取 [start, end) 内的交易及其分类、转出/转入账户。
   ///
   /// 共享账本会按 override 回填 synthetic 分类和账户，调用方无需另行处理。
   Future<

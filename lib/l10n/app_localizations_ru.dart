@@ -3259,6 +3259,64 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exportDescription => 'Можно экспортировать:\n• Транзакции (доходы, расходы и переводы)\n• Категории\n• Счета\n\nНажмите кнопку ниже, чтобы выбрать место сохранения и экспортировать текущую ведомость в CSV.';
 
   @override
+  String get exportDateRange => 'Time range';
+
+  @override
+  String get exportAllDates => 'All time';
+
+  @override
+  String get exportThisMonth => 'This month';
+
+  @override
+  String get exportLastMonth => 'Last month';
+
+  @override
+  String get exportCustomDates => 'Custom';
+
+  @override
+  String get exportCustomDateRangeTitle => 'Custom time range';
+
+  @override
+  String get exportCountingTransactions => 'Counting transactions…';
+
+  @override
+  String get exportRetryCount => 'Retry';
+
+  @override
+  String get exportCountFailed => 'Couldn’t count the transactions.';
+
+  @override
+  String get exportEmptyRange => 'There are no transactions in this period. The CSV will contain the header row.';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export $countString transactions',
+      one: 'Export 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export & share $countString transactions',
+      one: 'Export & share 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exportButtonIOS => 'Экспортировать и поделиться';
 
   @override

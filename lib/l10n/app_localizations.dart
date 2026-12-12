@@ -5941,8 +5941,80 @@ abstract class AppLocalizations {
   /// No description provided for @exportDescription.
   ///
   /// In en, this message translates to:
-  /// **'Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.'**
+  /// **'Export transactions from the selected ledger to CSV.'**
   String get exportDescription;
+
+  /// No description provided for @exportDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Time range'**
+  String get exportDateRange;
+
+  /// No description provided for @exportAllDates.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get exportAllDates;
+
+  /// No description provided for @exportThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get exportThisMonth;
+
+  /// No description provided for @exportLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get exportLastMonth;
+
+  /// No description provided for @exportCustomDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get exportCustomDates;
+
+  /// No description provided for @exportCustomDateRangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom time range'**
+  String get exportCustomDateRangeTitle;
+
+  /// No description provided for @exportCountingTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting transactions…'**
+  String get exportCountingTransactions;
+
+  /// No description provided for @exportRetryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get exportRetryCount;
+
+  /// No description provided for @exportCountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t count the transactions.'**
+  String get exportCountFailed;
+
+  /// No description provided for @exportEmptyRange.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no transactions in this period. The CSV will contain the header row.'**
+  String get exportEmptyRange;
+
+  /// No description provided for @exportCountedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Export 1 transaction} other{Export {count} transactions}}'**
+  String exportCountedButton(int count);
+
+  /// No description provided for @exportCountedShareButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Export & share 1 transaction} other{Export & share {count} transactions}}'**
+  String exportCountedShareButton(int count);
 
   /// No description provided for @exportButtonIOS.
   ///

@@ -19,7 +19,7 @@ import '../base_repository.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
 import '../transaction_repository.dart'
-    show BatchAttachmentData, TransactionUpdateBySyncIdData;
+    show BatchAttachmentData, TransactionDateRange, TransactionUpdateBySyncIdData;
 import 'local_ledger_repository.dart';
 import 'local_transaction_repository.dart';
 import 'local_category_repository.dart';
@@ -997,6 +997,13 @@ class LocalRepository extends BaseRepository {
               ))));
     });
   }
+
+  @override
+  Stream<int> watchTransactionCount({
+    required int ledgerId,
+    TransactionDateRange? range,
+  }) =>
+      _transactionRepo.watchTransactionCount(ledgerId: ledgerId, range: range);
 
   @override
   Future<

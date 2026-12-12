@@ -840,6 +840,31 @@ class LocalTransactionRepository implements TransactionRepository {
     return _getTxJoinWithSharedHydration(q);
   }
 
+  d.Expression<bool> _ledgerDateFilter(
+    $TransactionsTable table,
+    int ledgerId,
+    TransactionDateRange? range,
+  ) {
+    final ledger = table.ledgerId.equals(ledgerId);
+    if (range == null) return ledger;
+    return ledger &
+        table.happenedAt.isBiggerOrEqualValue(range.start) &
+        table.happenedAt.isSmallerThanValue(range.endExclusive);
+  }
+
+  @override
+  Stream<int> watchTransactionCount({
+    required int ledgerId,
+    TransactionDateRange? range,
+  }) {
+    final transactions = db.transactions;
+    final count = transactions.id.count();
+    final query = db.selectOnly(transactions)
+      ..addColumns([count])
+      ..where(_ledgerDateFilter(transactions, ledgerId, range));
+    return query.watchSingle().map((row) => row.read(count) ?? 0).distinct();
+  }
+
   @override
   Future<
       List<
@@ -855,9 +880,7 @@ class LocalTransactionRepository implements TransactionRepository {
   }) {
     final q = (db.select(db.transactions)
           ..where((t) =>
-              t.ledgerId.equals(ledgerId) &
-              t.happenedAt.isBiggerOrEqualValue(start) &
-              t.happenedAt.isSmallerThanValue(end))
+              _ledgerDateFilter(t, ledgerId, (start: start, endExclusive: end)))
           ..orderBy([
             (t) => d.OrderingTerm(
                   expression: t.happenedAt,

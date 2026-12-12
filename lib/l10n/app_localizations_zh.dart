@@ -3136,7 +3136,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportTitle => '导出';
 
   @override
-  String get exportDescription => '支持导出的数据类型：\n• 交易记录（收入/支出/转账）\n• 分类信息\n• 账户信息\n\n点击下方按钮选择保存位置，开始导出当前账本为 CSV 文件。';
+  String get exportDescription => '将所选账本的账单导出为 CSV。';
+
+  @override
+  String get exportDateRange => '时间范围';
+
+  @override
+  String get exportAllDates => '全部时间';
+
+  @override
+  String get exportThisMonth => '本月';
+
+  @override
+  String get exportLastMonth => '上月';
+
+  @override
+  String get exportCustomDates => '自定义';
+
+  @override
+  String get exportCustomDateRangeTitle => '自定义时间范围';
+
+  @override
+  String get exportCountingTransactions => '正在统计账单…';
+
+  @override
+  String get exportRetryCount => '重试';
+
+  @override
+  String get exportCountFailed => '无法统计账单笔数。';
+
+  @override
+  String get exportEmptyRange => '该时间范围内没有账单，CSV 将保留表头。';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '导出 $countString 笔';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '导出并分享 $countString 笔';
+  }
 
   @override
   String get exportButtonIOS => '导出并分享';
@@ -14142,7 +14188,53 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get exportTitle => '匯出';
 
   @override
-  String get exportDescription => '支援匯出的資料類型：\n• 交易記錄（收入／支出／轉帳）\n• 分類資訊\n• 帳戶資訊\n\n點擊下方按鈕選擇儲存位置，開始匯出目前帳本為 CSV 檔案。';
+  String get exportDescription => '將所選帳本的帳單匯出為 CSV。';
+
+  @override
+  String get exportDateRange => '時間範圍';
+
+  @override
+  String get exportAllDates => '全部時間';
+
+  @override
+  String get exportThisMonth => '本月';
+
+  @override
+  String get exportLastMonth => '上月';
+
+  @override
+  String get exportCustomDates => '自訂';
+
+  @override
+  String get exportCustomDateRangeTitle => '自訂時間範圍';
+
+  @override
+  String get exportCountingTransactions => '正在統計帳單…';
+
+  @override
+  String get exportRetryCount => '重試';
+
+  @override
+  String get exportCountFailed => '無法統計帳單筆數。';
+
+  @override
+  String get exportEmptyRange => '該時間範圍內沒有帳單，CSV 將保留表頭。';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '匯出 $countString 筆';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '匯出並分享 $countString 筆';
+  }
 
   @override
   String get exportButtonIOS => '匯出並分享';
