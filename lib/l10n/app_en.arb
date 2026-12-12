@@ -1429,7 +1429,35 @@
   "authErrorWeakPassword": "Password is too simple, please include letters and numbers, at least 6 characters.",
   "importSelectCsvFile": "Please select a file to import (CSV/TSV/XLSX supported)",
   "exportTitle": "Export",
-  "exportDescription": "Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.",
+  "exportDescription": "Export transactions from the current ledger to CSV.",
+  "exportDateRange": "Time range",
+  "exportAllDates": "All time",
+  "exportThisMonth": "This month",
+  "exportLastMonth": "Last month",
+  "exportCustomDates": "Custom",
+  "exportCustomDateRangeTitle": "Custom time range",
+  "exportCountingTransactions": "Counting transactions…",
+  "exportRetryCount": "Retry",
+  "exportCountFailed": "Couldn’t count the transactions.",
+  "exportEmptyRange": "There are no transactions in this period. The CSV will contain the header row.",
+  "exportCountedButton": "{count, plural, =1{Export 1 transaction} other{Export {count} transactions}}",
+  "@exportCountedButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "exportCountedShareButton": "{count, plural, =1{Export & share 1 transaction} other{Export & share {count} transactions}}",
+  "@exportCountedShareButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "exportButtonIOS": "Export and Share",
   "exportButtonAndroid": "Export Data",
   "exportSavedTo": "Saved to: {path}",

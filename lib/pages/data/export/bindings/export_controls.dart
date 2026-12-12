@@ -5,14 +5,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../data/repositories/transaction_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../shared/dialogs/app_dialogs.dart';
+import '../../../shared/pickers/wheel_date_picker.dart';
 import '../../../../services/export/transaction_csv_export.dart';
 import 'export_platform.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 
-/// Binds the fixed CSV presentation to the same repository and platform I/O.
+enum _ExportPeriod { all, thisMonth, lastMonth, custom }
+
+final _exportCountProvider = StreamProvider.autoDispose
+    .family<int, ({int ledgerId, TransactionDateRange? range})>((ref, scope) {
+  final repo = ref.watch(repositoryProvider);
+  return repo.watchTransactionCount(
+      ledgerId: scope.ledgerId, range: scope.range);
+});
+
+/// Binds the CSV export scope to the repository and platform I/O.
 class ExportControls extends ConsumerStatefulWidget {
   const ExportControls({super.key});
   @override
@@ -23,12 +34,89 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
   bool exporting = false;
   double progress = 0;
   String? savedPath, errorMessage;
+  _ExportPeriod _period = _ExportPeriod.all;
+  DateTimeRange? _customDates;
+
+  DateTimeRange? get _selectedDates {
+    final today = DateTime.now();
+    return switch (_period) {
+      _ExportPeriod.all => null,
+      _ExportPeriod.thisMonth => DateTimeRange(
+          start: DateTime(today.year, today.month),
+          end: DateTime(today.year, today.month + 1, 0)),
+      _ExportPeriod.lastMonth => DateTimeRange(
+          start: DateTime(today.year, today.month - 1),
+          end: DateTime(today.year, today.month, 0)),
+      _ExportPeriod.custom => _customDates,
+    };
+  }
+
+  Future<void> _selectPeriod(
+      _ExportPeriod period, DateTimeRange? selectedDates) async {
+    if (exporting) return;
+    DateTimeRange? customDates;
+    if (period == _ExportPeriod.custom) {
+      final today = DateUtils.dateOnly(DateTime.now());
+      customDates = await showDialog<DateTimeRange>(
+        context: context,
+        builder: (_) => _CustomExportRangeDialog(
+          initial: selectedDates ??
+              DateTimeRange(
+                  start: DateTime(today.year, today.month), end: today),
+        ),
+      );
+      if (!mounted || customDates == null) return;
+    } else if (period == _period) {
+      return;
+    }
+    setState(() {
+      _period = period;
+      _customDates = customDates;
+      savedPath = null;
+      errorMessage = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final platform = ref.watch(transactionExportPlatformProvider);
+    final ledgerId = ref.watch(currentLedgerIdProvider);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    final selectedDates = _selectedDates;
+    final range = selectedDates == null
+        ? null
+        : (
+            start: selectedDates.start,
+            endExclusive: DateUtils.addDaysToDate(selectedDates.end, 1),
+          );
+    final countProvider =
+        _exportCountProvider((ledgerId: ledgerId, range: range));
+    final transactionCount = ref.watch(countProvider);
+    final count = transactionCount.valueOrNull;
+    final String actionLabel;
+    String? actionHint;
+    VoidCallback? onExport;
+    if (transactionCount.hasError) {
+      actionLabel = l.exportRetryCount;
+      actionHint = l.exportCountFailed;
+      onExport = () => ref.invalidate(countProvider);
+    } else if (count == null) {
+      actionLabel = l.exportCountingTransactions;
+    } else {
+      actionLabel = platform.shareAfterSave
+          ? l.exportCountedShareButton(count)
+          : l.exportCountedButton(count);
+      if (count == 0) actionHint = l.exportEmptyRange;
+      onExport = () => _export(ledgerId, range);
+    }
+    final labels = {
+      _ExportPeriod.all: l.exportAllDates,
+      _ExportPeriod.thisMonth: l.exportThisMonth,
+      _ExportPeriod.lastMonth: l.exportLastMonth,
+      _ExportPeriod.custom: l.exportCustomDates,
+    };
+    final formatDate = MaterialLocalizations.of(context).formatCompactDate;
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(title: l.exportTitle, leading: const BackButton()),
@@ -37,27 +125,58 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
         BeeTransactionExport(
             description: l.exportDescription,
             ledgerLabel: l.configIncludeLedgers,
-            ledgerName: ledger?.name,
+            ledgerName: ledger?.id == ledgerId ? ledger?.name : null,
+            scopeControl: BeeSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l.exportDateRange,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in labels.entries)
+                        BeeChoiceChip(
+                          label: entry.value,
+                          selected: _period == entry.key,
+                          onSelected: exporting
+                              ? null
+                              : (_) => _selectPeriod(entry.key, selectedDates),
+                        ),
+                    ],
+                  ),
+                  if (selectedDates != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${formatDate(selectedDates.start)} – ${formatDate(selectedDates.end)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).hintColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             fieldLabels: exportCsvHeaders(l),
-            actionLabel: platform.shareAfterSave
-                ? l.exportButtonIOS
-                : l.exportButtonAndroid,
+            actionLabel: actionLabel,
+            actionHint: actionHint,
             exporting: exporting,
             progress: progress,
             savedMessage:
                 savedPath == null ? null : l.exportSavedTo(savedPath!),
             errorTitle: l.exportFailedTitle,
             errorMessage: errorMessage,
-            onExport: exporting ? null : _export),
+            onExport: onExport),
       ]))
     ]));
   }
 
-  Future<void> _export() async {
+  Future<void> _export(int ledgerId, TransactionDateRange? range) async {
     if (exporting) return;
-    // Capture the same current ledger at the moment the export is requested.
     final repo = ref.read(repositoryProvider);
-    final ledgerId = ref.read(currentLedgerIdProvider);
     final platform = ref.read(transactionExportPlatformProvider);
     final l = AppLocalizations.of(context);
     setState(() {
@@ -72,6 +191,7 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
           repo: repo,
           ledgerId: ledgerId,
           l10n: l,
+          range: range,
           onProgress: (value) {
             if (mounted) setState(() => progress = value);
           });
@@ -103,5 +223,83 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
     } finally {
       if (mounted) setState(() => exporting = false);
     }
+  }
+}
+
+class _CustomExportRangeDialog extends StatefulWidget {
+  const _CustomExportRangeDialog({required this.initial});
+
+  final DateTimeRange initial;
+
+  @override
+  State<_CustomExportRangeDialog> createState() =>
+      _CustomExportRangeDialogState();
+}
+
+class _CustomExportRangeDialogState extends State<_CustomExportRangeDialog> {
+  late DateTime _start = widget.initial.start;
+  late DateTime _end = widget.initial.end;
+
+  Future<void> _pickDate({required bool start}) async {
+    final date = await showWheelDatePicker(
+      context,
+      initial: start ? _start : _end,
+    );
+    if (date == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _start = date;
+      } else {
+        _end = date;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final formatDate = MaterialLocalizations.of(context).formatCompactDate;
+    final valid = !_end.isBefore(_start);
+    return BeeDialog(
+      showClose: false,
+      title: Text(l.exportCustomDateRangeTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BeeMenuRow(
+              title: l.searchStartDate,
+              subtitle: formatDate(_start),
+              onTap: () => _pickDate(start: true),
+            ),
+            const BeeDivider(),
+            BeeMenuRow(
+              title: l.searchEndDate,
+              subtitle: formatDate(_end),
+              onTap: () => _pickDate(start: false),
+            ),
+            if (!valid)
+              Text(
+                l.v4InsightsCustomInvalidOrder,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.commonCancel),
+        ),
+        BeeButton(
+          label: l.commonConfirm,
+          onPressed: valid
+              ? () => Navigator.pop(
+                  context, DateTimeRange(start: _start, end: _end))
+              : null,
+        ),
+      ],
+    );
   }
 }

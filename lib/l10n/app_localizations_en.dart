@@ -3136,7 +3136,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportTitle => 'Export';
 
   @override
-  String get exportDescription => 'Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.';
+  String get exportDescription => 'Export transactions from the current ledger to CSV.';
+
+  @override
+  String get exportDateRange => 'Time range';
+
+  @override
+  String get exportAllDates => 'All time';
+
+  @override
+  String get exportThisMonth => 'This month';
+
+  @override
+  String get exportLastMonth => 'Last month';
+
+  @override
+  String get exportCustomDates => 'Custom';
+
+  @override
+  String get exportCustomDateRangeTitle => 'Custom time range';
+
+  @override
+  String get exportCountingTransactions => 'Counting transactions…';
+
+  @override
+  String get exportRetryCount => 'Retry';
+
+  @override
+  String get exportCountFailed => 'Couldn’t count the transactions.';
+
+  @override
+  String get exportEmptyRange => 'There are no transactions in this period. The CSV will contain the header row.';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export $countString transactions',
+      one: 'Export 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export & share $countString transactions',
+      one: 'Export & share 1 transaction',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get exportButtonIOS => 'Export and Share';
