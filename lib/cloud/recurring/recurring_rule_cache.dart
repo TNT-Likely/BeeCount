@@ -109,6 +109,19 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
                   if (a.syncId != null)
                     {'id': a.syncId, 'name': a.name, 'currency': a.currency}
             ];
+    response['tags'] = refs != null
+        ? [
+            for (final tag in refs.tags)
+              if (tag.syncId.isNotEmpty && tag.name.isNotEmpty)
+                {'id': tag.syncId, 'name': tag.name, 'color': tag.color}
+          ]
+        : cached?.snapshot['tags'] ??
+            [
+              if (!ledger.isShared || ledger.myRole == 'owner')
+                for (final tag in await repo.getAllTags())
+                  if (tag.syncId != null)
+                    {'id': tag.syncId, 'name': tag.name, 'color': tag.color}
+            ];
     if (identical(_activeReads[scope], read)) {
       await prefs.setString(key, jsonEncode(response));
     }

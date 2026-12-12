@@ -787,6 +787,7 @@ class RecurringTransactionItem {
   final String? categoryName; // 分类名称（用于导出/导入匹配）
   final String? accountName; // 账户名称（用于导出/导入匹配）
   final String? toAccountName; // 转账目标账户名称（用于导出/导入匹配）
+  final List<String> tagNames;
   final String? note;
   final String frequency; // daily / weekly / monthly / yearly
   final int interval;
@@ -806,6 +807,7 @@ class RecurringTransactionItem {
     this.accountName,
     this.toAccountName,
     this.note,
+    this.tagNames = const [],
     required this.frequency,
     required this.interval,
     this.dayOfMonth,
@@ -830,6 +832,7 @@ class RecurringTransactionItem {
     if (categoryName != null) map['category_name'] = categoryName;
     if (accountName != null) map['account_name'] = accountName;
     if (toAccountName != null) map['to_account_name'] = toAccountName;
+    if (tagNames.isNotEmpty) map['tag_names'] = tagNames;
     if (note != null && note!.isNotEmpty) map['note'] = note;
     if (dayOfMonth != null) map['day_of_month'] = dayOfMonth;
     if (dayOfWeek != null) map['day_of_week'] = dayOfWeek;
@@ -848,6 +851,7 @@ class RecurringTransactionItem {
       accountName: map['account_name'] as String?,
       toAccountName: map['to_account_name'] as String?,
       note: map['note'] as String?,
+      tagNames: (map['tag_names'] as List? ?? const []).cast<String>().toList(),
       frequency: map['frequency'] as String,
       interval: map['interval'] as int,
       dayOfMonth: map['day_of_month'] as int?,
@@ -866,6 +870,7 @@ class RecurringTransactionItem {
     required Map<int, String> ledgerIdToName,
     required Map<int, String> categoryIdToName,
     required Map<int, String> accountIdToName,
+    Map<String, String> tagNameBySyncId = const {},
   }) {
     return RecurringTransactionItem(
       ledgerName: ledgerIdToName[rt.ledgerId] ?? 'Unknown',
@@ -875,6 +880,10 @@ class RecurringTransactionItem {
       accountName: rt.accountId != null ? accountIdToName[rt.accountId] : null,
       toAccountName: rt.toAccountId != null ? accountIdToName[rt.toAccountId] : null,
       note: rt.note,
+      tagNames: rt.tagSyncIds
+          .map((id) => tagNameBySyncId[id])
+          .whereType<String>()
+          .toList(),
       frequency: rt.frequency,
       interval: rt.interval,
       dayOfMonth: rt.dayOfMonth,
@@ -1452,6 +1461,7 @@ class ConfigExportService {
 
     // 收集需要强制导出的关联数据ID
     final Set<int> requiredLedgerIds = {};
+    final requiredTagSyncIds = <String>{};
     final Set<int> requiredCategoryIds = {};
     final Set<int> requiredAccountIds = {};
 
@@ -1544,6 +1554,7 @@ class ConfigExportService {
           // 收集周期账单关联的账本、分类、账户ID
           for (final rt in recurringList) {
             requiredLedgerIds.add(rt.ledgerId);
+            requiredTagSyncIds.addAll(rt.tagSyncIds);
             if (rt.categoryId != null) {
               requiredCategoryIds.add(rt.categoryId!);
             }
@@ -1555,6 +1566,11 @@ class ConfigExportService {
             }
           }
 
+          final tagNameBySyncId = <String, String>{
+            if (requiredTagSyncIds.isNotEmpty)
+              for (final tag in await repository.getAllTags())
+                if (tag.syncId != null) tag.syncId!: tag.name,
+          };
           recurringConfig = RecurringTransactionsConfig(
             items: recurringList
                 .map((rt) => RecurringTransactionItem.fromDb(
@@ -1562,6 +1578,7 @@ class ConfigExportService {
                       ledgerIdToName: ledgerIdToName,
                       categoryIdToName: categoryIdToName,
                       accountIdToName: accountIdToName,
+                      tagNameBySyncId: tagNameBySyncId,
                     ))
                 .toList(),
           );
@@ -1698,11 +1715,16 @@ class ConfigExportService {
       }
     }
 
-    // 读取标签配置（导出全部标签）
+    // 导出标签或被周期账单引用的标签。
     TagsConfig? tagsConfig;
-    if (options.tags && repository != null) {
+    if (repository != null && (options.tags || requiredTagSyncIds.isNotEmpty)) {
       try {
-        final tagsList = await repository.getAllTags();
+        final allTags = await repository.getAllTags();
+        final tagsList = options.tags
+            ? allTags
+            : allTags
+                .where((tag) => requiredTagSyncIds.contains(tag.syncId))
+                .toList();
 
         if (tagsList.isNotEmpty) {
           tagsConfig = TagsConfig(
@@ -2105,6 +2127,9 @@ class ConfigExportService {
             buffer.writeln('      note: "${itemMap['note']}"');
           }
 
+          if (itemMap['tag_names'] != null) {
+            buffer.writeln('      tag_names: ${jsonEncode(itemMap['tag_names'])}');
+          }
           buffer.writeln('      frequency: "${itemMap['frequency']}"');
           buffer.writeln('      interval: ${itemMap['interval']}');
 
@@ -2220,7 +2245,7 @@ class ConfigExportService {
         buffer.writeln('  items:');
         for (final item in items) {
           final itemMap = item as Map<String, dynamic>;
-          buffer.writeln('    - name: "${itemMap['name']}"');
+          buffer.writeln('    - name: ${jsonEncode(itemMap['name'])}');
           if (itemMap.containsKey('color') && itemMap['color'] != null) {
             buffer.writeln('      color: "${itemMap['color']}"');
           }
@@ -2761,6 +2786,10 @@ class ConfigExportService {
         final accounts = await repository.getAllAccounts();
         final accountNameToId = {for (var a in accounts) a.name: a.id};
 
+        final tagIdByName = <String, int>{
+          if (items.any((item) => item.tagNames.isNotEmpty))
+            for (final tag in await repository.getAllTags()) tag.name: tag.id,
+        };
         int importedCount = 0;
         int skippedCount = 0;
 
@@ -2824,6 +2853,10 @@ class ConfigExportService {
             endDate: item.endDate != null ? DateTime.parse(item.endDate!) : null,
             enabled: item.enabled,
             currencyCode: item.currencyCode,
+            tagIds: item.tagNames
+                .map((name) => tagIdByName[name])
+                .whereType<int>()
+                .toList(),
           );
           importedCount++;
         }

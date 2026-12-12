@@ -9,6 +9,7 @@ import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../sync/change_tracker.dart';
 import '../../services/data/recurring_transaction_service.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 
 typedef RuleJson = Map<String, dynamic>;
 
@@ -60,6 +61,9 @@ class CloudRuleBook {
   String get zone => snapshot['time_zone'] as String;
   bool get canCreate => snapshot['can_create'] == true;
   bool get schedulerEnabled => snapshot['scheduler_enabled'] == true;
+  bool get supportsTagIds => snapshot['tag_ids_supported'] == true;
+  List<RuleJson> get tags =>
+      (snapshot['tags'] as List? ?? const []).cast<RuleJson>();
   List<CloudRule> get rules =>
       (snapshot['items'] as List).cast<RuleJson>().map(CloudRule.new).toList();
   List<RuleJson> options(String key) =>
@@ -273,7 +277,8 @@ Future<void> applyHandoffReceipt(BeeDatabase db, RecurringTransaction frozen,
     });
 
 Future<RuleJson> legacyRuleConfig(
-    BaseRepository repo, RecurringTransaction rule, String zone) async {
+    BaseRepository repo, RecurringTransaction rule, String zone,
+    {List<Tag> tags = const [], bool supportsTagIds = false}) async {
   final category = rule.categoryId == null
       ? null
       : await repo.getCategoryById(rule.categoryId!);
@@ -313,7 +318,12 @@ Future<RuleJson> legacyRuleConfig(
       } else
         'account_id': account?.syncId,
       'currency': account == null ? rule.currencyCode : null,
-      'note': rule.note
+      'note': rule.note,
+      if (tags.isNotEmpty)
+        if (supportsTagIds)
+          'tag_ids': tags.map((tag) => tag.syncId!).toList()
+        else
+          'tags': tags.map((tag) => tag.name).toList(),
     }
   };
 }
@@ -376,7 +386,10 @@ class RecurringHandoff {
     if (target != null) {
       link(target);
     } else {
-      request['data'] = await legacyRuleConfig(repo, current, book.zone);
+      final tags =
+          await db.resolveTagsBySyncIds(book.ledger, current.tagSyncIds);
+      request['data'] = await legacyRuleConfig(repo, current, book.zone,
+          tags: tags, supportsTagIds: book.supportsTagIds);
     }
     var preview = await book.change({...request, 'confirm': false});
     final matched = preview['matched_rule'];

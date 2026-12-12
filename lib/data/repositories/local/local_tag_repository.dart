@@ -175,13 +175,15 @@ class LocalTagRepository implements TagRepository {
     required List<int> tagIds,
   }) async {
     await db.transaction(() async {
-      var nextTagIds = tagIds.toSet().toList();
-      // 先删除所有关联
       await removeAllTagsFromTransaction(transactionId);
-      // 再添加新的关联
-      if (nextTagIds.isNotEmpty) {
-        await addTagsToTransaction(transactionId: transactionId, tagIds: nextTagIds);
-      }
+      if (tagIds.isEmpty) return;
+      await db.batch((batch) => batch.insertAll(db.transactionTags, [
+            for (final tagId in tagIds.toSet())
+              TransactionTagsCompanion.insert(
+                transactionId: transactionId,
+                tagId: tagId,
+              ),
+          ]));
     });
   }
 

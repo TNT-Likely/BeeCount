@@ -34,9 +34,12 @@ abstract class RecurringTransactionRepository {
     DateTime? endDate,
     bool enabled = true,
     String? currencyCode,
+    List<int>? tagIds,
   });
 
   /// 更新周期记账
+  ///
+  /// [tagIds] 为 null 时保留已选标签，空列表清空标签。
   ///
   /// [updateLastGeneratedDate] 默认为 false，保留既有 `lastGeneratedDate` 执行游标；
   /// 仅当显式传 true 时才将 `lastGeneratedDate` 更新为传入值（可为 null 以重置）。
@@ -60,6 +63,7 @@ abstract class RecurringTransactionRepository {
     DateTime? lastGeneratedDate,
     bool updateLastGeneratedDate = false,
     String? currencyCode,
+    List<int>? tagIds,
   });
 
   /// 删除周期记账

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
@@ -169,6 +170,7 @@ class RecurringTransactions extends Table {
   IntColumn get accountId => integer().nullable()();
   IntColumn get toAccountId => integer().nullable()(); // 转账的目标账户
   TextColumn get note => text().nullable()();
+  TextColumn get tagSyncIdsJson => text().nullable()();
 
   /// v32 周期账单币种(issue #444):模板币种(ISO 大写)。
   /// NULL = 账本本位币(存量语义);挂了账户时生成仍以账户币种为准(账户内不混币)。
@@ -194,6 +196,13 @@ class RecurringTransactions extends Table {
 
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+extension RecurringTransactionTags on RecurringTransaction {
+  List<String> get tagSyncIds {
+    final raw = tagSyncIdsJson;
+    return raw == null ? const [] : (jsonDecode(raw) as List).cast<String>();
+  }
 }
 
 // AI 对话表
@@ -532,7 +541,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1305,6 +1314,13 @@ class BeeDatabase extends _$BeeDatabase {
               await _addColumnIfMissing('local_changes', column.key,
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
             }
+          }
+          if (from < 38) {
+            await _addColumnIfMissing(
+              'recurring_transactions',
+              'tag_sync_ids_json',
+              'ALTER TABLE recurring_transactions ADD COLUMN tag_sync_ids_json TEXT',
+            );
           }
         },
         onCreate: (m) async {
