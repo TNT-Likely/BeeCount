@@ -187,6 +187,52 @@ def check_zip(path):
             raise ValueError('Report ZIP integrity check failed')
 
 
+def record_design(record, html, baseline):
+    html = html.resolve()
+    if not html.is_file() or not re.fullmatch('[0-9a-f]{40}', baseline):
+        raise ValueError('Expected the HTML file and a full base commit SHA')
+    current = {'html': str(html), 'sha256': digest(html), 'base_sha': baseline}
+    previous = record.get('design') or {}
+    if previous.get('approval') and all(previous.get(key) == current[key]
+                                        for key in ('sha256', 'base_sha')):
+        current['approval'] = previous['approval']
+    record['design'] = current
+
+
+def current_design(record):
+    design = record.get('design')
+    if not design:
+        raise ValueError('Register the delivered design before checking its approval')
+    if digest(design['html']) != design['sha256']:
+        raise ValueError('Design HTML changed; register the new version and obtain approval')
+    return design
+
+
+def approve_design(record, sha256, confirmation):
+    confirmation = confirmation.strip()
+    if not confirmation:
+        raise ValueError('Provide a reference to the user confirmation')
+    if sha256 is None:
+        record['design_waiver'] = confirmation
+        return
+    design = current_design(record)
+    if sha256 != design['sha256']:
+        raise ValueError('The reviewed HTML hash differs from the registered design')
+    record.pop('design_waiver', None)
+    design['approval'] = {'sha256': sha256, 'base_sha': design['base_sha'],
+                          'confirmation': confirmation}
+
+
+def check_design(record):
+    if record.get('design_waiver'):
+        return
+    design = current_design(record)
+    approval = design.get('approval') or {}
+    if (not approval.get('confirmation') or approval.get('sha256') != design['sha256']
+            or approval.get('base_sha') != design['base_sha']):
+        raise ValueError('The current design and baseline are awaiting user approval')
+
+
 def record_report(record, html, archive, shas):
     html, archive = html.resolve(), archive.resolve()
     if not html.is_file() or not archive.is_file():
@@ -258,6 +304,8 @@ def main():
     start = actions.add_parser('start')
     start.add_argument('round')
     start.add_argument('--expect-pr', action='append', default=[])
+    start.add_argument('--require-design', action='store_true')
+    start.add_argument('--compare-pr', action='append', default=[], metavar='OWNER/REPO')
     run = actions.add_parser('register-run')
     run.add_argument('round')
     run.add_argument('root', type=Path)
@@ -265,6 +313,13 @@ def main():
     design.add_argument('round')
     design.add_argument('html', type=Path)
     design.add_argument('--baseline', required=True)
+    approval = actions.add_parser('approve-design')
+    approval.add_argument('round')
+    approval_kind = approval.add_mutually_exclusive_group(required=True)
+    approval_kind.add_argument('--sha256')
+    approval_kind.add_argument('--waive', action='store_true', help='Record an explicit user waiver of design review')
+    approval.add_argument('--confirmation', required=True, help='Reference to the user approval message')
+    actions.add_parser('check-design').add_argument('round')
     link = actions.add_parser('bind')
     link.add_argument('round')
     link.add_argument('pr_url')
@@ -279,6 +334,13 @@ def main():
     attach.add_argument('phase', choices=('upload', 'published', 'verified', 'reference'))
     attach.add_argument('--name')
     attach.add_argument('--value')
+    for action in ('check-pr', 'check-handoff'):
+        check = actions.add_parser(action)
+        check.add_argument('round')
+        check.add_argument('--compare', nargs=3, action='append', default=[],
+                           metavar=('PR_URL', 'BEFORE_FILE', 'AFTER_FILE'))
+        if action == 'check-handoff':
+            check.add_argument('--run', required=True, metavar='RUN_ID')
     keep = actions.add_parser('keep')
     keep.add_argument('round')
     keep.add_argument('state', choices=('on', 'off'))
@@ -295,9 +357,19 @@ def main():
             print(save(directory, args.record))
         elif args.action == 'find':
             print(json.dumps(find(directory, args.pr_url)))
-        elif args.action == 'status':
+        elif args.action in ('status', 'check-design', 'check-pr', 'check-handoff'):
             record, _ = read_record(directory / (checked_id(args.round) + '.json'))
-            print(json.dumps(record, ensure_ascii=False, indent=2))
+            if args.action == 'status':
+                print(json.dumps(record, ensure_ascii=False, indent=2))
+            elif args.action == 'check-design':
+                check_design(record)
+                print(f'{args.round}: design review requirement satisfied')
+            else:
+                from qa_delivery_checks import check_prs, check_run
+                check_prs(record, args.compare)
+                if args.action == 'check-handoff':
+                    check_run(record, checked_id(args.run))
+                print(f'{args.round}: {args.action} passed')
         elif args.action == 'register-run':
             register_run(directory, args.round, args.root)
         elif args.action in ('cleanup', 'reconcile'):
@@ -313,17 +385,22 @@ def main():
         else:
             with edit_round(directory, args.round, create=args.action == 'start') as record:
                 if args.action == 'start':
-                    if any(not REPO.fullmatch(repo) for repo in args.expect_pr):
+                    expected = args.expect_pr + args.compare_pr
+                    if any(not REPO.fullmatch(repo) for repo in expected):
                         raise ValueError('Expected OWNER/REPO')
                     bound = {PR_URL.fullmatch(pr_key(url))[1] for url in record['pr_urls']}
                     pending = set(record.get('pending_pr_repos', []))
-                    pending.update(repo.lower() for repo in args.expect_pr if repo.lower() not in bound)
+                    pending.update(repo.lower() for repo in expected if repo.lower() not in bound)
                     record['pending_pr_repos'] = sorted(pending)
+                    if args.require_design:
+                        record['requires_design_review'] = True
+                    if args.compare_pr:
+                        repos = set(record.get('comparison_repos', []))
+                        record['comparison_repos'] = sorted(repos | {repo.lower() for repo in args.compare_pr})
                 elif args.action == 'design':
-                    html = args.html.resolve()
-                    if not html.is_file() or not re.fullmatch('[0-9a-f]{40}', args.baseline):
-                        raise ValueError('Expected the HTML file and a full base commit SHA')
-                    record['design'] = {'html': str(html), 'sha256': digest(html), 'base_sha': args.baseline}
+                    record_design(record, args.html, args.baseline)
+                elif args.action == 'approve-design':
+                    approve_design(record, args.sha256, args.confirmation)
                 elif args.action == 'bind':
                     bind(record, args.pr_url)
                 elif args.action == 'report':

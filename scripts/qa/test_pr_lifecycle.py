@@ -48,6 +48,34 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'another round'):
             lifecycle.register_run(self.registry, 'different', self.root)
 
+    def test_design_approval_applies_to_the_registered_design_and_baseline(self):
+        draft = self.base / 'design.html'
+        draft.write_text('<button>Original</button>')
+        with lifecycle.edit_round(self.registry, 'example') as record:
+            lifecycle.record_design(record, draft, 'a' * 40)
+            with self.assertRaisesRegex(ValueError, 'awaiting user approval'):
+                lifecycle.check_design(record)
+            with self.assertRaisesRegex(ValueError, 'hash differs'):
+                lifecycle.approve_design(record, '0' * 64, 'review-message')
+            lifecycle.approve_design(record, lifecycle.digest(draft), 'review-message')
+            lifecycle.record_design(record, draft, 'a' * 40)
+            lifecycle.check_design(record)
+
+            lifecycle.record_design(record, draft, 'b' * 40)
+            with self.assertRaisesRegex(ValueError, 'awaiting user approval'):
+                lifecycle.check_design(record)
+            lifecycle.approve_design(record, lifecycle.digest(draft), 'updated-review-message')
+            draft.write_text('<button>Updated</button>')
+            with self.assertRaisesRegex(ValueError, 'HTML changed'):
+                lifecycle.check_design(record)
+
+    def test_explicit_waiver_can_satisfy_the_design_step(self):
+        record = self.read()
+        with self.assertRaisesRegex(ValueError, 'user confirmation'):
+            lifecycle.approve_design(record, None, '')
+        lifecycle.approve_design(record, None, 'review-waiver-message')
+        lifecycle.check_design(record)
+
     def test_cleanup_preview_preserves_registry(self):
         record = self.registry / 'example.json'
         original = record.read_bytes()

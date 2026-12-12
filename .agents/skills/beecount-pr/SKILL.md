@@ -14,6 +14,7 @@ description: 创建、更新、复查或合并 BeeCount 家族仓库的 PR。核
 - 若有合并冲突，按更新分支的已有授权处理。对照两边意图解决冲突，复跑受影响场景，推送后回读 head 与合并状态。复查时发现正文范围或证据与 head 不符，先定位实际差异再更新结论。
 - 已有验收轮次时，拿到规范 PR URL 即执行 `python3 scripts/qa/pr_lifecycle.py bind <轮次> <URL>`。跨仓工作使用 BeeCount 的共同登记位置，提前用 `start <轮次> --expect-pr OWNER/REPO` 记录待关联仓库。
 - 跨仓 PR 相互链接，分别写本仓变更、依赖和验证。已授权发布时按 [验收证据](../beecount-pr-qa-evidence/SKILL.md) 交付，一份联调报告由一条 PR 发布，其余 PR 引用。发布后回读实际正文，核对证据和 Issue 关联。
+- 已登记隔离验收的 App 或 Cloud 开发轮次，交付前运行 [交付校验](references/pr-quality.md#交付校验)。校验失败时保留草稿，注明需补齐的证据或环境。
 
 ## 关联 Issue
 
