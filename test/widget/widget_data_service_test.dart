@@ -436,6 +436,17 @@ void main() {
       expect(items[1].total, 300); // 100 + 200
     });
 
+    test('4.x quick entry only shows categories used by the current ledger', () async {
+      final food = await repo.createCategory(name: 'Lunch', kind: 'expense');
+      await repo.createCategory(name: 'Shopping', kind: 'expense');
+      WidgetGatherBatch batch() => WidgetGatherBatch(
+          repository: repo, ledgerId: 1, baseCurrency: 'CNY');
+      expect(await batch().quickAddCategories(), isEmpty);
+      await repo.addTransaction(ledgerId: 1, type: 'expense', amount: 10,
+          categoryId: food, happenedAt: DateTime.now());
+      expect((await batch().quickAddCategories()).map((c) => c.name), ['Lunch']);
+    });
+
     test('账本自定义 monthStartDay:按自定义周期取本期常用分类', () async {
       await db.customStatement(
           "INSERT INTO ledgers (id, name, currency, month_start_day) "
@@ -655,7 +666,10 @@ void main() {
           amount: amt,
           categoryId: cat,
           happenedAt: now);
-      await tx(food, 500);
+      final lunch = await repo.createSubCategory(
+          parentId: food, name: '午餐', kind: 'expense');
+      await tx(food, 110);
+      await tx(lunch, 390);
       await tx(shop, 300);
       await tx(ride, 150);
       await tx(fun, 50); // 第 4 名,应被 Top3 截断

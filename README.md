@@ -28,13 +28,34 @@
 <br/>
 <br/>
 
-[🌐 官网](https://count.beejz.com) · [📖 文档](https://count.beejz.com/docs/intro) · [💝 捐赠](#-捐赠支持) · [🤝 商务合作](mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry) · [💬 Telegram](https://t.me/beecount) · [📦 APK](https://github.com/TNT-Likely/BeeCount/releases/latest) · [🚀 TestFlight](https://testflight.apple.com/join/Eaw2rWxa)
+[🌐 官网](https://count.beejz.com) · [📖 文档](https://count.beejz.com/docs/intro) · [Logo 设计共创](https://github.com/TNT-Likely/BeeCount/issues/608) · [💝 捐赠](#-捐赠支持) · [🤝 商务合作](mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry) · [💬 Telegram](https://t.me/beecount) · [📦 APK](https://github.com/TNT-Likely/BeeCount/releases/latest) · [🚀 TestFlight](https://testflight.apple.com/join/Eaw2rWxa)
 
 </div>
 
 ---
 
 > 🤖 **新:[MCP](https://count.beejz.com/docs/mcp) 支持** — 搭配 [BeeCount Cloud](https://github.com/TNT-Likely/BeeCount-Cloud),用 LLM 直接管账本。
+
+---
+
+## ❤️ 赞助商
+
+<table>
+  <tr>
+    <td width="240" align="center">
+      <a href="https://www.aiyoyoo.com/register?aff=QEE6VZQ5X6BW"><img src="docs/sponsor/crazytoken/banner2-cn.png" width="220" alt="CrazyToken"/></a>
+    </td>
+    <td>
+      <a href="https://www.aiyoyoo.com/register?aff=QEE6VZQ5X6BW"><b>CrazyToken</b></a> 提供 Claude、GPT、Gemini、Kimi、GLM、DeepSeek、Qwen、Grok 等主流模型 API，为 AI 对话记账、票据图片识别与收支信息整理提供模型支持。<br/>
+      💰 <b>低至 0.05×</b>：最高省 99%，Token 级账单透明可查。<br/>
+      ✨ <b>官方原生通道</b>：不掺水、不混模、不压缩长上下文，保持模型原生输出体验。<br/>
+      ⚡ <b>稳定高速，高并发不限流</b>：让记账对话与票据识别响应更顺畅。<br/>
+      🎁 <b>新用户注册赠送 $20</b>：通过<a href="https://www.aiyoyoo.com/register?aff=QEE6VZQ5X6BW">专属链接</a>注册即领体验额度，充值额外加赠；提供 <b>1 对 1 真人远程配置服务</b>，协助完成模型 API 接入。
+    </td>
+  </tr>
+</table>
+
+> 🤝 想在这里展示你的项目？[商务合作](mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry)
 
 ---
 
@@ -86,7 +107,7 @@
 <summary><b>🎨 体验</b> — 暗黑模式 / 多语言 / 桌面小组件 / 主题装扮</summary>
 
 - **暗黑模式** — 纯黑 + 主题色边框,OLED 友好
-- **多语言** — 官方简中 / 繁中 / English,社区贡献韩语,本地化日期/数字格式
+- **多语言** — 官方简中 / 繁中 / English,社区贡献韩语和俄语,本地化日期/数字格式
 - **桌面小组件** — 8 类内容、14 种规格(收支速览/净资产/快速记账/预算/最近交易/仪表盘/消费节奏/记账连续蜂迹),暗黑/多语言/主题色全跟随,[全家福预览](#桌面小组件)
 - **主题装扮** — 多主题色
 
@@ -96,12 +117,92 @@
 
 ## 📸 截图预览
 
+v4 真实 App 界面与操作演示，使用独立模拟器和合成示例数据。这里维护一套通用素材，不按平台重复展示。
+
+### 操作演示
+
+手动记账、图片识别与 AI 对话，选择顺手的记录方式。以下为真实 App 操作录屏，图片识别与 AI 对话调用实际模型。
+
 <div align="center">
-  <img src="demo/videos/zh/01-add-transaction.gif" alt="快速记账" width="200" />
-  <img src="demo/videos/zh/02-ocr-recognition.gif" alt="AI 图片记账" width="200" />
-  <img src="demo/videos/zh/04-data-analysis.gif" alt="数据分析" width="200" />
-  <img src="demo/videos/zh/05-copy-transaction.gif" alt="长按复制交易" width="200" />
+  <img src="demo/videos/v4/zh/light/01-add-transaction.gif" alt="随手记一笔" width="200" />
+  <img src="demo/videos/v4/zh/light/03-ai-photo-recognition.gif" alt="图片识别记账" width="200" />
+  <img src="demo/videos/v4/zh/light/02-ai-chat.gif" alt="和 AI 聊聊账本" width="200" />
 </div>
+
+<details>
+<summary>更多操作与暗黑模式</summary>
+
+<div align="center">
+  <img src="demo/videos/v4/zh/light/04-data-analysis.gif" alt="看懂收支变化" width="200" />
+  <img src="demo/videos/v4/zh/light/05-copy-transaction.gif" alt="复制交易" width="200" />
+  <img src="demo/videos/v4/zh/light/06-import-ledger.gif" alt="导入账单" width="200" />
+</div>
+
+<div align="center">
+  <img src="demo/videos/v4/zh/dark/01-add-transaction.gif" alt="随手记一笔" width="200" />
+  <img src="demo/videos/v4/zh/dark/03-ai-photo-recognition.gif" alt="图片识别记账" width="200" />
+  <img src="demo/videos/v4/zh/dark/02-ai-chat.gif" alt="和 AI 聊聊账本" width="200" />
+</div>
+
+<div align="center">
+  <img src="demo/videos/v4/zh/dark/04-data-analysis.gif" alt="看懂收支变化" width="200" />
+  <img src="demo/videos/v4/zh/dark/05-copy-transaction.gif" alt="复制交易" width="200" />
+  <img src="demo/videos/v4/zh/dark/06-import-ledger.gif" alt="导入账单" width="200" />
+</div>
+
+
+**iOS 快捷指令**：手动运行快捷指令，截屏后在后台识别并入账。
+
+<div align="center">
+  <img src="demo/videos/v4/zh/light/07-ios-shortcut.gif" alt="iOS 快捷指令自动记账，手动触发演示" width="240" />
+</div>
+
+</details>
+
+### 界面预览
+
+收支、记账、洞察、预算、资产与多账本，串起日常记账的完整路径。
+
+<div align="center">
+  <img src="preview/v4/zh/light/01-home.png" alt="明细" width="200" />
+  <img src="preview/v4/zh/light/05-transaction.png" alt="记一笔" width="200" />
+  <img src="preview/v4/zh/light/02-analytics.png" alt="洞察" width="200" />
+</div>
+
+<div align="center">
+  <img src="preview/v4/zh/light/06-budgets.png" alt="预算" width="200" />
+  <img src="preview/v4/zh/light/03-accounts.png" alt="资产" width="200" />
+  <img src="preview/v4/zh/light/04-ledgers.png" alt="多账本" width="200" />
+</div>
+
+<details>
+<summary>更多页面与暗黑模式</summary>
+
+<div align="center">
+  <img src="preview/v4/zh/light/08-tags.png" alt="彩色标签" width="200" />
+  <img src="preview/v4/zh/light/10-categories.png" alt="分类管理" width="200" />
+  <img src="preview/v4/zh/light/11-personalization.png" alt="主题配色" width="200" />
+</div>
+
+<div align="center">
+  <img src="preview/v4/zh/light/12-search.png" alt="搜索" width="200" />
+  <img src="preview/v4/zh/light/09-cloud.png" alt="云服务" width="200" />
+  <img src="preview/v4/zh/light/07-mine.png" alt="我的" width="200" />
+</div>
+
+<div align="center">
+  <img src="preview/v4/zh/dark/01-home.png" alt="明细" width="200" />
+  <img src="preview/v4/zh/dark/05-transaction.png" alt="记一笔" width="200" />
+  <img src="preview/v4/zh/dark/02-analytics.png" alt="洞察" width="200" />
+</div>
+
+<div align="center">
+  <img src="preview/v4/zh/dark/06-budgets.png" alt="预算" width="200" />
+  <img src="preview/v4/zh/dark/03-accounts.png" alt="资产" width="200" />
+  <img src="preview/v4/zh/dark/04-ledgers.png" alt="多账本" width="200" />
+</div>
+
+</details>
 
 ### 桌面小组件
 
@@ -112,40 +213,6 @@
 
 <div align="center">
   <img src="demo/widgets/widgets-showcase-zh.png" alt="桌面小组件全家福:收支速览 / 净资产 / 快速记账 / 预算进度 / 最近交易 / 综合仪表盘 / 消费节奏 / 记账连续蜂迹" width="820" />
-</div>
-
-</details>
-
-<details>
-<summary>更多截图（主要功能 / 暗黑模式）</summary>
-
-### 9 大功能主题
-
-<div align="center">
-  <img src="preview/store-zh/01-home.png" alt="首页" width="200" />
-  <img src="preview/store-zh/02-open-source.png" alt="云服务" width="200" />
-  <img src="preview/store-zh/03-analytics.png" alt="数据分析" width="200" />
-</div>
-
-<div align="center">
-  <img src="preview/store-zh/04-ai.png" alt="AI 智能记账" width="200" />
-  <img src="preview/store-zh/05-add.png" alt="记一笔" width="200" />
-  <img src="preview/store-zh/06-ledgers.png" alt="多账本" width="200" />
-</div>
-
-<div align="center">
-  <img src="preview/store-zh/07-tags.png" alt="彩色标签" width="200" />
-  <img src="preview/store-zh/08-accounts.png" alt="资产管理" width="200" />
-  <img src="preview/store-zh/09-mine.png" alt="设置中心" width="200" />
-</div>
-
-### 暗黑模式
-
-<div align="center">
-  <img src="preview/dark/zh/01-home.png" alt="首页-暗黑" width="200" />
-  <img src="preview/dark/zh/02-chart-analysis.png" alt="图表分析-暗黑" width="200" />
-  <img src="preview/dark/zh/04-profile.png" alt="我的-暗黑" width="200" />
-  <img src="preview/dark/zh/05-ai-chat.png" alt="AI对话-暗黑" width="200" />
 </div>
 
 </details>
@@ -189,16 +256,16 @@
 ### Web 管理端预览
 
 <div align="center">
-  <img src="preview/web/zh-01-home.png" alt="Web 首页" width="600" />
+  <img src="preview/web/zh-01-home.png" alt="Web 首页完整页面" width="800" />
   <br/>
-  <sub>💰 首页:收支、资产构成、分类热力、趋势 — 一屏总览(暗黑模式)</sub>
+  <sub>💰 首页：收支、资产构成、分类热力、趋势与排行榜完整展示（浅色模式）</sub>
 </div>
 
 <details>
 <summary>更多 Web 截图</summary>
 
 <div align="center">
-  <img src="preview/web/zh-02-transactions.png" alt="Web 交易列表" width="600" />
+  <img src="preview/web/zh-02-transactions.png" alt="Web 交易列表与完整分页" width="800" />
   <br/>
   <sub>📒 交易列表:关键字 / 分类 / 账户 / 日期 / 标签多维筛选</sub>
 </div>
@@ -206,13 +273,23 @@
 <br/>
 
 <div align="center">
-  <img src="preview/web/zh-05-assets.png" alt="Web 资产管理" width="600" />
+  <img src="preview/web/zh-05-assets.png" alt="Web 资产管理完整页面" width="800" />
   <br/>
   <sub>💳 账户余额、资产构成与负债总览</sub>
 </div>
 
 <div align="center">
-  <img src="preview/web/zh-04-attachments.png" alt="Web 小票附件预览" width="600" />
+  <img src="preview/web/zh-04-attachments.png" alt="Web 小票原图、关联流水与预览工具" width="800" />
+  <br/>
+  <sub>🧾 完整小票预览、关联流水、缩放与原件下载</sub>
+</div>
+
+<div align="center">
+  <img src="preview/web/zh-03-devices.png" alt="Web 设备与会话管理" width="800" />
+</div>
+
+<div align="center">
+  <img src="preview/web/zh-01-home-dark.png" alt="Web 首页完整页面（暗黑模式）" width="800" />
 </div>
 
 </details>
@@ -253,35 +330,31 @@ flutter build apk --flavor prod --release
 
 ---
 
-## 🤝 贡献
+## 🤝 参与贡献
 
 <details>
 <summary>欢迎所有形式的贡献</summary>
 
-- 🐛 [报告 Bug](https://github.com/TNT-Likely/BeeCount/issues/new)
-- 💡 [功能建议](https://github.com/TNT-Likely/BeeCount/discussions/new?category=ideas)
-- 💻 [代码贡献](docs/contributing/CONTRIBUTING_ZH.md#代码贡献流程) · 🌍 [翻译](docs/contributing/CONTRIBUTING_ZH.md#翻译贡献) · 📝 [文档](docs/contributing/CONTRIBUTING_ZH.md#文档贡献) · 🎨 [设计师招募](docs/contributing/CONTRIBUTING_ZH.md#designer-recruitment)
+BeeCount 4.0 已正式上线。无论你是日常用户、开发者、设计师还是译者，都欢迎参与，让蜜蜂记账变得更好。
 
-**快速开始**:Fork → 创建 feature 分支 → 提交 → PR。详细规范见 [完整贡献指南](docs/contributing/CONTRIBUTING_ZH.md)。
+- 🐛 **问题反馈**：发现 Bug？请先搜索已有 [Issues](https://github.com/TNT-Likely/BeeCount/issues)，再[提交问题](https://github.com/TNT-Likely/BeeCount/issues/new)，尽量附上版本、设备信息和复现步骤。
+- 💡 **功能建议**：欢迎在 [Discussions · Ideas](https://github.com/TNT-Likely/BeeCount/discussions/new?category=ideas) 交流使用场景与想法；较大的改动建议先讨论，再开始实现。
+- 💻 **代码贡献**：从 [BeeCount 仓库](https://github.com/TNT-Likely/BeeCount) Fork，创建独立分支，完成修改与测试后提交 Pull Request。
+- 🌍 **翻译与文档**：欢迎补充语言、完善使用文档和开发说明。
+- 🎨 **设计与体验**：欢迎参与 UI/UX、组件和整体视觉体验改进；设计资源与交互原型见 [BeeCount-Design](https://github.com/TNT-Likely/BeeCount-Design)，也可以直接查看 [Figma 设计源文件](https://www.figma.com/design/s7bi4zexefEZkHf6TlHiWX/BeeCount)。同时欢迎参与 [Logo 社区共创](https://github.com/TNT-Likely/BeeCount/issues/608)，详见[设计需求与投稿规范](https://github.com/TNT-Likely/BeeCount/blob/main/docs/branding/LOGO_DESIGN_CHALLENGE.md)。
 
-</details>
+**提交 PR 前请留意：**
+- 一个 PR 尽量聚焦一个问题或一项改进，并说明修改动机与影响范围。
+- 根据改动补充测试；涉及界面变化时，尽量附上截图或录屏。
+- 不要提交真实账单、个人财务数据、密钥、令牌或其他隐私信息。
+- 提交信息与 PR 标题遵循约定式提交规范，使用中文描述。
 
----
+**快速开始**：Fork → 创建 `feature/*` 或 `fix/*` 分支 → 开发与测试 → 提交 → 创建 PR。
 
-## 🎨 皮肤
+详细流程、开发环境、代码规范和 PR 模板请查看[贡献指南](docs/contributing/CONTRIBUTING_ZH.md)。
 
-<details>
-<summary>贡献一款顶部皮肤</summary>
-
-「主题色 + 皮肤 = 顶部头图」。皮肤分**代码皮肤**(`CustomPainter` 画渐变 / 几何,跟随主题色)和**图片皮肤**(SVG,`BoxFit.cover` 铺满头部,可整幅染成主题色)两类。
-
-最简单的方式:照着 [`example_skin.svg`](assets/header_skins/example_skin.svg) 画一张 SVG → 丢进 `assets/header_skins/` → 在 `lib/styles/header_skins.dart` 注册一条 → 加 i18n 名跑 `flutter gen-l10n`。
-
-**完整规范(SVG 要求 + 主题色着色 + 接入步骤)见 [assets/header_skins/README.md](assets/header_skins/README.md)。**
 
 </details>
-
----
 
 ## 💬 常见问题
 
@@ -341,16 +414,28 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 
 ### 感谢支持者
 
-<p>
-  <a href="https://github.com/fishdivinity"><img src="assets/avatars/fishdivinity.png" width="44" height="44" alt="fishdivinity" /></a>
-  <a href="https://github.com/birdnofoots"><img src="https://github.com/birdnofoots.png" width="44" height="44" alt="birdnofoots" /></a>
-  <a href="https://github.com/charieswang72-pro"><img src="https://github.com/charieswang72-pro.png" width="44" height="44" alt="charieswang72-pro" /></a>
-  <a href="https://github.com/542474846"><img src="https://github.com/542474846.png" width="44" height="44" alt="542474846" /></a>
-  <a href="https://github.com/JOHN-2025"><img src="https://github.com/JOHN-2025.png" width="44" height="44" alt="JOHN-2025" /></a>
-  <a href="https://github.com/HowcanoeWang"><img src="https://github.com/HowcanoeWang.png" width="44" height="44" alt="HowcanoeWang" /></a>
-</p>
+<div>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/rui.svg" width="44" height="44" alt="*睿" /><br/>¥720</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/fishdivinity"><img src="assets/avatars/fishdivinity.png" width="44" height="44" alt="fishdivinity" /></a><br/>¥150</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/ttxinn"><img src="https://github.com/ttxinn.png" width="44" height="44" alt="Nwalker" /></a><br/>¥100</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/HowcanoeWang"><img src="https://github.com/HowcanoeWang.png" width="44" height="44" alt="浩瀚猫" /></a><br/>¥98</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/542474846"><img src="https://github.com/542474846.png" width="44" height="44" alt="542474846" /></a><br/>¥66</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/shd1ve"><img src="https://github.com/shd1ve.png" width="44" height="44" alt="wyhhhh" /></a><br/>¥66</td></tr></table>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/wen.svg" width="44" height="44" alt="*文" /><br/>¥50</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/JOHN-2025"><img src="https://github.com/JOHN-2025.png" width="44" height="44" alt="JOHN-2025" /></a><br/>¥30</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/idedele"><img src="https://github.com/idedele.png" width="44" height="44" alt="刘源" /></a><br/>¥28.88</td></tr></table>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/shao.svg" width="44" height="44" alt="*邵" /><br/>¥15</td></tr></table>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/te.svg" width="44" height="44" alt="*特" /><br/>¥15</td></tr></table>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/qiao.svg" width="44" height="44" alt="*桥" /><br/>¥12</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/birdnofoots"><img src="https://github.com/birdnofoots.png" width="44" height="44" alt="birdnofoots" /></a><br/>¥10</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/charieswang72-pro"><img src="https://github.com/charieswang72-pro.png" width="44" height="44" alt="Charies" /></a><br/>¥10</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/SeanHuang413"><img src="https://github.com/SeanHuang413.png" width="44" height="44" alt="春风亭" /></a><br/>¥9.99</td></tr></table>
+  <table align="left"><tr><td align="center"><img src="assets/avatars/ge.svg" width="44" height="44" alt="*哥" /><br/>¥6</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/zifengfanzhuo"><img src="https://github.com/zifengfanzhuo.png" width="44" height="44" alt="紫风" /></a><br/>¥5</td></tr></table>
+  <br clear="all"/>
+</div>
 
-> 💡 已捐赠?[提交信息](https://github.com/TNT-Likely/BeeCount/issues/new?template=donation_info.yml) 提供个人主页链接，展示在支持者列表中。
+> 💡 已捐赠?[提交信息](https://github.com/TNT-Likely/BeeCount/issues/new?template=donation_info.yml) 展示在支持者列表中。
 
 ---
 
@@ -385,12 +470,13 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 
 ---
 
-## 📦 相关仓库
+## 📦 相关项目
 
-| 仓库 | 说明 |
+| 项目 | 说明 |
 |---|---|
 | [BeeCount-Cloud](https://github.com/TNT-Likely/BeeCount-Cloud) | 自建云同步服务端 + Web 管理端(FastAPI + React) |
 | [BeeCount-Website](https://github.com/TNT-Likely/BeeCount-Website) | 官网 / 文档仓库 |
+| [BeeCount-Design](https://github.com/TNT-Likely/BeeCount-Design) | 4.0 设计源：页面设计、可交互 HTML 原型、组件规范与评审看板；[Figma 设计源文件](https://www.figma.com/design/s7bi4zexefEZkHf6TlHiWX/BeeCount) |
 | [beecount-openharmony](https://github.com/TNT-Likely/beecount-openharmony) | 鸿蒙版本(已停止更新) |
 | [honeycomb](https://github.com/TNT-Likely/honeycomb) | Claude Code 开发脚手架插件市场(本项目开发用的 skills/agents 集合) |
 

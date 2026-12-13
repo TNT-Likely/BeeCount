@@ -1,28 +1,19 @@
+import 'package:beecount_business_ui/beecount_business_ui.dart';
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../providers/theme_providers.dart';
-import '../../styles/header_skins.dart';
 import '../../providers/feature_highlight_providers.dart';
-import '../../styles/tokens.dart';
-import '../../widgets/ui/ui.dart';
-
-/// 头部皮肤选择。所有皮肤亮暗通用(亮=主题色底 + 白/渐变图形;暗=纯黑底 + 偏淡的
-/// 主题色图形),预览按当前系统模式渲染。
-///
-/// 皮肤分「动态 / 静态」两类:动态皮肤自带动画(卡片预览里就在动),用顶部分段
-/// 切换过滤。**固定配色**的皮肤(如鎏金岁月、秋日系列)自带整套颜色不跟随主题色,
-/// 卡片上会标出来 —— 否则用户改主题色发现头部不变会以为坏了。
-/// 选择页里一张卡片要的全部信息。「纯色」也走这个结构,所以不直接用 HeaderSkin。
-typedef _SkinItem = ({
-  String id,
-  String name,
-  Widget preview,
-  String? badge,
-  bool animated,
-  bool fixed,
-});
+import '../../providers/github_community_provider.dart';
+import '../../providers/theme_providers.dart';
+import '../../skins/premium_skins.dart';
+import '../../styles/header_skins.dart';
+import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'appearance/bindings/skin_choices.dart';
+import 'appearance/skin_editor.dart';
+import 'appearance/skin_store_actions.dart';
 
 class HeaderSkinPage extends ConsumerStatefulWidget {
   const HeaderSkinPage({super.key});
@@ -32,425 +23,322 @@ class HeaderSkinPage extends ConsumerStatefulWidget {
 }
 
 class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
-  HeaderSkinFilter _filter = HeaderSkinFilter.all;
+  final _selected = GlobalKey();
+  var _filter = HeaderSkinFilter.all;
 
   @override
   void initState() {
     super.initState();
-    // 新功能红点链的终点:走到这里就算看到了周年皮肤,整条链熄灭。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) markAnchorVisited(ref, 'header_skin');
+      if (!mounted) return;
+      markAnchorVisited(ref, 'header_skin');
+      final selected = _selected.currentContext;
+      if (selected != null) {
+        Scrollable.ensureVisible(selected,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      }
     });
   }
 
+  List<HeaderSkin> _freeInGroup(HeaderSkinGroup group) => kVisibleHeaderSkins
+      .where((skin) =>
+          skin.group == group &&
+          switch (_filter) {
+            HeaderSkinFilter.all => true,
+            HeaderSkinFilter.animated => skin.isAnimated,
+            HeaderSkinFilter.static_ => !skin.isAnimated,
+          })
+      .toList();
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final l = AppLocalizations.of(context);
+    final runtime = ref.watch(premiumSkinsProvider);
+    final header =
+        BeePageHeader(title: l.headerSkinTitle, leading: const BackButton());
+    if (!ref.watch(headerSkinsEnabledProvider)) {
+      return V4PageScaffold(body: header);
+    }
+    final active = activeSkinId(ref.watch(headerSkinProvider), runtime);
     final primary = ref.watch(primaryColorProvider);
-    final current = ref.watch(headerSkinProvider);
-    final modeIsDark = BeeTokens.isDark(context);
+    final community = ref.watch(githubCommunityProvider);
+    final collections = _filter == HeaderSkinFilter.static_
+        ? const <PremiumSkinCollection>[]
+        : runtime.collections.where((pack) => pack.skins.isNotEmpty);
 
-    // 预览底色与真实 header 基础色一致:亮=主题色,暗=纯黑。图案皮肤是透明叠加,
-    // 必须垫底色才看得见。
-    final base = modeIsDark ? Colors.black : primary;
+    Widget grid(
+      Iterable<BeeSkinChoice> items, {
+      bool locked = false,
+      bool Function(String id)? isItemLocked,
+    }) =>
+        LayoutBuilder(builder: (_, bounds) {
+          final width = (bounds.maxWidth - 10) / 2;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final item in items)
+              SizedBox(
+                key: item.id == active ? _selected : null,
+                width: width,
+                child: _SkinTile(
+                  key: ValueKey('skin-card-${item.id}'),
+                  item: item,
+                  selected: item.id == active,
+                  locked: isItemLocked?.call(item.id) ?? locked,
+                  onTap: () => showSkinEditor(context, item.id,
+                      editingActive: item.id == active),
+                ),
+              ),
+          ]);
+        });
 
-    // 已下架的皮肤不进选择页(仍能被 headerSkinById 查到,老用户照常用)
-    final skins = kVisibleHeaderSkins.where((s) {
-      switch (_filter) {
-        case HeaderSkinFilter.all:
-          return true;
-        case HeaderSkinFilter.animated:
-          return s.isAnimated;
-        case HeaderSkinFilter.static_:
-          return !s.isAnimated;
-      }
-    }).toList();
-
-    Widget cardFor(({
-      String id,
-      String name,
-      Widget preview,
-      String? badge,
-      bool animated,
-      bool fixed,
-    }) it) =>
-        _SkinCard(
-          name: it.name,
-          preview: it.preview,
-          selected: it.id == current,
-          primary: primary,
-          cornerBadge: it.badge,
-          animated: it.animated,
-          fixedPalette: it.fixed,
-          animatedLabel: l10n.headerSkinAnimatedBadge,
-          fixedLabel: l10n.headerSkinFixedPalette,
-          // 走 applyHeaderSkin:绑定色皮肤会顺带把主题色切过去
-          onTap: () => applyHeaderSkin(ref, it.id),
+    Widget freeGroup(String title, Iterable<String> ids,
+            {bool Function(String id)? isItemLocked}) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BeeSectionLabel(title),
+            grid(
+              ids.map((id) => skinChoice(context, id: id, primary: primary)),
+              isItemLocked: isItemLocked,
+            ),
+            const SizedBox(height: 16),
+          ],
         );
 
-    final noneItem = (
-      id: kHeaderSkinNone,
-      name: l10n.headerSkinNone,
-      preview: ColoredBox(color: base) as Widget,
-      badge: null as String?,
-      animated: false,
-      fixed: false,
-    );
-
-    // 按系列分桶,空桶不出标题(比如「动态」筛选下只剩周年那一组)
-    final buckets = <HeaderSkinGroup, List<_SkinItem>>{
-      for (final g in kHeaderSkinGroupOrder) g: [],
-    };
-    for (final s in skins) {
-      // **自带配色的皮肤按它自己的颜色预览,不跟当前主题色走。**
-      // 选中这类皮肤时 applyHeaderSkin 会把 App 主题色切成 boundPrimary,
-      // 所以预览就该是切过去之后的样子 —— 拿当前主题色渲染的话,卡片上标着
-      // 「自带配色」画出来却是另一个颜色,选中后又变一次,自相矛盾。
-      final skinPrimary = s.boundPrimary ?? primary;
-      final skinBase = modeIsDark ? Colors.black : skinPrimary;
-      buckets[s.group]!.add((
-        id: s.id,
-        name: s.nameOf(l10n),
-        // 缩略图不在状态栏底下,得把 top padding 抹掉:周年皮肤靠
-        // MediaQuery 的 topInset 给状态栏让位,不抹的话卡片里会凭空
-        // 空出一条,构图看着就散了。
-        preview: ColoredBox(
-          color: skinBase,
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: s.builder(skinPrimary, modeIsDark),
+    Widget paidGroup(PremiumSkinCollection pack) {
+      final theme = Theme.of(context);
+      final owned = runtime.ownsPack(pack.id);
+      final price = runtime.priceForPack(pack.id);
+      final count = pack.skins.length;
+      var caption = owned
+          ? l.skinOwnedCollectionCount(count)
+          : l.skinCollectionCount(count);
+      if (!owned && price != null && runtime.salesEnabledForPack(pack.id)) {
+        caption = '$caption · $price';
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(pack.nameOf(context),
+                        key: ValueKey('skin-collection-${pack.id}'),
+                        style: theme.textTheme.titleSmall),
+                    Text(caption, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              SkinStoreActions(pack: pack),
+            ],
           ),
-        ),
-        badge: s.badge,
-        animated: s.isAnimated,
-        fixed: s.hasFixedPalette,
-      ));
+          grid(
+              pack.skins.map((skin) => BeeSkinChoice(
+                    id: skin.id,
+                    name: premiumSkinName(context, skin),
+                    preview: _VisibleSkinPreview(skin: skin),
+                  )),
+              locked: !owned),
+          const SizedBox(height: 16),
+        ],
+      );
     }
 
-    Widget grid(List<_SkinItem> list) => GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 0.95,
-          children: [for (final it in list) cardFor(it)],
-        );
-
-    return Scaffold(
-      backgroundColor: BeeTokens.scaffoldBackground(context),
-      body: Column(
-        children: [
-          PrimaryHeader(
-            title: l10n.headerSkinTitle,
-            subtitle: l10n.headerSkinSubtitle,
-            showBack: true,
+    return V4PageScaffold(
+      body: Column(children: [
+        header,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(17, 12, 17, 4),
+          child: BeeSegmented<HeaderSkinFilter>(
+            items: [
+              BeeSegment(HeaderSkinFilter.all, l.headerSkinTabAll),
+              BeeSegment(HeaderSkinFilter.animated, l.headerSkinTabAnimated),
+              BeeSegment(HeaderSkinFilter.static_, l.headerSkinTabStatic),
+            ],
+            value: _filter,
+            onChanged: (value) => setState(() => _filter = value),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: _FilterBar(
-              value: _filter,
-              primary: primary,
-              labels: {
-                HeaderSkinFilter.all: l10n.headerSkinTabAll,
-                HeaderSkinFilter.animated: l10n.headerSkinTabAnimated,
-                HeaderSkinFilter.static_: l10n.headerSkinTabStatic,
-              },
-              onChanged: (f) => setState(() => _filter = f),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            key: const ValueKey('skin-picker-scroll'),
+            padding: const EdgeInsets.fromLTRB(17, 8, 17, 17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 「纯色」不属于任何系列,单独打头(动态筛选下不出现)
-                if (_filter != HeaderSkinFilter.animated) ...[
-                  _GroupHeader(l10n.headerSkinGroupBasic),
-                  grid([noneItem]),
-                  const SizedBox(height: 20),
+                if (_filter != HeaderSkinFilter.animated)
+                  freeGroup(l.headerSkinGroupBasic, const [kHeaderSkinNone]),
+                for (final group in kHeaderSkinGroupOrder) ...[
+                  if (_freeInGroup(group).isNotEmpty)
+                    freeGroup(
+                      skinGroupLabel(l, group),
+                      _freeInGroup(group).map((skin) => skin.id),
+                      isItemLocked: group == HeaderSkinGroup.community
+                          ? (id) => !community.isCommunitySkinUnlocked(id)
+                          : null,
+                    ),
+                  if (group == HeaderSkinGroup.anniversary)
+                    for (final pack in collections) paidGroup(pack),
                 ],
-                for (final g in kHeaderSkinGroupOrder)
-                  if (buckets[g]!.isNotEmpty) ...[
-                    _GroupHeader(_groupLabel(l10n, g)),
-                    grid(buckets[g]!),
-                    const SizedBox(height: 20),
-                  ],
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-String _groupLabel(AppLocalizations l10n, HeaderSkinGroup g) {
-  switch (g) {
-    case HeaderSkinGroup.anniversary:
-      return l10n.headerSkinGroupAnniversary;
-    case HeaderSkinGroup.gradient:
-      return l10n.headerSkinGroupGradient;
-    case HeaderSkinGroup.scene:
-      return l10n.headerSkinGroupScene;
-    case HeaderSkinGroup.pattern:
-      return l10n.headerSkinGroupPattern;
-    case HeaderSkinGroup.geometric:
-      return l10n.headerSkinGroupGeometric;
-  }
-}
-
-/// 系列小标题。
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10, top: 2),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: BeeTokens.textSecondary(context),
-          ),
         ),
-      );
-}
-
-/// 全部 / 动态 / 静态 分段切换。
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({
-    required this.value,
-    required this.primary,
-    required this.labels,
-    required this.onChanged,
-  });
-
-  final HeaderSkinFilter value;
-  final Color primary;
-  final Map<HeaderSkinFilter, String> labels;
-  final ValueChanged<HeaderSkinFilter> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: BeeTokens.isDark(context)
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          for (final f in HeaderSkinFilter.values)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(f),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: f == value
-                        ? (BeeTokens.isDark(context)
-                            ? primary.withValues(alpha: 0.22)
-                            : Colors.white)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: f == value && !BeeTokens.isDark(context)
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 6,
-                              offset: const Offset(0, 1),
-                            )
-                          ]
-                        : null,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    labels[f]!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: f == value ? FontWeight.w600 : FontWeight.w500,
-                      color: f == value
-                          ? (BeeTokens.isDark(context)
-                              ? primary
-                              : BeeTokens.textPrimary(context))
-                          : BeeTokens.textSecondary(context),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      ]),
     );
   }
 }
 
-class _SkinCard extends StatelessWidget {
-  const _SkinCard({
-    required this.name,
-    required this.preview,
+class _SkinTile extends StatelessWidget {
+  const _SkinTile({
+    super.key,
+    required this.item,
     required this.selected,
-    required this.primary,
+    required this.locked,
     required this.onTap,
-    required this.animated,
-    required this.fixedPalette,
-    required this.animatedLabel,
-    required this.fixedLabel,
-    this.cornerBadge,
   });
 
-  final String name;
-  final Widget preview;
-  final bool selected;
-  final Color primary;
+  final BeeSkinChoice item;
+  final bool selected, locked;
   final VoidCallback onTap;
 
-  /// 动态皮肤:卡片右下角标「动」。
-  final bool animated;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final card = BeeCardTheme.of(context);
+    final inUse = skinText(context, '使用中', 'In use');
+    final edit = skinText(context, '调节', 'Adjust');
+    final label = [
+      item.name,
+      if (selected) ...[inUse, edit],
+      if (locked) skinText(context, '未购买，可试穿', 'Locked, preview available'),
+    ].join(' · ');
+    Widget badge(String title) => DecoratedBox(
+          decoration: BoxDecoration(
+              // 整页皮肤启用时 soft 是半透明白（暗色 6%），直接拉满 alpha 会变成
+              // 纯白底配白字。先合成到不透明卡片底色上，无皮肤时 soft 本身不透明、结果不变。
+              color: Color.alphaBlend(card.soft, card.overlay),
+              borderRadius: BorderRadius.circular(7)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: Text(title, style: theme.textTheme.labelSmall),
+          ),
+        );
+    final radius = BorderRadius.circular(17);
+    return Semantics(
+      label: label,
+      button: true,
+      selected: selected,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: card.overlay,
+        shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: selected ? colors.primary : card.divider)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1.76,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Stack(fit: StackFit.expand, children: [
+                      item.preview,
+                      if (item.cornerBadge != null)
+                        Positioned(
+                            top: 6, left: 6, child: badge(item.cornerBadge!)),
+                      if (selected || locked)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: selected
+                              ? badge(inUse)
+                              : DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      color: card.overlay,
+                                      shape: BoxShape.circle),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(5),
+                                    child: Icon(Icons.lock_outline, size: 13),
+                                  ),
+                                ),
+                        ),
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 3, 5),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium),
+                    ),
+                    if (selected) ...[
+                      const SizedBox(width: 3),
+                      const BeeLineIcon('SlidersHorizontal', size: 13),
+                      const SizedBox(width: 3),
+                      Text(edit, style: theme.textTheme.labelSmall),
+                    ],
+                  ]),
+                ),
+                if (item.animated || item.fixedPalette)
+                  Wrap(spacing: 4, runSpacing: 3, children: [
+                    if (item.animated) badge(l.headerSkinAnimatedBadge),
+                    if (item.fixedPalette) badge(l.headerSkinFixedPalette),
+                  ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-  /// 固定配色:卡片下方标出来,免得用户改主题色发现头部不变。
-  final bool fixedPalette;
-  final String animatedLabel;
-  final String fixedLabel;
+/// Scrolling the catalog or opening an editor suspends off-screen painters.
+class _VisibleSkinPreview extends StatefulWidget {
+  const _VisibleSkinPreview({required this.skin});
+  final PremiumSkin skin;
 
-  /// 左上角小徽标文案(如一周年款的「1st」),null 不显示。
-  final String? cornerBadge;
+  @override
+  State<_VisibleSkinPreview> createState() => _VisibleSkinPreviewState();
+}
+
+class _VisibleSkinPreviewState extends State<_VisibleSkinPreview> {
+  bool _visible = false;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: selected ? primary : BeeTokens.border(context),
-                  width: selected ? 2.5 : 1,
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    preview,
-                    if (cornerBadge != null)
-                      Positioned(
-                        left: 6,
-                        top: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8C91C),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            cornerBadge!,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF6E5104),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (animated)
-                      Positioned(
-                        left: 6,
-                        bottom: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.42),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.play_arrow_rounded,
-                                  size: 11, color: Colors.white),
-                              const SizedBox(width: 1),
-                              Text(
-                                animatedLabel,
-                                style: const TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    // 「自带配色」做成预览区右下角的 tag,而不是名字下面多排
-                    // 一行字 —— 那会让带标记的卡片预览区被挤矮,和不带标记的
-                    // 卡片高度对不齐(GridView 的 childAspectRatio 是固定的)。
-                    if (fixedPalette)
-                      Positioned(
-                        right: 6,
-                        bottom: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.42),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            fixedLabel,
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (selected)
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                              color: primary, shape: BoxShape.circle),
-                          child: const Icon(Icons.check,
-                              size: 14, color: Colors.white),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: selected ? primary : BeeTokens.textPrimary(context),
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
+    final enabled = !MediaQuery.disableAnimationsOf(context) &&
+        ModalRoute.isCurrentOf(context) != false;
+    final child = TickerMode(
+      enabled: enabled && _visible,
+      child: Builder(builder: widget.skin.preview),
+    );
+    if (!enabled) return child;
+    return VisibilityDetector(
+      key: ValueKey('skin-thumbnail-${widget.skin.id}'),
+      onVisibilityChanged: (info) {
+        final visible = info.visibleFraction > 0;
+        if (mounted && visible != _visible) setState(() => _visible = visible);
+      },
+      child: child,
     );
   }
 }

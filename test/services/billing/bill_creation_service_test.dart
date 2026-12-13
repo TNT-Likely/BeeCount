@@ -167,6 +167,94 @@ void main() {
   // 分类匹配
   // ============================================================
 
+  group('一级直属与二级分类匹配', () {
+    late int dining;
+    late int work;
+    late int account;
+
+    setUp(() async {
+      dining = await repo.createCategory(name: '餐饮', kind: 'expense');
+      work =
+          await repo.createCategory(name: '工作', kind: 'expense', sortOrder: 44);
+      account = await repo.createAccount(ledgerId: ledgerId, name: '家庭生活卡');
+    });
+
+    Future<int> child(String name) => repo.createCategory(
+        name: name, kind: 'expense', parentId: dining, level: 2);
+
+    Future<Transaction?> record(String note,
+        {String category = '餐饮',
+        String? source}) async {
+      final id = await service.createFromBill(
+          bill: BillInfo(
+              amount: 28,
+              type: BillType.expense,
+              category: category,
+              account: '家庭生活卡',
+              note: note),
+          ledgerId: ledgerId,
+          sourceText: source);
+      return repo.getTransactionById(id!);
+    }
+
+    test('父类餐饮由午餐线索找到工作午餐，同时保留支付账户和备注', () async {
+      await child('巷口早餐');
+      final lunch = await child('工作午餐');
+      await child('家常晚餐');
+      final tx = await record('四季原生验收午餐');
+      expect((tx!.categoryId, tx.accountId, tx.note),
+          (lunch, account, '四季原生验收午餐'));
+      expect((await record('工作午餐'))!.categoryId, lunch);
+      expect(
+          (await record('店铺收据', source: '记一笔午餐，金额 28 元，用家庭生活卡支付'))!.categoryId,
+          lunch);
+      expect((await record('午餐', category: '工作'))!.categoryId, work);
+    });
+
+    test('只有一个二级分类时，大类描述照常保存到一级', () async {
+      final only = await child('家庭正餐');
+      expect((await record('日常开销'))!.categoryId, dining);
+      expect((await record('家庭正餐'))!.categoryId, only);
+    });
+
+    test('两个午餐分类均有可能时，使用一级餐饮', () async {
+      await child('工作午餐');
+      await child('周末午餐');
+      await repo.createCategory(name: '其他', kind: 'expense');
+      expect((await record('午餐'))!.categoryId, dining);
+      expect((await record('没有更多说明'))!.categoryId, dining);
+    });
+
+    test('仅明确选中的其他子分类才落二级', () async {
+      await child('工作午餐');
+      final other = await child('餐饮 · 其他');
+      expect((await record('没有说明'))!.categoryId, dining);
+      expect((await record('没有说明', category: '餐饮 · 其他'))!.categoryId, other);
+    });
+
+    test('英文一级分类按去空格和忽略大小写的名称匹配', () async {
+      final food = await repo.createCategory(name: 'Food', kind: 'expense');
+      await repo.createSubCategory(parentId: food, name: 'Fast Food', kind: 'expense');
+      expect((await record('General purchase', category: ' food '))!.categoryId, food);
+    });
+
+    test('完整子类名称优先，分别提到两个兄弟分类时保留一级', () async {
+      final coffee = await child('咖啡');
+      final hand = await child('手冲咖啡');
+      expect((await record('买了手冲咖啡'))!.categoryId, hand);
+      expect((await record('咖啡'))!.categoryId, coffee);
+      expect((await record('手冲咖啡和咖啡各一杯'))!.categoryId, dining);
+      expect((await db.select(db.transactions).get()).length, 3);
+    });
+
+    test('单个汉字与英文单词中的字符不能推断子分类', () async {
+      await child('工作午餐');
+      final tea = await child('Tea');
+      expect((await record('steak 套餐'))!.categoryId, dining);
+      expect((await record('one cup of TEA, please'))!.categoryId, tea);
+    });
+  });
+
   group('分类匹配', () {
     test('AI 分类名完全相等 → 直接命中', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');

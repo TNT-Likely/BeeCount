@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
@@ -156,6 +157,11 @@ class Transactions extends Table {
 }
 
 class RecurringTransactions extends Table {
+  /// A persisted handoff freezes this local template before the first network request.
+  TextColumn get cloudHandoffKey => text().nullable()();
+  TextColumn get cloudHandoffScope => text().nullable()();
+  TextColumn get cloudHandoffIssue => text().nullable()();
+  TextColumn get cloudRuleId => text().nullable()();
   IntColumn get id => integer().autoIncrement()();
   IntColumn get ledgerId => integer()();
   TextColumn get type => text()(); // expense / income / transfer
@@ -164,6 +170,7 @@ class RecurringTransactions extends Table {
   IntColumn get accountId => integer().nullable()();
   IntColumn get toAccountId => integer().nullable()(); // 转账的目标账户
   TextColumn get note => text().nullable()();
+  TextColumn get tagSyncIdsJson => text().nullable()();
 
   /// v32 周期账单币种(issue #444):模板币种(ISO 大写)。
   /// NULL = 账本本位币(存量语义);挂了账户时生成仍以账户币种为准(账户内不混币)。
@@ -191,10 +198,17 @@ class RecurringTransactions extends Table {
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+extension RecurringTransactionTags on RecurringTransaction {
+  List<String> get tagSyncIds {
+    final raw = tagSyncIdsJson;
+    return raw == null ? const [] : (jsonDecode(raw) as List).cast<String>();
+  }
+}
+
 // AI 对话表
 class Conversations extends Table {
   IntColumn get id => integer().autoIncrement()();
-  @Deprecated('对话已改为全局，不再与账本关联')
+  /// Older global conversations are adopted on first access.
   IntColumn get ledgerId => integer().nullable()();
   TextColumn get title => text().withDefault(const Constant('AI对话'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -283,7 +297,13 @@ class LocalChanges extends Table {
   TextColumn get entitySyncId => text()(); // 实体的 syncId (UUID)
   IntColumn get ledgerId => integer()(); // 关联账本ID
   TextColumn get action => text()(); // create/update/delete
-  TextColumn get payloadJson => text().nullable()(); // 变更后的完整 JSON
+  TextColumn get payloadJson => text().nullable()(); // 本地保存时记录的字段补丁
+  TextColumn get operationId => text().nullable()();
+  IntColumn get writeMicros => integer().nullable()();
+  TextColumn get wireJson => text().nullable()(); // 已发送内容，重试和冲突核对共用
+  TextColumn get deferredJson => text().nullable()(); // 待传期间收到的最新远端事件
+  IntColumn get confirmedChangeId => integer().nullable()();
+  TextColumn get receiptScope => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get pushedAt => dateTime().nullable()(); // 非null表示已推送
 }
@@ -324,6 +344,15 @@ class TransactionTagOverrides extends Table {
 // v26: sync pull 时 server 端下发的 change 在本地 apply 抛错的持久化记录。
 // 健康用户这张表是空的;只在出错时写入,供 UI 暴露 + 用户重试/跳过 + 开发者
 // 远程诊断。详见 .docs/full-pull-refactor/04-data-model.md。
+class PendingTransactionMoves extends Table {
+  TextColumn get operationId => text()();
+  TextColumn get scope => text()();
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column> get primaryKey => {operationId};
+}
+
 class SyncPullErrors extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get changeId => integer().unique()(); // server change_id,唯一
@@ -499,6 +528,7 @@ class SharedLedgerTags extends Table {
   SharedLedgerTags,
   TransactionTagOverrides,
   SyncPullErrors,
+  PendingTransactionMoves,
   ExchangeRates,
   ExchangeRateOverrides,
 ])
@@ -511,7 +541,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 33; // v33: Agent 本地记忆、摘要与审计表
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1258,6 +1288,40 @@ class BeeDatabase extends _$BeeDatabase {
             await _createAgentMemoryFtsTable();
             logger.info('DBMigration', 'v33 迁移完成');
           }
+          if (from < 34) {
+            await _createTableIfMissing(
+                migrator, 'pending_transaction_moves', pendingTransactionMoves);
+          }
+          if (from < 35) {
+            for (final name in [
+              'cloud_handoff_key',
+              'cloud_handoff_scope',
+              'cloud_rule_id'
+            ]) {
+              await _addColumnIfMissing('recurring_transactions', name,
+                  'ALTER TABLE recurring_transactions ADD COLUMN $name TEXT;');
+            }
+          }
+          if (from < 36) {
+            await _addColumnIfMissing('recurring_transactions', 'cloud_handoff_issue',
+                'ALTER TABLE recurring_transactions ADD COLUMN cloud_handoff_issue TEXT;');
+          }
+          if (from < 37) {
+            for (final column in const {
+              'operation_id': 'TEXT', 'write_micros': 'INTEGER', 'wire_json': 'TEXT',
+              'deferred_json': 'TEXT', 'confirmed_change_id': 'INTEGER', 'receipt_scope': 'TEXT',
+            }.entries) {
+              await _addColumnIfMissing('local_changes', column.key,
+                  'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
+            }
+          }
+          if (from < 38) {
+            await _addColumnIfMissing(
+              'recurring_transactions',
+              'tag_sync_ids_json',
+              'ALTER TABLE recurring_transactions ADD COLUMN tag_sync_ids_json TEXT',
+            );
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1266,7 +1330,65 @@ class BeeDatabase extends _$BeeDatabase {
               'ON exchange_rate_overrides (base_currency, quote_currency);');
           await _createAgentMemoryFtsTable();
         },
+        beforeOpen: (_) => _ensureQueryIndexes(),
       );
+
+  /// Historical upgrade branches create these indexes, but fresh createAll()
+  /// does not run those branches. Also repair already-created v33 databases
+  /// without changing their rows, constraints or schema version.
+  Future<void> _ensureQueryIndexes() async {
+    for (final ddl in const [
+      'CREATE INDEX IF NOT EXISTS idx_local_changes_entity '
+          'ON local_changes(entity_type, entity_sync_id, id)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction '
+          'ON transaction_tags(transaction_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag '
+          'ON transaction_tags(tag_id)',
+      'CREATE INDEX IF NOT EXISTS idx_attachments_transaction '
+          'ON transaction_attachments(transaction_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_sync_id '
+          'ON transactions(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_accounts_sync_id ON accounts(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_categories_sync_id ON categories(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_tags_sync_id ON tags(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_ledgers_sync_id ON ledgers(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_sync_id ON budgets(sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_ledger ON budgets(ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_category ON budgets(category_id)',
+      'CREATE INDEX IF NOT EXISTS idx_budgets_ledger_type '
+          'ON budgets(ledger_id, type)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_happened_at '
+          'ON transactions(ledger_id, happened_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_type '
+          'ON transactions(ledger_id, type)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
+          'ON transactions(category_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '
+          'ON transactions(account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_id '
+          'ON transactions(to_account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_recurring_id '
+          'ON transactions(recurring_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_category_sync_override '
+          'ON transactions(category_sync_id_override)',
+      'CREATE INDEX IF NOT EXISTS idx_categories_parent_id '
+          'ON categories(parent_id)',
+      'CREATE INDEX IF NOT EXISTS idx_local_changes_pending '
+          'ON local_changes(pushed_at, ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_attachments_file_name '
+          'ON transaction_attachments(file_name)',
+      'CREATE INDEX IF NOT EXISTS idx_messages_conversation_created_at '
+          'ON messages(conversation_id, created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_conversations_ledger_id '
+          'ON conversations(ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_recurring_transactions_ledger_id '
+          'ON recurring_transactions(ledger_id)',
+      'CREATE INDEX IF NOT EXISTS idx_tx_tag_overrides_tag_sync_id '
+          'ON transaction_tag_overrides(tag_sync_id)',
+    ]) {
+      await customStatement(ddl);
+    }
+  }
 
   Future<void> _createAgentMemoryFtsTable() => customStatement(
         'CREATE VIRTUAL TABLE IF NOT EXISTS agent_memory_fts '

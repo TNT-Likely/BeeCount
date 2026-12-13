@@ -1,3 +1,5 @@
+import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/ai/core/bill_info.dart';
 import 'dart:ui' show Locale;
 import 'dart:async';
 
@@ -70,6 +72,35 @@ void main() {
 
   tearDown(() => db.close());
 
+  test('an unsuccessful read never becomes a zero balance or a checked answer',
+      () async {
+    final facade = AgentAppFacade(
+        memoryRepository: LocalAgentMemoryRepository(db),
+        toolGateway: gateway,
+        permissionStore: _MemoryPermissionStore(),
+        model: _FakeModel([
+          AgentTurn.toolCalls([
+            AgentToolCall(
+                id: 'unknown',
+                name: 'get_period_overview',
+                arguments: {'baseQuery': 'missing', 'answerMetric': 'expense'})
+          ]),
+          const AgentTurn.finalText('本月没有支出。'),
+        ]));
+    final events = await facade
+        .processMessageEvents(message: '本月花了多少？', ledgerId: 1)
+        .toList();
+    final tool = events.whereType<AgentToolCompletedEvent>().single;
+    expect(tool.succeeded, isFalse);
+    expect(tool.queryContext, isNull);
+    final reply =
+        events.whereType<AgentRunCompletedEvent>().single.result.response;
+    expect(reply.type, 'error');
+    expect(reply.text, '账本查询未完成');
+    expect(reply.queryContext, isEmpty);
+    expect(reply.allowPromptSuggestions, isFalse);
+  });
+
   test('a successful record response preserves cards and transaction ids',
       () async {
     logger.clear();
@@ -109,6 +140,35 @@ void main() {
     );
   });
 
+  test('a parent category returns a receipt',
+      () async {
+    gateway.recordResult = const AgentRecordToolResult(
+        success: true, transactionIds: [42], bills: [
+      {'category': '餐饮', 'type': 'expense', 'amount': -28},
+    ]);
+    const source = '记一笔餐饮 28 元';
+    final facade = AgentAppFacade(
+      memoryRepository: LocalAgentMemoryRepository(db),
+      toolGateway: gateway,
+      permissionStore: _MemoryPermissionStore(),
+      model: _FakeModel([
+        AgentTurn.toolCalls([
+          AgentToolCall(
+              id: 'ambiguous-category',
+              name: 'record_transaction_from_text',
+              arguments: const {'sourceText': source, 'receiptOnly': true}),
+        ]),
+      ]),
+    );
+    final l = AppLocalizationsEn();
+    final response =
+        await facade.processMessage(message: source, ledgerId: 1, l10n: l);
+    expect(response.type, 'bill_card');
+    expect(response.response.bills.single.category, '餐饮');
+    expect(response.transactionIds, [42]);
+    expect(gateway.recordedTexts, [source]);
+  });
+
   test('record result without cards uses the active locale', () async {
     gateway.recordResult = const AgentRecordToolResult(
       success: true,
@@ -137,7 +197,8 @@ void main() {
     );
 
     expect(response.type, 'text');
-    expect(response.text, 'Created 1 transaction.');
+    expect(response.text, startsWith('Created 1 transaction.'));
+    expect(response.text, endsWith('已完成'));
   });
 
   test('uses the locally selected model-turn limit and still finalizes',
@@ -1491,7 +1552,8 @@ final class _FakeGateway implements LocalAgentToolGateway {
       false;
 
   @override
-  Future<AgentBudgetSummary> getBudgetStatus(int ledgerId) async =>
+  Future<AgentBudgetSummary> getBudgetStatus(int ledgerId,
+          {DateTime? at}) async =>
       const AgentBudgetSummary(daysRemaining: 10, dailyAvailable: 20);
 
   @override
@@ -1526,27 +1588,41 @@ final class _FakeGateway implements LocalAgentToolGateway {
     required List<String> accountNames,
     required bool includeExcludedFromStats,
     required int groupLimit,
-  }) async =>
-      {
+    Map<String, Object?> filters = const {},
+  }) async {
+    if (groupBy == 'details') {
+      final rows =
+          await queryTransactions(ledgerId: ledgerId, start: start, end: end);
+      return {
         'currency': 'CNY',
-        'periodStart': start.toIso8601String(),
-        'periodEnd': end.toIso8601String(),
-        'types': types.toList(),
-        'totals': const {
-          'income': {'amount': 0.0, 'count': 0},
-          'expense': {'amount': 0.0, 'count': 0},
-          'transfer': {'amount': 0.0, 'count': 0},
-        },
-        'groupBy': groupBy,
-        'groups': const [],
-        'groupsMayOverlap': false,
-        'truncated': false,
+        'items': rows.map((row) => row.toToolData()).toList(),
+        'totalCount': rows.length
       };
+    }
+    return {
+      'currency': 'CNY',
+      'periodStart': start.toIso8601String(),
+      'periodEnd': end.toIso8601String(),
+      'types': types.toList(),
+      'totals': const {
+        'income': {'amount': 0.0, 'count': 0},
+        'expense': {'amount': 0.0, 'count': 0},
+        'transfer': {'amount': 0.0, 'count': 0},
+      },
+      'groupBy': groupBy,
+      'groups': const [],
+      'groupsMayOverlap': false,
+      'truncated': false,
+    };
+  }
 
   @override
   Future<AgentRecordToolResult> recordTransaction({
     required int ledgerId,
     required String text,
+    int? sourceMessageId,
+    BillInfo? entry,
+    AppLocalizations? l10n,
   }) async {
     recordedTexts.add(text);
     return recordResult;

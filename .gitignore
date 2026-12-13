@@ -17,8 +17,7 @@ migrate_working_dir/
 .claude/skills/*
 !.claude/skills/beecount-release
 !.claude/skills/isolated-app-cloud-qa
-AGENTS.md
-CLAUDE.md
+!.claude/skills/beecount-pr-qa-evidence
 PROJECT_IMPROVEMENTS.md
 assets/config.json
 /marketing/
@@ -72,3 +71,7 @@ tmp
 
 # 本地设计原型（不提交）
 design-prototypes/
+
+# Local official package checkouts
+/.official/
+/pubspec_overrides.yaml

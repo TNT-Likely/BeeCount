@@ -141,9 +141,18 @@ class LogEntry {
 class LoggerService {
   static final LoggerService _instance = LoggerService._internal();
   factory LoggerService() => _instance;
-  LoggerService._internal() {
+  LoggerService._internal()
+      : _getPreferences = SharedPreferences.getInstance {
     _setupNativeBridge();
   }
+
+  /// Isolated synthetic preferences only; does not register the native bridge.
+  @visibleForTesting
+  LoggerService.forTesting({
+    required Future<SharedPreferences> Function() getPreferences,
+  }) : _getPreferences = getPreferences;
+
+  final Future<SharedPreferences> Function() _getPreferences;
 
   static const _channel = MethodChannel('com.beecount.logger');
   static const _storageKey = 'app_logs';
@@ -158,7 +167,10 @@ class LoggerService {
 
   bool _isLoaded = false;
   Timer? _saveTimer;
-  bool _isSaving = false;
+  int _clearGeneration = 0;
+  Future<bool>? _loadPending;
+  bool _loadFailed = false;
+  Future<void> _writeTail = Future<void>.value();
 
   /// 获取所有日志（自动加载持久化的日志）
   List<LogEntry> get logs {
@@ -166,6 +178,15 @@ class LoggerService {
       _loadLogs();
     }
     return _logs.toList();
+  }
+
+  /// Includes persisted history even if export is opened during startup.
+  Future<List<LogEntry>> snapshotForExport() async {
+    _loadLogs(retryAfterFailure: true);
+    if (await _loadPending == false) {
+      throw StateError('Could not load log history');
+    }
+    return List<LogEntry>.unmodifiable(_logs);
   }
 
   /// 添加监听器
@@ -212,38 +233,46 @@ class LoggerService {
   }
 
   /// 加载持久化的日志
-  void _loadLogs() {
-    if (_isLoaded) return;
-
-    try {
-      SharedPreferences.getInstance().then((prefs) {
-        final jsonStr = prefs.getString(_storageKey);
-        if (jsonStr != null && jsonStr.isNotEmpty) {
-          final List<dynamic> jsonList = jsonDecode(jsonStr);
-          final now = DateTime.now();
-
-          // 过滤掉超过48小时的日志
-          for (final json in jsonList) {
-            try {
-              final entry = LogEntry.fromJson(json as Map<String, dynamic>);
-              final age = now.difference(entry.timestamp);
-
-              if (age.inHours < _maxStorageHours) {
-                _logs.add(entry);
-              }
-            } catch (e) {
-              debugPrint('加载日志条目失败: $e');
-            }
-          }
-
-          debugPrint('从持久化存储加载了 ${_logs.length} 条日志');
+  void _loadLogs({bool retryAfterFailure = false}) {
+    if (_isLoaded && !(retryAfterFailure && _loadFailed)) return;
+    _isLoaded = true;
+    _loadFailed = false;
+    final generation = _clearGeneration;
+    _loadPending = Future<SharedPreferences>.sync(_getPreferences).then((prefs) {
+      // A clear may happen while preferences are still loading. The old snapshot
+      // must never be appended after the user has removed it.
+      if (generation != _clearGeneration) return true;
+      final jsonStr = prefs.getString(_storageKey);
+      if (jsonStr == null || jsonStr.isEmpty) return true;
+      final List<dynamic> jsonList = jsonDecode(jsonStr);
+      final now = DateTime.now();
+      final restored = <LogEntry>[];
+      for (final json in jsonList) {
+        try {
+          final entry = LogEntry.fromJson(json as Map<String, dynamic>);
+          final age = now.difference(entry.timestamp);
+          if (age.inHours < _maxStorageHours) restored.add(entry);
+        } catch (e) {
+          debugPrint('加载日志条目失败: $e');
         }
-      });
-    } catch (e) {
-      debugPrint('加载日志失败: $e');
-    } finally {
-      _isLoaded = true;
-    }
+      }
+      // New logs may already have arrived during I/O. Keep the newest records
+      // across both sources. Stable sorting puts history first on equal times.
+      restored.addAll(_logs);
+      mergeSort(restored, compare: (a, b) => a.timestamp.compareTo(b.timestamp));
+      final start = restored.length > _maxLogs ? restored.length - _maxLogs : 0;
+      _logs
+        ..clear()
+        ..addAll(restored.skip(start));
+      debugPrint('从持久化存储加载了 ${_logs.length} 条日志');
+      _notifyListeners();
+      return true;
+    }).catchError((Object e) {
+      if (generation != _clearGeneration) return true;
+      _loadFailed = true;
+      debugPrint('加载日志失败: ${e.runtimeType}');
+      return false;
+    });
   }
 
   /// 保存日志到持久化存储（节流：最多每 2 秒写一次）
@@ -253,25 +282,44 @@ class LoggerService {
   }
 
   Future<void> _doSaveLogs() async {
-    if (_isSaving) return;
-    _isSaving = true;
-    try {
-      final now = DateTime.now();
-      final validLogs = _logs.where((log) {
-        final age = now.difference(log.timestamp);
-        return age.inHours < _maxStorageHours;
-      }).toList();
+    final generation = _clearGeneration;
+    _loadLogs(retryAfterFailure: true);
+    if (await _loadPending == false || generation != _clearGeneration) return;
+    final now = DateTime.now();
+    final validLogs = _logs.where((log) {
+      final age = now.difference(log.timestamp);
+      return age.inHours < _maxStorageHours;
+    }).toList();
+    await _queueSnapshot(validLogs, generation);
+  }
 
-      final jsonList = validLogs.map((log) => log.toJson()).toList();
-      final jsonStr = jsonEncode(jsonList);
+  Future<void> _queueSnapshot(List<LogEntry> entries, int generation) {
+    // Serialize platform writes. An already-started old write is followed by
+    // the empty clear snapshot; queued stale generations are skipped entirely.
+    _writeTail = _writeTail.then((_) async {
+      if (generation != _clearGeneration) return;
+      try {
+        final prefs = await _getPreferences();
+        if (generation != _clearGeneration) return;
+        final jsonStr = jsonEncode(entries.map((log) => log.toJson()).toList());
+        await prefs.setString(_storageKey, jsonStr);
+      } catch (e) {
+        debugPrint('保存日志失败: $e');
+      }
+    });
+    return _writeTail;
+  }
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, jsonStr);
-    } catch (e) {
-      debugPrint('保存日志失败: $e');
-    } finally {
-      _isSaving = false;
-    }
+  @visibleForTesting
+  Future<void> waitForPendingWorkForTesting() async {
+    await _loadPending;
+    await _writeTail;
+  }
+
+  @visibleForTesting
+  void disposeForTesting() {
+    _saveTimer?.cancel();
+    _listeners.clear();
   }
 
   /// Debug 日志
@@ -325,20 +373,37 @@ class LoggerService {
 
   /// 清空日志
   void clear() {
+    _clearGeneration++;
+    _isLoaded = true;
+    _loadFailed = false;
+    _loadPending = null;
+    _saveTimer?.cancel();
     _logs.clear();
     _notifyListeners();
+    unawaited(_queueSnapshot(const [], _clearGeneration));
   }
 
   /// 导出所有日志为文本
-  String exportAsText() {
+  String exportAsText() => formatExport(_logs, DateTime.now());
+
+  static String formatExport(Iterable<LogEntry> entries, DateTime exportedAt,
+      {bool includeDates = false}) {
     final buffer = StringBuffer();
     buffer.writeln('=== BeeCount 日志导出 ===');
-    buffer.writeln('导出时间: ${DateTime.now()}');
-    buffer.writeln('日志数量: ${_logs.length}');
+    buffer.writeln('导出时间: $exportedAt');
+    buffer.writeln('日志数量: ${entries.length}');
     buffer.writeln('=' * 50);
     buffer.writeln();
 
-    for (final log in _logs) {
+    String? previousDate;
+    for (final log in entries) {
+      if (includeDates) {
+        final date = log.timestamp.toIso8601String().split('T').first;
+        if (previousDate != date) {
+          buffer.writeln('--- $date ---');
+          previousDate = date;
+        }
+      }
       buffer.write(log.toFormattedString());
       buffer.writeln();
     }

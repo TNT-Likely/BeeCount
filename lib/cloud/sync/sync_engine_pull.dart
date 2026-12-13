@@ -35,11 +35,27 @@ class AppCursorStore {
   }
 
   /// 把 cursor 推进到指定值。**只在整页 apply 成功后调**。
-  Future<void> commit(int cursor) async {
+  Future<void> commit(int cursor, {bool restoring = false, bool hasMore = false}) async {
     final key = await _key();
     if (key == null) return;
     final prefs = await SharedPreferences.getInstance();
+    // Save the continuation first: after a crash a normal pull must never
+    // resume halfway through a restore with its own-device filter enabled.
+    if (restoring && hasMore) await prefs.setInt('$key.restore', cursor);
     await prefs.setInt(key, cursor);
+    if (restoring && !hasMore) await prefs.remove('$key.restore');
+  }
+
+  Future<int?> _readRestoreCursor() async {
+    final key = await _key();
+    if (key == null) return null;
+    return (await SharedPreferences.getInstance()).getInt('$key.restore');
+  }
+
+  Future<void> _restartRestore() async {
+    final key = await _key();
+    if (key == null) return;
+    await (await SharedPreferences.getInstance()).setInt('$key.restore', 0);
   }
 
   /// Phase 2 上线时一次性迁移:把 cloud-sync 包内的 provider cursor 复制到
@@ -230,6 +246,7 @@ class SyncErrorStore {
 /// pull 结束清空。不跨 pull 复用,避免长期持有大 map。
 class LookupCache {
   final Map<String, int> _ledger = {};
+  final Map<int, bool> _sharedMember = {};
   final Map<String, int> _category = {};
   final Map<String, int> _account = {};
   final Map<String, int> _tag = {};
@@ -242,6 +259,7 @@ class LookupCache {
   Future<void> prime(BeeDatabase db) async {
     final ledgers = await db.select(db.ledgers).get();
     for (final l in ledgers) {
+      putSharedMember(l);
       final s = l.syncId;
       if (s != null && s.isNotEmpty) _ledger[s] = l.id;
     }
@@ -287,6 +305,9 @@ class LookupCache {
       (syncId == null || syncId.isEmpty) ? null : _tx[syncId];
 
   void putLedger(String syncId, int id) => _ledger[syncId] = id;
+  bool? isSharedMember(int ledgerId) => _sharedMember[ledgerId];
+  void putSharedMember(Ledger ledger) =>
+      _sharedMember[ledger.id] = ledger.isShared && ledger.myRole != 'owner';
   void putCategory(String syncId, int id) => _category[syncId] = id;
   void putAccount(String syncId, int id) => _account[syncId] = id;
   void putTag(String syncId, int id) => _tag[syncId] = id;

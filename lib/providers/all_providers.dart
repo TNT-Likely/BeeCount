@@ -3,11 +3,12 @@
 // 主题相关
 export 'theme_providers.dart';
 
-// 数据库相关  
+// 数据库相关
 export 'database_providers.dart';
 
 // 统计相关
 export 'statistics_providers.dart';
+export 'credit_card_statement_providers.dart';
 
 // 多币种相关
 export 'currency_providers.dart';
@@ -41,3 +42,8 @@ export 'smart_billing_providers.dart';
 
 // 附件设置
 export 'attachment_settings_providers.dart';
+
+export 'home_summary_providers.dart';
+export 'recording_category_columns_provider.dart';
+export 'github_community_provider.dart';
+export 'voxpop_poll_providers.dart';

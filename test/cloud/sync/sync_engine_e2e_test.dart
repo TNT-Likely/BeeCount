@@ -67,6 +67,75 @@ void main() {
   });
 
   group('apply 远端 change', () {
+    test('乱序分类与交易同页时先建立父子关系，父级交易仍直属', () async {
+      final ledger = await db.into(db.ledgers).insert(LedgersCompanion.insert(
+          name: '同步分类', syncId: const Value('category-ledger')));
+      provider.pushFakeChange(
+          entityType: 'category',
+          entitySyncId: 'child',
+          payload: {'name': '午餐', 'level': 2, 'parentSyncId': 'parent'});
+      void expense(String id, String category) {
+        provider.pushFakeChange(
+            ledgerId: 'category-ledger',
+            entitySyncId: id,
+            payload: {
+              'type': 'expense',
+              'categoryId': category,
+              'amount': 12,
+              'happenedAt': '2026-11-10T09:00:00Z',
+            });
+      }
+
+      expense('child-transaction', 'child');
+      provider.pushFakeChange(
+          entityType: 'category',
+          entitySyncId: 'parent',
+          payload: {'name': '餐饮', 'level': 1});
+      expense('parent-transaction', 'parent');
+
+      await engine.pull('category-ledger');
+      final categories = await db.select(db.categories).get();
+      final parent = categories.singleWhere((c) => c.syncId == 'parent');
+      final child = categories.singleWhere((c) => c.syncId == 'child');
+      expect(child.parentId, parent.id);
+      final transactions = await repo.getTransactionsByLedger(ledger);
+      expect({for (final tx in transactions) tx.syncId: tx.categoryId},
+          {'child-transaction': child.id, 'parent-transaction': parent.id});
+    });
+
+    test('冷恢复包含本设备历史，后续增量仍跳过本设备回显', () async {
+      void ownTag(String id) => provider.pushFakeChange(
+        entityType: 'tag',
+        entitySyncId: id,
+        updatedByDeviceId: 'test-device-id',
+        payload: {'name': id},
+      );
+      ownTag('own-before-reinstall');
+      expect(await engine.pull(''), 1);
+      ownTag('own-after-reinstall');
+      expect(await engine.pull(''), 0);
+      expect((await db.select(db.tags).get()).map((row) => row.syncId),
+          ['own-before-reinstall']);
+    });
+
+    test('明确重建在首个请求中断后仍从零恢复，并遵守本设备删除', () async {
+      for (final action in ['upsert', 'delete']) {
+        provider.pushFakeChange(entityType: 'tag', entitySyncId: 'removed',
+            action: action, updatedByDeviceId: 'test-device-id',
+            payload: {'name': 'Removed'});
+      }
+      provider.pushFakeChange(entityType: 'tag', entitySyncId: 'keep',
+          updatedByDeviceId: 'test-device-id', payload: {'name': 'Keep'});
+      await engine.appCursor.commit(99);
+      provider.pullErrorInjector = (_) => Exception('interrupted');
+      await expectLater(engine.replayAllChanges(), throwsException);
+      provider.pullErrorInjector = null;
+      expect(await engine.pull(''), 3);
+      expect(provider.pullCalls.map((r) => r.since), [0, 0]);
+      expect((await db.select(db.tags).get()).map((row) => row.syncId), ['keep']);
+      expect(await engine.appCursor.read(), 3);
+    });
+
     test('server 推 transaction change → 本地 transactions 表 insert', () async {
       // 准备:本地建好 ledger 和 category(因为 transaction 引用它们)
       final ledgerId = await db.into(db.ledgers).insert(
@@ -766,6 +835,43 @@ void main() {
   });
 
   group('SyncEvent stream(PR 1 解耦改造)', () {
+    test('手动同步拉回附件后通知 UI，空同步不重复通知', () async {
+      final ledgerId = await db.into(db.ledgers).insert(
+            LedgersCompanion.insert(
+                name: 'L', syncId: const Value('manual-pull-ledger')),
+          );
+      provider.pushFakeLedgerSnapshot(ledgerId: 'manual-pull-ledger');
+      provider.pushFakeChange(
+        entityType: 'transaction',
+        entitySyncId: 'tx-manual-attachment',
+        ledgerId: 'manual-pull-ledger',
+        payload: {
+          'syncId': 'tx-manual-attachment',
+          'type': 'expense',
+          'amount': 12.5,
+          'happenedAt': '2026-10-01T10:00:00Z',
+          'attachments': [
+            {'fileName': 'manual-receipt.png', 'sortOrder': 0}
+          ],
+        },
+      );
+      final received = <SyncEvent>[];
+      final sub = engine.events.listen(received.add);
+      final result = await engine.sync(ledgerId: ledgerId.toString());
+      expect(result.hasError, isFalse);
+      expect(result.pulled, greaterThan(0));
+      final tx = await repo.getTransactionBySyncId('tx-manual-attachment');
+      expect(await repo.getAttachmentCountByTransaction(tx!.id), 1);
+      final pulls = received.whereType<PullCompleted>().toList();
+      expect(pulls, hasLength(1), reason: '数据写入后必须通知真实 UI 刷新附件计数');
+      expect(pulls.single.applied, result.pulled);
+      expect(pulls.single.ledgerId, 'manual-pull-ledger');
+      received.clear();
+      await engine.sync(ledgerId: ledgerId.toString());
+      expect(received.whereType<PullCompleted>(), isEmpty);
+      await sub.cancel();
+    });
+
     test('WS pull 完成 emit PullCompleted 到 events stream', () async {
       await db.into(db.ledgers).insert(LedgersCompanion.insert(
           name: 'L', syncId: const Value('L1')));

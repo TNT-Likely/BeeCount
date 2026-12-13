@@ -8,8 +8,10 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' hide SyncStatus;
+import '../cloud/cloud_version_policy.dart';
 import '../cloud/sync_service.dart';
 import '../data/db.dart';
 import 'shared_ledger_providers.dart';
@@ -22,6 +24,7 @@ import '../ai/providers/ai_provider_manager.dart';
 import '../pages/ai/ai_provider_manage_page.dart'
     show aiProviderListRefreshProvider;
 import 'ai_config_providers.dart';
+import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
 import '../services/system/logger_service.dart';
@@ -147,8 +150,8 @@ final s3ConfigProvider = FutureProvider<CloudServiceConfig?>((ref) async {
   return store.loadS3();
 });
 
-typedef CloudServicesFactory = Future<
-    ({CloudProvider? provider, CloudAuthService? auth})> Function(
+typedef CloudServicesFactory
+    = Future<({CloudProvider? provider, CloudAuthService? auth})> Function(
   CloudServiceConfig config,
 );
 
@@ -294,8 +297,7 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
         return true;
       });
 
-  Future<void> saveAndActivate(CloudServiceConfig config) =>
-      _enqueue(() async {
+  Future<void> saveAndActivate(CloudServiceConfig config) => _enqueue(() async {
         await _ensureReady();
         await ref.read(cloudServiceStoreProvider).saveAndActivate(config);
         await _refreshConfigProviders(config.type);
@@ -438,7 +440,11 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
           );
         }
         try {
-          final user = await beeAuth.currentUser;
+          // Local-First: read the already-restored local session without
+          // blocking runtime startup on a network token refresh or login.
+          final user = beeAuth is BeeCountCloudAuthService
+              ? beeAuth.cachedCurrentUser
+              : await beeAuth.currentUser;
           if (user != null) {
             logger.info(
                 'CloudSync', 'BeeCount Cloud session ready: ${user.email}');
@@ -446,8 +452,8 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
             logger.info('CloudSync', 'BeeCount Cloud 未登录,等首次 API 触发恢复');
           }
         } catch (error, stack) {
-          logger.warning('CloudSync',
-              'BeeCount Cloud 初始 currentUser 失败: $error', stack);
+          logger.warning(
+              'CloudSync', 'BeeCount Cloud 初始 currentUser 失败: $error', stack);
         }
         final engine = SyncEngine(
           db: db,
@@ -501,6 +507,24 @@ final syncServiceProvider = Provider<SyncService>((ref) {
   final engine = runtime.syncEngine;
   if (engine != null) {
     final db = ref.read(databaseProvider);
+
+    // 版本匹配守护：仅在触发必须档（低于 min 版本）时暂停云同步，本地记账不受影响。
+    engine.versionGuard = () async {
+      final runtimeBlock = ref.read(cloudVersionRuntimeBlockProvider);
+      if (runtimeBlock != null && runtimeBlock.isBlocking) {
+        return runtimeBlock;
+      }
+      try {
+        return await ref
+            .read(cloudVersionCompatibilityProvider.future)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        return null;
+      }
+    };
+    engine.onUpgradeRequired = (compatibility) {
+      ref.read(cloudVersionRuntimeBlockProvider.notifier).state = compatibility;
+    };
 
     // PR 2/3:订阅 SyncEvent stream 替代 7 个 callback 绑定。
     //
@@ -575,7 +599,13 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             case ProfileField.incomeColor:
               _applyIncomeColorFromServer(ref, value as bool);
             case ProfileField.appearance:
-              _applyAppearanceFromServer(ref, value as Map<String, dynamic>);
+              final appearance = value as Map<String, dynamic>;
+              if (appearance.isNotEmpty) {
+                _applyAppearanceFromServer(ref, appearance);
+              }
+              unawaited(ref
+                  .read(recordingCategorySortProvider.notifier)
+                  .applyCloudAppearance(engine.provider, appearance));
             case ProfileField.displayName:
               _applyDisplayNameFromServer(ref, value as String);
             case ProfileField.primaryCurrency:
@@ -707,8 +737,42 @@ final syncServiceProvider = Provider<SyncService>((ref) {
         currentNoteHistoryScope: ref.read(noteHistoryScopeProvider).name,
         currentNoteHistorySort: ref.read(noteHistorySortProvider).name,
         currentNoteHistoryLimit: ref.read(noteHistoryLimitProvider),
+        currentRecordingCategorySort:
+            ref.read(recordingCategorySortProvider.notifier).configuredSort?.name,
       );
     });
+
+    Future<Set<String>> registeredLedgerSyncIds() async =>
+        (await db.select(db.ledgers).get())
+            .map((ledger) => ledger.syncId)
+            .whereType<String>()
+            .where((syncId) => syncId.isNotEmpty)
+            .toSet();
+
+    // 只水合本次发现的账本。全局历史重放会覆盖其他账本已确认的新状态，
+    // 而 server 过滤掉本设备回声后，重放也无法补回本设备的最新写入。
+    Future<void> hydrateNewLedgers(Set<String> existingSyncIds) async {
+      final newSyncIds =
+          (await registeredLedgerSyncIds()).difference(existingSyncIds);
+      if (existingSyncIds.isEmpty && newSyncIds.isNotEmpty) {
+        // With no previously registered ledger, consume the account's ordinary
+        // delta first. A subsequent scoped snapshot can supply history omitted
+        // by device filtering and is authoritative for its own ledger.
+        try {
+          await engine.pull('');
+        } catch (e, st) {
+          logger.warning('SyncProvider', '首次拉取增量失败，继续恢复账本快照: $e', st);
+        }
+      }
+      for (final syncId in newSyncIds) {
+        try {
+          final hydrated = await engine.hydrateLedgerFromServer(syncId);
+          logger.info('SyncProvider', '新账本 $syncId 水合 $hydrated 条交易/预算');
+        } catch (e, st) {
+          logger.warning('SyncProvider', '新账本 $syncId 水合失败: $e', st);
+        }
+      }
+    }
 
     // Bootstrap 串行：必须等 `syncLedgersFromServer` 完成（把 A 的账本 2/3/…
     // 插入到 B 本地 ledgers 表）之后，再触发 `engine.sync()` 的 pull。否则
@@ -722,29 +786,16 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       Future(() async {
         try {
           // Step 1: 先拉账本列表，保证所有 A 的账本已经在 B 本地落库
-          int newLedgerCount = 0;
           try {
-            newLedgerCount = await engine.syncLedgersFromServer();
+            final existingSyncIds = await registeredLedgerSyncIds();
+            final newLedgerCount = await engine.syncLedgersFromServer();
             if (newLedgerCount > 0) {
               ref.read(ledgerListRefreshProvider.notifier).state++;
               logger.info('SyncProvider', '从 server 拉回 $newLedgerCount 个新账本');
+              await hydrateNewLedgers(existingSyncIds);
             }
           } catch (e, st) {
             logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
-          }
-
-          // Step 1.5: 如果有新账本插进来，要从 cursor=0 把 sync_changes 重放
-          // 一遍。否则 B 设备的全局 cursor 可能已经被早期 pull 推到顶，增量
-          // `_pull` 再也拿不回这些账本的历史 tx/category/account。
-          // BeeCount Cloud 的 apply 是按 entity_sync_id upsert 幂等的，重放
-          // 安全。
-          if (newLedgerCount > 0) {
-            try {
-              final replayed = await engine.replayAllChanges();
-              logger.info('SyncProvider', '重放 sync_changes 应用 $replayed 条历史变更');
-            } catch (e, st) {
-              logger.warning('SyncProvider', 'replayAllChanges 失败: $e', st);
-            }
           }
 
           // Step 2: 账本就绪后再跑全量同步。sync() 的 pull 里每条 tx change
@@ -769,7 +820,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           ref.read(cachedTransactionsProvider.notifier).state = null;
           // 不再无条件 bump avatarRefreshProvider — engine.onAvatarChanged
           // 只在真下载头像时触发,避免每次 bootstrap 闪一次头像。
-          ref.read(lastSyncErrorProvider.notifier).state = null;
+          ref.read(lastSyncErrorProvider.notifier).state = result.error;
         } catch (e, st) {
           logger.error('SyncProvider', '自动同步异常', e, st);
           ref.read(lastSyncErrorProvider.notifier).state = e.toString();
@@ -783,10 +834,12 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       // 没有 current ledger（一般不会发生）。单独拉一次账本列表兜底。
       Future(() async {
         try {
+          final existingSyncIds = await registeredLedgerSyncIds();
           final inserted = await engine.syncLedgersFromServer();
           if (inserted > 0) {
             ref.read(ledgerListRefreshProvider.notifier).state++;
             logger.info('SyncProvider', '从 server 拉回 $inserted 个新账本');
+            await hydrateNewLedgers(existingSyncIds);
           }
         } catch (e, st) {
           logger.warning('SyncProvider', 'syncLedgersFromServer 失败: $e', st);
@@ -809,28 +862,162 @@ final beecountCloudProviderInstance =
   return provider is BeeCountCloudProvider ? provider : null;
 });
 
-/// BeeCount Cloud 服务端版本号。Mine 页面 / 云同步页都能直接用;失败就
-/// null,UI 自己隐藏。非 BeeCount Cloud 模式直接 null。
-///
-/// **自动刷新**:依赖 [syncStatusRefreshProvider],每次同步完成会 bump 这个
-/// ticker,版本号 provider 重新跑 fetchServerVersion。这样 server 升级后用户
-/// 不需要重登/手动到云配置页点确认,下一次同步触发后版本号就更新了。
-///
-/// /version 是个轻量 endpoint,跟着每次 sync 多发一次 HTTP 请求开销可忽略。
-final beecountCloudServerVersionProvider = FutureProvider<String?>((ref) async {
-  // server 升级后用户在 app 内做任何会触发同步的操作(加交易 / 切账本 / 进
-  // Mine 页面 bump refresh 等)都能让版本号刷新。
-  ref.watch(syncStatusRefreshProvider);
-
-  final cloud = await ref.watch(beecountCloudProviderInstance.future);
-  if (cloud == null) return null;
+/// 当前运行的 App 版本号（独立成 Provider 以便测试覆盖）。
+final currentAppVersionProvider = FutureProvider<String?>((ref) async {
   try {
-    final v = await cloud.fetchServerVersion();
-    return v.version.isEmpty ? null : v.version;
+    final info = await PackageInfo.fromPlatform();
+    final version = info.version.trim();
+    return version.isEmpty ? null : version;
   } catch (_) {
     return null;
   }
 });
+
+String _cloudServerInfoPrefsKey(BeeCountCloudProvider cloud) {
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return 'beecount_cloud_server_info.$base/$prefix';
+}
+
+String _cloudCapabilitiesPrefsKey(BeeCountCloudProvider cloud) {
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return 'beecount_cloud_capabilities.$base/$prefix';
+}
+
+/// 读取本地持久化的服务端版本信息快照（离线兜底，零网络）。
+Future<BeeCountCloudServerVersion?> loadPersistedCloudServerInfo(
+    BeeCountCloudProvider cloud) async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = prefs.getString(_cloudServerInfoPrefsKey(cloud));
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final parsed = BeeCountCloudServerVersion.fromJson(
+      Map<String, dynamic>.from(decoded),
+    );
+    return parsed.version.isEmpty ? null : parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 读取本地持久化的服务端能力集合（离线/重启秒用，零网络）。
+Future<Set<String>> loadPersistedCloudCapabilities(
+    BeeCountCloudProvider cloud) async {
+  final prefs = await SharedPreferences.getInstance();
+  return (prefs.getStringList(_cloudCapabilitiesPrefsKey(cloud)) ?? const [])
+      .toSet();
+}
+
+/// BeeCount Cloud 公开 `/version` 完整信息（版本号、App 最低/推荐版本与能力）。
+///
+/// 仅在切换云服务实例、手动「重新检测」或云同步页下拉刷新时重新探测，
+/// 不再跟随每次本地记账递增的 [syncStatusRefreshProvider] 重复发请求；
+/// 断网或请求失败时自动回落到本地持久化快照。
+final beecountCloudServerInfoProvider =
+    FutureProvider<BeeCountCloudServerVersion?>((ref) async {
+  final cloud = await ref.watch(beecountCloudProviderInstance.future);
+  if (cloud == null) return null;
+  try {
+    final info = await cloud.fetchServerVersion().timeout(
+          const Duration(seconds: 6),
+        );
+    if (info.version.isNotEmpty) {
+      final baseUrl = cloud.baseUrl;
+      if (baseUrl != null && baseUrl.isNotEmpty) {
+        await CloudServiceStore.recordCloudRecurringSupport(
+          baseUrl: baseUrl,
+          apiPrefix: cloud.apiPrefix ?? '/api/v1',
+          supported: info.capabilities.contains('recurring_rules_v1'),
+        );
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cloudServerInfoPrefsKey(cloud),
+        jsonEncode(info.toJson()),
+      );
+      await prefs.setStringList(
+        _cloudCapabilitiesPrefsKey(cloud),
+        info.capabilities.toList(),
+      );
+    }
+    return info.version.isEmpty ? null : info;
+  } catch (_) {
+    return loadPersistedCloudServerInfo(cloud);
+  }
+});
+
+/// BeeCount Cloud 服务端版本号。Mine 页面 / 云同步页都能直接用;失败就
+/// null,UI 自己隐藏。非 BeeCount Cloud 模式直接 null。
+final beecountCloudServerVersionProvider = FutureProvider<String?>((ref) async {
+  final info = await ref.watch(beecountCloudServerInfoProvider.future);
+  return info == null || info.version.isEmpty ? null : info.version;
+});
+
+/// 实时同步收到服务端 HTTP 426 时写入的覆盖态，在重新检测通过后清除。
+final cloudVersionRuntimeBlockProvider =
+    StateProvider<CloudVersionCompatibility?>((ref) => null);
+
+/// 统一的 App ↔ Cloud 版本匹配状态。
+final cloudVersionCompatibilityProvider =
+    FutureProvider<CloudVersionCompatibility>((ref) async {
+  final runtimeBlock = ref.watch(cloudVersionRuntimeBlockProvider);
+  final appVersion = await ref.watch(currentAppVersionProvider.future);
+  final server = await ref.watch(beecountCloudServerInfoProvider.future);
+  final evaluated = evaluateCloudVersionCompatibility(
+    appVersion: appVersion,
+    server: server,
+  );
+  if (runtimeBlock != null && runtimeBlock.isBlocking) {
+    return runtimeBlock;
+  }
+  return evaluated;
+});
+
+const _kCloudVersionDismissedPairsKey = 'cloud_version_dismissed_pairs_v1';
+
+class CloudVersionDismissedNotifier extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_kCloudVersionDismissedPairsKey) ?? const [])
+        .toSet();
+  }
+
+  Future<void> dismiss(String pairKey) async {
+    final current = state.valueOrNull ?? await future;
+    if (current.contains(pairKey)) return;
+    final next = {...current, pairKey};
+    state = AsyncData(next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_kCloudVersionDismissedPairsKey, next.toList());
+  }
+}
+
+final cloudVersionDismissedPairsProvider =
+    AsyncNotifierProvider<CloudVersionDismissedNotifier, Set<String>>(
+  CloudVersionDismissedNotifier.new,
+);
+
+/// 清除 426 运行时阻断并重新探测 Cloud `/version`，返回最新匹配结果。
+Future<CloudVersionCompatibility> recheckCloudVersionCompatibility(
+  WidgetRef ref,
+) async {
+  ref.read(cloudVersionRuntimeBlockProvider.notifier).state = null;
+  ref.invalidate(beecountCloudServerInfoProvider);
+  ref.invalidate(cloudVersionCompatibilityProvider);
+  return ref.read(cloudVersionCompatibilityProvider.future);
+}
 
 /// 双向对齐 profile:server 上缺失但本地有的字段,把本地推上去。
 /// 解决"用户一直在用 A,但 AI 配置 / 主题 / 外观早就设好了,server 从未收到过"
@@ -858,6 +1045,7 @@ Future<void> reconcileProfileToServer({
   required String currentNoteHistoryScope,
   required String currentNoteHistorySort,
   required int currentNoteHistoryLimit,
+  String? currentRecordingCategorySort,
 }) async {
   try {
     final cloud = await cloudProviderFuture;
@@ -890,9 +1078,13 @@ Future<void> reconcileProfileToServer({
       }
     }
 
-    // appearance
-    if (profile.appearance == null || profile.appearance!.isEmpty) {
+    // A sort-only patch can arrive before initial appearance reconciliation.
+    final remoteAppearance = profile.appearance;
+    const sortKey = RecordingCategorySortPreference.preferenceKey;
+    if (remoteAppearance == null ||
+        remoteAppearance.keys.every((key) => key == sortKey)) {
       try {
+        final sort = remoteAppearance?[sortKey] ?? currentRecordingCategorySort;
         final appearance = <String, dynamic>{
           'header_decoration_style': currentHeaderStyle,
           'compact_amount': currentCompactAmount,
@@ -902,6 +1094,7 @@ Future<void> reconcileProfileToServer({
           'note_history_scope': currentNoteHistoryScope,
           'note_history_sort': currentNoteHistorySort,
           'note_history_limit': currentNoteHistoryLimit,
+          if (sort != null) sortKey: sort,
         };
         await cloud.updateMyProfileAppearance(appearance: appearance);
         logger.info('CloudSync', 'reconcile: pushed appearance=$appearance');
@@ -1030,7 +1223,7 @@ void _scheduleThemeSettle(Ref ref) {
     _pendingServerTheme = null;
     _skinLeftBoundPalette = false;
     try {
-      final bound = boundPrimaryOf(ref.read(headerSkinProvider));
+      final bound = boundPrimaryOf(ref.read(effectiveHeaderSkinProvider));
       // 本地颜色还在推往 server 的路上时,server 这一份多半就是我们**还没
       // 覆盖掉的旧值** —— 采信它就会「跳到旧色,等 push 落地再跳回来」闪一下。
       // 用户刚做出的选择比它可信。绑定色皮肤不受影响:那种情况下颜色由皮肤
@@ -1159,8 +1352,11 @@ void _applyAppearanceFields(Ref ref, Map<String, dynamic> appearance) {
       // 这里**只换皮肤 + 登记颜色意图**,颜色本身交给 _scheduleThemeSettle
       // 统一结算 —— 直接调 applyHeaderSkinWith 会和同批的 theme_color 事件
       // 各写一次 primaryColorProvider,用户看到主题色闪两下。
-      final prevBound = boundPrimaryOf(current);
-      if (prevBound == null && boundPrimaryOf(skin) != null) {
+      final prevBound =
+          ref.read(headerSkinsEnabledProvider) ? boundPrimaryOf(current) : null;
+      if (ref.read(headerSkinsEnabledProvider) &&
+          prevBound == null &&
+          boundPrimaryOf(skin) != null) {
         // 离开自由配色前记住用户当前的颜色,换回普通皮肤时才恢复得对
         ref.read(userChosenPrimaryProvider.notifier).state =
             ref.read(primaryColorProvider);
@@ -1325,9 +1521,12 @@ final remoteLedgersProvider =
   }
   final cloudProvider = providerAsync.value!;
 
-  // 未登录不查（readLedgers 会 401）
+  // 未登录不查（readLedgers 会 401）；已持久化 session 时直接放行，避免额外等一次 token 续期
   try {
-    final user = await cloudProvider.auth.currentUser;
+    final auth = cloudProvider.auth;
+    final user = auth is BeeCountCloudAuthService
+        ? (auth.cachedCurrentUser ?? await auth.currentUser)
+        : await auth.currentUser;
     if (user == null) return const [];
   } catch (_) {
     return const [];

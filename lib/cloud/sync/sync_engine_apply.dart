@@ -8,10 +8,20 @@ part of 'sync_engine.dart';
 extension SyncEngineApplyExt on SyncEngine {
   /// 应用单条远程变更到本地数据库
   /// 返回 true 表示已应用，false 表示跳过
-  Future<bool> applyRemoteChange(BeeCountCloudSyncChange change) async {
-    // 跳过本设备自己的变更
-    final deviceId = await _getDeviceId();
-    if (change.updatedByDeviceId == deviceId) return false;
+  Future<bool> applyRemoteChange(BeeCountCloudSyncChange change,
+          {bool authoritative = false}) =>
+      _applyWithAttachmentCleanup((files) =>
+          _applyRemoteChange(change, files, authoritative: authoritative));
+
+  Future<bool> _applyRemoteChange(
+      BeeCountCloudSyncChange change, Set<String> removedFiles,
+      {bool authoritative = false, bool restoring = false}) async {
+    if (!authoritative) {
+      if (!restoring && change.updatedByDeviceId == await _getDeviceId()) {
+        return false;
+      }
+      if (await _deferOrSkipRemote(change)) return false;
+    }
 
     // 如果没有 payload 且不是删除操作，跳过（无法应用）
     if (change.payload == null && change.action != 'delete') {
@@ -22,14 +32,13 @@ extension SyncEngineApplyExt on SyncEngine {
 
     switch (change.entityType) {
       case 'transaction':
-        await _applyTransactionChange(change);
+        await _applyTransactionChange(change, removedFiles);
         return true;
       case 'account':
         await _applyAccountChange(change);
         return true;
       case 'category':
-        await _applyCategoryChange(change);
-        return true;
+        return _applyCategoryChange(change);
       case 'tag':
         await _applyTagChange(change);
         return true;
@@ -53,7 +62,8 @@ extension SyncEngineApplyExt on SyncEngine {
 
   // ==================== Apply 方法 ====================
 
-  Future<void> _applyTransactionChange(BeeCountCloudSyncChange change) async {
+  Future<void> _applyTransactionChange(
+      BeeCountCloudSyncChange change, Set<String> removedFiles) async {
     final syncId = change.entitySyncId;
 
     if (change.action == 'delete') {
@@ -67,9 +77,10 @@ extension SyncEngineApplyExt on SyncEngine {
         existingId = existing?.id;
       }
       if (existingId != null) {
-        // 先清磁盘附件(原图 + 缩略图),再删 transaction_attachments 行 ——
-        // 反过来就查不到 fileName 了。
-        await _cleanupTxAttachmentFilesOnDisk(existingId);
+        final attachments = await (db.select(db.transactionAttachments)
+              ..where((row) => row.transactionId.equals(existingId!)))
+            .get();
+        removedFiles.addAll(attachments.map((row) => row.fileName));
         await (db.delete(db.transactionTags)
               ..where((tt) => tt.transactionId.equals(existingId!)))
             .go();
@@ -99,9 +110,8 @@ extension SyncEngineApplyExt on SyncEngine {
     final type = payload['type'] as String? ?? 'expense';
     final amount = (payload['amount'] as num?)?.toDouble() ?? 0.0;
     final happenedAtStr = payload['happenedAt'] as String?;
-    final happenedAt = happenedAtStr != null
-        ? DateTime.tryParse(happenedAtStr)?.toLocal() ?? DateTime.now()
-        : DateTime.now();
+    // Older SQLite servers can return a materialized UTC timestamp without its offset.
+    final happenedAt = _remoteTime(happenedAtStr)?.toLocal() ?? DateTime.now();
     final note = payload['note'] as String?;
     final categoryName = payload['categoryName'] as String?;
     final categoryKind = payload['categoryKind'] as String?;
@@ -116,27 +126,52 @@ extension SyncEngineApplyExt on SyncEngine {
     final toAccountName = payload['toAccountName'] as String?;
 
     // 解析关联实体 ID —— 优先用 syncId 映射（跨设备稳定），fallback 到名字。
-    // payload 里的 categoryId / accountId / toAccountId 是 server snapshot.items[i]
-    // 存的远端实体 syncId，B 设备 pull 后 category/account 已经上 syncId 了
-    // （P1 的 fallback 给 seed 补的，或 pull 新插入带的），按 syncId 查一定命中。
-    // 名字 fallback 兜住旧 snapshot payload 没 syncId 的老数据。
     // §7 v25:server payload.categoryId / accountId / toAccountId 是 syncId。
-    // 主表反查不到时(Editor 视角看 Owner 的 tx),检查 SharedLedger* 表 —
-    // 命中则写 *SyncIdOverride 字段(本地 int id 留 null)。
+    // 共享账本 Editor/Viewer 视角严格走 SharedLedgerCategories 镜像，防止同名
+    // 本地分类劫持 Owner 分类（尤其是有二级子分类的一级父分类）。
+    var isEditorSharedLedger = activePullCache?.isSharedMember(ledgerIdInt);
+    if (isEditorSharedLedger == null && ledgerIdInt > 0) {
+      final ledger = await (db.select(db.ledgers)
+            ..where((l) => l.id.equals(ledgerIdInt)))
+          .getSingleOrNull();
+      if (ledger != null) activePullCache?.putSharedMember(ledger);
+      isEditorSharedLedger =
+          ledger != null && ledger.isShared && ledger.myRole != 'owner';
+    }
+
     final rawCategoryId = payload['categoryId'] as String?;
-    int? categoryId = await _resolveCategoryIdBySyncId(rawCategoryId) ??
-        await _resolveCategoryId(
+    int? categoryId;
+    String? categorySyncIdOverride;
+    if (isEditorSharedLedger == true) {
+      if (rawCategoryId != null && rawCategoryId.isNotEmpty) {
+        categorySyncIdOverride = rawCategoryId;
+      } else if (categoryName != null && categoryName.isNotEmpty) {
+        final sharedByName = await (db.select(db.sharedLedgerCategories)
+              ..where((t) => t.ledgerSyncId.equals(change.ledgerId))
+              ..where((t) => t.name.equals(categoryName))
+              ..where((t) => t.kind.equals(categoryKind ?? type)))
+            .get();
+        if (sharedByName.length == 1) {
+          categorySyncIdOverride = sharedByName.single.syncId;
+        }
+      }
+    } else {
+      categoryId = await _resolveCategoryIdBySyncId(rawCategoryId);
+      if (categoryId == null &&
+          rawCategoryId != null &&
+          rawCategoryId.isNotEmpty) {
+        final shared = await (db.select(db.sharedLedgerCategories)
+              ..where((t) => t.ledgerSyncId.equals(change.ledgerId))
+              ..where((t) => t.syncId.equals(rawCategoryId)))
+            .getSingleOrNull();
+        if (shared != null) categorySyncIdOverride = shared.syncId;
+      }
+      if (categoryId == null && categorySyncIdOverride == null) {
+        categoryId = await _resolveCategoryId(
           categoryName: categoryName,
           categoryKind: categoryKind,
         );
-    String? categorySyncIdOverride;
-    if (categoryId == null &&
-        rawCategoryId != null &&
-        rawCategoryId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerCategories)
-            ..where((t) => t.syncId.equals(rawCategoryId)))
-          .getSingleOrNull();
-      if (shared != null) categorySyncIdOverride = shared.syncId;
+      }
     }
 
     final rawAccountId = (payload['accountId'] as String?) ??
@@ -237,7 +272,7 @@ extension SyncEngineApplyExt on SyncEngine {
         type: d.Value(type),
         amount: d.Value(amount),
         happenedAt: d.Value(happenedAt),
-        note: d.Value(note),
+        note: payload.containsKey('note') ? d.Value(note) : const d.Value.absent(),
         categoryId: d.Value(categoryId),
         accountId: d.Value(accountId),
         toAccountId: d.Value(toAccountId),
@@ -261,7 +296,7 @@ extension SyncEngineApplyExt on SyncEngine {
       ));
       // 更新标签和附件(existing 路径)
       await _syncTransactionTags(existingId, syncId, payload);
-      await _syncTransactionAttachments(existingId, payload);
+      await _syncTransactionAttachments(existingId, payload, removedFiles);
       logger.debug('SyncEngine', 'pull: 更新交易 $syncId');
     } else {
       // 插入
@@ -294,7 +329,8 @@ extension SyncEngineApplyExt on SyncEngine {
       activePullCache?.putTransaction(syncId, id, createdByUserId);
       // 同步标签和附件(新插入路径 — existing 必空,跳过相关 SELECT/DELETE)
       await _syncTransactionTags(id, syncId, payload, isNewlyInserted: true);
-      await _syncTransactionAttachments(id, payload, isNewlyInserted: true);
+      await _syncTransactionAttachments(id, payload, removedFiles,
+          isNewlyInserted: true);
       logger.debug('SyncEngine', 'pull: 新增交易 $syncId');
     }
   }
@@ -314,6 +350,15 @@ extension SyncEngineApplyExt on SyncEngine {
       if (existing != null) {
         await (db.delete(db.accounts)..where((a) => a.id.equals(existing.id)))
             .go();
+        try {
+          await CreditCardBillingRuleStore.clear(existing.id);
+        } catch (e, st) {
+          logger.warning(
+            'SyncEngine',
+            'pull: 删除账户后清理账单日归属规则失败: account=${existing.id} $e',
+            st,
+          );
+        }
         logger.debug('SyncEngine', 'pull: 删除账户 $syncId');
       }
       return;
@@ -403,6 +448,32 @@ extension SyncEngineApplyExt on SyncEngine {
       logger.debug('SyncEngine', 'pull: 新增账户 $syncId');
     }
 
+    // 信用卡账单日当天消费归属偏好(#697,缺键保护):
+    // 仅当 payload 含 billingDayRule 键时更新本地 SharedPreferences;
+    // 旧客户端 partial update 不含该键时保留本地值不覆盖;
+    // 若账户类型已由信用卡切为非信用卡,同步清理遗留偏好。
+    try {
+      if (payload.containsKey('billingDayRule')) {
+        final rawRule = payload['billingDayRule'];
+        final parsedRule = rawRule is String
+            ? CreditBillingDayRule.tryFromStorage(rawRule)
+            : null;
+        if (type == 'credit_card' && parsedRule != null) {
+          await CreditCardBillingRuleStore.save(localId, parsedRule);
+        } else {
+          await CreditCardBillingRuleStore.clear(localId);
+        }
+      } else if (type != 'credit_card' && existing?.type == 'credit_card') {
+        await CreditCardBillingRuleStore.clear(localId);
+      }
+    } catch (e, st) {
+      logger.warning(
+        'SyncEngine',
+        'pull: 同步信用卡账单日归属规则失败(保留本地状态): account=$localId $e',
+        st,
+      );
+    }
+
     // 登记"已从 server 拉到本地"的标记,防止 _backfillLegacyUserGlobalChanges
     // 误把 device B pull 来的实体当 legacy 重推。详见 [ChangeTracker.recordPulledFromServer]。
     await changeTracker.recordPulledFromServer(
@@ -413,33 +484,37 @@ extension SyncEngineApplyExt on SyncEngine {
     );
   }
 
-  Future<void> _applyCategoryChange(BeeCountCloudSyncChange change) async {
+  Future<bool> _applyCategoryChange(BeeCountCloudSyncChange change) async {
     final syncId = change.entitySyncId;
+    var existing = await (db.select(db.categories)
+          ..where((row) => row.syncId.equals(syncId)))
+        .getSingleOrNull();
 
     if (change.action == 'delete') {
-      final existing = await (db.select(db.categories)
-            ..where((c) => c.syncId.equals(syncId)))
-          .getSingleOrNull();
-      if (existing != null) {
+      final parent = existing;
+      if (parent != null && await _hasPendingChild(parent.id)) {
+        await _deferCascade(parent.id, change);
+        return false;
+      }
+      await _clearCascade(syncId);
+      if (parent != null) {
         // 先收集自身 + 子分类的 customIconPath 清磁盘。跟 LocalCategoryRepository
         // .deleteCategory 路径对齐,防止 sync pull 下来的分类删除留下孤立图标。
-        await _cleanupCategoryIconFilesOnDisk([existing.id]);
+        await _cleanupCategoryIconFilesOnDisk([parent.id]);
         // 先删子分类再删自身(跟 LocalCategoryRepository 一致)
         await (db.delete(db.categories)
-              ..where((c) => c.parentId.equals(existing.id)))
+              ..where((c) => c.parentId.equals(parent.id)))
             .go();
-        await (db.delete(db.categories)..where((c) => c.id.equals(existing.id)))
+        await (db.delete(db.categories)..where((c) => c.id.equals(parent.id)))
             .go();
         logger.debug('SyncEngine', 'pull: 删除分类 $syncId');
       }
-      return;
+      return true;
     }
 
     // upsert
     final payload = change.payload!;
-    var existing = await (db.select(db.categories)
-          ..where((c) => c.syncId.equals(syncId)))
-        .getSingleOrNull();
+    if (existing != null) await _clearCascade(syncId);
     final name = payload['name'] as String? ?? existing?.name ?? '';
     final kind = payload['kind'] as String? ?? existing?.kind ?? 'expense';
     final level = (payload['level'] as num?)?.toInt() ?? existing?.level ?? 1;
@@ -451,14 +526,14 @@ extension SyncEngineApplyExt on SyncEngine {
 
     // 名称是展示/旧协议兜底；有稳定 ID 时不按过期名字挂到另一个分类。
     int? parentId;
-    if (parentSyncId != null && parentSyncId.isNotEmpty) {
+    if (level == 2 && parentSyncId != null && parentSyncId.isNotEmpty) {
       final parent = await (db.select(db.categories)
             ..where((c) => c.syncId.equals(parentSyncId))
             ..where((c) => c.kind.equals(kind))
             ..where((c) => c.level.equals(1)))
           .getSingleOrNull();
       if (parent?.id != existing?.id) parentId = parent?.id;
-    } else if (parentName != null && parentName.isNotEmpty) {
+    } else if (level == 2 && parentName != null && parentName.isNotEmpty) {
       final parent = await (db.select(db.categories)
             ..where((c) => c.name.equals(parentName))
             ..where((c) => c.kind.equals(kind))
@@ -580,6 +655,7 @@ extension SyncEngineApplyExt on SyncEngine {
       entitySyncId: syncId,
       ledgerId: 0,
     );
+    return true;
   }
 
   Future<void> _applyTagChange(BeeCountCloudSyncChange change) async {
@@ -801,6 +877,8 @@ extension SyncEngineApplyExt on SyncEngine {
     final ledgerList = await (db.select(db.ledgers)
           ..where((l) => l.syncId.equals(syncId)))
         .get();
+    final localEdits = await _ledgerChangesToProtect(syncId: syncId);
+    if (localEdits.any((c) => c.entityType == 'ledger_snapshot')) return;
     final name = payload['ledgerName'] as String?;
     final currency = payload['currency'] as String?;
     // bool 不是 num,as num? 天然挡掉;越界 clamp。key 缺失 → null →
@@ -848,13 +926,8 @@ extension SyncEngineApplyExt on SyncEngine {
       await (db.delete(db.ledgers)..where((l) => l.id.isIn(dupIds))).go();
     }
 
-    final comp = LedgersCompanion(
-      name: name != null ? d.Value(name) : const d.Value.absent(),
-      currency: currency != null ? d.Value(currency) : const d.Value.absent(),
-      monthStartDay: monthStartDay != null
-          ? d.Value(monthStartDay)
-          : const d.Value.absent(),
-    );
+    final comp = _remoteLedgerMetadata(localEdits,
+        name: name, currency: currency, monthStartDay: monthStartDay);
     await (db.update(db.ledgers)..where((l) => l.id.equals(ledger.id)))
         .write(comp);
     logger.debug(
@@ -876,6 +949,7 @@ extension SyncEngineApplyExt on SyncEngine {
     Map<String, dynamic> payload, {
     bool isNewlyInserted = false,
   }) async {
+    if (!payload.containsKey('tagIds') && !payload.containsKey('tags')) return;
     // 删除旧关联,按新 payload 重建(主表 + override)。新插入路径跳过 — 必空。
     if (!isNewlyInserted) {
       await (db.delete(db.transactionTags)
@@ -890,14 +964,12 @@ extension SyncEngineApplyExt on SyncEngine {
     final tagIds = rawTagIds is List
         ? rawTagIds.whereType<String>().toList(growable: false)
         : const <String>[];
-    final tagsStr = payload['tags'] as String?;
-    final tagNamesFromStr = (tagsStr == null || tagsStr.isEmpty)
-        ? const <String>[]
-        : tagsStr
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
+    final rawNames = payload['tags'];
+    final names = rawNames is List
+        ? rawNames.whereType<String>()
+        : (rawNames as String? ?? '').split(',');
+    final tagNamesFromStr =
+        names.map((name) => name.trim()).where((name) => name.isNotEmpty).toList();
 
     final linkedLocalIds = <int>{};
     final overrideSyncIds = <String>{};
@@ -1004,7 +1076,8 @@ extension SyncEngineApplyExt on SyncEngine {
   /// [isNewlyInserted] 新插入 tx 路径,existing 必空,跳过 SELECT 省 N+1。
   Future<void> _syncTransactionAttachments(
     int transactionId,
-    Map<String, dynamic> payload, {
+    Map<String, dynamic> payload,
+    Set<String> removedFiles, {
     bool isNewlyInserted = false,
   }) async {
     // key 缺失 → legacy 行为，不碰本地
@@ -1027,7 +1100,6 @@ extension SyncEngineApplyExt on SyncEngine {
     /// db.into().insert / db.update().write / db.delete().go(N 次小 fsync)。
     final inserts = <TransactionAttachmentsCompanion>[];
     final updates = <({int id, TransactionAttachmentsCompanion data})>[];
-    final attachmentsToDeleteFromDisk = <String>[];
     final deleteIds = <int>[];
 
     for (final att in attachmentsList) {
@@ -1089,7 +1161,7 @@ extension SyncEngineApplyExt on SyncEngine {
     for (final ex in existing) {
       if (remoteFileNames.contains(ex.fileName)) continue;
       deleteIds.add(ex.id);
-      attachmentsToDeleteFromDisk.add(ex.fileName);
+      removedFiles.add(ex.fileName);
     }
 
     if (inserts.isNotEmpty || updates.isNotEmpty || deleteIds.isNotEmpty) {
@@ -1110,17 +1182,6 @@ extension SyncEngineApplyExt on SyncEngine {
       });
     }
 
-    // 磁盘清理跑在事务外(IO 失败不影响 DB 状态)
-    for (final fn in attachmentsToDeleteFromDisk) {
-      try {
-        final file = await _getAttachmentFile(fn);
-        if (file != null && file.existsSync()) {
-          await file.delete();
-        }
-      } catch (e, st) {
-        logger.warning('SyncEngine', '删除本地孤立附件文件失败: $fn', st);
-      }
-    }
   }
 }
 

@@ -46,6 +46,22 @@ abstract class StatisticsRepository {
     required String type,
   });
 
+  /// 按自然月统计（指定任意半开时间范围 [start, end) 和类型）
+  Future<List<({DateTime month, double total})>> totalsByMonthInRange({
+    required int ledgerId,
+    required String type,
+    required DateTime start,
+    required DateTime end,
+  });
+
+  /// 按自然年统计（指定任意半开时间范围 [start, end) 和类型）
+  Future<List<({int year, double total})>> totalsByYearInRange({
+    required int ledgerId,
+    required String type,
+    required DateTime start,
+    required DateTime end,
+  });
+
   /// 获取指定时间范围的收支总额
   Future<(double income, double expense)> totalsInRange({
     required int ledgerId,

@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:beecount/services/attachment_service.dart';
-import 'package:beecount/widgets/biz/transaction_list_item.dart';
+import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount/pages/attachment/attachment_preview_page.dart';
 
 import 'package:beecount/main.dart' show MainApp;
@@ -250,12 +250,14 @@ void main() {
           (widget) => widget is TransactionListItem && widget.title == note,
           skipOffstage: false);
       await waitUi(() => row.evaluate().isNotEmpty);
-      final icon = find
-          .descendant(
-              of: row.first,
-              matching: find.byIcon(Icons.image_outlined, skipOffstage: false),
-              skipOffstage: false)
-          .first;
+      final icons = find.descendant(
+          of: row.first,
+          matching: find.byIcon(Icons.image_outlined, skipOffstage: false),
+          skipOffstage: false);
+      // 附件元数据已同步时，首页的异步附件计数仍可能晚一帧才显示图标。
+      // 等实际可交互目标出现，再执行原有的可见性检查与触摸手势。
+      await waitUi(() => icons.evaluate().isNotEmpty);
+      final icon = icons.first;
       await tester.ensureVisible(icon);
       await tester.tap(icon);
       await waitUi(() =>

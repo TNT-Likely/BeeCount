@@ -74,6 +74,7 @@ class PostProcessor {
     ref.read(statsRefreshProvider.notifier).state++;
     ref.read(syncStatusRefreshProvider.notifier).state++;
     ref.read(ledgerListRefreshProvider.notifier).state++;
+    ref.read(categoryListRefreshProvider.notifier).state++;
     ref.read(tagListRefreshProvider.notifier).state++;
     ref.read(attachmentListRefreshProvider.notifier).state++;
     logger.info('PostProcessor', '云端下载后刷新完成');
@@ -85,12 +86,29 @@ class PostProcessor {
     c.read(statsRefreshProvider.notifier).state++;
     c.read(syncStatusRefreshProvider.notifier).state++;
     c.read(ledgerListRefreshProvider.notifier).state++;
+    c.read(categoryListRefreshProvider.notifier).state++;
     c.read(tagListRefreshProvider.notifier).state++;
     c.read(attachmentListRefreshProvider.notifier).state++;
     logger.info('PostProcessor', '云端下载后刷新完成');
   }
 
   // ============ 内部同步实现 ============
+
+  static Future<void> _syncCloud(
+      SyncEngine sync, int ledgerId, void Function() refresh) async {
+    try {
+      final result = await sync.sync(ledgerId: ledgerId.toString());
+      if (result.hasError) {
+        logger.error('PostProcessor', 'BeeCount Cloud 自动同步失败', result.error);
+      } else {
+        logger.info('PostProcessor', 'BeeCount Cloud 自动同步完成',
+            'ledgerId=$ledgerId, pushed=${result.pushed}, pulled=${result.pulled}');
+      }
+      refresh();
+    } catch (e, st) {
+      logger.error('PostProcessor', 'BeeCount Cloud 自动同步失败', e, st);
+    }
+  }
 
   static Future<void> _doSync(WidgetRef ref, int ledgerId) async {
     final sync = ref.read(syncServiceProvider);
@@ -104,15 +122,7 @@ class PostProcessor {
     // BeeCount Cloud：始终自动双向同步
     if (sync is SyncEngine) {
       final refresh = ref.read(syncStatusRefreshProvider.notifier);
-      Future(() async {
-        try {
-          await sync.sync(ledgerId: ledgerId.toString());
-          refresh.state++;
-          logger.info('PostProcessor', 'BeeCount Cloud 自动同步完成', 'ledgerId=$ledgerId');
-        } catch (e) {
-          logger.error('PostProcessor', 'BeeCount Cloud 自动同步失败', e);
-        }
-      });
+      Future(() => _syncCloud(sync, ledgerId, () => refresh.state++));
       return;
     }
 
@@ -144,15 +154,7 @@ class PostProcessor {
     // BeeCount Cloud：始终自动双向同步
     if (sync is SyncEngine) {
       final refresh = c.read(syncStatusRefreshProvider.notifier);
-      Future(() async {
-        try {
-          await sync.sync(ledgerId: ledgerId.toString());
-          refresh.state++;
-          logger.info('PostProcessor', 'BeeCount Cloud 自动同步完成', 'ledgerId=$ledgerId');
-        } catch (e) {
-          logger.error('PostProcessor', 'BeeCount Cloud 自动同步失败', e);
-        }
-      });
+      Future(() => _syncCloud(sync, ledgerId, () => refresh.state++));
       return;
     }
 
@@ -184,15 +186,7 @@ class PostProcessor {
     // BeeCount Cloud：始终自动双向同步
     if (sync is SyncEngine) {
       final refresh = ref.read(syncStatusRefreshProvider.notifier);
-      Future(() async {
-        try {
-          await sync.sync(ledgerId: ledgerId.toString());
-          refresh.state++;
-          logger.info('PostProcessor', 'BeeCount Cloud 自动同步完成', 'ledgerId=$ledgerId');
-        } catch (e) {
-          logger.error('PostProcessor', 'BeeCount Cloud 自动同步失败', e);
-        }
-      });
+      Future(() => _syncCloud(sync, ledgerId, () => refresh.state++));
       return;
     }
 

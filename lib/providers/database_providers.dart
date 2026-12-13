@@ -1,4 +1,3 @@
-import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
@@ -23,17 +22,21 @@ final databaseProvider = Provider<BeeDatabase>((ref) {
 final repositoryProvider = Provider<BaseRepository>((ref) {
   final db = ref.watch(databaseProvider);
 
-  // 仅 BeeCount Cloud 后端激活时注入 ChangeTracker(记录增量变更供同步引擎推送)。
-  // 其它备份后端(iCloud / WebDAV / S3 / Supabase)走快照备份路径,不需要变更追踪。
-  final backendState = ref.watch(activeCloudConfigProvider.select(
-    (value) => (value.valueOrNull?.type, value.valueOrNull?.valid),
+  // 从 BeeCount Cloud 切到本地时继续记待传操作，重新启用 Cloud 后再推送。
+  final trackChanges = ref.watch(activeCloudConfigProvider.select(
+    (value) => value.valueOrNull?.tracksBeeCountChanges ?? false,
   ));
-  final tracker = (backendState.$1 == CloudBackendType.beecountCloud &&
-          backendState.$2 == true)
-      ? ChangeTracker(db)
-      : null;
-  logger.info('RepositoryProvider', '✅ LocalRepository (changeTracker=${tracker != null})');
-  return LocalRepository(db, changeTracker: tracker);
+  final tracker = trackChanges ? ChangeTracker(db) : null;
+  logger.info('RepositoryProvider',
+      '✅ LocalRepository (changeTracker=${tracker != null})');
+  final cloudStore = ref.watch(cloudServiceStoreProvider);
+  return LocalRepository(
+    db,
+    changeTracker: tracker,
+    cloudExecutesRecurring: cloudStore.usesCloudRecurringRules,
+    recheckCloudExecutesRecurring: () =>
+        cloudStore.usesCloudRecurringRules(allowNetworkProbe: false),
+  );
 });
 
 // 记住当前账本：启动时加载，切换时持久化
@@ -55,7 +58,8 @@ final currentMonthStartDayProvider = Provider<int>((ref) {
 });
 
 // 获取指定账本的详细信息
-final ledgerByIdProvider = FutureProvider.family<Ledger?, int>((ref, ledgerId) async {
+final ledgerByIdProvider =
+    FutureProvider.family<Ledger?, int>((ref, ledgerId) async {
   final repo = ref.watch(repositoryProvider);
 
   return await repo.getLedgerById(ledgerId);
@@ -67,9 +71,9 @@ final ledgersStreamProvider = StreamProvider<List<Ledger>>((ref) {
   return repo.watchLedgers();
 });
 
-final _currentLedgerPersist = Provider<void>((ref) {
+final _currentLedgerPersist = Provider<Future<void>>((ref) {
   // load on first read
-  () async {
+  final restored = () async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getInt('current_ledger_id');
@@ -88,6 +92,7 @@ final _currentLedgerPersist = Provider<void>((ref) {
       await prefs.setInt('current_ledger_id', next);
     } catch (_) {}
   });
+  return restored;
 });
 
 // 当账本切换时，顺便触发一次设置页状态刷新（确保"我的"页及时反映）
@@ -103,10 +108,17 @@ final _ledgerChangeListener = Provider<void>((ref) {
 final appInitProvider = FutureProvider<void>((ref) async {
   // 读取以激活监听
   ref.read(_ledgerChangeListener);
+  // The startup snapshot must use the persisted ledger, not the temporary
+  // StateProvider default while SharedPreferences is still being restored.
+  await ref.read(_currentLedgerPersist);
 });
+
+/// 分类列表刷新触发器（增删改、排序、导入、生成默认分类及云端下载后递增）
+final categoryListRefreshProvider = StateProvider<int>((ref) => 0);
 
 // 分类Provider
 final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  ref.watch(categoryListRefreshProvider);
   // 同步代数 bump 后重算，让 web 改分类能立即反映到 mobile。
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
@@ -114,8 +126,10 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 });
 
 // 分类与交易笔数组合Provider（响应式版本）
-// 使用 autoDispose 在页面关闭时自动取消订阅
-final categoriesWithCountProvider = StreamProvider.autoDispose<List<({Category category, int transactionCount})>>((ref) {
+// 使用 autoDispose 在离开管理页时及时释放 SQLite 交易计数流订阅；
+// 管理页自身通过按 repo 弱引用的快照缓存保证二次进入零转圈。
+final categoriesWithCountProvider = StreamProvider.autoDispose<
+    List<({Category category, int transactionCount})>>((ref) {
   final repo = ref.watch(repositoryProvider);
   // §7 决策 v25:Owner 资源不再 mirror 主表,管理页直接读主 Categories
   // 自然只看到用户自己 user-global 行,无需过滤。
@@ -130,20 +144,24 @@ final transferCategoryProvider = FutureProvider<Category>((ref) async {
 
 // 重复交易Provider（按账本过滤）
 // 注意：此 provider 已废弃，请使用 allRecurringTransactionsProvider 并在业务层过滤
-final recurringTransactionsProvider = FutureProvider.family<List<RecurringTransaction>, int>((ref, ledgerId) async {
+final recurringTransactionsProvider =
+    FutureProvider.family<List<RecurringTransaction>, int>(
+        (ref, ledgerId) async {
   final repo = ref.watch(repositoryProvider);
   final all = await repo.watchRecurringTransactionsByLedger(ledgerId).first;
   return all;
 });
 
 // 所有重复交易Provider（不限账本）
-final allRecurringTransactionsProvider = StreamProvider.autoDispose<List<RecurringTransaction>>((ref) {
+final allRecurringTransactionsProvider =
+    StreamProvider<List<RecurringTransaction>>((ref) {
   final repo = ref.watch(repositoryProvider);
   return repo.watchAllRecurringTransactions();
 });
 
 // 账户Provider（按账本过滤）
-final accountsStreamProvider = StreamProvider.family<List<Account>, int>((ref, ledgerId) {
+final accountsStreamProvider =
+    StreamProvider.family<List<Account>, int>((ref, ledgerId) {
   final repo = ref.watch(repositoryProvider);
   return repo.watchAccountsForLedger(ledgerId);
 });
@@ -201,7 +219,8 @@ final accountForTxProvider =
 });
 
 // 获取单个账户信息
-final accountByIdProvider = FutureProvider.family<Account?, int>((ref, accountId) async {
+final accountByIdProvider =
+    FutureProvider.family<Account?, int>((ref, accountId) async {
   ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
   return await repo.getAccount(accountId);

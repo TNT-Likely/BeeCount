@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../data/db.dart';
+import '../../utils/credit_card_statement.dart';
 
 /// 实体序列化工具
 /// 将本地 Drift 实体转为 JSON payload（用于 sync push）
@@ -34,6 +35,7 @@ class EntitySerializer {
     // apply 时能先按 syncId 找到本地账本，再用 int id 兜底。
     return {
       'syncId': tx.syncId,
+      if (tx.recurringId != null) 'localRecurringOrigin': true,
       'type': tx.type,
       'amount': tx.amount,
       'happenedAt': tx.happenedAt.toUtc().toIso8601String(),
@@ -66,8 +68,10 @@ class EntitySerializer {
       'fromAccountId': fromAccountSyncId ?? '',
       'toAccountName': toAccountName ?? '',
       'toAccountId': toAccountSyncId ?? '',
-      if (tagNames != null && tagNames.isNotEmpty) 'tags': tagNames.join(','),
-      if (tagSyncIds != null && tagSyncIds.isNotEmpty) 'tagIds': tagSyncIds,
+      // A supplied empty collection clears the relationship. Omitting both
+      // keys leaves tags untouched in a partial change.
+      if (tagNames != null) 'tags': tagNames.join(','),
+      if (tagSyncIds != null) 'tagIds': tagSyncIds,
       // 即使是 `[]` 也必须写出来，不能变 null 后被 if-spread 过滤掉。否则
       // A 端删光所有附件时 payload 里完全没有 attachments 字段 → B 端没法
       // 区分"没发送附件信息"和"全删光了"，B 就永远同步不到删除。
@@ -77,7 +81,12 @@ class EntitySerializer {
 
   // ==================== Account ====================
 
-  static Map<String, dynamic> serializeAccount(Account account) {
+  static Map<String, dynamic> serializeAccount(
+    Account account, {
+    String? billingDayRule,
+  }) {
+    final validBillingDayRule =
+        CreditBillingDayRule.tryFromStorage(billingDayRule)?.storageValue;
     return {
       'syncId': account.syncId,
       'name': account.name,
@@ -88,6 +97,10 @@ class EntitySerializer {
       if (account.creditLimit != null) 'creditLimit': account.creditLimit,
       if (account.billingDay != null) 'billingDay': account.billingDay,
       if (account.paymentDueDay != null) 'paymentDueDay': account.paymentDueDay,
+      // 信用卡账单日当天消费归属偏好(#697):仅信用卡且已显式配置合法值时发送，
+      // 缺键时由服务端 _USER_MERGE_SPECS 保留既有云端偏好。
+      if (account.type == 'credit_card' && validBillingDayRule != null)
+        'billingDayRule': validBillingDayRule,
       if (account.bankName != null) 'bankName': account.bankName,
       if (account.cardLastFour != null) 'cardLastFour': account.cardLastFour,
       if (account.note != null) 'note': account.note,
@@ -136,10 +149,17 @@ class EntitySerializer {
       // 自定义图标上传到云后的引用，让 web 端能直接拉到对应文件。
       if (iconCloudFileId != null) 'iconCloudFileId': iconCloudFileId,
       if (iconCloudSha256 != null) 'iconCloudSha256': iconCloudSha256,
-      if (parentName != null) 'parentName': parentName,
+      if (parentName != null)
+        'parentName': parentName
+      else if (category.level == 1 && category.parentId == null)
+        'parentName': '',
       // 共享账本二级分类:parent 的稳定 syncId,server 端 projection.upsert_category
       // 直接用,不再依赖 parent_name 反查(同名 + 重命名场景更稳)。
-      if (parentSyncId != null) 'parentSyncId': parentSyncId,
+      // 当二级分类升级为一级分类(level==1, parentId==null)时显式发空串以清除云端旧父引用。
+      if (parentSyncId != null)
+        'parentSyncId': parentSyncId
+      else if (category.level == 1 && category.parentId == null)
+        'parentSyncId': '',
     };
   }
 

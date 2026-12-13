@@ -48,6 +48,9 @@ class BatchAttachmentData {
   });
 }
 
+/// Local calendar selection expressed as two instants with an exclusive end.
+typedef TransactionDateRange = ({DateTime start, DateTime endExclusive});
+
 /// 交易Repository接口
 /// 定义交易相关的所有数据操作
 abstract class TransactionRepository {
@@ -105,7 +108,13 @@ abstract class TransactionRepository {
     required int limit,
   });
 
-  /// 获取指定时间范围内的交易及其分类、转出/转入账户。
+  /// Watch the count in one ledger, including all transaction types.
+  Stream<int> watchTransactionCount({
+    required int ledgerId,
+    TransactionDateRange? range,
+  });
+
+  /// 获取 [start, end) 内的交易及其分类、转出/转入账户。
   ///
   /// 共享账本会按 override 回填 synthetic 分类和账户，调用方无需另行处理。
   Future<
@@ -216,6 +225,7 @@ abstract class TransactionRepository {
     String? toAccountSyncIdOverride,
     bool excludeFromStats = false,
     bool excludeFromBudget = false,
+    int? recurringId,
     // v30 交易级多币种:未传时聚合层兜底(currencyCode=账户币种/本位币;
     // nativeAmount 外币先按有效汇率折算,取不到才 =amount,详设计 02 §六)。
     String? currencyCode,
@@ -314,7 +324,8 @@ abstract class TransactionRepository {
     int limit = 10,
   });
 
-  /// 更新交易(通过 ID 和字段)。
+  /// 仅更新明确传入的交易字段，不重写金额、汇率快照或其他关联。
+  /// writeNote / writeCategory 为 true 时，null 表示清空；否则保持原值。
   /// accountId / toAccountId 接 dynamic:dart `null` = absent(不更新);
   /// `d.Value<int?>(null)` = 显式清空;`int` = 写值。共享账本 Editor 写
   /// synthetic 账户时,accountId 写 null,通过 writeAccountSyncIdOverride
@@ -327,6 +338,11 @@ abstract class TransactionRepository {
     String? toAccountSyncIdOverride,
     bool writeAccountSyncIdOverride,
     bool writeToAccountSyncIdOverride,
+    int? categoryId,
+    String? categorySyncIdOverride,
+    bool writeCategory,
+    String? note,
+    bool writeNote,
   });
 
   /// 获取账本的首笔交易（按时间排序）
@@ -337,12 +353,6 @@ abstract class TransactionRepository {
 
   /// 全局最早一笔交易的发生时间（不限账本，用于净值趋势「全部」范围的起点）。无交易返回 null。
   Future<DateTime?> getEarliestTransactionDate();
-
-  /// 更新交易的账本
-  Future<void> updateTransactionLedger({
-    required int id,
-    required int ledgerId,
-  });
 
   // ==================== 日历功能相关 ====================
 

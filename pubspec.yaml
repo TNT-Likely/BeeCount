@@ -30,6 +30,7 @@ dependencies:
   flutter_svg: ^2.0.10+1
   flutter_markdown_plus: ^1.0.3
   package_info_plus: ^8.0.2
+  device_info_plus: ^11.3.0
   url_launcher: ^6.3.0
   in_app_review: ^2.0.9
   http: ^1.2.2
@@ -80,6 +81,10 @@ dependencies:
     path: packages/agentcore
   flutter_agent_ui:
     path: packages/flutter_agent_ui
+  beecount_ui:
+    path: packages/beecount_ui
+  beecount_business_ui:
+    path: packages/beecount_business_ui
   flutter_cloud_sync:
     path: packages/flutter_cloud_sync
   flutter_cloud_sync_supabase:
@@ -132,6 +137,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/v4_gallery/
     - assets/logo.svg
     - assets/bee.svg
     - assets/logo2.png
@@ -139,6 +145,8 @@ flutter:
     - assets/icons/social/
     - assets/images/
     - assets/header_skins/
+    - assets/community_skins/
+    - docs/donate/supporters.json
   # 字体已移动到可选依赖，使用系统字体以减少应用体积
   # fonts:
   #   - family: Inter

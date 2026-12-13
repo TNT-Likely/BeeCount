@@ -15,9 +15,9 @@ import 'package:beecount/providers/ui_state_providers.dart';
 import 'package:beecount/theme.dart';
 import 'package:beecount/styles/tokens.dart';
 import 'package:beecount/services/attachment_service.dart';
-import 'package:beecount/widgets/biz/amount_editor_sheet.dart';
-import 'package:beecount/widgets/biz/transaction_list_item.dart';
-import 'package:beecount/widgets/biz/transaction_list.dart';
+import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
+import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
+import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
@@ -250,7 +250,7 @@ void main() {
       await waitFor(() => find.text(label).evaluate().isNotEmpty);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byType(PopupMenuItem<String>), findsOneWidget);
+      expect(find.byType(PopupMenuItem<String>), findsNWidgets(2));
       final menuFinder = find
           .ancestor(
               of: find.byType(PopupMenuItem<String>),

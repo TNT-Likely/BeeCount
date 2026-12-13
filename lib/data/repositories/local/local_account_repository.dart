@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../db.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../utils/account_type_utils.dart';
+import '../../../utils/credit_card_statement.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../account_repository.dart';
 import '../exceptions.dart';
@@ -190,9 +191,9 @@ class LocalAccountRepository implements AccountRepository {
         type: type != null ? d.Value(type) : const d.Value.absent(),
         currency: currency != null ? d.Value(currency) : const d.Value.absent(),
         initialBalance: initialBalance != null ? d.Value(initialBalance) : const d.Value.absent(),
-        creditLimit: clearCreditCardFields ? const d.Value(null) : (creditLimit != null ? d.Value(creditLimit) : const d.Value.absent()),
-        billingDay: clearCreditCardFields ? const d.Value(null) : (billingDay != null ? d.Value(billingDay) : const d.Value.absent()),
-        paymentDueDay: clearCreditCardFields ? const d.Value(null) : (paymentDueDay != null ? d.Value(paymentDueDay) : const d.Value.absent()),
+        creditLimit: clearCreditCardFields ? d.Value(creditLimit) : (creditLimit != null ? d.Value(creditLimit) : const d.Value.absent()),
+        billingDay: clearCreditCardFields ? d.Value(billingDay) : (billingDay != null ? d.Value(billingDay) : const d.Value.absent()),
+        paymentDueDay: clearCreditCardFields ? d.Value(paymentDueDay) : (paymentDueDay != null ? d.Value(paymentDueDay) : const d.Value.absent()),
         bankName: clearMetadataFields ? const d.Value(null) : (bankName != null ? d.Value(bankName) : const d.Value.absent()),
         cardLastFour: clearMetadataFields ? const d.Value(null) : (cardLastFour != null ? d.Value(cardLastFour) : const d.Value.absent()),
         note: clearMetadataFields ? const d.Value(null) : (note != null ? d.Value(note) : const d.Value.absent()),
@@ -403,71 +404,19 @@ class LocalAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<double> getAccountExpense(int accountId) async {
-    double expense = 0.0;
-
-    // 获取作为主账户的支出和转出(排除共享账本;不计入收支的交易也排除)
-    final sharedIds = await _sharedLedgerIds();
-    final normalTxs = await (db.select(db.transactions)
-          ..where((t) =>
-              t.accountId.equals(accountId) &
-              t.ledgerId.isNotIn(sharedIds) &
-              t.excludeFromStats.equals(false)))
-        .get();
-
-    for (final t in normalTxs) {
-      if (t.type == 'expense') {
-        expense += t.amount;
-      } else if (t.type == 'transfer') {
-        // 作为转出账户
-        expense += t.amount;
-      }
-    }
-
-    return expense;
-  }
+  Future<double> getAccountExpense(int accountId) async =>
+      (await getAccountPeriodTotals(accountId)).expense;
 
   @override
-  Future<double> getAccountIncome(int accountId) async {
-    double income = 0.0;
-
-    // 获取作为主账户的收入(排除共享账本;不计入收支的交易也排除)
-    final sharedIds = await _sharedLedgerIds();
-    final normalTxs = await (db.select(db.transactions)
-          ..where((t) =>
-              t.accountId.equals(accountId) &
-              t.ledgerId.isNotIn(sharedIds) &
-              t.excludeFromStats.equals(false)))
-        .get();
-
-    for (final t in normalTxs) {
-      if (t.type == 'income') {
-        income += t.amount;
-      }
-    }
-
-    // 作为转入账户的转账(排除共享账本;不计入收支的交易也排除)
-    final transfersIn = await (db.select(db.transactions)
-          ..where((t) =>
-              t.toAccountId.equals(accountId) &
-              t.type.equals('transfer') &
-              t.ledgerId.isNotIn(sharedIds) &
-              t.excludeFromStats.equals(false)))
-        .get();
-
-    for (final t in transfersIn) {
-      income += t.amount;
-    }
-
-    return income;
-  }
+  Future<double> getAccountIncome(int accountId) async =>
+      (await getAccountPeriodTotals(accountId)).income;
 
   @override
-  Future<({double balance, double expense, double income})> getAccountStats(int accountId) async {
+  Future<({double balance, double expense, double income})> getAccountStats(
+      int accountId) async {
     final balance = await getAccountBalance(accountId);
-    final expense = await getAccountExpense(accountId);
-    final income = await getAccountIncome(accountId);
-    return (balance: balance, expense: expense, income: income);
+    final totals = await getAccountPeriodTotals(accountId);
+    return (balance: balance, expense: totals.expense, income: totals.income);
   }
 
   @override
@@ -641,48 +590,80 @@ class LocalAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<List<Transaction>> getAccountTransactions(
-    int accountId, {int limit = 50, int offset = 0, String? flow}) async {
-    // flow 过滤按资金流向:支出视图含转出,收入视图含转入,null 为全部
+  Future<List<Transaction>> getAccountTransactions(int accountId,
+      {int limit = 50,
+      int offset = 0,
+      String? flow,
+      DateTime? startDate,
+      DateTime? endExclusive,
+      String query = '',
+      bool ascending = false,
+      bool orderByAmount = false}) async {
     final where = switch (flow) {
-      'expense' => "account_id = ?1 AND type IN ('expense', 'transfer')",
+      'expense' => "t.account_id = ?1 AND t.type IN ('expense', 'transfer')",
       'income' =>
-        "(type = 'income' AND account_id = ?1) OR (type = 'transfer' AND to_account_id = ?1)",
-      _ => 'account_id = ?1 OR to_account_id = ?1',
+        "(t.type = 'income' AND t.account_id = ?1) OR (t.type = 'transfer' AND t.to_account_id = ?1)",
+      _ => 't.account_id = ?1 OR t.to_account_id = ?1',
     };
+    final order = orderByAmount ? 't.amount' : 't.happened_at';
+    final direction = ascending ? 'ASC' : 'DESC';
     final results = await db.customSelect(
-      '''
-      SELECT * FROM transactions
-      WHERE ($where) AND $_kExcludeJoinedSharedLedgerSql
-      ORDER BY happened_at DESC
-      LIMIT ?2 OFFSET ?3
-      ''',
+      """
+      SELECT t.* FROM transactions t
+      LEFT JOIN categories c ON c.id = t.category_id
+      LEFT JOIN ledgers l ON l.id = t.ledger_id
+      WHERE ($where) AND t.$_kExcludeJoinedSharedLedgerSql
+        AND (?2 IS NULL OR t.happened_at >= ?2)
+        AND (?3 IS NULL OR t.happened_at < ?3)
+        AND (?4 = '' OR instr(lower(COALESCE(t.note, '')), lower(?4)) > 0
+          OR instr(lower(COALESCE(c.name, '')), lower(?4)) > 0
+          OR instr(lower(COALESCE(l.name, '')), lower(?4)) > 0)
+      ORDER BY $order $direction, t.id $direction LIMIT ?5 OFFSET ?6
+      """,
       variables: [
         d.Variable.withInt(accountId),
+        d.Variable<DateTime>(startDate),
+        d.Variable<DateTime>(endExclusive),
+        d.Variable.withString(query),
         d.Variable.withInt(limit),
-        d.Variable.withInt(offset),
+        d.Variable.withInt(offset)
       ],
-      readsFrom: {db.transactions},
+      readsFrom: {db.transactions, db.categories, db.ledgers},
     ).get();
+    return results.map((row) => db.transactions.map(row.data)).toList();
+  }
 
-    return results.map((row) {
-      return Transaction(
-        id: row.data['id'] as int,
-        ledgerId: row.data['ledger_id'] as int,
-        type: row.data['type'] as String,
-        amount: (row.data['amount'] as num).toDouble(),
-        categoryId: row.data['category_id'] as int?,
-        accountId: row.data['account_id'] as int?,
-        toAccountId: row.data['to_account_id'] as int?,
-        happenedAt: DateTime.fromMillisecondsSinceEpoch(
-            (row.data['happened_at'] as int) * 1000),
-        note: row.data['note'] as String?,
-        recurringId: row.data['recurring_id'] as int?,
-        syncId: row.data['sync_id'] as String?,
-        excludeFromStats: (row.data['exclude_from_stats'] as int? ?? 0) != 0,
-        excludeFromBudget: (row.data['exclude_from_budget'] as int? ?? 0) != 0,
-      );
-    }).toList();
+  @override
+  Future<({int count, double income, double expense, DateTime? firstDate})>
+      getAccountPeriodTotals(int accountId,
+          {DateTime? startDate, DateTime? endExclusive}) async {
+    final row = await db.customSelect("""
+      SELECT COUNT(*) AS entries, MIN(happened_at) AS first_at,
+        COALESCE(SUM(CASE WHEN exclude_from_stats = 0 AND account_id = ?1 AND
+          type = 'income' THEN amount ELSE 0 END), 0) AS income,
+        COALESCE(SUM(CASE WHEN exclude_from_stats = 0 AND account_id = ?1 AND
+          type = 'expense' THEN amount ELSE 0 END), 0) AS expense
+      FROM transactions WHERE (account_id = ?1 OR to_account_id = ?1)
+        AND $_kExcludeJoinedSharedLedgerSql
+        AND (?2 IS NULL OR happened_at >= ?2)
+        AND (?3 IS NULL OR happened_at < ?3)
+    """, variables: [
+      d.Variable.withInt(accountId),
+      d.Variable<DateTime>(startDate),
+      d.Variable<DateTime>(endExclusive)
+    ], readsFrom: {
+      db.transactions,
+      db.ledgers
+    }).getSingle();
+    final first = row.data['first_at'] as int?;
+    return (
+      count: (row.data['entries'] as num).toInt(),
+      income: (row.data['income'] as num).toDouble(),
+      expense: (row.data['expense'] as num).toDouble(),
+      firstDate: first == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(first * 1000)
+    );
   }
 
   @override
@@ -774,28 +755,42 @@ class LocalAccountRepository implements AccountRepository {
 
   @override
   Future<List<({int? id, String name, String? icon, double total})>>
-      getAccountCategoryStats(int accountId, {required String type}) async {
+      getAccountCategoryStats(int accountId,
+          {required String type,
+          DateTime? startDate,
+          DateTime? endExclusive}) async {
     final results = await db.customSelect(
       '''
-      SELECT c.id, c.name, c.icon, SUM(t.amount) as total
+      SELECT COALESCE(p.id, c.id) AS id,
+             COALESCE(p.name, c.name) AS name,
+             CASE WHEN p.id IS NULL THEN c.icon ELSE p.icon END AS icon,
+             SUM(t.amount) AS total
       FROM transactions t
       LEFT JOIN categories c ON t.category_id = c.id
+      LEFT JOIN categories p ON c.level = 2 AND c.parent_id = p.id
+        AND c.kind = p.kind
       WHERE t.account_id = ?1 AND t.type = ?2
+        AND t.exclude_from_stats = 0
         AND t.$_kExcludeJoinedSharedLedgerSql
-      GROUP BY c.id
+        AND (?3 IS NULL OR t.happened_at >= ?3)
+        AND (?4 IS NULL OR t.happened_at < ?4)
+      GROUP BY COALESCE(p.id, c.id)
       ORDER BY total DESC
       ''',
       variables: [
         d.Variable.withInt(accountId),
         d.Variable.withString(type),
+        d.Variable<DateTime>(startDate),
+        d.Variable<DateTime>(endExclusive),
       ],
-      readsFrom: {db.transactions, db.categories},
+      readsFrom: {db.transactions, db.categories, db.ledgers},
     ).get();
 
     return results.map((row) {
       return (
         id: row.data['id'] as int?,
-        name: (row.data['name'] as String?) ?? resolveAppLocalizations(null).commonUncategorized,
+        name: (row.data['name'] as String?) ??
+            resolveAppLocalizations(null).commonUncategorized,
         icon: row.data['icon'] as String?,
         total: (row.data['total'] as num).toDouble(),
       );
@@ -810,7 +805,7 @@ class LocalAccountRepository implements AccountRepository {
 
     for (final account in accounts) {
       final balance = await getAccountBalance(account.id);
-      if (isAssetType(account.type)) {
+      if (isAssetBalance(account.type, balance)) {
         totalAssets += balance;
       } else {
         totalLiabilities += balance;
@@ -834,7 +829,7 @@ class LocalAccountRepository implements AccountRepository {
       final currency = account.currency.toUpperCase();
       final prev = result[currency] ?? (totalAssets: 0.0, totalLiabilities: 0.0, netWorth: 0.0);
 
-      if (isAssetType(account.type)) {
+      if (isAssetBalance(account.type, balance)) {
         result[currency] = (
           totalAssets: prev.totalAssets + balance,
           totalLiabilities: prev.totalLiabilities,
@@ -921,7 +916,7 @@ class LocalAccountRepository implements AccountRepository {
           final rate = ratesToBase[account.currency.toUpperCase()];
           if (rate == null) continue;
           final bal = balances[dayIndex].balance * rate;
-          if (isAssetType(account.type)) {
+          if (isAssetBalance(account.type, bal)) {
             assets += bal;
           } else {
             liabilities += bal;
@@ -942,7 +937,10 @@ class LocalAccountRepository implements AccountRepository {
 
     for (final account in accounts) {
       final balance = await getAccountBalance(account.id);
-      typeBalances.update(account.type, (v) => v + balance, ifAbsent: () => balance);
+      final type = positiveAssetCompositionType(account.type, balance) ??
+          (isAssetType(account.type) && balance < 0 ? '_negative_assets_' : null);
+      if (type == null) continue;
+      typeBalances.update(type, (v) => v + balance, ifAbsent: () => balance);
     }
 
     return typeBalances.entries
@@ -959,7 +957,10 @@ class LocalAccountRepository implements AccountRepository {
 
     for (final account in accounts) {
       final balance = await getAccountBalance(account.id);
-      final key = (type: account.type, currency: account.currency.toUpperCase());
+      final type = positiveAssetCompositionType(account.type, balance) ??
+          (isAssetType(account.type) && balance < 0 ? '_negative_assets_' : null);
+      if (type == null) continue;
+      final key = (type: type, currency: account.currency.toUpperCase());
       balances.update(key, (v) => v + balance, ifAbsent: () => balance);
     }
 
@@ -997,5 +998,164 @@ class LocalAccountRepository implements AccountRepository {
     return rows
         .map((r) => (r.read<String>('currency')).toUpperCase())
         .toSet();
+  }
+
+  @override
+  Future<CreditCardStatement?> getCreditCardStatement(
+    int accountId, {
+    CreditBillingDayRule rule = CreditBillingDayRule.nextCycle,
+    DateTime? now,
+  }) async {
+    final account = await getAccount(accountId);
+    if (account == null ||
+        account.type != 'credit_card' ||
+        account.billingDay == null) {
+      return null;
+    }
+
+    final referenceNow = now ?? DateTime.now();
+    final cycle = resolveLatestCreditBillingCycle(
+      billingDay: account.billingDay!,
+      paymentDueDay: account.paymentDueDay,
+      rule: rule,
+      now: referenceNow,
+    );
+    final todayEndExclusive = DateTime(
+      referenceNow.year,
+      referenceNow.month,
+      referenceNow.day,
+    ).add(const Duration(days: 1));
+
+    final row = await db.customSelect(
+      '''
+      SELECT
+        COUNT(*) AS total_count,
+        COALESCE(SUM(CASE
+          WHEN happened_at < ?2 THEN
+            (CASE
+              WHEN account_id = ?1 AND type = 'income' THEN amount
+              WHEN account_id = ?1 AND type IN ('expense', 'transfer') THEN -amount
+              ELSE 0 END) +
+            (CASE
+              WHEN to_account_id = ?1 AND type = 'transfer' THEN amount
+              ELSE 0 END)
+          ELSE 0 END), 0) AS opening_delta,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'expense'
+          THEN amount ELSE 0 END), 0) AS normal_expense,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'transfer'
+            AND (to_account_id IS NULL OR to_account_id != ?1)
+          THEN amount ELSE 0 END), 0) AS cash_out_expense,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND account_id = ?1 AND type = 'income'
+          THEN amount ELSE 0 END), 0) AS cycle_refund,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?2 AND happened_at < ?3 AND to_account_id = ?1 AND type = 'transfer'
+            AND (account_id IS NULL OR account_id != ?1)
+          THEN amount ELSE 0 END), 0) AS cycle_repayment,
+        COALESCE(SUM(CASE
+          WHEN happened_at >= ?3 AND happened_at < ?4 AND account_id = ?1 AND
+            (type = 'expense' OR (type = 'transfer' AND (to_account_id IS NULL OR to_account_id != ?1)))
+          THEN amount ELSE 0 END), 0) AS unbilled_expense
+      FROM transactions
+      WHERE (account_id = ?1 OR to_account_id = ?1)
+        AND NOT (type = 'transfer' AND account_id = ?1 AND to_account_id = ?1)
+        AND $_kExcludeJoinedSharedLedgerSql
+      ''',
+      variables: [
+        d.Variable.withInt(accountId),
+        d.Variable<DateTime>(cycle.start),
+        d.Variable<DateTime>(cycle.endExclusive),
+        d.Variable<DateTime>(todayEndExclusive),
+      ],
+      readsFrom: {db.transactions, db.ledgers},
+    ).getSingle();
+
+    final totalCount = (row.data['total_count'] as num).toInt();
+    if (totalCount == 0) return null;
+
+    return CreditCardStatement(
+      accountId: accountId,
+      cycle: cycle,
+      rule: rule,
+      openingBalance:
+          account.initialBalance + (row.data['opening_delta'] as num).toDouble(),
+      normalExpense: (row.data['normal_expense'] as num).toDouble(),
+      cashOutExpense: (row.data['cash_out_expense'] as num).toDouble(),
+      refund: (row.data['cycle_refund'] as num).toDouble(),
+      repayment: (row.data['cycle_repayment'] as num).toDouble(),
+      unbilledExpense: (row.data['unbilled_expense'] as num).toDouble(),
+      totalTransactionCount: totalCount,
+    );
+  }
+
+  @override
+  Future<Map<int, CreditCardStatement>> getAllCreditCardStatements({
+    Map<int, CreditBillingDayRule> rules = const {},
+    DateTime? now,
+  }) async {
+    final cards = await (db.select(db.accounts)
+          ..where((a) => a.type.equals('credit_card') & a.billingDay.isNotNull()))
+        .get();
+    if (cards.isEmpty) return const {};
+
+    final referenceNow = now ?? DateTime.now();
+    final cardIds = cards.map((c) => c.id).toList();
+    final cardIdSet = cardIds.toSet();
+    final sharedIds = await _sharedLedgerIds();
+
+    final query = db.selectOnly(db.transactions)
+      ..addColumns([
+        db.transactions.type,
+        db.transactions.amount,
+        db.transactions.accountId,
+        db.transactions.toAccountId,
+        db.transactions.happenedAt,
+      ])
+      ..where(
+        (db.transactions.accountId.isIn(cardIds) |
+            db.transactions.toAccountId.isIn(cardIds)) &
+            db.transactions.ledgerId.isNotIn(sharedIds),
+      );
+
+    final rows = await query.get();
+    final byCard = <int, List<CreditCardTxEntry>>{};
+    for (final r in rows) {
+      final entry = CreditCardTxEntry(
+        type: r.read(db.transactions.type)!,
+        amount: r.read(db.transactions.amount)!,
+        accountId: r.read(db.transactions.accountId),
+        toAccountId: r.read(db.transactions.toAccountId),
+        happenedAt: r.read(db.transactions.happenedAt)!,
+      );
+      if (entry.accountId != null && cardIdSet.contains(entry.accountId)) {
+        (byCard[entry.accountId!] ??= []).add(entry);
+      }
+      if (entry.toAccountId != null &&
+          entry.toAccountId != entry.accountId &&
+          cardIdSet.contains(entry.toAccountId)) {
+        (byCard[entry.toAccountId!] ??= []).add(entry);
+      }
+    }
+
+    final result = <int, CreditCardStatement>{};
+    for (final card in cards) {
+      final txs = byCard[card.id];
+      if (txs == null || txs.isEmpty) continue;
+      final statement = computeCreditCardStatementFromRows(
+        accountId: card.id,
+        initialBalance: card.initialBalance,
+        billingDay: card.billingDay!,
+        paymentDueDay: card.paymentDueDay,
+        rule: rules[card.id] ?? CreditBillingDayRule.nextCycle,
+        transactions: txs,
+        now: referenceNow,
+      );
+      if (statement != null) {
+        result[card.id] = statement;
+      }
+    }
+    return result;
   }
 }

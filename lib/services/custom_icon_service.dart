@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import '../utils/app_localizations_resolver.dart';
@@ -37,6 +38,20 @@ class CustomIconService {
 
   CustomIconService();
 
+  static String? _cachedIconDirPath;
+
+  @visibleForTesting
+  static void resetCachedIconDirForTesting() => _cachedIconDirPath = null;
+
+  /// Synchronous icon path resolver once the documents directory has been
+  /// resolved at least once. Returns null only before the first resolution.
+  static String? resolveIconPathSync(String relativePath) {
+    final dirPath = _cachedIconDirPath;
+    if (dirPath == null) return null;
+    final fileName = path.basename(relativePath);
+    return path.join(dirPath, fileName);
+  }
+
   /// 获取自定义图标存储目录
   Future<Directory> getIconDirectory() async {
     final appDir = await getApplicationDocumentsDirectory();
@@ -44,6 +59,7 @@ class CustomIconService {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
+    _cachedIconDirPath = dir.path;
     return dir;
   }
 

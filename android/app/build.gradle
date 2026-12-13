@@ -7,6 +7,16 @@ plugins {
 
 // Google Play 自动保护要求 AAB 至少 API 24；APK 继续支持 API 23。
 def buildingAppBundle = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
+// Explicit APK-only switch used by the audited Beta/local wrapper. Normal
+// release builds retain the established multi-ABI outputs.
+def requestedApkAbi = System.getenv('BEECOUNT_APK_ABI') ?: ''
+if (requestedApkAbi && requestedApkAbi != 'arm64-v8a') {
+    throw new GradleException('Unsupported BEECOUNT_APK_ABI')
+}
+def arm64OnlyApk = requestedApkAbi == 'arm64-v8a'
+if (arm64OnlyApk && buildingAppBundle) {
+    throw new GradleException('BEECOUNT_APK_ABI is for APK builds only')
+}
 
 // Load signing credentials from key.properties (not committed to VCS)
 def keystoreProperties = new Properties()
@@ -46,6 +56,10 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders += [appName: "@string/app_name"]
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        if (arm64OnlyApk) {
+            ndk { abiFilters 'arm64-v8a' }
+        }
     // 当未在命令行指定 --flavor 时，默认选择 dev 风味，避免 Flutter 调试找不到 APK。
     missingDimensionStrategy "env", "dev"
     }
@@ -78,10 +92,14 @@ android {
     // - bundleProdRelease(AAB):splits 关,正常 AAB
     splits {
         abi {
-            enable = !buildingAppBundle
+            // A single-ABI Beta uses NDK filtering without splits. Flutter's
+            // split-per-abi adds 2000 to ARM64 version codes, so do not use it.
+            enable = !buildingAppBundle && !arm64OnlyApk
             reset()
-            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
-            universalApk true
+            if (!arm64OnlyApk) {
+                include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            }
+            universalApk !arm64OnlyApk
         }
     }
 
@@ -93,6 +111,9 @@ android {
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
             } else {
+                if (System.getenv('BEECOUNT_REQUIRE_PRODUCTION_SIGNING') == 'true') {
+                    throw new GradleException('Production signing credentials are required')
+                }
                 // CI/Local fallback: if no key.properties, ensure a temporary debug keystore exists
                 // and sign release with it so the build doesn't fail. Artifacts will be installable
                 // but NOT suitable for Play upload. Provide real key.properties for production.
@@ -191,7 +212,9 @@ android.applicationVariants.all { variant ->
             def baseName
             if (abi == null) {
                 // splits.abi.universalApk=true 产出的 universal 包(含所有 include 的 ABI)
-                baseName = "app-${flavor}-universal-release-v${vName}(${vCode}).apk"
+                baseName = arm64OnlyApk
+                    ? "app-${flavor}-release-v${vName}(${vCode}).apk"
+                    : "app-${flavor}-universal-release-v${vName}(${vCode}).apk"
             } else if (abi == "arm64-v8a") {
                 // 主分发保持原命名
                 baseName = "app-${flavor}-release-v${vName}(${vCode}).apk"
@@ -212,6 +235,10 @@ flutter {
 }
 
 dependencies {
+    // 与 Flutter integration_test 传递依赖的 AndroidX Test 版本保持一致。
+    androidTestImplementation 'androidx.test:runner:1.2.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.2.0'
     // Java language desugaring support for older Android devices.
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 

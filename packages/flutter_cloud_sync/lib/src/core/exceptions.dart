@@ -36,3 +36,11 @@ class CloudStorageException extends CloudSyncException {
 class CloudAuthException extends CloudSyncException {
   CloudAuthException(String message, [dynamic error]) : super(message, error);
 }
+
+/// Thrown when a temporary network or upstream server outage prevents
+/// completing a cloud request (for example refreshing an access token offline)
+/// without invalidating the user's local session.
+class CloudNetworkException extends CloudSyncException {
+  CloudNetworkException(String message, [dynamic error])
+      : super(message, error);
+}

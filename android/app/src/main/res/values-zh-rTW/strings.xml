@@ -25,10 +25,15 @@
     <string name="widget_description">查看今日和本月的收支情況</string>
     <string name="widget_glance_small_description">今日支出一眼可見,點按直接記一筆</string>
     <string name="widget_networth_description">總資產、總負債與淨值趨勢</string>
-    <string name="widget_quickadd_description">常用分類一鍵速記</string>
+    <string name="widget_quickadd_description">查看常用分類，點按記支出</string>
     <string name="widget_budget_description">預算進度即時掌握</string>
     <string name="widget_recent_description">快速查看最近幾筆帳單</string>
     <string name="widget_dashboard_description">收支、趨勢與最近交易一屏看盡</string>
     <string name="widget_consumption_rhythm_description">近 30 天消費節奏一眼看清</string>
     <string name="widget_bee_trail_description">用蜂巢格養成每日記帳習慣</string>
+
+    <!-- 通知渠道兜底名(NotificationReceiver 在渠道缺失時建立),措辭與
+         app_zh_TW.arb 的 reminderTitle/reminderDailyTitle 一致 -->
+    <string name="notification_channel_reminder">記帳提醒</string>
+    <string name="notification_channel_reminder_description">每日記帳提醒</string>
 </resources>

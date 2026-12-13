@@ -53,6 +53,7 @@ extension SyncEngineRealtime on SyncEngine {
 
   /// 停止监听 WebSocket 实时事件
   void stopListeningRealtime() {
+    _pendingAutoSyncReason = null;
     _realtimeSubscription?.cancel();
     _realtimeSubscription = null;
     _pullDebounce?.cancel();
@@ -66,28 +67,29 @@ extension SyncEngineRealtime on SyncEngine {
   /// 2 秒防抖：WiFi ↔ 移动网络切换、或 WS reconnect 接着 connectivity 事件
   /// 这种"连续上线信号"只触发 1 次 sync。
   void _scheduleAutoSync({required String reason}) {
+    const reconnect = {
+      'ws_connected', 'network_restored', 'connectivity_restored',
+    };
+    if (_eventsController.isClosed) return;
+    if (!reconnect.contains(_pendingAutoSyncReason) || reconnect.contains(reason)) {
+      _pendingAutoSyncReason = reason;
+    }
     _autoSyncDebounce?.cancel();
     _autoSyncDebounce = Timer(const Duration(seconds: 2), () async {
-      if (_autoSyncing) {
-        logger.debug('SyncEngine',
-            'auto sync 跳过 (reason=$reason, 已在执行中)');
-        return;
-      }
+      if (_autoSyncing) return;
+      final scheduledReason = _pendingAutoSyncReason;
+      _pendingAutoSyncReason = null;
+      if (scheduledReason == null || _eventsController.isClosed) return;
       final resolver = ledgerIdResolver;
       if (resolver == null) {
         logger.debug('SyncEngine', 'auto sync 跳过 (reason=$reason, 无 resolver)');
         return;
       }
       final ledgerId = resolver();
-      if (ledgerId.isEmpty || ledgerId == '0') {
-        logger.debug('SyncEngine',
-            'auto sync 跳过 (reason=$reason, ledgerId 为空)');
-        return;
-      }
       _autoSyncing = true;
       try {
         logger.info('SyncEngine',
-            'auto sync 触发 (reason=$reason, ledger=$ledgerId)');
+            'auto sync 触发 (reason=$scheduledReason, ledger=$ledgerId)');
         // §7 共享账本:WS 重连 / 网络恢复时,顺手对账 ledger 列表 + 共享账本
         // 状态。如果 WS 期间错过了 member_change.removed(被踢),GC 1 会自动
         // 清掉本地残留共享账本;还有 dup ledger 检测兜底。
@@ -98,9 +100,7 @@ extension SyncEngineRealtime on SyncEngine {
         //     (sync_providers.dart 内 connectivity_plus listener 传的是
         //     `connectivity_restored`)
         // 这里同时匹配三种以兼容历史 caller。
-        if (reason == 'ws_connected' ||
-            reason == 'network_restored' ||
-            reason == 'connectivity_restored') {
+        if (reconnect.contains(scheduledReason)) {
           try {
             await syncLedgersFromServer();
           } catch (e, st) {
@@ -120,18 +120,53 @@ extension SyncEngineRealtime on SyncEngine {
                 '重连共享资源对账失败,继续 sync', e, st);
           }
         }
-        final result = await sync(ledgerId: ledgerId);
-        if (result.hasError) {
+        // The active ledger gets the first turn. Include retained tombstones even
+        // when their ledger row has already gone, and deduplicate recurring work.
+        final active = int.tryParse(ledgerId) ?? 0;
+        final changes = db.localChanges;
+        final pending = await (db.selectOnly(changes, distinct: true)
+              ..addColumns([changes.ledgerId])
+              ..where(changes.pushedAt.isNull()))
+            .get();
+        final ledgers = <int>{if (active > 0) active};
+        for (final row in pending) {
+          final id = row.read(changes.ledgerId)!;
+          if (id > 0) ledgers.add(id);
+        }
+        try {
+          ledgers.addAll(await pendingRecurringLedgers());
+        } catch (e, st) {
+          logger.error('SyncEngine', '读取待传周期规则失败', e, st);
+        }
+        if (ledgers.isEmpty && pending.isNotEmpty) ledgers.add(0);
+        if (ledgers.isEmpty && reconnect.contains(scheduledReason)) {
+          await syncMyProfile();
+        }
+        var pushed = 0;
+        var pulled = 0;
+        final errors = <String>[];
+        for (final id in ledgers) {
+          if (_eventsController.isClosed) break;
+          final result = await sync(ledgerId: id.toString());
+          pushed += result.pushed;
+          pulled += result.pulled;
+          if (result.hasError) errors.add('ledger=$id ${result.error}');
+        }
+        if (errors.isNotEmpty) {
           logger.warning('SyncEngine',
-              'auto sync 失败 (reason=$reason): ${result.error}');
+              'auto sync 失败 (reason=$scheduledReason): ${errors.join(', ')}');
         } else {
           logger.info('SyncEngine',
-              'auto sync 完成 (reason=$reason): pushed=${result.pushed} pulled=${result.pulled}');
+              'auto sync 完成 (reason=$scheduledReason): pushed=$pushed pulled=$pulled');
         }
       } catch (e, st) {
         logger.error('SyncEngine', 'auto sync 异常 (reason=$reason)', e, st);
       } finally {
         _autoSyncing = false;
+        final pending = _pendingAutoSyncReason;
+        if (pending != null && _autoSyncDebounce?.isActive != true) {
+          _scheduleAutoSync(reason: pending);
+        }
       }
     });
   }
@@ -167,13 +202,14 @@ extension SyncEngineRealtime on SyncEngine {
       // 不会跑,但需要跟 mobile-side accept 等价的完整初始化流程:
       //   1. syncLedgersFromServer 拉新 ledger 行(内部自动调
       //      fetchAndStoreSharedResources 拉 SharedLedger* 资源)
-      //   2. replayAllChanges 把 sync_changes 表所有历史 tx 重新 apply 到本地
-      //      (单跑 _pull 拉不回历史 — 设备 cursor 已经在最新位置)
+      //   2. hydrateLedgerFromServer 仅水合新账本的当前正式快照
+      //      (普通 pull 的全局 cursor 可能已越过该账本的历史)
       if (changeType == 'joined' && affectedUserId != null && affectedUserId == myUserId) {
         logger.info('SyncEngine',
             '自己加入 ledger=$ledgerExternalId(可能 web 端 accept),触发完整初始化');
+        await _assertHydrationHasNoPendingChanges(ledgerExternalId);
         await syncLedgersFromServer();
-        await replayAllChanges();
+        await hydrateLedgerFromServer(ledgerExternalId);
         _emit(PullCompleted(ledgerId: ledgerExternalId));
         return;
       }
@@ -460,8 +496,538 @@ extension SyncEngineRealtime on SyncEngine {
     _emit(SharedResourceChanged(ledgerId: ledgerExternalId));
   }
 
+  Future<void> _assertHydrationHasNoPendingChanges(String externalId) async {
+    final rows = await (db.select(db.ledgers)
+          ..where((l) => l.syncId.equals(externalId))).get();
+    for (final ledger in rows) {
+      if ((await changeTracker.getUnpushedChangesForLedger(ledger.id))
+          .isNotEmpty) {
+        throw StateError('Hydration target has unpushed local changes');
+      }
+    }
+  }
+
+  Future<int> _hydrationWatermark() async {
+    final maxId = db.localChanges.id.max();
+    final row =
+        await (db.selectOnly(db.localChanges)..addColumns([maxId])).getSingle();
+    return row.read(maxId) ?? 0;
+  }
+
+  Future<void> _checkHydrationEdits(Ledger ledger, int watermark,
+      {required bool includeOwnDictionaries}) async {
+    final scopes = [
+      ledger.id,
+      if (includeOwnDictionaries && ledger.myRole == 'owner') 0
+    ];
+    final pending = await (db.select(db.localChanges)
+          ..where((c) =>
+              c.ledgerId.isIn(scopes) &
+              (c.pushedAt.isNull() |
+                  (c.id.isBiggerThanValue(watermark) &
+                      (c.action.equals('upsert').not() |
+                          c.writeMicros.isNotNull()))))
+          ..limit(1))
+        .getSingleOrNull();
+    if (pending != null)
+      throw StateError(
+          'Hydration target has unpushed local changes or changed during download');
+  }
+
+  /// A restored personal ledger can precede its user-global dictionaries on an
+  /// older installation. Seed missing identities before resolving references.
+  Future<void> _restoreMissingSnapshotDictionaries(
+      String externalId, Map<String, dynamic> snapshot) async {
+    final known = <String, Set<String>>{
+      'account': (await db.select(db.accounts).get())
+          .map((a) => a.syncId)
+          .whereType<String>()
+          .toSet(),
+      'category': (await db.select(db.categories).get())
+          .map((a) => a.syncId)
+          .whereType<String>()
+          .toSet(),
+      'tag': (await db.select(db.tags).get())
+          .map((a) => a.syncId)
+          .whereType<String>()
+          .toSet(),
+    };
+    for (final (type, field) in const [
+      ('account', 'accounts'),
+      ('category', 'categories'),
+      ('tag', 'tags')
+    ]) {
+      final raw = snapshot[field] ?? const [];
+      if (raw is! List) throw FormatException('Invalid snapshot $field');
+      final items = raw.cast<Map<String, dynamic>>().toList();
+      if (type == 'category') {
+        items.sort((a, b) =>
+            ((a['level'] as int?) ?? 1).compareTo((b['level'] as int?) ?? 1));
+      }
+      for (final item in items) {
+        final id = item['syncId'];
+        if (id is! String || id.isEmpty || item['name'] is! String) {
+          throw FormatException('Invalid snapshot $field identity');
+        }
+        if (!known[type]!.add(id)) continue;
+        final change = BeeCountCloudSyncChange(
+            changeId: 0,
+            ledgerId: externalId,
+            entityType: type,
+            entitySyncId: id,
+            action: 'upsert',
+            payload: item);
+        switch (type) {
+          case 'account':
+            await _applyAccountChange(change);
+          case 'category':
+            await _applyCategoryChange(change);
+          case 'tag':
+            await _applyTagChange(change);
+        }
+      }
+    }
+  }
+
+  /// 用正式 /full 当前快照水合一个已登记的账本,不重放其它账本的历史。
+  /// 调用方先 syncLedgersFromServer / shared-resources;目标有待推变更则拒绝。
+  /// 本人账本补齐缺少的字典；协作者继续使用共享字典。快照不推进增量游标。
+  Future<int> hydrateLedgerFromServer(String ledgerExternalId,
+      {Ledger? recoveryTarget, int? journalWatermark}) async {
+    await _recoverTransactionMoves();
+    if (ledgerExternalId.isEmpty ||
+        ledgerExternalId.trim() != ledgerExternalId) {
+      throw const FormatException('Invalid hydration ledger scope');
+    }
+    // 与普通 pull 共用互斥,但不能让普通 pull 复用本次水合的结果或 cache。
+    while (_pullInFlight != null) {
+      try {
+        await _pullInFlight!.future;
+      } catch (_) {/* 本次水合仍独立校验自己的快照。 */}
+    }
+    final completer = Completer<int>();
+    completer.future.ignore();
+    _pullInFlight = completer;
+    _pullInFlightSince = -1;
+    try {
+      Future<Ledger> currentTarget() async {
+        final rows = await (db.select(db.ledgers)
+              ..where((row) => recoveryTarget == null
+                  ? row.syncId.equals(ledgerExternalId)
+                  : row.id.equals(recoveryTarget.id)))
+            .get();
+        if (rows.length != 1 ||
+            (rows.single.syncId ?? rows.single.id.toString()) != ledgerExternalId) {
+          throw StateError('Hydration requires one registered target ledger');
+        }
+        return rows.single;
+      }
+
+      final ledger = await currentTarget();
+      final watermark = journalWatermark ?? await _hydrationWatermark();
+      Future<void> checkPending(Ledger current) =>
+          _checkHydrationEdits(current, watermark, includeOwnDictionaries: true);
+      await checkPending(ledger);
+      final content = await provider.storage.download(path: ledgerExternalId);
+      if (content == null) {
+        if (recoveryTarget == null)
+          throw StateError('Hydration target has no formal snapshot');
+        completer.complete(0);
+        return 0;
+      }
+      final decoded = jsonDecode(content);
+      if (recoveryTarget != null &&
+          decoded is Map<String, dynamic> &&
+          !decoded.containsKey('ledgerSyncId') &&
+          decoded['items'] is List) {
+        // Legacy exports use local integer ledger IDs and names. Keep their
+        // original import/dedup behavior; never reinterpret a scoped snapshot.
+        final restored = await db.transaction(() async {
+          await checkPending(await currentTarget());
+          final items = (decoded['items'] as List).cast<Map<String, dynamic>>();
+          final ids = items
+              .map((item) => item['syncId'])
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toSet()
+              .toList();
+          final seen = <String>{};
+          for (var start = 0; start < ids.length; start += 400) {
+            final rows = await (db.select(db.transactions)
+                  ..where((row) => row.syncId.isIn(ids.skip(start).take(400))))
+                .get();
+            for (final row in rows) {
+              if (row.ledgerId != ledger.id) {
+                throw const FormatException(
+                    'Legacy snapshot transaction belongs to another ledger');
+              }
+              seen.add(row.syncId!);
+            }
+          }
+          final missing = items.where((item) {
+            final id = item['syncId'] as String?;
+            return id == null || id.isEmpty || seen.add(id);
+          }).toList();
+          return importTransactionsJson(
+              repo, ledger.id, jsonEncode({...decoded, 'items': missing}),
+              recordChanges: false);
+        });
+        completer.complete(restored.inserted);
+        return restored.inserted;
+      }
+      if (decoded is! Map<String, dynamic> ||
+          decoded['ledgerSyncId'] != ledgerExternalId ||
+          decoded['items'] is! List ||
+          decoded['budgets'] is! List) {
+        throw const FormatException(
+            'Invalid hydration snapshot scope or lists');
+      }
+      Never invalid(String field) =>
+          throw FormatException('Invalid hydration snapshot field: $field');
+      String identity(dynamic value, String field) {
+        if (value is! String || value.isEmpty || value.trim() != value) {
+          invalid(field);
+        }
+        return value;
+      }
+
+      bool finite(dynamic value) => value is num && value.isFinite;
+      // Some personal snapshots predate stable relationship IDs. Resolve a
+      // name only against a unique identity in this snapshot's own dictionary.
+        final legacyIds = <(String, String, String?), Set<String>>{};
+        if (ledger.myRole == 'owner') {
+          for (final key in const ['accounts', 'categories', 'tags']) {
+            final records = decoded[key];
+            if (records == null) continue;
+            if (records is! List) invalid(key);
+            for (final record in records) {
+              if (record is! Map<String, dynamic>) invalid(key);
+              final id = identity(record['syncId'], '$key.syncId');
+              final name = record['name'];
+              if (name is! String) invalid('$key.name');
+              legacyIds.putIfAbsent((key, name, null), () => {}).add(id);
+              if (key == 'categories' && record['kind'] is String) {
+                legacyIds.putIfAbsent(
+                    (key, name, record['kind'] as String), () => {}).add(id);
+              }
+            }
+          }
+        }
+        String? legacyId(String field, String name, [String? kind]) {
+          final ids = legacyIds[(field, name, kind)];
+          return ids?.length == 1 ? ids!.single : null;
+        }
+      final txs = <Map<String, dynamic>>[];
+      final budgets = <Map<String, dynamic>>[];
+      final txIds = <String>{};
+      final budgetIds = <String>{};
+      for (final raw in decoded['items'] as List) {
+        if (raw is! Map<String, dynamic>) invalid('items');
+        final item = Map<String, dynamic>.from(raw);
+        final id = identity(item['syncId'], 'items.syncId');
+        if (!txIds.add(id)) invalid('items.syncId duplicate');
+        if (item.containsKey('ledgerSyncId') &&
+            item['ledgerSyncId'] != ledgerExternalId) {
+          invalid('items.scope');
+        }
+        if (!['expense', 'income', 'transfer'].contains(item['type'])) {
+          invalid('items.type');
+        }
+        if (!finite(item['amount'])) invalid('items.amount');
+        final time = item['happenedAt'];
+        if (time is! String ||
+            !time.contains('T') ||
+            !RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(time) ||
+            DateTime.tryParse(time) == null) {
+          invalid('items.happenedAt');
+        }
+        for (final flag in ['excludeFromStats', 'excludeFromBudget']) {
+          if (recoveryTarget != null && !item.containsKey(flag)) continue;
+          if (item[flag] is! bool) invalid('items.$flag');
+        }
+        if (item['note'] != null && item['note'] is! String) {
+          invalid('items.note');
+        }
+        if (item['nativeAmount'] != null && !finite(item['nativeAmount'])) {
+          invalid('items.nativeAmount');
+        }
+        if (item['currencyCode'] != null &&
+            (item['currencyCode'] is! String ||
+                !RegExp(r'^[A-Z]{3}$')
+                    .hasMatch(item['currencyCode'] as String))) {
+          invalid('items.currencyCode');
+        }
+        // 固定正式/full builder 省略 SQL NULL;只有此路径补显式 NULL,
+        // 复用原 apply 的 containsKey 语义,不让 native 缺省退化为 amount。
+        item.putIfAbsent('nativeAmount', () => null);
+        item.putIfAbsent('currencyCode', () => null);
+        item.putIfAbsent('note', () => null);
+        final tags = item['tagIds'];
+        if (tags != null && tags is! List) invalid('items.tagIds');
+        final tagIds = <String>{};
+        for (final tag in (tags as List?) ?? const []) {
+          if (!tagIds.add(identity(tag, 'items.tagIds'))) {
+            invalid('items.tagIds duplicate');
+          }
+        }
+        if (item['tags'] != null && item['tags'] is! String) {
+          invalid('items.tags');
+        }
+        if (tagIds.isEmpty && (item['tags'] as String? ?? '').isNotEmpty) {
+          for (final name in (item['tags'] as String)
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)) {
+            final id = legacyId('tags', name);
+            if (id == null) invalid('items.tagIds missing stable identity');
+            tagIds.add(id);
+          }
+        }
+        item['tagIds'] = tagIds.toList();
+        if (tagIds.isEmpty) item['tags'] = null;
+        for (final field in ['categoryId', 'accountId', 'fromAccountId',
+          'toAccountId', 'createdByUserId', 'updatedByUserId']) {
+          if (item[field] != null) identity(item[field], 'items.$field');
+        }
+        for (final field in ['categoryName', 'categoryKind', 'accountName',
+          'fromAccountName', 'toAccountName']) {
+          if (item[field] != null && item[field] is! String) {
+            invalid('items.$field');
+          }
+        }
+        for (final relation in const [
+          'category',
+          'account',
+          'fromAccount',
+          'toAccount'
+        ]) {
+          final name = item['${relation}Name'];
+          if (item['${relation}Id'] != null || name is! String || name.isEmpty)
+            continue;
+          final id = relation == 'category'
+              ? legacyId('categories', name, item['categoryKind'] as String?)
+              : legacyId('accounts', name);
+          if (id != null) item['${relation}Id'] = id;
+        }
+        if (item['type'] == 'transfer' && item['accountId'] != null &&
+            item['fromAccountId'] != null &&
+            item['accountId'] != item['fromAccountId']) {
+          invalid('items.transfer source identity');
+        }
+        final attachments = item['attachments'];
+        if (attachments != null && attachments is! List) {
+          invalid('items.attachments');
+        }
+        final names = <String>{};
+        for (final a in (attachments as List?) ?? const []) {
+          if (a is! Map<String, dynamic>) invalid('items.attachments');
+          final fileName = identity(a['fileName'], 'attachments.fileName');
+          if (p.basename(fileName) != fileName || fileName.contains('\\') ||
+              fileName == '.' || fileName == '..') {
+            invalid('attachments.fileName path');
+          }
+          if (!names.add(fileName)) {
+            invalid('attachments.fileName duplicate');
+          }
+          final order = a['sortOrder'];
+          // 老账单可有并列 sortOrder;保留正式快照数组顺序,不重排/编号。
+          if (order is! int || order < 0) {
+            invalid('attachments.sortOrder');
+          }
+          identity(a['cloudFileId'], 'attachments.cloudFileId');
+          final digest = identity(a['cloudSha256'], 'attachments.cloudSha256');
+          if (!RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(digest)) {
+            invalid('attachments.cloudSha256');
+          }
+          if (a['originalName'] != null && a['originalName'] is! String) {
+            invalid('attachments.originalName');
+          }
+          for (final field in ['fileSize', 'width', 'height']) {
+            if (a[field] != null &&
+                (a[field] is! int || (a[field] as int) < 0)) {
+              invalid('attachments.$field');
+            }
+          }
+        }
+        item['attachments'] = attachments ?? <dynamic>[];
+        txs.add(item);
+      }
+      if (decoded['count'] is! int || decoded['count'] != txs.length) {
+        invalid('count');
+      }
+      for (final raw in decoded['budgets'] as List) {
+        if (raw is! Map<String, dynamic>) invalid('budgets');
+        final item = Map<String, dynamic>.from(raw);
+        final id = identity(item['syncId'], 'budgets.syncId');
+        if (!budgetIds.add(id)) invalid('budgets.syncId duplicate');
+        if (item['ledgerSyncId'] != ledgerExternalId) invalid('budgets.scope');
+        if (!finite(item['amount'])) invalid('budgets.amount');
+        if (item['enabled'] is! bool) invalid('budgets.enabled');
+        for (final field in ['type', 'period', 'categoryId']) {
+          if (item[field] != null) identity(item[field], 'budgets.$field');
+        }
+        if (item['startDay'] != null && (item['startDay'] is! int ||
+            (item['startDay'] as int) < 1 || (item['startDay'] as int) > 31)) {
+          invalid('budgets.startDay');
+        }
+        budgets.add(item);
+      }
+      final applied = await _applyWithAttachmentCleanup((removedFiles) async {
+        // HTTP 等待期间可能退出/删除/重新登记目标;写前确认仍是同一本。
+        final current = await currentTarget();
+        if (current.id != ledger.id || current.myRole != ledger.myRole)
+          throw StateError('Hydration target ledger changed during download');
+        await checkPending(current);
+        if (recoveryTarget != null) {
+          if (current.syncId == null) {
+            await (db.update(db.ledgers)..where((row) => row.id.equals(ledger.id)))
+                .write(LedgersCompanion(syncId: d.Value(ledgerExternalId)));
+          }
+          final name = decoded['ledgerName'];
+          final currency = decoded['currency'];
+          final monthStartDay = decoded['monthStartDay'];
+          if (name != null && (name is! String || name.trim().isEmpty))
+            invalid('ledgerName');
+          if (currency != null && (currency is! String || currency.isEmpty))
+            invalid('currency');
+          if (monthStartDay != null &&
+              (monthStartDay is! int || monthStartDay < 1 || monthStartDay > 28)) {
+            invalid('monthStartDay');
+          }
+          await _applyLedgerChange(BeeCountCloudSyncChange(
+              changeId: 0,
+              ledgerId: ledgerExternalId,
+              entityType: 'ledger',
+              entitySyncId: ledgerExternalId,
+              action: 'upsert',
+              payload: {
+                'ledgerName': name,
+                'currency': currency,
+                'monthStartDay': monthStartDay
+              }));
+        }
+        if (current.myRole == 'owner') {
+          await _restoreMissingSnapshotDictionaries(ledgerExternalId, decoded);
+        }
+        final localCategories = (await db.select(db.categories).get())
+            .map((r) => r.syncId).whereType<String>().toSet();
+        final localAccounts = (await db.select(db.accounts).get())
+            .map((r) => r.syncId).whereType<String>().toSet();
+        final localTags = (await db.select(db.tags).get())
+            .map((r) => r.syncId).whereType<String>().toSet();
+        final sharedCategories = (await (db.select(db.sharedLedgerCategories)
+              ..where((r) => r.ledgerSyncId.equals(ledgerExternalId))).get())
+            .map((r) => r.syncId).toSet();
+        final sharedAccounts = (await (db.select(db.sharedLedgerAccounts)
+              ..where((r) => r.ledgerSyncId.equals(ledgerExternalId))).get())
+            .map((r) => r.syncId).toSet();
+        final sharedTags = (await (db.select(db.sharedLedgerTags)
+              ..where((r) => r.ledgerSyncId.equals(ledgerExternalId))).get())
+            .map((r) => r.syncId).toSet();
+        void reference(Map<String, dynamic> item, String field,
+            Set<String> local, Set<String> shared, List<String> nameFields) {
+          final id = item[field] as String?;
+          if (id == null) {
+            if (nameFields.any((f) => (item[f] as String? ?? '').isNotEmpty)) {
+              invalid('items.$field missing stable identity');
+            }
+            return;
+          }
+          if (local.contains(id)) return;
+          if (!shared.contains(id)) invalid('items.$field unresolved');
+          // 保持 syncId 优先;不能让同名的本人资源抢走 Owner 的共享引用。
+          for (final name in nameFields) { item.remove(name); }
+        }
+        for (final item in txs) {
+          reference(item, 'categoryId', localCategories, sharedCategories,
+              ['categoryName']);
+          reference(item, 'accountId', localAccounts, sharedAccounts,
+              ['accountName']);
+          reference(item, 'fromAccountId', localAccounts, sharedAccounts,
+              ['fromAccountName']);
+          reference(item, 'toAccountId', localAccounts, sharedAccounts,
+              ['toAccountName']);
+          for (final id in item['tagIds'] as List) {
+            if (!localTags.contains(id) && !sharedTags.contains(id)) {
+              invalid('items.tagIds unresolved');
+            }
+          }
+        }
+        for (final item in budgets) {
+          final category = item['categoryId'];
+          // Budget 主表无共享 override 列,不可把 unresolved 分类静默降为总预算。
+          if (category != null && !localCategories.contains(category)) {
+            invalid('budgets.categoryId unresolved');
+          }
+        }
+        final newlyInsertedSyncIds = <String>{};
+        for (final item in txs) {
+          final existing = await (db.select(db.transactions)
+                ..where((t) => t.syncId.equals(item['syncId'] as String)))
+              .get();
+          if (existing.any((t) => t.ledgerId != ledger.id) ||
+              existing.length > 1) {
+            invalid('items.syncId cross-ledger collision');
+          }
+          if (existing.isEmpty) {
+            newlyInsertedSyncIds.add(item['syncId'] as String);
+          }
+        }
+        for (final item in budgets) {
+          final existing = await (db.select(db.budgets)
+                ..where((b) => b.syncId.equals(item['syncId'] as String)))
+              .get();
+          if (existing.any((b) => b.ledgerId != ledger.id) ||
+              existing.length > 1) {
+            invalid('budgets.syncId cross-ledger collision');
+          }
+        }
+        // 老版本退出可能留下无 FK 的 override。只有正式 target item 的
+        // 本地交易确实不存在且跨本碰撞校验已过时,才能精确接管该遗留键。
+        if (newlyInsertedSyncIds.isNotEmpty) {
+          await db.batch((batch) {
+            for (final id in newlyInsertedSyncIds) {
+              batch.deleteWhere(db.transactionTagOverrides,
+                  (row) => row.transactionSyncId.equals(id));
+            }
+          });
+        }
+        for (final item in txs) {
+          await _applyTransactionChange(BeeCountCloudSyncChange(
+              changeId: 0,
+              ledgerId: ledgerExternalId,
+              entityType: 'transaction',
+              entitySyncId: item['syncId'] as String,
+              action: 'upsert',
+              payload: item), removedFiles);
+        }
+        for (final item in budgets) {
+          await _applyBudgetChange(BeeCountCloudSyncChange(
+              changeId: 0,
+              ledgerId: ledgerExternalId,
+              entityType: 'budget',
+              entitySyncId: item['syncId'] as String,
+              action: 'upsert',
+              payload: item));
+        }
+        return txs.length + budgets.length;
+      });
+      completer.complete(applied);
+      return applied;
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (_pullInFlight == completer) {
+        _pullInFlight = null;
+        _pullInFlightSince = null;
+      }
+    }
+  }
+
   Future<void> onInviteAccepted(String ledgerExternalId) async {
     try {
+      await _assertHydrationHasNoPendingChanges(ledgerExternalId);
       await syncLedgersFromServer();
       // GC:清掉所有 ledger_sync_id 在 ledgers 表里找不到的孤儿 SharedLedger*
       // 行。测试 / 退出账本 / Owner 删账本 留下的残留(数据库迁移 v25 之前
@@ -470,15 +1036,9 @@ extension SyncEngineRealtime on SyncEngine {
 
       await fetchAndStoreSharedResources(ledgerExternalId);
 
-      // 拉历史 tx — 让 Editor 看到 Owner 之前记的账。
-      // 关键:不能走 pull(默认用 SharedPreferences cursor,B 设备如果之前
-      // sync 过自己单人账本,cursor 已经在最新位置,A 之前的 sync_changes
-      // change_id 已小于 cursor → 拉不回历史 tx / budget。
-      // 强制 sinceOverride=0 走 replayAllChanges,server pull 路径会按
-      // accessible_ledger_ids 过滤,Editor 自然只拿到自己能看的(含新加入
-      // 的共享账本)。pullChanges apply 是 idempotent,重复 apply 已存在
-      // 的不会出错。
-      await replayAllChanges();
+      // 只水合新加入的账本。全局 since=0 会重放其它账本的旧 foreign
+      // 事件,而 server 已过滤本设备最新事件,导致已成功推送的本地值回退。
+      await hydrateLedgerFromServer(ledgerExternalId);
       _emit(PullCompleted(ledgerId: ledgerExternalId));
     } catch (e, st) {
       logger.warning('SyncEngine', 'onInviteAccepted 失败 ledger=$ledgerExternalId', st);
@@ -597,6 +1157,15 @@ extension SyncEngineRealtime on SyncEngine {
   Future<void> _purgeLocalLedgerByExternalId(String ledgerExternalId) async {
     final localId = await _resolveLedgerIdBySyncId(ledgerExternalId);
     if (localId == null) return;
+    // Override 表无 FK;只按目标交易 syncId 清理,不能按共享 tagId 全局删。
+    final txSyncIds = (await (db.select(db.transactions)
+          ..where((t) => t.ledgerId.equals(localId))).get())
+        .map((t) => t.syncId).whereType<String>()
+        .where((id) => id.isNotEmpty).toSet().toList();
+    if (txSyncIds.isNotEmpty) {
+      await (db.delete(db.transactionTagOverrides)
+            ..where((t) => t.transactionSyncId.isIn(txSyncIds))).go();
+    }
     // tx + tags + attachments 走级联;ledgers 行本身删
     await (db.delete(db.transactions)..where((t) => t.ledgerId.equals(localId))).go();
     await (db.delete(db.ledgers)..where((l) => l.id.equals(localId))).go();

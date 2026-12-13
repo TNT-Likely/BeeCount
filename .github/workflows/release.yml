@@ -4,10 +4,15 @@ on:
   push:
     tags:
       - "*"
+      - "!*-beta.*"
   workflow_dispatch:
     inputs:
+      official_skins:
+        description: "在 iOS App Store 包中接入官方付费皮肤"
+        type: boolean
+        default: true
       tag_name:
-        description: "Release tag (手动运行可自定义，留空则使用 manual-<short_sha>)"
+        description: "从 main 手动运行时填写正式版本（如 4.1.2）；从正式 tag 运行时使用该 tag"
         required: false
         default: ""
       release_name:
@@ -15,18 +20,22 @@ on:
         required: false
         default: ""
       prerelease:
-        description: "是否标记为 Pre-release（手动运行默认 true）"
+        description: "是否标记为 Pre-release（手动运行默认 false）"
         required: false
         default: "false"
       create_release:
-        description: "是否创建 GitHub Release（手动运行可设为 false，仅构建与产出 Actions Artifacts）"
+        description: "是否发布 GitHub Release（手动运行可设为 false，商店上传仍按各自条件执行）"
         required: false
         default: "true"
+      android_version_code_floor:
+        description: "补充校验其他渠道已用的最高 Android versionCode"
+        required: false
+        default: ""
 
-# 允许取消正在运行的workflow
+# 与独立 Beta 共用发布串行锁；发布不相互取消。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: beecount-android-delivery
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -36,24 +45,74 @@ env:
 
 jobs:
   check-branch:
-    name: Check if main branch
+    name: Reject Beta and check stable source
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    outputs:
+      build_number: ${{ steps.build_number.outputs.build_number }}
     steps:
-      - name: Check branch
+      - name: Reject Beta in the production workflow
+        env:
+          RELEASE_INPUT_TAG: ${{ github.event.inputs.tag_name || '' }}
         run: |
-          if [ "${{ github.ref_name }}" != "main" ]; then
-            echo "❌ Release workflow can only be triggered from main branch"
-            echo "Current branch: ${{ github.ref_name }}"
+          if [[ "$RELEASE_INPUT_TAG" == *-beta.* ]]; then
+            echo "::error::Beta 请使用独立 Android Beta Release workflow。"
             exit 1
           fi
-          echo "✅ Branch check passed: ${{ github.ref_name }}"
+      - name: Check branch
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TARGET_TAG="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            TARGET_TAG="$INPUT_TAG"
+          else
+            echo "::error::正式 Release 仅支持正式 tag 或从 main 手动运行。"
+            exit 1
+          fi
+          if [[ "$TARGET_TAG" == *[Bb][Ee][Tt][Aa]* ]]; then
+            echo "::error::Beta 必须使用 beta-release.yml，禁止进入商店发布流程。"
+            exit 1
+          fi
+          if [[ ! "$TARGET_TAG" =~ ^v?([4-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::正式版本须为 4.0.0 或更高的 X.Y.Z，可带 v 前缀。"
+            exit 1
+          fi
+          echo "✅ Release version: $TARGET_TAG"
+
+      - name: Select release build number
+        id: build_number
+        env:
+          ANDROID_VERSION_CODE_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+          ANDROID_OPERATOR_FLOOR: ${{ inputs.android_version_code_floor }}
+          IOS_BUILD_NUMBER_FLOOR: ${{ vars.IOS_BUILD_NUMBER_FLOOR }}
+        run: |
+          set -euo pipefail
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+          if (( BUILD_NUMBER < 300 || BUILD_NUMBER > 2100000000 )); then
+            echo "::error::正式构建号必须在 300 到 2100000000 之间。"
+            exit 1
+          fi
+          for FLOOR in "$ANDROID_VERSION_CODE_FLOOR" "$ANDROID_OPERATOR_FLOOR" "$IOS_BUILD_NUMBER_FLOOR"; do
+            [[ -n "$FLOOR" ]] || continue
+            if [[ ! "$FLOOR" =~ ^[0-9]{1,10}$ ]]; then
+              echo "::error::已用构建号必须是有效的非负整数。"
+              exit 1
+            fi
+            if (( BUILD_NUMBER <= 10#$FLOOR )); then
+              echo "::error::本轮构建号 $BUILD_NUMBER 必须高于已用编号 ${FLOOR}。"
+              exit 1
+            fi
+          done
+          echo "Release build number: $BUILD_NUMBER"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android (APK + AAB)
     runs-on: ubuntu-latest
     needs: [check-branch]
-    if: always() && (needs.check-branch.result == 'success' || github.event_name == 'push')
+    if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -130,19 +189,12 @@ jobs:
           fi
 
       - name: Update pubspec.yaml version
+        env:
+          RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
+          BUILD_NUMBER: ${{ needs.check-branch.outputs.build_number }}
         run: |
-          VERSION='${{ steps.meta.outputs.tag_name }}'
-          echo "Updating pubspec.yaml version to: $VERSION"
-          # 备份原始 pubspec.yaml
-          cp pubspec.yaml pubspec.yaml.backup
-          # 更新版本号，保持构建号递增
-          # 从标签中提取版本号（去掉 v 前缀）
-          CLEAN_VERSION=${VERSION#v}
-          # 生成构建号（使用 GitHub run number）
-          BUILD_NUMBER=${{ github.run_number }}
-          # 更新 pubspec.yaml
-          sed -i "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
-          echo "Updated version in pubspec.yaml:"
+          set -euo pipefail
+          sed -i.backup "s/^version: .*/version: ${RELEASE_VERSION_NAME#v}+${BUILD_NUMBER:?}/" pubspec.yaml
           grep "^version:" pubspec.yaml
 
       - name: Build APK (release)
@@ -155,7 +207,8 @@ jobs:
           flutter build apk --release --flavor prod \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
-            --dart-define=BUILD_TIME="$BUILD_TIME"
+            --dart-define=BUILD_TIME="$BUILD_TIME" \
+            --dart-define=APP_CHANNEL=apk
 
       - name: Build App Bundle (AAB)
         run: |
@@ -188,7 +241,8 @@ jobs:
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
             --dart-define=BUILD_TIME="$BUILD_TIME" \
-            --dart-define=GOOGLE_PLAY=true
+            --dart-define=GOOGLE_PLAY=true \
+            --dart-define=APP_CHANNEL=googleplay
 
           # Cleanup: remove the temporary manifest so it doesn't affect other builds
           rm -rf android/app/src/prod
@@ -351,10 +405,17 @@ jobs:
           echo "✅ Successfully uploaded to Google Play Console (alpha track)!"
 
   ios:
-    name: iOS (app.zip + unsigned .ipa)
+    name: iOS (${{ matrix.variant }})
     runs-on: macos-latest
     needs: [check-branch]
-    if: always() && (needs.check-branch.result == 'success' || github.event_name == 'push')
+    if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(((github.repository == 'TNT-Likely/BeeCount' && (github.event_name != 'workflow_dispatch' || inputs.official_skins != false)) || inputs.official_skins == true) && '["app-store", "public"]' || '["standard"]') }}
+    environment: ${{ matrix.variant == 'app-store' && 'ios-app-store' || 'ios-standard-release' }}
+    env:
+      OFFICIAL_SKINS: ${{ matrix.variant == 'app-store' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -420,26 +481,53 @@ jobs:
           restore-keys: |
             pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
+      - name: Checkout official skin artwork
+        if: matrix.variant == 'app-store'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.IOS_APP_STORE_SKINS_REPOSITORY }}
+          ref: main
+          path: .official/BeeCount-Skins
+          ssh-key: ${{ secrets.IOS_APP_STORE_SKINS_SSH_KEY }}
+          persist-credentials: false
+
+      - name: Checkout official purchase packages
+        if: matrix.variant == 'app-store'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.IOS_APP_STORE_COMMERCIAL_REPOSITORY }}
+          ref: main
+          path: .official/BeeCount-Commercial
+          ssh-key: ${{ secrets.IOS_APP_STORE_COMMERCIAL_SSH_KEY }}
+          persist-credentials: false
+
+      - name: Use official Flutter path packages
+        if: matrix.variant == 'app-store'
+        run: |
+          ruby -ryaml - <<'RUBY'
+          overrides = YAML.safe_load(File.read('pubspec.yaml')).fetch('dependency_overrides', {})
+          {
+            'beecount_skins' => '.official/BeeCount-Skins',
+            'beecount_commercial' => '.official/BeeCount-Commercial',
+            'beecount_storekit' => '.official/BeeCount-Commercial/native/storekit'
+          }.each { |name, path| overrides[name] = { 'path' => path } }
+          File.write('pubspec_overrides.yaml', YAML.dump('dependency_overrides' => overrides))
+          RUBY
+
       - name: Flutter pub get
         run: flutter pub get
 
       - name: Update pubspec.yaml version (iOS)
+        env:
+          RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
+          BUILD_NUMBER: ${{ needs.check-branch.outputs.build_number }}
         run: |
-          VERSION='${{ steps.meta.outputs.tag_name }}'
-          echo "Updating pubspec.yaml version to: $VERSION"
-          # 备份原始 pubspec.yaml
-          cp pubspec.yaml pubspec.yaml.backup
-          # 更新版本号，保持构建号递增
-          # 从标签中提取版本号（去掉 v 前缀）
-          CLEAN_VERSION=${VERSION#v}
-          # 生成构建号（使用 GitHub run number）
-          BUILD_NUMBER=${{ github.run_number }}
-          # 更新 pubspec.yaml
-          sed -i "" "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
-          echo "Updated version in pubspec.yaml:"
+          set -euo pipefail
+          sed -i.backup "s/^version: .*/version: ${RELEASE_VERSION_NAME#v}+${BUILD_NUMBER:?}/" pubspec.yaml
           grep "^version:" pubspec.yaml
 
       - name: Setup iOS signing (optional)
+        if: matrix.variant != 'public'
         env:
           IOS_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           IOS_P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -550,10 +638,30 @@ jobs:
           export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
           export GIT_COMMIT='${{ github.sha }}'
           export BUILD_TIME='${{ github.run_id }}'
+          official_args=()
+          build_output=/dev/stderr
+          if [[ "$OFFICIAL_SKINS" == true ]]; then
+            if [[ "$IOS_SIGNING_ENABLED" != true ]]; then
+              echo "::error::官方 iOS 包需要原 Release 签名配置"
+              exit 1
+            fi
+            official_args=(--target tool/official_app/main.dart
+              --dart-define=APP_CHANNEL=appstore
+              --dart-define=BEECOUNT_PAID_SKINS_ENABLED=true
+              --dart-define=BEECOUNT_SKIN_SALES=true
+              --dart-define=BEECOUNT_SKIN_PRODUCTION_SALES=true)
+            build_output="$RUNNER_TEMP/official-ios-build.log"
+          else
+            official_args=(--dart-define=APP_CHANNEL=ipa)
+          fi
           flutter build ios --release --no-codesign \
+            "${official_args[@]}" \
             --dart-define=CI_VERSION="$CI_VERSION" \
             --dart-define=GIT_COMMIT="$GIT_COMMIT" \
-            --dart-define=BUILD_TIME="$BUILD_TIME"
+            --dart-define=BUILD_TIME="$BUILD_TIME" > "$build_output" 2>&1 || {
+              echo "::error::iOS 编译失败"
+              exit 1
+            }
 
       - name: Configure Xcode project for signing
         if: env.IOS_SIGNING_ENABLED == 'true'
@@ -600,23 +708,24 @@ jobs:
         run: |
           echo "📦 Building iOS archive..."
 
-          # Archive the app (只显示错误和警告,减少日志噪音)
-          # 完全依赖project.pbxproj中的配置
-          if xcodebuild archive \
+          result=0
+          xcodebuild archive \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -configuration Release \
             -archivePath build/ios/Runner.xcarchive \
-            -quiet \
-            2>&1 | grep -E "error:|warning:|note:|failed|succeeded" | tee xcodebuild-archive.log; then
+            -quiet > xcodebuild-archive.log 2>&1 || result=$?
 
-            echo "✅ Archive created successfully"
-            ls -lh build/ios/Runner.xcarchive/Products/Applications/ 2>/dev/null || true
-          else
-            echo "❌ Archive failed! Full log:"
-            cat xcodebuild-archive.log
-            exit 1
+          if [[ "$OFFICIAL_SKINS" != true ]]; then
+            grep -E "error:|warning:|note:|failed|succeeded" xcodebuild-archive.log || true
           fi
+          if [[ "$result" != 0 ]]; then
+            echo "::error::iOS 归档失败"
+            exit "$result"
+          fi
+
+          echo "✅ Archive created successfully"
+          ls -lh build/ios/Runner.xcarchive/Products/Applications/ 2>/dev/null || true
 
       - name: Export IPA from archive
         if: env.IOS_SIGNING_ENABLED == 'true'
@@ -679,6 +788,7 @@ jobs:
           security delete-keychain $RUNNER_TEMP/app-signing.keychain-db || true
 
       - name: Build iOS (debug simulator, unsigned)
+        if: matrix.variant != 'app-store'
         run: |
           export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
           export GIT_COMMIT='${{ github.sha }}'
@@ -689,6 +799,7 @@ jobs:
             --dart-define=BUILD_TIME="$BUILD_TIME"
 
       - name: Package iOS Runner.app (unsigned)
+        if: matrix.variant != 'app-store'
         run: |
           set -euo pipefail
           VERSION="${{ steps.meta.outputs.tag_name }}"
@@ -707,6 +818,7 @@ jobs:
           ls -la beecount-${VERSION}-*
 
       - name: Package iOS Simulator Runner.app (debug, unsigned)
+        if: matrix.variant != 'app-store'
         run: |
           set -euo pipefail
           VERSION="${{ steps.meta.outputs.tag_name }}"
@@ -730,6 +842,10 @@ jobs:
           IPA_FILE="beecount-${VERSION}-signed.ipa"
 
           if [ -z "${APPLE_ID:-}" ] || [ -z "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]; then
+            if [[ "$OFFICIAL_SKINS" == true ]]; then
+              echo "::error::官方包需要 App Store Connect 上传凭据"
+              exit 1
+            fi
             echo "⚠️  APPLE_ID or APPLE_APP_SPECIFIC_PASSWORD not set, skipping TestFlight upload"
             exit 0
           fi
@@ -750,13 +866,14 @@ jobs:
           echo "✅ Successfully uploaded to TestFlight!"
 
       - name: Upload iOS artifacts
+        if: matrix.variant != 'app-store'
         uses: actions/upload-artifact@v4
         with:
           name: ios
           path: |
             beecount-*-iphoneos.app.zip
             beecount-*-unsigned.ipa
-            beecount-*-signed.ipa
+            ${{ matrix.variant == 'standard' && 'beecount-*-signed.ipa' || '' }}
             beecount-*-iphonesimulator.app.zip
 
   release:
@@ -766,7 +883,7 @@ jobs:
       - check-branch
       - android
       - ios
-    if: always() && (needs.check-branch.result == 'success' || github.event_name == 'push') && needs.android.result == 'success' && needs.ios.result == 'success'
+    if: always() && !contains(github.ref_name, '-beta.') && !contains(github.event.inputs.tag_name, '-beta.') && needs.check-branch.result == 'success' && needs.android.result == 'success' && needs.ios.result == 'success'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -781,48 +898,28 @@ jobs:
       - name: Prepare release metadata
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_CREATE: ${{ inputs.create_release }}
+          INPUT_RELEASE_NAME: ${{ inputs.release_name }}
         run: |
           set -euo pipefail
-          IS_TAG="false"
-          TAG_NAME=""
           if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
-            IS_TAG="true"
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-          fi
-          if [[ -z "$TAG_NAME" ]]; then
-            INPUT_TAG="${{ github.event.inputs.tag_name || '' }}"
-            if [[ -n "$INPUT_TAG" ]]; then
-              TAG_NAME="$INPUT_TAG"
-            else
-              SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-              TAG_NAME="manual-${SHORT_SHA}"
-            fi
-          fi
-          # 手动触发默认 prerelease=true；tag 触发默认 false
-          INPUT_PRERELEASE="${{ github.event.inputs.prerelease || '' }}"
-          if [[ "$IS_TAG" == "true" ]]; then
-            PRERELEASE="false"
           else
-            PRERELEASE=${INPUT_PRERELEASE:-true}
+            TAG_NAME="$INPUT_TAG"
           fi
-          # 是否创建 Release
-          INPUT_CREATE="${{ github.event.inputs.create_release || '' }}"
-          if [[ "$IS_TAG" == "true" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            PRERELEASE="false"
             CREATE_RELEASE="true"
           else
-            CREATE_RELEASE=${INPUT_CREATE:-false}
+            PRERELEASE="${INPUT_PRERELEASE:-false}"
+            CREATE_RELEASE="${INPUT_CREATE:-false}"
           fi
-          RELEASE_NAME_INPUT="${{ github.event.inputs.release_name || '' }}"
-          if [[ -n "$RELEASE_NAME_INPUT" ]]; then
-            RELEASE_NAME="$RELEASE_NAME_INPUT"
-          else
-            RELEASE_NAME="$TAG_NAME"
-          fi
-          echo "is_tag=$IS_TAG" >> $GITHUB_OUTPUT
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-          echo "prerelease=$PRERELEASE" >> $GITHUB_OUTPUT
-          echo "create_release=$CREATE_RELEASE" >> $GITHUB_OUTPUT
-          echo "release_name=$RELEASE_NAME" >> $GITHUB_OUTPUT
+          RELEASE_NAME="${INPUT_RELEASE_NAME:-$TAG_NAME}"
+          printf '%s\n' "tag_name=$TAG_NAME" "prerelease=$PRERELEASE" \
+            "create_release=$CREATE_RELEASE" "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
       - name: Download Android artifacts
         uses: actions/download-artifact@v4
         with:

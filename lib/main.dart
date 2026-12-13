@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
@@ -6,17 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
-import 'widgets/biz/login_2fa_challenge_view.dart';
-import 'widgets/ui/toast.dart';
+import 'skins/premium_skin_canvas.dart';
+import 'skins/premium_skins.dart';
+import 'pages/auth/bindings/login_2fa_challenge_view.dart';
 import 'theme.dart';
 import 'providers.dart';
-import 'providers/currency_providers.dart';
 import 'providers/font_scale_provider.dart';
 import 'utils/app_localizations_resolver.dart';
 import 'providers/cloud_mode_providers.dart';
-import 'providers/ui_state_providers.dart';
 import 'utils/notification_factory.dart';
 import 'pages/auth/splash_page.dart';
+import 'pages/main/home/bindings/home_startup_gate.dart';
 import 'pages/auth/welcome_page.dart';
 import 'pages/auth/app_lock_screen.dart';
 import 'providers/security_providers.dart';
@@ -37,12 +38,14 @@ import 'dart:ui';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-
 /// 全局 navigator key — 给 service 层(没有 BuildContext)push 路由使用。
 /// 当前用途:BeeCount Cloud 登录拿到 requires_2fa 时弹出 [Login2FAChallengeView]。
-final GlobalKey<NavigatorState> globalNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> globalNavigatorKey =
+    GlobalKey<NavigatorState>();
 
-Future<void> main() async {
+Future<void> main() => runBeeCount();
+
+Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Edge-to-edge:让 Flutter 自己把内容(PrimaryHeader/皮肤)画到状态栏底下,
@@ -89,14 +92,14 @@ Future<void> main() async {
   }
 
   // 创建全局ProviderContainer（需要在周期交易生成之前创建，因为需要使用 repositoryProvider）
-  // observers 必须挂在这里(根容器):无 override 的全局 provider 元素都挂载
-  // 于根容器,riverpod 只通知元素所属容器的 observers;历史上挂在下面
-  // ProviderScope(parent: ...) 子作用域上,didUpdateProvider 从未被回调,
-  // _WidgetUpdateObserver 一直是死代码(2026-07 review 发现)——启动预热/
-  // 切账本触发的小组件渲染全靠它,必须真正生效。
   final container = ProviderContainer(
-    observers: const [_WidgetUpdateObserver()],
+    overrides: [
+      if (premiumSkins != null)
+        premiumSkinsProvider.overrideWith((_) => premiumSkins),
+    ],
   );
+
+  listenForAppWidgetUpdates(container);
 
   // 初始化应用模式（需要在生成重复交易之前，确保模式正确）
   // 直接从 SharedPreferences 读取并设置到 appModeProvider
@@ -161,59 +164,6 @@ Future<void> main() async {
   ));
 }
 
-/// Provider observer to update widget on app start
-class _WidgetUpdateObserver extends ProviderObserver {
-  const _WidgetUpdateObserver();
-  @override
-  void didUpdateProvider(
-    ProviderBase provider,
-    Object? previousValue,
-    Object? newValue,
-    ProviderContainer container,
-  ) {
-    // Update widget when current ledger is loaded
-    if (provider == currentLedgerIdProvider && newValue != null) {
-      _updateWidgetOnStart(container);
-    }
-  }
-
-  void _updateWidgetOnStart(ProviderContainer container) async {
-    try {
-      // 先等主币种从 prefs 恢复完成再取值:本回调由 currentLedgerIdProvider
-      // 首次赋值触发,与 baseCurrencyInitProvider 的异步恢复是并行的两条链,
-      // 不等的话可能读到 StateProvider 的默认 'CNY',把净资产系列首轮渲成
-      // 错误的 ¥ 符号,要到下一次触发才纠正(2026-07 用户实机反馈)。
-      await container.read(baseCurrencyInitProvider.future);
-      final repository = container.read(repositoryProvider);
-      final ledgerId = container.read(currentLedgerIdProvider);
-      final primaryColor = container.read(primaryColorProvider);
-      final redForIncome = container.read(incomeExpenseColorSchemeProvider);
-      final baseCurrency = container.read(baseCurrencyProvider);
-      // 没有 BuildContext,靠 languageProvider 还原当前 App 语言(见
-      // widget_manager.dart resolveWidgetLocalizations 文档)。
-      final locale = container.read(languageProvider);
-
-      final widgetManager = WidgetManager();
-      await widgetManager.updateAllWidgetsLocalized(
-        repository,
-        ledgerId,
-        primaryColor,
-        explicitLocale: locale,
-        redForIncome: redForIncome,
-        baseCurrency: baseCurrency,
-        // 预热:启动 / 切账本时把全部类型×尺寸的图渲染齐,这样用户随后往桌面
-        // 添加任何一种小组件都立刻有图可显,不用等下一次 App 内触发渲染
-        // (「添加小组件后得等一会」的修复;高频数据变化触发仍只渲已安装)。
-        warmUpAllSpecs: true,
-      );
-
-      logger.info('App', '小组件数据已更新(全目录预热)');
-    } catch (e) {
-      logger.warning('App', '更新小组件失败（可能在不支持的平台上运行）: $e');
-    }
-  }
-}
-
 /// 恢复用户之前设置的记账提醒
 ///
 /// 问题场景：
@@ -233,7 +183,8 @@ Future<void> _restoreUserReminder() async {
     if (isEnabled) {
       final hour = prefs.getInt('reminder_hour') ?? 21;
       final minute = prefs.getInt('reminder_minute') ?? 0;
-      print('✅ 发现用户已启用记账提醒: ${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}');
+      print(
+          '✅ 发现用户已启用记账提醒: ${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}');
       print('🔔 正在重新设置提醒任务...');
 
       try {
@@ -243,9 +194,8 @@ Future<void> _restoreUserReminder() async {
         final languageCode = prefs.getString(LanguageNotifier.languagePrefKey);
         final countryCode =
             prefs.getString(LanguageNotifier.languagePrefCountryKey);
-        final l10n = resolveAppLocalizations(languageCode == null
-            ? null
-            : Locale(languageCode, countryCode));
+        final l10n = resolveAppLocalizations(
+            languageCode == null ? null : Locale(languageCode, countryCode));
         await notificationUtil.scheduleDailyReminder(
           id: 1001,
           title: l10n.reminderTitle,
@@ -322,7 +272,6 @@ Future<void> _initializeAppMode(ProviderContainer container) async {
   }
 }
 
-
 /// 设置图片分享处理（Android专属）
 ///
 /// 初始化 ImageShareHandlerService 以接收从相册或其他应用分享的图片
@@ -363,7 +312,8 @@ void _setupUrlListener(ProviderContainer container) {
     appLinkService.onNavigate = (action, {params}) {
       logger.info('AppLink', '触发导航: $action');
       if (action == AppLinkAction.newTransaction && params != null) {
-        container.read(pendingNewTransactionTypeProvider.notifier).state = params.type;
+        container.read(pendingNewTransactionTypeProvider.notifier).state =
+            params.type;
         container.read(pendingNewTransactionCategoryIdProvider.notifier).state =
             params.categoryId;
       }
@@ -377,17 +327,18 @@ void _setupUrlListener(ProviderContainer container) {
     // 处理,没有就近 BuildContext;不能用 globalNavigatorKey.currentContext
     // (它在 Overlay 之上,Overlay.of 找不到祖先 Overlay)。overlay 没就绪时退
     // 回日志(用 deep-link 的多是极客,日志中心也能看到)。
-    void showAppLinkToast(String message) {
+    void showAppLinkToast(String message, {BeeTone tone = BeeTone.neutral}) {
       final overlay = globalNavigatorKey.currentState?.overlay;
       if (overlay != null) {
-        showToastOnOverlay(overlay, message);
+        showBeeToastOnOverlay(overlay, message, tone: tone);
       } else {
         logger.warning('AppLink', 'overlay 未就绪,toast 改记日志: $message');
       }
     }
 
     // 自动记账成功提示("已记录 xx 元")
-    appLinkService.onShowToast = showAppLinkToast;
+    appLinkService.onShowToast =
+        (message) => showAppLinkToast(message, tone: BeeTone.success);
 
     // 冷启动时 uriLinkStream 会在 app 还在 Splash 预加载、provider 尚未就绪时
     // 立即吐出启动 URL。此时直接 handleUrl 会因 currentLedgerProvider 还在
@@ -406,7 +357,7 @@ void _setupUrlListener(ProviderContainer container) {
         // _handleAddTransaction 里已记 warning 日志,这里再弹一层。
         if (!result.success && result.message != null) {
           logger.warning('AppLink', '处理URL未成功: $uri -> ${result.message}');
-          showAppLinkToast(result.message!);
+          showAppLinkToast(result.message!, tone: BeeTone.warning);
         }
       } catch (e, st) {
         logger.error('AppLink', '处理URL异常: $uri', e, st);
@@ -465,6 +416,9 @@ class MainApp extends ConsumerWidget {
 
   // 根据初始化状态和欢迎页面状态决定显示哪个页面
   Widget _getHomePage(AppInitState initState, WidgetRef ref) {
+    // Resolve first-launch routing before starting a data snapshot. Otherwise
+    // an empty pre-onboarding cache could survive until setup creates a ledger.
+    if (ref.watch(welcomeCheckProvider).isLoading) return const SplashPage();
     // 首先检查是否需要显示欢迎页面
     final shouldShowWelcome = ref.watch(shouldShowWelcomeProvider);
     if (shouldShowWelcome) {
@@ -473,7 +427,7 @@ class MainApp extends ConsumerWidget {
 
     // 欢迎页面完成后，根据初始化状态显示对应页面
     if (initState != AppInitState.ready) {
-      return const SplashPage();
+      return const AppStartupGate(child: SizedBox.shrink());
     }
 
     // 检查是否需要显示锁屏
@@ -482,7 +436,7 @@ class MainApp extends ConsumerWidget {
       return const AppLockScreen();
     }
 
-    return const BeeApp();
+    return const HomeStartupGate(child: BeeApp());
   }
 
   @override
@@ -494,14 +448,11 @@ class MainApp extends ConsumerWidget {
     final initState = ref.watch(appInitStateProvider);
     final selectedLanguage = ref.watch(languageProvider);
 
-    // 如果是启屏状态，启动初始化
-    if (initState == AppInitState.splash) {
-      ref.watch(appSplashInitProvider);
-    }
+    // AppStartupGate starts initialization after first-launch routing settles.
 
     // 周期交易生成已统一在 appSplashInitProvider 中处理
 
-    final primary = ref.watch(primaryColorProvider);
+    final primary = ref.watch(displaySkinPrimaryColorProvider);
     final platform = Theme.of(context).platform; // 当前平台
     final base = BeeTheme.lightTheme(platform: platform);
     final baseTextTheme = base.textTheme;
@@ -512,7 +463,6 @@ class MainApp extends ConsumerWidget {
       colorScheme: base.colorScheme.copyWith(primary: primary),
       primaryColor: primary,
       scaffoldBackgroundColor: Colors.white,
-      dividerColor: Colors.black.withOpacity(0.06),
       listTileTheme: ListTileThemeData(
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -529,7 +479,6 @@ class MainApp extends ConsumerWidget {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primary,
-          textStyle: baseTextTheme.labelLarge,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -573,12 +522,15 @@ class MainApp extends ConsumerWidget {
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         scrollBehavior: const NoGlowScrollBehavior(),
         debugShowCheckedModeBanner: false,
-        theme: theme,
-        darkTheme: BeeTheme.darkTheme(platform: platform).copyWith(
-          colorScheme: BeeTheme.darkTheme(platform: platform).colorScheme.copyWith(primary: primary),
+        theme: applyBeeCardTheme(theme),
+        darkTheme:
+            applyBeeCardTheme(BeeTheme.darkTheme(platform: platform).copyWith(
+          colorScheme: BeeTheme.darkTheme(platform: platform)
+              .colorScheme
+              .copyWith(primary: primary),
           primaryColor: primary,
-        ),                                                // ⭐ 暗黑主题（使用动态主题色）
-        themeMode: ref.watch(themeModeProvider),         // ⭐ 使用 provider 支持手动切换
+        )), // ⭐ 暗黑主题（使用动态主题色）
+        themeMode: ref.watch(themeModeProvider), // ⭐ 使用 provider 支持手动切换
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -590,13 +542,15 @@ class MainApp extends ConsumerWidget {
           Locale('zh'),
           Locale('zh', 'TW'),
           Locale('ko'),
+          Locale('ru'),
         ],
         locale: selectedLanguage,
         builder: (context, child) {
           final showPrivacy = ref.watch(showPrivacyScreenProvider);
-          return Stack(
+          return BeeSystemBars(
+              child: Stack(
             children: [
-              child ?? const SizedBox.shrink(),
+              PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
               if (showPrivacy)
                 Positioned.fill(
                   child: BackdropFilter(
@@ -613,7 +567,7 @@ class MainApp extends ConsumerWidget {
                   ),
                 ),
             ],
-          );
+          ));
         },
         // 显式命名根路由，便于路由日志与 popUntil 精确识别
         home: _getHomePage(initState, ref),

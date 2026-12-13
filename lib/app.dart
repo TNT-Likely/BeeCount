@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:math' as math;
+import 'package:beecount_business_ui/beecount_business_ui.dart';
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,9 +16,8 @@ import 'pages/main/mine_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
 import 'l10n/app_localizations.dart';
-import 'widget/widget_manager.dart';
-import 'widgets/ui/ui.dart';
-import 'widgets/ui/speed_dial_fab.dart';
+import 'pages/shared/navigation/ledger_tab_bar.dart';
+import 'pages/shared/navigation/quick_add_actions.dart';
 import 'cloud/sync_service.dart';
 import 'cloud/transactions_sync_manager.dart';
 import 'cloud/sync/sync_engine.dart';
@@ -28,12 +27,12 @@ import 'utils/image_billing_helper.dart';
 import 'pages/ai/ai_chat_page.dart';
 import 'services/platform/app_link_service.dart';
 import 'services/platform/quick_actions_service.dart';
+import 'services/billing/post_processor.dart';
+import 'services/data/recurring_transaction_service.dart';
 import 'services/system/logger_service.dart';
 import 'services/security/app_lock_service.dart';
 import 'providers/security_providers.dart';
-import 'styles/tokens.dart';
 import 'styles/header_skins.dart';
-import 'providers/avatar_providers.dart';
 
 class BeeApp extends ConsumerStatefulWidget {
   const BeeApp({super.key});
@@ -77,12 +76,18 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // 重复跑浪费 HTTP。
   DateTime? _lastInitialCloudSyncTriggeredAt;
 
+  // 记录最近一次完成周期账单扫描的本地自然日（BeeApp 挂载时 Splash 已完成当日扫描，
+  // 常驻后台跨零点后切回前台 resumed 时自动补跑当日扫描）。
+  DateTime _lastRecurringScanDay =
+      RecurringTransactionService.dateOnly(DateTime.now());
+
   // 记账按钮相关状态
   late AnimationController _expandController;
   late Animation<double> _expandAnimation;
   int? _hoveredIndex;
   OverlayEntry? _overlayEntry;
   final GlobalKey _centerButtonKey = GlobalKey();
+  Timer? _pollRefreshTimer;
 
   @override
   void initState() {
@@ -101,10 +106,21 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
     // 后台刷新账本同步状态
     _refreshLedgersStatusInBackground();
+    // 先恢复本地投票缓存并记录冷启动打开（纯本地无 ID），首屏渲染后延迟 2 秒再静默检查 VoxPop
+    unawaited(ref.read(voxPopPollStateProvider.notifier).loadCached());
+    unawaited(ref
+        .read(voxPopPollStateProvider.notifier)
+        .recordAppOpen(isColdStart: true));
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupAppLinkListener();
       _setupQuickActions();
+      _pollRefreshTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        unawaited(ref
+            .read(voxPopPollStateProvider.notifier)
+            .refreshIfNeeded(locale: Localizations.localeOf(context)));
+      });
     });
   }
 
@@ -244,8 +260,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
           logger.info('AppStart', '本地无账本,跳过首次同步');
           return;
         }
-        logger.info('AppStart',
-            'BeeCount Cloud 首次同步: 本地账本数=${ledgers.length}');
+        logger.info('AppStart', 'BeeCount Cloud 首次同步: 本地账本数=${ledgers.length}');
         final overallStart = DateTime.now();
 
         // ========== Phase 1: 用户级一次性 ==========
@@ -263,10 +278,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
         List<dynamic>? remoteLedgers;
         try {
           remoteLedgers = await engine.provider.storage.list(path: '');
-          logger.info(
-              'AppStart', 'Phase1: 远端账本=${remoteLedgers.length}');
+          logger.info('AppStart', 'Phase1: 远端账本=${remoteLedgers.length}');
         } catch (e, st) {
-          logger.warning('AppStart', 'Phase1: 拉 remote_ledgers 失败,fallback', st);
+          logger.warning(
+              'AppStart', 'Phase1: 拉 remote_ledgers 失败,fallback', st);
           logger.warning('AppStart', 'error: $e');
         }
 
@@ -286,7 +301,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
         //       user-global 的新增/重命名也能推上去(原来 Phase 2 skip 时会漏)
         try {
           final pushed = await engine.pushUserGlobalEntities();
-          logger.info('AppStart', 'Phase1: pushUserGlobalEntities pushed=$pushed');
+          logger.info(
+              'AppStart', 'Phase1: pushUserGlobalEntities pushed=$pushed');
         } catch (e, st) {
           logger.error('AppStart', 'Phase1: pushUserGlobalEntities 失败', e, st);
         }
@@ -298,6 +314,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
               if (r.path is String) r.path as String,
         };
 
+        final pendingRecurring = await engine.pendingRecurringLedgers();
         final futures = ledgers.map((ledger) async {
           final tag = '${ledger.name}(${ledger.id})';
           try {
@@ -305,21 +322,14 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 .getUnpushedChangesForLedger(ledger.id);
             final mySyncId = ledger.syncId;
             final hasSyncId = mySyncId != null && mySyncId.isNotEmpty;
-            final inRemote = hasSyncId && remoteSyncIds.contains(mySyncId);
-
-            // fast skip:无待推送 + 已在远端 + 非共享 Editor 或 Owner
-            if (unpushed.isEmpty && inRemote) {
+            final inRemote = remoteLedgers == null ? null : hasSyncId && remoteSyncIds.contains(mySyncId);
+            final action = await engine.initialUploadAction(ledger, remoteExists: inRemote);
+            if (unpushed.isEmpty && inRemote == true &&
+                action == InitialUploadAction.incremental && !pendingRecurring.contains(ledger.id)) {
               logger.info('AppStart', 'Phase2 skip $tag (无待推送 + 已绑定)');
               return _LedgerSyncResult.skip();
             }
-
-            // 共享账本 Editor:只 push 自己的 unpushed change,不 fullPush
-            // (会覆盖 Owner 数据)
-            final isSharedAsEditor =
-                ledger.isShared && ledger.myRole != 'owner';
-
-            // 需要 fullPush:非 Editor 且账本不在远端
-            if (!inRemote && !isSharedAsEditor) {
+            if (action != InitialUploadAction.incremental) {
               logger.info('AppStart', 'Phase2 $tag → fullPush');
               try {
                 await engine.uploadAttachments(ledgerId: ledger.id);
@@ -327,7 +337,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 logger.warning('AppStart', '$tag uploadAttachments 失败', st);
                 logger.warning('AppStart', 'error: $e');
               }
-              await engine.fullPush(ledgerId: ledger.id);
+              await engine.fullPush(ledgerId: ledger.id, resumePreparation: action == InitialUploadAction.resume);
               // 推剩余 delete change
               final extra = await engine.push(ledger.id.toString());
               try {
@@ -364,8 +374,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
         final totalPushed = results.fold<int>(0, (a, b) => a + b.pushed);
         final skipped = results.where((r) => r.skipped).length;
-        final totalMs =
-            DateTime.now().difference(overallStart).inMilliseconds;
+        final totalMs = DateTime.now().difference(overallStart).inMilliseconds;
         logger.info('AppStart',
             'BeeCount Cloud 首次同步完成: synced=${ledgers.length - skipped} skipped=$skipped pushed=$totalPushed 总耗时 ${totalMs}ms');
         ref.read(syncStatusRefreshProvider.notifier).state++;
@@ -429,20 +438,24 @@ class _BeeAppState extends ConsumerState<BeeApp>
     String? page,
   }) {
     SharedPreferences.getInstance().then((p) {
-      p.setString(_kPendingDeepLink, jsonEncode({
-        'action': action.name,
-        'type': type,
-        if (categoryId != null) 'categoryId': categoryId,
-        if (page != null) 'page': page,
-        'ts': DateTime.now().millisecondsSinceEpoch,
-      }));
+      p.setString(
+          _kPendingDeepLink,
+          jsonEncode({
+            'action': action.name,
+            'type': type,
+            if (categoryId != null) 'categoryId': categoryId,
+            if (page != null) 'page': page,
+            'ts': DateTime.now().millisecondsSinceEpoch,
+          }));
     }).catchError((_) {});
   }
 
   void _drainPendingDeepLink({String trigger = ''}) {
     if (!mounted) return;
     if (ref.read(appInitStateProvider) != AppInitState.ready) return;
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     // 重建有时在 resumed 之后还会再发生一次:延迟一拍再认领,只在「存活过这段缓冲期」的
     // 最终页面树上打开。若本页在缓冲期内被销毁(重建),timer 随 dispose 取消,新页面会
     // 重新排程,自然落到稳定的页面树上。
@@ -455,7 +468,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
     if (!mounted) return;
     // 必须就绪 + 前台稳定:冷启动/主题变更的重建窗口(inactive/hidden)里打开会被丢弃
     if (ref.read(appInitStateProvider) != AppInitState.ready) return;
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
 
     SharedPreferences prefs;
     try {
@@ -554,22 +569,20 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  /// 小组件「净资产 / 预算 / 最近交易」卡片点击 → `beecount://open?page=` 的
-  /// 落地页路由。detail(最近交易)先落统计页,后续可按需换成专门的明细列表页。
+  /// 桌面卡片点击后，打开独立页面或切换到已有的明细、统计标签。
   void _openPageForDeepLink(NavigatorState nav, String? page) {
+    final tab = AppLinkService.mainTabForOpenPage(page);
+    if (tab != null) {
+      nav.popUntil((route) => route.isFirst);
+      ref.read(bottomTabIndexProvider.notifier).state = tab;
+      return;
+    }
     switch (page) {
       case 'assets':
         nav.push(MaterialPageRoute(builder: (_) => const AccountsPage()));
         break;
       case 'budget':
         nav.push(MaterialPageRoute(builder: (_) => const BudgetPage()));
-        break;
-      case 'detail':
-        // 最近交易 / 仪表盘主体 → 首页明细列表:App 没有独立的明细页,首页
-        // 就是完整账单流,切回主壳首页 tab 而不是 push 页面。(此前误映射到
-        // 洞察/统计页,真机反馈"点小组件进了洞察页"。)
-        nav.popUntil((route) => route.isFirst);
-        ref.read(bottomTabIndexProvider.notifier).state = 0;
         break;
       default:
         logger.warning('AppLink', 'open 未知 page: $page');
@@ -579,6 +592,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   @override
   void dispose() {
+    _pollRefreshTimer?.cancel();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _removeOverlay();
@@ -667,7 +681,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
         ],
         animation: _expandAnimation,
         hoveredIndex: _hoveredIndex,
-        backgroundColor: ref.read(primaryColorProvider),
         onDismiss: _dismissOverlay,
       ),
     );
@@ -687,25 +700,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
       buttonPosition.dy + buttonSize.height / 2,
     );
 
-    final angles = [210.0, 270.0, 330.0];
-    const distance = 85.0;
-    const buttonRadius = 26.0;
-
+    final origin =
+        BeeQuickAddFan.safeOrigin(buttonCenter, MediaQuery.sizeOf(context));
     int? newHoveredIndex;
-    for (int i = 0; i < 3 && i < angles.length; i++) {
-      final angle = angles[i];
-      final radians = angle * math.pi / 180;
-      final offsetX = distance * math.cos(radians);
-      final offsetY = distance * math.sin(radians);
-
-      final actionCenter = Offset(
-        buttonCenter.dx + offsetX,
-        buttonCenter.dy + offsetY,
-      );
-
-      final distanceToButton = (globalPosition - actionCenter).distance;
-
-      if (distanceToButton <= buttonRadius) {
+    for (var i = 0; i < 3; i++) {
+      if ((globalPosition - BeeQuickAddFan.centerFor(origin, i)).distance <=
+          27) {
         newHoveredIndex = i;
         break;
       }
@@ -737,23 +737,44 @@ class _BeeAppState extends ConsumerState<BeeApp>
       ref.read(showPrivacyScreenProvider.notifier).state = false;
       // 检查是否需要锁定
       _checkAppLockOnResume();
+      // 跨自然日切回前台时自动补扫到期周期账单（解决常驻后台不冷启动不触发问题）
+      unawaited(_scanRecurringOnResumeIfNeeded());
+      final sync = ref.read(syncServiceProvider);
+      if (sync is SyncEngine) unawaited(sync.retryPendingRecurring());
       // 当app从后台恢复到前台时，更新小组件数据
       _updateWidget();
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
+      // 回到前台记录本地打开（5 分钟防抖），并按 30 分钟节流检查进行中投票（断网静默）
+      final pollNotifier = ref.read(voxPopPollStateProvider.notifier);
+      final currentLocale = Localizations.localeOf(context);
+      unawaited(pollNotifier
+          .recordAppOpen(isColdStart: false)
+          .then((_) => pollNotifier.refreshIfNeeded(locale: currentLocale)));
     }
   }
 
-  @override
-  void didChangePlatformBrightness() {
-    super.didChangePlatformBrightness();
-    // 系统明暗切换时重渲小组件:图片渲染方案不会随系统主题自动重绘(原生壳
-    // 只是展示一张静态 PNG),渲染时机全靠 App 侧触发。小组件明暗跟随**系统**
-    // 而非 App 内主题设置(行业惯例,桌面是系统的地盘;widget_manager 渲染
-    // 批次内取 PlatformDispatcher.platformBrightness),这里监听的正是系统
-    // 明暗变化——App 在前台/存活时系统切换明暗,桌面组件立刻换肤,而不是
-    // 等下一次记账/前台恢复才刷新。
-    _updateWidget();
+  Future<void> _scanRecurringOnResumeIfNeeded() async {
+    if (!mounted) return;
+    if (ref.read(appInitStateProvider) != AppInitState.ready) return;
+    final today = RecurringTransactionService.dateOnly(DateTime.now());
+    if (!today.isAfter(_lastRecurringScanDay)) return;
+    _lastRecurringScanDay = today;
+    try {
+      final ledgerIds =
+          await RecurringTransactionService.generatePendingTransactionsStatic(
+        repository: ref.read(repositoryProvider),
+        rescanIfBusy: true,
+      );
+      if (!mounted || ledgerIds.isEmpty) return;
+      for (final ledgerId in ledgerIds) {
+        await PostProcessor.run(ref, ledgerId: ledgerId);
+        if (!mounted) return;
+      }
+      await _updateWidget();
+    } catch (e, st) {
+      logger.error('App', '恢复前台扫描周期账单失败', e, st);
+    }
   }
 
   Future<void> _checkAppLockOnResume() async {
@@ -763,42 +784,17 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  Future<void> _updateWidget() async {
-    try {
-      final repository = ref.read(repositoryProvider);
-      final ledgerId = ref.read(currentLedgerIdProvider);
-      final primaryColor = ref.read(primaryColorProvider);
-      final redForIncome = ref.read(incomeExpenseColorSchemeProvider);
-      final baseCurrency = ref.read(baseCurrencyProvider);
-
-      final widgetManager = WidgetManager();
-      // 前台恢复路径也走本地化封装,让小组件文案跟随 App 语言(与
-      // main.dart / theme_providers 等无 context 调用点一致,靠 languageProvider
-      // 还原 locale,不依赖 async 后可能失效的 BuildContext)。
-      await widgetManager.updateAllWidgetsLocalized(
-        repository,
-        ledgerId,
-        primaryColor,
-        explicitLocale: ref.read(languageProvider),
-        redForIncome: redForIncome,
-        baseCurrency: baseCurrency,
-      );
-      logger.info('App', 'App恢复前台，小组件数据已更新');
-    } catch (e) {
-      logger.warning('App', '更新小组件失败: $e');
-    }
-  }
+  Future<void> _updateWidget() => updateAppWidget(ref);
 
   @override
   Widget build(BuildContext context) {
     final idx = ref.watch(bottomTabIndexProvider);
     final l10n = AppLocalizations.of(context);
-    final primaryColor = ref.watch(primaryColorProvider);
+    final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final avatarPath = ref.watch(avatarPathProvider).asData?.value;
     // 头部皮肤可附带悬浮 tab 装饰层(如一周年皮肤),随皮肤选择联动。
-    final headerSkin = headerSkinById(ref.watch(headerSkinProvider));
+    final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
 
     return PopScope(
       canPop: false,
@@ -810,77 +806,71 @@ class _BeeAppState extends ConsumerState<BeeApp>
         if (_lastBackPressTime == null ||
             now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
           _lastBackPressTime = now;
-          showToast(context, l10n.commonPressAgainToExit);
+          showBeeToast(context, l10n.commonPressAgainToExit);
         } else {
           SystemNavigator.pop();
         }
       },
-      child: Stack(
-        children: [
-          Scaffold(
-            extendBody: true, // 让页面内容延伸到底部栏后面
-            // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
-            // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
-            // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
-            //
-            // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
-            // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
-            // 暴露这个问题的,但收益覆盖所有页内动画。
-            body: IndexedStack(
-              index: idx,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  TickerMode(enabled: i == idx, child: _pages[i]),
-              ],
-            ),
-            bottomNavigationBar: _BeeBottomBar(
-              currentIndex: idx,
-              primaryColor: primaryColor,
-              isDark: isDark,
-              bottomPadding: bottomPadding,
-              l10n: l10n,
-              avatarPath: avatarPath,
-              skin: headerSkin,
-              centerButtonKey: _centerButtonKey,
-              onTabTap: (index) {
-                final now = DateTime.now();
-                if (_lastTappedIndex == index &&
-                    _lastTapTime != null &&
-                    now.difference(_lastTapTime!) <
-                        const Duration(milliseconds: 300)) {
-                  if (index == 0) {
-                    ref.read(homeScrollToTopProvider.notifier).state++;
-                  }
-                  _lastTapTime = null;
-                  _lastTappedIndex = null;
-                } else {
-                  _lastTapTime = now;
-                  _lastTappedIndex = index;
-                  ref.read(bottomTabIndexProvider.notifier).state = index;
-                }
-              },
-              onCenterTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const TransactionEditorPage(
-                      initialKind: 'expense',
-                      quickAdd: true,
-                    ),
-                  ),
-                );
-              },
-              onCenterLongPressStart: _onLongPressStart,
-              onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
-              onCenterLongPressEnd: _onLongPressEnd,
-            ),
-          ),
-          // 开发模式下的主题切换按钮
-          if (kDebugMode)
-            Positioned(
-              right: 16,
-              bottom: 100,
-              child: FloatingActionButton.small(
+      child: Scaffold(
+        extendBody: true, // 让页面内容延伸到底部栏后面
+        // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
+        // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
+        // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
+        //
+        // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
+        // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
+        // 暴露这个问题的,但收益覆盖所有页内动画。
+        body: IndexedStack(
+          index: idx,
+          children: [
+            for (var i = 0; i < _pages.length; i++)
+              TickerMode(enabled: i == idx, child: _pages[i]),
+          ],
+        ),
+        bottomNavigationBar: LedgerTabBar(
+          currentIndex: idx,
+          primaryColor: primaryColor,
+          isDark: isDark,
+          bottomPadding: bottomPadding,
+          l10n: l10n,
+          skin: headerSkin,
+          centerButtonKey: _centerButtonKey,
+          onTabTap: (index) {
+            final now = DateTime.now();
+            if (_lastTappedIndex == index &&
+                _lastTapTime != null &&
+                now.difference(_lastTapTime!) <
+                    const Duration(milliseconds: 300)) {
+              if (index == 0) {
+                ref.read(homeScrollToTopProvider.notifier).state++;
+              }
+              _lastTapTime = null;
+              _lastTappedIndex = null;
+            } else {
+              _lastTapTime = now;
+              _lastTappedIndex = index;
+              ref.read(bottomTabIndexProvider.notifier).state = index;
+            }
+          },
+          onCenterTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const TransactionEditorPage(
+                  initialKind: 'expense',
+                  quickAdd: true,
+                ),
+              ),
+            );
+          },
+          onCenterLongPressStart: _onLongPressStart,
+          onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
+          onCenterLongPressEnd: _onLongPressEnd,
+        ),
+        // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
+        floatingActionButton: kDebugMode &&
+                !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
+            ? FloatingActionButton.small(
                 heroTag: 'themeSwitcher',
                 backgroundColor: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white
@@ -900,364 +890,60 @@ class _BeeAppState extends ConsumerState<BeeApp>
                       ? Colors.black
                       : Colors.white,
                 ),
-              ),
-            ),
-        ],
+              )
+            : null,
       ),
     );
   }
 }
 
-/// Telegram 风格悬浮胶囊底部导航栏
-class _BeeBottomBar extends StatelessWidget {
-  final int currentIndex;
-  final Color primaryColor;
-  final bool isDark;
-  final double bottomPadding;
-  final AppLocalizations l10n;
-  final String? avatarPath;
-  final HeaderSkin? skin;
-  final GlobalKey centerButtonKey;
-  final ValueChanged<int> onTabTap;
-  final VoidCallback onCenterTap;
-  final GestureLongPressStartCallback onCenterLongPressStart;
-  final GestureLongPressMoveUpdateCallback onCenterLongPressMoveUpdate;
-  final GestureLongPressEndCallback onCenterLongPressEnd;
-
-  const _BeeBottomBar({
-    required this.currentIndex,
-    required this.primaryColor,
-    required this.isDark,
-    required this.bottomPadding,
-    required this.l10n,
-    this.avatarPath,
-    this.skin,
-    required this.centerButtonKey,
-    required this.onTabTap,
-    required this.onCenterTap,
-    required this.onCenterLongPressStart,
-    required this.onCenterLongPressMoveUpdate,
-    required this.onCenterLongPressEnd,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bgColor = BeeTokens.tabBarBackground(context);
-    final inactiveColor = isDark ? Colors.white70 : Colors.black54;
-
-    const barHeight = 56.0;
-
-    return SizedBox(
-      height: barHeight + bottomPadding + 12, // 12dp 浮动间距
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: bottomPadding + 12,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: BeeTokens.tabBarShadow,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: Stack(
-              children: [
-                // 皮肤的悬浮 tab 装饰层(垫在图标之下,不影响点按)
-                if (skin?.tabBarBuilder != null)
-                  Positioned.fill(
-                      child: IgnorePointer(
-                          child: SkinAnimationScope(
-                              child: skin!.tabBarBuilder!(
-                                  primaryColor, isDark)))),
-                Row(
-                  children: [
-                    _buildTabItem(0, Icons.receipt_long_outlined,
-                        Icons.receipt_long, l10n.tabHome, inactiveColor),
-                    _buildTabItem(1, Icons.pie_chart_outline_rounded,
-                        Icons.pie_chart_rounded, l10n.tabInsights, inactiveColor),
-                    // 中间记账按钮（作为 Tab 样式）
-                    _buildCenterTabItem(inactiveColor),
-                    _buildTabItem(2, Icons.account_balance_wallet_outlined,
-                        Icons.account_balance_wallet, l10n.tabAssets,
-                        inactiveColor),
-                    _buildAvatarTabItem(3, l10n.tabMine, inactiveColor),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabItem(
-      int index, IconData icon, IconData activeIcon, String label, Color inactiveColor,
-      {String? dotAnchor}) {
-    final isActive = index == currentIndex;
-    final iconColor = isActive ? primaryColor : inactiveColor;
-
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onTabTap(index),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            decoration: BoxDecoration(
-              color: isActive
-                  ? primaryColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // 新功能红点挂在图标上(不是整个 tab),这样位置跟着图标走、
-                // 不会因为 label 长短漂移
-                dotAnchor == null
-                    ? Icon(isActive ? activeIcon : icon,
-                        color: iconColor, size: 22)
-                    : FeatureDot(
-                        anchor: dotAnchor,
-                        offset: const Offset(-2, 0),
-                        child: Icon(isActive ? activeIcon : icon,
-                            color: iconColor, size: 22),
-                      ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isActive ? primaryColor : inactiveColor,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCenterTabItem(Color inactiveColor) {
-    return Expanded(
-      child: GestureDetector(
-        key: centerButtonKey,
-        behavior: HitTestBehavior.opaque,
-        onTap: onCenterTap,
-        onLongPressStart: onCenterLongPressStart,
-        onLongPressMoveUpdate: onCenterLongPressMoveUpdate,
-        onLongPressEnd: onCenterLongPressEnd,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_circle_outline, color: inactiveColor, size: 22),
-              const SizedBox(height: 1),
-              Text(
-                l10n.tabRecord,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: inactiveColor,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAvatarTabItem(int index, String label, Color inactiveColor) {
-    final isActive = index == currentIndex;
-    final hasAvatar = avatarPath != null;
-
-    Widget iconWidget;
-    if (hasAvatar) {
-      iconWidget = Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: isActive ? Border.all(color: primaryColor, width: 1.5) : null,
-          image: DecorationImage(
-            image: FileImage(File(avatarPath!)),
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    } else {
-      iconWidget = Icon(isActive ? Icons.person_rounded : Icons.person_outline_rounded,
-          color: isActive ? primaryColor : inactiveColor, size: 24);
-    }
-
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onTabTap(index),
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            decoration: BoxDecoration(
-              color: isActive
-                  ? primaryColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // 新功能红点的第一级 —— 新功能大多在「我的」这条线下面,
-                // 用户第一眼能看到的就是这里。
-                FeatureDot(
-                  anchor: 'tab_mine',
-                  offset: const Offset(-2, 0),
-                  child: iconWidget,
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isActive ? primaryColor : inactiveColor,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 扇形菜单覆盖层
+/// Adapts original platform actions/animation to the shared controlled fan.
 class _SpeedDialOverlay extends StatelessWidget {
+  const _SpeedDialOverlay(
+      {required this.buttonPosition,
+      required this.buttonSize,
+      required this.actions,
+      required this.animation,
+      required this.hoveredIndex,
+      this.onDismiss});
   final Offset buttonPosition;
   final Size buttonSize;
   final List<SpeedDialAction> actions;
   final Animation<double> animation;
   final int? hoveredIndex;
-  final Color backgroundColor;
   final VoidCallback? onDismiss;
-
-  const _SpeedDialOverlay({
-    required this.buttonPosition,
-    required this.buttonSize,
-    required this.actions,
-    required this.animation,
-    required this.hoveredIndex,
-    required this.backgroundColor,
-    this.onDismiss,
-  });
-
   @override
   Widget build(BuildContext context) {
-    final buttonCenter = Offset(
-      buttonPosition.dx + buttonSize.width / 2,
-      buttonPosition.dy + buttonSize.height / 2,
-    );
-
-    final angles = [210.0, 270.0, 330.0];
-    const distance = 85.0;
-
+    final l = AppLocalizations.of(context);
+    final origin = BeeQuickAddFan.safeOrigin(
+        buttonPosition + Offset(buttonSize.width / 2, buttonSize.height / 2),
+        MediaQuery.sizeOf(context));
     return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        if (animation.value == 0) {
-          return const SizedBox.shrink();
-        }
-
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: onDismiss,
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.3 * animation.value),
-                ),
-              ),
-            ),
-            for (int i = 0; i < actions.length && i < angles.length; i++)
-              Builder(builder: (context) {
-                final angle = angles[i];
-                final radians = angle * math.pi / 180;
-                final progress = animation.value;
-                final offsetX = progress * distance * math.cos(radians);
-                final offsetY = progress * distance * math.sin(radians);
-
-                const btnSize = 48.0;
-                final left = buttonCenter.dx + offsetX - btnSize / 2;
-                final top = buttonCenter.dy + offsetY - btnSize / 2;
-
-                final isEnabled = actions[i].enabled;
-                final bgColor =
-                    isEnabled ? backgroundColor : Colors.grey.shade400;
-                final isHovered = i == hoveredIndex;
-
-                return Positioned(
-                  left: left,
-                  top: top,
-                  child: Transform.scale(
-                    scale: progress,
-                    child: Opacity(
-                      opacity: progress,
-                      child: AnimatedScale(
-                        scale: isHovered ? 1.2 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Material(
-                          color: bgColor,
-                          shape: const CircleBorder(),
-                          elevation: isHovered ? 8 : 4,
-                          child: Container(
-                            width: btnSize,
-                            height: btnSize,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: isHovered
-                                  ? Border.all(color: Colors.white, width: 3)
-                                  : null,
-                            ),
-                            child: Icon(
-                              actions[i].icon,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-          ],
-        );
-      },
-    );
+        animation: animation,
+        builder: (context, _) => BeeQuickAddFan(
+            origin: origin,
+            progress: animation.value,
+            hoveredIndex: hoveredIndex,
+            title: l.widgetQuickEntryTitle,
+            hint: l.v4QuickAddSlideHint,
+            cancelLabel: l.commonClose,
+            actions: [
+              for (var i = 0; i < actions.length && i < 3; i++)
+                BeeAction(
+                    id: '$i',
+                    label: actions[i].label,
+                    icon: BeeLineIcon(['Camera', 'Images', 'Mic'][i], size: 24))
+            ],
+            disabled: {
+              for (var i = 0; i < actions.length; i++)
+                if (!actions[i].enabled) '$i'
+            },
+            onDismiss: () => onDismiss?.call(),
+            onSelected: (id) {
+              final action = actions[int.parse(id)];
+              onDismiss?.call();
+              if (action.enabled) action.onTap?.call();
+            }));
   }
 }
 

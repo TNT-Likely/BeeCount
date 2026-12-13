@@ -1,11 +1,113 @@
 {
+  "agentQueryFlowCount": "{flow} · {count} transactions",
+  "@agentQueryFlowCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "flow": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryOpenBills": "View {countLabel}",
+  "@agentQueryOpenBills": {
+    "placeholders": {
+      "countLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryIncomeAndExpense": "Income and expenses",
+  "agentQueryTotalByDate": "{flow} this month through {date}",
+  "@agentQueryTotalByDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "flow": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryBasis": "Query details",
+  "agentQueryReading": "Checking {scope}…",
+  "@agentQueryReading": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryThisMonthFlow": "this month’s {flow}",
+  "@agentQueryThisMonthFlow": {
+    "placeholders": {
+      "flow": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryReady": "Checked {countLabel}. Preparing your answer…",
+  "@agentQueryReady": {
+    "placeholders": {
+      "countLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryReadyPrivate": "Results ready. Preparing your answer…",
+  "agentQueryBasisRange": "{start} – {end}",
+  "@agentQueryBasisRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueryStatsExcluded": "Excludes internal transfers and bills excluded from statistics",
+  "agentQueryStatsIncluded": "Includes bills marked as excluded from statistics. Internal transfers are excluded.",
+  "agentQueryRetained": "The explanation was interrupted. Your checked results are available.",
+  "agentQueryResume": "Continue explanation",
+  "agentQueryRetry": "Retry query",
+  "agentQueryReadFailed": "The ledger query did not finish",
+  "agentEvidenceScope": "Query scope",
+  "agentEvidenceNextPage": "Next page",
+  "agentEvidenceLedgerChanged": "The active ledger has changed",
+  "agentEvidenceBills": "View related bills",
+  "agentEvidenceCount": "{count} matching transactions",
+  "agentEvidenceFirstPage": "Back to first page",
+  "agentEvidenceExcluded": "What-if exclusions applied",
+  "@agentEvidenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@@locale": "en",
+  "agentDepthAuto": "Automatic",
+  "agentDepthAutoDescription": "Adjusts to your question. Multi-step reviews can use up to 8 rounds.",
+  "agentReceiptUnavailable": "Some bills on this receipt have been removed from this ledger.",
+  "agentReceiptInterrupted": "Your bills were saved. The rest of the reply was interrupted.",
+  "agentReceiptPartlySaved": "Some entries could not be saved. Only the saved entries are shown.",
+  "agentQueryPartial": "Some requested checks are still pending. You can continue from here.",
+  "agentMonthlyReview": "Review this period",
+  "agentMonthlyReviewPrompt": "Review the period shown in Insights. Compare income, expenses and categories with the previous comparable period, and explain the largest changes.",
   "agentActivityPreparing": "Preparing your answer…",
   "agentActivityAwaitingModel": "Waiting for the model…",
   "agentActivityThinking": "Model is thinking…",
   "agentActivityGenerating": "Composing the answer…",
   "agentExecutionCompletedSummary": "Completed {count} operations",
-  "@agentExecutionCompletedSummary": {"placeholders":{"count":{"type":"int"}}},
+  "@agentExecutionCompletedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "agentExecutionFailedSummary": "Some operations did not complete",
   "agentActivityUnknownTool": "Local operation",
   "agentActivityOverview": "Income and expense overview",
@@ -13,11 +115,29 @@
   "agentActivityCategories": "Spending categories",
   "agentActivityLeafCategories": "Detailed categories",
   "agentActivityCategoryScope": "Categories: {categories}",
-  "@agentActivityCategoryScope": {"placeholders":{"categories":{"type":"String"}}},
+  "@agentActivityCategoryScope": {
+    "placeholders": {
+      "categories": {
+        "type": "String"
+      }
+    }
+  },
   "agentActivityReturnedRows": "Returned {count} transactions",
-  "@agentActivityReturnedRows": {"placeholders":{"count":{"type":"int"}}},
+  "@agentActivityReturnedRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "agentActivityReturnedGroups": "Returned {count} groups",
-  "@agentActivityReturnedGroups": {"placeholders":{"count":{"type":"int"}}},
+  "@agentActivityReturnedGroups": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "agentActivityTruncated": "Only part of the results was returned",
   "agentFollowUpRotate": "Another set",
   "agentScrollToLatest": "Back to the latest message",
@@ -35,24 +155,78 @@
   "agentSuggestionSavingPrompt": "Analyze this month's top-level spending categories and shares and the monthly spending trend for the last six months. Offer three to five practical saving tips based on tool results, without inferring personal circumstances. Explain any data limitations.",
   "agentFollowUpTitle": "Explore further",
   "agentFollowUpRange": "{start} to {end} (end exclusive)",
-  "@agentFollowUpRange": {"placeholders":{"start":{"type":"String"},"end":{"type":"String"}}},
+  "@agentFollowUpRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpAllCategories": "all spending categories",
   "agentFollowUpCategoryTitle": "View category shares",
   "agentFollowUpCategoryPrompt": "Show top-level spending category shares for {range}.",
-  "@agentFollowUpCategoryPrompt": {"placeholders":{"range":{"type":"String"}}},
+  "@agentFollowUpCategoryPrompt": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpTrendTitle": "View spending trend",
   "agentFollowUpTrendPrompt": "List monthly spending for {category} during {range}, without month-over-month or year-over-year comparison.",
-  "@agentFollowUpTrendPrompt": {"placeholders":{"category":{"type":"String"},"range":{"type":"String"}}},
+  "@agentFollowUpTrendPrompt": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpCompareTitle": "Compare adjacent months",
   "agentFollowUpComparePrompt": "List monthly spending for {category} during {range}, with month-over-month changes between adjacent months.",
-  "@agentFollowUpComparePrompt": {"placeholders":{"category":{"type":"String"},"range":{"type":"String"}}},
+  "@agentFollowUpComparePrompt": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpLeafTitle": "Explore {category}",
-  "@agentFollowUpLeafTitle": {"placeholders":{"category":{"type":"String"}}},
+  "@agentFollowUpLeafTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpLeafPrompt": "Show subcategory spending shares within the category “{category}” for {range}.",
-  "@agentFollowUpLeafPrompt": {"placeholders":{"category":{"type":"String"},"range":{"type":"String"}}},
+  "@agentFollowUpLeafPrompt": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "agentFollowUpOverviewTitle": "View income and expenses",
   "agentFollowUpOverviewPrompt": "Show total income, expenses and balance for {range}.",
-  "@agentFollowUpOverviewPrompt": {"placeholders":{"range":{"type":"String"}}},
+  "@agentFollowUpOverviewPrompt": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "aiConsentTitle": "Before enabling AI features",
   "aiConsentBody": "AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. Enabling means you consent to the data sharing above.",
   "aiConsentAgree": "Agree & enable",
@@ -217,20 +391,25 @@
   "homeAnnualReportView": "View",
   "widgetTodayExpense": "Today's Expense",
   "widgetConsumptionRhythmTitle": "Spending Rhythm",
-  "widgetConsumptionRhythmRange": "Last 30 Days",
-  "widgetConsumptionRhythmStable": "Steady spending",
+  "widgetConsumptionRhythmRange": "Last 30 days",
+  "widgetConsumptionRhythmStable": "Spending is steady",
   "widgetConsumptionRhythmIncrease": "Faster than last week",
-  "widgetConsumptionRhythmDecrease": "Slower than last week",
-  "widgetConsumptionRhythmEmpty": "No spending this month yet",
-  "widgetBeeTrailTitle": "Recording Bee Trail",
+  "widgetConsumptionRhythmDecrease": "Steadier than last week",
+  "widgetConsumptionRhythmEmpty": "No spending in the last 30 days",
+  "widgetBeeTrailTitle": "Record Bee Trail",
   "widgetBeeTrailStreakSuffix": "days",
-  "widgetBeeTrailCompletion": "This month's completion",
-  "widgetBeeTrailEmpty": "Log today's entry to light it up",
+  "widgetBeeTrailCompletion": "28-day completion",
+  "widgetBeeTrailEmpty": "Add a record to light the first cell",
   "widgetTodayIncome": "Today's Income",
   "widgetMonthExpense": "Month's Expense",
   "widgetMonthIncome": "Month's Income",
   "widgetMonthSuffix": "",
   "widgetToday": "Today",
+  "widgetFrequentCategories": "Frequent categories",
+  "widgetNoFrequentCategories": "No frequent categories",
+  "widgetAccountBalances": "Account balances",
+  "widgetSpendingShare": "Share of spending",
+  "widgetAddExpense": "Add expense",
   "widgetQuickAddLabel": "Add",
   "widgetBudgetTotal": "Total",
   "widgetBudgetRemaining": "Left",
@@ -256,18 +435,39 @@
   "searchBatchChangeCategory": "Change Category",
   "searchBatchDeleteConfirmTitle": "Confirm Delete",
   "searchBatchDeleteConfirmMessage": "Are you sure you want to delete the selected {count} transactions?\nThis action cannot be undone.",
+  "@searchBatchDeleteConfirmMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchBatchSetNoteTitle": "Batch Set Note",
   "searchBatchSetNoteMessage": "Set the same note for the selected {count} transactions",
   "searchBatchSetNoteHint": "Enter note content (leave empty to clear notes)",
   "searchBatchDeleteSuccess": "Successfully deleted {count} transactions",
+  "@searchBatchDeleteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchBatchDeleteFailed": "Delete failed: {error}",
   "searchBatchSetNoteSuccess": "Successfully set note for {count} transactions",
   "searchBatchSetNoteFailed": "Set note failed: {error}",
   "searchBatchChangeCategorySuccess": "Successfully changed category for {count} transactions",
   "searchBatchChangeCategoryFailed": "Change category failed: {error}",
   "searchResultsCount": "{count} results",
-  "searchSummaryIncome": "Income",
-  "searchSummaryExpense": "Expense",
+  "@searchResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchSummaryIncome": "Income total",
+  "searchSummaryExpense": "Expense total",
   "searchFilterTitle": "Filter",
   "searchAmountFilter": "Amount Filter",
   "searchDateFilter": "Date Filter",
@@ -304,6 +504,13 @@
   "splashSecurityFeature1": "• Local data storage, complete privacy control",
   "splashSecurityFeature2": "• Open source code transparency, trustworthy security",
   "splashSecurityFeature3": "• Optional cloud sync, consistent data across devices",
+  "splashPreparingRecords": "Getting your records ready",
+  "splashSecuritySummary": "Local data · Open source",
+  "splashSecurityCaption": "Optional cloud sync. Your data, your choice.",
+  "splashSecurityLocalTitle": "Local storage",
+  "splashSecurityOpenTitle": "Open source",
+  "splashSecuritySyncTitle": "Optional cloud sync",
+  "splashSecurityFootnote": "Start without an account. Cloud sync is optional.",
   "splashInitializing": "Initializing data...",
   "ledgersTitle": "Ledger Management",
   "ledgersNew": "New Ledger",
@@ -448,7 +655,9 @@
   "categoryGenerateDefaultSuccess": "Generated {count} default categories",
   "@categoryGenerateDefaultSuccess": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "categoryGenerateDefaultNoChanges": "Default categories already exist",
@@ -458,7 +667,7 @@
   "categoryIncome": "Income",
   "categoryEmpty": "No categories",
   "categoryDefault": "Default Category",
-  "categoryReorderTip": "Long press to drag and reorder categories",
+  "categoryReorderTip": "Drag the handle on the right to reorder categories",
   "categoryLoadFailed": "Load failed: {error}",
   "@categoryLoadFailed": {
     "placeholders": {
@@ -518,6 +727,13 @@
   "importCancelled": "Import Cancelled",
   "importCompleted": "Import Completed{cancelled}, success {ok}, failed {fail}",
   "importSkippedNonTransactionTypes": "Skipped {count} non-transaction records (debts, etc.)",
+  "@importSkippedNonTransactionTypes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importTransactionFailed": "Import failed, all changes have been rolled back: {error}",
   "importFileOpenError": "Unable to open file picker: {error}",
   "@importFileOpenError": {
@@ -552,8 +768,12 @@
   "mineGreetingNamed": "{greeting}, {name}",
   "@mineGreetingNamed": {
     "placeholders": {
-      "greeting": { "type": "String" },
-      "name": { "type": "String" }
+      "greeting": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
     }
   },
   "mineProfileEditTitle": "Edit profile",
@@ -575,7 +795,11 @@
   "headerSkinFixedPalette": "Own palette",
   "personalizeLockedBySkin": "The skin \"{skin}\" comes with its own palette, so the theme color is set by the skin and can't be changed. Switch to another skin to get your color back.",
   "@personalizeLockedBySkin": {
-    "placeholders": { "skin": { "type": "String" } }
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
   },
   "personalizeFixedSkinAction": "Change skin",
   "headerSkinAurora": "Aurora",
@@ -792,7 +1016,7 @@
   "mineDownloadTitle": "Download & Sync",
   "mineDownloadNeedCloudService": "Available in cloud service mode only",
   "mineDownloadComplete": "Sync Complete",
-  "mineDownloadResult": "Imported: {inserted} records",
+  "mineDownloadResult": "New transactions: {inserted}",
   "mineLoginTitle": "Login",
   "mineLoginSubtitle": "Only needed for sync",
   "cloudReloginTitle": "Re-login",
@@ -825,6 +1049,13 @@
   "mineUpdateDownload": "Download Update",
   "mineFeedback": "Feedback",
   "mineFeedbackSubtitle": "Report issues or suggestions",
+  "feedbackChooseType": "Choose a feedback type",
+  "feedbackBug": "Bug report",
+  "feedbackQuestion": "Usage question",
+  "feedbackFeature": "Feature request",
+  "feedbackBugHint": "Report a crash, error, or unexpected result",
+  "feedbackQuestionHint": "Ask how to use an existing feature",
+  "feedbackFeatureHint": "Suggest a new feature or an improvement",
   "mineHelp": "Help",
   "helpCenterOpenInBrowser": "Open in browser",
   "helpCenterLoadFailed": "Failed to load. Please check your network.",
@@ -864,7 +1095,7 @@
   "categoryNameLabel": "Category Name",
   "categoryNameHint": "Enter category name",
   "categoryNameRequired": "Please enter category name",
-  "categoryNameTooLong": "Category name cannot exceed 4 characters",
+  "categoryNameTooLong": "Category name cannot exceed 10 characters",
   "categoryNameDuplicate": "Category name already exists",
   "categoryIconLabel": "Category Icon",
   "categoryCustomIconTitle": "Custom Icon",
@@ -881,14 +1112,35 @@
   "categoryCreated": "Category \"{name}\" created",
   "categoryCannotDelete": "Cannot delete",
   "categoryCannotDeleteMessage": "This category has {count} transaction records. Please handle them first.",
+  "@categoryCannotDeleteMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "categoryShare": "Share Categories",
   "categoryImport": "Import Categories",
   "categoryClearUnused": "Clear Unused Categories",
   "categoryClearUnusedTitle": "Clear Unused Categories",
   "categoryClearUnusedMessage": "Are you sure you want to delete {count} unused categories? This action cannot be undone.",
+  "@categoryClearUnusedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "categoryClearUnusedListTitle": "Categories to be deleted:",
   "categoryClearUnusedEmpty": "No unused categories",
   "categoryClearUnusedSuccess": "Deleted {count} categories",
+  "@categoryClearUnusedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "categoryClearUnusedFailed": "Clear failed",
   "categoryShareScopeTitle": "Select Scope",
   "categoryShareScopeExpense": "Expense categories only",
@@ -923,6 +1175,7 @@
   "categoryDeleteConfirmMessage": "Are you sure you want to delete category \"{name}\"? This action cannot be undone.",
   "categoryDeleteError": "Delete failed",
   "categoryDeleted": "Category \"{name}\" deleted",
+  "categoryManageChildren": "Manage",
   "categorySubCategoryTitle": "Subcategory",
   "categorySubCategoryDescriptionEnabled": "This category belongs to a parent category",
   "categorySubCategoryDescriptionDisabled": "This is an independent top-level category",
@@ -1176,7 +1429,35 @@
   "authErrorWeakPassword": "Password is too simple, please include letters and numbers, at least 6 characters.",
   "importSelectCsvFile": "Please select a file to import (CSV/TSV/XLSX supported)",
   "exportTitle": "Export",
-  "exportDescription": "Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.",
+  "exportDescription": "Export transactions from the selected ledger to CSV.",
+  "exportDateRange": "Time range",
+  "exportAllDates": "All time",
+  "exportThisMonth": "This month",
+  "exportLastMonth": "Last month",
+  "exportCustomDates": "Custom",
+  "exportCustomDateRangeTitle": "Custom time range",
+  "exportCountingTransactions": "Counting transactions…",
+  "exportRetryCount": "Retry",
+  "exportCountFailed": "Couldn’t count the transactions.",
+  "exportEmptyRange": "There are no transactions in this period. The CSV will contain the header row.",
+  "exportCountedButton": "{count, plural, =1{Export 1 transaction} other{Export {count} transactions}}",
+  "@exportCountedButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "exportCountedShareButton": "{count, plural, =1{Export & share 1 transaction} other{Export & share {count} transactions}}",
+  "@exportCountedShareButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "exportButtonIOS": "Export and Share",
   "exportButtonAndroid": "Export Data",
   "exportSavedTo": "Saved to: {path}",
@@ -1316,7 +1597,7 @@
   "updateLaterButton": "Later",
   "updateDownloadButton": "Download",
   "updateInstallingCachedApk": "Installing cached APK",
-  "updateDownloadComplete": "Download Complete",
+  "updateDownloadComplete": "Download complete",
   "updateInstallStarted": "Download complete, installer started",
   "updateInstallFailed": "Installation failed",
   "updateDownloadFailed": "Download failed",
@@ -1553,7 +1834,7 @@
     }
   },
   "recurringTransactionUsageTitle": "Usage Guide",
-  "recurringTransactionUsageContent": "Recurring transactions are automatically scanned and generated when the app cold starts. After setting a date, the system will create corresponding bills on the first startup after that date. For example: if set to Nov 27, bills will be auto-recorded on the first launch after Nov 27.",
+  "recurringTransactionUsageContent": "Due recurring bills are automatically checked and recorded when opening or resuming the app, or upon saving a rule. Tap a card to edit and preview the next 3 scheduled dates.",
   "ledgerSelectTitle": "Select Ledger",
   "ledgerSelect": "Select Ledger",
   "syncNotConfiguredMessage": "Cloud not configured",
@@ -1830,22 +2111,12 @@
   "widgetGalleryGlanceDesc": "Today's and this month's income and expenses at a glance",
   "widgetGalleryNetWorthDesc": "Total assets, liabilities and net worth trend",
   "widgetGalleryQuickAddTitle": "Quick Add",
-  "widgetGalleryQuickAddDesc": "One-tap entry for your frequent categories",
+  "widgetGalleryQuickAddDesc": "See your frequent categories and tap to add an expense.",
   "widgetGalleryBudgetDesc": "Track your budget progress at a glance",
   "widgetGalleryRecentDesc": "See your latest transactions",
   "widgetGalleryDashboardTitle": "Dashboard",
   "widgetDashboardTitle": "This Month",
   "widgetGalleryDashboardDesc": "Income, trend and recent transactions in one view",
-  "widgetConsumptionRhythmTitle": "Spending Rhythm",
-  "widgetConsumptionRhythmRange": "Last 30 days",
-  "widgetConsumptionRhythmStable": "Spending is steady",
-  "widgetConsumptionRhythmIncrease": "Faster than last week",
-  "widgetConsumptionRhythmDecrease": "Steadier than last week",
-  "widgetConsumptionRhythmEmpty": "No spending in the last 30 days",
-  "widgetBeeTrailTitle": "Record Bee Trail",
-  "widgetBeeTrailStreakSuffix": "days",
-  "widgetBeeTrailCompletion": "28-day completion",
-  "widgetBeeTrailEmpty": "Add a record to light the first cell",
   "widgetGalleryConsumptionRhythmDesc": "See your spending pace across the last 30 days",
   "widgetGalleryBeeTrailDesc": "Build a gentle daily recording habit",
   "widgetSizeSmall": "Small",
@@ -1855,15 +2126,15 @@
   "iosWidgetStep1": "Long press on home screen blank area to enter edit mode",
   "iosWidgetStep2": "Tap the \"+\" button in upper left corner",
   "iosWidgetStep3": "Search and select \"BeeCount\"",
-  "iosWidgetStep4": "Select medium widget and add to home screen",
+  "iosWidgetStep4": "Choose a size and add the widget to your Home Screen",
   "androidWidgetStep1": "Long press on home screen blank area",
   "androidWidgetStep2": "Select \"Widgets\"",
   "androidWidgetStep3": "Find and long press \"BeeCount\" widget",
   "androidWidgetStep4": "Drag to suitable position on home screen",
   "aboutWidget": "About Widget",
-  "widgetDescription": "Widget automatically syncs to display today's and this month's income and expense data, refreshing every 30 minutes. Data updates immediately when app is opened.",
+  "widgetDescription": "Widgets show your latest ledger snapshot. When BeeCount follows the system, the widget can switch its language and appearance on the Home Screen.",
   "widgetQuickEntryTitle": "Quick Entry",
-  "widgetQuickEntryDesc": "Tap the left side of the widget to quickly add an expense, or tap the right side to add an income. You can also use beecount://new?type=transfer via Shortcuts to quickly start a transfer.",
+  "widgetQuickEntryDesc": "On the medium Overview widget, tap the left side to add an expense or the right side to add income. Tap Quick Add to enter an expense. For a transfer, use beecount://new?type=transfer in Shortcuts.",
   "appName": "BeeCount",
   "monthSuffix": "",
   "todayExpense": "Today's Expense",
@@ -1964,43 +2235,79 @@
   "autoBillingNotifyProcessFailedTitle": "❌ Processing failed",
   "autoBillingNotifyProcessFailedBody": "Error: {error}",
   "@autoBillingNotifyProcessFailedBody": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "autoBillingNotifySuccessSingleTitle": "✅ Auto billing succeeded ¥{amount}",
   "@autoBillingNotifySuccessSingleTitle": {
-    "placeholders": { "amount": { "type": "String" } }
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "autoBillingNotifySuccessMultiTitle": "✅ Auto billing succeeded ({count} entries)",
   "@autoBillingNotifySuccessMultiTitle": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "autoBillingNotifySuccessMultiBody": "Total ¥{amount}",
   "@autoBillingNotifySuccessMultiBody": {
-    "placeholders": { "amount": { "type": "String" } }
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "autoBillingNotifySuccessSingleBodyNote": "Note: {note}",
   "@autoBillingNotifySuccessSingleBodyNote": {
-    "placeholders": { "note": { "type": "String" } }
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
   },
   "autoBillingNotifySuccessSingleBodyDefault": "Record created automatically",
   "aiOcrNoLedger": "Ledger not found",
   "aiBillingRateMissingHint": "⚠️ No {currency} rate available — recorded 1:1 for now; use “Reconvert” on the stats page to fix.",
   "@aiBillingRateMissingHint": {
-    "placeholders": { "currency": { "type": "String" } }
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
   },
   "aiPromptVarCurrencies": "Ledger base currency + foreign-currency accounts in use",
   "aiPromptVarBillGuard": "Non-bill filter (injected for screenshot / auto bookkeeping only)",
   "aiPromptMissingVarsHint": "Your custom template is missing these variables, so the matching features stop working: {vars}",
   "@aiPromptMissingVarsHint": {
-    "placeholders": { "vars": { "type": "String" } }
+    "placeholders": {
+      "vars": {
+        "type": "String"
+      }
+    }
   },
   "aiPromptInsertVarSection": "Insert {name} section",
   "@aiPromptInsertVarSection": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "aiPromptVarSectionInserted": "{name} section appended — review, then save",
   "@aiPromptVarSectionInserted": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "aiOcrSuccess": "✅ {type} bill created ¥{amount}",
   "@aiOcrSuccess": {
@@ -2051,8 +2358,12 @@
   "cloudSyncComplete": "Sync complete: pushed {pushed}, pulled {pulled}",
   "@cloudSyncComplete": {
     "placeholders": {
-      "pushed": {"type": "int"},
-      "pulled": {"type": "int"}
+      "pushed": {
+        "type": "int"
+      },
+      "pulled": {
+        "type": "int"
+      }
     }
   },
   "cloudAutoSyncHint": "Auto-sync to cloud after data changes",
@@ -2092,7 +2403,7 @@
   "automationPageTitle": "Automation",
   "automationPageSubtitle": "Recurring transactions and reminder settings",
   "appearanceSettings": "Personalization",
-  "appearanceSettingsDesc": "Theme, font, language, app lock, etc.",
+  "appearanceSettingsDesc": "Theme, text size, language, app lock, etc.",
   "appearanceSettingsPageTitle": "Personalization",
   "appearanceSettingsPageSubtitle": "Appearance, display, security and other app preferences",
   "about": "About",
@@ -2131,13 +2442,17 @@
   "productPromoEmailSubject": "Beta access request - {productName}",
   "@productPromoEmailSubject": {
     "placeholders": {
-      "productName": { "type": "String" }
+      "productName": {
+        "type": "String"
+      }
     }
   },
   "productPromoEmailBody": "Hi,\n\nI'd like to join the closed beta for {productName} on Google Play. My Google account email is:\n\n(please fill in your Gmail / Google account email)\n\nThanks!",
   "@productPromoEmailBody": {
     "placeholders": {
-      "productName": { "type": "String" }
+      "productName": {
+        "type": "String"
+      }
     }
   },
   "logCenterTitle": "Log Center",
@@ -2155,6 +2470,46 @@
   "logCenterClearConfirmMessage": "Are you sure you want to clear all logs? This action cannot be undone.",
   "logCenterCleared": "Logs cleared",
   "logCenterCopied": "Copied to clipboard",
+  "logCenterErrors": "Errors",
+  "logCenterNoErrors": "No error logs",
+  "logCenterOtherLogs": "Other log entries: {count}",
+  "@logCenterOtherLogs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logCenterNoMatches": "No logs match these filters",
+  "logCenterViewAll": "View all logs",
+  "logCenterSearchAll": "Search all logs ({count})",
+  "@logCenterSearchAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logCenterResetFilters": "Reset filters and view all",
+  "logShareTitle": "Share logs",
+  "logShareScope": "All {count} log entries will be shared as recorded.",
+  "@logShareScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logShareOriginalHint": "Original logs may include email addresses, transaction details or server addresses.",
+  "logSharePreview": "File preview",
+  "logShareFullscreen": "Full screen",
+  "logShareSend": "Share TXT file",
+  "logSharePreparing": "Preparing file…",
+  "logShareLoadFailed": "Couldn’t prepare the log file.",
+  "logShareFailed": "Couldn’t open the share sheet. Retry or save this file.",
+  "logShareSaveFile": "Save file",
+  "logShareSaveFailed": "Couldn’t save the file. You can try again.",
+  "logShareSubject": "BeeCount logs",
   "configImportExportTitle": "Config Import/Export",
   "configImportExportSubtitle": "Backup and restore app configurations",
   "configImportExportInfoTitle": "Feature Description",
@@ -2251,7 +2606,7 @@
   "ledgersConflictUploading": "Uploading...",
   "ledgersConflictDownloading": "Downloading...",
   "ledgersConflictUploadSuccess": "Upload successful",
-  "ledgersConflictDownloadSuccess": "Download successful, merged {inserted} transactions",
+  "ledgersConflictDownloadSuccess": "Download complete. New transactions: {inserted}",
   "@ledgersConflictDownloadSuccess": {
     "placeholders": {
       "inserted": {
@@ -2359,7 +2714,7 @@
   "aiChatTitle": "AI Assistant",
   "aiChatClearHistory": "Clear History",
   "aiChatClearHistoryDialogTitle": "Clear Conversation History",
-  "aiChatClearHistoryDialogContent": "Are you sure you want to clear all conversation records? This action cannot be undone.",
+  "aiChatClearHistoryDialogContent": "Clear the messages in this conversation? Entries you have saved will stay in your ledger.",
   "aiChatInputHint": "e.g.: Bought a coffee for $35",
   "aiQuickCommandsTitle": "Try a task",
   "agentSuggestionOverviewTitle": "This month's totals",
@@ -2376,7 +2731,9 @@
   "aiChatEmptyTransactionCount": "{count} recorded",
   "@aiChatEmptyTransactionCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiChatEmptyQuestionExample": "Try asking: What did I spend the most on this month?",
@@ -2406,22 +2763,33 @@
   "agentNativeToolsUnsupported": "This model can chat normally, but it does not support the native tool calls required to read or change ledger data. Open Settings > AI Settings > Provider Management to test or switch models.",
   "agentTurnTimedOut": "The AI response timed out. Please try again shortly.",
   "agentRecordIncomplete": "The transaction details are incomplete. Please include an amount and purpose, then try again.",
+
   "agentRecordCreated": "Created {count, plural, =1{1 transaction} other{{count} transactions}}.",
   "@agentRecordCreated": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "agentStepsExceeded": "This request took too many steps. Please simplify it and try again.",
   "agentExecutingTool": "Working: {tool}",
   "@agentExecutingTool": {
-    "placeholders": {"tool": {}}
+    "placeholders": {
+      "tool": {}
+    }
   },
   "agentToolCompleted": "Done: {tool}",
   "@agentToolCompleted": {
-    "placeholders": {"tool": {}}
+    "placeholders": {
+      "tool": {}
+    }
   },
   "agentToolFailed": "Could not complete: {tool}",
   "@agentToolFailed": {
-    "placeholders": {"tool": {}}
+    "placeholders": {
+      "tool": {}
+    }
   },
   "agentToolQueryTransactions": "query transactions",
   "agentToolSpendingSummary": "summarize spending",
@@ -2440,7 +2808,11 @@
   "agentPermissionsDefaultsActive": "All tools are using their default policies",
   "agentPermissionsModifiedCount": "{count} custom settings",
   "@agentPermissionsModifiedCount": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "agentPermissionsRestoreDefaults": "Restore defaults",
   "agentPermissionsRestoreTitle": "Restore default permissions?",
@@ -2463,7 +2835,11 @@
   "agentAuthorizationTitle": "Allow Agent action?",
   "agentAuthorizationCurrentLedger": "Ledger: current ledger (ID {ledgerId})",
   "@agentAuthorizationCurrentLedger": {
-    "placeholders": {"ledgerId": {"type": "int"}}
+    "placeholders": {
+      "ledgerId": {
+        "type": "int"
+      }
+    }
   },
   "agentAuthorizationAllLedgers": "Ledger: all accessible ledgers",
   "agentAuthorizationParameters": "Information used this time",
@@ -3033,8 +3409,8 @@
   "billingDay": "Billing Day",
   "paymentDueDay": "Payment Due Day",
   "creditUsed": "Used",
-  "creditAvailable": "Available",
-  "creditCardOwed": "Owed",
+  "creditAvailable": "Est. available",
+  "creditCardOwed": "Current debt",
   "dayOfMonth": "{day}th of each month",
   "@dayOfMonth": {
     "placeholders": {
@@ -3120,8 +3496,10 @@
   "budgetManagementDesc": "Set monthly budget and control spending",
   "budgetSetupHint": "Set a budget to control monthly spending",
   "budgetSetupAction": "Set up",
-
-
+  "cloudSyncPushConflicts": "Cloud retained its version for {count} conflicting edit(s).",
+  "@cloudSyncPushConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "cloudSyncPushUnconfirmed": "{count} change(s) have not been confirmed and remain queued.",
+  "@cloudSyncPushUnconfirmed": {"placeholders": {"count": {"type": "int"}}},
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",
@@ -3136,7 +3514,9 @@
   "syncHealthCheckFailed": "Check failed: {msg}",
   "@syncHealthCheckFailed": {
     "placeholders": {
-      "msg": { "type": "String" }
+      "msg": {
+        "type": "String"
+      }
     }
   },
   "syncHealthHasDiff": "Diff detected; auto-synced",
@@ -3151,20 +3531,27 @@
   "syncHealthRowCategory": "Categories",
   "syncHealthRowTag": "Tags",
   "syncHealthRowUnpushed": "Pending pushes",
+  "syncHealthRecentConflicts": "{count, plural, =1{In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.} other{In the past 7 days, Cloud could not accept {count} local edits because of version conflicts.}}",
+  "@syncHealthRecentConflicts": {"placeholders": {"count": {"type": "int"}}},
   "syncHealthValue": "Local {local} · Cloud {remote}",
   "@syncHealthValue": {
     "placeholders": {
-      "local": { "type": "int" },
-      "remote": { "type": "int" }
+      "local": {
+        "type": "int"
+      },
+      "remote": {
+        "type": "int"
+      }
     }
   },
   "syncHealthValueRemoteMissing": "Local {local} · Cloud —",
   "@syncHealthValueRemoteMissing": {
     "placeholders": {
-      "local": { "type": "int" }
+      "local": {
+        "type": "int"
+      }
     }
   },
-
   "twofaChallengeTitle": "Two-factor authentication",
   "twofaMethodTotp": "Code",
   "twofaMethodRecovery": "Recovery code",
@@ -3175,7 +3562,9 @@
   "twofaCountdown": "Time remaining {time}",
   "@twofaCountdown": {
     "placeholders": {
-      "time": { "type": "String" }
+      "time": {
+        "type": "String"
+      }
     }
   },
   "twofaVerifyButton": "Verify",
@@ -3185,7 +3574,9 @@
   "twofaStatusEnabledAt": "Enabled on {date}",
   "@twofaStatusEnabledAt": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
   "twofaStatusManageHint": "Manage from the Web app (enable / disable / regenerate recovery codes)",
@@ -3202,17 +3593,53 @@
   "sharedJoinPreviewButton": "Verify code",
   "sharedJoinAcceptButton": "Join",
   "sharedJoinInvitedBy": "{name} invited you to join",
-  "@sharedJoinInvitedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedJoinInvitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedJoinRoleLine": "Role: {role}",
-  "@sharedJoinRoleLine": { "placeholders": { "role": { "type": "String" } } },
+  "@sharedJoinRoleLine": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
   "sharedJoinExpiresInMinutes": "Expires in {n} min",
-  "@sharedJoinExpiresInMinutes": { "placeholders": { "n": { "type": "int" } } },
+  "@sharedJoinExpiresInMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sharedJoinExpiresInHours": "Expires in {n}h",
-  "@sharedJoinExpiresInHours": { "placeholders": { "n": { "type": "int" } } },
+  "@sharedJoinExpiresInHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sharedJoinExpiresInDays": "Expires in {n}d",
-  "@sharedJoinExpiresInDays": { "placeholders": { "n": { "type": "int" } } },
+  "@sharedJoinExpiresInDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sharedJoinSuccess": "Joined \"{name}\"",
-  "@sharedJoinSuccess": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedJoinSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedJoinCodeFormatError": "Invite code must be 6 letters/digits.",
   "sharedJoinInvalidOrExpired": "Invite code is invalid or expired. Ask the inviter for a new one.",
   "sharedJoinAlreadyMember": "You are already a member of this ledger.",
@@ -3221,24 +3648,48 @@
   "sharedInviteFormRole": "Role",
   "sharedInviteFormExpiry": "Valid for",
   "sharedInviteExpiryHours": "{n} h",
-  "@sharedInviteExpiryHours": { "placeholders": { "n": { "type": "int" } } },
+  "@sharedInviteExpiryHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sharedInviteExpiryDays": "{n} day",
-  "@sharedInviteExpiryDays": { "placeholders": { "n": { "type": "int" } } },
+  "@sharedInviteExpiryDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sharedInviteGenerate": "Generate invite code",
   "sharedInviteGenerateAnother": "Generate another code",
   "sharedInviteCopyCode": "Copy code",
   "sharedInviteCopyLink": "Copy link",
   "sharedInviteShareLink": "Share link",
   "sharedInviteExpiresAt": "Expires at {dt}",
-  "@sharedInviteExpiresAt": { "placeholders": { "dt": { "type": "String" } } },
+  "@sharedInviteExpiresAt": {
+    "placeholders": {
+      "dt": {
+        "type": "String"
+      }
+    }
+  },
   "sharedInviteWarning": "⚠️ Don't post invite codes to public groups / social. Anyone with the code can join. Revoke and regenerate from Members if leaked.",
   "sharedInviteInstruction": "Send the code or short link to the other person. After they install BeeCount, they can tap the link or enter the code from \"Me → Join shared ledger\".",
   "sharedInviteShareText": "I'm inviting you to BeeCount shared ledger \"{ledger}\".\n\nCode: {code}\nLink: {url}\n\nTap the link, or open BeeCount → Me → Join shared ledger and enter this code.",
   "@sharedInviteShareText": {
     "placeholders": {
-      "ledger": { "type": "String" },
-      "code": { "type": "String" },
-      "url": { "type": "String" }
+      "ledger": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
     }
   },
   "sharedMembersPageTitle": "Members",
@@ -3247,27 +3698,69 @@
   "sharedMembersLeaveCta": "Leave ledger",
   "sharedMembersLeaveTitle": "Leave ledger",
   "sharedMembersLeaveConfirm": "After leaving \"{name}\" you won't be able to access its transactions. Continue?",
-  "@sharedMembersLeaveConfirm": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedMembersLeaveConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedMembersLeaveDone": "Left the ledger",
   "sharedMembersRemoveTitle": "Remove member",
   "sharedMembersRemoveCta": "Remove this member",
   "sharedMembersRemoveConfirm": "Remove {name}? They will immediately lose access to this ledger.",
-  "@sharedMembersRemoveConfirm": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedMembersRemoveConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedMembersRemoved": "Member removed",
   "sharedMembersTransferTitle": "Transfer ownership",
   "sharedMembersTransferTo": "Transfer to this member",
   "sharedMembersTransferConfirm": "Transfer ownership to {name}? You will become an editor and can no longer invite, rename, or delete the ledger.",
-  "@sharedMembersTransferConfirm": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedMembersTransferConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedMembersTransferConfirmCta": "Transfer",
   "sharedMembersTransferDone": "Ownership transferred",
   "sharedTxRecordedBy": "recorded by {name}",
-  "@sharedTxRecordedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedTxRecordedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedTxCreatedBy": "Created by {name}",
-  "@sharedTxCreatedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedTxCreatedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedTxEditedBy": "Last edited by {name}",
-  "@sharedTxEditedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedTxEditedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedTxCreatedAndEditedBy": "Created and edited by {name}",
-  "@sharedTxCreatedAndEditedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@sharedTxCreatedAndEditedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "sharedRequiresCloudSync": "Please enable cloud sync first",
   "sharedMembersStatsTitle": "Member balances",
   "sharedMembersStatsEmpty": "No transactions yet",
@@ -3275,7 +3768,13 @@
   "sharedMembersStatsIncome": "Income",
   "sharedMembersStatsExpense": "Expense",
   "sharedMembersStatsTxCount": "{count} tx",
-  "@sharedMembersStatsTxCount": { "placeholders": { "count": { "type": "int" } } },
+  "@sharedMembersStatsTxCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "maintenanceOrphanCleanupTitle": "Data Cleanup",
   "maintenanceOrphanCleanupSubtitle": "Detect and clean local orphan data",
   "maintenanceOrphanRescan": "Rescan",
@@ -3284,56 +3783,152 @@
   "maintenanceOrphanGroupFile": "File orphans",
   "maintenanceOrphanGroupSync": "Sync state orphans",
   "maintenanceOrphanSummary": "Found {count} issue(s)",
-  "@maintenanceOrphanSummary": { "placeholders": { "count": { "type": "int" } } },
+  "@maintenanceOrphanSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "maintenanceOrphanSummarySize": "Reclaimable space ~ {size}",
-  "@maintenanceOrphanSummarySize": { "placeholders": { "size": { "type": "String" } } },
+  "@maintenanceOrphanSummarySize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "maintenanceOrphanSelectAll": "Select all",
   "maintenanceOrphanDeselectAll": "Deselect all",
   "maintenanceOrphanDeleteOne": "Delete this",
   "maintenanceOrphanSelectedHint": "{count} selected",
-  "@maintenanceOrphanSelectedHint": { "placeholders": { "count": { "type": "int" } } },
+  "@maintenanceOrphanSelectedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "maintenanceOrphanCleanSelected": "Clean selected",
   "maintenanceOrphanConfirmTitle": "Confirm cleanup",
   "maintenanceOrphanConfirmDeleteOne": "Delete \"{title}\"? This cannot be undone.",
-  "@maintenanceOrphanConfirmDeleteOne": { "placeholders": { "title": { "type": "String" } } },
+  "@maintenanceOrphanConfirmDeleteOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "maintenanceOrphanConfirmDeleteBatch": "Delete the {count} selected item(s)? This cannot be undone.",
-  "@maintenanceOrphanConfirmDeleteBatch": { "placeholders": { "count": { "type": "int" } } },
+  "@maintenanceOrphanConfirmDeleteBatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "maintenanceOrphanCleanSuccess": "Cleaned {count} item(s)",
-  "@maintenanceOrphanCleanSuccess": { "placeholders": { "count": { "type": "int" } } },
+  "@maintenanceOrphanCleanSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "maintenanceOrphanCleanPartial": "Cleaned {ok} item(s), {fail} failed",
-  "@maintenanceOrphanCleanPartial": { "placeholders": { "ok": { "type": "int" }, "fail": { "type": "int" } } },
+  "@maintenanceOrphanCleanPartial": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "fail": {
+        "type": "int"
+      }
+    }
+  },
   "syncProgressTitle": "Syncing",
   "syncProgressCount": "{applied} / {total}",
-  "@syncProgressCount": { "placeholders": { "applied": { "type": "int" }, "total": { "type": "int" } } },
+  "@syncProgressCount": {
+    "placeholders": {
+      "applied": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "exchangeRatePageTitle": "Exchange Rates",
   "exchangeRateEntrySubtitle": "Auto-fetched rates with manual override",
   "baseCurrencyLabel": "Primary Currency",
   "rateSourceAuto": "Auto",
   "rateSourceManual": "Manual",
   "rateUpdatedAt": "Updated {date}",
-  "@rateUpdatedAt": {"placeholders": {"date": {"type": "String"}}},
+  "@rateUpdatedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "rateNotFetched": "Not fetched",
   "rateTapToSet": "Tap to set manually",
   "rateEditTitle": "Edit Rate",
   "rateInverseHint": "Inverse: 1 {base} ≈ {rate} {quote}",
-  "@rateInverseHint": {"placeholders": {"base": {"type": "String"}, "rate": {"type": "String"}, "quote": {"type": "String"}}},
+  "@rateInverseHint": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "quote": {
+        "type": "String"
+      }
+    }
+  },
   "rateResetToAuto": "Reset to auto",
   "rateRefreshSuccess": "Rates updated",
   "rateRefreshFailed": "Fetch failed, you can set rates manually",
   "ratesEmptyHint": "Rates appear here once your accounts use different currencies",
   "rateDisclaimer": "Source: open exchange-rate data, updated daily. Conversion is for reference only and may differ from bank rates.",
   "convertedNetWorth": "Net worth (in {currency})",
-  "@convertedNetWorth": {"placeholders": {"currency": {"type": "String"}}},
+  "@convertedNetWorth": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "convertedFootnote": "Converted at {date} rates, tap to manage",
-  "@convertedFootnote": {"placeholders": {"date": {"type": "String"}}},
+  "@convertedFootnote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "convertedPartialWarning": "{currencies} not converted, tap to set rates",
-  "@convertedPartialWarning": {"placeholders": {"currencies": {"type": "String"}}},
+  "@convertedPartialWarning": {
+    "placeholders": {
+      "currencies": {
+        "type": "String"
+      }
+    }
+  },
   "unconvertedBadge": "Not converted",
   "commonDetail": "Detail",
   "conversionDetailTitle": "Conversion Details",
   "assetConversionToggle": "Convert to primary currency",
   "rateManualApplied": "Applied {count} manual rates",
-  "@rateManualApplied": {"placeholders": {"count": {"type": "int"}}},
+  "@rateManualApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "netWorthTrendTitle": "Net Worth Trend",
   "netWorthTrend3M": "3M",
   "netWorthTrend6M": "6M",
@@ -3342,7 +3937,7 @@
   "netWorthTrendLineNet": "Net Worth",
   "netWorthTrendLineAssets": "Total Assets",
   "netWorthTrendLineLiabilities": "Total Liabilities",
-  "netWorthTrendMultiCurrencyNote": "Historical net worth is the raw sum of each currency, not converted",
+  "netWorthTrendMultiCurrencyNote": "Converted to the base currency at current rates. Accounts without a rate are excluded.",
   "txFlagExcludeFromStats": "Exclude from income/expense",
   "txFlagExcludeFromBudget": "Exclude from budget",
   "txFlagMoreOptions": "More options",
@@ -3356,20 +3951,41 @@
   "transactionDoubleTapHint": "Double tap",
   "transactionSavedNextCategory": "Saved. Choose another category.",
   "txConvertedPreview": "≈ {amount} {currency}",
-  "@txConvertedPreview": { "placeholders": { "amount": {}, "currency": {} } },
+  "@txConvertedPreview": {
+    "placeholders": {
+      "amount": {},
+      "currency": {}
+    }
+  },
   "txRateMissingHint": "Please enter the rate for this entry before saving",
   "txCrossCurrencyTransferBlocked": "Cross-currency transfers are not supported yet. Record two entries or use same-currency accounts.",
   "ledgerBaseCurrencyLabel": "Primary currency",
   "statsConvertedFootnote": "Includes foreign currency, converted to {currency} at entry-time rates",
-  "@statsConvertedFootnote": { "placeholders": { "currency": {} } },
+  "@statsConvertedFootnote": {
+    "placeholders": {
+      "currency": {}
+    }
+  },
   "ledgerCurrencyChangeRecalcHint": "Changing the base currency will reconvert all history at current rates",
   "recalcForeignTxBanner": "Unconverted foreign-currency transactions detected in this ledger",
   "recalcForeignTxAction": "Reconvert at current rates",
   "recalcForeignTxDone": "Reconverted {count} foreign-currency transactions",
-  "@recalcForeignTxDone": { "placeholders": { "count": {} } },
+  "@recalcForeignTxDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "txCurrencyPickerTitle": "Select currency",
   "recalcSyncCountHint": "{count} transactions will be reconverted and synced",
-  "@recalcSyncCountHint": { "placeholders": { "count": {} } },
+  "@recalcSyncCountHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "exportCsvHeaderCurrency": "Currency",
   "importFieldCurrency": "Currency",
   "currencyMOP": "Macau Pataca",
@@ -3488,7 +4104,13 @@
   "agentExecutionDepthEntry": "Execution depth",
   "agentExecutionDepthEntryDescription": "Higher limits can handle more steps but may take longer.",
   "agentExecutionDepthSelected": "Up to {turns} model turns",
-  "@agentExecutionDepthSelected": {"placeholders": {"turns": {"type": "int"}}},
+  "@agentExecutionDepthSelected": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      }
+    }
+  },
   "agentExecutionDepthChooseTitle": "Execution depth",
   "agentExecutionDepthQuick": "Quick",
   "agentExecutionDepthStandard": "Standard",
@@ -3567,20 +4189,26 @@
   "aiChatRecordSuccessMany": "✅ Recorded {count} transactions",
   "@aiChatRecordSuccessMany": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "agentEmptyFinalReply": "Done.",
   "creditCardReminderDueSoonTitle": "{accountName} payment due soon",
   "@creditCardReminderDueSoonTitle": {
     "placeholders": {
-      "accountName": { "type": "String" }
+      "accountName": {
+        "type": "String"
+      }
     }
   },
   "creditCardReminderDueBody": "Payment due on day {paymentDueDay} of each month, please repay on time",
   "@creditCardReminderDueBody": {
     "placeholders": {
-      "paymentDueDay": { "type": "int" }
+      "paymentDueDay": {
+        "type": "int"
+      }
     }
   },
   "reminderBackupChannelName": "Recording reminder (backup)",
@@ -3596,13 +4224,17 @@
   "appLinkOpenPage": "Open page: {page}",
   "@appLinkOpenPage": {
     "placeholders": {
-      "page": { "type": "String" }
+      "page": {
+        "type": "String"
+      }
     }
   },
   "appLinkUnknownAction": "Unknown action: {action}",
   "@appLinkUnknownAction": {
     "placeholders": {
-      "action": { "type": "String" }
+      "action": {
+        "type": "String"
+      }
     }
   },
   "appLinkNoLedger": "Select a ledger first",
@@ -3611,7 +4243,9 @@
   "appLinkCategoryNotFound": "Not recorded: category \"{name}\" does not exist",
   "@appLinkCategoryNotFound": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "appLinkTypeIncome": "Income",
@@ -3620,140 +4254,210 @@
   "appLinkRecorded": "Recorded {type} {amount}",
   "@appLinkRecorded": {
     "placeholders": {
-      "type": { "type": "String" },
-      "amount": { "type": "String" }
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "appLinkRecordSuccess": "Transaction recorded",
   "appLinkParamError": "Invalid parameters: {message}",
   "@appLinkParamError": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "appLinkRecordFailed": "Recording failed: {error}",
   "@appLinkRecordFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "appLinkTextDone": "Text processing done",
   "appLinkTextFailed": "Text billing failed: {error}",
   "@appLinkTextFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "appLinkNoText": "No text content provided",
   "orphanBudgetTitle": "Budget #{id}",
   "@orphanBudgetTitle": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanBudgetNoLedger": "{type} · ¥{amount} · ledger deleted (id={id})",
   "@orphanBudgetNoLedger": {
     "placeholders": {
-      "type": { "type": "String" },
-      "amount": { "type": "String" },
-      "id": { "type": "String" }
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanAttachmentRowTitle": "Attachment row #{id}",
   "@orphanAttachmentRowTitle": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanAttachmentNoTx": "{fileName} · transaction deleted (txId={id})",
   "@orphanAttachmentNoTx": {
     "placeholders": {
-      "fileName": { "type": "String" },
-      "id": { "type": "String" }
+      "fileName": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanTagLinkTitle": "Tag link #{id}",
   "@orphanTagLinkTitle": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanTagLinkNoTx": "transaction deleted (txId={txId}, tagId={tagId})",
   "@orphanTagLinkNoTx": {
     "placeholders": {
-      "txId": { "type": "String" },
-      "tagId": { "type": "String" }
+      "txId": {
+        "type": "String"
+      },
+      "tagId": {
+        "type": "String"
+      }
     }
   },
   "orphanTagLinkNoTag": "tag deleted (txId={txId}, tagId={tagId})",
   "@orphanTagLinkNoTag": {
     "placeholders": {
-      "txId": { "type": "String" },
-      "tagId": { "type": "String" }
+      "txId": {
+        "type": "String"
+      },
+      "tagId": {
+        "type": "String"
+      }
     }
   },
   "orphanTxTitle": "Transaction #{id}",
   "@orphanTxTitle": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanTxNoMissing": "{type} · ¥{amount} · {missing} deleted",
   "@orphanTxNoMissing": {
     "placeholders": {
-      "type": { "type": "String" },
-      "amount": { "type": "String" },
-      "missing": { "type": "String" }
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "missing": {
+        "type": "String"
+      }
     }
   },
   "orphanTxNoCategory": "{type} · ¥{amount} · category deleted (categoryId={id})",
   "@orphanTxNoCategory": {
     "placeholders": {
-      "type": { "type": "String" },
-      "amount": { "type": "String" },
-      "id": { "type": "String" }
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanSubcategoryTitle": "Subcategory \"{name}\" #{id}",
   "@orphanSubcategoryTitle": {
     "placeholders": {
-      "name": { "type": "String" },
-      "id": { "type": "String" }
+      "name": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanSubcategoryNoParent": "{kind} · parent category deleted (parentId={id})",
   "@orphanSubcategoryNoParent": {
     "placeholders": {
-      "kind": { "type": "String" },
-      "id": { "type": "String" }
+      "kind": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanBudgetNoCategory": "{type} · ¥{amount} · category deleted (categoryId={id})",
   "@orphanBudgetNoCategory": {
     "placeholders": {
-      "type": { "type": "String" },
-      "amount": { "type": "String" },
-      "id": { "type": "String" }
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanSharedSubcategoryTitle": "Shared subcategory \"{name}\"",
   "@orphanSharedSubcategoryTitle": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "orphanSharedSubcategoryNoParent": "parent category deleted (parentSyncId={id})",
   "@orphanSharedSubcategoryNoParent": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanSharedTagOverrideTitle": "Shared tag override",
   "orphanSharedTagNoTx": "transaction deleted (txSyncId={txId}, tagSyncId={tagId})",
   "@orphanSharedTagNoTx": {
     "placeholders": {
-      "txId": { "type": "String" },
-      "tagId": { "type": "String" }
+      "txId": {
+        "type": "String"
+      },
+      "tagId": {
+        "type": "String"
+      }
     }
   },
   "orphanFileNoRef": "Attachment file has no DB reference",
@@ -3762,15 +4466,23 @@
   "orphanSyncChangeTitle": "Sync change #{id}",
   "@orphanSyncChangeTitle": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "orphanSyncChangeNoEntity": "{entityType} · {action} · entity deleted (syncId={id})",
   "@orphanSyncChangeNoEntity": {
     "placeholders": {
-      "entityType": { "type": "String" },
-      "action": { "type": "String" },
-      "id": { "type": "String" }
+      "entityType": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "customIconFileMissing": "Image file does not exist",
@@ -3780,7 +4492,9 @@
   "customIconSaveFailed": "Failed to save icon: {error}",
   "@customIconSaveFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "sharePosterAppText": "BeeCount - Simple Ledger",
@@ -3789,7 +4503,9 @@
   "aiProviderMissingTextModelFor": "Provider {name} has no text model configured",
   "@aiProviderMissingTextModelFor": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "aiProviderNotConfiguredTextUsable": "No usable text chat provider configured",
@@ -3803,25 +4519,33 @@
   "xlsxParseFailed": "Failed to parse Excel file: {error}",
   "@xlsxParseFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "rateFetchAllSourcesFailed": "All sources failed: {errors}",
   "@rateFetchAllSourcesFailed": {
     "placeholders": {
-      "errors": { "type": "String" }
+      "errors": {
+        "type": "String"
+      }
     }
   },
   "rateFetchSourcePayloadInvalid": "Unexpected payload from exchange rate source {source}",
   "@rateFetchSourcePayloadInvalid": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "donationPurchaseFailedWith": "Purchase failed: {error}",
   "@donationPurchaseFailedWith": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "donationPurchaseRequestFailed": "Purchase request failed",
@@ -3830,10 +4554,11 @@
   "donationRestoreFailed": "Restore purchases failed: {error}",
   "@donationRestoreFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
-  "updateDownloadComplete": "Download complete",
   "updateDownloadDone": "Done",
   "attachmentArchiveMissing": "The archive file does not exist",
   "attachmentArchiveInvalidFormat": "Invalid archive format: metadata.json is missing",
@@ -3846,13 +4571,17 @@
   "configExportFileMissing": "The file does not exist: {path}",
   "@configExportFileMissing": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "ledgerTargetIdExists": "Target ledger ID already exists: {id}",
   "@ledgerTargetIdExists": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "ledgerMissing": "The ledger does not exist",
@@ -3862,20 +4591,1460 @@
   "syncHealthLedgerMissing": "Ledger {id} not found locally",
   "@syncHealthLedgerMissing": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "logExportTitle": "=== BeeCount log export ===",
   "logExportTime": "Exported at: {time}",
   "@logExportTime": {
     "placeholders": {
-      "time": { "type": "String" }
+      "time": {
+        "type": "String"
+      }
     }
   },
   "logExportCount": "Log entries: {count}",
   "@logExportCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
-  }
+  },
+  "creditCardOverpayment": "Overpayment",
+  "creditCardDebtHint": "Enter your total outstanding debt as a positive amount; enter 0 if none.",
+  "creditCardOverpaymentHint": "Enter the positive amount remaining on the card after overpaying.",
+  "creditCardAmountInvalid": "Enter a valid amount; credit-card debt or overpayment must be non-negative.",
+  "creditCardReminderDueRequired": "Set a payment due day before enabling reminders.",
+  "creditCardEstimateHint": "Estimated from recorded transactions; check your bank for the actual available amount.",
+  "accountAllFlows": "All transactions",
+  "accountOutflows": "Expenses & transfers out",
+  "accountInflows": "Income & transfers in",
+  "positiveAssetBalance": "Positive asset balances",
+  "negativeAssetBalanceHint": "Negative account balances are deducted from total assets.",
+  "importAccountCurrencyPreview": "Confirm account currencies",
+  "importAccountCurrencyPreviewHint": "Accounts use statement currencies. Conflicting currencies are split without changing existing accounts. Missing currencies follow an existing account, an unambiguous account currency, or the ledger currency.",
+  "importCurrencyInvalid": "Invalid currency; correct this row:",
+  "transactionReceiptAction": "Generate receipt",
+  "transactionReceiptTitle": "Transaction receipt",
+  "transactionReceiptFields": "Choose what appears on your receipt",
+  "transactionReceiptLedger": "Ledger",
+  "transactionReceiptTags": "Tags",
+  "transactionReceiptFooter": "Little moments, thoughtfully recorded",
+  "transactionReceiptUnavailable": "Unable to generate a receipt. Check that this transaction still exists.",
+  "transactionReceiptShareFailed": "Unable to share. Please try again.",
+  "v4RecordingMoreCategories": "More categories",
+  "v4RecordingCategoryColumns": "Quick categories per row",
+  "v4RecordingCategoryColumnsFour": "4 (default)",
+  "v4RecordingCategoryColumnsFive": "5",
+  "v4RecordingCategoryColumnsScope": "Applies to income and expense entry on this device",
+  "v4RecordingCategorySort": "Category order",
+  "v4RecordingCategorySortCustom": "Custom",
+  "v4RecordingCategorySortCount": "By count",
+  "v4RecordingCategorySortRecent": "Recent",
+  "v4RecordingCategorySortHint": "Recent uses transaction dates in the current ledger",
+  "v4RecordingCalculationHint": "Calculate with + − × ÷",
+  "v4RecordingSaveNext": "Save & add another",
+  "v4RecordingClearAmount": "Clear amount",
+  "v4RecordingSelectCategory": "Choose a category",
+  "v4RecordingSaveFailed": "Could not save. Please try again.",
+  "v4RecordingCategoriesFailed": "Could not load categories",
+  "v4RecordingRetry": "Retry",
+  "v4RecordingDiscardTitle": "Discard this entry?",
+  "v4RecordingDiscardMessage": "Your unsaved amount, note and selections will be cleared.",
+  "v4RateInvalid": "Enter a valid exchange rate greater than 0",
+  "v4RecordingConvertedLabel": "In {currency}",
+  "@v4RecordingConvertedLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "v4CategoryToolsTitle": "Category tools",
+  "v4CategoryToolsHint": "Sort, import, share and default categories",
+  "v4AttachmentPending": "Pending save",
+  "v4ClearSelection": "Clear selection",
+  "v4HomeAllTransactions": "All transactions",
+  "v4HomeBatch": "Batch",
+  "v4HomeMonthShare": "Share monthly summary",
+  "v4HomeBrandShow": "Show BeeCount branding",
+  "v4HomeBrandHide": "Hide BeeCount branding",
+  "v4HomeMonthExpense": "Monthly expenses",
+  "v4HomeMonthIncome": "Monthly income",
+  "v4HomeMonthBalance": "Monthly balance",
+  "v4AmountsShow": "Show amounts",
+  "v4AmountsHide": "Hide amounts",
+  "v4SearchTitle": "Search transactions",
+  "v4SearchRecent": "Recent searches",
+  "v4SearchClearHistory": "Clear search history",
+  "v4SearchInvert": "Invert selection",
+  "v4SearchScope": "Change scope",
+  "v4SearchOriginalAmount": "Original amount",
+  "v4SearchLedgerAmount": "Converted amount",
+  "v4SearchInvalidRange": "Enter valid nonnegative amounts and check the range",
+  "v4SearchSetTags": "Set tags",
+  "v4SearchTagsSaved": "Tags updated for selected transactions",
+  "v4SearchAll": "All",
+  "v4SearchHint": "Search notes, categories, amounts or tags",
+  "v4SearchFilterActive": "Filters applied",
+  "v4SearchSelected": "{count} selected transactions",
+  "@v4SearchSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4DetailMonth": "Month",
+  "v4DetailYear": "Year",
+  "v4DetailCumulative": "All time",
+  "v4DetailCustom": "Custom range",
+  "v4DetailTrend": "Cumulative amount",
+  "v4DetailShare": "Share",
+  "v4DetailMissingCategory": "This category no longer exists",
+  "v4DetailRecent": "Recent transactions",
+  "v4DetailCollapse": "Show fewer",
+  "v4DetailCategoryChildren": "Parent category · {count} subcategories",
+  "@v4DetailCategoryChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4DetailAmountLabel": "{kind} · {period}",
+  "@v4DetailAmountLabel": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "v4DetailAllTransactions": "View all {count} transactions",
+  "@v4DetailAllTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4DetailRecord": "Record in {name}",
+  "@v4DetailRecord": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "v4MineCloudGroup": "Cloud and sync",
+  "v4MineFeaturesGroup": "Features",
+  "v4MineHelpGroup": "Help and information",
+  "v4MineSupportGroup": "Support us",
+  "v4ConfigImportWarning": "Import replaces existing configuration. Back up your current configuration first.",
+  "v4CategoryPresetIcons": "Preset icons",
+  "v4CategoryCommonIcons": "Common",
+  "v4CategoryImageHint": "Keep original colors and transparency. Crop to a square after choosing.",
+  "welcomePreferencesLater": "You can change these preferences later.",
+  "welcomeRestoreTitle": "Welcome back.",
+  "welcomeRestoreDescription": "Restore your familiar ledgers and keep recording your days.",
+  "welcomeReadyDescription": "Record your days with confidence. Your data stays in your control.",
+  "welcomeCloudLater": "No setup is needed now. Enable it later in Me > Cloud services.",
+  "welcomeSelectBackup": "Choose backup file",
+  "welcomeRestoreContinue": "Import and continue",
+  "welcomeRestoreLedgersAccounts": "Ledgers and accounts",
+  "welcomeRestoreCategoriesTags": "Categories and tags",
+  "welcomeRestoreSettings": "App settings and preferences",
+  "welcomeAttachmentRestoreTitle": "Bring your memories back, too.",
+  "welcomeAttachmentRestoreDescription": "Restore receipts and their transaction links, or import them later.",
+  "welcomeAttachmentBackupDescription": "TAR.GZ · Receipts, screenshots and attachments",
+  "welcomeImportAttachmentsContinue": "Import attachments and finish",
+  "v4QuickAddSlideHint": "Hold, slide to an action, and release",
+  "v4AccountDetailTitle": "Account details",
+  "v4AmountInvalid": "Enter a valid amount",
+  "v4TagCategories": "Linked categories",
+  "v4TagRecord": "Record with this tag",
+  "v4TagDistribution": "Category distribution",
+  "v4TagOriginalLedgerTotals": "Totals use each ledger’s original amounts",
+  "v4TagToolsTitle": "Tag tools",
+  "v4TagToolsHint": "Add, import, generate defaults and clean up",
+  "v4TrendClosing": "Closing balance",
+  "v4TrendOpening": "Opening balance",
+  "v4TrendChange": "Period change",
+  "v4TrendChangeRate": "Change rate",
+  "v4DataBills": "Transactions",
+  "v4DataCategories": "Categories and tags",
+  "v4DataConfiguration": "Configuration and storage",
+  "v4DataAttachments": "Attachments",
+  "v4CustomIcons": "Custom icons",
+  "v4AnalyticsTrend": "Income and expense trend",
+  "v4AnalyticsShowRanking": "Show category ranking",
+  "v4AnalyticsShowPie": "Show category chart",
+  "v4AnalyticsView": "Statistics view",
+  "v4AnalyticsRecalculate": "Convert now",
+  "aiProviderShowKey": "Show API key",
+  "aiProviderHideKey": "Hide API key",
+  "aiPromptShare": "Share prompt",
+  "aiPromptPaste": "Paste prompt",
+  "v4AIChatSend": "Send message",
+  "v4RecurringLastGeneratedLabel": "Last generated",
+  "v4TransactionDetailTitle": "Bill details",
+  "v4TransactionDetailSnapshot": "Historical conversion",
+  "v4TransactionDetailSnapshotRate": "Rate at entry",
+  "v4DetailConvertedScope": "Totals converted to current ledger currency {currency}",
+  "@v4DetailConvertedScope": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "v4DetailMissingConversion": "{count} records not converted · {currencies}. Summary amounts unavailable.",
+  "@v4DetailMissingConversion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "currencies": {
+        "type": "String"
+      }
+    }
+  },
+  "v4DetailRateDate": "Rate date {date}",
+  "@v4DetailRateDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v4DetailRatesStale": "Rate is more than 7 days old · {date}",
+  "@v4DetailRatesStale": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v4ShareCardTitle": "Share card",
+  "v4ShareCardProfile": "My profile",
+  "v4InsightsCategoryShare": "Category share",
+  "v4InsightsShareHint": "Tap a category to view its share of the total",
+  "v4InsightsTapBar": "Tap a column to see its amount",
+  "v4InsightsAverageTitle": "How the average is calculated",
+  "v4InsightsAverageDays": "Uses elapsed days in this period, including days without entries. Future dates are excluded.",
+  "v4InsightsAverageMonths": "Uses elapsed months in this year, including months without entries. Future months are excluded.",
+  "v4InsightsAverageYears": "Uses the years spanned by the ledger, including years without entries. Future years are excluded.",
+  "v4InsightsDaysUnit": "days",
+  "v4InsightsMonthsUnit": "months",
+  "v4InsightsYearsUnit": "years",
+  "v4InsightsBalanceComposition": "Income and expenses",
+  "v4InsightsBalanceEquation": "Balance = income − expenses",
+  "v4InsightsPreviousPeriod": "Previous period",
+  "v4InsightsNextPeriod": "Next period",
+  "v4InsightsOtherCategories": "Other categories",
+  "v4InsightsSortedByAmount": "Sorted by amount",
+  "v4InsightsNoData": "Choose another period or use the tabs above to switch between expenses, income and balance.",
+  "v4InsightsTrendTitle": "{type} trend",
+  "@v4InsightsTrendTitle": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "v4InsightsAmountUnit": "Unit: {currency}",
+  "@v4InsightsAmountUnit": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "v4InsightsCollapseCategories": "Collapse categories",
+  "v4InsightsAllCategories": "All {count} categories",
+  "@v4InsightsAllCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4AssetsAllAccounts": "All accounts",
+  "v4AssetsByCurrency": "By currency",
+  "v4AssetsUnifiedConversion": "Converted total",
+  "v4AssetsCurrencyView": "Amount display",
+  "v4AssetsHiddenIncluded": "Hidden accounts remain included in net worth.",
+  "v4AssetsIncludesHidden": "Includes {count} hidden accounts",
+  "v4AssetsOrder": "Account order",
+  "v4AssetsOrderHint": "Reorder within an account type. Balances stay unchanged.",
+  "v4AssetsSeparateCurrencyHint": "View each currency separately; currencies are not added together.",
+  "v4AssetsOriginal": "Original",
+  "v4AssetsDefaultExpense": "Default expense",
+  "v4AssetsDefaultIncome": "Default income",
+  "v4AssetsTrend": "Trend",
+  "v4AssetsComposition": "Mix",
+  "@v4AssetsIncludesHidden": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4TransactionRowFieldsTitle": "Transaction fields",
+  "v4TransactionRowMoreFields": "{count} more fields",
+  "@v4TransactionRowMoreFields": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4TransactionRowReadOnly": "Read only",
+  "v4TransactionRowAccess": "Access",
+  "v4SharePosterProfileEyebrow": "My everyday records",
+  "v4SharePosterDayCaption": "days of thoughtful records.",
+  "v4SharePosterProfileJourney": "A small habit, a lasting story.",
+  "v4SharePosterPromoInvite": "Make a record of your days.",
+  "v4SharePosterOpenSourceBody": "Your data stays yours. Our code stays open.\nKeep bookkeeping simple, together.",
+  "v4SharePosterOpenSourceAction": "Explore the source",
+  "v4SharePosterRecommend": "Recommend to a friend",
+  "v4SharePosterTopIncome": "TOP 3 income",
+  "v4SharePosterAverageRecords": "Daily records",
+  "v4ResourceParent": "Parent",
+  "v4AccountNetWorthLabel": "Net worth",
+  "v4AccountIncluded": "Included",
+  "v4AccountLinkedBooks": "Related ledgers",
+  "v4AccountCashflow": "Account cash flow",
+  "v4AccountNetIncome": "Net income",
+  "v4AccountStatsExcludeTransfers": "Transfers are excluded from income and expenses",
+  "v4AccountBalanceRangeNote": "Current balance is unaffected by the selected range.",
+  "v4AccountNoTrend": "No historical records in this range",
+  "v4AccountNoPeer": "Add another account in this currency before transferring.",
+  "v4AccountActions": "Account actions",
+  "v4DetailAllTime": "All time",
+  "v4AccountLedgerCount": "{count} ledgers",
+  "@v4AccountLedgerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appearanceCardMaterial": "Skin card material",
+  "appearanceCardMaterialDescription": "Adjust cards over a skin. List rows share their outer card; the bottom navigation stays opaque.",
+  "appearanceCardTransparency": "Card transparency",
+  "appearanceCardOpaque": "Opaque",
+  "appearanceCardTransparent": "More transparent",
+  "appearanceCardBlur": "Blur strength",
+  "appearanceCardBlurOff": "Off",
+  "appearanceCardBlurStrong": "Stronger",
+  "appearanceCardMaterialReset": "Restore default material",
+  "appearanceCardMaterialPreview": "Live preview",
+  "appearanceCardMaterialPreviewBody": "Text and icons stay clear",
+  "appearanceCardMaterialSummary": "Transparency {transparency}% · Blur {blur}",
+  "@appearanceCardMaterialSummary": {
+    "placeholders": {
+      "transparency": {
+        "type": "int"
+      },
+      "blur": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutBrandStatement": "Record life. Keep your data yours.",
+  "aboutHelpSupport": "Help & support",
+  "aboutProductDetails": "Explore this product",
+  "v4HomeBudgetAvailable": "Budget left",
+  "v4HomeUseCompactSummary": "Use compact summary",
+  "v4HomeUseStandardSummary": "Use full summary",
+  "v4HomeSummaryStyle": "Summary style",
+  "v4HomeSummaryFull": "Full",
+  "v4HomeSummaryCompact": "Compact",
+  "v4HomeSummarySliding": "Sliding",
+  "v4HomeSummaryStyleOption": "{style} summary",
+  "@v4HomeSummaryStyleOption": {
+    "placeholders": {
+      "style": { "type": "String" }
+    }
+  },
+  "v4HomeSummaryFullDescription": "Emphasizes spending above income, balance, and budget",
+  "v4HomeSummaryCompactDescription": "Shows the budget ring with spending, income, and balance",
+  "v4HomeSummarySlidingDescription": "Keeps the budget ring in place while you swipe between totals",
+  "v4HomeBudgetExceeded": "Over",
+  "recordingProgressSaving": "Recording your entries",
+  "recordingProgressRecognizing": "Reading your bill",
+  "recordingProgressRecognizingDetail": "Organizing amounts, categories and notes",
+  "recordingProgressSavingDetail": "Saving the entries from this recognition",
+  "recordingProgressSlow": "This is taking a little longer. Processing is continuing.",
+  "v4RecurringNotGeneratedYet": "Not generated yet",
+  "v4RecurringNextToday": "Next {date} · Today",
+  "@v4RecurringNextToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringNextTomorrow": "Next {date} · Tomorrow",
+  "@v4RecurringNextTomorrow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringNextInDays": "Next {date} · in {days}d",
+  "@v4RecurringNextInDays": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "v4RecurringStatusPaused": "Paused",
+  "v4RecurringStatusCompleted": "Ended",
+  "v4RecurringStatusBlocked": "Account unavailable",
+  "v4RecurringAccountHiddenWarning": "Account \"{account}\" is hidden; auto-recording is paused",
+  "@v4RecurringAccountHiddenWarning": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringToAccountHiddenWarning": "Target account \"{account}\" is hidden; auto-recording is paused",
+  "@v4RecurringToAccountHiddenWarning": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringAccountMissingWarning": "Linked account is missing; please reselect",
+  "v4RecurringMonthlyOnDay": "{freq} · Day {day}",
+  "@v4RecurringMonthlyOnDay": {
+    "placeholders": {
+      "freq": {
+        "type": "String"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "v4RecurringWithAnchor": "{freq} · {anchor}",
+  "@v4RecurringWithAnchor": {
+    "placeholders": {
+      "freq": {
+        "type": "String"
+      },
+      "anchor": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringPreviewTitle": "Upcoming dates",
+  "v4RecurringPreviewCount": "Next {count}",
+  "@v4RecurringPreviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4RecurringPreviewEmptyEnded": "Past the end date; no further bills will be scheduled.",
+  "v4RecurringPreviewPausedHint": "This rule is paused; enable it to resume automatic recording.",
+  "v4RecurringPreviewDueToday": "Today · Generates on save",
+  "v4RecurringPreviewPendingCatchUp": "Overdue · Generates on save",
+  "v4RecurringPreviewTomorrow": "Tomorrow",
+  "v4RecurringPreviewInDays": "in {days}d",
+  "@v4RecurringPreviewInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "v4RecurringPreviewMonthEndTag": "{when} · Month-end",
+  "@v4RecurringPreviewMonthEndTag": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringPreviewPreservedNote": "Progress ({date}) is preserved; editing amount or note will not duplicate the current period.",
+  "@v4RecurringPreviewPreservedNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v4RecurringPreviewMonthEndNote": "Month-end alignment: shorter months record on their last day, then resume on day {day}.",
+  "@v4RecurringPreviewMonthEndNote": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "v4RecurringAccountHiddenBadge": "(Hidden)",
+  "v4RecurringAmountExpense": "Per expense",
+  "v4RecurringAmountIncome": "Per income",
+  "v4RecurringAmountTransfer": "Per transfer",
+  "v4RecurringAutomatic": "Auto-recording",
+  "v4RecurringNextCaption": "Next bill · {when}",
+  "v4RecurringUsageSummary": "Due bills are recorded when you open or return to the app. Tap a rule to edit its schedule.",
+  "@v4RecurringNextCaption": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "fullDataExportTitle": "Export all data",
+  "fullDataExportSubtitle": "All ledgers, image attachments, and settings · ZIP",
+  "fullDataExportDescription": "Package all ledgers on this device into one ZIP. Open it to browse CSV records and image attachments by ledger name.",
+  "fullDataExportLedgers": "All ledgers and records",
+  "fullDataExportAttachments": "Image attachments",
+  "fullDataExportConfiguration": "Accounts, categories, tags, and other settings",
+  "fullDataExportPrivacy": "The ZIP contains personal bookkeeping data. Keep it somewhere safe.",
+  "fullDataExportGenerate": "Generate ZIP",
+  "fullDataExportGenerating": "Generating ZIP…",
+  "fullDataExportReady": "ZIP ready · {ledgers, plural, one{1 ledger} other{{ledgers} ledgers}} · {attachments, plural, one{1 image file} other{{attachments} image files}}",
+  "fullDataExportMissing": "{count, plural, one{One file is unavailable.} other{{count} files are unavailable.}} See missing_files.csv for details.",
+  "fullDataExportShare": "Save or share ZIP",
+  "fullDataExportAgain": "Generate again",
+  "fullDataExportError": "Could not generate the ZIP. Check available storage and try again.",
+  "fullDataExportShareError": "Could not open the share sheet. Try again.",
+  "@fullDataExportReady": {
+    "placeholders": {
+      "ledgers": {
+        "type": "int"
+      },
+      "attachments": {
+        "type": "int"
+      }
+    }
+  },
+  "@fullDataExportMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transactionMoveAction": "Move to ledger",
+  "transactionMoveChooseLedger": "Choose a destination ledger",
+  "transactionMoveNoTarget": "Choose another personal ledger with the same base currency.",
+  "transactionMoveConfirmTitle": "Confirm move",
+  "transactionMoveConfirmMessage": "{count, plural, one{Move one transaction from “{source}” to “{target}”.} other{Move {count} transactions from “{source}” to “{target}”.}}",
+  "transactionMoveCommit": "Move",
+  "transactionMoveWorking": "Moving transactions",
+  "transactionMoveDone": "{count, plural, one{Moved one transaction} other{Moved {count} transactions}}",
+  "transactionMoveChanged": "The ledger or selected transactions changed. Refresh and select again.",
+  "transactionMoveUnsynced": "Sync both ledgers and their attachments before moving.",
+  "transactionMovePending": "Waiting for cloud confirmation. The app will retry when it reconnects.",
+  "transactionMoveFailed": "Could not move the transactions. Check your connection and try again.",
+  "@transactionMoveConfirmMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@transactionMoveDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudRecurringOwner": "Posted by Cloud",
+  "cloudRecurringPausedService": "Automatic posting is disabled on this server.",
+  "cloudRecurringPending": "Local recurring bills",
+  "cloudRecurringWaiting": "Waiting for sync",
+  "cloudRecurringReview": "Review",
+  "cloudRecurringSimilar": "A similar Cloud rule exists. Link it or keep both.",
+  "cloudRecurringInvalid": "Check the linked category, account and schedule.",
+  "cloudRecurringAdopt": "Transfer to Cloud",
+  "cloudRecurringCreateSeparate": "Create a separate Cloud rule",
+  "cloudRecurringLink": "Select the matching Cloud rule, or create a separate one.",
+  "cloudRecurringConflict": "This rule has changed or is being posted. Review the latest version.",
+  "cloudRecurringUpgrade": "Cannot load recurring rules for this ledger. Sync the ledger and check that the server supports recurring rules.",
+  "cloudRecurringCached": "Offline · Showing cached rules. Cloud continues using the last confirmed schedule.",
+  "cloudRecurringDraft": "Local draft awaiting submission",
+  "cloudRecurringSaveDraft": "Save draft",
+  "cloudRecurringName": "Rule name",
+  "cloudRecurringZone": "Rule time zone",
+  "cloudRecurringConfirm": "Confirm the posting dates to save this rule to Cloud.",
+  "cloudRecurringDistinct": "Confirm this is a separate recurring bill",
+  "cloudRecurringConflictDraft": "Edit the latest rule",
+  "cloudRecurringManualReview": "This local copy has edits or attachments. Review both entries before removing the duplicate.",
+  "cloudRecurringDeletedHistory": "A cloud transaction was deleted in the following history. Confirm to remove its local copy as well.",
+  "cloudRecurringKeepCloud": "These periods already have a transaction. Keep the confirmed one and remove its unsubmitted local copy.",
+  "cloudRecurringDraftChanges": "Changes in your draft",
+  "cloudRecurringWeekDay": "Day of week",
+  "cloudRecurringYearMonth": "Month",
+  "cloudRecurringSyncFirst": "Sync this ledger before transferring its rules.",
+  "aiChatNavigation": "Conversation options",
+  "aiChatNew": "New conversation",
+  "aiChatHistory": "Past conversations",
+  "aiChatNoHistory": "No earlier conversations in this ledger yet.",
+  "aiChatPermissionsDepth": "Permissions and execution depth",
+  "aiChatClearCurrent": "Clear this conversation",
+  "aiChatAnswerActions": "Answer options",
+  "aiChatCopyAnswer": "Copy answer",
+  "aiChatAskAgain": "Ask again",
+  "aiChatRepeatQuery": "Run with the same filters",
+  "aiChatCheckedCount": "Checked {count} ledger queries",
+  "@aiChatCheckedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatQueryProcess": "Execution details",
+  "aiChatWriteAccess": "Bookkeeping permission",
+  "aiChatWriteQuestion": "Save this entry to your ledger?",
+  "aiChatConfirmWrite": "Confirm entry",
+  "aiChatWriteCancelled": "Cancelled. No entry was saved.",
+  "aiChatInterrupted": "Answer interrupted",
+  "aiChatStopped": "Answer stopped",
+  "aiChatHiddenMessage": "Message hidden in privacy mode",
+  "aiChatReceiptView": "View this entry",
+  "aiChatReplyDetails": "Read the full answer",
+  "agentAnswerIncomeExpense": "Income and expenses",
+  "agentAnswerMonthBalance": "{month} balance",
+  "@agentAnswerMonthBalance": {
+    "placeholders": {
+      "month": { "type": "String" }
+    }
+  },
+  "agentAnswerAccountBreakdown": "Spending by account",
+  "agentAnswerLowerExpense": "Spent less than the previous period",
+  "agentAnswerHigherExpense": "Spent more than the previous period",
+  "agentAnswerEqualExpense": "Spending matched the previous period",
+  "agentAnswerUnassignedAccount": "No account assigned",
+  "agentAnswerTransferNote": "{count} internal transfers excluded from income and expenses.",
+  "@agentAnswerTransferNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentAnswerFrozenBill": "Bill at the time of the answer",
+  "agentAnswerCurrentBill": "View current bill",
+  "agentAnswerBillChanged": "The bill has changed since this answer.",
+  "agentAnswerBillGone": "The original bill is no longer in this ledger. Its recorded values are shown here.",
+  "agentAnswerCurrentAmount": "Current amount",
+  "agentAnswerCurrentAccount": "Current account",
+  "agentAnswerLegacyEvidence": "This older answer saved its filters only. You can use them to look up the current bills.",
+  "agentAnswerLookupCurrent": "Look up current bills",
+  "agentAnswerCurrentResults": "Current bills matching the original filters",
+  "agentAnswerSnapshotUnavailable": "The saved evidence could not be read.",
+  "aiChatStartTitle": "What would you like to explore?",
+  "aiChatStartExpense": "Spending this period",
+  "aiChatStartExpenseCount": "{count, plural, =1{1 expense} other{{count} expenses}}",
+  "@aiChatStartExpenseCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatStartTrend": "Spending trend",
+  "aiChatStartReview": "Review this period",
+  "aiChatStartReviewPrompt": "Review the income and spending in this ledger from {start} through {end}.",
+  "@aiChatStartReviewPrompt": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatStartTopics": "You could also ask",
+  "aiChatStartFood": "Which accounts paid for dining?",
+  "aiChatStartFoodPrompt": "Which accounts paid for dining in this ledger from {start} through {end}, and how much did each spend?",
+  "@aiChatStartFoodPrompt": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatStartCompare": "How did spending change from the previous period?",
+  "aiChatStartComparePrompt": "Compare spending in this ledger from {start} through {end} with the corresponding dates in the previous period.",
+  "@aiChatStartComparePrompt": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatStartShopping": "How much went to shopping?",
+  "aiChatStartShoppingPrompt": "How much did this ledger spend on shopping from {start} through {end}?",
+  "@aiChatStartShoppingPrompt": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatStartRecord": "Record a lunch expense",
+  "aiChatStartRecordDraft": "Record a lunch expense of ",
+  "aiChatStartNoBills": "Start with your first transaction",
+  "aiChatStartNoBillsDetail": "This ledger has no transactions yet. Enter an amount and what it was for to record your first expense.",
+  "aiChatStartNoModel": "Select a text model first",
+  "aiChatStartNoModelDetail": "Connect a text service so the assistant can understand your questions and use ledger tools.",
+  "aiChatStartModelSettings": "Open AI service settings",
+  "aiChatStartLoadError": "The ledger overview could not load",
+  "aiChatStartLoading": "Loading your ledger…",
+  "aiChatStartQuickActions": "Quick actions",
+  "aiChatComposerHint": "Ask about your ledger…",
+  "aiChatRetryAnswer": "Retry",
+  "aiChatPreviousPeriod": "What about last month?",
+  "aiChatDiningAccounts": "Dining by account",
+  "agentAnswerSnapshotLimit": "Saved the latest {saved} of {total} matching bills at the time of the answer.",
+  "@agentAnswerSnapshotLimit": {
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatComposerUnconfigured": "Set up a text model to ask…",
+  "aiChatAssistantName": "AI Assistant",
+  "skinCollectionCount": "{count, plural, one{1-skin collection} other{{count}-skin collection}}",
+  "@skinCollectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinOwnedCollectionCount": "Owned · {count, plural, one{1 skin} other{{count} skins}}",
+  "@skinOwnedCollectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinUnlockPack": "Unlock {count, plural, one{1 skin} other{{count} skins}} · {price}",
+  "@skinUnlockPack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "skinRestoreOwned": "Purchases restored for {names}.",
+  "@skinRestoreOwned": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "skinRestoreMissingPack": "No purchase was found for {name}. Check with the Apple Account used to buy it.",
+  "@skinRestoreMissingPack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinRedeemDetails": "Enter an offer code in the App Store sheet to unlock the collection it covers.",
+  "skinPreviewExpand": "Full-screen preview",
+  "skinPreviewLedger": "Sample ledger",
+  "skinPreviewLight": "Light",
+  "skinPreviewDark": "Dark",
+  "skinPreviewLunch": "Lunch",
+  "skinPreviewMetro": "Subway",
+  "skinPreviewCoffee": "Coffee",
+  "skinPreviewIncome": "Freelance income",
+  "cloudVersionRecommendCloudTitle": "Upgrade BeeCount Cloud",
+  "cloudVersionRequireCloudTitle": "BeeCount Cloud Upgrade Required",
+  "cloudVersionRecommendAppTitle": "Update BeeCount App",
+  "cloudVersionRequireAppTitle": "BeeCount App Update Required",
+  "cloudVersionHomePauseCloudTitle": "Sync Paused · Upgrade Cloud",
+  "cloudVersionHomePauseAppTitle": "Sync Paused · Update App",
+  "cloudVersionRecommendCloudDesc": "Your Cloud server is below the recommended v{target}+ for this App. Some new features or sync improvements may not work as expected.",
+  "@cloudVersionRecommendCloudDesc": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionRequireCloudDesc": "Your Cloud server is below the minimum required v{target}+. Cloud sync is paused to avoid sync errors, while local bookkeeping continues normally.",
+  "@cloudVersionRequireCloudDesc": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionRecommendAppDesc": "Your Cloud server is running a newer version. Update BeeCount App to v{target}+ for the best matched experience.",
+  "@cloudVersionRecommendAppDesc": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionRequireAppDesc": "Cloud v{server} requires BeeCount App v{target}+. Cloud sync is paused while local bookkeeping continues normally.",
+  "@cloudVersionRequireAppDesc": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionHomeRecommendCloudDesc": "Connected to Cloud v{server}. Upgrade to v{target}+ to match this App version.",
+  "@cloudVersionHomeRecommendCloudDesc": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionHomePauseCloudDesc": "Cloud v{server} is below minimum v{target}. Local bookkeeping still works and will sync after upgrading.",
+  "@cloudVersionHomePauseCloudDesc": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionHomeRecommendAppDesc": "Cloud is now v{server}. Update BeeCount App to v{target}+ to stay matched.",
+  "@cloudVersionHomeRecommendAppDesc": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionHomePauseAppDesc": "Cloud v{server} requires App v{target}+. Local bookkeeping still works and will resume after updating.",
+  "@cloudVersionHomePauseAppDesc": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionChipMinCloud": "Min Cloud v{version}+",
+  "@cloudVersionChipMinCloud": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionChipRecCloud": "Rec Cloud v{version}+",
+  "@cloudVersionChipRecCloud": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionChipMinApp": "Min App v{version}+",
+  "@cloudVersionChipMinApp": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionChipRecApp": "Rec App v{version}+",
+  "@cloudVersionChipRecApp": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionRecheckAction": "Re-check",
+  "cloudVersionUpgradeGuideAction": "Upgrade guide",
+  "cloudVersionGoUpdateAction": "Update app",
+  "cloudVersionViewAction": "Details",
+  "cloudVersionDismissAction": "Got it",
+  "cloudVersionUseOfflineAction": "Use offline",
+  "cloudVersionBadgeRecommend": "Upgrade advised",
+  "cloudVersionBadgeOutdated": "Outdated",
+  "cloudVersionBadgeUpdateApp": "Update app",
+  "cloudVersionSyncPausedCloud": "Sync paused · Upgrade Cloud",
+  "cloudVersionSyncPausedApp": "Sync paused · Update App",
+  "cloudVersionMatchedShort": "Matched",
+  "cloudVersionRecheckMatched": "Connected to Cloud v{version}, versions matched",
+  "@cloudVersionRecheckMatched": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVersionRecheckStillMismatch": "Versions still mismatch. Please upgrade and try again.",
+  "cloudVersionRecheckFailed": "Unable to reach server. Check your network and try again.",
+  "cloudTestSuccessVersionMatched": "Connected · BeeCount Cloud v{version} (matched with current App)",
+  "@cloudTestSuccessVersionMatched": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudTestVersionRecommendCloud": "Connected to BeeCount Cloud v{version}, below recommended v{target}. Upgrading the server is advised, though you can still save and use it.",
+  "@cloudTestVersionRecommendCloud": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudTestVersionRequireCloud": "Reached BeeCount Cloud v{version}, below minimum required v{target}. Please upgrade the server before syncing.",
+  "@cloudTestVersionRequireCloud": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudTestVersionRecommendApp": "Connected to BeeCount Cloud v{version}. This server recommends BeeCount App v{target}+.",
+  "@cloudTestVersionRecommendApp": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudTestVersionRequireApp": "Reached BeeCount Cloud v{version}, which requires BeeCount App v{target}+. Please update the app before syncing.",
+  "@cloudTestVersionRequireApp": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "accountsEmptyTitle": "Track your assets & liabilities",
+  "accountsEmptyDescription": "Add your everyday accounts to see net worth, balance trends, and multi-currency breakdown.",
+  "accountsEmptyAction": "Add your first account",
+  "headerSkinGroupCommunity": "Community Collection",
+  "headerSkinCommunityWoodblockLamp": "Celadon Lamp",
+  "headerSkinCommunityHoneyJar": "Sunlit Honey",
+  "headerSkinCommunityStarlitHive": "Starlit Pavilion",
+  "githubCommunityTitle": "GitHub Community",
+  "githubRateLimitUpdateHint": "Anonymous GitHub API requests hit the 60/hr rate limit. Add a read-only GitHub token to raise it to 5,000/hr.",
+  "githubConfigureTokenAction": "Set Token",
+  "githubAboutEntrySubtitleWithUpdate": "Add a read-only token to lift update rate limits and unlock honors",
+  "githubAboutEntrySubtitleCommunityOnly": "Link a read-only token to view ecosystem contributions & honors",
+  "githubAboutEntryExpired": "Token expired — tap to update",
+  "githubUpdateBoostedSubtitle": "GitHub Token active (5,000 req/hr)",
+  "githubTokenSetupTitle": "Personal Access Token (PAT)",
+  "githubTokenExpiredTitle": "Token Expired",
+  "githubTokenExpiredTag": "Needs update",
+  "githubQuotaAnonTag": "Anon 60/h",
+  "githubTokenSetupDescWithUpdate": "Enter a zero-scope (public read-only) GitHub token to avoid 403 update rate limits and verify your contributions & donations across all BeeCount repos.",
+  "githubTokenSetupDescCommunityOnly": "Enter a zero-scope (public read-only) GitHub token to verify your contributions across BeeCount repositories and unlock community honors.",
+  "githubTokenExpiredDesc": "The saved token {token} has expired or been revoked. Replace or clear it below.",
+  "@githubTokenExpiredDesc": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "githubTokenInputLabel": "GitHub Personal Access Token",
+  "githubTokenVerifyAndSave": "Verify & Save",
+  "githubTokenVerifying": "Verifying...",
+  "githubTokenVerifySuccess": "GitHub account verified",
+  "githubTokenCreateAction": "Create",
+  "githubTokenSecurityNote": "Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.",
+  "githubTokenInvalidError": "Invalid or expired token (HTTP 401/403). Please check and try again.",
+  "githubRateLimitedError": "GitHub API rate limit reached. Please try again later.",
+  "githubNetworkError": "Unable to reach GitHub. Please check your network and try again.",
+  "githubRefreshAction": "Refresh",
+  "githubRefreshSuccess": "Community stats & quota refreshed",
+  "githubBenefitsTitle": "What You Unlock",
+  "githubBenefitQuotaTitle": "Update check API quota",
+  "githubBenefitReposTitle": "Ecosystem contributions",
+  "githubBenefitReposValue": "6 linked repos",
+  "githubBenefitDonationTitle": "Donation recognition",
+  "githubBenefitDonationValue": "Matched via supporters list",
+  "githubBenefitRewardsTitle": "Community honors & skins",
+  "githubBenefitRewardsValue": "Halo · Skins · Poster seal",
+  "githubStarredMain": "Starred BeeCount",
+  "githubNotStarredMain": "Not starred yet",
+  "githubApiQuotaLabel": "API Rate Limit (resets hourly)",
+  "githubContributionsTitle": "Ecosystem Contributions",
+  "githubReposCoverage": "{active} / {total} repos",
+  "@githubReposCoverage": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "githubStatCommits": "Commits",
+  "githubStatMergedPrs": "Merged PRs",
+  "githubStatIssues": "Issues",
+  "githubContributionsEmpty": "No commits, PRs, or issues found yet across BeeCount repositories.",
+  "githubDonationTitle": "Project Support",
+  "githubDonationVerified": "Verified",
+  "githubDonationThanks": "Thank you for supporting BeeCount — every contribution helps the project grow steadily.",
+  "githubMaintainerHonorNote": "Project maintainer privilege: full Hive Co-Creator honors and all community skins unlocked.",
+  "githubDonationNotFound": "@{login} was not found in the supporters list yet.",
+  "@githubDonationNotFound": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "githubDonationRegisterAction": "Donated? Register on GitHub",
+  "githubRewardsTitle": "Community Rewards",
+  "githubRewardsOpenSkins": "View skins ({count})",
+  "@githubRewardsOpenSkins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "githubRewardHaloTitle": "Profile Avatar Halo & Badge",
+  "githubRewardHaloDesc": "Display your honor ring and pill badge on the Mine screen",
+  "githubRewardGreetingTitle": "Community Greeting Subtitle",
+  "githubRewardGreetingDesc": "Replace the default Mine slogan with a personal thank-you line",
+  "githubRewardPosterChopTitle": "Share Poster Ink Seal",
+  "githubRewardPosterChopDesc": "Stamp your minimalist woodblock seal onto exported share cards & annual reports",
+  "githubRewardPosterChopPreview": "Preview on exported posters",
+  "githubCurrentTokenLabel": "Saved Token (Local Only)",
+  "githubUnbindAction": "Unlink",
+  "githubUnbindTitle": "Unlink GitHub Token",
+  "githubUnbindMessage": "This removes the locally saved token and resets any active community skins or honor decorations.",
+  "githubUnbindConfirm": "Unlink",
+  "githubUnboundToast": "GitHub token cleared",
+  "githubSkinLockedHintIOS": "Community Honor Exclusive",
+  "githubSkinUnlockAction": "Unlock in Community",
+  "githubTierCoCreator": "Hive Co-Creator",
+  "githubTierCoreContributor": "Core Bee",
+  "githubTierBuilder": "Hive Builder",
+  "githubTierHiveGuardian": "Hive Guardian",
+  "githubTierGoldPatron": "Gold Patron",
+  "githubTierSupporter": "Supporter",
+  "githubTierStargazer": "Stargazer",
+  "githubGreetingMaintainer": "Creator of BeeCount · @{login}",
+  "@githubGreetingMaintainer": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingCoCreator": "Co-creating BeeCount · {commits} commits · ¥{amount} supported",
+  "@githubGreetingCoCreator": {
+    "placeholders": {
+      "commits": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingContributor": "Thank you for contributing · {commits} commits · {prs} PRs",
+  "@githubGreetingContributor": {
+    "placeholders": {
+      "commits": {
+        "type": "int"
+      },
+      "prs": {
+        "type": "int"
+      }
+    }
+  },
+  "githubGreetingSupporter": "Thank you for your warm support · {tier}",
+  "@githubGreetingSupporter": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "githubGreetingStargazer": "Thanks for starring BeeCount",
+  "mineProfileBindGitHub": "Link GitHub",
+  "mineProfileBindGitHubSubtitle": "Unlock open-source badges, halos & skins",
+  "githubHonorTiersAction": "Honor Tiers",
+  "githubHonorTiersTitle": "Community Honor Tiers",
+  "githubHonorTiersSubtitle": "Earned through code contributions and project support; unlocks matching halos, badges, poster chops, and skins.",
+  "githubHonorTierCurrentHighest": "Current · Highest Tier",
+  "githubHonorTierCurrent": "Current Tier",
+  "githubHonorTierUnlocked": "Unlocked",
+  "githubHonorRuleStargazer": "Star the main repo TNT-Likely/BeeCount",
+  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)",
+  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 repos",
+  "githubHonorRuleSupporter": "Total support > ¥0 (matched in supporters registry)",
+  "githubHonorRuleGoldPatron": "Total support ≥ ¥50",
+  "githubHonorRuleHiveGuardian": "Total support ≥ ¥150",
+  "githubHonorRuleCoCreator": "Both code contribution & support, or project maintainer (highest tier)",
+  "githubHonorRewardStargazer": "Dotted star ring · Stargazer badge",
+  "githubHonorRewardCode": "Celadon/Indigo halo · Woodblock Lamp skin · Contributor chop",
+  "githubHonorRewardDonation": "Amber gold halo · Honey Jar skin · Supporter chop",
+  "githubHonorRewardCoCreator": "Double crown halo · All 3 collector skins · Vermilion Co-Creator chop",
+  "v4InsightsCustomRangeTitle": "Custom range",
+  "v4InsightsCustomPresets": "Quick presets",
+  "v4InsightsCustomDates": "Start & end date",
+  "v4InsightsCustomStartDate": "Start date",
+  "v4InsightsCustomEndDate": "End date",
+  "v4InsightsCustomApply": "Apply",
+  "v4InsightsPresetLast7Days": "Last 7d",
+  "v4InsightsPresetLast30Days": "Last 30d",
+  "v4InsightsPresetThisQuarter": "This quarter",
+  "v4InsightsPresetLastQuarter": "Last quarter",
+  "v4InsightsPresetLast6Months": "Last 6m",
+  "v4InsightsPresetLastYear": "Last 1y",
+  "v4InsightsCustomSpanDays": "{count} days",
+  "@v4InsightsCustomSpanDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintDay": "{count} days · Daily trend",
+  "@v4InsightsCustomHintDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintMonth": "{count} days · Monthly trend",
+  "@v4InsightsCustomHintMonth": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomHintYear": "{count} days · Yearly trend",
+  "@v4InsightsCustomHintYear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v4InsightsCustomInvalidOrder": "Start date cannot be after end date",
+  "v4InsightsCustomFutureDate": "End date cannot be after today",
+  "v4InsightsBucketDay": "Daily",
+  "v4InsightsBucketMonth": "Monthly",
+  "v4InsightsBucketYear": "Yearly",
+  "v4InsightsAverageCustomDays": "Uses elapsed days in the custom range up to today, including days without entries. Future dates are excluded.",
+  "v4InsightsCustomPosterSubtitle": "Custom range summary",
+  "pollEntryTitle": "Product Polls",
+  "pollEntryPendingMulti": "{count} active surveys · Share your thoughts",
+  "@pollEntryPendingMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollEntryAllCompleted": "All surveys completed · View anytime",
+  "pollBadgeOngoing": "Active",
+  "pollBadgePendingCount": "{count} to vote",
+  "@pollBadgePendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBadgePending": "Open",
+  "pollBadgeVoted": "Voted",
+  "pollBannerAction": "Vote",
+  "pollBannerMetaMulti": "Official poll · {count} active",
+  "@pollBannerMetaMulti": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollBannerMetaLongTerm": "Official poll · Always open",
+  "pollBannerMetaDeadline": "Official poll · Closes {date}",
+  "@pollBannerMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollSheetTitle": "Active polls ({count})",
+  "@pollSheetTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pollMetaLongTerm": "Always open",
+  "pollMetaDeadline": "Closes {date}",
+  "@pollMetaDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser.",
+  "creditStatementDueTitle": "Statement due",
+  "creditStatementBilledRange": "{range} · Billed",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "Bill {billingDate} · Due {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "Bill {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "Statement day {billingDay} · Due day {dueDay}",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "Statement day {billingDay}",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "{days}d left",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "Due today",
+  "creditStatementPaidOff": "Paid off",
+  "creditStatementDetailsShort": "Details",
+  "creditStatementUnbilledHint": "Unbilled spending {amount} (next cycle)",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "No new unbilled spending since statement date",
+  "creditStatementRuleButton": "Rule",
+  "creditStatementExpandBreakdown": "Show statement breakdown",
+  "creditStatementCollapseBreakdown": "Hide statement breakdown",
+  "creditStatementCarryover": "Previous carryover",
+  "creditStatementOpeningOverpayment": "Opening credit",
+  "creditStatementCycleExpense": "Cycle spending",
+  "creditStatementCashOutSublabel": "Includes cash advance / transfer out",
+  "creditStatementCashOutBadge": "Noted",
+  "creditStatementCycleRefund": "Cycle refunds",
+  "creditStatementCycleRepayment": "Cycle repayments",
+  "creditStatementTotalDue": "Total statement due",
+  "creditStatementRuleSummaryPrefix": "Rule: ",
+  "creditStatementRuleModify": "Edit",
+  "creditStatementDisclaimer": "Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.",
+  "creditStatementLoadFailed": "Failed to load statement",
+  "creditStatementLoadFailedDetail": "Total debt is unaffected. Retry to recalculate the local billing cycle.",
+  "creditBillingDayRuleTitle": "Statement-day transactions",
+  "creditBillingDayRuleNextCycle": "Next cycle (default)",
+  "creditBillingDayRuleCurrentCycle": "Current cycle",
+  "creditBillingDayRuleNextCycleShort": "Statement day counts toward next cycle",
+  "creditBillingDayRuleCurrentCycleShort": "Statement day counts toward current cycle",
+  "creditBillingDayRuleNeedDay": "Select a statement day first to configure same-day attribution.",
+  "creditBillingDayRuleNextCycleDesc": "Transactions on day {day} are counted in the next billing cycle (standard for most banks).",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "Transactions on day {day} are counted in the current billing cycle.",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "Credit & Account",
+  "creditDetailAccountInfo": "Account Info",
+  "creditDetailUsedPercent": "{percent} used",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "Total Debt (in Net Worth)",
+  "creditDetailOverpaymentNetWorth": "Overpayment (in Net Worth)",
+  "creditDetailUnbilledNextCycle": "Unbilled (Next Cycle)",
+  "creditDetailUnbilledLabel": "Unbilled",
+  "creditDetailUnbilledNone": "None",
+  "creditDetailTotalDebtLabel": "Total Debt",
+  "creditDetailCardNoteLabel": "Note",
+  "creditDetailPaymentDueLabel": "Payment Due",
+  "creditDetailSetBillingDayPrompt": "Set a billing day to calculate statement due",
+  "creditDetailSetBillingDayAction": "Set up",
+  "creditDetailEstimateFootnote": "Available credit and statement due are estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFootnote": "Estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFallbackError": "Failed to load statement; showing total debt instead",
+  "creditDetailDatesCompact": "Bills day {billingDay} · Due day {dueDay}",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "Bills day {billingDay}",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "Billing day in current",
+  "creditDetailPaymentDayCountdown": "Day {day} · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "Please select a billing day",
+  "creditCardPaymentDueDayRequired": "Please select a payment due day",
+  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders",
+  "creditDetailBillingDayMissingTitle": "Billing day not set · Statement disabled",
+  "creditDetailBillingDayMissingBody": "Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.",
+  "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
+  "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
+  "creditListBillingDayMissingTag": "Set billing day ›",
+  "creditListPaymentDueMissingTag": "Set due day ›",
+  "categoryPickerUseParent": "Use \"{name}\"",
+  "@categoryPickerUseParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsCategoryUnspecified": "Unspecified",
+  "categoryDetailBackToFamily": "View all",
+  "categoryDetailDirectOnlyHint": "Direct transactions only"
 }

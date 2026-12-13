@@ -36,9 +36,11 @@ class BillCreationService {
   /// **保证 amount 非空且 abs > 0、time 非空**,内部无需再做兜底。
   ///
   /// 返回创建的交易 ID,失败(数据库异常)返回 null。
+  /// [sourceText] 可补充当前这一笔的子分类线索。
   Future<int?> createFromBill({
     required BillInfo bill,
     required int ledgerId,
+    String? sourceText,
     List<String>? billingTypes,
     List<String>? customTagNames,
     AppLocalizations? l10n,
@@ -56,17 +58,23 @@ class BillCreationService {
         '[类型判断] type=${bill.type?.name} amount=$amount → $transactionType');
 
     // 2. 查询对应类型的所有可用分类
-    final categories = await _loadUsableCategories(transactionType);
+    final ledger = await repo.getLedgerById(ledgerId);
+    final categories = (await CategoryHierarchy.forLedger(repo, ledger))
+        .where((category) => category.kind == transactionType)
+        .toList();
 
     // 3. 匹配分类(AI 名称 → 完全匹配 → 模糊匹配 → 规则匹配 → 兜底"其他")
-    var categoryId =
-        await _matchCategory(bill.category, bill.note ?? '', categories);
-    if (categoryId == null && categories.isNotEmpty) {
-      categoryId = _fallbackCategoryId(categories);
-    }
+    final categoryId = _matchCategory(bill.category, bill.note ?? '', categories,
+            sourceText: sourceText) ??
+        _fallbackCategoryId(categories);
+    final category = categories.firstWhereOrNull((c) => c.id == categoryId);
+    final sharedCategory = category != null && category.id < 0;
 
     // 3.5 账本本位币 + AI 给的币种(.docs/multi-currency-ai A1/A2)
-    final ledgerBase = await _ledgerCurrency(ledgerId);
+    final ledgerCurrency = ledger?.currency;
+    final ledgerBase = ledgerCurrency == null || ledgerCurrency.isEmpty
+        ? 'CNY'
+        : ledgerCurrency.toUpperCase();
     final requestedCurrency = bill.currency?.trim().toUpperCase();
 
     // 4. 匹配账户。**账户候选池按这笔的币种筛**(A3,与手动记账
@@ -139,7 +147,8 @@ class BillCreationService {
       ledgerId: ledgerId,
       type: transactionType,
       amount: amount.abs(),
-      categoryId: categoryId,
+      categoryId: sharedCategory ? null : categoryId,
+      categorySyncIdOverride: sharedCategory ? category.syncId : null,
       accountId: accountId,
       toAccountId: toAccountId,
       happenedAt: happenedAt,
@@ -163,11 +172,8 @@ class BillCreationService {
     }
 
     // 7. 汇总日志
-    String? categoryName;
+    final categoryName = category?.name;
     String? accountName;
-    if (categoryId != null) {
-      categoryName = categories.firstWhereOrNull((c) => c.id == categoryId)?.name;
-    }
     if (accountId != null) {
       accountName = (await repo.getAccount(accountId))?.name;
     }
@@ -187,16 +193,6 @@ class BillCreationService {
     );
 
     return transactionId;
-  }
-
-  /// 获取按类型过滤的可用分类(排除有子分类的父分类)。公开给业务复用。
-  Future<List<Category>> getCategoriesByType(String type) async {
-    final top = await repo.getTopLevelCategories(type);
-    final all = <Category>[...top];
-    for (final c in top) {
-      all.addAll(await repo.getSubCategories(c.id));
-    }
-    return all;
   }
 
   // ============================================================
@@ -219,42 +215,44 @@ class BillCreationService {
     return 'expense';
   }
 
-  Future<List<Category>> _loadUsableCategories(String type) async {
-    final top = await repo.getTopLevelCategories(type);
-    final all = <Category>[...top];
-    for (final c in top) {
-      all.addAll(await repo.getSubCategories(c.id));
-    }
-    return CategoryHierarchy.getUsableCategories(all);
-  }
-
   /// 按 AI 给的 category 名称匹配本地分类。完全匹配 → 模糊匹配 → 规则匹配。
-  Future<int?> _matchCategory(
+  int? _matchCategory(
     String? aiCategoryName,
     String note,
-    List<Category> categories,
-  ) async {
+    List<Category> categories, {
+    String? sourceText,
+  }) {
     if (categories.isEmpty) return null;
 
-    if (aiCategoryName != null && aiCategoryName.isNotEmpty) {
+    final name = aiCategoryName?.trim().toLowerCase();
+    if (name != null && name.isNotEmpty) {
       // 完全匹配
       final exact =
-          categories.firstWhereOrNull((c) => c.name == aiCategoryName);
+          categories.firstWhereOrNull((c) => c.name.trim().toLowerCase() == name);
       if (exact != null) {
         logger.debug(_tag,
             '[分类匹配-完全] AI 分类"$aiCategoryName" → ${exact.name}(ID:${exact.id})');
-        return exact.id;
+        if (exact.level != 1) return exact.id;
+        final children = CategoryHierarchy.getSubCategoriesOf(categories, exact.id);
+        final child = CategoryMatcher.matchChild(
+            parent: exact.name,
+            children: children,
+            note: note,
+            sourceText: sourceText);
+        return child?.id ?? exact.id;
       }
 
       // 模糊匹配:分类名包含 AI 名,或 AI 名包含分类名(取匹配长度最长的)
       Category? best;
       var bestScore = 0;
       for (final c in categories) {
+        final candidate = c.name.trim().toLowerCase();
+        if (candidate.isEmpty) continue;
         var score = 0;
-        if (c.name.contains(aiCategoryName)) {
-          score = aiCategoryName.length;
-        } else if (aiCategoryName.contains(c.name)) {
-          score = c.name.length;
+        if (candidate.contains(name)) {
+          score = name.length;
+        } else if (name.contains(candidate)) {
+          score = candidate.length;
         }
         if (score > bestScore) {
           bestScore = score;
@@ -404,13 +402,6 @@ class BillCreationService {
     }
     logger.debug(_tag, '[默认账户] → ${account.name}(ID:${account.id})');
     return defaultId;
-  }
-
-  /// 账本本位币(空/查不到兜底 CNY)。
-  Future<String> _ledgerCurrency(int ledgerId) async {
-    final ledger = await repo.getLedgerById(ledgerId);
-    final c = ledger?.currency;
-    return (c == null || c.isEmpty) ? 'CNY' : c.toUpperCase();
   }
 
   /// 本地是否已有 [quote] → [base] 的有效汇率(手动 override 或最新自动源)。

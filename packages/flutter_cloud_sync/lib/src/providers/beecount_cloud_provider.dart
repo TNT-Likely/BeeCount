@@ -301,6 +301,17 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.updateMyProfileAppearance(appearance: appearance);
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
+    required String sort,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileRecordingCategorySort(sort: sort);
+  }
+
   /// 更新 AI 配置(providers / binding / custom_prompt / strategy 等)。
   /// 注意:API key 属于敏感字段,这条 API 只在用户自己的 session 走。
   Future<BeeCountCloudProfile> updateMyProfileAiConfig({
@@ -341,7 +352,17 @@ class BeeCountCloudProvider implements CloudProvider {
     int? since,
     int limit = 1000,
     bool persistCursor = true,
-  }) async {
+  }) => _readChanges(since, limit, persistCursor: persistCursor);
+
+  /// Rebuild a local database from all visible changes, including this device's.
+  /// The caller checkpoints each page only after its local transaction commits.
+  Future<BeeCountCloudPullResult> pullRestorePage({
+    required int since,
+    required int limit,
+  }) => _readChanges(since, limit, persistCursor: false, restoring: true);
+
+  Future<BeeCountCloudPullResult> _readChanges(int? since, int limit,
+      {required bool persistCursor, bool restoring = false}) async {
     final storage = _storage;
     if (storage == null) {
       throw CloudConfigurationException(
@@ -351,11 +372,12 @@ class BeeCountCloudProvider implements CloudProvider {
       since: since,
       limit: limit,
       persistCursor: persistCursor,
+      restoring: restoring,
     );
   }
 
   /// 推送增量变更（个体实体级别，非 ledger_snapshot 包装）
-  Future<void> pushChanges({
+  Future<BeeCountCloudPushResult> pushChanges({
     required List<Map<String, dynamic>> changes,
   }) async {
     final storage = _storage;
@@ -364,6 +386,64 @@ class BeeCountCloudProvider implements CloudProvider {
           'BeeCount Cloud storage is not initialized.');
     }
     return storage.pushEntityChanges(changes: changes);
+  }
+
+  Future<List<Map<String, dynamic>>> prepareTransactionMove({
+    required String sourceLedger,
+    required String targetLedger,
+    required List<String> transactionIds,
+  }) async {
+    final result = await _transactionMoveRequest(
+      '/write/ledgers/${Uri.encodeComponent(sourceLedger)}/transactions/batch/move/prepare',
+      {'target_ledger_id': targetLedger, 'transaction_ids': transactionIds},
+    );
+    return (result as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> commitTransactionMove({
+    required String sourceLedger,
+    required String targetLedger,
+    required List<Map<String, dynamic>> items,
+    required String operationId,
+  }) async {
+    final result = await _transactionMoveRequest(
+      '/write/ledgers/${Uri.encodeComponent(sourceLedger)}/transactions/batch/move',
+      {'target_ledger_id': targetLedger, 'items': items},
+      operationId: operationId,
+    );
+    return result as Map<String, dynamic>;
+  }
+
+  Future<Object?> _transactionMoveRequest(
+    String path,
+    Map<String, dynamic> body, {
+    String? operationId,
+  }) async {
+    final storage = this.storage as BeeCountCloudStorageService;
+    final authentication = auth as BeeCountCloudAuthService;
+    await authentication.requireAccessToken();
+    final deviceId = authentication.currentDeviceId;
+    if (deviceId == null) {
+      throw CloudNotAuthenticatedException('Missing device ID');
+    }
+    final response = await storage
+        ._authedRequest(
+          method: 'POST',
+          path: path,
+          body: body,
+          headers: {
+            'X-Device-ID': deviceId,
+            if (operationId != null) 'Idempotency-Key': operationId,
+          },
+        )
+        .timeout(operationId == null
+            ? const Duration(seconds: 20)
+            : const Duration(seconds: 60));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BeeCountCloudTransactionMoveException(
+          response.statusCode, _extractErrorMessage(response));
+    }
+    return jsonDecode(response.body);
   }
 
   Future<Map<String, BeeCountCloudAttachmentExistsItem>> attachmentBatchExists({
@@ -482,8 +562,21 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.readLedgerStats(ledgerId: ledgerId);
   }
 
-  /// 拉 server 版本号(公开端点,不需要 token)。用在设置页展示
-  /// "BeeCount Cloud vX.Y.Z"。失败抛,调用方自己 swallow。
+  /// Reads and edits the Cloud-owned schedule through the authenticated ledger API.
+  Future<Map<String, dynamic>> recurringRules(String ledgerId, {Map<String, dynamic>? change}) async {
+    final storage = this.storage as BeeCountCloudStorageService;
+    final response = await storage._authedRequest(
+      method: change == null ? 'GET' : 'POST',
+      path: '/ledgers/${Uri.encodeComponent(ledgerId)}/recurring-rules',
+      body: change,
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw RecurringRuleException(response.statusCode, _extractErrorMessage(response));
+    }
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  /// Reads the public server version and capabilities.
   Future<BeeCountCloudServerVersion> fetchServerVersion() async {
     final storage = _storage;
     if (storage == null) {
@@ -491,6 +584,16 @@ class BeeCountCloudProvider implements CloudProvider {
           'BeeCount Cloud storage is not initialized.');
     }
     return storage.fetchServerVersion();
+  }
+
+  /// The unauthenticated version probe is also available before sign-in.
+  static Future<BeeCountCloudServerVersion> fetchPublicServerVersion(
+    String baseUrl,
+    String apiPrefix,
+  ) {
+    final url = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final prefix = _normalizeApiPrefix(apiPrefix.trim());
+    return _fetchCloudServerVersion(Uri.parse('$url$prefix/version'), http.get);
   }
 
   // ===========================================================================
@@ -660,6 +763,7 @@ class BeeCountCloudProvider implements CloudProvider {
     String? ledgerId,
     required String ledgerName,
     String currency = 'CNY',
+    int? monthStartDay,
     String? idempotencyKey,
   }) async {
     final storage = _storage;
@@ -671,6 +775,7 @@ class BeeCountCloudProvider implements CloudProvider {
       ledgerId: ledgerId,
       ledgerName: ledgerName,
       currency: currency,
+      monthStartDay: monthStartDay,
       idempotencyKey: idempotencyKey,
     );
   }
@@ -1184,14 +1289,23 @@ class BeeCountCloudAuthService implements CloudAuthService {
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       _session = _BeeCountCloudSession.fromJson(json);
+      _emitCurrentUser();
       if (_isAccessTokenExpired(_session!)) {
-        await _refreshSessionOrClear();
-      } else {
-        _emitCurrentUser();
+        // Local-First: cold start must not block on network refresh. Refresh
+        // runs in the background and notifies listeners via authStateChanges.
+        unawaited(_refreshSessionOrClear());
       }
     } catch (_) {
       await _clearSession();
     }
+  }
+
+  /// Synchronous local-only snapshot of the persisted session without
+  /// triggering any network refresh or recovery login.
+  CloudUser? get cachedCurrentUser {
+    final session = _session;
+    if (session == null) return null;
+    return _toCloudUser(session);
   }
 
   @override
@@ -1208,8 +1322,8 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed) {
-        // refresh 失败 → 凭证兜底。
-        return _tryRecoveryLogin();
+        // 仅在服务端已拒绝旧 session 时尝试恢复登录。
+        return cachedCurrentUser ?? await _tryRecoveryLogin();
       }
     }
     final latest = _session;
@@ -1229,6 +1343,9 @@ class BeeCountCloudAuthService implements CloudAuthService {
     if (_isAccessTokenExpired(session)) {
       final refreshed = await tryRefreshSession();
       if (!refreshed || _session == null) {
+        if (_session != null) {
+          throw CloudNetworkException('Session refresh unavailable');
+        }
         final recovered = await _tryRecoveryLogin();
         if (recovered == null || _session == null) {
           throw CloudNotAuthenticatedException(
@@ -1312,11 +1429,17 @@ class BeeCountCloudAuthService implements CloudAuthService {
   }
 
   Future<bool> _doRefreshSession() async {
+    final session = _session;
+    if (session == null) return false;
     try {
-      await _refreshSession();
-      return true;
+      return await _refreshSession(session);
+    } on _RefreshRejectedException {
+      if (identical(_session, session)) await _clearSession();
+      return false;
     } catch (_) {
-      await _clearSession();
+      // Transient network/server errors (offline, timeout, 5xx) must NOT wipe
+      // the persisted local session. Keep _session intact so the user remains
+      // signed in once connectivity returns.
       return false;
     }
   }
@@ -1336,6 +1459,11 @@ class BeeCountCloudAuthService implements CloudAuthService {
       if (metadata.osVersion != null) 'os_version': metadata.osVersion,
       if (metadata.deviceModel != null) 'device_model': metadata.deviceModel,
     };
+  }
+
+  Future<String?> resolveAppVersion() async {
+    final metadata = await _resolveDeviceMetadata();
+    return metadata.appVersion;
   }
 
   Future<_BeeCountDeviceMetadata> _resolveDeviceMetadata() {
@@ -1724,25 +1852,26 @@ class BeeCountCloudAuthService implements CloudAuthService {
     await tryRefreshSession();
   }
 
-  Future<void> _refreshSession() async {
-    final session = _session;
-    if (session == null) {
-      throw CloudNotAuthenticatedException();
-    }
-
+  Future<bool> _refreshSession(_BeeCountCloudSession session) async {
     final response = await _request(
       method: 'POST',
       path: '/auth/refresh',
       body: {'refresh_token': session.refreshToken},
     );
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw _RefreshRejectedException(
+          'Refresh token rejected (${response.statusCode}): ${_extractErrorMessage(response)}');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudAuthException(
-          'Refresh token failed: ${_extractErrorMessage(response)}');
+          'Refresh token failed (${response.statusCode}): ${_extractErrorMessage(response)}');
     }
 
     final payload = _decodeJsonObject(response.body);
     final refreshed = _BeeCountCloudSession.fromAuthResponse(payload);
+    if (!identical(_session, session)) return false;
     await _saveSession(refreshed);
+    return true;
   }
 
   Future<void> _saveSession(_BeeCountCloudSession session) async {
@@ -1799,11 +1928,14 @@ class BeeCountCloudAuthService implements CloudAuthService {
         session.accessTokenExpiresAt.subtract(const Duration(seconds: 30)));
   }
 
+  static const Duration _defaultRequestTimeout = Duration(seconds: 20);
+
   Future<http.Response> _request({
     required String method,
     required String path,
     Map<String, dynamic>? body,
     String? accessToken,
+    Duration timeout = _defaultRequestTimeout,
   }) async {
     final uri = Uri.parse('$baseUrl$apiPrefix$path');
     final request = http.Request(method, uri);
@@ -1815,25 +1947,82 @@ class BeeCountCloudAuthService implements CloudAuthService {
       request.body = jsonEncode(body);
     }
 
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(timeout);
   }
 }
 
+class _RefreshRejectedException implements Exception {
+  _RefreshRejectedException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class BeeCountCloudStorageService implements CloudStorageService {
+  static const Duration defaultRequestTimeout = Duration(seconds: 30);
+  static const Duration defaultTransferTimeout = Duration(seconds: 60);
+
   BeeCountCloudStorageService({
     required this.baseUrl,
     required this.apiPrefix,
     required this.auth,
     http.Client? httpClient,
-  }) : _httpClient = httpClient ?? http.Client();
+    Duration requestTimeout = defaultRequestTimeout,
+    Duration transferTimeout = defaultTransferTimeout,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _usesDefaultClient = httpClient == null,
+        _requestTimeout = requestTimeout,
+        _transferTimeout = transferTimeout;
 
   final String baseUrl;
   final String apiPrefix;
   final BeeCountCloudAuthService auth;
   final http.Client _httpClient;
 
+  final bool _usesDefaultClient;
+  final Duration _requestTimeout;
+  final Duration _transferTimeout;
+  http.Client? _pushClient;
+  int _pushesInFlight = 0;
+  final Stopwatch _pushIdle = Stopwatch();
+
+  // Preparing a large ledger can outlive a proxy's keep-alive window. Retire
+  // idle write connections before sending; the durable outbox owns retries.
+  Future<http.Response> _sendPush(http.Request request) async {
+    if (_pushesInFlight == 0 && _pushIdle.elapsed >= const Duration(seconds: 3)) {
+      _pushClient?.close();
+      _pushClient = null;
+    }
+    _pushesInFlight++;
+    try {
+      final client = _pushClient ??= http.Client();
+      try {
+        return await client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(_requestTimeout);
+      } on TimeoutException {
+        // Retire a potentially half-open socket when no other push shares it.
+        if (_pushesInFlight == 1) {
+          _pushClient?.close();
+          _pushClient = null;
+        }
+        rethrow;
+      }
+    } finally {
+      _pushesInFlight--;
+      if (_pushesInFlight == 0) {
+        _pushIdle..reset()..start();
+      }
+    }
+  }
+
   void dispose() {
+    _pushClient?.close();
     _httpClient.close();
   }
 
@@ -2055,6 +2244,7 @@ class BeeCountCloudStorageService implements CloudStorageService {
     int? since,
     int limit = 1000,
     bool persistCursor = true,
+    bool restoring = false,
   }) async {
     final currentCursor = since ?? await _loadCursor();
     final query = <String, String>{
@@ -2063,7 +2253,9 @@ class BeeCountCloudStorageService implements CloudStorageService {
     };
     final deviceId = auth.currentDeviceId;
     if (deviceId != null && deviceId.isNotEmpty) {
-      query['device_id'] = deviceId;
+      // Older Cloud versions ignore the restore parameter and return the full
+      // authenticated stream. Newer versions can also track this device's cursor.
+      query[restoring ? 'restore_device_id' : 'device_id'] = deviceId;
     }
 
     final response = await _authedRequest(
@@ -2127,10 +2319,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
   }
 
   /// 推送增量变更（个体实体级别，非 ledger_snapshot 包装）
-  Future<void> pushEntityChanges({
+  Future<BeeCountCloudPushResult> pushEntityChanges({
     required List<Map<String, dynamic>> changes,
   }) async {
-    if (changes.isEmpty) return;
+    if (changes.isEmpty) return const BeeCountCloudPushResult([]);
     // 先确保 session 有效（触发 token refresh），再读 deviceId
     await auth.requireAccessToken();
     final deviceId = auth.currentDeviceId;
@@ -2146,16 +2338,90 @@ class BeeCountCloudStorageService implements CloudStorageService {
       body: {
         'device_id': deviceId,
         'changes': changes,
+        'return_results': true,
       },
     );
-    final bodyPreview = response.body.length > 200
-        ? response.body.substring(0, 200)
-        : response.body;
-    debugPrint('[BCC] pushEntityChanges response: ${response.statusCode} $bodyPreview');
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
           'Push entity changes failed (${response.statusCode}): ${_extractErrorMessage(response)}');
     }
+    final body = _decodeJsonObject(response.body);
+    final counts = {for (final key in ['accepted', 'rejected', 'conflict_count']) key: body[key]};
+    debugPrint('[BCC] pushEntityChanges response: ${response.statusCode} ${jsonEncode(counts)}');
+    if (body['results'] == null && body['rejected'] is int && body['rejected'] > 0) {
+      return _legacyPushResult(body, changes);
+    }
+    return BeeCountCloudPushResult.fromJson(body, changes.length);
+  }
+
+  /// Old servers return at most twenty conflict samples, without a per-row receipt.
+  /// Unique complete samples describe the whole batch. For ambiguous batches,
+  /// replay the frozen requests individually to identify the actual outcomes.
+  Future<BeeCountCloudPushResult> _legacyPushResult(
+      Map<String, dynamic> body, List<Map<String, dynamic>> changes) async {
+    final accepted = body['accepted'];
+    final rejected = body['rejected'];
+    if (accepted is! int || rejected is! int || accepted < 0 || rejected < 1 ||
+        accepted + rejected != changes.length) {
+      throw CloudStorageException('Invalid sync push acknowledgement');
+    }
+    final conflicts = body['conflict_count'];
+    final samples = body['conflict_samples'];
+    final matched = <int, Map<String, dynamic>>{};
+    if (samples is List) {
+      for (final sample in samples.whereType<Map<String, dynamic>>()) {
+        final matches = [
+          for (int i = 0; i < changes.length; i++)
+            if (changes[i]['entity_type'] == sample['entityType'] &&
+                changes[i]['entity_sync_id'] == sample['entitySyncId'] &&
+                changes[i]['ledger_id'] == sample['ledgerId']) i,
+        ];
+        if (matches.length == 1) matched[matches.single] = sample;
+      }
+    }
+    if (changes.length > 1 && (matched.length != rejected || rejected != conflicts)) {
+      final items = <BeeCountCloudPushItem>[];
+      for (final change in changes) {
+        items.addAll((await pushEntityChanges(changes: [change])).items);
+      }
+      return BeeCountCloudPushResult(items);
+    }
+    final items = <BeeCountCloudPushItem>[];
+    for (int i = 0; i < changes.length; i++) {
+      final sample = matched[i];
+      if (sample == null) {
+        final status = changes.length > 1 ? 'accepted' : conflicts == 1 ? 'conflict' : 'rejected';
+        items.add(BeeCountCloudPushItem(status));
+        continue;
+      }
+      // Do not touch either the local or server device cursor, and include
+      // this device's own older changes when its previous edit was the winner.
+      final id = sample['existingChangeId'];
+      BeeCountCloudSyncChange? winner;
+      if (id is int && id > 0) {
+        final response = await _authedRequest(method: 'GET', path: '/sync/pull',
+            query: {'since': '${id - 1}', 'limit': '1'});
+        if (response.statusCode == 200) {
+          final rows = _decodeJsonObject(response.body)['changes'];
+          if (rows is List && rows.isNotEmpty) {
+            final found = BeeCountCloudSyncChange.fromJson(rows.first as Map<String, dynamic>);
+            final payload = found.payload;
+            if (found.changeId == id &&
+                found.entityType == changes[i]['entity_type'] &&
+                found.entitySyncId == changes[i]['entity_sync_id'] &&
+                found.ledgerId == (changes[i]['ledger_id'] ?? '__user_global__') &&
+                (found.action == 'delete' || (payload != null &&
+                    (found.entityType != 'transaction' ||
+                        ['type', 'amount', 'happenedAt'].every(payload.containsKey))))) {
+              winner = found;
+            }
+          }
+        }
+      }
+      items.add(BeeCountCloudPushItem('conflict', changeId: winner?.changeId,
+          reason: sample['reason'] as String?, winner: winner));
+    }
+    return BeeCountCloudPushResult(items);
   }
 
   Future<Map<String, BeeCountCloudAttachmentExistsItem>> attachmentBatchExists({
@@ -2277,6 +2543,18 @@ class BeeCountCloudStorageService implements CloudStorageService {
     required Map<String, dynamic> appearance,
   }) async {
     return _patchMyProfile(body: {'appearance': appearance});
+  }
+
+  Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
+    required String sort,
+  }) async {
+    const key = 'recording_category_sort';
+    final profile = await _patchMyProfile(body: {key: sort});
+    if (profile.appearance?[key] == sort) return profile;
+    // Older servers ignore the dedicated field. Keep their other settings
+    // when writing via the appearance snapshot those servers support.
+    return updateMyProfileAppearance(
+        appearance: {...?profile.appearance, key: sort});
   }
 
   /// 推送 AI 配置(providers 数组 + binding + custom_prompt + strategy 等)
@@ -2554,14 +2832,11 @@ class BeeCountCloudStorageService implements CloudStorageService {
   /// 拉 server 公开 /version。绕开 auth token —— 登录页未登录状态下也该能
   /// 显示 server 版本,不需要 token。
   Future<BeeCountCloudServerVersion> fetchServerVersion() async {
-    final uri = Uri.parse('$baseUrl$apiPrefix/version');
-    final response = await _httpClient.get(uri);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw CloudStorageException(
-          'Fetch version failed: ${_extractErrorMessage(response)}');
-    }
-    final payload = _decodeJsonObject(response.body);
-    return BeeCountCloudServerVersion.fromJson(payload);
+    return _fetchCloudServerVersion(
+      Uri.parse('$baseUrl$apiPrefix/version'),
+      _httpClient.get,
+      timeout: _requestTimeout,
+    );
   }
 
   // ===========================================================================
@@ -2820,11 +3095,13 @@ class BeeCountCloudStorageService implements CloudStorageService {
     String? ledgerId,
     required String ledgerName,
     String currency = 'CNY',
+    int? monthStartDay,
     String? idempotencyKey,
   }) async {
     final body = <String, dynamic>{
       'ledger_name': ledgerName,
       'currency': currency,
+      if (monthStartDay != null) 'month_start_day': monthStartDay,
       if (ledgerId != null && ledgerId.trim().isNotEmpty)
         'ledger_id': ledgerId.trim(),
     };
@@ -3310,7 +3587,46 @@ class BeeCountCloudStorageService implements CloudStorageService {
       );
     }
 
+    if (response.statusCode == 426) {
+      throw BeeCountCloudUpgradeRequiredException.fromResponse(response);
+    }
+
     return response;
+  }
+
+  Future<http.Response> _sendPullPage(http.Request request) async {
+    int? status;
+    try {
+      return await (() async {
+        final stream = await _httpClient.send(request);
+        status = stream.statusCode;
+        return http.Response.fromStream(stream);
+      })().timeout(_requestTimeout);
+    } on TimeoutException {
+      rethrow;
+    } on Exception {
+      // A complete HTTP status remains authoritative even if its error body
+      // is truncated. A successful page is usable only after its entire body.
+      final capturedStatus = status;
+      if (capturedStatus != null &&
+          (capturedStatus < 200 || capturedStatus >= 300)) {
+        rethrow;
+      }
+    }
+
+    // A peer can send FIN, RST, or disconnect during a 200 response. Discard
+    // the incomplete page and read its original URI and credentials once.
+    final retry = http.Request(request.method, request.url)
+      ..headers.addAll(request.headers);
+    final client = _usesDefaultClient ? http.Client() : _httpClient;
+    try {
+      return await client
+          .send(retry)
+          .then(http.Response.fromStream)
+          .timeout(_requestTimeout);
+    } finally {
+      if (_usesDefaultClient) client.close();
+    }
   }
 
   Future<http.Response> _request({
@@ -3327,14 +3643,25 @@ class BeeCountCloudStorageService implements CloudStorageService {
     final request = http.Request(method, uri);
     request.headers['Authorization'] = 'Bearer $token';
     request.headers['Content-Type'] = 'application/json';
+    final appVersion = await auth.resolveAppVersion();
+    if (appVersion != null && appVersion.isNotEmpty) {
+      request.headers['X-BeeCount-App-Version'] = appVersion;
+    }
+    if (path == '/sync/push') {
+      request.headers['X-BeeCount-Recurring'] = 'cloud-v1';
+    }
     if (headers != null && headers.isNotEmpty) {
       request.headers.addAll(headers);
     }
     if (body != null) {
       request.body = jsonEncode(body);
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    if (method == 'GET' && path == '/sync/pull') return _sendPullPage(request);
+    if (path == '/sync/push' && _usesDefaultClient) return _sendPush(request);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_requestTimeout);
   }
 
   Future<http.Response> _multipartRequest({
@@ -3358,8 +3685,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 
   /// 分类图标上传的 multipart 请求。跟 [_multipartRequest] 的差别:
@@ -3383,8 +3712,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 
   Future<http.Response> _profileAvatarMultipartRequest({
@@ -3406,8 +3737,10 @@ class BeeCountCloudStorageService implements CloudStorageService {
     if (mimeType != null && mimeType.trim().isNotEmpty) {
       request.fields['mime_type'] = mimeType.trim();
     }
-    final streamed = await _httpClient.send(request);
-    return http.Response.fromStream(streamed);
+    return _httpClient
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_transferTimeout);
   }
 }
 
@@ -3495,6 +3828,19 @@ class BeeCountCloudSyncChange {
     this.payload,
   });
 
+  factory BeeCountCloudSyncChange.fromJson(Map<String, dynamic> row) => BeeCountCloudSyncChange(
+    changeId: row['change_id'] as int, ledgerId: row['ledger_id'] as String,
+    entityType: row['entity_type'] as String, entitySyncId: row['entity_sync_id'] as String,
+    action: row['action'] as String, updatedByDeviceId: row['updated_by_device_id'] as String?,
+    updatedAt: row['updated_at'] as String?, payload: row['payload'] as Map<String,dynamic>?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'change_id': changeId, 'ledger_id': ledgerId, 'entity_type': entityType,
+    'entity_sync_id': entitySyncId, 'action': action, 'updated_by_device_id': updatedByDeviceId,
+    'updated_at': updatedAt, 'payload': payload,
+  };
+
   final int changeId;
   final String ledgerId;
   final String entityType;
@@ -3503,6 +3849,55 @@ class BeeCountCloudSyncChange {
   final String? updatedByDeviceId;
   final String? updatedAt;
   final Map<String, dynamic>? payload;
+}
+
+/// One result for each submitted change, in request order.
+class BeeCountCloudPushItem {
+  const BeeCountCloudPushItem(this.status, {this.changeId, this.winner, this.reason});
+  final String status;
+  final int? changeId;
+  final BeeCountCloudSyncChange? winner;
+  final String? reason;
+}
+
+class BeeCountCloudPushResult {
+  const BeeCountCloudPushResult(this.items);
+  final List<BeeCountCloudPushItem> items;
+
+  factory BeeCountCloudPushResult.fromJson(Map<String, dynamic> json, int count) {
+    final accepted = json['accepted'], rejected = json['rejected'];
+    if (accepted is! int || rejected is! int || accepted < 0 || rejected < 0 ||
+        accepted + rejected != count) {
+      throw CloudStorageException('Invalid sync push acknowledgement');
+    }
+    final results = json['results'];
+    if (results == null) {
+      // Older servers expose aggregate counters. A mixed response cannot identify
+      // successful rows, so leave the whole batch queued until it can be reconciled.
+      if (rejected != 0) {
+        throw CloudStorageException('Cloud rejected $rejected of $count changes; pending changes were retained');
+      }
+      return BeeCountCloudPushResult(List.filled(count, const BeeCountCloudPushItem('accepted')));
+    }
+    if (results is! List || results.length != count) {
+      throw CloudStorageException('Incomplete sync push acknowledgement');
+    }
+    final items = results.map((row) {
+      if (row is! Map<String, dynamic> ||
+          !const {'accepted','rejected','conflict'}.contains(row['status'])) {
+        throw CloudStorageException('Invalid sync push item');
+      }
+      final winner = row['winner'];
+      return BeeCountCloudPushItem(row['status'] as String,
+        changeId: row['change_id'] as int?, reason: row['reason'] as String?,
+        winner: winner == null ? null : BeeCountCloudSyncChange.fromJson(winner as Map<String,dynamic>));
+    }).toList();
+    if (items.where((i) => i.status == 'accepted').length != accepted ||
+        items.where((i) => i.status == 'conflict').length != (json['conflict_count'] ?? 0)) {
+      throw CloudStorageException('Inconsistent sync push acknowledgement');
+    }
+    return BeeCountCloudPushResult(items);
+  }
 }
 
 class BeeCountCloudPullResult {
@@ -3675,21 +4070,115 @@ class BeeCountCloudReadLedger {
   }
 }
 
+Future<BeeCountCloudServerVersion> _fetchCloudServerVersion(
+  Uri uri,
+  Future<http.Response> Function(Uri) get, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final response = await get(uri).timeout(timeout);
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw CloudStorageException(
+        'Fetch version failed: ${_extractErrorMessage(response)}');
+  }
+  return BeeCountCloudServerVersion.fromJson(_decodeJsonObject(response.body));
+}
+
 class BeeCountCloudServerVersion {
   const BeeCountCloudServerVersion({
     required this.name,
     required this.version,
+    this.minAppVersion,
+    this.recommendedAppVersion,
+    this.capabilities = const {},
   });
 
   final String name;
   final String version;
+  final String? minAppVersion;
+  final String? recommendedAppVersion;
+  final Set<String> capabilities;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'version': version,
+        if (minAppVersion != null) 'min_app_version': minAppVersion,
+        if (recommendedAppVersion != null)
+          'recommended_app_version': recommendedAppVersion,
+        'capabilities': capabilities.toList(),
+      };
 
   factory BeeCountCloudServerVersion.fromJson(Map<String, dynamic> json) {
+    String? trimOpt(Object? v) {
+      if (v is! String) return null;
+      final t = v.trim();
+      return t.isEmpty ? null : t;
+    }
+
     return BeeCountCloudServerVersion(
       name: (json['name'] as String?)?.trim() ?? 'BeeCount Cloud',
       version: (json['version'] as String?)?.trim() ?? '',
+      minAppVersion: trimOpt(json['min_app_version']),
+      recommendedAppVersion: trimOpt(json['recommended_app_version']),
+      capabilities:
+          (json['capabilities'] as List?)?.whereType<String>().toSet() ?? {},
     );
   }
+}
+
+class BeeCountCloudUpgradeRequiredException extends CloudStorageException {
+  BeeCountCloudUpgradeRequiredException(
+    String message, {
+    this.serverVersion,
+    this.minAppVersion,
+    this.recommendedAppVersion,
+    this.clientAppVersion,
+  }) : super(message);
+
+  final String? serverVersion;
+  final String? minAppVersion;
+  final String? recommendedAppVersion;
+  final String? clientAppVersion;
+
+  factory BeeCountCloudUpgradeRequiredException.fromResponse(
+    http.Response response,
+  ) {
+    Map<String, dynamic> body = const {};
+    try {
+      body = _decodeJsonObject(response.body);
+    } catch (_) {
+      body = const {};
+    }
+    String? trimOpt(Object? v) {
+      if (v is! String) return null;
+      final t = v.trim();
+      return t.isEmpty ? null : t;
+    }
+
+    return BeeCountCloudUpgradeRequiredException(
+      _extractErrorMessage(response),
+      serverVersion: trimOpt(body['server_version']),
+      minAppVersion: trimOpt(body['min_app_version']),
+      recommendedAppVersion: trimOpt(body['recommended_app_version']),
+      clientAppVersion: trimOpt(body['client_app_version']),
+    );
+  }
+}
+
+class RecurringRuleException implements Exception {
+  final int status;
+  final String message;
+  const RecurringRuleException(this.status, this.message);
+  @override
+  String toString() => message;
+}
+
+class BeeCountCloudTransactionMoveException extends CloudStorageException {
+  BeeCountCloudTransactionMoveException(this.statusCode, String message)
+      : super(message);
+
+  final int statusCode;
+
+  bool get isFinal => const {400, 403, 404, 409, 422}.contains(statusCode);
 }
 
 class BeeCountCloudLedgerStats {

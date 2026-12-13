@@ -6,9 +6,11 @@ import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_manager.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../data/repositories/base_repository.dart';
+import '../../data/repositories/local/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../system/logger_service.dart';
 import 'agent_app_facade.dart';
+import 'frozen_query_answer.dart';
 
 /// UI adapter for a single Agent conversation path. Recommended questions and
 /// manual input share permissions, tool validation, streaming and cancellation.
@@ -58,13 +60,17 @@ class AIChatService {
     String? languageCode,
     AppLocalizations? l10n,
     bool readOnly = false,
+    int? sourceMessageId,
+    Map<String, Object?> view = const {},
+    bool review = false,
   }) async {
     try {
       final result = await _agentFacade.processMessage(
         message: userInput,
         ledgerId: ledgerId,
         conversationId: conversationId,
-        context: {'languageCode': languageCode},
+        context: await _context(
+            ledgerId, languageCode, sourceMessageId, view, review),
         l10n: l10n,
         readOnly: readOnly,
       );
@@ -84,23 +90,92 @@ class AIChatService {
     String? languageCode,
     AppLocalizations? l10n,
     bool readOnly = false,
-  }) =>
-      _agentFacade.processMessageEvents(
-        message: userInput,
-        ledgerId: ledgerId,
-        runId: runId,
-        conversationId: conversationId,
-        context: {'languageCode': languageCode},
-        l10n: l10n,
-        readOnly: readOnly,
-      );
+    int? sourceMessageId,
+    Map<String, Object?> view = const {},
+    bool review = false,
+    List<Map<String, Object?>> repeatQueries = const [],
+    Map<String, Object?>? continueQueryContext,
+    bool Function()? isCancelled,
+  }) async* {
+    final context =
+        await _context(ledgerId, languageCode, sourceMessageId, view, review);
+    if (isCancelled?.call() == true) {
+      final stopped = AIResponse.stopped(
+          (l10n ?? resolveAppLocalizations(null)).agentRunCancelled);
+      final canKeepAnswer = readOnly &&
+          continueQueryContext != null &&
+          FrozenQueryAnswer.facts(continueQueryContext, ledgerId).isNotEmpty;
+      yield AgentRunCompletedEvent(AgentChatResponse(
+          runId: runId ?? '',
+          response: canKeepAnswer
+              ? stopped.withFollowUpSuggestions(const [],
+                  queryContext: continueQueryContext)
+              : stopped));
+      return;
+    }
+    if (readOnly && repeatQueries.isNotEmpty) {
+      context['repeatQueries'] = repeatQueries;
+    }
+    if (readOnly && continueQueryContext != null) {
+      context['continueQueryContext'] = continueQueryContext;
+    }
+    yield* _agentFacade.processMessageEvents(
+      message: userInput,
+      ledgerId: ledgerId,
+      runId: runId,
+      conversationId: conversationId,
+      context: context,
+      l10n: l10n,
+      readOnly: readOnly,
+    );
+  }
 
-  /// Explicit UI undo, never a model-initiated mutation.
-  Future<bool> undoTransaction(int transactionId) async {
+  Future<Map<String, Object?>> _context(int ledgerId, String? languageCode,
+      int? sourceMessageId, Map<String, Object?> view, bool review) async {
+    final context = <String, Object?>{
+      'languageCode': languageCode,
+      if (sourceMessageId != null) 'sourceMessageId': sourceMessageId,
+      if (view['ledgerId'] == ledgerId) 'view': view,
+      if (review) 'review': true
+    };
     try {
-      await _repo.deleteTransaction(transactionId);
-      logger.info('AIChat', '撤销记账: id=$transactionId');
-      return true;
+      final ledger = await _repo.getLedgerById(ledgerId);
+      if (ledger != null) {
+        context['ledger'] = {
+          'id': ledger.id,
+          'name': ledger.name,
+          'currency': ledger.currency,
+          'monthStartDay': ledger.monthStartDay
+        };
+      }
+    } on Exception catch (_) {
+      // Database tool calls still enforce the host ledger if its description is unavailable.
+    }
+    return context;
+  }
+
+  /// A saved receipt may outlive a move to another ledger. Keep ownership
+  /// verification, sync tracking, and deletion in the same SQLite transaction.
+  Future<bool> undoTransaction(int transactionId,
+      {int? expectedLedgerId, String? expectedSyncId}) async {
+    try {
+      final repo = _repo;
+      if (expectedLedgerId == null && expectedSyncId == null) {
+        // Keep the unscoped API for existing callers. Chat supplies its ledger.
+        await repo.deleteTransaction(transactionId);
+        return true;
+      }
+      if (repo is! LocalRepository || expectedLedgerId == null) return false;
+      return await repo.db.transaction(() async {
+        final row = await repo.getTransactionById(transactionId);
+        if (row == null ||
+            row.ledgerId != expectedLedgerId ||
+            (expectedSyncId != null && row.syncId != expectedSyncId)) {
+          return false;
+        }
+        await repo.deleteTransaction(transactionId);
+        return true;
+      });
     } catch (error, stackTrace) {
       logger.error('AIChat', '撤销失败', error, stackTrace);
       return false;
@@ -133,6 +208,7 @@ enum AIResponseAction { openProviderSettings }
 class AIResponse {
   final String type; // 'text' | 'bill_card' | 'error'
   final String text;
+  final bool wasStopped;
 
   /// 所有识别到的账单(单笔/多笔都用 list)
   final List<BillInfo> bills;
@@ -144,15 +220,22 @@ class AIResponse {
 
   /// Trusted run outcome, not inferred from the model's final prose.
   final bool allowPromptSuggestions;
+  final Map<String, Object?> queryContext;
+  final String? supplementalText;
+  final int? receiptMessageId;
 
   AIResponse({
     required this.type,
     required this.text,
+    this.wasStopped = false,
     this.bills = const [],
     this.transactionIds = const [],
     this.action,
     this.followUpSuggestions = const [],
     this.allowPromptSuggestions = false,
+    this.queryContext = const {},
+    this.supplementalText,
+    this.receiptMessageId,
   });
 
   /// 首个 BillInfo(兼容写入 messages.transactionId 列)
@@ -169,11 +252,19 @@ class AIResponse {
           text: text,
           followUpSuggestions: List.unmodifiable(followUpSuggestions));
 
+  factory AIResponse.stopped(String text) =>
+      AIResponse(type: 'text', text: text, wasStopped: true);
+
   AIResponse withFollowUpSuggestions(List<AgentPromptSuggestion> suggestions,
-          {bool allowPromptSuggestions = false}) =>
+          {bool allowPromptSuggestions = false,
+          Map<String, Object?>? queryContext}) =>
       AIResponse(
           type: type,
           text: text,
+          wasStopped: wasStopped,
+          queryContext: queryContext ?? this.queryContext,
+          supplementalText: supplementalText,
+          receiptMessageId: receiptMessageId,
           bills: bills,
           transactionIds: transactionIds,
           action: action,
@@ -184,7 +275,7 @@ class AIResponse {
   ///
   /// [note] 附加在成功文案后的一行提示(目前用于多币种「缺汇率按 1:1 暂记」)。
   factory AIResponse.billCards(List<BillInfo> bills, List<int> txIds,
-      {String? note, AppLocalizations? l10n}) {
+      {String? note, AppLocalizations? l10n, int? receiptMessageId}) {
     assert(bills.length == txIds.length && bills.isNotEmpty,
         'bills/txIds 必须等长且非空');
     final n = bills.length;
@@ -194,6 +285,8 @@ class AIResponse {
         : l10nEff.aiChatRecordSuccessMany(n);
     return AIResponse(
       type: 'bill_card',
+      supplementalText: note,
+      receiptMessageId: receiptMessageId,
       text: (note == null || note.isEmpty) ? base : '$base\n$note',
       bills: List.unmodifiable(bills),
       transactionIds: List.unmodifiable(txIds),
