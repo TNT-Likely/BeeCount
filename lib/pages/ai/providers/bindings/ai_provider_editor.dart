@@ -149,6 +149,22 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
           Text(l.aiProviderBasicInfo,
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          if (!c.builtIn) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                ActionChip(
+                  label: const Text('OpenAI', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'OpenAI';
+                    c.url.text = 'https://api.openai.com/v1';
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           BeeField(
               label: l.aiProviderName,
