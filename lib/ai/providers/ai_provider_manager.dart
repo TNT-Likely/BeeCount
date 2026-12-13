@@ -490,6 +490,7 @@ class AIProviderManager {
     if (isRelease) return;
 
     const openRouterKey = String.fromEnvironment('OPENROUTER_API_KEY');
+    const geminiKey = String.fromEnvironment('GEMINI_API_KEY');
     const openRouterBaseUrl = String.fromEnvironment(
       'OPENROUTER_BASE_URL',
       defaultValue: 'https://openrouter.ai/api/v1',
@@ -529,6 +530,21 @@ class AIProviderManager {
         textModel: textModel.trim(),
         visionModel: visionModel.trim(),
         audioModel: audioModel.trim(),
+        createdAt: DateTime.now(),
+      ));
+    }
+
+    if (geminiKey.trim().isNotEmpty) {
+      preferredId ??= 'gemini_dev';
+      insertIfMissing(AIServiceProviderConfig(
+        id: 'gemini_dev',
+        name: 'Google Gemini',
+        isBuiltIn: false,
+        apiKey: geminiKey.trim(),
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        textModel: 'gemini-3.5-flash-lite',
+        visionModel: 'gemini-3.5-flash-lite',
+        audioModel: 'gemini-3.5-flash-lite',
         createdAt: DateTime.now(),
       ));
     }

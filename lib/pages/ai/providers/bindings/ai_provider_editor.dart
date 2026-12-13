@@ -163,6 +163,13 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
                   },
                 ),
                 ActionChip(
+                  label: const Text('Google Gemini', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'Google Gemini';
+                    c.url.text = 'https://generativelanguage.googleapis.com/v1beta/openai';
+                  },
+                ),
+                ActionChip(
                   label: const Text('OpenAI', style: TextStyle(fontSize: 11)),
                   onPressed: () {
                     c.name.text = 'OpenAI';
