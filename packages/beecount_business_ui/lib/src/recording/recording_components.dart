@@ -117,6 +117,7 @@ class RecordingAmountCard extends StatelessWidget {
       required this.amount,
       required this.hint,
       required this.symbol,
+      this.recordedAmountHint,
       this.conversion,
       this.compact = false});
   final Widget currency;
@@ -124,6 +125,7 @@ class RecordingAmountCard extends StatelessWidget {
   final String amount;
   final String hint;
   final String symbol;
+  final String? recordedAmountHint;
   final Widget? conversion;
   final bool compact;
 
@@ -175,20 +177,23 @@ class RecordingAmountCard extends StatelessWidget {
                   ])),
               SizedBox(height: 44, child: amountLine),
             ],
-            if (!compact || conversion != null)
+            if (recordedAmountHint != null || (!compact && conversion == null))
               SizedBox(
-                height: compact ? 18 : 30,
-                child: conversion ??
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(hint,
+                height: compact || conversion != null ? 18 : 30,
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(recordedAmountHint ?? hint,
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall
                                 ?.copyWith(
                                     fontSize: 11,
-                                    color: Theme.of(context).hintColor))),
+                                    color: Theme.of(context).hintColor)))),
               ),
+            if (conversion != null)
+              SizedBox(height: compact ? 18 : 30, child: conversion),
           ],
         ));
   }

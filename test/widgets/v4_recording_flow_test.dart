@@ -109,6 +109,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     String skin = 'none',
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -171,7 +172,7 @@ void main() {
                   child: child!),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              locale: const Locale('zh'),
+              locale: locale,
               home: Builder(
                   builder: (context) => Scaffold(
                       body: Center(
@@ -1194,6 +1195,133 @@ void main() {
     await tester.pumpAndSettle();
     expect((await db.select(db.transactions).get()).single.amount, .3);
     expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('收入负结果退格后保留符号并提示实际入账，直接保存为正数', (tester) async {
+    await open(tester,
+        page:
+            const TransactionEditorPage(initialKind: 'income', quickAdd: true));
+    await category(tester, incomeId);
+    final hint = find.text('实际入账：¥7.00');
+    for (final token in '5-12'.split('')) {
+      await key(tester, token);
+    }
+    expect(hint, findsOneWidget);
+    await key(tester, '+');
+    expect(find.text('-7.00 +'), findsOneWidget);
+    expect(hint, findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('-7.00'), findsOneWidget);
+    expect(hint, findsOneWidget);
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.type, 'income');
+    expect(saved.categoryId, incomeId);
+    expect(saved.currencyCode, 'CNY');
+    expect(saved.amount, 7);
+    expect(saved.nativeAmount, 7);
+  });
+
+  recordingTest('负数继续连算，零和正数恢复原计算提示', (tester) async {
+    await open(tester);
+    for (final token in '5-12+⌫+'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text('实际入账：¥7.00'), findsOneWidget);
+    await key(tester, '7');
+    expect(find.text('= 0.00'), findsOneWidget);
+    expect(find.textContaining('实际入账'), findsNothing);
+    await key(tester, '⌫');
+    await key(tester, '2');
+    await key(tester, '0');
+    expect(find.text('-7.00 + 20'), findsOneWidget);
+    expect(find.text('= 13.00'), findsOneWidget);
+    expect(find.textContaining('实际入账'), findsNothing);
+  });
+
+  for (final (locale, hint) in [
+    (const Locale('zh'), '实际入账：¥7.00'),
+    (const Locale('zh', 'TW'), '實際入帳：¥7.00'),
+    (const Locale('en'), 'Recorded amount: ¥7.00'),
+  ]) {
+    recordingTest('小屏负数显示实际入账金额 $locale', (tester) async {
+      await open(tester, size: const Size(320, 568), locale: locale);
+      for (final token in '5-12+⌫'.split('')) {
+        await key(tester, token);
+      }
+      expect(find.text(hint).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  recordingTest('小屏外币负数同时显示实际入账金额和本位币折算', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        textScale: 1.4,
+        page: const TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialAmount: 5,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 36));
+    for (final token in '-12+⌫'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+    expect(find.text('≈ ¥50.40').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('VND 账本保存并读回完整的 13 位金额', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'VND' WHERE id = 1");
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    for (final digit in '1234567890123'.split('')) {
+      await key(tester, digit);
+    }
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.currencyCode, 'VND');
+    expect(saved.amount, 1234567890123);
+    expect(saved.nativeAmount, 1234567890123);
+  });
+
+  recordingTest('运算溢出时禁止保存，退格后可恢复', (tester) async {
+    await open(tester,
+        page: const TransactionEditorPage(
+            initialKind: 'expense', initialAmount: 1e308, quickAdd: true));
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await key(tester, '×');
+    await key(tester, '9');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await key(tester, '⌫');
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  recordingTest('超大乘积在锁定态保留指数展示，退格进入编辑时展开为十进制并逐位退格', (tester) async {
+    await open(tester);
+    for (final token in '100000000000×100000000000+'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text('1e+22 +'), findsOneWidget);
+    expect(find.text('= 1e+22'), findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('10000000000000000000000.00'), findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('1000000000000000000000.00'), findsOneWidget);
+    await key(tester, '+');
+    expect(find.text('1e+21 +'), findsOneWidget);
+    expect(find.text('= 1e+21'), findsOneWidget);
   });
 
   recordingTest('计算器切换运算符不归零、退格删除运算符及显式输入 0 与小数点补全', (tester) async {

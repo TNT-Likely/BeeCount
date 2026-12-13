@@ -363,9 +363,11 @@ class RecordingLegacyAmount extends StatelessWidget {
       this.accumulated,
       this.operator,
       this.result,
+      this.recordedAmountHint,
       this.conversion});
   final String amount;
   final String? accumulated, operator, result;
+  final String? recordedAmountHint;
   final Widget currency;
   final Widget? authors, conversion;
   @override
@@ -395,7 +397,12 @@ class RecordingLegacyAmount extends StatelessWidget {
                 letterSpacing: 0,
                 color: scheme.onSurface))
       ]),
-      if (result != null) ...[
+      if (recordedAmountHint != null) ...[
+        const SizedBox(height: 4),
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(recordedAmountHint!, style: text.titleMedium))
+      ] else if (result != null) ...[
         const SizedBox(height: 4),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           Text('= ',

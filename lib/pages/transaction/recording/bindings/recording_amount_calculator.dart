@@ -7,8 +7,6 @@ import 'package:decimal/decimal.dart';
 /// - `_operator != null` 时，`_input == ''` 表示尚未输入右操作数（待输入态）；
 ///   `_input.isNotEmpty`（含 `'0'`）表示用户已显式输入右操作数。
 class RecordingAmountCalculator {
-  static const int maxIntegerDigits = 12;
-
   String _input;
   String? _leftInput;
   double _accumulator = 0.0;
@@ -35,17 +33,15 @@ class RecordingAmountCalculator {
   /// v4 卡片主金额行文本（待输入态不补假 `0`、无尾随空格）。
   String get cardDisplayText {
     if (_operator == null) {
-      return _input.contains('.')
-          ? _input
-          : _normalizeZero(currentInputValue).toStringAsFixed(2);
+      return _input.contains('.') ? _input : '$_input.00';
     }
     final left = _normalizeZero(_accumulator).toStringAsFixed(2);
     final glyph = operatorGlyph(_operator!);
     return _input.isEmpty ? '$left $glyph' : '$left $glyph $_input';
   }
 
-  /// 旧版弹窗左侧累加值文本（保留负号避免视觉误差）。
-  String get legacyAccumulatedText => formatInputNumber(_accumulator);
+  /// 旧版弹窗左侧累加值文本（保留负号避免视觉误差，>= 10^21 保持紧凑展示）。
+  String get legacyAccumulatedText => formatDisplayNumber(_accumulator);
 
   /// 旧版弹窗右侧输入文本（待输入态为空串，不补假 `0`）。
   String get legacyAmountText => _input;
@@ -55,7 +51,7 @@ class RecordingAmountCalculator {
     if (_operator == null) return null;
     final total = effectiveTotal;
     if (!total.isFinite) return null;
-    return formatInputNumber(total.abs());
+    return formatDisplayNumber(total.abs());
   }
 
   /// 键入数字 `'0'..'9'` 或小数点 `'.'`。
@@ -90,9 +86,6 @@ class RecordingAmountCalculator {
       _input = '-$token';
       return;
     }
-    final intDigits =
-        _input.startsWith('-') ? _input.length - 1 : _input.length;
-    if (intDigits >= maxIntegerDigits) return;
     _input += token;
   }
 
@@ -128,6 +121,7 @@ class RecordingAmountCalculator {
   void applyOperator(String op) {
     final normalizedOp = _normalizeOperator(op);
     if (_operator == null) {
+      if (!currentInputValue.isFinite) return;
       _accumulator = currentInputValue;
       _leftInput = _input;
     } else if (_input.isNotEmpty) {
@@ -166,18 +160,27 @@ class RecordingAmountCalculator {
 
   static double _normalizeZero(double value) => value == 0 ? 0.0 : value;
 
+  /// 只读展示用数字格式化（>= 10^21 保留紧凑科学计数法，不截断指数尾零）。
+  static String formatDisplayNumber(double value) {
+    if (!value.isFinite) return '0';
+    final fixed = _normalizeZero(value).toStringAsFixed(2);
+    if (fixed.contains('e')) return fixed;
+    final trimmed =
+        fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    return trimmed == '-0' ? '0' : trimmed;
+  }
+
+  /// 可逐位编辑输入串格式化（>= 10^21 展开为普通十进制，避免退格误删指数）。
   static String formatInputNumber(double value) {
-    final normalized = value.isFinite ? _normalizeZero(value) : 0.0;
-    final fixed = normalized.toStringAsFixed(2);
-    if (fixed.contains('e') || fixed.contains('E')) {
-      return fixed;
-    }
-    final trimmed = fixed.contains('.')
-        ? fixed
-            .replaceFirst(RegExp(r'0+$'), '')
-            .replaceFirst(RegExp(r'\.$'), '')
-        : fixed;
-    return trimmed.isEmpty || trimmed == '-0' ? '0' : trimmed;
+    if (!value.isFinite) return '0';
+    final fixed = _normalizeZero(value).toStringAsFixed(2);
+    // double 从 10^21 起改用指数表示，进入逐位编辑前需展开为普通十进制。
+    final decimal =
+        fixed.contains('e') ? Decimal.parse(fixed).toStringAsFixed(2) : fixed;
+    final trimmed = decimal
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+    return trimmed == '-0' ? '0' : trimmed;
   }
 
   /// 运算符显示字形（减号用真减号 −，而非连字符 -）。

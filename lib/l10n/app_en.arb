@@ -4619,6 +4619,14 @@
   "v4RecordingCategoryColumnsFive": "5",
   "v4RecordingCategoryColumnsScope": "Applies to income and expense entry on this device",
   "v4RecordingCalculationHint": "Calculate with + − × ÷",
+  "v4RecordingActualAmount": "Recorded amount: {amount}",
+  "@v4RecordingActualAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "v4RecordingSaveNext": "Save & add another",
   "v4RecordingClearAmount": "Clear amount",
   "v4RecordingSelectCategory": "Choose a category",

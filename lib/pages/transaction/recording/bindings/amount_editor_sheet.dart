@@ -711,6 +711,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         onTap: rateMissing ? _editRate : null);
   }
 
+  String? _recordedAmountHint(double total) {
+    if (!total.isFinite || total >= 0) return null;
+    final symbol = getDistinctCurrencySymbol(_txCurrency());
+    final amount = total.abs().toStringAsFixed(2);
+    return AppLocalizations.of(context)
+        .v4RecordingActualAmount('$symbol$amount');
+  }
+
   void _append(String s) {
     setState(() => _calc.append(s));
     SystemSound.play(SystemSoundType.click);
@@ -881,6 +889,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                     ? RecordingAmountCalculator.operatorGlyph(_calc.operator!)
                     : null,
                 result: _calc.legacyResultText,
+                recordedAmountHint: _recordedAmountHint(_calc.effectiveTotal),
                 conversion: _buildCurrencySection(context)),
             const SizedBox(height: 10),
             RecordingNoteField(
@@ -1203,6 +1212,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             name: ledger?.name ?? '',
             onTap: widget.onLedgerChanged == null ? null : _pickCardLedger),
         amount: amount,
+        recordedAmountHint: _recordedAmountHint(total),
         hint: !_calc.hasOperator || !total.isFinite
             ? l10n.v4RecordingCalculationHint
             : '= ${total.abs().toStringAsFixed(2)}',

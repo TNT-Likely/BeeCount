@@ -16804,6 +16804,12 @@ abstract class AppLocalizations {
   /// **'Calculate with + − × ÷'**
   String get v4RecordingCalculationHint;
 
+  /// No description provided for @v4RecordingActualAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded amount: {amount}'**
+  String v4RecordingActualAmount(String amount);
+
   /// No description provided for @v4RecordingSaveNext.
   ///
   /// In en, this message translates to:

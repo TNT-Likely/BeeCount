@@ -233,7 +233,61 @@ void main() {
       expect(calc.cardDisplayText, '0.00');
     });
 
-    test('小数精度、除零保护、整数长度上限与超大数防溢出均安全处理', () {
+    for (final side in ['左', '右']) {
+      test('$side操作数可输入超过 12 位整数，仍限两位小数', () {
+        final calc = RecordingAmountCalculator();
+        if (side == '右') calc.applyOperator('+');
+        '1234567890123.456'.split('').forEach(calc.append);
+        expect(calc.input, '1234567890123.45');
+        expect(calc.effectiveTotal, 1234567890123.45);
+      });
+    }
+
+    test('超大乘积在锁定态保持指数显示，删除运算符进入编辑时展开为十进制并可逐位退格', () {
+      final calc = RecordingAmountCalculator();
+      '100000000000'.split('').forEach(calc.append);
+      calc.applyOperator('×');
+      '100000000000'.split('').forEach(calc.append);
+      calc.applyOperator('+');
+      expect(calc.cardDisplayText, '1e+22 +');
+      expect(calc.legacyAccumulatedText, '1e+22');
+      expect(calc.legacyResultText, '1e+22');
+      // 第一次退格删掉运算符并展开为普通十进制
+      calc.backspace();
+      expect(calc.effectiveTotal, 1e22);
+      expect(calc.input, '10000000000000000000000');
+      expect(calc.cardDisplayText, '10000000000000000000000.00');
+      // 第二次退格只删一位整数
+      calc.backspace();
+      expect(calc.effectiveTotal, 1e21);
+      expect(calc.input, '1000000000000000000000');
+      // 重新按运算符且值仍 >= 10^21 时恢复紧凑指数展示
+      calc.applyOperator('+');
+      expect(calc.cardDisplayText, '1e+21 +');
+      calc.backspace();
+      expect(calc.input, '1000000000000000000000');
+    });
+
+    test('初始金额与等号结果展开为十进制可逐位编辑，运算中预览保持紧凑格式', () {
+      final calc = RecordingAmountCalculator(initialAmount: 1e21);
+      const input = '1000000000000000000000';
+      const product = '${input}0';
+      expect(calc.input, input);
+      expect(calc.cardDisplayText, '$input.00');
+      calc.applyOperator('×');
+      calc.append('1');
+      calc.append('0');
+      expect(calc.cardDisplayText, '1e+21 × 10');
+      expect(calc.legacyAccumulatedText, '1e+21');
+      expect(calc.legacyResultText, '1e+22');
+      expect(calc.applyEquals(), isTrue);
+      expect(calc.legacyAmountText, product);
+      expect(calc.cardDisplayText, '$product.00');
+      calc.backspace();
+      expect(calc.input, input);
+    });
+
+    test('小数精度、除零保护与超大数防溢出均安全处理', () {
       // 0.1 + 0.2 精确等于 0.3
       expect(RecordingAmountCalculator.compute(0.1, '+', 0.2), 0.3);
       // 除零保护返回被除数
@@ -241,14 +295,7 @@ void main() {
       // -0.0 归一化为 0.0
       expect(RecordingAmountCalculator.formatInputNumber(-0.001), '0');
 
-      // 限制最多 12 位整数
-      final calc = RecordingAmountCalculator();
-      for (var i = 0; i < 20; i++) {
-        calc.append('9');
-      }
-      expect(calc.input.length, RecordingAmountCalculator.maxIntegerDigits);
-
-      // 12 位满额加 1 正常精确计算为 13 位，不静默回退为左操作数
+      // 12 位加 1 进位为 13 位
       expect(
         RecordingAmountCalculator.compute(999999999999, '+', 1),
         1000000000000.0,
@@ -264,10 +311,24 @@ void main() {
         isTrue,
       );
 
-      // 极端科学计数法格式化不误截断指数尾零
+      final calc = RecordingAmountCalculator();
+      ('9' * 310).split('').forEach(calc.append);
+      expect(calc.effectiveTotal.isFinite, isFalse);
+      // 溢出态按运算符不进入运算态，避免显示 Infinity +
+      calc.applyOperator('+');
+      expect(calc.hasOperator, isFalse);
+      expect(calc.cardDisplayText.contains('Infinity'), isFalse);
+      calc.backspace();
+      calc.backspace();
+      expect(calc.effectiveTotal.isFinite, isTrue);
+
+      expect(
+        RecordingAmountCalculator.formatDisplayNumber(1.1e30),
+        '1.1e+30',
+      );
       expect(
         RecordingAmountCalculator.formatInputNumber(1.1e30),
-        '1.1e+30',
+        '1100000000000000000000000000000',
       );
     });
 
