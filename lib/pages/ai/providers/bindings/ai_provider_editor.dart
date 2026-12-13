@@ -156,6 +156,13 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
               runSpacing: 4,
               children: [
                 ActionChip(
+                  label: const Text('OpenRouter', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'OpenRouter';
+                    c.url.text = 'https://openrouter.ai/api/v1';
+                  },
+                ),
+                ActionChip(
                   label: const Text('OpenAI', style: TextStyle(fontSize: 11)),
                   onPressed: () {
                     c.name.text = 'OpenAI';

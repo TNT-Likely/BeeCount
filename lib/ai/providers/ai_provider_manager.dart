@@ -483,4 +483,79 @@ class AIProviderManager {
       logger.warning(_tag, 'onConfigChanged 触发失败: $e', st);
     }
   }
+
+  /// 仅在调试模式下从 `--dart-define` 预置开发用服务商，不覆盖用户已有配置。
+  static Future<void> seedFromEnvironment() async {
+    const isRelease = bool.fromEnvironment('dart.vm.product');
+    if (isRelease) return;
+
+    const openRouterKey = String.fromEnvironment('OPENROUTER_API_KEY');
+    const openRouterBaseUrl = String.fromEnvironment(
+      'OPENROUTER_BASE_URL',
+      defaultValue: 'https://openrouter.ai/api/v1',
+    );
+    const textModel = String.fromEnvironment(
+      'OPENROUTER_TEXT_MODEL',
+      defaultValue: 'particle-ai/particle-1:free',
+    );
+    const visionModel = String.fromEnvironment(
+      'OPENROUTER_VISION_MODEL',
+      defaultValue: 'particle-ai/particle-1:free',
+    );
+    const audioModel = String.fromEnvironment(
+      'OPENROUTER_AUDIO_MODEL',
+      defaultValue: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+    );
+
+    final providers = List<AIServiceProviderConfig>.from(await getProviders());
+    var changed = false;
+    String? preferredId;
+
+    void insertIfMissing(AIServiceProviderConfig cfg) {
+      if (!providers.any((p) => p.id == cfg.id)) {
+        providers.add(cfg);
+        changed = true;
+      }
+    }
+
+    if (openRouterKey.trim().isNotEmpty) {
+      preferredId = 'openrouter_dev';
+      insertIfMissing(AIServiceProviderConfig(
+        id: 'openrouter_dev',
+        name: 'OpenRouter (Dev)',
+        isBuiltIn: false,
+        apiKey: openRouterKey.trim(),
+        baseUrl: openRouterBaseUrl.trim(),
+        textModel: textModel.trim(),
+        visionModel: visionModel.trim(),
+        audioModel: audioModel.trim(),
+        createdAt: DateTime.now(),
+      ));
+    }
+
+    if (!changed && preferredId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    if (changed) {
+      await prefs.setString(
+        _keyProviders,
+        jsonEncode(providers.map((p) => p.toJson()).toList()),
+      );
+    }
+
+    if (preferredId != null && !prefs.containsKey(_keyBinding)) {
+      await prefs.setBool(AIConstants.keyAiBillExtractionEnabled, true);
+      await prefs.setString(
+        _keyBinding,
+        jsonEncode(
+          AICapabilityBinding(
+            textProviderId: preferredId,
+            visionProviderId: preferredId,
+            speechProviderId: preferredId,
+          ).toJson(),
+        ),
+      );
+      logger.info(_tag, 'Seeded AI providers from environment ($preferredId)');
+    }
+  }
 }
