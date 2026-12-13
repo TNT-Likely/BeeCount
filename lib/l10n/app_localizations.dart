@@ -20793,6 +20793,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'PAID'**
   String get aiModelBadgePaid;
+
+  /// No description provided for @aiErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited (HTTP 429): provider is busy, please retry or switch model'**
+  String get aiErrorRateLimited;
+
+  /// No description provided for @aiErrorAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed (HTTP {status}): check your API key'**
+  String aiErrorAuthFailed(int status);
+
+  /// No description provided for @aiErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint or model not found (HTTP 404): check Base URL and model name'**
+  String get aiErrorNotFound;
+
+  /// No description provided for @aiErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timed out: check network, Base URL, or local server'**
+  String get aiErrorTimeout;
+
+  /// No description provided for @aiErrorCleartextBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleartext HTTP blocked: use HTTPS or allow local network HTTP'**
+  String get aiErrorCleartextBlocked;
+
+  /// No description provided for @aiErrorCannotReachServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach server: check Base URL, Wi-Fi firewall, or local server'**
+  String get aiErrorCannotReachServer;
+
+  /// No description provided for @aiErrorReasoningTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Model spent its output budget on reasoning and produced no reply; increase context/max_tokens or use a non-thinking model'**
+  String get aiErrorReasoningTruncated;
+
+  /// No description provided for @aiCaptureQueuedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued {count} item(s) in background'**
+  String aiCaptureQueuedItems(int count);
+
+  /// No description provided for @aiCaptureExtractedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted — review and save'**
+  String get aiCaptureExtractedReview;
+
+  /// No description provided for @aiCaptureFillDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Draft'**
+  String get aiCaptureFillDraft;
+
+  /// No description provided for @aiCaptureQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get aiCaptureQueued;
+
+  /// No description provided for @aiCaptureProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing...'**
+  String get aiCaptureProcessing;
+
+  /// No description provided for @aiCaptureFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get aiCaptureFill;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

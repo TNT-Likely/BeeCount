@@ -4409,5 +4409,32 @@
   "aiModelBadgeLoaded": "已載入",
   "aiModelBadgeUnloaded": "未載入",
   "aiModelBadgeFree": "免費",
-  "aiModelBadgePaid": "付費"
+  "aiModelBadgePaid": "付費",
+  "aiErrorRateLimited": "請求過於頻繁 (HTTP 429)：服務商限流，請稍後再試或切換模型",
+  "aiErrorAuthFailed": "驗證失敗 (HTTP {status})：請檢查 API Key 權限",
+  "@aiErrorAuthFailed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrorNotFound": "介面或模型不存在 (HTTP 404)：請檢查 Base URL 與模型名稱",
+  "aiErrorTimeout": "連線逾時：請檢查網路、Base URL 或本地服務是否回應",
+  "aiErrorCleartextBlocked": "明文 HTTP 被系統攔截：請使用 HTTPS 或開啟本地網路 HTTP 支援",
+  "aiErrorCannotReachServer": "無法連線伺服器：請檢查 Base URL、Wi-Fi 防火牆或本地服務是否已開啟",
+  "aiErrorReasoningTruncated": "模型在思考階段耗盡了 token，未能輸出正文；請調大上下文/max_tokens 或改用非思考模型",
+  "aiCaptureQueuedItems": "已加入背景辨識佇列（{count} 項）",
+  "@aiCaptureQueuedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiCaptureExtractedReview": "辨識完成，請核對後儲存",
+  "aiCaptureFillDraft": "填入草稿",
+  "aiCaptureQueued": "排隊中",
+  "aiCaptureProcessing": "辨識中...",
+  "aiCaptureFill": "填入"
 }

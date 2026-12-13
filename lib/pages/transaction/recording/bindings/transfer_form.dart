@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +27,7 @@ class TransferForm extends ConsumerStatefulWidget {
   final String? initialNote;
   final DateTime? initialDate;
   final List<int>? initialTagIds;
+  final List<File>? initialPendingAttachments;
   final bool systemKeyboardVisible;
   const TransferForm(
       {super.key,
@@ -41,6 +44,7 @@ class TransferForm extends ConsumerStatefulWidget {
       this.initialNote,
       this.initialDate,
       this.initialTagIds,
+      this.initialPendingAttachments,
       this.systemKeyboardVisible = false});
   @override
   ConsumerState<TransferForm> createState() => TransferFormState();
@@ -232,6 +236,8 @@ class TransferFormState extends ConsumerState<TransferForm> {
           initialAmount: _reset ? null : widget.initialAmount,
           initialNote: _reset ? null : widget.initialNote,
           initialTagIds: _reset ? null : widget.initialTagIds,
+          initialPendingAttachments:
+              _reset ? null : widget.initialPendingAttachments,
           showAccountPicker: false,
           ledgerId: _ledgerId,
           editingTransactionId: widget.editingTransactionId,

@@ -11227,4 +11227,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiModelBadgePaid => 'PAID';
+
+  @override
+  String get aiErrorRateLimited =>
+      'Rate limited (HTTP 429): provider is busy, please retry or switch model';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return 'Authentication failed (HTTP $status): check your API key';
+  }
+
+  @override
+  String get aiErrorNotFound =>
+      'Endpoint or model not found (HTTP 404): check Base URL and model name';
+
+  @override
+  String get aiErrorTimeout =>
+      'Connection timed out: check network, Base URL, or local server';
+
+  @override
+  String get aiErrorCleartextBlocked =>
+      'Cleartext HTTP blocked: use HTTPS or allow local network HTTP';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      'Cannot reach server: check Base URL, Wi-Fi firewall, or local server';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      'Model spent its output budget on reasoning and produced no reply; increase context/max_tokens or use a non-thinking model';
+
+  @override
+  String aiCaptureQueuedItems(int count) {
+    return 'Queued $count item(s) in background';
+  }
+
+  @override
+  String get aiCaptureExtractedReview => 'Extracted — review and save';
+
+  @override
+  String get aiCaptureFillDraft => 'Fill Draft';
+
+  @override
+  String get aiCaptureQueued => 'Queued';
+
+  @override
+  String get aiCaptureProcessing => 'Processing...';
+
+  @override
+  String get aiCaptureFill => 'Fill';
 }

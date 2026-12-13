@@ -32,6 +32,9 @@ class AIProviderFactory {
       receiveTimeout: const Duration(seconds: 60),
     ));
     _dio!.options.baseUrl = config.baseUrl;
+    _dio!.options.receiveTimeout = _isLocalEndpoint(config.baseUrl)
+        ? const Duration(seconds: 180)
+        : const Duration(seconds: 60);
     _dio!.options.headers = {
       'Authorization': 'Bearer ${config.apiKey}',
       'Content-Type': 'application/json',
@@ -395,19 +398,73 @@ class AIProviderFactory {
   /// 把底层异常转换为可直接展示的文本，避免泄露 Dio/Dart 实现细节。
   static String userFacingError(
     Object error, {
-    String prefix = '验证失败',
+    String? prefix,
   }) {
-    final String detail;
-    if (error is AIException) {
-      detail = error.message;
-    } else if (error is OpenAIException) {
-      detail = error.userMessage;
-    } else if (error is DioException) {
-      detail = OpenAIException.fromDioException(error).userMessage;
-    } else {
-      detail = '服务商返回了无法识别的响应，请检查模型名称和接口兼容性';
+    final l10n = resolveAppLocalizations(null);
+    final effectivePrefix = prefix ?? l10n.aiProviderTestFailed;
+
+    String? normalizedFromStatus(int? status, String raw) {
+      final lower = raw.toLowerCase();
+      if (status == 429 || lower.contains('http 429')) {
+        return l10n.aiErrorRateLimited;
+      }
+      if (status == 401 || lower.contains('http 401')) {
+        return l10n.aiErrorAuthFailed(401);
+      }
+      if (status == 403 || lower.contains('http 403')) {
+        return l10n.aiErrorAuthFailed(403);
+      }
+      if (status == 404 || lower.contains('http 404')) {
+        return l10n.aiErrorNotFound;
+      }
+      if (lower.contains('cleartext')) {
+        return l10n.aiErrorCleartextBlocked;
+      }
+      if (lower.contains('timed out') || lower.contains('timeout')) {
+        return l10n.aiErrorTimeout;
+      }
+      if (lower.contains('socketexception') ||
+          lower.contains('connection refused') ||
+          lower.contains('failed host lookup') ||
+          lower.contains('network is unreachable')) {
+        return l10n.aiErrorCannotReachServer;
+      }
+      return null;
     }
-    return '$prefix：$detail';
+
+    String? normalizedDetail;
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      final rawMsg = '${error.message ?? ''} ${error.error ?? ''}';
+      normalizedDetail = normalizedFromStatus(status, rawMsg);
+      if (normalizedDetail == null) {
+        if (error.type == DioExceptionType.connectionTimeout ||
+            error.type == DioExceptionType.sendTimeout ||
+            error.type == DioExceptionType.receiveTimeout) {
+          normalizedDetail = l10n.aiErrorTimeout;
+        } else if (error.type == DioExceptionType.connectionError ||
+            error.error is SocketException) {
+          normalizedDetail = l10n.aiErrorCannotReachServer;
+        } else {
+          final fallback = OpenAIException.fromDioException(error).userMessage;
+          normalizedDetail =
+              normalizedFromStatus(status, fallback) ?? fallback;
+        }
+      }
+    } else if (error is AIException) {
+      normalizedDetail =
+          normalizedFromStatus(null, error.message) ?? error.message;
+    } else if (error is OpenAIException) {
+      normalizedDetail = normalizedFromStatus(null, error.userMessage) ??
+          error.userMessage;
+    } else if (error is SocketException) {
+      normalizedDetail = l10n.aiErrorCannotReachServer;
+    } else {
+      normalizedDetail =
+          normalizedFromStatus(null, error.toString()) ?? l10n.aiChatGenericFailure;
+    }
+
+    return '$effectivePrefix: $normalizedDetail';
   }
 
   /// Classifies only explicit provider signals; a generic occurrence of the
@@ -567,7 +624,10 @@ class AIProviderFactory {
     }
 
     if (!config.supportsText) {
-      return (false, '未配置文本模型');
+      return (
+        false,
+        resolveAppLocalizations(null).aiProviderMissingTextModelFor(config.name),
+      );
     }
 
     try {
@@ -597,7 +657,7 @@ class AIProviderFactory {
           return (
             false,
             capabilities.detail ??
-                '普通文本对话可用，但该模型未返回原生工具调用，无法用于账本 Agent。请切换支持 function calling/tool calls 的模型。',
+                resolveAppLocalizations(null).agentNativeToolsUnsupported,
           );
         }
         logger.info(tag, '文本与 Agent 工具能力验证成功: ${config.name}');
@@ -626,12 +686,15 @@ class AIProviderFactory {
     @visibleForTesting Dio? client,
   }) async {
     if (!config.isValid || !config.supportsText) {
+      final l10n = resolveAppLocalizations(null);
       return AgentModelCapabilities(
         text: config.supportsText
             ? AgentCapabilitySupport.unknown
             : AgentCapabilitySupport.unsupported,
         nativeToolCalls: AgentCapabilitySupport.unsupported,
-        detail: config.isValid ? '未配置文本模型' : '未配置 API Key',
+        detail: config.isValid
+            ? l10n.aiProviderMissingTextModelFor(config.name)
+            : l10n.aiProviderNoApiKey,
       );
     }
     final dio = client ?? _getDio(config);
@@ -702,7 +765,7 @@ class AIProviderFactory {
           {
             ...base,
             'tool_choice': 'auto',
-            if (_isLocalEndpoint(config.baseUrl)) 'max_tokens': 128,
+            if (_isLocalEndpoint(config.baseUrl)) 'max_tokens': 2048,
           },
         );
       } on DioException catch (error) {
@@ -720,15 +783,15 @@ class AIProviderFactory {
           nativeToolCalls: support,
           forcedToolChoice: forced,
           detail: support == AgentCapabilitySupport.unsupported
-              ? '普通文本对话可用，但模型或接口不支持原生工具调用（tool calls/function calling）。'
-              : '普通文本对话可用，但暂时无法确认原生工具能力：${exception.message}',
+              ? resolveAppLocalizations(null).agentNativeToolsUnsupported
+              : '${resolveAppLocalizations(null).agentNativeToolsUnsupported} (${exception.message})',
         );
       } on Object catch (error) {
         return AgentModelCapabilities(
           text: AgentCapabilitySupport.supported,
           nativeToolCalls: AgentCapabilitySupport.unknown,
           forcedToolChoice: forced,
-          detail: '普通文本对话可用，但${userFacingError(error, prefix: '工具能力探测失败')}',
+          detail: userFacingError(error),
         );
       }
     }
@@ -843,7 +906,7 @@ class AIProviderFactory {
             config,
             testImage,
             isLocal ? 'Reply with OK' : '描述这张图片',
-            maxTokens: isLocal ? 128 : null,
+            maxTokens: isLocal ? 2048 : null,
           );
         }
 
@@ -1136,8 +1199,7 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
-      final effectiveMaxTokens =
-          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
+      final effectiveMaxTokens = maxTokens;
       final response = await _postChatCompletions(dio, {
         'model': config.textModel,
         'messages': messages,
@@ -1169,8 +1231,7 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
-      final effectiveMaxTokens =
-          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
+      final effectiveMaxTokens = maxTokens;
       final response = await dio.post(
         '/chat/completions',
         cancelToken: cancelToken,
@@ -1307,11 +1368,25 @@ class AIProviderFactory {
     if (choices is! List || choices.isEmpty || choices.first is! Map) {
       throw AIException('服务商返回了无法识别的$capability响应（缺少 choices）');
     }
-    final message = (choices.first as Map)['message'];
-    if (message is! Map || message['content'] is! String) {
+    final firstChoice = choices.first as Map;
+    final message = firstChoice['message'];
+    if (message is! Map) {
       throw AIException('服务商返回了无法识别的$capability响应（缺少消息内容）');
     }
-    return message['content'] as String;
+    final content = message['content'];
+    if (content is String && content.trim().isNotEmpty) {
+      return content;
+    }
+    final reasoning = message['reasoning_content'];
+    final finishReason = firstChoice['finish_reason'];
+    if ((reasoning is String && reasoning.trim().isNotEmpty) ||
+        finishReason == 'length') {
+      throw AIException(resolveAppLocalizations(null).aiErrorReasoningTruncated);
+    }
+    if (content is! String) {
+      throw AIException('服务商返回了无法识别的$capability响应（缺少消息内容）');
+    }
+    return content;
   }
 
   /// 提取 Dio 错误信息

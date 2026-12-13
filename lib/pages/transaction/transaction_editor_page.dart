@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,9 @@ import '../ai/providers/bindings/ai_provider_editor.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/ai_config_providers.dart';
+import '../../services/ai/ai_capture_queue.dart';
+import '../../services/ai/billing_image_service.dart';
+import '../../utils/category_utils.dart';
 import '../../utils/image_billing_helper.dart';
 import '../../utils/voice_billing_helper.dart';
 import '../../data/db.dart';
@@ -108,7 +112,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   Category? _cardCategory;
   GlobalKey<AmountEditorSheetState> _cardEditorKey =
       GlobalKey<AmountEditorSheetState>();
-  final _transferEditorKey = GlobalKey<TransferFormState>();
+  GlobalKey<TransferFormState> _transferEditorKey =
+      GlobalKey<TransferFormState>();
   final _moreCategoriesFallback = ValueNotifier<VoidCallback?>(null);
   bool _cardReset = false;
   int? _retryTransactionId;
@@ -124,6 +129,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   double? _prefilledAmount;
   String? _prefilledNote;
   String? _prefilledCurrencyCode;
+  List<File> _prefilledAttachments = const [];
+  int? _prefilledTransferFromAccountId;
+  int? _prefilledTransferToAccountId;
   AIServiceProviderConfig? _visionProvider;
   AIServiceProviderConfig? _speechProvider;
   AIServiceProviderConfig? _textProvider;
@@ -328,46 +336,62 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   }
 
   Future<void> _captureImageDraft(ImageSource source) async {
-    final bills =
-        await ImageBillingHelper.extractOnlyForDraft(context, ref, source);
-    if (bills == null || bills.isEmpty || !mounted) return;
+    final picked =
+        await ImageBillingHelper.pickAndConfirmForQueue(context, ref, source);
+    if (picked == null || !mounted) return;
+    ref.read(aiCaptureQueueProvider.notifier).enqueueBatch(
+          picked.files,
+          ledgerId: picked.ledgerId,
+          keepOriginal: picked.keepOriginal,
+        );
+    showBeeToast(
+      context,
+      AppLocalizations.of(context).aiCaptureQueuedItems(picked.files.length),
+    );
+  }
 
-    final bill = bills.first;
-    if (bill.type == BillType.transfer) {
-      showBeeToast(
-        context,
-        AppLocalizations.of(context).aiQuickCaptureTransferPrefillUnsupported,
-        tone: BeeTone.warning,
-      );
-      return;
+  Future<void> _applyNextReadyDraft([String? jobId]) async {
+    final notifier = ref.read(aiCaptureQueueProvider.notifier);
+    final consumed = jobId != null
+        ? notifier.consumeJobWithFiles(jobId)
+        : notifier.consumeNextReadyWithFiles();
+    if (consumed == null || !mounted) return;
+
+    final autoAttach = ref.read(smartBillingAutoAttachmentProvider);
+    final attachments = <File>[];
+    if (autoAttach && consumed.files.isNotEmpty) {
+      final imageService = BillingImageService();
+      for (final file in consumed.files) {
+        try {
+          final prepared = await imageService.prepare(
+            file,
+            keepOriginal: consumed.keepOriginal,
+          );
+          attachments.add(prepared.attachment);
+        } catch (_) {
+          if (file.existsSync()) attachments.add(file);
+        }
+      }
     }
-    final kind = bill.type == BillType.income ? 'income' : 'expense';
+    if (!mounted) return;
+    await _applyBillDraft(consumed.bill, attachments: attachments);
+  }
 
-    Category? matchedCategory;
-    if (bill.category != null && bill.category!.trim().isNotEmpty) {
-      final cats = await ref.read(
-          recordingCategoriesProvider((ledgerId: _cardLedgerId, kind: kind))
-              .future);
-      final target = bill.category!.trim().toLowerCase();
-      matchedCategory = cats
-              .where((c) => c.name.toLowerCase().trim() == target)
-              .firstOrNull ??
-          cats
-              .where((c) =>
-                  c.name.toLowerCase().contains(target) ||
-                  target.contains(c.name.toLowerCase()))
-              .firstOrNull;
-    }
-
-    int? matchedAccountId;
+  Future<void> _applyBillDraft(
+    BillInfo bill, {
+    List<File> attachments = const [],
+  }) async {
+    final l10n = AppLocalizations.of(context);
     final repo = ref.read(repositoryProvider);
     final ledger = await repo.getLedgerById(_cardLedgerId);
     final ledgerCurrency =
         (ledger?.currency.isNotEmpty ?? false) ? ledger!.currency : 'CNY';
     final wantedCurrency = (bill.currency ?? ledgerCurrency).toUpperCase();
-    if (bill.account != null && bill.account!.trim().isNotEmpty) {
-      final accounts = await repo.getAllAccounts();
-      final target = bill.account!.trim().toLowerCase();
+    final accounts = await repo.getAllAccounts();
+
+    int? matchAccount(String? name) {
+      if (name == null || name.trim().isEmpty) return null;
+      final target = name.trim().toLowerCase();
       final pool = accounts
           .where((a) =>
               !a.hidden && a.currency.toUpperCase() == wantedCurrency)
@@ -380,8 +404,62 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                   a.name.toLowerCase().contains(target) ||
                   target.contains(a.name.toLowerCase()))
               .firstOrNull;
-      if (hit != null) matchedAccountId = hit.id;
+      return hit?.id;
     }
+
+    if (bill.type == BillType.transfer) {
+      final fromId = matchAccount(bill.account) ?? widget.initialAccountId;
+      final toId = matchAccount(bill.toAccount) ?? widget.initialToAccountId;
+      if (!mounted) return;
+      setState(() {
+        _selectedType = 2;
+        _cardCategory = null;
+        _cardInitialDate = bill.time ?? _cardInitialDate;
+        _hasPrefilledDraft = true;
+        _prefilledAmount = bill.amount?.abs();
+        _prefilledNote = bill.note;
+        _prefilledCurrencyCode = bill.currency;
+        _prefilledAttachments = attachments;
+        _prefilledTransferFromAccountId = fromId;
+        _prefilledTransferToAccountId = toId;
+        _cardReset = false;
+        _cardDirty = true;
+        _transferEditorKey = GlobalKey<TransferFormState>();
+      });
+      showBeeToast(
+        context,
+        AppLocalizations.of(context).aiCaptureExtractedReview,
+        tone: BeeTone.success,
+      );
+      return;
+    }
+    final kind = bill.type == BillType.income ? 'income' : 'expense';
+
+    Category? matchedCategory;
+    if (bill.category != null && bill.category!.trim().isNotEmpty) {
+      final cats = await ref.read(
+          recordingCategoriesProvider((ledgerId: _cardLedgerId, kind: kind))
+              .future);
+      final target = bill.category!.trim().toLowerCase();
+      String catLabel(Category c) =>
+          CategoryUtils.displayName(c.name, l10n, kind: kind)
+              .toLowerCase()
+              .trim();
+      matchedCategory = cats
+              .where((c) =>
+                  c.name.toLowerCase().trim() == target ||
+                  catLabel(c) == target)
+              .firstOrNull ??
+          cats
+              .where((c) =>
+                  c.name.toLowerCase().contains(target) ||
+                  target.contains(c.name.toLowerCase()) ||
+                  catLabel(c).contains(target) ||
+                  target.contains(catLabel(c)))
+              .firstOrNull;
+    }
+
+    int? matchedAccountId = matchAccount(bill.account);
     if (matchedAccountId == null &&
         wantedCurrency == ledgerCurrency.toUpperCase()) {
       matchedAccountId = _cardInitialAccountId;
@@ -397,16 +475,46 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _prefilledAmount = bill.amount?.abs();
       _prefilledNote = bill.note;
       _prefilledCurrencyCode = bill.currency;
+      _prefilledAttachments = attachments;
       _cardReset = false;
       _cardDirty = true;
       _cardEditorKey = GlobalKey<AmountEditorSheetState>();
     });
     showBeeToast(
       context,
-      bills.length > 1
-          ? 'Extracted ${bills.length} items — prefilled #1 for review'
-          : 'Extracted — review and save',
+      'Extracted — review and save',
       tone: BeeTone.success,
+    );
+  }
+
+  void _showCaptureErrorDialog(CaptureJob job) {
+    final l10n = AppLocalizations.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => BeeDialog(
+        title: Text(job.label),
+        content: Text(job.errorMessage ?? l10n.aiChatGenericFailure),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(aiCaptureQueueProvider.notifier).dismiss(job.id);
+            },
+            child: Text(l10n.commonDelete),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(aiCaptureQueueProvider.notifier).retryManual(job.id);
+            },
+            child: Text(l10n.aiProviderTestAllRetry),
+          ),
+        ],
+      ),
     );
   }
 
@@ -667,6 +775,240 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                     ),
                   );
                 }),
+              if (AiFeatureFlags.enableQuickCaptureBarInEditor &&
+                  widget.editingTransactionId == null)
+                Builder(builder: (context) {
+                  final jobs = ref.watch(aiCaptureQueueProvider);
+                  if (jobs.isEmpty) return const SizedBox.shrink();
+                  final cs = Theme.of(context).colorScheme;
+                  final readyCount = jobs
+                      .where((j) => j.status == CaptureJobStatus.ready)
+                      .length;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cards.soft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: cs.outlineVariant.withValues(alpha: 0.4)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 6, 8, 4),
+                            child: Row(
+                              children: [
+                                Icon(Icons.auto_awesome,
+                                    size: 14, color: cs.primary),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'AI Capture Queue (${jobs.length})',
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                if (readyCount > 0)
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                    ),
+                                    onPressed: () => _applyNextReadyDraft(),
+                                    icon: const Icon(
+                                        Icons.check_circle_outline,
+                                        size: 14),
+                                    label: Text(
+                                      readyCount == 1
+                                          ? l10n.aiCaptureFillDraft
+                                          : '${l10n.aiCaptureFillDraft} ($readyCount)',
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 150),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              padding:
+                                  const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                              itemCount: jobs.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 4),
+                              itemBuilder: (context, index) {
+                                final job = jobs[index];
+                                final isFailed =
+                                    job.status == CaptureJobStatus.failed;
+                                final isReady =
+                                    job.status == CaptureJobStatus.ready;
+                                final thumb = job.files.isNotEmpty &&
+                                        job.files.first.existsSync()
+                                    ? job.files.first
+                                    : null;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: isReady
+                                      ? () => _applyNextReadyDraft(job.id)
+                                      : isFailed ||
+                                              job.status ==
+                                                  CaptureJobStatus.waitingRetry
+                                          ? () => _showCaptureErrorDialog(job)
+                                          : null,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: isFailed
+                                          ? cs.errorContainer
+                                          : cs.surface,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        if (thumb != null)
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                            child: Image.file(
+                                              thumb,
+                                              width: 28,
+                                              height: 28,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          )
+                                        else
+                                          const Icon(Icons.receipt_long,
+                                              size: 20),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                job.label,
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isFailed
+                                                      ? cs.onErrorContainer
+                                                      : cs.onSurface,
+                                                ),
+                                              ),
+                                              Text(
+                                                switch (job.status) {
+                                                  CaptureJobStatus.queued =>
+                                                    l10n.aiCaptureQueued,
+                                                  CaptureJobStatus.running =>
+                                                    l10n.aiCaptureProcessing,
+                                                  CaptureJobStatus
+                                                        .waitingRetry =>
+                                                    l10n.v4RecordingRetry,
+                                                  CaptureJobStatus.failed =>
+                                                    l10n.commonFailed,
+                                                  CaptureJobStatus.ready =>
+                                                    l10n.aiCaptureFillDraft,
+                                                },
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: isFailed
+                                                      ? cs.onErrorContainer
+                                                      : cs.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (job.status ==
+                                            CaptureJobStatus.running)
+                                          const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                                horizontal: 6),
+                                            child: SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child:
+                                                  CircularProgressIndicator(
+                                                      strokeWidth: 1.8),
+                                            ),
+                                          )
+                                        else if (isReady)
+                                          TextButton(
+                                            style: TextButton.styleFrom(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6),
+                                            ),
+                                            onPressed: () =>
+                                                _applyNextReadyDraft(job.id),
+                                            child: Text(l10n.aiCaptureFill,
+                                                style: const TextStyle(
+                                                    fontSize: 11)),
+                                          ),
+                                        if (isFailed ||
+                                            job.status ==
+                                                CaptureJobStatus.waitingRetry)
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            iconSize: 16,
+                                            icon: Icon(
+                                              Icons.info_outline_rounded,
+                                              color: isFailed
+                                                  ? cs.error
+                                                  : cs.onSurfaceVariant,
+                                            ),
+                                            onPressed: () =>
+                                                _showCaptureErrorDialog(job),
+                                          ),
+                                        if (isFailed)
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            iconSize: 16,
+                                            icon: Icon(Icons.refresh_rounded,
+                                                color: cs.primary),
+                                            onPressed: () => ref
+                                                .read(aiCaptureQueueProvider
+                                                    .notifier)
+                                                .retryManual(job.id),
+                                          ),
+                                        IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          iconSize: 15,
+                                          icon: Icon(Icons.close,
+                                              color: cs.onSurfaceVariant),
+                                          onPressed: () => ref
+                                              .read(aiCaptureQueueProvider
+                                                  .notifier)
+                                              .dismiss(job.id),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               Expanded(
                 child: _cardInitFailed
                     ? Center(
@@ -690,20 +1032,52 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                   _showLatestAfterRecording();
                                   Navigator.pop(context);
                                 },
-                                initialFromAccountId: widget.initialAccountId,
-                                initialToAccountId: widget.initialToAccountId,
+                                initialFromAccountId: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft &&
+                                            _prefilledTransferFromAccountId !=
+                                                null
+                                        ? _prefilledTransferFromAccountId
+                                        : widget.initialAccountId),
+                                initialToAccountId: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft &&
+                                            _prefilledTransferToAccountId !=
+                                                null
+                                        ? _prefilledTransferToAccountId
+                                        : widget.initialToAccountId),
                                 editingTransactionId:
                                     widget.editingTransactionId,
-                                initialAmount: widget.initialAmount,
-                                initialNote: widget.initialNote,
-                                initialDate: widget.initialDate,
-                                initialTagIds: widget.initialTagIds,
+                                initialAmount: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledAmount
+                                        : widget.initialAmount),
+                                initialNote: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledNote
+                                        : widget.initialNote),
+                                initialDate: _cardInitialDate,
+                                initialTagIds:
+                                    _cardReset ? null : widget.initialTagIds,
+                                initialPendingAttachments: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledAttachments
+                                        : null),
                                 initialExcludeFromStats:
                                     widget.initialExcludeFromStats,
                                 initialExcludeFromBudget:
                                     widget.initialExcludeFromBudget,
-                                initialCurrencyCode: widget.initialCurrencyCode,
-                                initialNativeAmount: widget.initialNativeAmount,
+                                initialCurrencyCode: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledCurrencyCode
+                                        : widget.initialCurrencyCode),
+                                initialNativeAmount: _cardReset
+                                    ? null
+                                    : widget.initialNativeAmount,
                               )
                             : AmountEditorSheet(
                                 key: _cardEditorKey,
@@ -750,6 +1124,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 initialAccountId: _cardInitialAccountId,
                                 initialTagIds:
                                     _cardReset ? null : widget.initialTagIds,
+                                initialPendingAttachments: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledAttachments
+                                        : null),
                                 showAccountPicker: true,
                                 ledgerId: _cardLedgerId,
                                 editingTransactionId:
@@ -864,6 +1243,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _prefilledAmount = null;
       _prefilledNote = null;
       _prefilledCurrencyCode = null;
+      _prefilledAttachments = const [];
+      _prefilledTransferFromAccountId = null;
+      _prefilledTransferToAccountId = null;
       _cardDirty = crossesTransfer ? false : hadChanges;
     });
   }
@@ -904,6 +1286,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         _cardEditorKey = GlobalKey<AmountEditorSheetState>();
         _cardReset = true;
         _cardCategory = null;
+        _prefilledAttachments = const [];
         _cardDirty = false;
         _retryTransactionId = null;
         _cardInitialDate = DateTime.now();

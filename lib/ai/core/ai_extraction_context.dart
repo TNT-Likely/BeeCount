@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/category_node.dart';
 import '../../data/db.dart' show Category;
 import '../../data/repositories/base_repository.dart';
+import '../../utils/app_localizations_resolver.dart';
+import '../../utils/category_utils.dart';
 import '../providers/ai_constants.dart';
 
 /// 喂给 AI 的账户候选:名称 + 币种。
@@ -96,9 +98,14 @@ class AiExtractionContext {
     final customTemplate =
         (saved != null && saved.trim().isNotEmpty) ? saved : null;
 
+    final l10n = resolveAppLocalizations(null);
     return AiExtractionContext(
-      expenseCategories: expenseCats.map((c) => c.name).toList(),
-      incomeCategories: incomeCats.map((c) => c.name).toList(),
+      expenseCategories: expenseCats
+          .map((c) => CategoryUtils.displayName(c.name, l10n, kind: c.kind))
+          .toList(),
+      incomeCategories: incomeCats
+          .map((c) => CategoryUtils.displayName(c.name, l10n, kind: c.kind))
+          .toList(),
       expenseHierarchy: _categoryGroups(expenseCats),
       incomeHierarchy: _categoryGroups(incomeCats),
       accounts: accountRefs,

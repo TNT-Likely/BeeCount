@@ -11146,6 +11146,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiModelBadgePaid => '付费';
+
+  @override
+  String get aiErrorRateLimited => '请求过于频繁 (HTTP 429)：服务商限流，请稍后再试或切换模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '认证失败 (HTTP $status)：请检查 API Key 权限';
+  }
+
+  @override
+  String get aiErrorNotFound => '接口或模型不存在 (HTTP 404)：请检查 Base URL 与模型名称';
+
+  @override
+  String get aiErrorTimeout => '连接超时：请检查网络、Base URL 或本地服务是否响应';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系统拦截：请使用 HTTPS 或开启本地网络 HTTP 支持';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '无法连接服务器：请检查 Base URL、Wi-Fi 防火墙或本地服务是否已开启';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      '模型在思考阶段耗尽了 token，未能输出正文；请调大上下文/max_tokens 或改用非思考模型';
+
+  @override
+  String aiCaptureQueuedItems(int count) {
+    return '已加入后台识别队列（$count 项）';
+  }
+
+  @override
+  String get aiCaptureExtractedReview => '识别完成，请核对后保存';
+
+  @override
+  String get aiCaptureFillDraft => '填充草稿';
+
+  @override
+  String get aiCaptureQueued => '排队中';
+
+  @override
+  String get aiCaptureProcessing => '识别中...';
+
+  @override
+  String get aiCaptureFill => '填充';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -22122,4 +22167,49 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aiModelBadgePaid => '付費';
+
+  @override
+  String get aiErrorRateLimited => '請求過於頻繁 (HTTP 429)：服務商限流，請稍後再試或切換模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '驗證失敗 (HTTP $status)：請檢查 API Key 權限';
+  }
+
+  @override
+  String get aiErrorNotFound => '介面或模型不存在 (HTTP 404)：請檢查 Base URL 與模型名稱';
+
+  @override
+  String get aiErrorTimeout => '連線逾時：請檢查網路、Base URL 或本地服務是否回應';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系統攔截：請使用 HTTPS 或開啟本地網路 HTTP 支援';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '無法連線伺服器：請檢查 Base URL、Wi-Fi 防火牆或本地服務是否已開啟';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      '模型在思考階段耗盡了 token，未能輸出正文；請調大上下文/max_tokens 或改用非思考模型';
+
+  @override
+  String aiCaptureQueuedItems(int count) {
+    return '已加入背景辨識佇列（$count 項）';
+  }
+
+  @override
+  String get aiCaptureExtractedReview => '辨識完成，請核對後儲存';
+
+  @override
+  String get aiCaptureFillDraft => '填入草稿';
+
+  @override
+  String get aiCaptureQueued => '排隊中';
+
+  @override
+  String get aiCaptureProcessing => '辨識中...';
+
+  @override
+  String get aiCaptureFill => '填入';
 }
