@@ -11054,6 +11054,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未配置';
+
+  @override
+  String get aiQuickCaptureNoModels => '未配置模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文本';
+
+  @override
+  String get aiQuickCaptureCapVision => '视觉';
+
+  @override
+  String get aiQuickCaptureCapVoice => '语音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '默认 AI 服务商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '配置模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服务商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '当前服务商不支持视觉识别';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '语音记账暂未开启';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '当前服务商不支持语音识别';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暂不支持将转账账单回填到编辑器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照添加';
+
+  @override
+  String get aiReceiptAddMore => '继续添加';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21938,4 +21980,46 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未設定';
+
+  @override
+  String get aiQuickCaptureNoModels => '未設定模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文字';
+
+  @override
+  String get aiQuickCaptureCapVision => '視覺';
+
+  @override
+  String get aiQuickCaptureCapVoice => '語音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '預設 AI 服務商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '設定模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服務商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '目前服務商不支援視覺辨識';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '語音記帳暫未開啟';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '目前服務商不支援語音辨識';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暫不支援將轉帳帳單回填至編輯器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照新增';
+
+  @override
+  String get aiReceiptAddMore => '繼續新增';
 }

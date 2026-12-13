@@ -457,4 +457,27 @@ class AIProviderManager {
 
     logger.info(_tag, '配置迁移完成');
   }
+
+  /// 将所有 AI 能力（文本、视觉、语音）统一切换到指定服务商。
+  static Future<void> setActiveProviderForAll(String providerId) async {
+    final providers = await getProviders();
+    final target = providers.where((p) => p.id == providerId).firstOrNull;
+    if (target == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyBinding,
+      jsonEncode(
+        AICapabilityBinding(
+          textProviderId: providerId,
+          visionProviderId: providerId,
+          speechProviderId: providerId,
+        ).toJson(),
+      ),
+    );
+    try {
+      onConfigChanged?.call();
+    } catch (e, st) {
+      logger.warning(_tag, 'onConfigChanged 触发失败: $e', st);
+    }
+  }
 }
