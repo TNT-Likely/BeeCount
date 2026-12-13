@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       tag_name:
-        description: "Release tag (手动运行可自定义，留空则使用 manual-<short_sha>)"
+        description: "从 main 手动运行时填写正式版本（如 4.1.2）；从正式 tag 运行时使用该 tag"
         required: false
         default: ""
       release_name:
@@ -20,19 +20,19 @@ on:
         required: false
         default: ""
       prerelease:
-        description: "是否标记为 Pre-release（手动运行默认 true）"
+        description: "是否标记为 Pre-release（手动运行默认 false）"
         required: false
         default: "false"
       create_release:
-        description: "是否创建 GitHub Release（手动运行可设为 false，仅构建与产出 Actions Artifacts）"
+        description: "是否发布 GitHub Release（手动运行可设为 false，商店上传仍按各自条件执行）"
         required: false
         default: "true"
       android_version_code_floor:
-        description: "所有已交付正式版/Beta的最高Android versionCode；留空使用仓库变量ANDROID_VERSION_CODE_FLOOR，均空则拒绝构建"
+        description: "补充校验其他渠道已用的最高 Android versionCode"
         required: false
         default: ""
 
-# 与独立 Beta 共用串行水位；发布不相互取消。
+# 与独立 Beta 共用发布串行锁；发布不相互取消。
 concurrency:
   group: beecount-android-delivery
   cancel-in-progress: false
@@ -47,6 +47,8 @@ jobs:
   check-branch:
     name: Reject Beta and check stable source
     runs-on: ubuntu-latest
+    outputs:
+      build_number: ${{ steps.build_number.outputs.build_number }}
     steps:
       - name: Reject Beta in the production workflow
         env:
@@ -61,21 +63,50 @@ jobs:
           INPUT_TAG: ${{ inputs.tag_name }}
         run: |
           set -euo pipefail
-          TARGET_TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
-          if [[ "${TARGET_TAG,,}" == *beta* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TARGET_TAG="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            TARGET_TAG="$INPUT_TAG"
+          else
+            echo "::error::正式 Release 仅支持正式 tag 或从 main 手动运行。"
+            exit 1
+          fi
+          if [[ "$TARGET_TAG" == *[Bb][Ee][Tt][Aa]* ]]; then
             echo "::error::Beta 必须使用 beta-release.yml，禁止进入商店发布流程。"
             exit 1
           fi
-          if [[ ! "$TARGET_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
-            echo "::error::Invalid release tag."
+          if [[ ! "$TARGET_TAG" =~ ^v?([4-9]|[1-9][0-9]+)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::正式版本须为 4.0.0 或更高的 X.Y.Z，可带 v 前缀。"
             exit 1
           fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF_NAME" != main ]]; then
-            echo "❌ Release workflow can only be triggered from main branch"
-            echo "Current branch: $GITHUB_REF_NAME"
+          echo "✅ Release version: $TARGET_TAG"
+
+      - name: Select release build number
+        id: build_number
+        env:
+          ANDROID_VERSION_CODE_FLOOR: ${{ vars.ANDROID_VERSION_CODE_FLOOR }}
+          ANDROID_OPERATOR_FLOOR: ${{ inputs.android_version_code_floor }}
+          IOS_BUILD_NUMBER_FLOOR: ${{ vars.IOS_BUILD_NUMBER_FLOOR }}
+        run: |
+          set -euo pipefail
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+          if (( BUILD_NUMBER < 300 || BUILD_NUMBER > 2100000000 )); then
+            echo "::error::正式构建号必须在 300 到 2100000000 之间。"
             exit 1
           fi
-          echo "✅ Branch check passed: $GITHUB_REF_NAME"
+          for FLOOR in "$ANDROID_VERSION_CODE_FLOOR" "$ANDROID_OPERATOR_FLOOR" "$IOS_BUILD_NUMBER_FLOOR"; do
+            [[ -n "$FLOOR" ]] || continue
+            if [[ ! "$FLOOR" =~ ^[0-9]{1,10}$ ]]; then
+              echo "::error::已用构建号必须是有效的非负整数。"
+              exit 1
+            fi
+            if (( BUILD_NUMBER <= 10#$FLOOR )); then
+              echo "::error::本轮构建号 $BUILD_NUMBER 必须高于已用编号 ${FLOOR}。"
+              exit 1
+            fi
+          done
+          echo "Release build number: $BUILD_NUMBER"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android (APK + AAB)
@@ -160,24 +191,10 @@ jobs:
       - name: Update pubspec.yaml version
         env:
           RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
-          ANDROID_VERSION_CODE_FLOOR: ${{ github.event.inputs.android_version_code_floor || vars.ANDROID_VERSION_CODE_FLOOR }}
+          BUILD_NUMBER: ${{ needs.check-branch.outputs.build_number }}
         run: |
           set -euo pipefail
-          VERSION="$RELEASE_VERSION_NAME"
-          echo "Updating pubspec.yaml version to: $VERSION"
-          # 备份原始 pubspec.yaml
-          cp pubspec.yaml pubspec.yaml.backup
-          CLEAN_VERSION=${VERSION#v}
-          if [[ -z "${ANDROID_VERSION_CODE_FLOOR:-}" ]]; then
-            echo "::error::必须设置全部已交付正式版/Beta的最高Android code，拒绝猜测或退回run_number。"
-            exit 1
-          fi
-          python3 -m unittest discover -s tool/release -p 'test_android_version_code.py'
-          # 与本地APK共用全局floor：4.0.0 Beta为226..299；正式从300起，以后逐次+1。
-          # 每次本地实际交付后须更新floor；Beta序号不能替代真实已发最高code。
-          BUILD_NUMBER=$(python3 tool/release/android_version_code.py "$CLEAN_VERSION" \
-            --minimum-code "$ANDROID_VERSION_CODE_FLOOR")
-          sed -i "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
+          sed -i.backup "s/^version: .*/version: ${RELEASE_VERSION_NAME#v}+${BUILD_NUMBER:?}/" pubspec.yaml
           grep "^version:" pubspec.yaml
 
       - name: Build APK (release)
@@ -503,21 +520,10 @@ jobs:
       - name: Update pubspec.yaml version (iOS)
         env:
           RELEASE_VERSION_NAME: ${{ steps.meta.outputs.tag_name }}
-          ANDROID_VERSION_CODE_FLOOR: ${{ github.event.inputs.android_version_code_floor || vars.ANDROID_VERSION_CODE_FLOOR }}
-          IOS_BUILD_NUMBER_FLOOR: ${{ vars.IOS_BUILD_NUMBER_FLOOR || '0' }}
+          BUILD_NUMBER: ${{ needs.check-branch.outputs.build_number }}
         run: |
           set -euo pipefail
-          VERSION="$RELEASE_VERSION_NAME"
-          CLEAN_VERSION=${VERSION#v}
-          if [[ ! "${ANDROID_VERSION_CODE_FLOOR:-}" =~ ^[0-9]+$ || ! "${IOS_BUILD_NUMBER_FLOOR:-0}" =~ ^[0-9]+$ ]]; then
-            echo "::error::必须提供有效的已交付版本水位，拒绝退回工作流run_number。"
-            exit 1
-          fi
-          # iOS可能用过单独重试build；取两端最高水位，再复用300起的正式规则。
-          DELIVERY_FLOOR=$(python3 -c 'import os; print(max(int(os.environ["ANDROID_VERSION_CODE_FLOOR"]), int(os.environ.get("IOS_BUILD_NUMBER_FLOOR", "0") or "0")))')
-          BUILD_NUMBER=$(python3 tool/release/android_version_code.py "$CLEAN_VERSION" --minimum-code "$DELIVERY_FLOOR")
-          cp pubspec.yaml pubspec.yaml.backup
-          sed -i "" "s/^version: .*/version: ${CLEAN_VERSION}+${BUILD_NUMBER}/" pubspec.yaml
+          sed -i.backup "s/^version: .*/version: ${RELEASE_VERSION_NAME#v}+${BUILD_NUMBER:?}/" pubspec.yaml
           grep "^version:" pubspec.yaml
 
       - name: Setup iOS signing (optional)
@@ -892,48 +898,28 @@ jobs:
       - name: Prepare release metadata
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_CREATE: ${{ inputs.create_release }}
+          INPUT_RELEASE_NAME: ${{ inputs.release_name }}
         run: |
           set -euo pipefail
-          IS_TAG="false"
-          TAG_NAME=""
           if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
-            IS_TAG="true"
             TAG_NAME="${GITHUB_REF#refs/tags/}"
-          fi
-          if [[ -z "$TAG_NAME" ]]; then
-            INPUT_TAG="${{ github.event.inputs.tag_name || '' }}"
-            if [[ -n "$INPUT_TAG" ]]; then
-              TAG_NAME="$INPUT_TAG"
-            else
-              SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
-              TAG_NAME="manual-${SHORT_SHA}"
-            fi
-          fi
-          # 手动触发默认 prerelease=true；tag 触发默认 false
-          INPUT_PRERELEASE="${{ github.event.inputs.prerelease || '' }}"
-          if [[ "$IS_TAG" == "true" ]]; then
-            PRERELEASE="false"
           else
-            PRERELEASE=${INPUT_PRERELEASE:-true}
+            TAG_NAME="$INPUT_TAG"
           fi
-          # 是否创建 Release
-          INPUT_CREATE="${{ github.event.inputs.create_release || '' }}"
-          if [[ "$IS_TAG" == "true" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            PRERELEASE="false"
             CREATE_RELEASE="true"
           else
-            CREATE_RELEASE=${INPUT_CREATE:-false}
+            PRERELEASE="${INPUT_PRERELEASE:-false}"
+            CREATE_RELEASE="${INPUT_CREATE:-false}"
           fi
-          RELEASE_NAME_INPUT="${{ github.event.inputs.release_name || '' }}"
-          if [[ -n "$RELEASE_NAME_INPUT" ]]; then
-            RELEASE_NAME="$RELEASE_NAME_INPUT"
-          else
-            RELEASE_NAME="$TAG_NAME"
-          fi
-          echo "is_tag=$IS_TAG" >> $GITHUB_OUTPUT
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-          echo "prerelease=$PRERELEASE" >> $GITHUB_OUTPUT
-          echo "create_release=$CREATE_RELEASE" >> $GITHUB_OUTPUT
-          echo "release_name=$RELEASE_NAME" >> $GITHUB_OUTPUT
+          RELEASE_NAME="${INPUT_RELEASE_NAME:-$TAG_NAME}"
+          printf '%s\n' "tag_name=$TAG_NAME" "prerelease=$PRERELEASE" \
+            "create_release=$CREATE_RELEASE" "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
       - name: Download Android artifacts
         uses: actions/download-artifact@v4
         with:

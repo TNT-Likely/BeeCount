@@ -1,18 +1,18 @@
-# Android 本地与生产版本号
+# 本地、Beta 与正式版构建号
 
-统一入口为 `android_version_code.py`，只计算/验证版本，不构建、签名、联网、打 tag 或修改工作区。
+Android 本地与 Beta 的版本号由 `android_version_code.py` 计算和验证。该工具只处理版本号。
 
-版本名与安装码分开管理，按**全部渠道和本地已交付记录的最大 code** 分配：
+本地 APK 和 Beta 按**全部渠道和本地已交付记录的最大 code** 分配安装码。
 
 | 场景 | 最高已发 code | 新 code |
 | --- | ---: | ---: |
 | `4.0.0-beta.1`（本次） | 225 | 226 |
 | `4.0.0-beta.2` | 226 | 227 |
 | 最后一个可用 `4.0.0` Beta | 298 | 299 |
-| `4.0.0` 正式 | 299 | 300 |
-| 正式后下一次发包 | 300 | 301 |
+| `4.0.0` 本地正式包 | 299 | 300 |
+| 下一次本地发包 | 300 | 301 |
 
-`4.0.0-beta.N` 使用 `floor+1`，仅允许 226–299；floor 已到 299 时拒绝继续发本轮 Beta。`4.0.0` 正式及后续版本使用 `max(300, floor+1)`，以后正常逐次累加。Beta 序号不机械决定安装码；从版本名本身无法推算 code。所有 code 均不得超过 2,100,000,000，拒绝旧产品名、本地已交付版本名回退、复用/退码和溢出，不静默切换版本计划。
+`4.0.0-beta.N` 使用 `floor+1`，仅允许 226–299。floor 已到 299 时拒绝继续发本轮 Beta。本地正式包及后续版本使用 `max(300, floor+1)`。安装码随交付递增，独立于版本名和 Beta 序号。所有 code 均不得超过 2,100,000,000，工具会拒绝版本名回退、复用或越界的安装码。
 
 2026-10-26 实际核验的公开 [3.9.0 APK](https://github.com/TNT-Likely/BeeCount/releases/download/3.9.0/beecount-3.9.0.apk) 为 `3.9.0+225`。这是已知迁移下界，不代表所有渠道永远只有225。
 
@@ -24,9 +24,14 @@ python3 -m unittest discover -s tool/release -p 'test_android_version_code.py' -
 
 本地实际打包必须从线上APK/渠道及本地交付registry取得最高已发code，传入`--minimum-code`；每次真正交付后记录版本/码号/源SHA/APK hash，下次不得复用。不能把重新算出的码号当作线上事实。
 
-Android Release workflow 也调用同一工具，替代原 `github.run_number`。**首次启用前必须**在仓库变量 `ANDROID_VERSION_CODE_FLOOR` 设置当前所有正式版/Beta最高实际码号，或手动运行时提供 `android_version_code_floor`；缺少时构建明确失败。实际本地 Beta 交付后、正式 CI 发布前更新该floor，避免私有Beta与CI计数脱节。未在本次变更中设置远端变量或触发workflow；iOS构建号公式不在本次修改范围。
+4.0.0 首轮 Beta 的 code 均小于 300，首个正式版从 300 起。已交付更高产品版本时，应按最新的版本计划发包。
 
-本轮所有 Beta 的 code 均小于300，首个正式版从300起，高于本轮全部 Beta。若已交付更高产品版本，不能用较低版本名继续发包；应调整版本计划。
+## 正式 Release 构建号
+
+`.github/workflows/release.yml` 在构建前统一计算 `github.run_number + 100`，Android 的 APK、AAB 和 iOS 包共用该号。4.1.1 已核实的构建号是 306，Release run 236 对应 336。不同渠道分发同一轮对应的构建产物。
+
+- `ANDROID_VERSION_CODE_FLOOR`、`IOS_BUILD_NUMBER_FLOOR` 和手动输入 `android_version_code_floor` 用于可选的冲突校验。任一值达到或超过本轮构建号时，Release 在打包前停止。常规发版随 run 序号推进。若通过同包名的 Beta 或本地流程独立交付，需在下一次正式构建前补录实际已用的最高编号。
+- 同一轮的 **Re-run** 会沿用原构建号。商店已接受旧编号且需要换号重建时，从包含当前流程的同一正式 tag 启动新的 Release run。手动运行可通过 `create_release` 控制 GitHub Release 是否发布。 [GitHub Actions 运行编号](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context)
 
 ## 本地 APK wrapper
 
@@ -141,7 +146,7 @@ python3 -m unittest discover -s tool/release -p 'test_*.py' -v
 - `android_version_code_floor` 或仓库变量 `ANDROID_VERSION_CODE_FLOOR` 必须是全部渠道最高已交付 code。再取 Release/失败草稿机器回执的最大值；Beta5 已交付230，下一新包至少231。4.0.0 Beta只使用226..299，正式版从300起。
 - `ANDROID_RELEASE_CERT_SHA256` 必须匹配已核生产证书。沿用四项 `ANDROID_KEYSTORE_*` / `ANDROID_KEY_*` secrets，以及 `APPLE_CERTIFICATE_*`、`APPLE_PROVISIONING_PROFILE*`、`APPLE_TEAM_ID`、`APPLE_API_*`。不打印或上传签名资料，Flutter/Pods子进程不继承凭据。
 - Flutter3.27.3 / Xcode26.3 / CocoaPods1.16.2 / Ruby JSON2.7.2固定；依赖锁漂移拒绝。App与Widget的实际签名、权限、版本、架构均从IPA核验。
-- iOS数字版本为4.0.0，默认build沿用Android code；上传前读取ASC最高build。显式更高 `ios_build_number` 仅用于Apple不能复用build的重试，不能替换已公开资产。正式流程两端均复用300起的版本门禁；iOS取Android与iOS已交付水位的较大值，不再使用工作流run_number。
+- iOS数字版本为4.0.0，默认build沿用Android code；上传前读取ASC最高build。显式更高 `ios_build_number` 仅用于Apple不能复用build的重试，不能替换已公开资产。
 - 与正式发布共用 `beecount-android-delivery` 串行锁，不取消运行中的发布；其他本地渠道交付仍须及时更新floor。GitHub机器回执不能替代全渠道核查。
 
 App Store签名IPA不能直接侧载，安装走TestFlight。Apple处理成功、测试组、加密合规和外测审核是不同状态；可选 `TESTFLIGHT_PUBLIC_URL` 只能使用真实邀请地址。流程不上传Google Play、不提交正式App Store审核。
