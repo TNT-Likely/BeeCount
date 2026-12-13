@@ -45,6 +45,7 @@ void main() {
     String? initialCurrencyCode,
     double? initialAmount,
     double? initialNativeAmount,
+    double textScale = 1.0,
   }) {
     return ProviderScope(
       overrides: [
@@ -56,6 +57,11 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('zh'),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Scaffold(
           body: AmountEditorSheet(
             categoryName: '餐饮',
@@ -154,5 +160,53 @@ void main() {
     await tester.tap(find.byIcon(Icons.backspace_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('≈ 7.20 CNY'), findsOneWidget);
+  });
+
+  for (final amount in [1e22, 1e308]) {
+    testWidgets('旧版组件小屏大字号回显 $amount 与待输入右操作数及长折算零溢出', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await db.customStatement(
+          "INSERT INTO ledgers (id, name, currency) VALUES (1, 'L', 'CNY')");
+      await tester.pumpWidget(host(
+        initialCurrencyCode: 'USD',
+        initialAmount: amount,
+        initialNativeAmount: amount == 1e22 ? 7.2e22 : 1e308,
+        textScale: 1.4,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('USD').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 按运算符进入待输入右操作数状态，不补假 0 且不溢出
+      await tester.tap(find.text('+/×'));
+      await tester.pump(kDoubleTapTimeout);
+      await tester.pumpAndSettle();
+      expect(find.text('+'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('旧版组件输入超出 double 精度的大整数时显示实际入账提示且零溢出', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await db.customStatement(
+        "INSERT INTO ledgers (id, name, currency) VALUES (1, 'L', 'CNY')");
+    await tester.pumpWidget(host(textScale: 1.4));
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740993'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    expect(find.text('实际入账：¥9007199254740992.00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

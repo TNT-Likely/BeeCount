@@ -1274,6 +1274,336 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final scenario in [
+    (name: '默认无安全区284键盘', safeTop: 0.0, insets: 284.0),
+    (name: '顶部安全区20+284键盘', safeTop: 20.0, insets: 284.0),
+    (name: '真实Android状态栏31+284键盘', safeTop: 31.0, insets: 284.0),
+    (name: '无安全区300更高键盘', safeTop: 0.0, insets: 300.0),
+  ]) {
+    recordingTest('小屏外币负数打开备注键盘不溢出且保留实际入账、折算与保存按钮 ${scenario.name}',
+        (tester) async {
+      await open(tester,
+          size: const Size(320, 568),
+          safeTop: scenario.safeTop,
+          textScale: 1.4,
+          page: TransactionEditorPage(
+              initialKind: 'expense',
+              quickAdd: true,
+              initialCategoryId: foodId,
+              initialAmount: 5,
+              initialCurrencyCode: 'USD',
+              initialNativeAmount: 36));
+      for (final token in '-12'.split('')) {
+        await key(tester, token);
+      }
+      await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(bottom: scenario.insets);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      final noteField = find.byKey(const ValueKey('recording-note'));
+      expect(tester.widget<TextField>(noteField).focusNode!.hasFocus, isTrue);
+      await tester.enterText(noteField, '小屏外币备注');
+      await tester.pump();
+      expect(tester.widget<TextField>(noteField).controller!.text, '小屏外币备注');
+
+      final save = find.byKey(const ValueKey('recording-save'));
+      final saveRect = tester.getRect(save);
+      expect(saveRect.bottom, lessThanOrEqualTo(568 - scenario.insets));
+      expect(save.hitTestable(), findsOneWidget);
+
+      expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+      final conversion = find.byKey(const ValueKey('recording-conversion'));
+      expect(find.text('≈ 50.40 CNY').hitTestable(), findsOneWidget);
+      expect(conversion.hitTestable(), findsOneWidget);
+
+      await tester.tap(conversion);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeDialog), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  recordingTest('小屏 JPY 账本录入 CNY 负数打开备注键盘时保留可区分的本位币代码', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'JPY' WHERE id = 1");
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialAmount: 5,
+            initialCurrencyCode: 'CNY',
+            initialNativeAmount: 100));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text('实际入账：¥7.00').hitTestable(), findsOneWidget);
+    final conversionValue =
+        find.byKey(const ValueKey('recording-conversion-value'));
+    expect(find.text('≈ 140.00 JPY').hitTestable(), findsOneWidget);
+    expect(tester.widget<Text>(conversionValue).overflow, TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏英文缺失汇率与负数同显打开备注键盘零溢出且右箭头完整', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        locale: const Locale('en'),
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialAmount: 5,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 0));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text(r'Recorded amount: US$7.00').hitTestable(), findsOneWidget);
+    final rateValue = find.byKey(const ValueKey('recording-conversion-value'));
+    expect(find.text('Rate CNY').hitTestable(), findsOneWidget);
+    expect(tester.widget<Text>(rateValue).overflow, TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(
+        find
+            .byKey(const ValueKey('recording-conversion-chevron'))
+            .hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏外币转账负数打开备注键盘零溢出且保存按钮完整可见', (tester) async {
+    final usdFrom =
+        await repo.createAccount(ledgerId: 1, name: '美元储蓄', currency: 'USD');
+    final usdTo =
+        await repo.createAccount(ledgerId: 1, name: '美元钱包', currency: 'USD');
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: usdFrom,
+            initialToAccountId: usdTo,
+            initialAmount: 5));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏外币超大精度异常金额打开备注键盘同显实际入账与折算零溢出', (tester) async {
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialCurrencyCode: 'USD',
+            initialAmount: 0,
+            initialNativeAmount: 0));
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'实际入账：US$9007199254740992.00').hitTestable(),
+        findsOneWidget);
+    final expectedConverted =
+        '≈ ${(9007199254740992.0 * 7.2).toStringAsFixed(2)} CNY';
+    expect(find.text(expectedConverted).hitTestable(), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('recording-conversion-value')))
+            .overflow,
+        TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('短屏含上下安全区展开备注并收起键盘后录入精度异常外币仍零溢出', (tester) async {
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(360, 568),
+        safeTop: 24,
+        safeBottom: 48,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialCurrencyCode: 'USD',
+            initialAmount: 0,
+            initialNativeAmount: 0));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(find.byKey(const ValueKey('recording-note')), findsOneWidget);
+    expect(find.text(r'实际入账：US$9007199254740992.00').hitTestable(),
+        findsOneWidget);
+    final expectedConverted =
+        '≈ ${(9007199254740992.0 * 7.2).toStringAsFixed(2)} CNY';
+    expect(find.text(expectedConverted).hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('超短屏本位币展开备注并收起键盘后录入精度异常金额仍零溢出', (tester) async {
+    await open(tester,
+        size: const Size(320, 480),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('超短屏含上下安全区且备注收起时录入精度异常金额仍零溢出', (tester) async {
+    await open(tester,
+        size: const Size(320, 480),
+        safeTop: 24,
+        safeBottom: 32,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('436px 临界高度展开备注录入精度异常金额零溢出，精度归零表达式不误提示入账', (tester) async {
+    // 360×522 含 safeTop=40（扣除 46px Header 后 RecordingFrame 恰为 436px）
+    await open(tester,
+        size: const Size(360, 522),
+        safeTop: 40,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740992'.split('')) {
+      await key(tester, digit);
+    }
+    await key(tester, '-');
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    // 精度舍入归零且保存按钮禁用时，不提示“实际入账：¥0.00”
+    expect(find.textContaining('实际入账'), findsNothing);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
+            .onPressed,
+        isNull);
+
+    // 清空后输入 9007199254740993，临界 436px 高度触发紧缩零溢出
+    await tester.longPress(find.byKey(const ValueKey('recording-key-⌫')));
+    await tester.pumpAndSettle();
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('VND 账本超大整数超出 double 精度时保存前展示实际入账值并与落库一致', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'VND' WHERE id = 1");
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '9007199254740993.00');
+    expect(find.text('实际入账：₫9007199254740992.00'), findsOneWidget);
+
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.currencyCode, 'VND');
+    expect(saved.amount, 9007199254740992.0);
+    expect(saved.nativeAmount, 9007199254740992.0);
+    expect(tester.takeException(), isNull);
+  });
+
   recordingTest('VND 账本保存并读回完整的 13 位金额', (tester) async {
     await db
         .customStatement("UPDATE ledgers SET currency = 'VND' WHERE id = 1");

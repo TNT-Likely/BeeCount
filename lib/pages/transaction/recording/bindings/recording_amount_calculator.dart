@@ -30,6 +30,31 @@ class RecordingAmountCalculator {
     return compute(_accumulator, _operator!, currentInputValue);
   }
 
+  /// 当前可见输入或当前表达式按现有两位小数规则舍入后的预期金额，
+  /// 是否与实际提交的 `double` 金额不同（如超出 IEEE-754 53 位精度产生舍入）。
+  bool get recordedAmountDiffersFromInput {
+    final total = effectiveTotal;
+    if (!total.isFinite) return false;
+    final recorded = _recordedDecimal(total);
+    final Decimal? expected;
+    if (_operator == null) {
+      expected = _parseInputDecimal(_input);
+    } else {
+      final left =
+          Decimal.tryParse(_normalizeZero(_accumulator).toStringAsFixed(2));
+      if (left == null) return false;
+      if (_input.isEmpty) {
+        expected = left;
+      } else {
+        final right = _parseInputDecimal(_input);
+        if (right == null) return false;
+        expected = _computeDecimal(left, _operator!, right);
+      }
+    }
+    if (expected == null) return false;
+    return expected.abs() != recorded.abs();
+  }
+
   /// v4 卡片主金额行文本（待输入态不补假 `0`、无尾随空格）。
   String get cardDisplayText {
     if (_operator == null) {
@@ -197,14 +222,33 @@ class RecordingAmountCalculator {
     }
   }
 
-  /// 用 Decimal 精确运算（避免浮点漂移，如 0.1 + 0.2），左到右无运算符优先级，
-  /// 除零保护且结果四舍五入到最多两位小数（金额精度），并防范溢出崩溃。
-  static double compute(double a, String op, double b) {
-    if (!a.isFinite || !b.isFinite) {
-      return double.nan;
+  /// 实际落库金额的精确展示串（>= 10^21 使用 double 真实整数值，避免科学计数法掩盖舍入）。
+  static String formatRecordedAmount(double value) {
+    if (!value.isFinite) return '0.00';
+    final abs = _normalizeZero(value.abs());
+    if (abs >= 1e21) {
+      return '${BigInt.from(abs)}.00';
     }
-    final da = Decimal.parse(_normalizeZero(a).toStringAsFixed(2));
-    final db = Decimal.parse(_normalizeZero(b).toStringAsFixed(2));
+    return abs.toStringAsFixed(2);
+  }
+
+  static Decimal _recordedDecimal(double value) {
+    final normalized = _normalizeZero(value);
+    if (normalized.abs() >= 1e21) {
+      return Decimal.fromBigInt(BigInt.from(normalized));
+    }
+    return Decimal.parse(normalized.toStringAsFixed(2));
+  }
+
+  static Decimal? _parseInputDecimal(String raw) {
+    if (raw.isEmpty || raw == '-') return Decimal.zero;
+    final normalized =
+        raw.endsWith('.') ? raw.substring(0, raw.length - 1) : raw;
+    if (normalized.isEmpty || normalized == '-') return Decimal.zero;
+    return Decimal.tryParse(normalized);
+  }
+
+  static Decimal _computeDecimal(Decimal da, String op, Decimal db) {
     final Decimal r;
     switch (_normalizeOperator(op)) {
       case '+':
@@ -217,14 +261,29 @@ class RecordingAmountCalculator {
         r = da * db;
         break;
       case '÷':
-        if (db == Decimal.zero) return _normalizeZero(a);
+        if (db == Decimal.zero) return da;
         r = (da.toRational() / db.toRational())
             .toDecimal(scaleOnInfinitePrecision: 12);
         break;
       default:
-        return _normalizeZero(b);
+        return db;
     }
-    final result = r.round(scale: 2).toDouble();
+    return r.round(scale: 2);
+  }
+
+  /// 用 Decimal 精确运算（避免浮点漂移，如 0.1 + 0.2），左到右无运算符优先级，
+  /// 除零保护且结果四舍五入到最多两位小数（金额精度），并防范溢出崩溃。
+  static double compute(double a, String op, double b) {
+    if (!a.isFinite || !b.isFinite) {
+      return double.nan;
+    }
+    final db = Decimal.parse(_normalizeZero(b).toStringAsFixed(2));
+    // 除零时直接返回原始被除数，避免 Decimal.toDouble() 对大整数引入额外舍入。
+    if (_normalizeOperator(op) == '÷' && db == Decimal.zero) {
+      return _normalizeZero(a);
+    }
+    final da = Decimal.parse(_normalizeZero(a).toStringAsFixed(2));
+    final result = _computeDecimal(da, op, db).toDouble();
     if (!result.isFinite) {
       return double.nan;
     }

@@ -665,7 +665,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   /// 折算预览(仅外币时出现,金额下方右对齐一行,反馈9):`≈ 86.40 CNY`。
   /// 汇率数字不展示(自动拉取内部使用);获取失败时本行变错误提示,可点手填(L8)。
-  Widget _buildCurrencySection(BuildContext context) {
+  Widget _buildCurrencySection(BuildContext context,
+      {bool compactInline = false}) {
     if (widget.transactionKind == 'transfer' && !widget.cardLayout) {
       return const SizedBox.shrink();
     }
@@ -691,12 +692,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     if (widget.cardLayout) {
       return RecordingConversionSummary(
           key: const ValueKey('recording-conversion'),
-          label: l10n.v4RecordingConvertedLabel(ledgerBase),
+          label:
+              compactInline ? '' : l10n.v4RecordingConvertedLabel(ledgerBase),
           value: preview != null
-              ? '≈ ${getCurrencySymbol(ledgerBase)}${preview.toStringAsFixed(2)}'
+              ? (compactInline
+                  ? l10n.txConvertedPreview(
+                      preview.toStringAsFixed(2), ledgerBase)
+                  : '≈ ${getCurrencySymbol(ledgerBase)}${preview.toStringAsFixed(2)}')
               : _fetchingRate
                   ? '…'
-                  : l10n.txRateMissingHint,
+                  : (compactInline
+                      ? '${l10n.txRateLabel} $ledgerBase'
+                      : l10n.txRateMissingHint),
           isError: rateMissing,
           onTap: _editRate);
     }
@@ -712,9 +719,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   String? _recordedAmountHint(double total) {
-    if (!total.isFinite || total >= 0) return null;
+    if (!total.isFinite || total == 0) return null;
+    if (total > 0 && !_calc.recordedAmountDiffersFromInput) return null;
     final symbol = getDistinctCurrencySymbol(_txCurrency());
-    final amount = total.abs().toStringAsFixed(2);
+    final amount = RecordingAmountCalculator.formatRecordedAmount(total);
     return AppLocalizations.of(context)
         .v4RecordingActualAmount('$symbol$amount');
   }
@@ -1202,24 +1210,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final compact = MediaQuery.sizeOf(context).height -
             MediaQuery.viewPaddingOf(context).vertical <
         720;
-    final amountCard = RecordingAmountCard(
-        compact: compact,
-        currency: _buildCurrencyChip(context),
-        symbol:
-            _txCurrency() == 'USD' ? 'US\$' : getCurrencySymbol(_txCurrency()),
-        ledger: RecordingLedgerControl(
-            key: const ValueKey('recording-ledger'),
-            name: ledger?.name ?? '',
-            onTap: widget.onLedgerChanged == null ? null : _pickCardLedger),
-        amount: amount,
-        recordedAmountHint: _recordedAmountHint(total),
-        hint: !_calc.hasOperator || !total.isFinite
-            ? l10n.v4RecordingCalculationHint
-            : '= ${total.abs().toStringAsFixed(2)}',
-        conversion: _txCurrency() == ref.watch(currentLedgerCurrencyProvider)
-            ? null
-            : _buildCurrencySection(context));
     final noteExpanded = !compact || _cardNoteExpanded;
+    final recordedAmountHint = _recordedAmountHint(total);
+    final isForeign = _txCurrency() != ref.watch(currentLedgerCurrencyProvider);
     final narrow = MediaQuery.sizeOf(context).width <= 340;
     final dateLabel =
         '${narrow ? '${_date.month}.${_date.day.toString().padLeft(2, '0')}' : DateFormat.MMMd(l10n.localeName).format(_date)}${ref.watch(showTransactionTimeProvider) ? ' ${_date.hour.toString().padLeft(2, '0')}:${_date.minute.toString().padLeft(2, '0')}' : ''}';
@@ -1302,38 +1295,72 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       },
       child: AbsorbPointer(
         absorbing: _isSubmitting,
-        child: RecordingFrame(
-            amount: amountCard,
-            details: details,
-            category: widget.categorySection ?? const SizedBox.shrink(),
-            fitCategory: fallback != null,
-            authors: widget.editingTransactionId == null
-                ? null
-                : _TxAuthorAvatars(
-                    editingTransactionId: widget.editingTransactionId!),
-            compact: compact,
-            narrow: narrow,
-            transfer: widget.transactionKind == 'transfer',
-            keyboardVisible: editingText,
-            transparentDock: PageSkinBackdropScope.contains(context),
-            keypad: RecordingKeypad(
-                compact: compact,
-                onDigit: _append,
-                onOperator: applyOp,
-                onBackspace: _backspace,
-                onClear: _clearCardAmount,
-                deleteLabel: l10n.commonDelete),
-            actions: RecordingActions(
-                showSaveNext: widget.allowContinueAdding,
-                saveNextLabel: l10n.v4RecordingSaveNext,
-                onSaveNext: valid ? () => _submit(continueAdding: true) : null,
-                onEquals: applyEquals,
-                saving: _isSubmitting,
-                saveLabel: widget.canSubmit
-                    ? l10n.commonSave
-                    : widget.blockedSubmitLabel ??
-                        l10n.v4RecordingSelectCategory,
-                onSave: valid ? () => _submit(continueAdding: false) : null)),
+        child: LayoutBuilder(builder: (context, constraints) {
+          // SafeArea 已消费外层 padding，直接按当前剩余高度判断是否合并辅助行，
+          // 同时覆盖系统键盘弹出与短屏叠加安全区且备注展开的场景。
+          final mergeThreshold = noteExpanded ? 464.0 : 415.0;
+          final singleAuxiliaryRow = editingText ||
+              (compact &&
+                  constraints.hasBoundedHeight &&
+                  constraints.maxHeight < mergeThreshold);
+          final compactConversion =
+              singleAuxiliaryRow && recordedAmountHint != null && isForeign;
+          final amountCard = RecordingAmountCard(
+              compact: compact,
+              singleAuxiliaryRow: singleAuxiliaryRow,
+              currency: _buildCurrencyChip(context),
+              symbol: _txCurrency() == 'USD'
+                  ? 'US\$'
+                  : getCurrencySymbol(_txCurrency()),
+              ledger: RecordingLedgerControl(
+                  key: const ValueKey('recording-ledger'),
+                  name: ledger?.name ?? '',
+                  onTap:
+                      widget.onLedgerChanged == null ? null : _pickCardLedger),
+              amount: amount,
+              recordedAmountHint: recordedAmountHint,
+              hint: !_calc.hasOperator || !total.isFinite
+                  ? l10n.v4RecordingCalculationHint
+                  : '= ${total.abs().toStringAsFixed(2)}',
+              conversion: isForeign
+                  ? _buildCurrencySection(context,
+                      compactInline: compactConversion)
+                  : null);
+          return RecordingFrame(
+              amount: amountCard,
+              details: details,
+              category: widget.categorySection ?? const SizedBox.shrink(),
+              fitCategory: fallback != null,
+              authors: widget.editingTransactionId == null
+                  ? null
+                  : _TxAuthorAvatars(
+                      editingTransactionId: widget.editingTransactionId!),
+              compact: compact,
+              narrow: narrow,
+              transfer: widget.transactionKind == 'transfer',
+              keyboardVisible: editingText,
+              compactSpacing: recordedAmountHint != null,
+              transparentDock: PageSkinBackdropScope.contains(context),
+              keypad: RecordingKeypad(
+                  compact: compact,
+                  onDigit: _append,
+                  onOperator: applyOp,
+                  onBackspace: _backspace,
+                  onClear: _clearCardAmount,
+                  deleteLabel: l10n.commonDelete),
+              actions: RecordingActions(
+                  showSaveNext: widget.allowContinueAdding,
+                  saveNextLabel: l10n.v4RecordingSaveNext,
+                  onSaveNext:
+                      valid ? () => _submit(continueAdding: true) : null,
+                  onEquals: applyEquals,
+                  saving: _isSubmitting,
+                  saveLabel: widget.canSubmit
+                      ? l10n.commonSave
+                      : widget.blockedSubmitLabel ??
+                          l10n.v4RecordingSelectCategory,
+                  onSave: valid ? () => _submit(continueAdding: false) : null));
+        }),
       ),
     );
   }
