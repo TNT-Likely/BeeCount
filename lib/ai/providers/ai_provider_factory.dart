@@ -10,6 +10,7 @@ import 'package:flutter_ai_kit_openai/flutter_ai_kit_openai.dart'
     show OpenAIException;
 import 'package:flutter_ai_kit_zhipu/flutter_ai_kit_zhipu.dart';
 
+import '../../config/ai_feature_flags.dart';
 import 'ai_provider_config.dart';
 import 'ai_provider_manager.dart';
 import 'local_network_url.dart';
@@ -1207,6 +1208,44 @@ class AIProviderFactory {
     File audio,
   ) async {
     final dio = _getDio(config);
+
+    final lowerBase = config.baseUrl.toLowerCase();
+    if (AiFeatureFlags.enableOpenRouterAudioChatFallback &&
+        (lowerBase.contains('openrouter.ai') ||
+            lowerBase.contains('generativelanguage.googleapis.com'))) {
+      logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions (audio)');
+      final audioBytes = await audio.readAsBytes();
+      final base64Audio = base64Encode(audioBytes);
+      try {
+        final response = await dio.post(
+          '/chat/completions',
+          data: {
+            'model': config.audioModel,
+            'messages': [
+              {
+                'role': 'user',
+                'content': [
+                  {
+                    'type': 'text',
+                    'text': 'Transcribe this audio accurately. Return only the transcribed text.',
+                  },
+                  {
+                    'type': 'input_audio',
+                    'input_audio': {
+                      'data': base64Audio,
+                      'format': 'wav',
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        );
+        return _extractChatContent(response, capability: '语音').trim();
+      } on DioException catch (e) {
+        throw AIException(_extractDioError(e));
+      }
+    }
 
     logger.debug('AIFactory', '请求: ${config.baseUrl}/audio/transcriptions');
 

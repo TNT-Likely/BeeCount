@@ -19,6 +19,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../providers/ai_config_providers.dart';
 import '../../utils/image_billing_helper.dart';
+import '../../utils/voice_billing_helper.dart';
 import '../../data/db.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
@@ -632,6 +633,33 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     ? _captureImageDraft(ImageSource.camera)
                                     : ImageBillingHelper.openCameraForBilling(
                                         context, ref)
+                                : null,
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: !AiFeatureFlags.enableVoiceCaptureInEditor
+                                ? l10n.aiQuickCaptureVoiceDisabled
+                                : canSpeech
+                                    ? l10n.fabActionVoice
+                                    : l10n.aiQuickCaptureVoiceUnsupported,
+                            style: IconButton.styleFrom(
+                              backgroundColor: (AiFeatureFlags
+                                          .enableVoiceCaptureInEditor &&
+                                      canSpeech)
+                                  ? cards.soft
+                                  : cards.soft.withValues(alpha: 0.4),
+                              foregroundColor: (AiFeatureFlags
+                                          .enableVoiceCaptureInEditor &&
+                                      canSpeech)
+                                  ? cs.onSurface
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.35),
+                            ),
+                            icon: const BeeLineIcon('Mic', size: 18),
+                            onPressed: (AiFeatureFlags
+                                        .enableVoiceCaptureInEditor &&
+                                    canSpeech)
+                                ? () => VoiceBillingHelper.startVoiceBilling(
+                                    context, ref)
                                 : null,
                           ),
                         ],
