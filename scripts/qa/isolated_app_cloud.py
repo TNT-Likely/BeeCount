@@ -214,7 +214,7 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity):
                REGISTRATION_ENABLED='true', ALLOW_APP_RW_SCOPES='true',
                BACKUP_SCHEDULER_ENABLED='false', RAG_INDEX_REFRESH_INTERVAL_SECONDS='0',
                EXCHANGE_RATE_PROXY_ENABLED='false', EMBEDDING_API_KEY='',
-               **({'APP_VERSION': '1.11.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
+               **({'APP_VERSION': '1.12.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
                **paths)
     write_json(root / 'cloud-env.json', env)
     manifest['cloud_python'] = str(python)
@@ -401,7 +401,7 @@ def build(root, manifest, flutter):
     source = snapshot(root, manifest)
     build_args = [flutter, 'build', 'ios', '--debug', '--simulator']
     if manifest.get('scenario') == 'cloud-version-compatibility':
-        build_args += ['--build-name=4.1.0', '--build-number=410']
+        build_args += ['--build-name=4.2.0', '--build-number=420']
     if manifest.get('mode') != 'app-only':
         build_args += ['--target', SCENARIOS[manifest.get('scenario', 'transaction-copy')],
                        f'--dart-define-from-file={root / "defines.json"}']
@@ -766,7 +766,7 @@ def restart_check(root, manifest, flutter):
     with (root / 'raw-logs/normal-build.log').open('w') as log:
         normal_args = [flutter, 'build', 'ios', '--debug', '--simulator', '--target', 'lib/main.dart']
         if manifest.get('scenario') == 'cloud-version-compatibility':
-            normal_args += ['--build-name=4.1.0', '--build-number=410']
+            normal_args += ['--build-name=4.2.0', '--build-number=420']
         subprocess.run(normal_args, cwd=source, stdout=log, stderr=log, check=True)
     manifest['resolved_lock_sha256'] = hashlib.sha256((source / 'pubspec.lock').read_bytes()).hexdigest()
     app = source / 'build/ios/iphonesimulator/Runner.app'
