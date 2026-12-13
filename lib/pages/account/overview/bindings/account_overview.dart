@@ -2,6 +2,10 @@ part of '../../accounts_page.dart';
 
 mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   String _assetAccountFilter = 'all';
+  bool _treeView = false;
+  final Set<int> _collapsedAccountIds = {};
+  final Set<int> _collapsedTreeCategoryIds = {};
+  final Set<AccountingClass> _collapsedClasses = {};
   bool _assetOriginalCurrency = false;
   String? _assetCurrency;
   int? _assetTrendIndex;
@@ -97,6 +101,17 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                           .any((a) => !a.hidden && isLiabilityType(a.type))))
                 BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
 
+              if (_treeView) ...[
+                ..._buildAccountTreeSection(
+                  context: context,
+                  l10n: l10n,
+                  accounts: accounts,
+                  allStats: allStatsAsync.valueOrNull,
+                  primaryColor: primaryColor,
+                  ledgerId: ledgerId,
+                  accountDisplay: accountDisplay,
+                ),
+              ] else ...[
               // 2. 资产账户分组
               if (_assetAccountFilter != 'liabilities')
                 ..._buildClassificationSection(
@@ -155,6 +170,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                       _editAccount(context, ref, account, ledgerId),
                 );
               }),
+              ],
 
               // 5. 已隐藏账户分区(账户隐藏 #240,D2:主列表退场,
               // 分区头小计与净资产卡差额对账)
@@ -829,5 +845,409 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     if (context.mounted) {
       showBeeToast(context, l10n.accountRestoredToast, tone: BeeTone.success);
     }
+  }
+
+  List<Widget> _buildAccountTreeSection({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required List<db.Account> accounts,
+    required Map<int, ({double balance, double expense, double income})>?
+        allStats,
+    required Color primaryColor,
+    required int ledgerId,
+    required AccountCardDisplayData accountDisplay,
+  }) {
+    final visible = accounts.where((a) => !a.hidden).toList();
+    final effectiveAccountCodes = computeEffectiveAccountCodes(visible);
+    final treeNodes = buildAccountTree(visible);
+    final assetRoots = treeNodes
+        .where((n) => accountingClassForAccount(n.item) == AccountingClass.assets)
+        .toList();
+    final liabilityRoots = treeNodes
+        .where((n) =>
+            accountingClassForAccount(n.item) == AccountingClass.liabilities)
+        .toList();
+    final equityRoots = treeNodes
+        .where((n) => accountingClassForAccount(n.item) == AccountingClass.equity)
+        .toList();
+    final allCategories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final effectiveCategoryCodes = computeEffectiveCategoryCodes(allCategories);
+    final revenueTree = buildCategoryTree(
+        allCategories.where((c) => c.kind == 'income').toList());
+    final expenseTree = buildCategoryTree(
+        allCategories.where((c) => c.kind == 'expense').toList());
+
+    List<Widget> renderTree(List<HierarchyTreeNode<db.Account>> nodes) {
+      final rows = <Widget>[];
+      void visit(HierarchyTreeNode<db.Account> node) {
+        final acc = node.item;
+        final hasChildren = node.children.isNotEmpty;
+        final isCollapsed = _collapsedAccountIds.contains(acc.id);
+        final bal = allStats?[acc.id]?.balance ?? acc.initialBalance;
+        final cs = Theme.of(context).colorScheme;
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(left: (node.depth + 1) * 16.0, bottom: 4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _viewAccountDetail(context, ref, acc),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    if (hasChildren)
+                      InkWell(
+                        onTap: () => setState(() {
+                          if (isCollapsed) {
+                            _collapsedAccountIds.remove(acc.id);
+                          } else {
+                            _collapsedAccountIds.add(acc.id);
+                          }
+                        }),
+                        child: Icon(
+                          isCollapsed
+                              ? Icons.chevron_right
+                              : Icons.expand_more,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 18),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        effectiveAccountCodes[acc.id] ??
+                            effectiveAccountCode(acc),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AccountTypeIcon(type: acc.type, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        acc.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      accountDisplay.hidden
+                          ? '****'
+                          : '${getCurrencySymbol(acc.currency)}${bal.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Add sub-account',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 17,
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () async {
+                        final changed = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => AccountEditPage(
+                              ledgerId: ledgerId,
+                              parentAccount: acc,
+                            ),
+                          ),
+                        );
+                        if (changed == true && mounted) {
+                          ref.read(statsRefreshProvider.notifier).state++;
+                        }
+                      },
+                    ),
+                    IconButton(
+                      tooltip: l10n.commonEdit,
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () =>
+                          _editAccount(context, ref, acc, ledgerId),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        if (hasChildren && !isCollapsed) {
+          for (final child in node.children) {
+            visit(child);
+          }
+        }
+      }
+
+      for (final root in nodes) {
+        visit(root);
+      }
+      return rows;
+    }
+
+    List<Widget> renderCategoryTree(List<HierarchyTreeNode<db.Category>> nodes) {
+      final rows = <Widget>[];
+      void visit(HierarchyTreeNode<db.Category> node) {
+        final cat = node.item;
+        final hasChildren = node.children.isNotEmpty;
+        final isCollapsed = _collapsedTreeCategoryIds.contains(cat.id);
+        final cs = Theme.of(context).colorScheme;
+        rows.add(
+          Padding(
+            padding:
+                EdgeInsets.only(left: (node.depth + 1) * 16.0, bottom: 4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CategoryEditPage(category: cat, kind: cat.kind),
+                ),
+              ),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    if (hasChildren)
+                      InkWell(
+                        onTap: () => setState(() {
+                          if (isCollapsed) {
+                            _collapsedTreeCategoryIds.remove(cat.id);
+                          } else {
+                            _collapsedTreeCategoryIds.add(cat.id);
+                          }
+                        }),
+                        child: Icon(
+                          isCollapsed
+                              ? Icons.chevron_right
+                              : Icons.expand_more,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 18),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        effectiveCategoryCodes[cat.id] ??
+                            effectiveCategoryCode(cat),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        CategoryUtils.getDisplayName(cat.name, context,
+                            kind: cat.kind),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Add sub-category',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 17,
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CategoryEditPage(
+                            kind: cat.kind,
+                            parentCategory: cat,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        if (hasChildren && !isCollapsed) {
+          for (final child in node.children) {
+            visit(child);
+          }
+        }
+      }
+
+      for (final root in nodes) {
+        visit(root);
+      }
+      return rows;
+    }
+
+    Widget classCard({
+      required AccountingClass cls,
+      required String title,
+      required Color badgeColor,
+      required List<Widget> children,
+      required String emptyLabel,
+    }) {
+      final isCollapsed = _collapsedClasses.contains(cls);
+      return BeeSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() {
+                if (isCollapsed) {
+                  _collapsedClasses.remove(cls);
+                } else {
+                  _collapsedClasses.add(cls);
+                }
+              }),
+              child: Row(
+                children: [
+                  Icon(
+                    isCollapsed ? Icons.chevron_right : Icons.expand_more,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      cls.rootCode,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final changed = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => AccountEditPage(
+                            ledgerId: ledgerId,
+                            initialAccountingClass: cls,
+                          ),
+                        ),
+                      );
+                      if (changed == true && mounted) {
+                        ref.read(statsRefreshProvider.notifier).state++;
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(l10n.commonAdd),
+                  ),
+                ],
+              ),
+            ),
+            if (!isCollapsed) ...[
+              const SizedBox(height: 8),
+              if (children.isEmpty)
+                BeeStatus(label: emptyLabel)
+              else
+                ...children,
+            ],
+          ],
+        ),
+      );
+    }
+
+    return [
+      if (_assetAccountFilter != 'liabilities') ...[
+        classCard(
+          cls: AccountingClass.assets,
+          title: l10n.assetAccounts,
+          badgeColor: BeeTokens.incomeColor(context, ref),
+          children: renderTree(assetRoots),
+          emptyLabel: l10n.widgetNoAccounts,
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (_assetAccountFilter != 'assets') ...[
+        classCard(
+          cls: AccountingClass.liabilities,
+          title: l10n.liabilityAccounts,
+          badgeColor: BeeTokens.expenseColor(context, ref),
+          children: renderTree(liabilityRoots),
+          emptyLabel: l10n.widgetNoAccounts,
+        ),
+        const SizedBox(height: 10),
+      ],
+      classCard(
+        cls: AccountingClass.equity,
+        title: AccountingClass.equity.label,
+        badgeColor: primaryColor,
+        children: renderTree(equityRoots),
+        emptyLabel: 'No equity accounts yet',
+      ),
+      const SizedBox(height: 10),
+      classCard(
+        cls: AccountingClass.revenue,
+        title: l10n.categoryIncome,
+        badgeColor: BeeTokens.incomeColor(context, ref),
+        children: renderCategoryTree(revenueTree),
+        emptyLabel: l10n.categoryEmpty,
+      ),
+      const SizedBox(height: 10),
+      classCard(
+        cls: AccountingClass.expenses,
+        title: l10n.categoryExpense,
+        badgeColor: BeeTokens.expenseColor(context, ref),
+        children: renderCategoryTree(expenseTree),
+        emptyLabel: l10n.categoryEmpty,
+      ),
+    ];
   }
 }

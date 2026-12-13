@@ -17,6 +17,9 @@ import '../../l10n/app_localizations.dart';
 import '../../styles/tokens.dart';
 import '../../utils/ui_scale_extensions.dart';
 import '../../utils/account_type_utils.dart';
+import '../../utils/category_utils.dart';
+import '../../utils/chart_of_accounts.dart';
+import '../category/category_edit_page.dart';
 import '../../utils/credit_card_statement.dart';
 import '../../utils/currencies.dart';
 import '../../utils/net_worth_trend_utils.dart';
@@ -112,6 +115,14 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
           title: widget.asTab ? l.tabAssets : l.accountsTitle,
           leading: widget.asTab ? null : const BackButton(),
           actions: [
+            BeeIconButton(
+                label: 'Chart of Accounts Tree',
+                icon: Icon(
+                    _treeView
+                        ? Icons.grid_view_outlined
+                        : Icons.account_tree_outlined,
+                    size: 20),
+                onPressed: () => setState(() => _treeView = !_treeView)),
             DecoratedBox(
                 decoration: BoxDecoration(
                     shape: BoxShape.circle,
