@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../ai/core/bill_info.dart';
 import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_manager.dart';
+import '../../ai/providers/local_network_url.dart';
 import '../../config/ai_feature_flags.dart';
 import '../ai/providers/bindings/ai_provider_editor.dart';
 import '../../l10n/app_localizations.dart';
@@ -171,7 +172,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     if (id.contains('openrouter') || url.contains('openrouter')) {
       return 'OR';
     }
-    if (id.contains('lm_studio') || url.contains('127.0.0.1') || url.contains('localhost')) {
+    if (id.contains('lm_studio') || isLocalNetworkUrl(p?.baseUrl ?? '')) {
       return 'LM';
     }
     if (id.contains('zhipu') || url.contains('bigmodel')) {

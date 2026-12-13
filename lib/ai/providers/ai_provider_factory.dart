@@ -12,6 +12,7 @@ import 'package:flutter_ai_kit_zhipu/flutter_ai_kit_zhipu.dart';
 
 import 'ai_provider_config.dart';
 import 'ai_provider_manager.dart';
+import 'local_network_url.dart';
 import '../../services/system/logger_service.dart';
 
 /// AI Provider 工厂类
@@ -578,6 +579,7 @@ class AIProviderFactory {
           'hi',
           null,
           0.7,
+          maxTokens: _isLocalEndpoint(config.baseUrl) ? 128 : null,
           client: client,
         );
       }
@@ -670,31 +672,37 @@ class AIProviderFactory {
     var forced = AgentCapabilitySupport.unknown;
     Map<String, dynamic>? response;
     Object? forcedError;
-    try {
-      response = await _postToolCompletion(
-        dio,
-        {
-          ...base,
-          'tool_choice': {
-            'type': 'function',
-            'function': {'name': probeName},
+    if (!_isLocalEndpoint(config.baseUrl)) {
+      try {
+        response = await _postToolCompletion(
+          dio,
+          {
+            ...base,
+            'tool_choice': {
+              'type': 'function',
+              'function': {'name': probeName},
+            },
           },
-        },
-        retryWithoutToolChoice: false,
-      );
-      forced = _hasToolCall(response, probeName)
-          ? AgentCapabilitySupport.supported
-          : AgentCapabilitySupport.unknown;
-    } on Object catch (error) {
-      forcedError = error;
-      forced = AgentCapabilitySupport.unsupported;
+          retryWithoutToolChoice: false,
+        );
+        forced = _hasToolCall(response, probeName)
+            ? AgentCapabilitySupport.supported
+            : AgentCapabilitySupport.unknown;
+      } on Object catch (error) {
+        forcedError = error;
+        forced = AgentCapabilitySupport.unsupported;
+      }
     }
 
     if (response == null || !_hasToolCall(response, probeName)) {
       try {
         response = await _postToolCompletion(
           dio,
-          {...base, 'tool_choice': 'auto'},
+          {
+            ...base,
+            'tool_choice': 'auto',
+            if (_isLocalEndpoint(config.baseUrl)) 'max_tokens': 128,
+          },
         );
       } on DioException catch (error) {
         final exception = _toolRequestException(error);
@@ -829,7 +837,13 @@ class AIProviderFactory {
         if (config.isBuiltIn) {
           response = await _visionZhipu(config, testImage, '描述这张图片');
         } else {
-          response = await _visionOpenAI(config, testImage, '描述这张图片');
+          final isLocal = _isLocalEndpoint(config.baseUrl);
+          response = await _visionOpenAI(
+            config,
+            testImage,
+            isLocal ? 'Reply with OK' : '描述这张图片',
+            maxTokens: isLocal ? 128 : null,
+          );
         }
 
         if (response.isNotEmpty) {
@@ -1100,11 +1114,14 @@ class AIProviderFactory {
     }
   }
 
+  static bool _isLocalEndpoint(String baseUrl) => isLocalNetworkUrl(baseUrl);
+
   static Future<String> _chatOpenAI(
     AIServiceProviderConfig config,
     String prompt,
     String? systemPrompt,
     double temperature, {
+    int? maxTokens,
     Dio? client,
   }) async {
     final dio = client ?? _getDio(config);
@@ -1118,10 +1135,13 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
+      final effectiveMaxTokens =
+          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
       final response = await _postChatCompletions(dio, {
         'model': config.textModel,
         'messages': messages,
         'temperature': temperature,
+        if (effectiveMaxTokens != null) 'max_tokens': effectiveMaxTokens,
       });
 
       return _extractChatContent(response, capability: '文本');
@@ -1137,6 +1157,7 @@ class AIProviderFactory {
     AIServiceProviderConfig config,
     File image,
     String prompt, {
+    int? maxTokens,
     CancelToken? cancelToken,
   }) async {
     final dio = _getDio(config);
@@ -1147,11 +1168,14 @@ class AIProviderFactory {
     logger.debug('AIFactory', '请求: ${config.baseUrl}/chat/completions');
 
     try {
+      final effectiveMaxTokens =
+          maxTokens ?? (_isLocalEndpoint(config.baseUrl) ? 1024 : null);
       final response = await dio.post(
         '/chat/completions',
         cancelToken: cancelToken,
         data: {
           'model': config.visionModel,
+          if (effectiveMaxTokens != null) 'max_tokens': effectiveMaxTokens,
           'messages': [
             {
               'role': 'user',

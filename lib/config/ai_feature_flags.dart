@@ -1,4 +1,4 @@
-/// AI 快捷记账与模型浏览器功能开关。
+/// AI 快捷记账、模型浏览器与本地推理功能开关。
 ///
 /// 按仓库规范默认关闭，可在功能验证或配置完成后按需开启。
 class AiFeatureFlags {
@@ -15,6 +15,9 @@ class AiFeatureFlags {
 
   /// 在服务商编辑器中显示在线免费/付费/已加载模型浏览列表。
   static const bool enableModelCatalogBrowser = false;
+
+  /// 启用 LM Studio `/api/v0/models` 加载状态感知与局域网本地推理支持。
+  static const bool enableLmStudioSupport = false;
 
   /// TODO(local-llm): 端侧 Gemma（`flutter_gemma`）+ ML Kit OCR 管线。
   static const bool enableOnDeviceGemma = false;

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../ai/providers/ai_provider_config.dart';
 import '../../../../ai/providers/ai_provider_factory.dart';
+import '../../../../ai/providers/local_network_url.dart';
 import '../../../../ai/providers/remote_model_catalog.dart';
 import '../../../../config/ai_feature_flags.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -170,6 +171,14 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
                   },
                 ),
                 ActionChip(
+                  label: const Text('LM Studio', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    c.name.text = 'LM Studio (Local)';
+                    c.url.text = 'http://localhost:1234/v1';
+                    if (c.key.text.trim().isEmpty) c.key.text = 'lm-studio';
+                  },
+                ),
+                ActionChip(
                   label: const Text('OpenAI', style: TextStyle(fontSize: 11)),
                   onPressed: () {
                     c.name.text = 'OpenAI';
@@ -270,7 +279,9 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
     final apiKey = c.key.text.trim();
     final cacheKey = '$baseUrl|$apiKey';
     List<RemoteModel>? models = _modelCache[cacheKey];
-    if (models == null) {
+    final isLmStudio =
+        AiFeatureFlags.enableLmStudioSupport && isLocalNetworkUrl(baseUrl);
+    if (models == null || isLmStudio) {
       _fetchingModels = true;
       showBeeToast(context, AppLocalizations.of(context).aiModelFetching);
       try {
@@ -281,14 +292,32 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
             if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
           },
         ));
-        final resp = await dio.get('$baseUrl/models');
-        final rawList = (resp.data is Map ? resp.data['data'] : null) as List?;
+        List? rawList;
+        if (isLmStudio) {
+          try {
+            final origin = _originOf(baseUrl);
+            final v0 = await dio.get('$origin/api/v0/models');
+            if (v0.data is Map && v0.data['data'] is List) {
+              rawList = v0.data['data'] as List;
+            }
+          } catch (_) {
+            // Fall back to /v1/models below.
+          }
+        }
+        if (rawList == null) {
+          final resp = await dio.get('$baseUrl/models');
+          rawList = (resp.data is Map ? resp.data['data'] : null) as List?;
+        }
         models = (rawList ?? const [])
             .whereType<Map>()
             .map((m) => RemoteModel.fromJson(Map<String, dynamic>.from(m)))
             .where((m) => m.id.isNotEmpty && m.modelType != 'embeddings')
             .toList()
           ..sort((a, b) {
+            if (a.loadState != b.loadState) {
+              if (a.loadState == ModelLoadState.loaded) return -1;
+              if (b.loadState == ModelLoadState.loaded) return 1;
+            }
             if (a.isRecommended != b.isRecommended) {
               return a.isRecommended ? -1 : 1;
             }
@@ -322,10 +351,74 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
         capability: capability,
         initialValue: target.text.trim(),
         initialFavorites: favorites,
+        isLmStudio: isLmStudio,
       ),
     );
     if (selected != null && mounted) {
       target.text = selected.id;
+      if (isLmStudio && capability == ProviderTestCapability.text) {
+        await _ensureLmStudioModelLoadedAndAsserted(
+          baseUrl: baseUrl,
+          apiKey: apiKey,
+          model: selected,
+        );
+      }
+    }
+  }
+
+  static String _originOf(String baseUrl) {
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return baseUrl;
+    return uri.hasPort
+        ? '${uri.scheme}://${uri.host}:${uri.port}'
+        : '${uri.scheme}://${uri.host}';
+  }
+
+  Future<void> _ensureLmStudioModelLoadedAndAsserted({
+    required String baseUrl,
+    required String apiKey,
+    required RemoteModel model,
+  }) async {
+    final wasUnloaded = model.loadState == ModelLoadState.unloaded;
+    showBeeToast(
+      context,
+      wasUnloaded
+          ? 'Loading ${model.id} in LM Studio...'
+          : 'Verifying ${model.id} connection...',
+    );
+    try {
+      final dio = Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 90),
+        headers: {
+          'Content-Type': 'application/json',
+          if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+        },
+      ));
+      await dio.post(
+        '$baseUrl/chat/completions',
+        data: {
+          'model': model.id,
+          'messages': [
+            {'role': 'user', 'content': 'ping'},
+          ],
+          'max_tokens': 128,
+        },
+      );
+      _modelCache.remove('$baseUrl|$apiKey');
+      if (!mounted) return;
+      showBeeToast(
+        context,
+        '${model.id} is loaded & connected',
+        tone: BeeTone.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showBeeToast(
+        context,
+        'LM Studio load/check failed: ${AIProviderFactory.userFacingError(e)}',
+        tone: BeeTone.error,
+      );
     }
   }
 
@@ -346,12 +439,14 @@ class _ModelPickerSheet extends StatefulWidget {
     required this.capability,
     required this.initialValue,
     required this.initialFavorites,
+    this.isLmStudio = false,
   });
 
   final List<RemoteModel> models;
   final ProviderTestCapability capability;
   final String initialValue;
   final Set<String> initialFavorites;
+  final bool isLmStudio;
 
   @override
   State<_ModelPickerSheet> createState() => _ModelPickerSheetState();
@@ -360,6 +455,7 @@ class _ModelPickerSheet extends StatefulWidget {
 class _ModelPickerSheetState extends State<_ModelPickerSheet> {
   final TextEditingController _search = TextEditingController();
   _PriceFilter _priceFilter = _PriceFilter.all;
+  bool _loadedOnly = false;
   bool _recommendedOnly = false;
   bool _favoritesOnly = false;
   late Set<String> _favorites;
@@ -387,6 +483,7 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
     final q = _search.text.trim().toLowerCase();
     final filtered = widget.models.where((m) {
       if (!m.supports(widget.capability.name)) return false;
+      if (_loadedOnly && m.loadState != ModelLoadState.loaded) return false;
       if (_recommendedOnly && !m.isRecommended) return false;
       if (_favoritesOnly && !_favorites.contains(m.id)) return false;
       if (_priceFilter == _PriceFilter.free && m.isFree != true) return false;
@@ -482,6 +579,14 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  if (widget.isLmStudio) ...[
+                    FilterChip(
+                      label: Text(AppLocalizations.of(context).aiModelFilterLoaded),
+                      selected: _loadedOnly,
+                      onSelected: (v) => setState(() => _loadedOnly = v),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   FilterChip(
                     avatar: Icon(
                       _favoritesOnly
@@ -632,18 +737,26 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                             ],
                           ),
                           trailing: Builder(builder: (_) {
+                            final isLoaded =
+                                m.loadState == ModelLoadState.loaded;
+                            final isUnloaded =
+                                m.loadState == ModelLoadState.unloaded;
                             final l10n = AppLocalizations.of(ctx);
-                            final label = m.isFree == true
-                                ? l10n.aiModelBadgeFree
-                                : m.isFree == false
-                                    ? l10n.aiModelBadgePaid
-                                    : 'API';
-                            final bg = m.isFree == true
+                            final label = isLoaded
+                                ? l10n.aiModelBadgeLoaded
+                                : isUnloaded
+                                    ? l10n.aiModelBadgeUnloaded
+                                    : m.isFree == true
+                                        ? l10n.aiModelBadgeFree
+                                        : m.isFree == false
+                                            ? l10n.aiModelBadgePaid
+                                            : 'API';
+                            final bg = isLoaded || m.isFree == true
                                 ? cs.primary.withValues(alpha: 0.14)
                                 : m.isFree == false
                                     ? cs.error.withValues(alpha: 0.12)
                                     : cards.soft;
-                            final fg = m.isFree == true
+                            final fg = isLoaded || m.isFree == true
                                 ? cs.primary
                                 : m.isFree == false
                                     ? cs.error
