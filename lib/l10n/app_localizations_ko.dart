@@ -11177,4 +11177,54 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiReceiptAddMore => 'Add More';
+
+  @override
+  String get aiModelBrowseTooltip => 'Browse models (Free / Paid)';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => 'Enter Base URL first';
+
+  @override
+  String get aiModelFetching => 'Fetching models...';
+
+  @override
+  String get aiModelSearchHint => 'Search model name, vendor, or id...';
+
+  @override
+  String get aiModelFilterLoaded => 'Loaded';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return 'Recommended ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => 'All';
+
+  @override
+  String get aiModelFilterFree => 'Free';
+
+  @override
+  String get aiModelFilterPaid => 'Paid';
+
+  @override
+  String get aiModelNoMatch => 'No matching models found';
+
+  @override
+  String get aiModelFavRemove => 'Remove from favorites';
+
+  @override
+  String get aiModelFavAdd => 'Add to favorites';
+
+  @override
+  String get aiModelBadgeLoaded => 'LOADED';
+
+  @override
+  String get aiModelBadgeUnloaded => 'UNLOADED';
+
+  @override
+  String get aiModelBadgeFree => 'FREE';
+
+  @override
+  String get aiModelBadgePaid => 'PAID';
 }

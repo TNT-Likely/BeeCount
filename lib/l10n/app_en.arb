@@ -6060,5 +6060,28 @@
   "aiQuickCaptureVoiceUnsupported": "Voice not supported",
   "aiQuickCaptureTransferPrefillUnsupported": "Transfer bills are not supported for draft prefill yet",
   "aiReceiptAddPhoto": "Add Photo",
-  "aiReceiptAddMore": "Add More"
+  "aiReceiptAddMore": "Add More",
+  "aiModelBrowseTooltip": "Browse models (Free / Paid)",
+  "aiModelEnterBaseUrlFirst": "Enter Base URL first",
+  "aiModelFetching": "Fetching models...",
+  "aiModelSearchHint": "Search model name, vendor, or id...",
+  "aiModelFilterLoaded": "Loaded",
+  "aiModelFilterRecommended": "Recommended ({count})",
+  "@aiModelFilterRecommended": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelFilterAll": "All",
+  "aiModelFilterFree": "Free",
+  "aiModelFilterPaid": "Paid",
+  "aiModelNoMatch": "No matching models found",
+  "aiModelFavRemove": "Remove from favorites",
+  "aiModelFavAdd": "Add to favorites",
+  "aiModelBadgeLoaded": "LOADED",
+  "aiModelBadgeUnloaded": "UNLOADED",
+  "aiModelBadgeFree": "FREE",
+  "aiModelBadgePaid": "PAID"
 }

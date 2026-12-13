@@ -5068,5 +5068,28 @@
   "aiQuickCaptureVoiceUnsupported": "当前服务商不支持语音识别",
   "aiQuickCaptureTransferPrefillUnsupported": "暂不支持将转账账单回填到编辑器草稿",
   "aiReceiptAddPhoto": "拍照添加",
-  "aiReceiptAddMore": "继续添加"
+  "aiReceiptAddMore": "继续添加",
+  "aiModelBrowseTooltip": "浏览模型（免费 / 付费）",
+  "aiModelEnterBaseUrlFirst": "请先填写 Base URL",
+  "aiModelFetching": "正在获取模型列表...",
+  "aiModelSearchHint": "搜索模型名称、厂商或 ID...",
+  "aiModelFilterLoaded": "已加载",
+  "aiModelFilterRecommended": "推荐 ({count})",
+  "@aiModelFilterRecommended": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelFilterAll": "全部",
+  "aiModelFilterFree": "免费",
+  "aiModelFilterPaid": "付费",
+  "aiModelNoMatch": "未找到匹配的模型",
+  "aiModelFavRemove": "取消收藏",
+  "aiModelFavAdd": "收藏模型",
+  "aiModelBadgeLoaded": "已加载",
+  "aiModelBadgeUnloaded": "未加载",
+  "aiModelBadgeFree": "免费",
+  "aiModelBadgePaid": "付费"
 }

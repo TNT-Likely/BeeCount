@@ -20697,6 +20697,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add More'**
   String get aiReceiptAddMore;
+
+  /// No description provided for @aiModelBrowseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse models (Free / Paid)'**
+  String get aiModelBrowseTooltip;
+
+  /// No description provided for @aiModelEnterBaseUrlFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Base URL first'**
+  String get aiModelEnterBaseUrlFirst;
+
+  /// No description provided for @aiModelFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching models...'**
+  String get aiModelFetching;
+
+  /// No description provided for @aiModelSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search model name, vendor, or id...'**
+  String get aiModelSearchHint;
+
+  /// No description provided for @aiModelFilterLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded'**
+  String get aiModelFilterLoaded;
+
+  /// No description provided for @aiModelFilterRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended ({count})'**
+  String aiModelFilterRecommended(int count);
+
+  /// No description provided for @aiModelFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get aiModelFilterAll;
+
+  /// No description provided for @aiModelFilterFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get aiModelFilterFree;
+
+  /// No description provided for @aiModelFilterPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get aiModelFilterPaid;
+
+  /// No description provided for @aiModelNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models found'**
+  String get aiModelNoMatch;
+
+  /// No description provided for @aiModelFavRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get aiModelFavRemove;
+
+  /// No description provided for @aiModelFavAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get aiModelFavAdd;
+
+  /// No description provided for @aiModelBadgeLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'LOADED'**
+  String get aiModelBadgeLoaded;
+
+  /// No description provided for @aiModelBadgeUnloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'UNLOADED'**
+  String get aiModelBadgeUnloaded;
+
+  /// No description provided for @aiModelBadgeFree.
+  ///
+  /// In en, this message translates to:
+  /// **'FREE'**
+  String get aiModelBadgeFree;
+
+  /// No description provided for @aiModelBadgePaid.
+  ///
+  /// In en, this message translates to:
+  /// **'PAID'**
+  String get aiModelBadgePaid;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

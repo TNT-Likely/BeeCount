@@ -1,4 +1,4 @@
-/// AI 快捷记账功能开关。
+/// AI 快捷记账与模型浏览器功能开关。
 ///
 /// 按仓库规范默认关闭，可在功能验证或配置完成后按需开启。
 class AiFeatureFlags {
@@ -12,6 +12,9 @@ class AiFeatureFlags {
 
   /// 上传小票图片前显示预览与确认弹窗（取消 / 继续添加 / 确认）。
   static const bool enableReceiptConfirmDialog = false;
+
+  /// 在服务商编辑器中显示在线免费/付费/已加载模型浏览列表。
+  static const bool enableModelCatalogBrowser = false;
 
   /// TODO(local-llm): 端侧 Gemma（`flutter_gemma`）+ ML Kit OCR 管线。
   static const bool enableOnDeviceGemma = false;
