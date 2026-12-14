@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -975,6 +977,7 @@ final class _StaticExtractionEngine implements AiExtractionEngine {
     File image,
     AiExtractionContext context, {
     String billGuard = '',
+    CancelToken? cancelToken,
   }) async =>
       bills;
 
