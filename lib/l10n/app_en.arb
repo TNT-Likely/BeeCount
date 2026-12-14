@@ -6054,5 +6054,19 @@
   },
   "analyticsCategoryUnspecified": "Unspecified",
   "categoryDetailBackToFamily": "View all",
-  "categoryDetailDirectOnlyHint": "Direct transactions only"
+  "categoryDetailDirectOnlyHint": "Direct transactions only",
+  "aiQuickCaptureNotConfigured": "Not configured",
+  "aiQuickCaptureNoModels": "No models",
+  "aiQuickCaptureCapText": "Text",
+  "aiQuickCaptureCapVision": "Vision",
+  "aiQuickCaptureCapVoice": "Voice",
+  "aiQuickCaptureDefaultProviderTitle": "Default AI Provider",
+  "aiQuickCaptureConfigureModels": "Configure models",
+  "aiQuickCaptureProviderFallback": "AI Provider",
+  "aiQuickCaptureVisionUnsupported": "Vision not supported",
+  "aiQuickCaptureVoiceDisabled": "Voice capture disabled",
+  "aiQuickCaptureVoiceUnsupported": "Voice not supported",
+  "aiQuickCaptureTransferPrefillUnsupported": "Transfer bills are not supported for draft prefill yet",
+  "aiReceiptAddPhoto": "Add Photo",
+  "aiReceiptAddMore": "Add More"
 }

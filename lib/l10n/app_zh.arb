@@ -5055,5 +5055,19 @@
   },
   "analyticsCategoryUnspecified": "未细分",
   "categoryDetailBackToFamily": "查看全部",
-  "categoryDetailDirectOnlyHint": "仅一级直属交易"
+  "categoryDetailDirectOnlyHint": "仅一级直属交易",
+  "aiQuickCaptureNotConfigured": "未配置",
+  "aiQuickCaptureNoModels": "未配置模型",
+  "aiQuickCaptureCapText": "文本",
+  "aiQuickCaptureCapVision": "视觉",
+  "aiQuickCaptureCapVoice": "语音",
+  "aiQuickCaptureDefaultProviderTitle": "默认 AI 服务商",
+  "aiQuickCaptureConfigureModels": "配置模型",
+  "aiQuickCaptureProviderFallback": "AI 服务商",
+  "aiQuickCaptureVisionUnsupported": "当前服务商不支持视觉识别",
+  "aiQuickCaptureVoiceDisabled": "语音记账暂未开启",
+  "aiQuickCaptureVoiceUnsupported": "当前服务商不支持语音识别",
+  "aiQuickCaptureTransferPrefillUnsupported": "暂不支持将转账账单回填到编辑器草稿",
+  "aiReceiptAddPhoto": "拍照添加",
+  "aiReceiptAddMore": "继续添加"
 }

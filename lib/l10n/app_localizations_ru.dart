@@ -11593,4 +11593,47 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => 'Direct transactions only';
+
+  @override
+  String get aiQuickCaptureNotConfigured => 'Not configured';
+
+  @override
+  String get aiQuickCaptureNoModels => 'No models';
+
+  @override
+  String get aiQuickCaptureCapText => 'Text';
+
+  @override
+  String get aiQuickCaptureCapVision => 'Vision';
+
+  @override
+  String get aiQuickCaptureCapVoice => 'Voice';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => 'Default AI Provider';
+
+  @override
+  String get aiQuickCaptureConfigureModels => 'Configure models';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI Provider';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => 'Vision not supported';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => 'Voice capture disabled';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => 'Voice not supported';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported =>
+      'Transfer bills are not supported for draft prefill yet';
+
+  @override
+  String get aiReceiptAddPhoto => 'Add Photo';
+
+  @override
+  String get aiReceiptAddMore => 'Add More';
 }
