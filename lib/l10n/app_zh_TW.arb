@@ -4373,5 +4373,42 @@
   },
   "analyticsCategoryUnspecified": "未細分",
   "categoryDetailBackToFamily": "檢視全部",
-  "categoryDetailDirectOnlyHint": "僅一級直屬交易"
+  "categoryDetailDirectOnlyHint": "僅一級直屬交易",
+  "aiQuickCaptureNotConfigured": "未設定",
+  "aiQuickCaptureNoModels": "未設定模型",
+  "aiQuickCaptureCapText": "文字",
+  "aiQuickCaptureCapVision": "視覺",
+  "aiQuickCaptureCapVoice": "語音",
+  "aiQuickCaptureDefaultProviderTitle": "預設 AI 服務商",
+  "aiQuickCaptureConfigureModels": "設定模型",
+  "aiQuickCaptureProviderFallback": "AI 服務商",
+  "aiQuickCaptureVisionUnsupported": "目前服務商不支援視覺辨識",
+  "aiQuickCaptureVoiceDisabled": "語音記帳暫未開啟",
+  "aiQuickCaptureVoiceUnsupported": "目前服務商不支援語音辨識",
+  "aiQuickCaptureTransferPrefillUnsupported": "暫不支援將轉帳帳單回填至編輯器草稿",
+  "aiReceiptAddPhoto": "拍照新增",
+  "aiReceiptAddMore": "繼續新增",
+  "aiModelBrowseTooltip": "瀏覽模型（免費 / 付費）",
+  "aiModelEnterBaseUrlFirst": "請先填寫 Base URL",
+  "aiModelFetching": "正在取得模型清單...",
+  "aiModelSearchHint": "搜尋模型名稱、廠商或 ID...",
+  "aiModelFilterLoaded": "已載入",
+  "aiModelFilterRecommended": "推薦 ({count})",
+  "@aiModelFilterRecommended": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelFilterAll": "全部",
+  "aiModelFilterFree": "免費",
+  "aiModelFilterPaid": "付費",
+  "aiModelNoMatch": "找不到相符的模型",
+  "aiModelFavRemove": "取消收藏",
+  "aiModelFavAdd": "收藏模型",
+  "aiModelBadgeLoaded": "已載入",
+  "aiModelBadgeUnloaded": "未載入",
+  "aiModelBadgeFree": "免費",
+  "aiModelBadgePaid": "付費"
 }

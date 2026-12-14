@@ -11593,4 +11593,97 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => 'Direct transactions only';
+
+  @override
+  String get aiQuickCaptureNotConfigured => 'Not configured';
+
+  @override
+  String get aiQuickCaptureNoModels => 'No models';
+
+  @override
+  String get aiQuickCaptureCapText => 'Text';
+
+  @override
+  String get aiQuickCaptureCapVision => 'Vision';
+
+  @override
+  String get aiQuickCaptureCapVoice => 'Voice';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => 'Default AI Provider';
+
+  @override
+  String get aiQuickCaptureConfigureModels => 'Configure models';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI Provider';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => 'Vision not supported';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => 'Voice capture disabled';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => 'Voice not supported';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported =>
+      'Transfer bills are not supported for draft prefill yet';
+
+  @override
+  String get aiReceiptAddPhoto => 'Add Photo';
+
+  @override
+  String get aiReceiptAddMore => 'Add More';
+
+  @override
+  String get aiModelBrowseTooltip => 'Browse models (Free / Paid)';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => 'Enter Base URL first';
+
+  @override
+  String get aiModelFetching => 'Fetching models...';
+
+  @override
+  String get aiModelSearchHint => 'Search model name, vendor, or id...';
+
+  @override
+  String get aiModelFilterLoaded => 'Loaded';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return 'Recommended ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => 'All';
+
+  @override
+  String get aiModelFilterFree => 'Free';
+
+  @override
+  String get aiModelFilterPaid => 'Paid';
+
+  @override
+  String get aiModelNoMatch => 'No matching models found';
+
+  @override
+  String get aiModelFavRemove => 'Remove from favorites';
+
+  @override
+  String get aiModelFavAdd => 'Add to favorites';
+
+  @override
+  String get aiModelBadgeLoaded => 'LOADED';
+
+  @override
+  String get aiModelBadgeUnloaded => 'UNLOADED';
+
+  @override
+  String get aiModelBadgeFree => 'FREE';
+
+  @override
+  String get aiModelBadgePaid => 'PAID';
 }

@@ -384,12 +384,15 @@ class AIProviderManager {
     return await getProvider(providerId);
   }
 
-  /// 指定能力对应的 provider 是否已配置好(有 apiKey)。
-  /// v3.2.1 删 OCR 后,图片/语音记账完全依赖 AI,UI 调用前先检查,未配置直接
-  /// 提示用户去 AI 设置页,避免 vision()/speechToText() 内部抛异常用户看不懂。
+  /// 指定能力对应的 provider 是否已配置好(有 apiKey 且配置了对应模型)。
   static Future<bool> isCapabilityConfigured(AICapabilityType type) async {
     final provider = await getProviderForCapability(type);
-    return provider != null && provider.isValid;
+    if (provider == null || !provider.isValid) return false;
+    return switch (type) {
+      AICapabilityType.text => provider.supportsText,
+      AICapabilityType.vision => provider.supportsVision,
+      AICapabilityType.speech => provider.supportsSpeech,
+    };
   }
 
   /// 迁移旧配置到新格式
@@ -456,5 +459,28 @@ class AIProviderManager {
     ));
 
     logger.info(_tag, '配置迁移完成');
+  }
+
+  /// 将所有 AI 能力（文本、视觉、语音）统一切换到指定服务商。
+  static Future<void> setActiveProviderForAll(String providerId) async {
+    final providers = await getProviders();
+    final target = providers.where((p) => p.id == providerId).firstOrNull;
+    if (target == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyBinding,
+      jsonEncode(
+        AICapabilityBinding(
+          textProviderId: providerId,
+          visionProviderId: providerId,
+          speechProviderId: providerId,
+        ).toJson(),
+      ),
+    );
+    try {
+      onConfigChanged?.call();
+    } catch (e, st) {
+      logger.warning(_tag, 'onConfigChanged 触发失败: $e', st);
+    }
   }
 }

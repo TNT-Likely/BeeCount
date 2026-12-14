@@ -467,6 +467,7 @@ class AIProviderFactory {
     File image,
     String prompt, {
     String? logTag,
+    CancelToken? cancelToken,
   }) async {
     final tag = logTag ?? 'AIFactory';
 
@@ -488,7 +489,7 @@ class AIProviderFactory {
     if (config.isBuiltIn) {
       return _visionZhipu(config, image, prompt);
     } else {
-      return _visionOpenAI(config, image, prompt);
+      return _visionOpenAI(config, image, prompt, cancelToken: cancelToken);
     }
   }
 
@@ -1125,6 +1126,9 @@ class AIProviderFactory {
 
       return _extractChatContent(response, capability: '文本');
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw AIException('请求已取消', code: AIExceptionCode.cancelled);
+      }
       throw AIException(_extractDioError(e));
     }
   }
@@ -1132,8 +1136,9 @@ class AIProviderFactory {
   static Future<String> _visionOpenAI(
     AIServiceProviderConfig config,
     File image,
-    String prompt,
-  ) async {
+    String prompt, {
+    CancelToken? cancelToken,
+  }) async {
     final dio = _getDio(config);
 
     final imageBytes = await image.readAsBytes();
@@ -1144,6 +1149,7 @@ class AIProviderFactory {
     try {
       final response = await dio.post(
         '/chat/completions',
+        cancelToken: cancelToken,
         data: {
           'model': config.visionModel,
           'messages': [
@@ -1165,6 +1171,9 @@ class AIProviderFactory {
 
       return _extractChatContent(response, capability: '视觉');
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw AIException('请求已取消', code: AIExceptionCode.cancelled);
+      }
       throw AIException(_extractDioError(e));
     }
   }
@@ -1202,6 +1211,9 @@ class AIProviderFactory {
       }
       return text.trim();
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw AIException('请求已取消', code: AIExceptionCode.cancelled);
+      }
       throw AIException(_extractDioError(e));
     }
   }
@@ -1264,6 +1276,7 @@ enum AIExceptionCode {
   invalidResponse,
   unauthorized,
   rateLimited,
+  cancelled,
 }
 
 /// AI 异常

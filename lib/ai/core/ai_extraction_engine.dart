@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import '../providers/ai_provider_factory.dart';
 import '../../services/system/logger_service.dart';
 import 'ai_extraction_context.dart';
@@ -31,6 +33,7 @@ abstract class AiExtractionEngine {
     File image,
     AiExtractionContext context, {
     String billGuard = '',
+    CancelToken? cancelToken,
   });
 
   /// 从音频提取账单信息(语音转文字 → 文本提取)。
@@ -107,6 +110,7 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
     File image,
     AiExtractionContext context, {
     String billGuard = '',
+    CancelToken? cancelToken,
   }) async {
     if (!await image.exists()) {
       logger.warning(_tag, '图片文件不存在');
@@ -125,6 +129,7 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
         image,
         prompt,
         logTag: _tag,
+        cancelToken: cancelToken,
       );
       return _parser.parse(response);
     } on AIException catch (e) {
