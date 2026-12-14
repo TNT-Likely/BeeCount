@@ -11059,6 +11059,98 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未配置';
+
+  @override
+  String get aiQuickCaptureNoModels => '未配置模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文本';
+
+  @override
+  String get aiQuickCaptureCapVision => '视觉';
+
+  @override
+  String get aiQuickCaptureCapVoice => '语音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '默认 AI 服务商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '配置模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服务商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '当前服务商不支持视觉识别';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '语音记账暂未开启';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '当前服务商不支持语音识别';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暂不支持将转账账单回填到编辑器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照添加';
+
+  @override
+  String get aiReceiptAddMore => '继续添加';
+
+  @override
+  String get aiModelBrowseTooltip => '浏览模型（免费 / 付费）';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => '请先填写 Base URL';
+
+  @override
+  String get aiModelFetching => '正在获取模型列表...';
+
+  @override
+  String get aiModelSearchHint => '搜索模型名称、厂商或 ID...';
+
+  @override
+  String get aiModelFilterLoaded => '已加载';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return '推荐 ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterFree => '免费';
+
+  @override
+  String get aiModelFilterPaid => '付费';
+
+  @override
+  String get aiModelNoMatch => '未找到匹配的模型';
+
+  @override
+  String get aiModelFavRemove => '取消收藏';
+
+  @override
+  String get aiModelFavAdd => '收藏模型';
+
+  @override
+  String get aiModelBadgeLoaded => '已加载';
+
+  @override
+  String get aiModelBadgeUnloaded => '未加载';
+
+  @override
+  String get aiModelBadgeFree => '免费';
+
+  @override
+  String get aiModelBadgePaid => '付费';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21948,4 +22040,96 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未設定';
+
+  @override
+  String get aiQuickCaptureNoModels => '未設定模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文字';
+
+  @override
+  String get aiQuickCaptureCapVision => '視覺';
+
+  @override
+  String get aiQuickCaptureCapVoice => '語音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '預設 AI 服務商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '設定模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服務商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '目前服務商不支援視覺辨識';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '語音記帳暫未開啟';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '目前服務商不支援語音辨識';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暫不支援將轉帳帳單回填至編輯器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照新增';
+
+  @override
+  String get aiReceiptAddMore => '繼續新增';
+
+  @override
+  String get aiModelBrowseTooltip => '瀏覽模型（免費 / 付費）';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => '請先填寫 Base URL';
+
+  @override
+  String get aiModelFetching => '正在取得模型清單...';
+
+  @override
+  String get aiModelSearchHint => '搜尋模型名稱、廠商或 ID...';
+
+  @override
+  String get aiModelFilterLoaded => '已載入';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return '推薦 ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterFree => '免費';
+
+  @override
+  String get aiModelFilterPaid => '付費';
+
+  @override
+  String get aiModelNoMatch => '找不到相符的模型';
+
+  @override
+  String get aiModelFavRemove => '取消收藏';
+
+  @override
+  String get aiModelFavAdd => '收藏模型';
+
+  @override
+  String get aiModelBadgeLoaded => '已載入';
+
+  @override
+  String get aiModelBadgeUnloaded => '未載入';
+
+  @override
+  String get aiModelBadgeFree => '免費';
+
+  @override
+  String get aiModelBadgePaid => '付費';
 }
