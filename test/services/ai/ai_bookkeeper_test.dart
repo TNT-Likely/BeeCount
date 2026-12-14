@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,7 +31,7 @@ class _FakeEngine implements AiExtractionEngine {
 
   @override
   Future<List<BillInfo>> extractFromImage(File image, AiExtractionContext ctx,
-          {String billGuard = ''}) async =>
+          {String billGuard = '', CancelToken? cancelToken}) async =>
       bills;
 
   @override

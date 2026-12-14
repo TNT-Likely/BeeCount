@@ -20619,6 +20619,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Direct transactions only'**
   String get categoryDetailDirectOnlyHint;
+
+  /// No description provided for @aiQuickCaptureNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get aiQuickCaptureNotConfigured;
+
+  /// No description provided for @aiQuickCaptureNoModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No models'**
+  String get aiQuickCaptureNoModels;
+
+  /// No description provided for @aiQuickCaptureCapText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get aiQuickCaptureCapText;
+
+  /// No description provided for @aiQuickCaptureCapVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision'**
+  String get aiQuickCaptureCapVision;
+
+  /// No description provided for @aiQuickCaptureCapVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get aiQuickCaptureCapVoice;
+
+  /// No description provided for @aiQuickCaptureDefaultProviderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default AI Provider'**
+  String get aiQuickCaptureDefaultProviderTitle;
+
+  /// No description provided for @aiQuickCaptureConfigureModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure models'**
+  String get aiQuickCaptureConfigureModels;
+
+  /// No description provided for @aiQuickCaptureProviderFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Provider'**
+  String get aiQuickCaptureProviderFallback;
+
+  /// No description provided for @aiQuickCaptureVisionUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision not supported'**
+  String get aiQuickCaptureVisionUnsupported;
+
+  /// No description provided for @aiQuickCaptureVoiceDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice capture disabled'**
+  String get aiQuickCaptureVoiceDisabled;
+
+  /// No description provided for @aiQuickCaptureVoiceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice not supported'**
+  String get aiQuickCaptureVoiceUnsupported;
+
+  /// No description provided for @aiQuickCaptureTransferPrefillUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer bills are not supported for draft prefill yet'**
+  String get aiQuickCaptureTransferPrefillUnsupported;
+
+  /// No description provided for @aiReceiptAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Photo'**
+  String get aiReceiptAddPhoto;
+
+  /// No description provided for @aiReceiptAddMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add More'**
+  String get aiReceiptAddMore;
+
+  /// No description provided for @aiModelBrowseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse models (Free / Paid)'**
+  String get aiModelBrowseTooltip;
+
+  /// No description provided for @aiModelEnterBaseUrlFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Base URL first'**
+  String get aiModelEnterBaseUrlFirst;
+
+  /// No description provided for @aiModelFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching models...'**
+  String get aiModelFetching;
+
+  /// No description provided for @aiModelSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search model name, vendor, or id...'**
+  String get aiModelSearchHint;
+
+  /// No description provided for @aiModelFilterLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded'**
+  String get aiModelFilterLoaded;
+
+  /// No description provided for @aiModelFilterRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended ({count})'**
+  String aiModelFilterRecommended(int count);
+
+  /// No description provided for @aiModelFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get aiModelFilterAll;
+
+  /// No description provided for @aiModelFilterFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get aiModelFilterFree;
+
+  /// No description provided for @aiModelFilterPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get aiModelFilterPaid;
+
+  /// No description provided for @aiModelNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models found'**
+  String get aiModelNoMatch;
+
+  /// No description provided for @aiModelFavRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get aiModelFavRemove;
+
+  /// No description provided for @aiModelFavAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get aiModelFavAdd;
+
+  /// No description provided for @aiModelBadgeLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'LOADED'**
+  String get aiModelBadgeLoaded;
+
+  /// No description provided for @aiModelBadgeUnloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'UNLOADED'**
+  String get aiModelBadgeUnloaded;
+
+  /// No description provided for @aiModelBadgeFree.
+  ///
+  /// In en, this message translates to:
+  /// **'FREE'**
+  String get aiModelBadgeFree;
+
+  /// No description provided for @aiModelBadgePaid.
+  ///
+  /// In en, this message translates to:
+  /// **'PAID'**
+  String get aiModelBadgePaid;
+
+  /// No description provided for @aiErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited (HTTP 429): provider is busy, please retry or switch model'**
+  String get aiErrorRateLimited;
+
+  /// No description provided for @aiErrorAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed (HTTP {status}): check your API key'**
+  String aiErrorAuthFailed(int status);
+
+  /// No description provided for @aiErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint or model not found (HTTP 404): check Base URL and model name'**
+  String get aiErrorNotFound;
+
+  /// No description provided for @aiErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timed out: check network, Base URL, or local server'**
+  String get aiErrorTimeout;
+
+  /// No description provided for @aiErrorCleartextBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleartext HTTP blocked: use HTTPS or allow local network HTTP'**
+  String get aiErrorCleartextBlocked;
+
+  /// No description provided for @aiErrorCannotReachServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach server: check Base URL, Wi-Fi firewall, or local server'**
+  String get aiErrorCannotReachServer;
+
+  /// No description provided for @aiErrorReasoningTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Model spent its output budget on reasoning and produced no reply; increase context/max_tokens or use a non-thinking model'**
+  String get aiErrorReasoningTruncated;
+
+  /// No description provided for @aiCaptureQueuedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued {count} item(s) in background'**
+  String aiCaptureQueuedItems(int count);
+
+  /// No description provided for @aiCaptureExtractedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted — review and save'**
+  String get aiCaptureExtractedReview;
+
+  /// No description provided for @aiCaptureFillDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill Draft'**
+  String get aiCaptureFillDraft;
+
+  /// No description provided for @aiCaptureQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get aiCaptureQueued;
+
+  /// No description provided for @aiCaptureProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing...'**
+  String get aiCaptureProcessing;
+
+  /// No description provided for @aiCaptureFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get aiCaptureFill;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

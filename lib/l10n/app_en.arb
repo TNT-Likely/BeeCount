@@ -6054,5 +6054,69 @@
   },
   "analyticsCategoryUnspecified": "Unspecified",
   "categoryDetailBackToFamily": "View all",
-  "categoryDetailDirectOnlyHint": "Direct transactions only"
+  "categoryDetailDirectOnlyHint": "Direct transactions only",
+  "aiQuickCaptureNotConfigured": "Not configured",
+  "aiQuickCaptureNoModels": "No models",
+  "aiQuickCaptureCapText": "Text",
+  "aiQuickCaptureCapVision": "Vision",
+  "aiQuickCaptureCapVoice": "Voice",
+  "aiQuickCaptureDefaultProviderTitle": "Default AI Provider",
+  "aiQuickCaptureConfigureModels": "Configure models",
+  "aiQuickCaptureProviderFallback": "AI Provider",
+  "aiQuickCaptureVisionUnsupported": "Vision not supported",
+  "aiQuickCaptureVoiceDisabled": "Voice capture disabled",
+  "aiQuickCaptureVoiceUnsupported": "Voice not supported",
+  "aiQuickCaptureTransferPrefillUnsupported": "Transfer bills are not supported for draft prefill yet",
+  "aiReceiptAddPhoto": "Add Photo",
+  "aiReceiptAddMore": "Add More",
+  "aiModelBrowseTooltip": "Browse models (Free / Paid)",
+  "aiModelEnterBaseUrlFirst": "Enter Base URL first",
+  "aiModelFetching": "Fetching models...",
+  "aiModelSearchHint": "Search model name, vendor, or id...",
+  "aiModelFilterLoaded": "Loaded",
+  "aiModelFilterRecommended": "Recommended ({count})",
+  "@aiModelFilterRecommended": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelFilterAll": "All",
+  "aiModelFilterFree": "Free",
+  "aiModelFilterPaid": "Paid",
+  "aiModelNoMatch": "No matching models found",
+  "aiModelFavRemove": "Remove from favorites",
+  "aiModelFavAdd": "Add to favorites",
+  "aiModelBadgeLoaded": "LOADED",
+  "aiModelBadgeUnloaded": "UNLOADED",
+  "aiModelBadgeFree": "FREE",
+  "aiModelBadgePaid": "PAID",
+  "aiErrorRateLimited": "Rate limited (HTTP 429): provider is busy, please retry or switch model",
+  "aiErrorAuthFailed": "Authentication failed (HTTP {status}): check your API key",
+  "@aiErrorAuthFailed": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrorNotFound": "Endpoint or model not found (HTTP 404): check Base URL and model name",
+  "aiErrorTimeout": "Connection timed out: check network, Base URL, or local server",
+  "aiErrorCleartextBlocked": "Cleartext HTTP blocked: use HTTPS or allow local network HTTP",
+  "aiErrorCannotReachServer": "Cannot reach server: check Base URL, Wi-Fi firewall, or local server",
+  "aiErrorReasoningTruncated": "Model spent its output budget on reasoning and produced no reply; increase context/max_tokens or use a non-thinking model",
+  "aiCaptureQueuedItems": "Queued {count} item(s) in background",
+  "@aiCaptureQueuedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiCaptureExtractedReview": "Extracted — review and save",
+  "aiCaptureFillDraft": "Fill Draft",
+  "aiCaptureQueued": "Queued",
+  "aiCaptureProcessing": "Processing...",
+  "aiCaptureFill": "Fill"
 }

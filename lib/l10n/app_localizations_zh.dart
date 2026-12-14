@@ -11059,6 +11059,143 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未配置';
+
+  @override
+  String get aiQuickCaptureNoModels => '未配置模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文本';
+
+  @override
+  String get aiQuickCaptureCapVision => '视觉';
+
+  @override
+  String get aiQuickCaptureCapVoice => '语音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '默认 AI 服务商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '配置模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服务商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '当前服务商不支持视觉识别';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '语音记账暂未开启';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '当前服务商不支持语音识别';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暂不支持将转账账单回填到编辑器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照添加';
+
+  @override
+  String get aiReceiptAddMore => '继续添加';
+
+  @override
+  String get aiModelBrowseTooltip => '浏览模型（免费 / 付费）';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => '请先填写 Base URL';
+
+  @override
+  String get aiModelFetching => '正在获取模型列表...';
+
+  @override
+  String get aiModelSearchHint => '搜索模型名称、厂商或 ID...';
+
+  @override
+  String get aiModelFilterLoaded => '已加载';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return '推荐 ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterFree => '免费';
+
+  @override
+  String get aiModelFilterPaid => '付费';
+
+  @override
+  String get aiModelNoMatch => '未找到匹配的模型';
+
+  @override
+  String get aiModelFavRemove => '取消收藏';
+
+  @override
+  String get aiModelFavAdd => '收藏模型';
+
+  @override
+  String get aiModelBadgeLoaded => '已加载';
+
+  @override
+  String get aiModelBadgeUnloaded => '未加载';
+
+  @override
+  String get aiModelBadgeFree => '免费';
+
+  @override
+  String get aiModelBadgePaid => '付费';
+
+  @override
+  String get aiErrorRateLimited => '请求过于频繁 (HTTP 429)：服务商限流，请稍后再试或切换模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '认证失败 (HTTP $status)：请检查 API Key 权限';
+  }
+
+  @override
+  String get aiErrorNotFound => '接口或模型不存在 (HTTP 404)：请检查 Base URL 与模型名称';
+
+  @override
+  String get aiErrorTimeout => '连接超时：请检查网络、Base URL 或本地服务是否响应';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系统拦截：请使用 HTTPS 或开启本地网络 HTTP 支持';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '无法连接服务器：请检查 Base URL、Wi-Fi 防火墙或本地服务是否已开启';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      '模型在思考阶段耗尽了 token，未能输出正文；请调大上下文/max_tokens 或改用非思考模型';
+
+  @override
+  String aiCaptureQueuedItems(int count) {
+    return '已加入后台识别队列（$count 项）';
+  }
+
+  @override
+  String get aiCaptureExtractedReview => '识别完成，请核对后保存';
+
+  @override
+  String get aiCaptureFillDraft => '填充草稿';
+
+  @override
+  String get aiCaptureQueued => '排队中';
+
+  @override
+  String get aiCaptureProcessing => '识别中...';
+
+  @override
+  String get aiCaptureFill => '填充';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21948,4 +22085,141 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get aiQuickCaptureNotConfigured => '未設定';
+
+  @override
+  String get aiQuickCaptureNoModels => '未設定模型';
+
+  @override
+  String get aiQuickCaptureCapText => '文字';
+
+  @override
+  String get aiQuickCaptureCapVision => '視覺';
+
+  @override
+  String get aiQuickCaptureCapVoice => '語音';
+
+  @override
+  String get aiQuickCaptureDefaultProviderTitle => '預設 AI 服務商';
+
+  @override
+  String get aiQuickCaptureConfigureModels => '設定模型';
+
+  @override
+  String get aiQuickCaptureProviderFallback => 'AI 服務商';
+
+  @override
+  String get aiQuickCaptureVisionUnsupported => '目前服務商不支援視覺辨識';
+
+  @override
+  String get aiQuickCaptureVoiceDisabled => '語音記帳暫未開啟';
+
+  @override
+  String get aiQuickCaptureVoiceUnsupported => '目前服務商不支援語音辨識';
+
+  @override
+  String get aiQuickCaptureTransferPrefillUnsupported => '暫不支援將轉帳帳單回填至編輯器草稿';
+
+  @override
+  String get aiReceiptAddPhoto => '拍照新增';
+
+  @override
+  String get aiReceiptAddMore => '繼續新增';
+
+  @override
+  String get aiModelBrowseTooltip => '瀏覽模型（免費 / 付費）';
+
+  @override
+  String get aiModelEnterBaseUrlFirst => '請先填寫 Base URL';
+
+  @override
+  String get aiModelFetching => '正在取得模型清單...';
+
+  @override
+  String get aiModelSearchHint => '搜尋模型名稱、廠商或 ID...';
+
+  @override
+  String get aiModelFilterLoaded => '已載入';
+
+  @override
+  String aiModelFilterRecommended(int count) {
+    return '推薦 ($count)';
+  }
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterFree => '免費';
+
+  @override
+  String get aiModelFilterPaid => '付費';
+
+  @override
+  String get aiModelNoMatch => '找不到相符的模型';
+
+  @override
+  String get aiModelFavRemove => '取消收藏';
+
+  @override
+  String get aiModelFavAdd => '收藏模型';
+
+  @override
+  String get aiModelBadgeLoaded => '已載入';
+
+  @override
+  String get aiModelBadgeUnloaded => '未載入';
+
+  @override
+  String get aiModelBadgeFree => '免費';
+
+  @override
+  String get aiModelBadgePaid => '付費';
+
+  @override
+  String get aiErrorRateLimited => '請求過於頻繁 (HTTP 429)：服務商限流，請稍後再試或切換模型';
+
+  @override
+  String aiErrorAuthFailed(int status) {
+    return '驗證失敗 (HTTP $status)：請檢查 API Key 權限';
+  }
+
+  @override
+  String get aiErrorNotFound => '介面或模型不存在 (HTTP 404)：請檢查 Base URL 與模型名稱';
+
+  @override
+  String get aiErrorTimeout => '連線逾時：請檢查網路、Base URL 或本地服務是否回應';
+
+  @override
+  String get aiErrorCleartextBlocked => '明文 HTTP 被系統攔截：請使用 HTTPS 或開啟本地網路 HTTP 支援';
+
+  @override
+  String get aiErrorCannotReachServer =>
+      '無法連線伺服器：請檢查 Base URL、Wi-Fi 防火牆或本地服務是否已開啟';
+
+  @override
+  String get aiErrorReasoningTruncated =>
+      '模型在思考階段耗盡了 token，未能輸出正文；請調大上下文/max_tokens 或改用非思考模型';
+
+  @override
+  String aiCaptureQueuedItems(int count) {
+    return '已加入背景辨識佇列（$count 項）';
+  }
+
+  @override
+  String get aiCaptureExtractedReview => '辨識完成，請核對後儲存';
+
+  @override
+  String get aiCaptureFillDraft => '填入草稿';
+
+  @override
+  String get aiCaptureQueued => '排隊中';
+
+  @override
+  String get aiCaptureProcessing => '辨識中...';
+
+  @override
+  String get aiCaptureFill => '填入';
 }
