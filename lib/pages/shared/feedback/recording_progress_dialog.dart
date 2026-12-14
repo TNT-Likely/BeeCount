@@ -15,11 +15,13 @@ class RecordingProgressDialog extends StatefulWidget {
     required this.sourceLabel,
     this.ledgerName,
     this.voice = false,
+    this.onCancel,
   });
   final ValueListenable<bool> saving;
   final String sourceLabel;
   final String? ledgerName;
   final bool voice;
+  final VoidCallback? onCancel;
   @override
   State<RecordingProgressDialog> createState() =>
       _RecordingProgressDialogState();
@@ -45,33 +47,54 @@ class _RecordingProgressDialogState extends State<RecordingProgressDialog> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return PopScope(
-        canPop: false,
-        child: Dialog(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-            child: SingleChildScrollView(
-                child: ValueListenableBuilder<bool>(
-                    valueListenable: widget.saving,
-                    builder: (context, saving, _) => RecordingProgressCard(
-                        title: saving
-                            ? l.recordingProgressSaving
-                            : l.recordingProgressRecognizing,
-                        description: saving
-                            ? l.recordingProgressSavingDetail
-                            : l.recordingProgressRecognizingDetail,
-                        contextLabel: [
-                          widget.sourceLabel,
-                          if (widget.ledgerName?.isNotEmpty == true)
-                            widget.ledgerName!
-                        ].join(' · '),
-                        contextIcon: BeeLineIcon(widget.voice ? 'Mic' : 'Image',
-                            size: 12),
-                        mark: BeeIcon(
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 40),
-                        waitHint: _slow ? l.recordingProgressSlow : null)))));
+    return ValueListenableBuilder<bool>(
+        valueListenable: widget.saving,
+        builder: (context, saving, _) {
+          final canCancel = widget.onCancel != null && !saving;
+          return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && canCancel) {
+                  widget.onCancel?.call();
+                }
+              },
+              child: Dialog(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  insetPadding:
+                      const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+                  child: SingleChildScrollView(
+                      child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RecordingProgressCard(
+                          title: saving
+                              ? l.recordingProgressSaving
+                              : l.recordingProgressRecognizing,
+                          description: saving
+                              ? l.recordingProgressSavingDetail
+                              : l.recordingProgressRecognizingDetail,
+                          contextLabel: [
+                            widget.sourceLabel,
+                            if (widget.ledgerName?.isNotEmpty == true)
+                              widget.ledgerName!
+                          ].join(' · '),
+                          contextIcon: BeeLineIcon(
+                              widget.voice ? 'Mic' : 'Image',
+                              size: 12),
+                          mark: BeeIcon(
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 40),
+                          waitHint: _slow ? l.recordingProgressSlow : null),
+                      if (canCancel) ...[
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          onPressed: widget.onCancel,
+                          child: Text(l.commonCancel),
+                        ),
+                      ],
+                    ],
+                  ))));
+        });
   }
 }

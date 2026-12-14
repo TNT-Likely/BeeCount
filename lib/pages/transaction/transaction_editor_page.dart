@@ -7,8 +7,17 @@ import 'package:flutter/services.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 
+import 'package:image_picker/image_picker.dart';
+
+import '../../ai/core/bill_info.dart';
+import '../../ai/providers/ai_provider_config.dart';
+import '../../ai/providers/ai_provider_manager.dart';
+import '../../config/ai_feature_flags.dart';
+import '../ai/providers/bindings/ai_provider_editor.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../providers/ai_config_providers.dart';
+import '../../utils/image_billing_helper.dart';
 import '../../data/db.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
@@ -109,6 +118,13 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   int? _cardInitialAccountId;
   late int _cardLedgerId;
   late DateTime _cardInitialDate;
+  bool _hasPrefilledDraft = false;
+  double? _prefilledAmount;
+  String? _prefilledNote;
+  String? _prefilledCurrencyCode;
+  AIServiceProviderConfig? _visionProvider;
+  AIServiceProviderConfig? _speechProvider;
+  AIServiceProviderConfig? _textProvider;
 
   @override
   void dispose() {
@@ -127,6 +143,269 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
             : 0;
     _cardLedgerId = ref.read(currentLedgerIdProvider);
     _initializeCardEditor();
+    _loadActiveProviderName();
+  }
+
+  Future<void> _loadActiveProviderName() async {
+    final text =
+        await AIProviderManager.getProviderForCapability(AICapabilityType.text);
+    final vision = await AIProviderManager.getProviderForCapability(
+        AICapabilityType.vision);
+    final speech = await AIProviderManager.getProviderForCapability(
+        AICapabilityType.speech);
+    if (mounted) {
+      setState(() {
+        _textProvider = text;
+        _visionProvider = vision;
+        _speechProvider = speech;
+      });
+    }
+  }
+
+  String _providerIconName(AIServiceProviderConfig? p) {
+    final id = p?.id.toLowerCase() ?? '';
+    final url = p?.baseUrl.toLowerCase() ?? '';
+    if (id.contains('gemini') || url.contains('generativelanguage')) {
+      return 'G';
+    }
+    if (id.contains('openrouter') || url.contains('openrouter')) {
+      return 'OR';
+    }
+    if (id.contains('lm_studio') || url.contains('127.0.0.1') || url.contains('localhost')) {
+      return 'LM';
+    }
+    if (id.contains('zhipu') || url.contains('bigmodel')) {
+      return 'Z';
+    }
+    return 'AI';
+  }
+
+  String _capabilitySummary(
+      AIServiceProviderConfig? p, AppLocalizations l10n) {
+    if (p == null || !p.isValid) return l10n.aiQuickCaptureNotConfigured;
+    final caps = <String>[
+      if (p.supportsText) l10n.aiQuickCaptureCapText,
+      if (p.supportsVision) l10n.aiQuickCaptureCapVision,
+      if (p.supportsSpeech) l10n.aiQuickCaptureCapVoice,
+    ];
+    return caps.isEmpty ? l10n.aiQuickCaptureNoModels : caps.join(' · ');
+  }
+
+  Future<void> _selectDefaultProvider() async {
+    var providers = await AIProviderManager.getProviders();
+    var binding = await AIProviderManager.getCapabilityBinding();
+    if (!mounted) return;
+    final selectedId = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor:
+          BeeCardTheme.fromBrightness(Theme.of(context).brightness).surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final sheetTheme = Theme.of(ctx);
+          final sheetL10n = AppLocalizations.of(ctx);
+          final cards = BeeCardTheme.fromBrightness(sheetTheme.brightness);
+          return SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    sheetL10n.aiQuickCaptureDefaultProviderTitle,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                for (final p in providers)
+                  ListTile(
+                    leading: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: cards.soft,
+                      foregroundColor: sheetTheme.colorScheme.primary,
+                      child: Text(
+                        _providerIconName(p),
+                        style: const TextStyle(
+                            fontSize: 10, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    title: Text(p.name,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w500)),
+                    subtitle: Text(
+                      _capabilitySummary(p, sheetL10n),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: sheetTheme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: sheetL10n.aiQuickCaptureConfigureModels,
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            size: 20,
+                            color: sheetTheme.colorScheme.onSurfaceVariant,
+                          ),
+                          onPressed: () async {
+                            final saved = await showDialog<bool>(
+                              context: ctx,
+                              builder: (_) => AIProviderEditor(provider: p),
+                            );
+                            if (saved == true && ctx.mounted) {
+                              providers = await AIProviderManager.getProviders();
+                              binding = await AIProviderManager
+                                  .getCapabilityBinding();
+                              setSheetState(() {});
+                              await _loadActiveProviderName();
+                            }
+                          },
+                        ),
+                        Icon(
+                          p.id == binding.visionProviderId
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: p.id == binding.visionProviderId
+                              ? sheetTheme.colorScheme.primary
+                              : sheetTheme.colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                    onTap: () => Navigator.pop(ctx, p.id),
+                  ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: cards.soft,
+                    foregroundColor: sheetTheme.colorScheme.primary,
+                    child: const BeeLineIcon('Plus', size: 16),
+                  ),
+                  title: Text(AppLocalizations.of(ctx).aiProviderAddTitle,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: Text(
+                    'OpenAI-compatible / OpenRouter / Gemini / LM Studio',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () async {
+                    final saved = await showDialog<bool>(
+                      context: ctx,
+                      builder: (_) => const AIProviderEditor(),
+                    );
+                    if (saved == true && ctx.mounted) {
+                      providers = await AIProviderManager.getProviders();
+                      binding = await AIProviderManager.getCapabilityBinding();
+                      setSheetState(() {});
+                      await _loadActiveProviderName();
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (selectedId != null) {
+      await AIProviderManager.setActiveProviderForAll(selectedId);
+      await _loadActiveProviderName();
+    }
+  }
+
+  Future<void> _captureImageDraft(ImageSource source) async {
+    final bills =
+        await ImageBillingHelper.extractOnlyForDraft(context, ref, source);
+    if (bills == null || bills.isEmpty || !mounted) return;
+
+    final bill = bills.first;
+    if (bill.type == BillType.transfer) {
+      showBeeToast(
+        context,
+        AppLocalizations.of(context).aiQuickCaptureTransferPrefillUnsupported,
+        tone: BeeTone.warning,
+      );
+      return;
+    }
+    final kind = bill.type == BillType.income ? 'income' : 'expense';
+
+    Category? matchedCategory;
+    if (bill.category != null && bill.category!.trim().isNotEmpty) {
+      final cats = await ref.read(
+          recordingCategoriesProvider((ledgerId: _cardLedgerId, kind: kind))
+              .future);
+      final target = bill.category!.trim().toLowerCase();
+      matchedCategory = cats
+              .where((c) => c.name.toLowerCase().trim() == target)
+              .firstOrNull ??
+          cats
+              .where((c) =>
+                  c.name.toLowerCase().contains(target) ||
+                  target.contains(c.name.toLowerCase()))
+              .firstOrNull;
+    }
+
+    int? matchedAccountId;
+    final repo = ref.read(repositoryProvider);
+    final ledger = await repo.getLedgerById(_cardLedgerId);
+    final ledgerCurrency =
+        (ledger?.currency.isNotEmpty ?? false) ? ledger!.currency : 'CNY';
+    final wantedCurrency = (bill.currency ?? ledgerCurrency).toUpperCase();
+    if (bill.account != null && bill.account!.trim().isNotEmpty) {
+      final accounts = await repo.getAllAccounts();
+      final target = bill.account!.trim().toLowerCase();
+      final pool = accounts
+          .where((a) =>
+              !a.hidden && a.currency.toUpperCase() == wantedCurrency)
+          .toList();
+      final hit = pool
+              .where((a) => a.name.toLowerCase().trim() == target)
+              .firstOrNull ??
+          pool
+              .where((a) =>
+                  a.name.toLowerCase().contains(target) ||
+                  target.contains(a.name.toLowerCase()))
+              .firstOrNull;
+      if (hit != null) matchedAccountId = hit.id;
+    }
+    if (matchedAccountId == null &&
+        wantedCurrency == ledgerCurrency.toUpperCase()) {
+      matchedAccountId = _cardInitialAccountId;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _selectedType = kind == 'income' ? 1 : 0;
+      if (matchedCategory != null) _cardCategory = matchedCategory;
+      _cardInitialAccountId = matchedAccountId;
+      _cardInitialDate = bill.time ?? _cardInitialDate;
+      _hasPrefilledDraft = true;
+      _prefilledAmount = bill.amount?.abs();
+      _prefilledNote = bill.note;
+      _prefilledCurrencyCode = bill.currency;
+      _cardReset = false;
+      _cardDirty = true;
+      _cardEditorKey = GlobalKey<AmountEditorSheetState>();
+    });
+    showBeeToast(
+      context,
+      bills.length > 1
+          ? 'Extracted ${bills.length} items — prefilled #1 for review'
+          : 'Extracted — review and save',
+      tone: BeeTone.success,
+    );
   }
 
   Future<void> _initializeCardEditor() async {
@@ -223,6 +502,142 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                       : () =>
                           _cardEditorKey.currentState?.showRecordingOptions(),
                   onChanged: _changeType),
+              if (AiFeatureFlags.enableQuickCaptureBarInEditor &&
+                  widget.editingTransactionId == null &&
+                  ref.watch(aiConfigProvider).enabled)
+                Builder(builder: (context) {
+                  final primary = _visionProvider ?? _textProvider;
+                  final canVision = (_visionProvider?.isValid ?? false) &&
+                      (_visionProvider?.supportsVision ?? false);
+                  final canSpeech = (_speechProvider?.isValid ?? false) &&
+                      (_speechProvider?.supportsSpeech ?? false);
+                  final canText = (_textProvider?.isValid ?? false) &&
+                      (_textProvider?.supportsText ?? false);
+                  final cs = Theme.of(context).colorScheme;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: cards.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: _selectDefaultProvider,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 4, vertical: 4),
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 12,
+                                      backgroundColor: cards.soft,
+                                      foregroundColor: cs.primary,
+                                      child: Text(
+                                        _providerIconName(primary),
+                                        style: const TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        primary?.name ??
+                                            l10n.aiQuickCaptureProviderFallback,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    BeeLineIcon(
+                                      'MessageSquare',
+                                      size: 13,
+                                      color: canText
+                                          ? cs.primary
+                                          : cs.onSurfaceVariant
+                                              .withValues(alpha: 0.35),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    BeeLineIcon(
+                                      'Images',
+                                      size: 13,
+                                      color: canVision
+                                          ? cs.primary
+                                          : cs.onSurfaceVariant
+                                              .withValues(alpha: 0.35),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    BeeLineIcon(
+                                      'Mic',
+                                      size: 13,
+                                      color: canSpeech
+                                          ? cs.primary
+                                          : cs.onSurfaceVariant
+                                              .withValues(alpha: 0.35),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Icon(Icons.expand_more,
+                                        size: 16, color: cs.onSurfaceVariant),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: canVision
+                                ? l10n.fabActionGallery
+                                : l10n.aiQuickCaptureVisionUnsupported,
+                            style: IconButton.styleFrom(
+                              backgroundColor: canVision
+                                  ? cards.soft
+                                  : cards.soft.withValues(alpha: 0.4),
+                              foregroundColor: canVision
+                                  ? cs.onSurface
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.35),
+                            ),
+                            icon: const BeeLineIcon('Images', size: 18),
+                            onPressed: canVision
+                                ? () => AiFeatureFlags.enableDraftPrefillFromEditor
+                                    ? _captureImageDraft(ImageSource.gallery)
+                                    : ImageBillingHelper.pickImageForBilling(
+                                        context, ref)
+                                : null,
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: canVision
+                                ? l10n.fabActionCamera
+                                : l10n.aiQuickCaptureVisionUnsupported,
+                            style: IconButton.styleFrom(
+                              backgroundColor: canVision
+                                  ? cards.soft
+                                  : cards.soft.withValues(alpha: 0.4),
+                              foregroundColor: canVision
+                                  ? cs.onSurface
+                                  : cs.onSurfaceVariant.withValues(alpha: 0.35),
+                            ),
+                            icon: const BeeLineIcon('Camera', size: 18),
+                            onPressed: canVision
+                                ? () => AiFeatureFlags.enableDraftPrefillFromEditor
+                                    ? _captureImageDraft(ImageSource.camera)
+                                    : ImageBillingHelper.openCameraForBilling(
+                                        context, ref)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               Expanded(
                 child: _cardInitFailed
                     ? Center(
@@ -293,10 +708,16 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                         : null,
                                 externalDraftChanged: _cardDirty,
                                 initialDate: _cardInitialDate,
-                                initialAmount:
-                                    _cardReset ? null : widget.initialAmount,
-                                initialNote:
-                                    _cardReset ? null : widget.initialNote,
+                                initialAmount: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledAmount
+                                        : widget.initialAmount),
+                                initialNote: _cardReset
+                                    ? null
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledNote
+                                        : widget.initialNote),
                                 initialAccountId: _cardInitialAccountId,
                                 initialTagIds:
                                     _cardReset ? null : widget.initialTagIds,
@@ -311,7 +732,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     widget.initialExcludeFromBudget,
                                 initialCurrencyCode: _cardReset
                                     ? null
-                                    : widget.initialCurrencyCode,
+                                    : (_hasPrefilledDraft
+                                        ? _prefilledCurrencyCode
+                                        : widget.initialCurrencyCode),
                                 initialNativeAmount: _cardReset
                                     ? null
                                     : widget.initialNativeAmount,
@@ -408,6 +831,10 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     setState(() {
       _selectedType = index;
       _cardCategory = null;
+      _hasPrefilledDraft = false;
+      _prefilledAmount = null;
+      _prefilledNote = null;
+      _prefilledCurrencyCode = null;
       _cardDirty = crossesTransfer ? false : hadChanges;
     });
   }
