@@ -164,7 +164,6 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
     final l = AppLocalizations.of(context);
     await showBeeDialog<void>(context,
         title: l.commonSearch,
-        scrollable: false,
         child: Builder(
             builder: (dialog) => BeeAccountPicker(
                     accounts: [

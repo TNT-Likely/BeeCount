@@ -61,19 +61,15 @@ void main() {
       {Size size = const Size(398, 844),
       double scale = 1,
       Brightness brightness = Brightness.light,
-      Locale locale = const Locale('zh'),
-      TargetPlatform? platform}) async {
+      Locale locale = const Locale('zh')}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final baseTheme = beeTheme(brightness: brightness);
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-            theme: platform == null
-                ? baseTheme
-                : baseTheme.copyWith(platform: platform),
+            theme: beeTheme(brightness: brightness),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(scale)),
@@ -659,75 +655,98 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('iOS 多账户默认账户选择与资产搜索可拖动滚动到底部且搜索框固定', (tester) async {
-    final ids = <int>[];
+  Future<int> openManyAccounts(WidgetTester tester) async {
+    late int lastId;
     for (var i = 0; i < 22; i++) {
-      ids.add(await repo.createAccount(
+      lastId = await repo.createAccount(
           ledgerId: 1,
           name: '高频银行卡$i',
           currency: 'CNY',
           type: 'bank_card',
-          initialBalance: 100 + i.toDouble()));
+          initialBalance: 100 + i.toDouble());
     }
-    await open(tester,
-        size: const Size(390, 844),
-        brightness: Brightness.dark,
-        platform: TargetPlatform.iOS);
+    await open(tester, size: const Size(390, 844), brightness: Brightness.dark);
     await ready(tester, find.byType(BeeAssetSummary));
-    final l = strings(tester);
+    return lastId;
+  }
 
-    // 1. 打开默认支出账户选择弹窗，在 iOS BouncingScrollPhysics 下拖动滚到末项
+  final picker = find.byType(BeeAccountPicker);
+  final lastAccount = find
+      .descendant(
+          of: picker, matching: find.widgetWithText(BeeMenuRow, '高频银行卡21'))
+      .hitTestable();
+
+  Future<void> selectLastAccount(WidgetTester tester) async {
+    await ready(tester, picker);
+    // 从可见账户行拖动，避免 ensureVisible 直接跳转掩盖松手回弹。
+    final rows = find.descendant(of: picker, matching: find.byType(BeeMenuRow));
+    expect(lastAccount, findsNothing);
+    for (var i = 0; i < 5 && lastAccount.evaluate().isEmpty; i++) {
+      await tester.drag(rows.hitTestable().last, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    expect(lastAccount, findsOneWidget);
+    await tester.tap(lastAccount);
+    await tester.pumpAndSettle();
+  }
+
+  int detailAccountId(WidgetTester tester) => tester
+      .widget<AccountDetailPage>(find.byType(AccountDetailPage))
+      .account
+      .id;
+
+  testWidgets('iOS 多账户默认支出选择松手后能选中末项', (tester) async {
+    final lastId = await openManyAccounts(tester);
+    final l = strings(tester);
     await tester.tap(find.byTooltip(l.commonSettings));
     await ready(tester, find.text(l.commonSettings));
     await tester.tap(find.text(l.commonSettings).last);
     await ready(tester, find.byType(BeeAccountPreferences));
     await tester.tap(find.text(l.accountDefaultExpenseTitle));
-    await ready(tester, find.byType(BeeAccountPicker));
-
-    final searchField = find.descendant(
-        of: find.byType(BeeAccountPicker), matching: find.byType(TextField));
-    final searchTopBefore = tester.getTopLeft(searchField).dy;
-    final pickerScrollable = find.descendant(
-        of: find.byType(BeeAccountPicker),
-        matching: find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down));
-    expect(pickerScrollable, findsOneWidget);
-
-    final lastItem = find.descendant(
-        of: find.byType(BeeAccountPicker),
-        matching:
-            find.byWidgetPredicate((w) => w is Text && w.data == '高频银行卡21'));
-    await tester.scrollUntilVisible(lastItem, 320,
-        scrollable: pickerScrollable, maxScrolls: 30);
-    await tester.pumpAndSettle();
-    expect(lastItem, findsOneWidget);
-    // 搜索框固定吸顶，不随列表滚走
-    expect(tester.getTopLeft(searchField).dy, closeTo(searchTopBefore, 0.5));
-    await tester.tap(lastItem);
-    await tester.pumpAndSettle();
+    await selectLastAccount(tester);
     expect(
         (await SharedPreferences.getInstance())
             .getInt('default_expense_account_id'),
-        ids.last);
-
-    // 2. 关闭设置 Sheet，验证资产搜索弹窗在 iOS 下同样可顺滑滚动到底
-    Navigator.of(tester.element(find.byType(BeeSheet))).pop();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(l.commonSearch));
-    await ready(tester, find.byType(BeeAccountPicker));
-    final searchScrollable = find.descendant(
-        of: find.byType(BeeAccountPicker),
-        matching: find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down));
-    final searchLastItem = find.descendant(
-        of: find.byType(BeeAccountPicker),
-        matching:
-            find.byWidgetPredicate((w) => w is Text && w.data == '高频银行卡21'));
-    await tester.scrollUntilVisible(searchLastItem, 320,
-        scrollable: searchScrollable, maxScrolls: 30);
-    await tester.pumpAndSettle();
-    expect(searchLastItem, findsOneWidget);
-    expect(tester.takeException(), isNull);
+        lastId);
     await close(tester);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('iOS 多账户资产搜索松手后能打开末项详情', (tester) async {
+    final lastId = await openManyAccounts(tester);
+    await tester.tap(find.byTooltip(strings(tester).commonSearch));
+    await selectLastAccount(tester);
+    expect(detailAccountId(tester), lastId);
+    await close(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  for (final (size, keyboard) in [
+    (const Size(844, 390), 200.0),
+    (const Size(667, 375), 190.0),
+  ]) {
+    testWidgets('iOS 横屏 $size 键盘弹出时可滚动选中资产搜索结果', (tester) async {
+      final lastId = await openManyAccounts(tester);
+      await tester.tap(find.byTooltip(strings(tester).commonSearch));
+      await ready(tester, picker);
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final field =
+          find.descendant(of: picker, matching: find.byType(TextField));
+      await tester.enterText(field, '高频银行卡21');
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // 从搜索框下方起拖，避开输入框的光标手势。
+      await tester.dragFrom(
+          tester.getRect(field).bottomCenter + const Offset(0, 2),
+          const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(lastAccount, findsOneWidget);
+      await tester.tap(lastAccount);
+      tester.view.resetViewInsets();
+      await ready(tester, find.byType(AccountDetailPage));
+      expect(detailAccountId(tester), lastId);
+      await close(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }
 }

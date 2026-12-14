@@ -10,12 +10,11 @@ class BeeDialog extends StatelessWidget {
       this.content,
       this.actions = const [],
       this.showClose = true,
-      this.stackActions = false,
-      this.scrollable = true});
+      this.stackActions = false});
   final Widget title;
   final Widget? content;
   final List<Widget> actions;
-  final bool showClose, stackActions, scrollable;
+  final bool showClose, stackActions;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -80,22 +79,14 @@ class BeeDialog extends StatelessWidget {
                       if (content != null) ...[
                         const SizedBox(height: 13),
                         Flexible(
-                            child: scrollable
-                                ? SingleChildScrollView(
-                                    child: DefaultTextStyle.merge(
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            height: 1.6,
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant),
-                                        child: content!))
-                                : DefaultTextStyle.merge(
+                            child: SingleChildScrollView(
+                                child: DefaultTextStyle.merge(
                                     style: TextStyle(
                                         fontSize: 13,
                                         height: 1.6,
                                         color:
                                             theme.colorScheme.onSurfaceVariant),
-                                    child: content!))
+                                    child: content!)))
                       ],
                       if (actions.isNotEmpty) ...[
                         const SizedBox(height: 16),
@@ -134,19 +125,15 @@ Future<T?> showBeeDialog<T>(BuildContext context,
     {required String title,
     required Widget child,
     List<Widget> actions = const [],
-    bool dismissible = true,
-    bool scrollable = true}) {
+    bool dismissible = true}) {
   // A previous editor must not regain focus and scroll the host on dismissal.
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<T>(
       context: context,
       barrierDismissible: dismissible,
       barrierColor: Colors.black.withValues(alpha: .26),
-      builder: (_) => BeeDialog(
-          title: Text(title),
-          content: child,
-          actions: actions,
-          scrollable: scrollable));
+      builder: (_) =>
+          BeeDialog(title: Text(title), content: child, actions: actions));
 }
 
 Future<bool> showBeeConfirm(BuildContext context,
