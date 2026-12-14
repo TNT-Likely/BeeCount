@@ -4646,6 +4646,14 @@
   "v4RecordingCategorySortRecent": "Recent",
   "v4RecordingCategorySortHint": "Recent uses transaction dates in the current ledger",
   "v4RecordingCalculationHint": "Calculate with + − × ÷",
+  "v4RecordingActualAmount": "Recorded amount: {amount}",
+  "@v4RecordingActualAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "v4RecordingSaveNext": "Save & add another",
   "v4RecordingClearAmount": "Clear amount",
   "v4RecordingSelectCategory": "Choose a category",

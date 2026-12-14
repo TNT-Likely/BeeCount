@@ -3738,6 +3738,7 @@
     "v4MineSupportGroup": "支持我們",
     "v4QuickAddSlideHint": "長按後滑向目標，放開進入",
     "v4RateInvalid": "請輸入大於 0 的有效匯率",
+    "v4RecordingActualAmount": "實際入帳：{amount}",
     "v4RecordingCalculationHint": "支援 + − × ÷ 四則運算",
     "v4RecordingCategoriesFailed": "分類載入失敗",
     "v4RecordingCategoryColumns": "快捷分類每行數量",

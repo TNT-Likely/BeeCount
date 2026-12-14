@@ -4038,6 +4038,7 @@
   "v4RecordingCategorySortRecent": "最近使用",
   "v4RecordingCategorySortHint": "最近使用按当前账本的账单日期排序",
   "v4RecordingCalculationHint": "支持 + − × ÷ 四则运算",
+  "v4RecordingActualAmount": "实际入账：{amount}",
   "v4RecordingSaveNext": "再记一笔",
   "v4RecordingClearAmount": "清空金额",
   "v4RecordingSelectCategory": "请选择分类",

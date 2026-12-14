@@ -9393,6 +9393,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4RecordingCalculationHint => 'Для расчётов: + − × ÷';
 
   @override
+  String v4RecordingActualAmount(String amount) {
+    return 'Recorded amount: $amount';
+  }
+
+  @override
   String get v4RecordingSaveNext => 'Ещё одну';
 
   @override

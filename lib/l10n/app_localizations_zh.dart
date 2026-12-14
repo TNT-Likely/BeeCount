@@ -9001,6 +9001,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4RecordingCalculationHint => '支持 + − × ÷ 四则运算';
 
   @override
+  String v4RecordingActualAmount(String amount) {
+    return '实际入账：$amount';
+  }
+
+  @override
   String get v4RecordingSaveNext => '再记一笔';
 
   @override
@@ -20051,6 +20056,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4RecordingCalculationHint => '支援 + − × ÷ 四則運算';
+
+  @override
+  String v4RecordingActualAmount(String amount) {
+    return '實際入帳：$amount';
+  }
 
   @override
   String get v4RecordingSaveNext => '再記一筆';

@@ -9027,6 +9027,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v4RecordingCalculationHint => 'Calculate with + − × ÷';
 
   @override
+  String v4RecordingActualAmount(String amount) {
+    return 'Recorded amount: $amount';
+  }
+
+  @override
   String get v4RecordingSaveNext => 'Save & add another';
 
   @override
