@@ -39,21 +39,41 @@ class AISettingsProviderCard extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     return BeeSurface(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: BeeMenuRow(
-          title: l.aiProviderManageTitle,
-          subtitle: l.aiProviderManageSubtitle,
-          leading: const BeeLineIcon('Cloud'),
-          onTap: () async {
-            await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) => const AIProviderManagePage()));
-            ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
-            ref
-                .read(aiProviderListForCapabilityRefreshProvider.notifier)
-                .state++;
-          },
-        ));
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          BeeMenuRow(
+            title: l.aiProviderManageTitle,
+            subtitle: l.aiProviderManageSubtitle,
+            leading: const BeeLineIcon('Cloud'),
+            onTap: () async {
+              await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => const AIProviderManagePage()));
+              ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+              ref
+                  .read(aiProviderListForCapabilityRefreshProvider.notifier)
+                  .state++;
+            },
+          ),
+          const Divider(height: 1),
+          BeeMenuRow(
+            title: l.aiProviderAddTitle,
+            subtitle: 'OpenAI-compatible / OpenRouter / Gemini / LM Studio',
+            leading: const BeeLineIcon('Plus'),
+            onTap: () async {
+              final saved = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const AIProviderEditPage());
+              if (saved == true) {
+                ref.read(aiProviderListRefreshProvider.notifier).state++;
+                ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+                ref
+                    .read(aiProviderListForCapabilityRefreshProvider.notifier)
+                    .state++;
+              }
+            },
+          ),
+        ]));
   }
 }
 
