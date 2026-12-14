@@ -38,8 +38,7 @@ extension SyncEngineApplyExt on SyncEngine {
         await _applyAccountChange(change);
         return true;
       case 'category':
-        await _applyCategoryChange(change);
-        return true;
+        return _applyCategoryChange(change);
       case 'tag':
         await _applyTagChange(change);
         return true;
@@ -485,33 +484,37 @@ extension SyncEngineApplyExt on SyncEngine {
     );
   }
 
-  Future<void> _applyCategoryChange(BeeCountCloudSyncChange change) async {
+  Future<bool> _applyCategoryChange(BeeCountCloudSyncChange change) async {
     final syncId = change.entitySyncId;
+    var existing = await (db.select(db.categories)
+          ..where((row) => row.syncId.equals(syncId)))
+        .getSingleOrNull();
 
     if (change.action == 'delete') {
-      final existing = await (db.select(db.categories)
-            ..where((c) => c.syncId.equals(syncId)))
-          .getSingleOrNull();
-      if (existing != null) {
+      final parent = existing;
+      if (parent != null && await _hasPendingChild(parent.id)) {
+        await _deferCascade(parent.id, change);
+        return false;
+      }
+      await _clearCascade(syncId);
+      if (parent != null) {
         // 先收集自身 + 子分类的 customIconPath 清磁盘。跟 LocalCategoryRepository
         // .deleteCategory 路径对齐,防止 sync pull 下来的分类删除留下孤立图标。
-        await _cleanupCategoryIconFilesOnDisk([existing.id]);
+        await _cleanupCategoryIconFilesOnDisk([parent.id]);
         // 先删子分类再删自身(跟 LocalCategoryRepository 一致)
         await (db.delete(db.categories)
-              ..where((c) => c.parentId.equals(existing.id)))
+              ..where((c) => c.parentId.equals(parent.id)))
             .go();
-        await (db.delete(db.categories)..where((c) => c.id.equals(existing.id)))
+        await (db.delete(db.categories)..where((c) => c.id.equals(parent.id)))
             .go();
         logger.debug('SyncEngine', 'pull: 删除分类 $syncId');
       }
-      return;
+      return true;
     }
 
     // upsert
     final payload = change.payload!;
-    var existing = await (db.select(db.categories)
-          ..where((c) => c.syncId.equals(syncId)))
-        .getSingleOrNull();
+    if (existing != null) await _clearCascade(syncId);
     final name = payload['name'] as String? ?? existing?.name ?? '';
     final kind = payload['kind'] as String? ?? existing?.kind ?? 'expense';
     final level = (payload['level'] as num?)?.toInt() ?? existing?.level ?? 1;
@@ -652,6 +655,7 @@ extension SyncEngineApplyExt on SyncEngine {
       entitySyncId: syncId,
       ledgerId: 0,
     );
+    return true;
   }
 
   Future<void> _applyTagChange(BeeCountCloudSyncChange change) async {

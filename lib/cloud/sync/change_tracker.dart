@@ -299,7 +299,9 @@ class ChangeTracker {
     final cutoff = DateTime.now().subtract(retention);
     final count = await (db.delete(db.localChanges)
           ..where((c) =>
-              c.pushedAt.isNotNull() & c.pushedAt.isSmallerThanValue(cutoff)))
+              c.pushedAt.isNotNull() &
+              c.deferredJson.isNull() &
+              c.pushedAt.isSmallerThanValue(cutoff)))
         .go();
     if (count > 0) {
       logger.info('ChangeTracker', '清理 $count 条已推送的旧变更');

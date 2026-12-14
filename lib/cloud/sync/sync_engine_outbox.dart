@@ -68,9 +68,74 @@ extension _SyncEngineOutbox on SyncEngine {
     final previous = _deferred(row);
     if (previous != null && !_isNewer(remote, previous)) return;
     await (db.update(db.localChanges)..where((c) => c.id.equals(row.id))).write(
-        LocalChangesCompanion(
-            deferredJson: d.Value(jsonEncode(
-                {'scope': _receiptScope, 'change': remote.toJson()}))));
+        LocalChangesCompanion(deferredJson: d.Value(_encodeDeferred(remote))));
+  }
+
+  String _encodeDeferred(BeeCountCloudSyncChange change) =>
+      jsonEncode({'scope': _receiptScope, 'change': change.toJson()});
+
+  Future<bool> _hasPendingChild(int parentId) async {
+    final children = db.selectOnly(db.categories)
+      ..addColumns([db.categories.syncId])
+      ..where(db.categories.parentId.equals(parentId));
+    final changes = db.localChanges;
+    final pending = await (db.selectOnly(changes)
+          ..addColumns([changes.id])
+          ..where(changes.entityType.equals('category') &
+              changes.entitySyncId.isInQuery(children) &
+              changes.pushedAt.isNull())
+          ..limit(1))
+        .getSingleOrNull();
+    return pending != null;
+  }
+
+  d.Expression<bool> _isDeferredCascade($LocalChangesTable row) =>
+      row.entityType.equals('category') &
+      row.action.equals('delete') &
+      row.receiptScope.equals(_receiptScope) &
+      row.pushedAt.isNotNull() &
+      row.deferredJson.isNotNull();
+
+  Future<void> _clearCascade(String syncId) async {
+    await (db.update(db.localChanges)
+          ..where((row) =>
+              row.entitySyncId.equals(syncId) & _isDeferredCascade(row)))
+        .write(const LocalChangesCompanion(deferredJson: d.Value(null)));
+  }
+
+  Future<void> _deferCascade(
+      int parentId, BeeCountCloudSyncChange change) async {
+    await _clearCascade(change.entitySyncId);
+    await db.into(db.localChanges).insert(LocalChangesCompanion.insert(
+          entityType: 'category',
+          entityId: parentId,
+          entitySyncId: change.entitySyncId,
+          ledgerId: 0,
+          action: 'delete',
+          pushedAt: d.Value(DateTime.now()),
+          receiptScope: d.Value(_receiptScope),
+          confirmedChangeId: d.Value(change.changeId),
+          deferredJson: d.Value(_encodeDeferred(change)),
+        ));
+  }
+
+  Future<List<LocalChange>> _readyCascades() {
+    final changes = db.localChanges;
+    final pending = db.selectOnly(changes)
+      ..addColumns([changes.entitySyncId])
+      ..where(
+          changes.entityType.equals('category') & changes.pushedAt.isNull());
+    final categories = db.categories;
+    final blocked = db.selectOnly(categories)
+      ..addColumns([categories.parentId])
+      ..where(categories.parentId.isNotNull() &
+          categories.syncId.isInQuery(pending));
+    return (db.select(changes)
+          ..where((row) =>
+              _isDeferredCascade(row) &
+              row.entitySyncId.isNotInQuery(pending) &
+              row.entityId.isNotInQuery(blocked)))
+        .get();
   }
 
   bool _isNewer(
@@ -235,6 +300,20 @@ extension _SyncEngineOutbox on SyncEngine {
     final result = await _applyWithAttachmentCleanup((removedFiles) async {
       _requireReceiptScope(scope);
       var accepted = 0, conflicts = 0, rejected = 0;
+      final categories = outgoing
+          .where((row) => row['entity_type'] == 'category')
+          .map((row) => row['entity_sync_id'] as String)
+          .toSet();
+      final cascades = <String, LocalChange>{};
+      if (categories.isNotEmpty) {
+        final markers = await (db.select(db.localChanges)
+              ..where((row) =>
+                  _isDeferredCascade(row) & row.entitySyncId.isIn(categories)))
+            .get();
+        for (final marker in markers) {
+          cascades[marker.entitySyncId] = marker;
+        }
+      }
       for (var i = 0; i < outgoing.length; i++) {
         final item = response.items[i];
         if (item.status == 'accepted') {
@@ -249,10 +328,21 @@ extension _SyncEngineOutbox on SyncEngine {
         var changed = false;
         for (final id in journalIds[i]) {
           final sent = outgoing[i];
-          final remote = remotes[(
+          var remote = remotes[(
             sent['entity_type'] as String,
             sent['entity_sync_id'] as String
           )];
+          if (sent['entity_type'] == 'category') {
+            final marker = cascades.remove(sent['entity_sync_id']);
+            if (marker != null) {
+              final deletion = _deferred(marker);
+              if (deletion != null &&
+                  (remote == null || _isNewer(deletion, remote))) {
+                remote = deletion;
+              }
+              await _clearCascade(marker.entitySyncId);
+            }
+          }
           if (await _settle(id, sent, item, removedFiles, remote)) {
             changed = true;
           }
@@ -271,6 +361,15 @@ extension _SyncEngineOutbox on SyncEngine {
             change['entity_type'] as String,
             change['entity_sync_id'] as String
           ));
+        }
+      }
+      if (categories.isNotEmpty) {
+        for (final marker in await _readyCascades()) {
+          final change = _deferred(marker);
+          if (change != null && await _applyCategoryChange(change)) {
+            (applied[change.ledgerId] ??= {})
+                .add(('category', change.entitySyncId));
+          }
         }
       }
       _requireReceiptScope(scope);
