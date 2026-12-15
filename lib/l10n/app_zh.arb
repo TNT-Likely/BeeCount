@@ -1,6 +1,11 @@
 {
   "galleryBatchTitle": "相册多选记账",
-  "galleryConcurrency": "同时识别张数",
+  "gallerySelected": "已选 {total} 张图片",
+  "galleryComplete": "记账完成",
+  "galleryResult": "记账结果",
+  "galleryRetryOne": "重试第 {index} 张",
+  "galleryRetrying": "正在重新识别",
+  "galleryRetryDetail": "第 {index} 张图片 · 已保存的账单不会重复记账",
   "galleryProgress": "已处理 {done}/{total} 张图片",
   "gallerySummary": "{total} 张图片中有 {success} 张已记账，共保存 {bills} 笔。",
   "galleryImageIssue": "第 {index} 张：{issue}",

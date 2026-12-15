@@ -12,7 +12,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get galleryBatchTitle => 'Multi-image billing';
 
   @override
-  String get galleryConcurrency => 'Images recognized at once';
+  String gallerySelected(int total) {
+    return 'Selected $total images';
+  }
+
+  @override
+  String get galleryComplete => 'Bills saved';
+
+  @override
+  String get galleryResult => 'Batch results';
+
+  @override
+  String galleryRetryOne(int index) {
+    return 'Retry image $index';
+  }
+
+  @override
+  String get galleryRetrying => 'Retrying recognition';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return 'Image $index · Saved bills will not be duplicated';
+  }
 
   @override
   String galleryProgress(int done, int total) {

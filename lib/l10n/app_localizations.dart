@@ -106,11 +106,41 @@ abstract class AppLocalizations {
   /// **'Multi-image billing'**
   String get galleryBatchTitle;
 
-  /// No description provided for @galleryConcurrency.
+  /// No description provided for @gallerySelected.
   ///
   /// In en, this message translates to:
-  /// **'Images recognized at once'**
-  String get galleryConcurrency;
+  /// **'Selected {total} images'**
+  String gallerySelected(int total);
+
+  /// No description provided for @galleryComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills saved'**
+  String get galleryComplete;
+
+  /// No description provided for @galleryResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch results'**
+  String get galleryResult;
+
+  /// No description provided for @galleryRetryOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry image {index}'**
+  String galleryRetryOne(int index);
+
+  /// No description provided for @galleryRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying recognition'**
+  String get galleryRetrying;
+
+  /// No description provided for @galleryRetryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {index} · Saved bills will not be duplicated'**
+  String galleryRetryDetail(int index);
 
   /// No description provided for @galleryProgress.
   ///

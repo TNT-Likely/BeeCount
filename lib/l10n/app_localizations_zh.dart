@@ -12,7 +12,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryBatchTitle => '相册多选记账';
 
   @override
-  String get galleryConcurrency => '同时识别张数';
+  String gallerySelected(int total) {
+    return '已选 $total 张图片';
+  }
+
+  @override
+  String get galleryComplete => '记账完成';
+
+  @override
+  String get galleryResult => '记账结果';
+
+  @override
+  String galleryRetryOne(int index) {
+    return '重试第 $index 张';
+  }
+
+  @override
+  String get galleryRetrying => '正在重新识别';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return '第 $index 张图片 · 已保存的账单不会重复记账';
+  }
 
   @override
   String galleryProgress(int done, int total) {
@@ -10803,7 +10824,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get galleryBatchTitle => '相簿多選記帳';
 
   @override
-  String get galleryConcurrency => '同時辨識張數';
+  String gallerySelected(int total) {
+    return '已選 $total 張圖片';
+  }
+
+  @override
+  String get galleryComplete => '記帳完成';
+
+  @override
+  String get galleryResult => '記帳結果';
+
+  @override
+  String galleryRetryOne(int index) {
+    return '重試第 $index 張';
+  }
+
+  @override
+  String get galleryRetrying => '正在重新辨識';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return '第 $index 張圖片 · 已儲存的帳單不會重複記帳';
+  }
 
   @override
   String galleryProgress(int done, int total) {

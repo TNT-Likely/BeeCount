@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/cloud/sync_service.dart';
@@ -34,6 +35,9 @@ class _Attachments extends Fake implements AttachmentService {
 }
 
 class _Books extends Fake implements AiBookkeeper {
+  final recognition = Completer<void>();
+  final saving = Completer<void>();
+  final retry = Completer<void>();
   final calls = <String>[];
   int nextId = 0;
   @override
@@ -43,6 +47,7 @@ class _Books extends Fake implements AiBookkeeper {
       String billGuard = ''}) async {
     final firstTry = !calls.contains(image.path);
     calls.add(image.path);
+    await (firstTry ? recognition : retry).future;
     if (image.path == 'B' && firstTry) throw StateError('offline');
     return List.generate(
         image.path == 'A' ? 2 : 1, (_) => BillInfo(amount: -1));
@@ -59,6 +64,7 @@ class _Books extends Fake implements AiBookkeeper {
       Future<int?> Function(Future<int?> Function())? atomicBill,
       bool requestCategoryChoice = false,
       String? sourceText}) async {
+    await saving.future;
     final ids = <int>[];
     for (var i = 0; i < bills.length; i++) {
       ids.add(++nextId);
@@ -91,19 +97,33 @@ void main() {
                             service: BillingImageService(),
                             keepOriginal: false,
                             ledgerId: 7,
-                            ledgerName: 'Test',
-                            concurrency: 2),
+                            ledgerName: 'Test'),
                         child: const Text('Start')))))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('相册多选记账 · Test'), findsOneWidget);
+    expect(find.text('正在识别账单'), findsOneWidget);
+    expect(find.textContaining('已选 2 张图片'), findsOneWidget);
+    books.recognition.complete();
+    await tester.pump();
+    expect(find.text('正在记账'), findsOneWidget);
+    books.saving.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('共保存 2 笔'), findsOneWidget);
-    await tester.tap(find.text('重试识别失败的图片'));
+    expect(find.textContaining('第 2 张'), findsWidgets);
+    await tester.tap(find.text('重试第 2 张'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('正在重新识别'), findsOneWidget);
+    books.retry.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('共保存 3 笔'), findsOneWidget);
     expect(books.calls, ['A', 'B', 'B']);
     expect(attachments.links, {1: 'A', 2: 'A', 3: 'B'});
-    expect(find.text('重试识别失败的图片'), findsNothing);
+    expect(find.text('重试第 2 张'), findsNothing);
+    expect(find.text('记账完成'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

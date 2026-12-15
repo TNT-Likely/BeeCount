@@ -14,6 +14,7 @@ class SmartBillingPreferences extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
+        gallery = ref.watch(galleryBillingPreferencesProvider),
         original = ref.watch(attachmentKeepOriginalProvider);
     return smartBillingCard(context, [
       BeeToggleRow(
@@ -51,39 +52,10 @@ class SmartBillingPreferences extends ConsumerWidget {
       BeeToggleRow(
           title: l.galleryBatchTitle,
           leading: const BeeLineIcon('Images', size: 20),
-          value: ref
-                  .watch(galleryBillingPreferencesProvider)
-                  .valueOrNull
-                  ?.enabled ??
-              false,
-          onChanged: ref.watch(galleryBillingPreferencesProvider).hasValue
+          value: gallery.valueOrNull ?? false,
+          onChanged: gallery.hasValue
               ? ref.read(galleryBillingPreferencesProvider.notifier).setEnabled
               : null),
-      if (ref.watch(galleryBillingPreferencesProvider).valueOrNull
-          case final settings? when settings.enabled)
-        BeeMenuRow(
-            title: l.galleryConcurrency,
-            subtitle: '${settings.concurrency}',
-            leading: const BeeLineIcon('Layers', size: 20),
-            onTap: () async {
-              final n = await showDialog<int>(
-                  context: context,
-                  builder: (context) => SimpleDialog(
-                          title: Text(l.galleryConcurrency),
-                          children: [
-                            for (var n = 1; n <= 4; n++)
-                              RadioListTile<int>(
-                                  value: n,
-                                  groupValue: settings.concurrency,
-                                  title: Text('$n'),
-                                  onChanged: (v) => Navigator.pop(context, v))
-                          ]));
-              if (n != null && context.mounted) {
-                await ref
-                    .read(galleryBillingPreferencesProvider.notifier)
-                    .setConcurrency(n);
-              }
-            }),
     ]);
   }
 }

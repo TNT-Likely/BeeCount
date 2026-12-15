@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'package:beecount_business_ui/beecount_business_ui.dart';
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ai/core/bill_info.dart';
 import '../ai/core/prompt_builder.dart';
 import '../l10n/app_localizations.dart';
+import '../pages/shared/branding/bee_artwork.dart';
 import '../providers.dart';
 import '../providers/ai_chat_providers.dart';
 import '../services/ai/billing_image_service.dart';
@@ -21,7 +24,6 @@ Future<void> runGalleryBillingFlow(
   required bool keepOriginal,
   required int ledgerId,
   required String ledgerName,
-  required int concurrency,
 }) async {
   final l = AppLocalizations.of(context),
       nav = Navigator.of(context, rootNavigator: true);
@@ -33,33 +35,46 @@ Future<void> runGalleryBillingFlow(
   var pending = List.generate(files.length, (i) => i);
   while (pending.isNotEmpty) {
     if (!context.mounted) return;
-    final completed = ValueNotifier<int>(0);
+    final retrying = outcomes.isNotEmpty;
+    final total = pending.length;
+    final status = ValueNotifier((done: 0, saving: false));
     final progress = DialogRoute<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => PopScope(
-            canPop: false,
-            child: AlertDialog(
-                title: Text(l.galleryBatchTitle),
-                content: ValueListenableBuilder<int>(
-                    valueListenable: completed,
-                    builder: (_, done, __) => Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(ledgerName),
-                              const SizedBox(height: 12),
-                              LinearProgressIndicator(
-                                  value: done / pending.length),
-                              const SizedBox(height: 8),
-                              Text(l.galleryProgress(done, pending.length))
-                            ])))));
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: ValueListenableBuilder(
+          valueListenable: status,
+          builder: (_, state, __) {
+            final title = state.saving
+                ? l.recordingProgressSaving
+                : retrying
+                    ? l.galleryRetrying
+                    : l.recordingProgressRecognizing;
+            final count = state.done == 0 && !retrying && !state.saving
+                ? l.gallerySelected(total)
+                : l.galleryProgress(state.done, total);
+            final detail = state.saving
+                ? l.recordingProgressSavingDetail
+                : l.recordingProgressRecognizingDetail;
+            return _GalleryDialog(
+              ledgerName: ledgerName,
+              title: title,
+              description: retrying && !state.saving && total == 1
+                  ? l.galleryRetryDetail(pending.single + 1)
+                  : '$count · $detail',
+              progress: state.done == 0 ? null : state.done / total,
+            );
+          },
+        ),
+      ),
+    );
     nav.push(progress);
     try {
       final pass = await runGalleryBatch<List<BillInfo>, BookkeepingResult>(
           indices: pending,
-          concurrency: concurrency,
           recognize: (i) async {
+            status.value = (done: status.value.done, saving: false);
             final prepared =
                 await service.prepare(files[i], keepOriginal: keepOriginal);
             try {
@@ -71,26 +86,32 @@ Future<void> runGalleryBillingFlow(
               await prepared.dispose();
             }
           },
-          save: (i, bills) => books.persistBills(
-              bills: bills,
-              ledgerId: ledgerId,
-              billingTypes: [
-                TagSeedService.billingTypeImage,
-                TagSeedService.billingTypeAi
-              ],
-              l10n: l,
-              onSaved: attach
-                  ? (tx, _) async {
-                      try {
-                        final file = await attachments.saveAttachment(
-                            transactionId: tx, sourceFile: files[i], index: 0);
-                        if (file == null) attachmentFailures.add(i);
-                      } catch (_) {
-                        attachmentFailures.add(i);
+          save: (i, bills) {
+            status.value = (done: status.value.done, saving: true);
+            return books.persistBills(
+                bills: bills,
+                ledgerId: ledgerId,
+                billingTypes: [
+                  TagSeedService.billingTypeImage,
+                  TagSeedService.billingTypeAi
+                ],
+                l10n: l,
+                onSaved: attach
+                    ? (tx, _) async {
+                        try {
+                          final file = await attachments.saveAttachment(
+                              transactionId: tx,
+                              sourceFile: files[i],
+                              index: 0);
+                          if (file == null) attachmentFailures.add(i);
+                        } catch (_) {
+                          attachmentFailures.add(i);
+                        }
                       }
-                    }
-                  : null),
-          onProgress: (n) => completed.value = n);
+                    : null);
+          },
+          onProgress: (n) =>
+              status.value = (done: n, saving: status.value.saving));
       for (final item in pass) {
         outcomes[item.index] = item;
       }
@@ -100,7 +121,7 @@ Future<void> runGalleryBillingFlow(
       }
     } finally {
       if (nav.mounted && progress.isActive) nav.removeRoute(progress);
-      completed.dispose();
+      status.dispose();
     }
     if (!context.mounted) return;
     final retry =
@@ -130,25 +151,69 @@ Future<void> runGalleryBillingFlow(
     };
     final again = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-                title: Text(l.galleryBatchTitle),
-                scrollable: true,
-                content: Text([
-                  l.gallerySummary(successful, files.length, saved),
-                  ...issues,
-                  if (currencies.isNotEmpty)
-                    l.aiBillingRateMissingHint(currencies.join(', '))
-                ].join('\n')),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(l.commonClose)),
+        builder: (ctx) => _GalleryDialog(
+              ledgerName: ledgerName,
+              title: issues.isEmpty ? l.galleryComplete : l.galleryResult,
+              description: [
+                l.gallerySummary(successful, files.length, saved),
+                ...issues,
+                if (currencies.isNotEmpty)
+                  l.aiBillingRateMissingHint(currencies.join(', ')),
+              ].join('\n'),
+              footer: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(l.commonClose),
+                  ),
                   if (retry.isNotEmpty)
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(l.galleryRetry))
-                ]));
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text(retry.length == 1
+                          ? l.galleryRetryOne(retry.single + 1)
+                          : l.galleryRetry),
+                    ),
+                ],
+              ),
+            ));
     if (again != true) return;
     pending = retry;
+  }
+}
+
+class _GalleryDialog extends StatelessWidget {
+  const _GalleryDialog({
+    required this.ledgerName,
+    required this.title,
+    required this.description,
+    this.progress,
+    this.footer,
+  });
+
+  final String ledgerName, title, description;
+  final double? progress;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+      child: SingleChildScrollView(
+        child: RecordingProgressCard(
+          title: title,
+          description: description,
+          contextLabel: '${l.galleryBatchTitle} · $ledgerName',
+          contextIcon: const BeeLineIcon('Images', size: 12),
+          mark: BeeIcon(color: Theme.of(context).colorScheme.primary, size: 40),
+          progress: progress,
+          footer: footer,
+        ),
+      ),
+    );
   }
 }

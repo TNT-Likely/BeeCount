@@ -1,3 +1,6 @@
+// 相册多选记账的内部识别并发上限在此调整。每批最多同时识别 4 张，保存仍按选图顺序执行。
+const _galleryRecognitionConcurrency = 4;
+
 typedef GalleryOutcome<T> = ({int index, T? value, bool retryable});
 
 /// Only recognition is concurrent. A save may have committed some bills before
@@ -5,15 +8,16 @@ typedef GalleryOutcome<T> = ({int index, T? value, bool retryable});
 Future<List<GalleryOutcome<R>>>
     runGalleryBatch<T extends Object, R extends Object>({
   required List<int> indices,
-  required int concurrency,
   required Future<T> Function(int index) recognize,
   required Future<R> Function(int index, T recognized) save,
   void Function(int completed)? onProgress,
 }) async {
-  final width = concurrency.clamp(1, 4);
   final results = <GalleryOutcome<R>>[];
-  for (var start = 0; start < indices.length; start += width) {
-    final group = indices.skip(start).take(width).toList();
+  for (var start = 0;
+      start < indices.length;
+      start += _galleryRecognitionConcurrency) {
+    final group =
+        indices.skip(start).take(_galleryRecognitionConcurrency).toList();
     final recognized = await Future.wait(group.map((index) async {
       try {
         return await recognize(index);

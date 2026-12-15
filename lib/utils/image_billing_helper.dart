@@ -58,10 +58,9 @@ class ImageBillingHelper {
       final keepOriginal =
           await ref.read(attachmentKeepOriginalProvider.future);
       if (!context.mounted) return;
-      final gallery = source == ImageSource.gallery
-          ? await ref.read(galleryBillingPreferencesProvider.future)
-          : null;
-      final selected = gallery?.enabled == true
+      final multiSelect = source == ImageSource.gallery &&
+          await ref.read(galleryBillingPreferencesProvider.future);
+      final selected = multiSelect
           ? await imageService.pickGalleryImages(keepOriginal: keepOriginal)
           : null;
       final File? imageFile = selected == null
@@ -93,8 +92,7 @@ class ImageBillingHelper {
             service: imageService,
             keepOriginal: keepOriginal,
             ledgerId: currentLedger.id,
-            ledgerName: currentLedger.name,
-            concurrency: gallery!.concurrency);
+            ledgerName: currentLedger.name);
         return;
       }
       progressNavigator = Navigator.of(context, rootNavigator: true);
