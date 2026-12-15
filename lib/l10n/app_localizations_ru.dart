@@ -9,6 +9,57 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get galleryBatchTitle => 'Multi-image billing';
+
+  @override
+  String gallerySelected(int total) {
+    return 'Selected $total images';
+  }
+
+  @override
+  String get galleryComplete => 'Bills saved';
+
+  @override
+  String get galleryResult => 'Batch results';
+
+  @override
+  String galleryRetryOne(int index) {
+    return 'Retry image $index';
+  }
+
+  @override
+  String get galleryRetrying => 'Retrying recognition';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return 'Image $index · Saved bills will not be duplicated';
+  }
+
+  @override
+  String galleryProgress(int done, int total) {
+    return 'Processed $done of $total images';
+  }
+
+  @override
+  String gallerySummary(int success, int total, int bills) {
+    return 'Recorded bills from $success of $total images. Saved $bills bills.';
+  }
+
+  @override
+  String galleryImageIssue(int index, String issue) {
+    return 'Image $index: $issue';
+  }
+
+  @override
+  String get galleryRecognitionFailed => 'Recognition failed.';
+
+  @override
+  String get galleryAttachmentFailed => 'Bill saved, but the attachment could not be saved.';
+
+  @override
+  String get galleryRetry => 'Retry failed recognition';
+
+  @override
   String agentQueryFlowCount(int count, String flow) {
     return '$flow · $count transactions';
   }

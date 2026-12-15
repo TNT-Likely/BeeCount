@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/attachment_settings_providers.dart';
+import '../../../../providers/gallery_billing_preferences.dart';
 import '../../../../providers/smart_billing_providers.dart';
 import '../../../../providers/voice_billing_providers.dart';
 import 'smart_billing_dialogs.dart';
@@ -13,6 +14,7 @@ class SmartBillingPreferences extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
+        gallery = ref.watch(galleryBillingPreferencesProvider),
         original = ref.watch(attachmentKeepOriginalProvider);
     return smartBillingCard(context, [
       BeeToggleRow(
@@ -46,7 +48,14 @@ class SmartBillingPreferences extends ConsumerWidget {
                       showBeeToast(context, l.commonError, tone: BeeTone.error);
                     }
                   }
-                })
+                }),
+      BeeToggleRow(
+          title: l.galleryBatchTitle,
+          leading: const BeeLineIcon('Images', size: 20),
+          value: gallery.valueOrNull ?? false,
+          onChanged: gallery.hasValue
+              ? ref.read(galleryBillingPreferencesProvider.notifier).setEnabled
+              : null),
     ]);
   }
 }

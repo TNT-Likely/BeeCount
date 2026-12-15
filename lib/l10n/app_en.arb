@@ -1,4 +1,23 @@
 {
+  "galleryBatchTitle": "Multi-image billing",
+  "gallerySelected": "Selected {total} images",
+  "@gallerySelected": {"placeholders":{"total":{"type":"int"}}},
+  "galleryComplete": "Bills saved",
+  "galleryResult": "Batch results",
+  "galleryRetryOne": "Retry image {index}",
+  "@galleryRetryOne": {"placeholders":{"index":{"type":"int"}}},
+  "galleryRetrying": "Retrying recognition",
+  "galleryRetryDetail": "Image {index} · Saved bills will not be duplicated",
+  "@galleryRetryDetail": {"placeholders":{"index":{"type":"int"}}},
+  "galleryProgress": "Processed {done} of {total} images",
+  "@galleryProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "gallerySummary": "Recorded bills from {success} of {total} images. Saved {bills} bills.",
+  "@gallerySummary": {"placeholders":{"success":{"type":"int"},"total":{"type":"int"},"bills":{"type":"int"}}},
+  "galleryImageIssue": "Image {index}: {issue}",
+  "@galleryImageIssue": {"placeholders":{"index":{"type":"int"},"issue":{"type":"String"}}},
+  "galleryRecognitionFailed": "Recognition failed.",
+  "galleryAttachmentFailed": "Bill saved, but the attachment could not be saved.",
+  "galleryRetry": "Retry failed recognition",
   "agentQueryFlowCount": "{flow} · {count} transactions",
   "@agentQueryFlowCount": {
     "placeholders": {
