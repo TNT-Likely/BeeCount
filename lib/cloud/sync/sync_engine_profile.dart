@@ -51,11 +51,10 @@ extension SyncEngineProfile on SyncEngine {
       }
 
       // === appearance (header_decoration_style / compact_amount / show_transaction_time) ===
-      final appearance = profile.appearance;
-      if (appearance != null && appearance.isNotEmpty) {
-        _emit(ProfileFieldApplied.appearance(appearance));
-        anyChanged = true;
-      }
+      final appearance = profile.appearance ?? const <String, dynamic>{};
+      // Consumers also use a missing appearance to reconcile local preferences.
+      _emit(ProfileFieldApplied.appearance(appearance));
+      if (appearance.isNotEmpty) anyChanged = true;
 
       // === ai_config (providers / binding / custom_prompt / strategy …) ===
       final aiConfig = profile.aiConfig;

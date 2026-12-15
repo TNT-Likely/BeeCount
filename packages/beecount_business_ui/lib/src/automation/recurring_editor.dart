@@ -7,6 +7,7 @@ enum BeeRecurringEditorField {
   category,
   account,
   toAccount,
+  tags,
   frequency,
   interval,
   dayOfMonth,
@@ -140,6 +141,8 @@ class BeeRecurringEditorForm extends StatelessWidget {
         if (type != 'transfer') BeeRecurringEditorField.category,
         BeeRecurringEditorField.account,
         if (type == 'transfer') BeeRecurringEditorField.toAccount,
+        if (values.containsKey(BeeRecurringEditorField.tags))
+          BeeRecurringEditorField.tags,
       ]),
       const SizedBox(height: 12),
       group(

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:beecount/pages/main/home/bindings/transaction_list.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:beecount/pages/main/home_page.dart';
+import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -12,6 +14,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/budget_repository.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/models/home_transaction_preview.dart';
 import 'package:beecount/pages/main/home/widgets/home_journal.dart';
 import 'package:beecount/pages/main/home/widgets/home_overview.dart';
 import 'package:beecount/providers.dart';
@@ -22,13 +25,32 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_list_view/flutter_list_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _HomeRecordingRepository extends LocalRepository {
+  _HomeRecordingRepository(super.db);
+
+  Completer<void>? releaseNewRow;
+
+  @override
+  Stream<List<TransactionRowData>> transactionsWithCategoryAll(
+      {int? ledgerId}) {
+    final rows = super.transactionsWithCategoryAll(ledgerId: ledgerId);
+    final gate = releaseNewRow;
+    if (gate == null) return rows;
+    return rows.asyncMap((items) async {
+      if (items.any((item) => item.t.amount == 7)) await gate.future;
+      return items;
+    });
+  }
+}
+
 void main() {
   late BeeDatabase db;
-  late LocalRepository repo;
+  late _HomeRecordingRepository repo;
   late ProviderContainer container;
   final events = <String>[];
   final contract = jsonDecode(
@@ -38,7 +60,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     events.clear();
     db = BeeDatabase.forTesting(NativeDatabase.memory());
-    repo = LocalRepository(db);
+    repo = _HomeRecordingRepository(db);
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'日常生活','CNY')");
     await repo.addTransaction(
@@ -534,6 +556,130 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  for (final compact in [false, true]) {
+    testWidgets('新记账后首页回到最新流水，取消记账保留浏览位置 ${compact ? '小屏再记一笔' : '标准屏保存'}',
+        (tester) async {
+      tester.view.physicalSize =
+          compact ? const Size(320, 568) : const Size(398, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final categoryId = await repo.createCategory(
+          name: '验收餐饮', kind: 'expense', sortOrder: 0);
+      for (var i = 0; i < 30; i++) {
+        await repo.addTransaction(
+            ledgerId: 1,
+            type: 'expense',
+            categoryId: categoryId,
+            amount: 1,
+            note: '旧流水 $i',
+            happenedAt: DateTime(2020, 1, 31 - i));
+      }
+      final interval = VisibilityDetectorController.instance.updateInterval;
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      final releaseNewRow = repo.releaseNewRow = Completer<void>();
+      try {
+        await tester.pumpWidget(UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: beeTheme(),
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: const HomePage(),
+                bottomNavigationBar: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const TransactionEditorPage(
+                              initialKind: 'expense')),
+                    ),
+                    child: const Text('记账'),
+                  ),
+                ),
+              ),
+            )));
+        await tester.pumpAndSettle();
+        final journal = find.byType(FlutterListView);
+        final list = tester.widget<FlutterListView>(journal).controller!;
+        final page = tester
+            .widget<BeeHomeLayout>(find.byType(BeeHomeLayout))
+            .controller!;
+        if (compact) {
+          expect(page.hasClients, isTrue);
+          page.jumpTo(page.position.maxScrollExtent);
+          await tester.pumpAndSettle();
+        }
+        await tester.drag(journal, const Offset(0, -450));
+        await tester.pumpAndSettle();
+        expect(list.offset, greaterThan(0));
+        final oldOffset = list.offset;
+        final oldPageOffset = compact ? page.offset : 0.0;
+
+        Future<void> begin() async {
+          await tester.tap(find.text('记账'));
+          await tester.pumpAndSettle();
+          expect(find.byType(TransactionEditorPage), findsOneWidget);
+        }
+
+        Future<void> back() async {
+          final editor = tester.element(find.byType(TransactionEditorPage));
+          Navigator.of(editor).maybePop();
+          await tester.pumpAndSettle();
+        }
+
+        await begin();
+        await back();
+        expect(list.offset, closeTo(oldOffset, .01));
+        if (compact) expect(page.offset, closeTo(oldPageOffset, .01));
+        expect((await db.select(db.transactions).get()).length, 32);
+
+        await begin();
+        await tester
+            .tap(find.byKey(ValueKey('recording-category-$categoryId')));
+        await tester.tap(find.byKey(const ValueKey('recording-key-7')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(
+            ValueKey(compact ? 'recording-save-next' : 'recording-save')));
+        await tester.pumpAndSettle();
+        if (compact) {
+          expect(find.byType(TransactionEditorPage), findsOneWidget);
+          expect(container.read(homeScrollToTopProvider), 0);
+          await back();
+        }
+        expect(find.byType(TransactionEditorPage), findsNothing);
+        final rows = await db.select(db.transactions).get();
+        expect(rows.length, 33);
+        final saved = rows.singleWhere((row) => row.amount == 7);
+        // The custom sliver does not implement debugVisitOnstageChildren.
+        final latest =
+            find.byKey(ValueKey('tx-${saved.id}-1'), skipOffstage: false);
+        expect(latest, findsNothing);
+        expect(container.read(homeScrollToTopProvider), 1);
+        expect(list.offset, closeTo(0, .01), reason: '保存返回时应先回顶，即使新流水尚未发布');
+        if (compact) expect(page.offset, closeTo(0, .01));
+        releaseNewRow.complete();
+        await tester.pumpAndSettle();
+        expect(
+            tester
+                .state<TransactionListState>(find.byType(TransactionList))
+                .loadedTransactionCount,
+            33);
+        expect(list.offset, closeTo(0, .01), reason: '新日期进入列表后仍应留在顶部');
+        expect(latest, findsOneWidget);
+        expect(
+            tester.getRect(latest).overlaps(tester.getRect(journal)), isTrue);
+        if (compact) expect(page.offset, closeTo(0, .01));
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!releaseNewRow.isCompleted) releaseNewRow.complete();
+        await close(tester);
+        VisibilityDetectorController.instance.updateInterval = interval;
+      }
+    });
+  }
+
   for (final small in [false, true]) {
     testWidgets('首页更多菜单与品牌偏好完整可达，${small ? '320深色大字' : '标准屏'}', (tester) async {
       tester.view.physicalSize =

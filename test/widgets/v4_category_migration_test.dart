@@ -11,6 +11,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,6 +147,8 @@ void main() {
 
   AppLocalizations l(WidgetTester t) =>
       AppLocalizations.of(t.element(find.byType(BeeCategoryMigrationPair)));
+  Finder sourceChip() => find.byKey(ValueKey('recording-category-$source'));
+
   Future<void> close(WidgetTester t) async {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 3));
@@ -169,13 +172,14 @@ void main() {
             .singleWhere((c) => c.id == dialog.excludeIds!.single)
             .name,
         selectedName);
-    expect(dialog.ledgerId, 1);
+    expect(dialog.ledgerId, isNull);
+    expect(dialog.transactionCounts?[source], 2);
     await t.enterText(find.byType(TextField), name);
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(RecordingCategoryTile, name));
     await t.pumpAndSettle();
     if (find.byType(CategorySelectorDialog).evaluate().isNotEmpty) {
-      await t.tap(find.widgetWithText(RecordingSubcategoryChip, name));
+      await t.tap(find.byKey(const ValueKey('category-picker-use-parent')));
       await t.pumpAndSettle();
     }
     expect(find.byType(CategorySelectorDialog), findsNothing);
@@ -202,7 +206,7 @@ void main() {
           .map((r) => r.data)
           .toList();
 
-  testWidgets('来源先选、目标禁用；原分类弹窗保留类型、当前账本笔数和取消草稿', (t) async {
+  testWidgets('来源先选、目标禁用；个人分类弹窗保留类型、实际笔数和取消草稿', (t) async {
     await open(t);
     var pair = t.widget<BeeCategoryMigrationPair>(
         find.byType(BeeCategoryMigrationPair));
@@ -212,9 +216,15 @@ void main() {
     await ready(t, find.byType(CategorySelectorDialog));
     final selector =
         t.widget<CategorySelectorDialog>(find.byType(CategorySelectorDialog));
-    expect(selector.includeParentCategories, false);
-    expect(selector.showTransactionCount, true);
-    expect(selector.ledgerId, 1);
+    expect(selector.includeParentCategories, true);
+    expect(
+        await selector.categoryFilter!((await repo.getCategoryById(parent))!),
+        isFalse);
+    expect(
+        await selector.categoryFilter!((await repo.getCategoryById(source))!),
+        isTrue);
+    expect(selector.transactionCounts?[source], 2);
+    expect(selector.ledgerId, isNull);
     expect(selector.type, 'expense');
     await t.tap(find.byType(CloseButton));
     await t.pumpAndSettle();
@@ -222,6 +232,81 @@ void main() {
         find.byType(BeeCategoryMigrationPair));
     expect(pair.fromName, isNull);
     expect(await tx(), hasLength(3));
+    await close(t);
+  });
+  testWidgets('共享账本下只显示个人分类，二级笔数紧跟名称并可点击', (t) async {
+    await db.customStatement('''
+      INSERT INTO ledgers(id,name,currency,sync_id,is_shared,my_role)
+      VALUES(3,'共享复核','CNY','shared',1,'editor')
+    ''');
+    await db.customStatement('''
+      INSERT INTO shared_ledger_categories
+        (ledger_sync_id,sync_id,name,kind,level,parent_sync_id,sort_order,updated_at)
+      VALUES ('shared','owner-food','QA 餐饮','expense',1,NULL,0,1792713600),
+             ('shared','owner-lunch','QA 午餐','expense',2,'owner-food',0,1792713600)
+    ''');
+    final local = (await repo.getCategoryById(source))!;
+    for (final syncId in ['owner-lunch', local.syncId!]) {
+      await repo.addTransaction(
+          ledgerId: 3,
+          type: 'expense',
+          amount: 38,
+          happenedAt: DateTime(2026, 10, 24),
+          categorySyncIdOverride: syncId);
+    }
+    container.read(currentLedgerIdProvider.notifier).state = 3;
+    await open(t);
+    final strings = l(t);
+    final before = await tx();
+    await t.tap(find
+        .bySemanticsLabel(RegExp('^${strings.categoryMigrationFromLabel} ·')));
+    final chip = sourceChip();
+    await ready(t, chip);
+    expect(find.text('QA 餐饮'), findsNothing);
+    expect(find.text('QA 午餐'), findsNothing);
+    const name = '合成咖啡';
+    final count = strings.tagTransactionCount(2);
+    final caption = find.descendant(
+        of: chip,
+        matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().startsWith(name)));
+    final paragraph = t.renderObject<RenderParagraph>(caption);
+    final captionText = paragraph.text.toPlainText();
+    expect(captionText, endsWith(count));
+    Rect boundsFor(int start, int end) => paragraph
+        .getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: end))
+        .map((box) => box.toRect())
+        .reduce((first, second) => first.expandToInclude(second));
+    final nameBounds = boundsFor(0, name.length);
+    final countBounds =
+        boundsFor(captionText.length - count.length, captionText.length);
+    expect(countBounds.left - nameBounds.right, inInclusiveRange(0, 11));
+    expect(countBounds.center.dy, closeTo(nameBounds.center.dy, 2));
+    final chipWidget = t.widget<RecordingSubcategoryChip>(chip);
+    final bounds = t.getRect(chip);
+    final iconBounds = t.getRect(find.byWidget(chipWidget.icon));
+    expect(iconBounds.left, closeTo(bounds.left + 6, .5));
+    final tapArea = find.descendant(of: chip, matching: find.byType(InkWell));
+    final countCenter = t.getTopLeft(caption) + countBounds.center;
+    expect(t.getRect(tapArea).contains(countCenter), isTrue);
+    await t.tapAt(countCenter);
+    await t.pumpAndSettle();
+    expect(find.byType(CategorySelectorDialog), findsNothing);
+    expect(
+        t
+            .widget<BeeCategoryMigrationPair>(
+                find.byType(BeeCategoryMigrationPair))
+            .fromName,
+        '合成咖啡');
+    await targetSelect(t);
+    expect(
+        t
+            .widget<BeeCategoryMigrationPair>(
+                find.byType(BeeCategoryMigrationPair))
+            .toName,
+        '目标父级');
+    expect(await tx(), before);
     await close(t);
   });
   testWidgets('来源预选与父级目标保留，确认显示跨账本2笔；取消不写', (t) async {
@@ -373,11 +458,21 @@ void main() {
   });
   testWidgets('320英文深色140%字体无溢出，底部提交固定且所有字段能滚到', (t) async {
     await open(t, preselect: source, narrow: true);
+    final strings = l(t);
     final footer = t.getRect(find.byType(BeeActionBar));
     expect(footer.bottom, 568);
     await t.ensureVisible(find.byType(BeeCategoryMigrationPair));
     await t.pumpAndSettle();
     expect(t.getRect(find.byType(BeeActionBar)), footer);
+    await t.tap(find
+        .bySemanticsLabel(RegExp('^${strings.categoryMigrationFromLabel} ·')));
+    await ready(t, sourceChip());
+    expect(
+        find.descendant(
+            of: sourceChip(),
+            matching: find.textContaining(strings.tagTransactionCount(2),
+                findRichText: true)),
+        findsOneWidget);
     expect(t.takeException(), isNull);
     await close(t);
   });
@@ -389,7 +484,7 @@ void main() {
     await ready(t, find.byType(CategorySelectorDialog));
     await t.enterText(find.byType(TextField), '合成咖啡');
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(RecordingSubcategoryChip, '合成咖啡'));
+    await t.tap(sourceChip());
     await t.pumpAndSettle();
     await targetSelect(t);
     await ready(t, find.text('2笔 · 可迁移'));

@@ -160,7 +160,7 @@ final class LocalAgentToolCatalog {
       'categoryLevel': {
         'type': 'string',
         'description':
-            '必须明确选择：leaf 为明细/子分类，top 为一级分类。用户要求某分类内部、下属分类或明细分类时使用 leaf。',
+            '必须明确选择：leaf 为明细/子分类（含一级直属项 isDirectParent），top 为一级分类合计。',
         'enum': ['leaf', 'top'],
       },
       'limit': {

@@ -46,6 +46,7 @@ void main() {
       bool expandAll = false,
       bool parentEnabled = false,
       String? selected = 'c8',
+      String? initialParent,
       double scale = 1,
       Brightness brightness = Brightness.light}) async {
     result = null;
@@ -75,6 +76,7 @@ void main() {
                                     items:
                                         choices(parentEnabled: parentEnabled),
                                     selected: selected,
+                                    initialParent: initialParent,
                                     immediate: immediate,
                                     expandAllChildren: expandAll,
                                     searchLabel: '搜索分类',
@@ -166,14 +168,15 @@ void main() {
   });
 
   testWidgets(
-      'enabled direct parent still confirms immediately from its child block',
+      'enabled parent confirms through the footer after expansion',
       (t) async {
     narrow(t);
     await open(t, parentEnabled: true, selected: null);
     await t.tap(parent(0));
     await t.pumpAndSettle();
     expect(confirms, 0);
-    await t.tap(chip('父类00'));
+    expect(chip('父类00'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('category-picker-use-parent')));
     await t.pumpAndSettle();
     expect(result, 'p0');
     expect(confirms, 1);
@@ -198,6 +201,18 @@ void main() {
     expect(result, isNull);
     expect(confirms, 0);
     expect(cancels, 1);
+  });
+
+  testWidgets('narrow recording sheet can immediately confirm its initial parent',
+      (t) async {
+    narrow(t);
+    await open(t,
+        immediate: false, selected: null, initialParent: 'p0', parentEnabled: true);
+    expect(chip('子类0').hitTestable(), findsOneWidget);
+    expect(chip('父类00'), findsNothing);
+    await t.tap(find.text('确认分类'));
+    await t.pumpAndSettle();
+    expect(result, 'p0');
   });
 
   testWidgets('expand-all retains all original groups after the parent grid',

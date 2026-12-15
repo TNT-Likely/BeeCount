@@ -167,7 +167,7 @@ void main() {
   // 分类匹配
   // ============================================================
 
-  group('已知父分类下选择可记子类', () {
+  group('一级直属与二级分类匹配', () {
     late int dining;
     late int work;
     late int account;
@@ -184,8 +184,7 @@ void main() {
 
     Future<Transaction?> record(String note,
         {String category = '餐饮',
-        String? source,
-        bool interactive = true}) async {
+        String? source}) async {
       final id = await service.createFromBill(
           bill: BillInfo(
               amount: 28,
@@ -194,8 +193,7 @@ void main() {
               account: '家庭生活卡',
               note: note),
           ledgerId: ledgerId,
-          sourceText: source,
-          requestCategoryChoice: interactive);
+          sourceText: source);
       return repo.getTransactionById(id!);
     }
 
@@ -206,7 +204,6 @@ void main() {
       final tx = await record('四季原生验收午餐');
       expect((tx!.categoryId, tx.accountId, tx.note),
           (lunch, account, '四季原生验收午餐'));
-      expect((await record('午餐', interactive: false))!.categoryId, lunch);
       expect((await record('工作午餐'))!.categoryId, lunch);
       expect(
           (await record('店铺收据', source: '记一笔午餐，金额 28 元，用家庭生活卡支付'))!.categoryId,
@@ -214,50 +211,46 @@ void main() {
       expect((await record('午餐', category: '工作'))!.categoryId, work);
     });
 
-    test('只有一个子类时可以直接落入，即便没有线索', () async {
+    test('只有一个二级分类时，大类描述照常保存到一级', () async {
       final only = await child('家庭正餐');
-      expect((await record('日常开销'))!.categoryId, only);
+      expect((await record('日常开销'))!.categoryId, dining);
+      expect((await record('家庭正餐'))!.categoryId, only);
     });
 
-    test('两个午餐叶同样符合时对话仅提示父类候选，全局其他不能代替选择', () async {
+    test('两个午餐分类均有可能时，使用一级餐饮', () async {
       await child('工作午餐');
       await child('周末午餐');
-      final other = await repo.createCategory(name: '其他', kind: 'expense');
-      final needsChoice = isA<BillCategoryNeedsChoice>()
-          .having((e) => e.parent, 'parent', '餐饮')
-          .having(
-              (e) => e.choices, 'choices', unorderedEquals(['工作午餐', '周末午餐']));
-      await expectLater(record('午餐'), throwsA(needsChoice));
-      await expectLater(record('完全没有提示'), throwsA(needsChoice));
-      expect(await db.select(db.transactions).get(), isEmpty);
-      expect((await record('完全没有提示', interactive: false))!.categoryId, other);
-    });
-
-    test('只使用当前父类下明确的其他子类', () async {
-      await child('工作午餐');
-      await child('周末午餐');
-      final neutral = await child('餐饮 · 其他');
       await repo.createCategory(name: '其他', kind: 'expense');
-      expect((await record('没有说明'))!.categoryId, neutral);
-      expect((await record('午餐'))!.categoryId, neutral);
+      expect((await record('午餐'))!.categoryId, dining);
+      expect((await record('没有更多说明'))!.categoryId, dining);
     });
 
-    test('完整子类名称优先，但单独提到两个兄弟分类仍需选择', () async {
+    test('仅明确选中的其他子分类才落二级', () async {
+      await child('工作午餐');
+      final other = await child('餐饮 · 其他');
+      expect((await record('没有说明'))!.categoryId, dining);
+      expect((await record('没有说明', category: '餐饮 · 其他'))!.categoryId, other);
+    });
+
+    test('英文一级分类按去空格和忽略大小写的名称匹配', () async {
+      final food = await repo.createCategory(name: 'Food', kind: 'expense');
+      await repo.createSubCategory(parentId: food, name: 'Fast Food', kind: 'expense');
+      expect((await record('General purchase', category: ' food '))!.categoryId, food);
+    });
+
+    test('完整子类名称优先，分别提到两个兄弟分类时保留一级', () async {
       final coffee = await child('咖啡');
       final hand = await child('手冲咖啡');
       expect((await record('买了手冲咖啡'))!.categoryId, hand);
       expect((await record('咖啡'))!.categoryId, coffee);
-      await expectLater(
-          record('手冲咖啡和咖啡各一杯'), throwsA(isA<BillCategoryNeedsChoice>()));
-      expect((await db.select(db.transactions).get()).length, 2);
+      expect((await record('手冲咖啡和咖啡各一杯'))!.categoryId, dining);
+      expect((await db.select(db.transactions).get()).length, 3);
     });
 
     test('单个汉字与英文单词中的字符不能推断子分类', () async {
       await child('工作午餐');
       final tea = await child('Tea');
-      await expectLater(
-          record('steak 套餐'), throwsA(isA<BillCategoryNeedsChoice>()));
-      expect(await db.select(db.transactions).get(), isEmpty);
+      expect((await record('steak 套餐'))!.categoryId, dining);
       expect((await record('one cup of TEA, please'))!.categoryId, tea);
     });
   });

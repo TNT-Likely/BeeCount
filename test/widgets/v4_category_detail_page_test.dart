@@ -186,6 +186,52 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+  testWidgets('未细分占比按家族计算，返回与搜索复位保留同一筛选口径', (tester) async {
+    final other = await repo.createCategory(name: '购物', kind: 'expense');
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 100,
+        categoryId: other,
+        happenedAt: DateTime(now.year, now.month, 2));
+    await open(tester);
+    final l =
+        AppLocalizations.of(tester.element(find.byType(CategoryDetailPage)));
+    await tester.tap(find.text(l.v4DetailMonth));
+    await tester.pumpAndSettle();
+    final items =
+        tester.widget<BeeResourceBreakdown>(find.byType(BeeResourceBreakdown)).items;
+    expect(items.map((item) => item.fraction).reduce((a, b) => a + b),
+        closeTo(1, 1e-8));
+    final directLabel = l.analyticsCategoryUnspecified;
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text(directLabel));
+      await tester.pumpAndSettle();
+      final c = model(tester);
+      expect(c.directOnly, isTrue);
+      expect(c.rows.single.t.id, direct);
+      expect(c.share, closeTo(3 / 88.2, 1e-8));
+      expect(find.byType(BeeResourceBreakdown), findsNothing);
+      expect(find.byType(CategoryDetailPage, skipOffstage: false), findsOneWidget);
+      await tester.tap(find.text(l.categoryDetailBackToFamily));
+      await tester.pumpAndSettle();
+      expect(model(tester).count, 2);
+    }
+    await tester.tap(find.text(directLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.commonMore));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.searchTitle));
+    await tester.pumpAndSettle();
+    expect(find.byType(BeeTransactionRow), findsOneWidget);
+    final chip = find.widgetWithText(BeeChoiceChip, '餐饮 · $directLabel');
+    expect(chip, findsOneWidget);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(chip, findsNothing);
+    expect(find.byType(BeeTransactionRow), findsNWidgets(3));
+    await close(tester);
+  });
   testWidgets('全部不重复展示时间条，月份确认铺满弹层内容宽度', (tester) async {
     await open(tester);
     expect(find.byType(BeeDateRangeBar), findsNothing);

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' as d;
 
 import '../../data/db.dart';
 import '../../utils/month_range.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 import 'ledger_query_snapshot.dart';
 
 /// Executes bounded financial aggregates in SQLite so an Agent never has to
@@ -165,7 +166,7 @@ final class LocalAgentTransactionSummaryDataSource {
       };
     }
     final groups = switch (groupBy) {
-      'category' => await _categoryGroups(where, variables,
+      'category' => await _categoryGroups(ledgerId, where, variables,
           categoryLevel: categoryLevel, groupLimit: groupLimit),
       'tag' => await _tagGroups(where, variables, groupLimit: groupLimit),
       'account' =>
@@ -219,13 +220,14 @@ final class LocalAgentTransactionSummaryDataSource {
   }
 
   Future<List<Map<String, Object?>>> _categoryGroups(
-      List<String> where, List<d.Variable> variables,
+      int ledgerId, List<String> where, List<d.Variable> variables,
       {required String categoryLevel, required int groupLimit}) async {
     final rows = await _database
         .customSelect(
           '''
       SELECT
         t.category_id AS category_id,
+        t.category_sync_id_override AS category_sync_id,
         c.name AS category_name,
         c.icon AS category_icon,
         t.type AS type,
@@ -234,7 +236,7 @@ final class LocalAgentTransactionSummaryDataSource {
       FROM transactions t
       LEFT JOIN categories c ON c.id = t.category_id
       WHERE ${where.join(' AND ')}
-      GROUP BY t.category_id, c.name, c.icon, t.type
+      GROUP BY t.category_id, t.category_sync_id_override, c.name, c.icon, t.type
       ''',
           variables: variables,
           readsFrom: {
@@ -246,26 +248,28 @@ final class LocalAgentTransactionSummaryDataSource {
           },
         )
         .get();
-    final categories = {
-      for (final category in await _database.select(_database.categories).get())
-        category.id: category,
+    final scopeCategories = await _categoriesForLedger(ledgerId);
+    final categories = {for (final c in scopeCategories) c.id: c};
+    final shared = {
+      for (final c in scopeCategories)
+        if (c.id < 0 && c.syncId != null) c.syncId!: c,
+    };
+    final parents = {
+      for (final c in scopeCategories)
+        if (c.level == 2) c.parentId,
     };
     final groups = <String, _SummaryGroup>{};
     for (final row in rows) {
-      var categoryId = row.read<int?>('category_id');
-      var name = row.read<String?>('category_name') ?? '未分类';
-      var icon = row.read<String?>('category_icon');
-      if (categoryLevel == 'top' && categoryId != null) {
-        final category = categories[categoryId];
-        final parent = category?.parentId == null
-            ? category
-            : categories[category!.parentId];
-        if (parent != null) {
-          categoryId = parent.id;
-          name = parent.name;
-          icon = parent.icon;
-        }
-      }
+      final localId = row.read<int?>('category_id');
+      final category = shared[row.read<String?>('category_sync_id')] ??
+          categories[localId];
+      final parent = categoryLevel == 'top' && category?.level == 2
+          ? categories[category?.parentId]
+          : null;
+      final group = parent ?? category;
+      final categoryId = group?.id ?? localId;
+      final name = group?.name ?? row.read<String?>('category_name') ?? '未分类';
+      final icon = group == null ? row.read<String?>('category_icon') : group.icon;
       final key = categoryId == null ? 'uncategorized' : 'category:$categoryId';
       groups
           .putIfAbsent(
@@ -276,6 +280,12 @@ final class LocalAgentTransactionSummaryDataSource {
                 'id': categoryId,
                 'name': name,
                 'icon': icon,
+                if (categoryLevel == 'leaf' &&
+                    group?.level == 1 &&
+                    parents.contains(categoryId)) ...{
+                  'level': 1,
+                  'isDirectParent': true,
+                },
               },
             ),
           )
@@ -597,6 +607,7 @@ final class LocalAgentTransactionSummaryDataSource {
     required Map<String, Object?> filters,
   }) async {
     final categoryFilter = await _expandedCategoryFilter(
+      ledgerId: ledgerId,
       types: types,
       ids: categoryIds,
       names: categoryNames,
@@ -614,15 +625,26 @@ final class LocalAgentTransactionSummaryDataSource {
       d.Variable.withDateTime(end),
       for (final type in types) d.Variable.withString(type),
     ];
-    _appendReferenceFilter(
-      where,
-      variables,
-      column: 't.category_id',
-      ids: categoryFilter.ids,
-      names: const [],
-      table: 'categories',
-      tableAlias: 'filter_category',
-    );
+    final filtersByCategory = <String>[];
+    final categoryLocalIds =
+        categoryFilter.categories.where((category) => category.id >= 0).toList();
+    final categorySyncIds = categoryFilter.categories
+        .where((category) => category.id < 0 && category.syncId != null)
+        .map((category) => category.syncId!)
+        .toList();
+    if (categoryLocalIds.isNotEmpty) {
+      final placeholders = List.filled(categoryLocalIds.length, '?').join(', ');
+      filtersByCategory.add('t.category_id IN ($placeholders)');
+      variables.addAll(categoryLocalIds.map((c) => d.Variable.withInt(c.id)));
+    }
+    if (categorySyncIds.isNotEmpty) {
+      final placeholders = List.filled(categorySyncIds.length, '?').join(', ');
+      filtersByCategory.add('t.category_sync_id_override IN ($placeholders)');
+      variables.addAll(categorySyncIds.map(d.Variable.withString));
+    }
+    if (filtersByCategory.isNotEmpty) {
+      where.add('(${filtersByCategory.join(' OR ')})');
+    }
     _appendReferenceFilter(
       where,
       variables,
@@ -723,16 +745,26 @@ final class LocalAgentTransactionSummaryDataSource {
   static List<String> _names(Map args, String key) =>
       (args[key] as List?)?.whereType<String>().toList() ?? [];
 
-  Future<({List<int> ids, Map<String, Object?> match})>
+  Future<List<Category>> _categoriesForLedger(int ledgerId) async {
+    final scope = await _database.loadLedgerPickerContext(ledgerId);
+    if (scope?.isEditorInShared == true) {
+      return _database.filterCategoriesForLedger(
+          const [], scope, topLevelOnly: false);
+    }
+    return _database.select(_database.categories).get();
+  }
+
+  Future<({List<Category> categories, Map<String, Object?> match})>
       _expandedCategoryFilter({
+    required int ledgerId,
     required List<String> types,
     required List<int> ids,
     required List<String> names,
   }) async {
     if (ids.isEmpty && names.isEmpty) {
-      return (ids: <int>[], match: <String, Object?>{});
+      return (categories: const <Category>[], match: const <String, Object?>{});
     }
-    final categories = await _database.select(_database.categories).get();
+    final categories = await _categoriesForLedger(ledgerId);
     final byId = {for (final c in categories) c.id: c};
     final resolved = <Category>[];
     const synonyms = {
@@ -760,7 +792,7 @@ final class LocalAgentTransactionSummaryDataSource {
       }
       if (options.length != 1) {
         return (
-          ids: <int>[],
+          categories: const <Category>[],
           match: {
             'matchStatus': options.isEmpty ? 'unmatched' : 'ambiguous',
             'requestedName': input,
@@ -778,7 +810,7 @@ final class LocalAgentTransactionSummaryDataSource {
       ...resolved.map((c) => c.id)
     };
     if (matched.isEmpty || ids.any((id) => !matched.contains(id))) {
-      return (ids: <int>[], match: {'matchStatus': 'unmatched'});
+      return (categories: const <Category>[], match: {'matchStatus': 'unmatched'});
     }
     final direct = [...matched];
     var changed = true;
@@ -794,7 +826,7 @@ final class LocalAgentTransactionSummaryDataSource {
     }
     final result = matched.toList()..sort();
     return (
-      ids: result,
+      categories: result.map((id) => byId[id]!).toList(),
       match: {
         'matchStatus': 'matched',
         'matchedCategories': [

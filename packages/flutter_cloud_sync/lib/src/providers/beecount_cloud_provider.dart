@@ -301,6 +301,17 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.updateMyProfileAppearance(appearance: appearance);
   }
 
+  Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
+    required String sort,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileRecordingCategorySort(sort: sort);
+  }
+
   /// 更新 AI 配置(providers / binding / custom_prompt / strategy 等)。
   /// 注意:API key 属于敏感字段,这条 API 只在用户自己的 session 走。
   Future<BeeCountCloudProfile> updateMyProfileAiConfig({
@@ -2532,6 +2543,18 @@ class BeeCountCloudStorageService implements CloudStorageService {
     required Map<String, dynamic> appearance,
   }) async {
     return _patchMyProfile(body: {'appearance': appearance});
+  }
+
+  Future<BeeCountCloudProfile> updateMyProfileRecordingCategorySort({
+    required String sort,
+  }) async {
+    const key = 'recording_category_sort';
+    final profile = await _patchMyProfile(body: {key: sort});
+    if (profile.appearance?[key] == sort) return profile;
+    // Older servers ignore the dedicated field. Keep their other settings
+    // when writing via the appearance snapshot those servers support.
+    return updateMyProfileAppearance(
+        appearance: {...?profile.appearance, key: sort});
   }
 
   /// 推送 AI 配置(providers 数组 + binding + custom_prompt + strategy 等)

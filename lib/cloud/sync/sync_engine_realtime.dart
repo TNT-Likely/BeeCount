@@ -139,6 +139,9 @@ extension SyncEngineRealtime on SyncEngine {
           logger.error('SyncEngine', '读取待传周期规则失败', e, st);
         }
         if (ledgers.isEmpty && pending.isNotEmpty) ledgers.add(0);
+        if (ledgers.isEmpty && reconnect.contains(scheduledReason)) {
+          await syncMyProfile();
+        }
         var pushed = 0;
         var pulled = 0;
         final errors = <String>[];

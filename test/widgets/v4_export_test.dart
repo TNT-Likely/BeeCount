@@ -7,6 +7,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/data/export_page.dart';
+import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'package:beecount/services/export/transaction_csv_export.dart';
 import 'package:beecount/pages/data/export/bindings/export_platform.dart';
 import 'package:beecount/dev/component_gallery/bindings/export_preview.dart';
@@ -15,6 +16,7 @@ import 'package:beecount/providers.dart';
 import 'package:beecount_business_ui/transaction_export.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:csv/csv.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,7 +78,8 @@ void main() {
       int? account = 1,
       int? category = 2,
       String? currency = 'eur',
-      String note = 'QA note'}) async {
+      String note = 'QA note',
+      DateTime? happenedAt}) async {
     await db.customStatement(
         'INSERT INTO transactions(id,ledger_id,type,amount,category_id,account_id,to_account_id,happened_at,note,currency_code) VALUES(?,?,?,?,?,?,?,?,?,?)',
         [
@@ -87,7 +90,9 @@ void main() {
           category,
           account,
           type == 'transfer' ? 2 : null,
-          DateTime(2026, 10, 25, 8, 9, 10).millisecondsSinceEpoch ~/ 1000,
+          (happenedAt ?? DateTime(2026, 10, 25, 8, 9, 10))
+                  .millisecondsSinceEpoch ~/
+              1000,
           note,
           currency
         ]);
@@ -104,7 +109,9 @@ void main() {
     });
   }
 
-  Widget host(_Platform platform, {Widget page = const ExportPage()}) =>
+  Widget host(_Platform platform,
+          {Widget page = const ExportPage(),
+          Locale locale = const Locale('en')}) =>
       ProviderScope(
           overrides: [
             repositoryProvider.overrideWithValue(repo),
@@ -112,7 +119,7 @@ void main() {
           ],
           child: MaterialApp(
               theme: beeTheme(),
-              locale: const Locale('en'),
+              locale: locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: page));
@@ -124,7 +131,7 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
   }
 
-  Future<void> start(WidgetTester t) async {
+  Future<void> startExport(WidgetTester t) async {
     await t
         .ensureVisible(find.byKey(const ValueKey('transaction-export-action')));
     await t.tap(find.byKey(const ValueKey('transaction-export-action')));
@@ -247,6 +254,220 @@ void main() {
     }
   });
 
+  test('CSV 和笔数使用同一账本及开始包含、结束排除的日期条件', () async {
+    final start = DateTime(2024, 3, 10);
+    final end = DateTime(2024, 3, 11);
+    await seed(
+        happenedAt: start.subtract(const Duration(seconds: 1)),
+        note: 'Before start');
+    await seed(id: 2, happenedAt: start, note: 'First instant');
+    await seed(
+        id: 3,
+        type: 'transfer',
+        happenedAt: end.subtract(const Duration(seconds: 1)),
+        note: 'Last instant');
+    await seed(id: 4, happenedAt: end, note: 'Next day');
+    await seed(id: 5, ledgerId: 2, happenedAt: start, note: 'Other ledger');
+    final range = (start: start, endExclusive: end);
+
+    expect(
+        await repo.watchTransactionCount(ledgerId: 1, range: range).first, 2);
+    expect(await repo.watchTransactionCount(ledgerId: 1).first, 4);
+    final csv = await buildTransactionExportCsv(
+        repo: repo, ledgerId: 1, l10n: l, range: range);
+    final rows = const CsvToListConverter(eol: '\n', shouldParseNumbers: false)
+        .convert(csv);
+    expect(rows.first, exportCsvHeaders(l));
+    expect(
+        rows.skip(1).map((row) => row[8]), ['Last instant', 'First instant']);
+  });
+
+  scenario('日期预设实时更新笔数并仅写入选中月份', (t) async {
+    screen(t, const Size(398, 1000));
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month);
+    final last = DateTime(now.year, now.month - 1);
+    await seed(happenedAt: start, note: 'This month record');
+    await seed(id: 2, happenedAt: last, note: 'Last month record');
+    await seed(
+        id: 3, ledgerId: 2, happenedAt: last, note: 'Other ledger record');
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(2)), findsOneWidget);
+
+    await t.tap(find.text(l.exportThisMonth));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await t.tap(find.text(l.exportLastMonth));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+    await repo.insertTransactionCompanion(TransactionsCompanion.insert(
+      ledgerId: 1,
+      type: 'income',
+      amount: 23,
+      happenedAt: Value(start.subtract(const Duration(seconds: 1))),
+      note: const Value('Last month last second'),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(2)), findsOneWidget);
+
+    await startExport(t);
+    await pumpTask(t);
+    expect(platform.csv, contains('Last month record'));
+    expect(platform.csv, contains('Last month last second'));
+    expect(platform.csv, isNot(contains('This month record')));
+    expect(platform.csv, isNot(contains('Other ledger record')));
+    await dismiss(t);
+
+    await t.tap(find.text(l.exportAllDates));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(3)), findsOneWidget);
+  });
+
+  scenario('选择另一账本仅影响本次导出，保留日期并写入对应流水', (t) async {
+    screen(t, const Size(398, 1000));
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1);
+    await seed(happenedAt: lastMonth, note: 'Current-ledger record');
+    await seed(id: 2, happenedAt: lastMonth, note: 'Current-ledger row two');
+    await seed(
+        id: 3, ledgerId: 2, happenedAt: lastMonth, note: 'Selected-ledger row');
+    await seed(
+        id: 4,
+        ledgerId: 2,
+        happenedAt: DateTime(now.year, now.month),
+        note: 'Out-of-range row');
+
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.exportLastMonth));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(2)), findsOneWidget);
+    final row = find.widgetWithText(BeeMenuRow, l.configIncludeLedgers);
+
+    await t.tap(row);
+    await t.pumpAndSettle();
+    expect(find.text(l.ledgerSelectTitle), findsOneWidget);
+    await t.tap(find.text('QA other ledger'));
+    await t.pumpAndSettle();
+
+    final container =
+        ProviderScope.containerOf(t.element(find.byType(ExportPage)));
+    expect(container.read(currentLedgerIdProvider), 1);
+    expect(find.text('QA other ledger'), findsOneWidget);
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+    expect(
+        t
+            .widget<BeeChoiceChip>(
+                find.widgetWithText(BeeChoiceChip, l.exportLastMonth))
+            .selected,
+        isTrue);
+
+    await t.tap(row);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('QA other ledger'), findsOneWidget);
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await startExport(t);
+    await pumpTask(t);
+    final rows = const CsvToListConverter(eol: '\n').convert(platform.csv!);
+    expect(rows.skip(1).map((row) => row[8]), ['Selected-ledger row']);
+    expect(container.read(currentLedgerIdProvider), 1);
+    await dismiss(t);
+  });
+
+  scenario('所选账本消失时要求重新选择，禁止下载旧范围', (t) async {
+    screen(t, const Size(398, 1000));
+    await seed(ledgerId: 2);
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(BeeMenuRow, l.configIncludeLedgers));
+    await t.pumpAndSettle();
+    await t.tap(find.text('QA other ledger'));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await (db.delete(db.ledgers)..where((ledger) => ledger.id.equals(2))).go();
+    await t.pumpAndSettle();
+    expect(find.text(l.ledgerSelectTitle), findsOneWidget);
+    expect(
+        t
+            .widget<BeeTransactionExport>(find.byType(BeeTransactionExport))
+            .onExport,
+        isNull);
+    expect(platform.writes, 0);
+  });
+
+  scenario('自定义日期取消保留范围，确认后按本地日期写入CSV', (t) async {
+    screen(t, const Size(398, 1000));
+    final now = DateTime.now();
+    await seed(
+        happenedAt: DateTime(now.year, now.month, now.day, 23, 59, 59),
+        note: 'Today last second');
+    await seed(
+        id: 2,
+        happenedAt: DateTime(now.year, now.month, now.day + 1),
+        note: 'Tomorrow first second');
+    final platform = _Platform();
+    await t.pumpWidget(host(platform));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text(l.exportCustomDates));
+    await t.pumpAndSettle();
+    expect(find.text(l.searchStartDate), findsOneWidget);
+    expect(find.text(l.searchEndDate), findsOneWidget);
+    await t.tap(find.text(l.commonCancel));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(2)), findsOneWidget);
+
+    await t.tap(find.text(l.exportCustomDates));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.searchEndDate));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(
+        of: find.byType(WheelDatePicker),
+        matching: find.text(l.commonConfirm)));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.commonConfirm));
+    await t.pumpAndSettle();
+    expect(find.text(l.exportCountedButton(1)), findsOneWidget);
+
+    await startExport(t);
+    await pumpTask(t);
+    expect(platform.csv, contains('Today last second'));
+    expect(platform.csv, isNot(contains('Tomorrow first second')));
+    await dismiss(t);
+  });
+
+  for (final locale in [
+    const Locale('en'),
+    const Locale('zh'),
+    const Locale('zh', 'TW'),
+  ]) {
+    scenario('窄屏大字仍可选择空日期范围并显示本地化笔数 $locale', (t) async {
+      screen(t, const Size(320, 568));
+      t.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final labels = await AppLocalizations.delegate.load(locale);
+      final platform = _Platform();
+      await t.pumpWidget(host(platform, locale: locale));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text(labels.exportLastMonth));
+      await t.tap(find.text(labels.exportLastMonth));
+      await t.pumpAndSettle();
+
+      expect(find.text(labels.exportCountedButton(0)), findsOneWidget);
+      expect(find.text(labels.exportEmptyRange), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final brightness in Brightness.values) {
     scenario('纯导出卡320宽1.4倍长文本无溢出 $brightness', (t) async {
       screen(t, const Size(320, 568));
@@ -269,7 +490,7 @@ void main() {
                               '/QA/Documents/BeeCount/a-long-export-file-name.csv'),
                           onExport: () => calls++))))));
       await t.pumpAndSettle();
-      await start(t);
+      await startExport(t);
       expect(calls, 1);
       expect(t.takeException(), isNull);
     });
@@ -281,12 +502,19 @@ void main() {
     final platform = _Platform()..gate = Completer<void>();
     await t.pumpWidget(host(platform));
     await t.pumpAndSettle();
-    await start(t);
+    await startExport(t);
     final button = find.descendant(
         of: find.byKey(const ValueKey('transaction-export-action')),
         matching: find.byType(FilledButton));
     expect(t.widget<FilledButton>(button).onPressed, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+        t
+            .widget<BeeMenuRow>(
+                find.widgetWithText(BeeMenuRow, l.configIncludeLedgers))
+            .onTap,
+        isNull);
+
     platform.gate!.complete();
     await pumpTask(t);
     expect(platform.writes, 1);
@@ -306,8 +534,8 @@ void main() {
     final platform = _Platform(shareAfterSave: true);
     await t.pumpWidget(host(platform));
     await t.pumpAndSettle();
-    expect(find.text(l.exportButtonIOS), findsOneWidget);
-    await start(t);
+    expect(find.text(l.exportCountedShareButton(0)), findsOneWidget);
+    await startExport(t);
     await pumpTask(t);
     expect(platform.sharedPath, platform.path);
     expect(platform.sharedText, l.exportShareText);
@@ -321,13 +549,13 @@ void main() {
     final platform = _Platform()..failWrite = true;
     await t.pumpWidget(host(platform));
     await t.pumpAndSettle();
-    await start(t);
+    await startExport(t);
     await pumpTask(t);
     expect(find.text(l.exportFailedTitle), findsNWidgets(2));
     await dismiss(t);
     expect(find.textContaining('QA write denied'), findsOneWidget);
     platform.failWrite = false;
-    await start(t);
+    await startExport(t);
     await pumpTask(t);
     expect(platform.writes, 2);
     expect(find.text(l.exportSuccessTitle), findsOneWidget);
@@ -340,7 +568,7 @@ void main() {
     final platform = _Platform(shareAfterSave: true)..failShare = true;
     await t.pumpWidget(host(platform));
     await t.pumpAndSettle();
-    await start(t);
+    await startExport(t);
     await pumpTask(t);
     expect(platform.path, isNotNull);
     await dismiss(t);
@@ -353,7 +581,7 @@ void main() {
     final platform = _Platform()..gate = Completer<void>();
     await t.pumpWidget(host(platform));
     await t.pumpAndSettle();
-    await start(t);
+    await startExport(t);
     await t.pumpWidget(const SizedBox.shrink());
     platform.gate!.complete();
     await t.runAsync(
@@ -379,7 +607,7 @@ void main() {
         page: const Scaffold(
             body: SingleChildScrollView(child: ExportSample()))));
     await t.pumpAndSettle();
-    await start(t);
+    await startExport(t);
     await t.pumpAndSettle();
     expect(platform.writes, 0);
     expect(platform.sharedPath, isNull);

@@ -2997,6 +2997,12 @@ class $RecurringTransactionsTable extends RecurringTransactions
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
       'note', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _tagSyncIdsJsonMeta =
+      const VerificationMeta('tagSyncIdsJson');
+  @override
+  late final GeneratedColumn<String> tagSyncIdsJson = GeneratedColumn<String>(
+      'tag_sync_ids_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _currencyCodeMeta =
       const VerificationMeta('currencyCode');
   @override
@@ -3093,6 +3099,7 @@ class $RecurringTransactionsTable extends RecurringTransactions
         accountId,
         toAccountId,
         note,
+        tagSyncIdsJson,
         currencyCode,
         frequency,
         interval,
@@ -3181,6 +3188,12 @@ class $RecurringTransactionsTable extends RecurringTransactions
     if (data.containsKey('note')) {
       context.handle(
           _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('tag_sync_ids_json')) {
+      context.handle(
+          _tagSyncIdsJsonMeta,
+          tagSyncIdsJson.isAcceptableOrUnknown(
+              data['tag_sync_ids_json']!, _tagSyncIdsJsonMeta));
     }
     if (data.containsKey('currency_code')) {
       context.handle(
@@ -3277,6 +3290,8 @@ class $RecurringTransactionsTable extends RecurringTransactions
           .read(DriftSqlType.int, data['${effectivePrefix}to_account_id']),
       note: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      tagSyncIdsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}tag_sync_ids_json']),
       currencyCode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}currency_code']),
       frequency: attachedDatabase.typeMapping
@@ -3325,6 +3340,7 @@ class RecurringTransaction extends DataClass
   final int? accountId;
   final int? toAccountId;
   final String? note;
+  final String? tagSyncIdsJson;
 
   /// v32 周期账单币种(issue #444):模板币种(ISO 大写)。
   /// NULL = 账本本位币(存量语义);挂了账户时生成仍以账户币种为准(账户内不混币)。
@@ -3354,6 +3370,7 @@ class RecurringTransaction extends DataClass
       this.accountId,
       this.toAccountId,
       this.note,
+      this.tagSyncIdsJson,
       this.currencyCode,
       required this.frequency,
       required this.interval,
@@ -3396,6 +3413,9 @@ class RecurringTransaction extends DataClass
     }
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || tagSyncIdsJson != null) {
+      map['tag_sync_ids_json'] = Variable<String>(tagSyncIdsJson);
     }
     if (!nullToAbsent || currencyCode != null) {
       map['currency_code'] = Variable<String>(currencyCode);
@@ -3452,6 +3472,9 @@ class RecurringTransaction extends DataClass
           ? const Value.absent()
           : Value(toAccountId),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      tagSyncIdsJson: tagSyncIdsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagSyncIdsJson),
       currencyCode: currencyCode == null && nullToAbsent
           ? const Value.absent()
           : Value(currencyCode),
@@ -3497,6 +3520,7 @@ class RecurringTransaction extends DataClass
       accountId: serializer.fromJson<int?>(json['accountId']),
       toAccountId: serializer.fromJson<int?>(json['toAccountId']),
       note: serializer.fromJson<String?>(json['note']),
+      tagSyncIdsJson: serializer.fromJson<String?>(json['tagSyncIdsJson']),
       currencyCode: serializer.fromJson<String?>(json['currencyCode']),
       frequency: serializer.fromJson<String>(json['frequency']),
       interval: serializer.fromJson<int>(json['interval']),
@@ -3528,6 +3552,7 @@ class RecurringTransaction extends DataClass
       'accountId': serializer.toJson<int?>(accountId),
       'toAccountId': serializer.toJson<int?>(toAccountId),
       'note': serializer.toJson<String?>(note),
+      'tagSyncIdsJson': serializer.toJson<String?>(tagSyncIdsJson),
       'currencyCode': serializer.toJson<String?>(currencyCode),
       'frequency': serializer.toJson<String>(frequency),
       'interval': serializer.toJson<int>(interval),
@@ -3556,6 +3581,7 @@ class RecurringTransaction extends DataClass
           Value<int?> accountId = const Value.absent(),
           Value<int?> toAccountId = const Value.absent(),
           Value<String?> note = const Value.absent(),
+          Value<String?> tagSyncIdsJson = const Value.absent(),
           Value<String?> currencyCode = const Value.absent(),
           String? frequency,
           int? interval,
@@ -3587,6 +3613,8 @@ class RecurringTransaction extends DataClass
         accountId: accountId.present ? accountId.value : this.accountId,
         toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
         note: note.present ? note.value : this.note,
+        tagSyncIdsJson:
+            tagSyncIdsJson.present ? tagSyncIdsJson.value : this.tagSyncIdsJson,
         currencyCode:
             currencyCode.present ? currencyCode.value : this.currencyCode,
         frequency: frequency ?? this.frequency,
@@ -3626,6 +3654,9 @@ class RecurringTransaction extends DataClass
       toAccountId:
           data.toAccountId.present ? data.toAccountId.value : this.toAccountId,
       note: data.note.present ? data.note.value : this.note,
+      tagSyncIdsJson: data.tagSyncIdsJson.present
+          ? data.tagSyncIdsJson.value
+          : this.tagSyncIdsJson,
       currencyCode: data.currencyCode.present
           ? data.currencyCode.value
           : this.currencyCode,
@@ -3662,6 +3693,7 @@ class RecurringTransaction extends DataClass
           ..write('accountId: $accountId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('note: $note, ')
+          ..write('tagSyncIdsJson: $tagSyncIdsJson, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('frequency: $frequency, ')
           ..write('interval: $interval, ')
@@ -3692,6 +3724,7 @@ class RecurringTransaction extends DataClass
         accountId,
         toAccountId,
         note,
+        tagSyncIdsJson,
         currencyCode,
         frequency,
         interval,
@@ -3721,6 +3754,7 @@ class RecurringTransaction extends DataClass
           other.accountId == this.accountId &&
           other.toAccountId == this.toAccountId &&
           other.note == this.note &&
+          other.tagSyncIdsJson == this.tagSyncIdsJson &&
           other.currencyCode == this.currencyCode &&
           other.frequency == this.frequency &&
           other.interval == this.interval &&
@@ -3749,6 +3783,7 @@ class RecurringTransactionsCompanion
   final Value<int?> accountId;
   final Value<int?> toAccountId;
   final Value<String?> note;
+  final Value<String?> tagSyncIdsJson;
   final Value<String?> currencyCode;
   final Value<String> frequency;
   final Value<int> interval;
@@ -3774,6 +3809,7 @@ class RecurringTransactionsCompanion
     this.accountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.note = const Value.absent(),
+    this.tagSyncIdsJson = const Value.absent(),
     this.currencyCode = const Value.absent(),
     this.frequency = const Value.absent(),
     this.interval = const Value.absent(),
@@ -3800,6 +3836,7 @@ class RecurringTransactionsCompanion
     this.accountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.note = const Value.absent(),
+    this.tagSyncIdsJson = const Value.absent(),
     this.currencyCode = const Value.absent(),
     required String frequency,
     this.interval = const Value.absent(),
@@ -3830,6 +3867,7 @@ class RecurringTransactionsCompanion
     Expression<int>? accountId,
     Expression<int>? toAccountId,
     Expression<String>? note,
+    Expression<String>? tagSyncIdsJson,
     Expression<String>? currencyCode,
     Expression<String>? frequency,
     Expression<int>? interval,
@@ -3856,6 +3894,7 @@ class RecurringTransactionsCompanion
       if (accountId != null) 'account_id': accountId,
       if (toAccountId != null) 'to_account_id': toAccountId,
       if (note != null) 'note': note,
+      if (tagSyncIdsJson != null) 'tag_sync_ids_json': tagSyncIdsJson,
       if (currencyCode != null) 'currency_code': currencyCode,
       if (frequency != null) 'frequency': frequency,
       if (interval != null) 'interval': interval,
@@ -3884,6 +3923,7 @@ class RecurringTransactionsCompanion
       Value<int?>? accountId,
       Value<int?>? toAccountId,
       Value<String?>? note,
+      Value<String?>? tagSyncIdsJson,
       Value<String?>? currencyCode,
       Value<String>? frequency,
       Value<int>? interval,
@@ -3909,6 +3949,7 @@ class RecurringTransactionsCompanion
       accountId: accountId ?? this.accountId,
       toAccountId: toAccountId ?? this.toAccountId,
       note: note ?? this.note,
+      tagSyncIdsJson: tagSyncIdsJson ?? this.tagSyncIdsJson,
       currencyCode: currencyCode ?? this.currencyCode,
       frequency: frequency ?? this.frequency,
       interval: interval ?? this.interval,
@@ -3962,6 +4003,9 @@ class RecurringTransactionsCompanion
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
+    }
+    if (tagSyncIdsJson.present) {
+      map['tag_sync_ids_json'] = Variable<String>(tagSyncIdsJson.value);
     }
     if (currencyCode.present) {
       map['currency_code'] = Variable<String>(currencyCode.value);
@@ -4017,6 +4061,7 @@ class RecurringTransactionsCompanion
           ..write('accountId: $accountId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('note: $note, ')
+          ..write('tagSyncIdsJson: $tagSyncIdsJson, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('frequency: $frequency, ')
           ..write('interval: $interval, ')
@@ -14526,6 +14571,7 @@ typedef $$RecurringTransactionsTableCreateCompanionBuilder
   Value<int?> accountId,
   Value<int?> toAccountId,
   Value<String?> note,
+  Value<String?> tagSyncIdsJson,
   Value<String?> currencyCode,
   required String frequency,
   Value<int> interval,
@@ -14553,6 +14599,7 @@ typedef $$RecurringTransactionsTableUpdateCompanionBuilder
   Value<int?> accountId,
   Value<int?> toAccountId,
   Value<String?> note,
+  Value<String?> tagSyncIdsJson,
   Value<String?> currencyCode,
   Value<String> frequency,
   Value<int> interval,
@@ -14614,6 +14661,10 @@ class $$RecurringTransactionsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
       column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tagSyncIdsJson => $composableBuilder(
+      column: $table.tagSyncIdsJson,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get currencyCode => $composableBuilder(
       column: $table.currencyCode, builder: (column) => ColumnFilters(column));
@@ -14701,6 +14752,10 @@ class $$RecurringTransactionsTableOrderingComposer
   ColumnOrderings<String> get note => $composableBuilder(
       column: $table.note, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get tagSyncIdsJson => $composableBuilder(
+      column: $table.tagSyncIdsJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get currencyCode => $composableBuilder(
       column: $table.currencyCode,
       builder: (column) => ColumnOrderings(column));
@@ -14785,6 +14840,9 @@ class $$RecurringTransactionsTableAnnotationComposer
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<String> get tagSyncIdsJson => $composableBuilder(
+      column: $table.tagSyncIdsJson, builder: (column) => column);
+
   GeneratedColumn<String> get currencyCode => $composableBuilder(
       column: $table.currencyCode, builder: (column) => column);
 
@@ -14865,6 +14923,7 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             Value<int?> accountId = const Value.absent(),
             Value<int?> toAccountId = const Value.absent(),
             Value<String?> note = const Value.absent(),
+            Value<String?> tagSyncIdsJson = const Value.absent(),
             Value<String?> currencyCode = const Value.absent(),
             Value<String> frequency = const Value.absent(),
             Value<int> interval = const Value.absent(),
@@ -14891,6 +14950,7 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             accountId: accountId,
             toAccountId: toAccountId,
             note: note,
+            tagSyncIdsJson: tagSyncIdsJson,
             currencyCode: currencyCode,
             frequency: frequency,
             interval: interval,
@@ -14917,6 +14977,7 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             Value<int?> accountId = const Value.absent(),
             Value<int?> toAccountId = const Value.absent(),
             Value<String?> note = const Value.absent(),
+            Value<String?> tagSyncIdsJson = const Value.absent(),
             Value<String?> currencyCode = const Value.absent(),
             required String frequency,
             Value<int> interval = const Value.absent(),
@@ -14943,6 +15004,7 @@ class $$RecurringTransactionsTableTableManager extends RootTableManager<
             accountId: accountId,
             toAccountId: toAccountId,
             note: note,
+            tagSyncIdsJson: tagSyncIdsJson,
             currencyCode: currencyCode,
             frequency: frequency,
             interval: interval,

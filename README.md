@@ -420,6 +420,7 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
   <table align="left"><tr><td align="center"><a href="https://github.com/ttxinn"><img src="https://github.com/ttxinn.png" width="44" height="44" alt="Nwalker" /></a><br/>¥100</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/HowcanoeWang"><img src="https://github.com/HowcanoeWang.png" width="44" height="44" alt="浩瀚猫" /></a><br/>¥98</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/542474846"><img src="https://github.com/542474846.png" width="44" height="44" alt="542474846" /></a><br/>¥66</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/shd1ve"><img src="https://github.com/shd1ve.png" width="44" height="44" alt="wyhhhh" /></a><br/>¥66</td></tr></table>
   <table align="left"><tr><td align="center"><img src="assets/avatars/wen.svg" width="44" height="44" alt="*文" /><br/>¥50</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/JOHN-2025"><img src="https://github.com/JOHN-2025.png" width="44" height="44" alt="JOHN-2025" /></a><br/>¥30</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/idedele"><img src="https://github.com/idedele.png" width="44" height="44" alt="刘源" /></a><br/>¥28.88</td></tr></table>

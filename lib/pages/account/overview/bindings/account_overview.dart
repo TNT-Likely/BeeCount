@@ -22,6 +22,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final accountsAsync = ref.watch(allAccountsStreamProvider);
     final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
     final allStatsAsync = ref.watch(allAccountStatsProvider);
+    final allStatementsAsync = ref.watch(allCreditCardStatementsProvider);
     final netWorthByCurrencyAsync =
         ref.watch(netWorthBreakdownByCurrencyProvider);
     final compositionAsync = ref.watch(assetCompositionProvider);
@@ -107,6 +108,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   typeOrder: assetTypeOrder,
                   groups: groups,
                   allStats: allStatsAsync.valueOrNull,
+                  allStatements: allStatementsAsync.valueOrNull,
                   primaryColor: primaryColor,
                   ledgerId: ledgerId,
                   accountDisplay: accountDisplay,
@@ -123,6 +125,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   typeOrder: liabilityTypeOrder,
                   groups: groups,
                   allStats: allStatsAsync.valueOrNull,
+                  allStatements: allStatementsAsync.valueOrNull,
                   primaryColor: primaryColor,
                   ledgerId: ledgerId,
                   accountDisplay: accountDisplay,
@@ -160,9 +163,16 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 compact: true,
                 accounts: accounts.where((a) => a.hidden).toList(),
                 allStats: allStatsAsync.valueOrNull,
+                allStatements: allStatementsAsync.valueOrNull,
                 display: accountDisplay,
                 primaryColor: primaryColor,
                 onTap: (account) => _viewAccountDetail(context, ref, account),
+                onStatementTap: (account) => _viewAccountDetail(
+                  context,
+                  ref,
+                  account,
+                  expandStatement: true,
+                ),
                 onEdit: (account) =>
                     _editAccount(context, ref, account, ledgerId),
                 onRestore: (account) => _restoreAccount(context, ref, account),
@@ -626,6 +636,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     required Map<String, List<db.Account>> groups,
     required Map<int, ({double balance, double expense, double income})>?
         allStats,
+    Map<int, CreditCardStatement>? allStatements,
     required Color primaryColor,
     required int ledgerId,
     required AccountCardDisplayData accountDisplay,
@@ -650,10 +661,17 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
           accounts: groupList,
           primaryColor: primaryColor,
           allStats: allStats,
+          allStatements: allStatements,
           display: accountDisplay,
           onReorder: (oldIndex, newIndex) =>
               _onReorder(type, groupList, oldIndex, newIndex),
           onTap: (account) => _viewAccountDetail(context, ref, account),
+          onStatementTap: (account) => _viewAccountDetail(
+            context,
+            ref,
+            account,
+            expandStatement: true,
+          ),
           onEdit: (account) => _editAccount(context, ref, account, ledgerId),
         );
       }),
@@ -777,10 +795,17 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   }
 
   void _viewAccountDetail(
-      BuildContext context, WidgetRef ref, db.Account account) {
+    BuildContext context,
+    WidgetRef ref,
+    db.Account account, {
+    bool expandStatement = false,
+  }) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => AccountDetailPage(account: account),
+        builder: (context) => AccountDetailPage(
+          account: account,
+          initialExpandStatement: expandStatement,
+        ),
       ),
     );
   }

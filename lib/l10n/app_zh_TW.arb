@@ -1266,7 +1266,19 @@
     "exportCsvHeaderTime": "時間",
     "exportCsvHeaderToAccount": "轉入帳戶",
     "exportCsvHeaderType": "類型",
-    "exportDescription": "支援匯出的資料類型：\n• 交易記錄（收入／支出／轉帳）\n• 分類資訊\n• 帳戶資訊\n\n點擊下方按鈕選擇儲存位置，開始匯出目前帳本為 CSV 檔案。",
+    "exportDescription": "將所選帳本的帳單匯出為 CSV。",
+    "exportDateRange": "時間範圍",
+    "exportAllDates": "全部時間",
+    "exportThisMonth": "本月",
+    "exportLastMonth": "上月",
+    "exportCustomDates": "自訂",
+    "exportCustomDateRangeTitle": "自訂時間範圍",
+    "exportCountingTransactions": "正在統計帳單…",
+    "exportRetryCount": "重試",
+    "exportCountFailed": "無法統計帳單筆數。",
+    "exportEmptyRange": "該時間範圍內沒有帳單，CSV 將保留表頭。",
+    "exportCountedButton": "匯出 {count} 筆",
+    "exportCountedShareButton": "匯出並分享 {count} 筆",
     "exportFailedTitle": "匯出失敗",
     "exportSavedTo": "已儲存到：{path}",
     "@exportSavedTo": {
@@ -3382,7 +3394,7 @@
     "agentQueryValidationFailed": "查詢參數未能修正，目前無法給出可靠結果。請重試。",
     "agentRecordCreated": "已建立 {count} 筆帳單。",
     "agentRecordIncomplete": "未識別到完整的記帳資訊，請補充金額和用途後重試。",
-    "agentRecordChooseSubcategory": "這次還沒記帳。請在原記帳內容裡加上「{parent}」下的一個子分類，再傳給我。可選分類有 {choices}。",
+
     "agentRunCancelled": "本次操作已停止。",
     "agentRunFailed": "AI 服務暫時無法使用，請稍後重試。",
     "agentRunStop": "停止",
@@ -3732,6 +3744,11 @@
     "v4RecordingCategoryColumnsFour": "4 個（預設）",
     "v4RecordingCategoryColumnsFive": "5 個",
     "v4RecordingCategoryColumnsScope": "在此裝置的收支記帳頁生效",
+    "v4RecordingCategorySort": "分類排序",
+    "v4RecordingCategorySortCustom": "自訂",
+    "v4RecordingCategorySortCount": "按筆數",
+    "v4RecordingCategorySortRecent": "最近使用",
+    "v4RecordingCategorySortHint": "最近使用按目前帳本的帳單日期排序",
     "v4RecordingClearAmount": "清空金額",
     "v4RecordingConvertedLabel": "折合 {currency}",
     "v4RecordingDiscardMessage": "尚未儲存的金額、備註和選擇將被清除。",
@@ -4176,5 +4193,184 @@
       }
     }
   },
-  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟"
+  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
+  "creditStatementDueTitle": "本期應還",
+  "creditStatementBilledRange": "{range} · 已出帳",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "結帳日 {billingDate} · 繳款日 {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "結帳日 {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "結帳日 每月{billingDay}日 · 繳款日 每月{dueDay}日",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "結帳日 每月{billingDay}日",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "剩 {days} 天",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "今日繳款",
+  "creditStatementPaidOff": "已繳清",
+  "creditStatementDetailsShort": "明細",
+  "creditStatementUnbilledHint": "未出帳消費 {amount}（計入下期）",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "結帳日後暫無新增未出帳消費",
+  "creditStatementRuleButton": "口徑",
+  "creditStatementExpandBreakdown": "查看本期明細",
+  "creditStatementCollapseBreakdown": "收起本期明細",
+  "creditStatementCarryover": "上期結轉",
+  "creditStatementOpeningOverpayment": "期初溢繳款",
+  "creditStatementCycleExpense": "本期消費",
+  "creditStatementCashOutSublabel": "其中含預借現金 / 轉出",
+  "creditStatementCashOutBadge": "單獨標註",
+  "creditStatementCycleRefund": "本期退款",
+  "creditStatementCycleRepayment": "週期內還款",
+  "creditStatementTotalDue": "本期應還合計",
+  "creditStatementRuleSummaryPrefix": "歸屬規則：",
+  "creditStatementRuleModify": "修改",
+  "creditStatementDisclaimer": "依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。",
+  "creditStatementLoadFailed": "本期帳單載入失敗",
+  "creditStatementLoadFailedDetail": "總欠款不受影響，可重試讀取本地帳期統計。",
+  "creditBillingDayRuleTitle": "結帳日當天消費歸屬",
+  "creditBillingDayRuleNextCycle": "計入下期（預設）",
+  "creditBillingDayRuleCurrentCycle": "計入本期",
+  "creditBillingDayRuleNextCycleShort": "結帳日當天計入下期",
+  "creditBillingDayRuleCurrentCycleShort": "結帳日當天計入本期",
+  "creditBillingDayRuleNeedDay": "請先選擇結帳日後再設定當天消費歸屬。",
+  "creditBillingDayRuleNextCycleDesc": "結帳日（每月{day}日）當天消費計入下一帳期，符合多數銀行規則。",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "結帳日（每月{day}日）當天消費計入當期帳單。",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "額度與帳戶",
+  "creditDetailAccountInfo": "帳戶資訊",
+  "creditDetailUsedPercent": "已用 {percent}",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "目前總欠款（計入淨資產）",
+  "creditDetailOverpaymentNetWorth": "目前溢繳款（計入淨資產）",
+  "creditDetailUnbilledNextCycle": "未出帳消費（計入下期）",
+  "creditDetailUnbilledLabel": "未出帳消費",
+  "creditDetailUnbilledNone": "暫無",
+  "creditDetailTotalDebtLabel": "目前總欠款",
+  "creditDetailCardNoteLabel": "卡片備註",
+  "creditDetailPaymentDueLabel": "繳款日",
+  "creditDetailSetBillingDayPrompt": "設定結帳日後可自動計算本期應還",
+  "creditDetailSetBillingDayAction": "去設定",
+  "creditDetailEstimateFootnote": "估算可用與本期應還均依已記流水計算，實際以銀行為準。",
+  "creditDetailStatementFootnote": "依已記流水估算，實際應還以銀行為準。",
+  "creditDetailStatementFallbackError": "本期帳單計算失敗，已回退顯示總欠款",
+  "creditDetailDatesCompact": "每月{billingDay}日結帳 · {dueDay}日繳款",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "每月{billingDay}日結帳",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "結帳日計入本期",
+  "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "請選擇帳單日",
+  "creditCardPaymentDueDayRequired": "請選擇還款日",
+  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒",
+  "creditDetailBillingDayMissingTitle": "未設定結帳日，本期帳單未啟用",
+  "creditDetailBillingDayMissingBody": "目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。",
+  "creditDetailPaymentDueMissingTitle": "未設定還款日，還款提醒未啟用",
+  "creditDetailPaymentDueMissingBody": "補充還款日後，可顯示還款倒數並開啟到期還款提醒。",
+  "creditListBillingDayMissingTag": "未設結帳日 ›",
+  "creditListPaymentDueMissingTag": "未設還款日 ›",
+  "categoryPickerUseParent": "使用「{name}」",
+  "@categoryPickerUseParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsCategoryUnspecified": "未細分",
+  "categoryDetailBackToFamily": "檢視全部",
+  "categoryDetailDirectOnlyHint": "僅一級直屬交易"
 }

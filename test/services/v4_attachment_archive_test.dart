@@ -205,37 +205,47 @@ void main() {
       expect(await repo.getAllAttachments(), before);
     }
   });
-  test('旧数据库升级不让新账单继承无主附件，并保留已有引用', () async {
-    final file = File('${root.path}/migrated.sqlite');
-    var legacy = BeeDatabase.forTesting(NativeDatabase(file));
-    try {
-      await legacy.customStatement(
-          "INSERT INTO ledgers(id,name,currency) VALUES(1,'旧库','CNY')");
-      await legacy.into(legacy.transactions).insert(
-          TransactionsCompanion.insert(
-              ledgerId: 1, type: 'expense', amount: 5));
-      for (final id in [1, 2]) {
-        await legacy.into(legacy.transactionAttachments).insert(
-            TransactionAttachmentsCompanion.insert(
-                transactionId: id, fileName: 'qa-receipt.png'));
+  for (final version in [37, 38]) {
+    test('v$version 升至 v39，不让新账单继承无主附件，并保留已有引用', () async {
+      final file = File('${root.path}/migrated.sqlite');
+      var legacy = BeeDatabase.forTesting(NativeDatabase(file));
+      try {
+        await legacy.customStatement(
+            "INSERT INTO ledgers(id,name,currency) VALUES(1,'旧库','CNY')");
+        await legacy.into(legacy.transactions).insert(
+            TransactionsCompanion.insert(
+                ledgerId: 1, type: 'expense', amount: 5));
+        for (final id in [1, 2]) {
+          await legacy.into(legacy.transactionAttachments).insert(
+              TransactionAttachmentsCompanion.insert(
+                  transactionId: id, fileName: 'qa-receipt.png'));
+        }
+        if (version == 37) {
+          await legacy.customStatement(
+              'ALTER TABLE recurring_transactions DROP COLUMN tag_sync_ids_json');
+        }
+        await legacy.customStatement('PRAGMA user_version = $version');
+      } finally {
+        await legacy.close();
       }
-      await legacy.customStatement('PRAGMA user_version = 37');
-    } finally {
-      await legacy.close();
-    }
-    legacy = BeeDatabase.forTesting(NativeDatabase(file));
-    try {
-      final repo = LocalRepository(legacy);
-      final id = await legacy.into(legacy.transactions).insert(
-          TransactionsCompanion.insert(
-              ledgerId: 1, type: 'expense', amount: 10));
-      expect(await repo.getAttachmentsByTransaction(id), isEmpty);
-      expect((await repo.getAttachmentsByTransaction(1)).single.fileName,
-          'qa-receipt.png');
-    } finally {
-      await legacy.close();
-    }
-  });
+      legacy = BeeDatabase.forTesting(NativeDatabase(file));
+      try {
+        final versionRow = await legacy.customSelect('PRAGMA user_version').getSingle();
+        expect(versionRow.read<int>('user_version'), 39);
+        await legacy.customSelect(
+            'SELECT tag_sync_ids_json FROM recurring_transactions').get();
+        final repo = LocalRepository(legacy);
+        final id = await legacy.into(legacy.transactions).insert(
+            TransactionsCompanion.insert(
+                ledgerId: 1, type: 'expense', amount: 10));
+        expect(await repo.getAttachmentsByTransaction(id), isEmpty);
+        expect((await repo.getAttachmentsByTransaction(1)).single.fileName,
+            'qa-receipt.png');
+      } finally {
+        await legacy.close();
+      }
+    });
+  }
 
   test('缺失、损坏归档的失败不改已有附件与真实账单', () async {
     final service = container.read(attachmentExportImportServiceProvider),

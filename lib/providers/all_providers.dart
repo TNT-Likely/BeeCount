@@ -8,6 +8,7 @@ export 'database_providers.dart';
 
 // 统计相关
 export 'statistics_providers.dart';
+export 'credit_card_statement_providers.dart';
 
 // 多币种相关
 export 'currency_providers.dart';
