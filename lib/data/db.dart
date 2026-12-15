@@ -541,7 +541,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1321,6 +1321,13 @@ class BeeDatabase extends _$BeeDatabase {
               'tag_sync_ids_json',
               'ALTER TABLE recurring_transactions ADD COLUMN tag_sync_ids_json TEXT',
             );
+          }
+          if (from < 39) {
+            // 旧附件归档可能留下指向未来交易编号的关联。只解除无主记录，
+            // 不删图片文件，也不猜测已存在交易的附件归属。
+            await customStatement('DELETE FROM transaction_attachments '
+                'WHERE NOT EXISTS (SELECT 1 FROM transactions '
+                'WHERE transactions.id = transaction_attachments.transaction_id)');
           }
         },
         onCreate: (m) async {
