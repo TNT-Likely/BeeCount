@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../github/github_token_store.dart';
 import '../system/logger_service.dart';
+import 'github_mirror_service.dart';
 import 'update_result.dart';
 
 /// 更新检查管理类
@@ -17,7 +18,7 @@ class UpdateChecker {
   static const _mirrorBudget = Duration(seconds: 6);
 
   static Future<UpdateResult?> _tryMirror(
-      String currentVersion, HttpClientAdapter? adapter) async {
+      String currentVersion, String mirrorUrl, HttpClientAdapter? adapter) async {
     // Never inherit GitHub credentials or interceptors on the mirror client.
     final mirror = Dio(BaseOptions(
         connectTimeout: _mirrorBudget,
@@ -27,7 +28,7 @@ class UpdateChecker {
     final cancel = CancelToken();
     try {
       final response = await mirror
-          .get<Object?>('https://gh-proxy.com/$latestReleaseApiUrl',
+          .get<Object?>(mirrorUrl,
               options:
                   Options(headers: {'Accept': 'application/vnd.github+json'}),
               cancelToken: cancel)
@@ -158,9 +159,15 @@ class UpdateChecker {
 
       logger.info('UpdateChecker', '当前版本: $currentVersion');
 
-      final mirrored = await _tryMirror(currentVersion, dio?.httpClientAdapter);
-      if (mirrored != null) return mirrored;
-      logger.info('UpdateChecker', '镜像不可用或发布信息不符合预期，回退 GitHub');
+      final mirror = await GitHubMirrorService.getSelectedMirror();
+      if (mirror.urlPrefix.isNotEmpty) {
+        final url =
+            GitHubMirrorService.convertToMirrorUrl(latestReleaseApiUrl, mirror);
+        final mirrored =
+            await _tryMirror(currentVersion, url, dio?.httpClientAdapter);
+        if (mirrored != null) return mirrored;
+        logger.info('UpdateChecker', '镜像不可用或发布信息不符合预期，回退 GitHub');
+      }
 
       final client = dio ?? _dio;
       if (dio == null) {
@@ -232,8 +239,8 @@ class UpdateChecker {
 
           // 命中速率限制（403 remaining==0 或 429）：立刻返回限流提示，不再无意义重试
           if (_isRateLimitedResponse(resp)) {
-            logger.warning(
-                'UpdateChecker', 'GitHub API 触发速率限制 (HTTP ${resp.statusCode})');
+            logger.warning('UpdateChecker',
+                'GitHub API 触发速率限制 (HTTP ${resp.statusCode})');
             return UpdateResult(
               hasUpdate: false,
               message: '__UPDATE_CHECK_RATE_LIMITED__',
@@ -251,7 +258,8 @@ class UpdateChecker {
           if (status == 401 &&
               activeToken != null &&
               !retriedAfterUnauthorized) {
-            logger.warning('UpdateChecker', 'GitHub Token 鉴权失败 (401)，降级为匿名检查');
+            logger.warning(
+                'UpdateChecker', 'GitHub Token 鉴权失败 (401)，降级为匿名检查');
             await GitHubTokenStore.markTokenInvalid(true);
             activeToken = null;
             retriedAfterUnauthorized = true;
