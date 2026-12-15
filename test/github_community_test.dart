@@ -10,6 +10,7 @@ import 'package:beecount/providers/theme_providers.dart';
 import 'package:beecount/services/github/github_community_models.dart';
 import 'package:beecount/services/github/github_community_service.dart';
 import 'package:beecount/services/github/github_token_store.dart';
+import 'package:beecount/services/update/github_mirror_service.dart';
 import 'package:beecount/services/update/update_checker.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/share_posters.dart';
@@ -378,6 +379,93 @@ void main() {
   });
 
   group('UpdateChecker with GitHub token & rate-limit handling', () {
+    const apk =
+        'https://github.com/TNT-Likely/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
+    Map<String, dynamic> release(String url) => {
+          'tag_name': 'v9.9.9',
+          'body': 'Release',
+          'draft': false,
+          'prerelease': false,
+          'html_url':
+              'https://github.com/TNT-Likely/BeeCount/releases/tag/v9.9.9',
+          'assets': [
+            {'name': 'beecount-9.9.9.apk', 'browser_download_url': url}
+          ],
+        };
+    test('direct selection never contacts a mirror', () async {
+      await GitHubMirrorService.setSelectedMirrorId('direct');
+      final adapter = _FakeHttpAdapter((_) => _jsonBody(release(apk)));
+      await UpdateChecker.checkUpdate(
+          dio: Dio()..httpClientAdapter = adapter,
+          currentVersionOverride: () async => '4.1.1');
+      expect(adapter.requests.single.uri.toString(), UpdateChecker.latestReleaseApiUrl);
+    });
+
+    test(
+        'valid mirror response avoids official request and sends no credentials',
+        () async {
+      final adapter = _FakeHttpAdapter((_) => _jsonBody(release(apk)));
+      await GitHubMirrorService.setSelectedMirrorId('gh_ddlc');
+      final client = Dio(BaseOptions(
+          headers: {'Authorization': 'sentinel', 'Cookie': 'secret'}))
+        ..httpClientAdapter = adapter;
+      final result = await UpdateChecker.checkUpdate(
+          dio: client,
+          tokenOverride: 'test-token',
+          currentVersionOverride: () async => '4.1.1');
+      expect(result.downloadUrl, apk);
+      final request = adapter.requests.single;
+      expect(request.uri.toString(),
+          'https://gh.ddlc.top/${UpdateChecker.latestReleaseApiUrl}');
+      expect(request.followRedirects, isFalse);
+      expect(request.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('authorization')));
+      expect(request.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('cookie')));
+    });
+
+    for (final problem in [
+      'unexpected link',
+      'HTML',
+      'empty assets',
+      'timeout',
+      'rate limited',
+      'draft',
+      'wrong repository'
+    ]) {
+      test('$problem on mirror falls back to authenticated official API',
+          () async {
+        await GitHubMirrorService.setSelectedMirrorId('gh_proxy');
+        final adapter = _FakeHttpAdapter((opts) {
+          if (opts.uri.host == 'api.github.com') return _jsonBody(release(apk));
+          if (problem == 'timeout') {
+            throw DioException.connectionTimeout(
+                timeout: const Duration(seconds: 1), requestOptions: opts);
+          }
+          if (problem == 'HTML') return ResponseBody.fromString('<html/>', 200);
+          if (problem == 'rate limited') return _jsonBody({}, statusCode: 429);
+          final data = release(problem == 'unexpected link'
+              ? 'https://example.org/file.apk'
+              : apk);
+          if (problem == 'empty assets') data['assets'] = [];
+          if (problem == 'draft') data['draft'] = true;
+          if (problem == 'wrong repository') {
+            data['html_url'] =
+                'https://github.com/other/project/releases/tag/v9.9.9';
+          }
+          return _jsonBody(data);
+        });
+        final result = await UpdateChecker.checkUpdate(
+            dio: Dio()..httpClientAdapter = adapter,
+            tokenOverride: 'test',
+            currentVersionOverride: () async => '4.1.1');
+        expect(adapter.requests.map((r) => r.uri.host),
+            ['gh-proxy.com', 'api.github.com']);
+        expect(adapter.requests.last.headers['Authorization'], 'Bearer test');
+        expect(result.downloadUrl, apk);
+      });
+    }
+
     test('sends Bearer token when configured and detects update', () async {
       await GitHubTokenStore.saveToken('ghp_update_token_9999');
       final adapter = _FakeHttpAdapter((options) {
