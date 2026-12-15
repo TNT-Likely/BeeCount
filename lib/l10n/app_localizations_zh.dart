@@ -6558,6 +6558,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetRemaining => '剩余';
 
   @override
+  String get budgetReserveToggle => '预留本期周期支出';
+
+  @override
+  String get budgetReserved => '周期支出预留';
+
+  @override
+  String get budgetDisposable => '可支配';
+
+  @override
+  String get budgetReserveUnavailable => '暂时无法估算本期周期支出';
+
+  @override
+  String get budgetReserveDetails => '明细';
+
+  @override
+  String get budgetReserveTitle => '本期预留明细';
+
+  @override
+  String get budgetReservePending => '尚未入账';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '共 $count 笔 · 合计';
+  }
+
+  @override
+  String get budgetReserveTotal => '合计';
+
+  @override
+  String get budgetReserveEmpty => '本期没有待入账的周期支出';
+
+  @override
+  String get budgetReserveNoItems => '当前服务仅提供预留合计，暂时无法查看明细。';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '剩余 $days 天（含今天）';
+  }
+
+  @override
   String budgetDaysRemaining(int days) {
     return '剩余 $days 天';
   }
@@ -17613,6 +17653,46 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get budgetRemaining => '剩餘';
+
+  @override
+  String get budgetReserveToggle => '預留本期週期支出';
+
+  @override
+  String get budgetReserved => '週期支出預留';
+
+  @override
+  String get budgetDisposable => '可支配';
+
+  @override
+  String get budgetReserveUnavailable => '暫時無法估算本期週期支出';
+
+  @override
+  String get budgetReserveDetails => '明細';
+
+  @override
+  String get budgetReserveTitle => '本期預留明細';
+
+  @override
+  String get budgetReservePending => '尚未入帳';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '共 $count 筆 · 合計';
+  }
+
+  @override
+  String get budgetReserveTotal => '合計';
+
+  @override
+  String get budgetReserveEmpty => '本期沒有待入帳的週期支出';
+
+  @override
+  String get budgetReserveNoItems => '目前服務僅提供預留合計，暫時無法查看明細。';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '剩餘 $days 天（含今天）';
+  }
 
   @override
   String budgetDaysRemaining(int days) {

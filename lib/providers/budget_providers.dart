@@ -56,6 +56,7 @@ final allBudgetsProvider = FutureProvider<List<Budget>>((ref) async {
 /// 当前账本的预算概览
 final budgetOverviewProvider = FutureProvider<BudgetOverview?>((ref) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
@@ -67,6 +68,7 @@ final budgetOverviewProvider = FutureProvider<BudgetOverview?>((ref) async {
 /// 分类预算列表
 final categoryBudgetsProvider = FutureProvider<List<CategoryBudgetUsage>>((ref) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
@@ -86,6 +88,7 @@ final budgetsStreamProvider = StreamProvider<List<Budget>>((ref) {
 /// 指定分类的预算使用情况
 final categoryBudgetUsageProvider = FutureProvider.family<CategoryBudgetUsage?, int>((ref, categoryId) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);

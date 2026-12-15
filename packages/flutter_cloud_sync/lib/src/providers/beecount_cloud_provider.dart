@@ -562,6 +562,41 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.readLedgerStats(ledgerId: ledgerId);
   }
 
+  Future<double?> readBudgetReserve(
+      String ledgerId, String budgetId, double used) async {
+    final data = await readBudgetReserveUsage(ledgerId, budgetId, used);
+    return (data?['recurring_reserve'] as num?)?.toDouble();
+  }
+
+  /// Read total and items together. Never mix a newer Cloud cursor with
+  /// an older locally posted total.
+  Future<Map<String, dynamic>?> readBudgetReserveUsage(
+      String ledgerId, String budgetId, double used, {String? timeZone}) async {
+    final storage = this.storage as BeeCountCloudStorageService;
+    final response = await storage._authedRequest(
+      method: 'GET',
+      path: '/read/ledgers/${Uri.encodeComponent(ledgerId)}/budgets/usage',
+      query: {
+        'include_recurring': 'true',
+        if (timeZone != null) 'time_zone': timeZone,
+        'tz_offset_minutes': DateTime.now().timeZoneOffset.inMinutes.toString(),
+      },
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw CloudStorageException('Read budget usage failed (${response.statusCode})');
+    }
+    final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final amount = body['recurring_reserve'];
+    if (amount is! num || !amount.isFinite || amount < 0) return null;
+    for (final row in body['items'] as List) {
+      if (row['budget_id'] == budgetId && row['used'] is num &&
+          ((row['used'] as num) - used).abs() < 0.005) {
+        return body;
+      }
+    }
+    return null;
+  }
+
   /// Reads and edits the Cloud-owned schedule through the authenticated ledger API.
   Future<Map<String, dynamic>> recurringRules(String ledgerId, {Map<String, dynamic>? change}) async {
     final storage = this.storage as BeeCountCloudStorageService;

@@ -12466,6 +12466,78 @@ abstract class AppLocalizations {
   /// **'Remaining'**
   String get budgetRemaining;
 
+  /// No description provided for @budgetReserveToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserve recurring expenses for this period'**
+  String get budgetReserveToggle;
+
+  /// No description provided for @budgetReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved for recurring expenses'**
+  String get budgetReserved;
+
+  /// No description provided for @budgetDisposable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to spend'**
+  String get budgetDisposable;
+
+  /// No description provided for @budgetReserveUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring expenses cannot be estimated right now'**
+  String get budgetReserveUnavailable;
+
+  /// No description provided for @budgetReserveDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get budgetReserveDetails;
+
+  /// No description provided for @budgetReserveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved expenses'**
+  String get budgetReserveTitle;
+
+  /// No description provided for @budgetReservePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet posted'**
+  String get budgetReservePending;
+
+  /// No description provided for @budgetReserveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} scheduled · Total'**
+  String budgetReserveCount(int count);
+
+  /// No description provided for @budgetReserveTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get budgetReserveTotal;
+
+  /// No description provided for @budgetReserveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending recurring expenses this period'**
+  String get budgetReserveEmpty;
+
+  /// No description provided for @budgetReserveNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the reserved total is available from this server.'**
+  String get budgetReserveNoItems;
+
+  /// No description provided for @budgetReserveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left, including today'**
+  String budgetReserveDays(int days);
+
   /// No description provided for @budgetDaysRemaining.
   ///
   /// In en, this message translates to:
