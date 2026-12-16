@@ -230,14 +230,24 @@ class AppLinkService {
       logger.info('AppLink', 'AppIntent action: $action');
 
       if (action == 'auto-billing') {
+        // 优先处理文本参数（快捷指令已完成 OCR）
+        final text = data['text'] as String?;
+        if (text != null && text.isNotEmpty) {
+          logger.info('AppLink', '处理快捷指令文本: 长度=${text.length}');
+          await _handleTextBilling(text);
+          return;
+        }
+        
+        // 处理图片参数
         final imagePath = data['imagePath'] as String?;
         if (imagePath != null && imagePath.isNotEmpty) {
           logger.info('AppLink', '处理快捷指令图片: $imagePath');
           await _handleScreenshotBilling(imagePath,
               recognitionImagePath: data['recognitionImagePath'] as String?);
-        } else {
-          logger.warning('AppLink', 'auto-billing 未提供图片路径');
+          return;
         }
+        
+        logger.warning('AppLink', 'auto-billing 未提供文本或图片路径');
       } else {
         logger.warning('AppLink', '未知的 AppIntent action: $action');
       }
@@ -262,6 +272,28 @@ class AppLinkService {
       // iOS: 通知 Swift AppIntent 处理完成,可以放 perform() 返回了。
       // 不发这个信号的话 perform() 会一直 await(直到 25s 超时),iOS 在 30s
       // 后台窗口内会 kill 进程,「成功」通知发不出去。
+      if (Platform.isIOS) {
+        try {
+          await _methodChannel.invokeMethod('notifyBillingComplete');
+        } catch (e) {
+          logger.warning('AppLink', '通知 Swift 完成信号失败: $e');
+        }
+      }
+    }
+  }
+
+  /// 处理快捷指令文本记账（快捷指令已完成 OCR）
+  Future<void> _handleTextBilling(String text) async {
+    try {
+      await _autoBillingService.processText(
+        text,
+        showNotification: true,
+      );
+      logger.info('AppLink', '快捷指令文本记账完成');
+    } catch (e, st) {
+      logger.error('AppLink', '快捷指令文本记账失败', e, st);
+    } finally {
+      // iOS: 通知 Swift AppIntent 处理完成,可以放 perform() 返回了。
       if (Platform.isIOS) {
         try {
           await _methodChannel.invokeMethod('notifyBillingComplete');
