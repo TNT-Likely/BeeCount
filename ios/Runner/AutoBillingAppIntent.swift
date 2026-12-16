@@ -72,10 +72,33 @@ struct AutoBillingAppIntent: AppIntent {
     // 接收截图参数
     @Parameter(title: "截图")
     var screenshot: IntentFile?
+    
+    // 接收文本参数（快捷指令 OCR 提取的文本）
+    @Parameter(title: "文本")
+    var text: String?
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        // 如果快捷指令传递了图片，保存到临时目录
+        // 优先处理文本参数（快捷指令已经完成 OCR）
+        if let text = text, !text.isEmpty {
+            print("[AppIntent] 收到文本参数，长度: \(text.count)")
+            
+            // 发送文本事件到 Flutter
+            do {
+                let eventData = try JSONSerialization.data(withJSONObject: [
+                    "action": "auto-billing",
+                    "text": text,
+                ])
+                AppIntentsBridge.sendEvent(String(decoding: eventData, as: UTF8.self))
+                // 等 Flutter 完成文本识别和落库，避免后台进程提前退出
+                await AppIntentsBridge.waitForBillingComplete()
+                return .result()
+            } catch {
+                print("[AppIntent] 发送文本事件失败: \(error)")
+            }
+        }
+        
+        // 如果没有文本，处理图片参数
         if let screenshot = screenshot {
             print("[AppIntent] 收到截图参数，文件名: \(screenshot.filename)")
 
@@ -138,7 +161,7 @@ struct AutoBillingAppIntent: AppIntent {
     }
 
     static var parameterSummary: some ParameterSummary {
-        Summary("识别\(\.$screenshot)中的支付信息")
+        Summary("识别\(\.$text)或\(\.$screenshot)中的支付信息")
     }
 }
 
