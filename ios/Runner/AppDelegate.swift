@@ -32,6 +32,17 @@ import UserNotifications
     )
     LoggerPlugin.setup(channel: loggerChannel)
 
+    FlutterMethodChannel(
+      name: "com.beecount.device_time_zone",
+      binaryMessenger: controller.binaryMessenger
+    ).setMethodCallHandler { call, result in
+      guard call.method == "identifier" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(TimeZone.autoupdatingCurrent.identifier)
+    }
+
     // 监听 iCloud 日志（从插件模块发送）
     NotificationCenter.default.addObserver(
       forName: NSNotification.Name("ICloudLog"),

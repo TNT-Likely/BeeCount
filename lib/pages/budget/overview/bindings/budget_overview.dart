@@ -77,8 +77,8 @@ class BudgetOverviewContent extends ConsumerWidget {
     final details = enabled ? ref.watch(budgetReserveDetailsProvider) : null;
     final reserve = details?.total;
     final disposable = reserve == null ? null : total.remaining - reserve;
-    final now = DateTime.now();
-    final days = enabled
+    final now = ref.watch(budgetDayProvider);
+    final days = enabled && reserve != null
         ? RecurringTransactionService.calendarDaysBetween(
             periodContaining(now, ledger.monthStartDay).end, now)
         : overview.daysRemaining;
@@ -98,8 +98,9 @@ class BudgetOverviewContent extends ConsumerWidget {
           used: used,
           remainingLabel: l.budgetRemaining,
           remaining: remaining,
-          daysLabel:
-              enabled ? l.budgetReserveDays(days) : l.budgetDaysRemaining(days),
+          daysLabel: reserve != null
+              ? l.budgetReserveDays(days)
+              : l.budgetDaysRemaining(days),
           dailyLabel: l.budgetDailyAvailable(daily == null
               ? '—'
               : '$symbol${daily.toStringAsFixed(enabled ? 2 : 0)}'),
@@ -112,10 +113,8 @@ class BudgetOverviewContent extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                           _reserveValue(context, l.budgetReserved, reserve,
-                              onTap: () => _openReserveDetails(
-                                  context,
-                                  ledger.id,
-                                  periodContaining(now, ledger.monthStartDay))),
+                              onTap: () =>
+                                  _openReserveDetails(context, ledger.id)),
                           const SizedBox(width: 12),
                           _reserveValue(context, l.budgetDisposable, disposable,
                               end: true),
@@ -242,21 +241,17 @@ class BudgetOverviewContent extends ConsumerWidget {
                         child: content))));
   }
 
-  void _openReserveDetails(
-      BuildContext context, int ledgerId, DateRange period) {
+  void _openReserveDetails(BuildContext context, int ledgerId) {
     final l = AppLocalizations.of(context);
     showBeeSheet<void>(context,
         title: l.budgetReserveTitle,
-        child: _ReserveDetails(
-            ledgerId: ledgerId, period: period, symbol: symbol));
+        child: _ReserveDetails(ledgerId: ledgerId, symbol: symbol));
   }
 }
 
 class _ReserveDetails extends ConsumerWidget {
-  const _ReserveDetails(
-      {required this.ledgerId, required this.period, required this.symbol});
+  const _ReserveDetails({required this.ledgerId, required this.symbol});
   final int ledgerId;
-  final DateRange period;
   final String symbol;
 
   String _date(DateTime value) =>
@@ -267,12 +262,11 @@ class _ReserveDetails extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final ledger = ref.watch(currentLedgerProvider).valueOrNull;
     final details = ref.watch(budgetReserveDetailsProvider);
-    if (ledger == null ||
-        ledger.id != ledgerId ||
-        details == null ||
-        period != periodContaining(DateTime.now(), ledger.monthStartDay)) {
+    if (ledger == null || ledger.id != ledgerId || details == null) {
       return Text(l.budgetReserveUnavailable);
     }
+    final period =
+        periodContaining(ref.watch(budgetDayProvider), ledger.monthStartDay);
     final items = details.items;
     final end = DateTime(period.end.year, period.end.month, period.end.day - 1);
     final minor = Theme.of(context).textTheme.bodySmall;

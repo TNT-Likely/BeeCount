@@ -1,9 +1,48 @@
 import 'package:beecount/data/db.dart';
 import 'package:beecount/providers/budget_reserve_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('跨夏令时按设备时区取预算，不能用扣款规则时区代替', (t) async {
+    const channel = MethodChannel('com.beecount.device_time_zone');
+    final messenger = t.binding.defaultBinaryMessenger;
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'identifier');
+      calls++;
+      return 'America/New_York';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const winter = Duration(hours: -5), summer = Duration(hours: -4);
+    expect(await budgetTimeZone(winter, winter, ruleZone: 'Asia/Shanghai'),
+        isNull);
+    expect(calls, 0);
+    expect(await budgetTimeZone(winter, summer, ruleZone: 'Asia/Shanghai'),
+        'America/New_York');
+    expect(await budgetTimeZone(summer, winter), 'America/New_York');
+    expect(calls, 2);
+    messenger.setMockMethodCallHandler(
+        channel, (call) async => throw MissingPluginException());
+    expect(await budgetTimeZone(winter, summer, ruleZone: 'America/Toronto'),
+        'America/Toronto');
+    expect(await budgetTimeZone(winter, summer), isNull);
+    messenger.setMockMethodCallHandler(
+        channel, (call) async => throw PlatformException(code: 'unavailable'));
+    expect(await budgetTimeZone(winter, summer), isNull);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      return 'America/New_York';
+    });
+    final pending = budgetTimeZone(winter, summer);
+    await t.pump(const Duration(seconds: 1));
+    expect(await pending, isNull);
+    await t.pump(const Duration(seconds: 1));
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
+
   test('云端已用为零也必须核对本地账期的两个边界', () {
     final period = (start: DateTime(2026, 12, 1), end: DateTime(2027, 1, 1));
     final data = <String, dynamic>{

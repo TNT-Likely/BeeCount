@@ -562,12 +562,6 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.readLedgerStats(ledgerId: ledgerId);
   }
 
-  Future<double?> readBudgetReserve(
-      String ledgerId, String budgetId, double used) async {
-    final data = await readBudgetReserveUsage(ledgerId, budgetId, used);
-    return (data?['recurring_reserve'] as num?)?.toDouble();
-  }
-
   /// Read total and items together. Never mix a newer Cloud cursor with
   /// an older locally posted total.
   Future<Map<String, dynamic>?> readBudgetReserveUsage(

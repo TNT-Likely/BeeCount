@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +16,42 @@ class BudgetPage extends ConsumerStatefulWidget {
   ConsumerState<BudgetPage> createState() => _BudgetPageState();
 }
 
-class _BudgetPageState extends ConsumerState<BudgetPage> {
+class _BudgetPageState extends ConsumerState<BudgetPage>
+    with WidgetsBindingObserver {
   int? _loadedLedgerId;
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkDay());
+  }
+
+  void _checkDay() {
+    if (!mounted) return;
+    _midnight?.cancel();
+    final now = ref.read(budgetClockProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    if (ref.read(budgetDayProvider) != today) {
+      ref.invalidate(budgetDayProvider);
+    }
+    // Construct the next local midnight rather than assuming a 24-hour day.
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(tomorrow.difference(now), _checkDay);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkDay();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -32,11 +32,13 @@ class _Repo extends LocalRepository {
 }
 
 void main() {
+  DateTime? nowForBudget;
   late BeeDatabase db;
   late _Repo repo;
   late ProviderContainer c;
   late int parent, child, total, category;
   setUp(() async {
+    nowForBudget = null;
     SharedPreferences.setMockInitialValues(
         {'auto_sync': false, 'home_budget_card_enabled': true});
     db = BeeDatabase.forTesting(NativeDatabase.memory());
@@ -55,6 +57,8 @@ void main() {
     await db.customStatement(
         "INSERT INTO transactions(ledger_id,type,amount,native_amount,category_id,happened_at,exclude_from_stats,exclude_from_budget) VALUES(1,'expense',100,NULL,$parent,$now,0,0),(1,'expense',30,NULL,$child,$now,1,0),(1,'expense',12,85.2,$child,$now,0,0),(1,'expense',500,NULL,$parent,$now,0,1),(1,'income',99,NULL,NULL,$now,0,0)");
     c = ProviderContainer(overrides: [
+      budgetClockProvider
+          .overrideWithValue(() => nowForBudget ?? DateTime.now()),
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
@@ -206,6 +210,83 @@ void main() {
   },
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));
+
+  testWidgets('预留不可用时保留原剩余天数，日均不显示虚假可用金额', (t) async {
+    final now = DateTime.now();
+    await repo.addRecurringTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        currencyCode: 'EUR',
+        amount: 100,
+        frequency: 'monthly',
+        interval: 1,
+        dayOfMonth: now.day,
+        startDate: now);
+    await open(t);
+    final card = find.byType(BeeBudgetOverview);
+    final before = t.widget<BeeBudgetOverview>(card);
+    await t.tap(find.text('预留本期周期支出'));
+    await ready(t, find.text(l(t).budgetReserveUnavailable));
+    final after = t.widget<BeeBudgetOverview>(card);
+    expect(after.daysLabel, before.daysLabel);
+    expect(after.dailyLabel, l(t).budgetDailyAvailable('—'));
+    expect(find.text('可支配'), findsNothing);
+    await close(t);
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
+
+  for (final resume in [false, true]) {
+    testWidgets('打开的预留明细随账期更新，后台恢复=$resume', (t) async {
+      nowForBudget = DateTime(2027, 1, 7, 23, 59, 30);
+      for (final day in [7, 8]) {
+        await repo.addRecurringTransaction(
+            ledgerId: 1,
+            type: 'expense',
+            note: '扣款$day',
+            amount: day.toDouble(),
+            frequency: 'monthly',
+            interval: 1,
+            dayOfMonth: day,
+            startDate: DateTime(2027, 1, day),
+            endDate: DateTime(2027, 1, day));
+      }
+      final before = await tx();
+      await open(t);
+      await t.tap(find.text('预留本期周期支出'));
+      await ready(t, find.text('周期支出预留'));
+      await t.tap(find.text('周期支出预留'));
+      await t.pumpAndSettle();
+      expect(find.text('扣款7'), findsOneWidget);
+      expect(find.text('扣款8'), findsNothing);
+      if (resume) {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      }
+      repo.gate = Completer<void>();
+      nowForBudget = DateTime(2027, 1, 8, 0, 0, 1);
+      if (resume) {
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      } else {
+        await t.pump(const Duration(seconds: 31));
+      }
+      await t.pump();
+      // Don't pair a new period's reserve with the previous period's balance.
+      final stale = find.text('可支配').evaluate().isNotEmpty;
+      repo.gate!.complete();
+      await ready(t, find.text('扣款8'));
+      expect(stale, isFalse);
+      expect(find.textContaining('2027/01/08 – 2027/02/07'), findsOneWidget);
+      expect(find.text('扣款7'), findsNothing);
+      await t.tap(find.byType(CloseButton));
+      await t.pumpAndSettle();
+      await ready(t, find.text('\$8.00'));
+      expect(find.text('剩余 31 天（含今天）'), findsOneWidget);
+      expect(await tx(), before);
+      await close(t);
+    },
+        variant: const TargetPlatformVariant(
+            {TargetPlatform.iOS, TargetPlatform.android}));
+  }
 
   testWidgets('预留明确为零时仍可查看空清单', (t) async {
     await open(t);

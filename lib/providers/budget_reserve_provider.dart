@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -147,6 +148,23 @@ BudgetReserveDetails? localBudgetReserveDetails(Ledger ledger,
   return BudgetReserveDetails(total, List.unmodifiable(items));
 }
 
+/// A rule may have been created in another zone. The budget follows the device.
+/// Fixed-offset periods need no native call. The response boundaries are always checked.
+Future<String?> budgetTimeZone(Duration startOffset, Duration endOffset,
+    {String? ruleZone}) async {
+  if (startOffset == endOffset) return null;
+  const channel = OptionalMethodChannel('com.beecount.device_time_zone');
+  try {
+    final value = await channel
+        .invokeMethod<String>('identifier')
+        .timeout(const Duration(seconds: 1), onTimeout: () => null);
+    if (value != null && value.contains('/')) return value;
+  } on PlatformException {
+    // Older hosts can still use the previous, boundary-checked fallback.
+  }
+  return ruleZone;
+}
+
 /// A cached estimate is only meaningful for the same account, budget, period
 /// and posted total. A changed total invalidates it immediately on sync.
 final _remoteReserve = StreamProvider.autoDispose.family<
@@ -176,12 +194,13 @@ final _remoteReserve = StreamProvider.autoDispose.family<
   final cacheKey = 'budget.reserve.cache.$scope';
   final offset = DateTime.now().timeZoneOffset.inMinutes;
   final period = key.period;
-  final zone =
+  final ruleZone =
       readCachedRuleBook(prefs, api, ledger, scope)?.snapshot['time_zone'];
-  final useZone = period.start.timeZoneOffset != period.end.timeZoneOffset &&
-      zone is String;
+  final zone = await budgetTimeZone(
+      period.start.timeZoneOffset, period.end.timeZoneOffset,
+      ruleZone: ruleZone is String ? ruleZone : null);
   final prefix = '${key.budget}/${period.start.millisecondsSinceEpoch}/'
-      '${period.end.millisecondsSinceEpoch}/${key.used}/$offset/${useZone ? zone : ''}/';
+      '${period.end.millisecondsSinceEpoch}/${key.used}/$offset/${zone ?? ''}/';
   final cached = prefs.getString(cacheKey);
   if (cached != null && cached.startsWith(prefix)) {
     try {
@@ -195,7 +214,7 @@ final _remoteReserve = StreamProvider.autoDispose.family<
   }
   final response = await api.readBudgetReserveUsage(
       ledger.syncId!, key.budget, key.used,
-      timeZone: useZone ? zone : null);
+      timeZone: zone);
   final value = response == null
       ? null
       : BudgetReserveDetails.fromCloud(response, period: period);
@@ -210,9 +229,6 @@ final _remoteReserve = StreamProvider.autoDispose.family<
 
 /// Local budgets remain available even when Cloud is offline. The page only
 /// subscribes to this optional estimate after the user turns it on.
-final budgetReserveProvider = Provider.autoDispose<double?>(
-    (ref) => ref.watch(budgetReserveDetailsProvider)?.total);
-
 final budgetReserveDetailsProvider =
     Provider.autoDispose<BudgetReserveDetails?>((ref) {
   final ledger = ref.watch(currentLedgerProvider).asData?.value;
@@ -221,11 +237,13 @@ final budgetReserveDetailsProvider =
   }
   final cloud = ref.watch(cloudRecurringModeProvider).valueOrNull;
   if (cloud == null) return null;
-  final now = DateTime.now();
+  final now = ref.watch(budgetDayProvider);
+  // A reloading page can still display the previous period's posted balance.
+  final usage = ref.watch(budgetOverviewProvider).asData?.value?.totalBudget;
+  if (usage == null) return null;
   if (cloud) {
     final budgetId = ref.watch(totalBudgetProvider).asData?.value?.syncId;
-    final usage = ref.watch(budgetOverviewProvider).asData?.value?.totalBudget;
-    if (budgetId == null || usage == null) return null;
+    if (budgetId == null) return null;
     return ref
         .watch(_remoteReserve((
           ledgerId: ledger.id,

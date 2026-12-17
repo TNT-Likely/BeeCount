@@ -30,6 +30,14 @@ class _BudgetCardEnabledNotifier extends StateNotifier<bool> {
   }
 }
 
+/// 预算卡和明细按设备所在的自然日计算。
+final budgetClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final budgetDayProvider = Provider<DateTime>((ref) {
+  final now = ref.watch(budgetClockProvider)();
+  return DateTime(now.year, now.month, now.day);
+});
+
 /// 预算刷新触发器
 final budgetRefreshProvider = StateProvider<int>((ref) => 0);
 
@@ -60,9 +68,8 @@ final budgetOverviewProvider = FutureProvider<BudgetOverview?>((ref) async {
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
-  final now = DateTime.now();
-
-  return repo.getBudgetOverview(ledgerId, now);
+  ref.watch(budgetDayProvider);
+  return repo.getBudgetOverview(ledgerId, ref.watch(budgetClockProvider)());
 });
 
 /// 分类预算列表
