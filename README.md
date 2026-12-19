@@ -484,9 +484,9 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 
 ## 🐝 Awesome BeeCount
 
-> ⚠️ 以下为社区维护的第三方项目,非官方出品,与本项目无关联,使用前请自行评估。
+> ⚠️ 以下为社区第三方项目,非官方出品,使用前请自行评估。
 
-- [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — 蜜蜂记账社区分类包与 AI 记账提示词——精简日常版(100 分类)与全量版(181 分类)两个 .zip 分类包,补齐人情往来、水电燃气、物业、话费宽带、医疗、数码、旅行、税险等常用分类,图标全部复用 BeeCount 内置图标,可通过 App「我的 → 数据管理 → 分类管理 → 导入分类」直接导入;另附针对 GLM-4V-Flash 调优的截图记账提示词与通用详细版提示词。
+- [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — 社区分类包(精简 100 / 全量 181 分类,可直接导入)与 AI 截图记账提示词。
 
 ---
 
