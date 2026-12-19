@@ -1,14 +1,86 @@
 package com.tntlikely.beecount
 
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.os.Parcel
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.RemoteViews
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class WidgetArtworkTest {
+    @Test fun artworkIsSampledBeforeSendingBothAppearancesToTheLauncher() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val png = File.createTempFile("artwork", ".png", context.cacheDir)
+        try {
+            val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+            png.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val sampled = checkNotNull(readArtworkBitmap(png.path, 128))
+            assertEquals(16, sampled.width)
+            assertEquals(8, sampled.height)
+        } finally {
+            png.delete()
+        }
+    }
+
+    @Test fun quickAddUsesSeparateImageTargetsAfterParcelRoundTrip() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val dir = File(context.cacheDir, "artwork-${System.nanoTime()}").apply { check(mkdir()) }
+        val prefs = context.getSharedPreferences(dir.name, Context.MODE_PRIVATE)
+        fun png(color: Int): String {
+            val file = File(dir, "$color.png")
+            val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return file.path
+        }
+        try {
+            val light = png(Color.RED)
+            val dark = png(Color.BLUE)
+            val manifest = JSONObject().put("locale", "zh").put("theme", "system")
+                .put("images", JSONObject().put("zh.light", light).put("zh.dark", dark))
+                .put("fallback", light)
+            prefs.edit().putString("test.appearance.v1", manifest.toString()).commit()
+            val views = RemoteViews(context.packageName, R.layout.quick_add_widget)
+            views.setWidgetArtwork(context, prefs, "test")
+            val parcel = Parcel.obtain()
+            val received = try {
+                views.writeToParcel(parcel, 0)
+                parcel.setDataPosition(0)
+                RemoteViews.CREATOR.createFromParcel(parcel)
+            } finally {
+                parcel.recycle()
+            }
+            instrumentation.runOnMainSync {
+                fun checkImage(mode: Int, id: Int, color: Int) {
+                    val config = Configuration(context.resources.configuration)
+                    config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+                    val host = context.createConfigurationContext(config)
+                    val root = received.apply(host, FrameLayout(host))
+                    val image = checkNotNull(root.findViewById<ImageView>(id))
+                    assertEquals(color, (image.drawable as BitmapDrawable).bitmap.getPixel(0, 0))
+                }
+                checkImage(Configuration.UI_MODE_NIGHT_NO, R.id.widget_image, Color.RED)
+                checkImage(Configuration.UI_MODE_NIGHT_YES, R.id.widget_image_dark, Color.BLUE)
+            }
+        } finally {
+            prefs.edit().clear().commit()
+            dir.deleteRecursively()
+        }
+    }
+
     private val images = JSONObject().apply {
         for (locale in listOf("en", "zh", "zh-TW")) {
             for (theme in listOf("light", "dark")) put("$locale.$theme", "/$locale.$theme.png")
