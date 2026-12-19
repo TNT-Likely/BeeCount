@@ -10,12 +10,7 @@
           ——用户把 widget 拉到跟渲染图比例不一致的尺寸时,居中留白(letterbox)
           而不是切内容或变形拉伸。
     -->
-    <ImageView
-        style="@style/WidgetArtworkImage"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitCenter"
-        android:contentDescription="Widget content" />
+    <include layout="@layout/widget_artwork_images" />
 
     <!--
         整块点击层:第一版不分区,点击任意位置都跳同一深链。

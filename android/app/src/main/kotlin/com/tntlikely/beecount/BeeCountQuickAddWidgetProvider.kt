@@ -8,7 +8,6 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * 快速记账小组件(小/中两档)。
@@ -21,7 +20,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
  * 尺寸选择图片 key(见 [resolveImageKey]);Dart 侧 `matchInstalledAll` 为
  * 命中类名渲染该类型全部尺寸的图,任意缩放档位都有现成图可显。
  */
-open class BeeCountQuickAddWidgetProvider : HomeWidgetProvider() {
+open class BeeCountQuickAddWidgetProvider : BeeCountBaseWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountQuickAddWidget"
 

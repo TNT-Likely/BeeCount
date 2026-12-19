@@ -8,9 +8,8 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetProvider
 
-class BeeCountWidgetProvider : HomeWidgetProvider() {
+class BeeCountWidgetProvider : BeeCountBaseWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountWidget"
     }

@@ -7,10 +7,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetProvider
 
 /** 小号记账连续蜂迹组件，展示 Flutter 离屏渲染的 `widget_beeTrail_small`。 */
-class BeeCountBeeTrailWidgetProvider : HomeWidgetProvider() {
+class BeeCountBeeTrailWidgetProvider : BeeCountBaseWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray, data: SharedPreferences) {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.bee_trail_widget)

@@ -8,7 +8,6 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Log
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * 收支速览小组件·小号(1×1 方形,仅一档)。
@@ -19,7 +18,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
  * 已放置的组件(D2 back-compat,零改动原则),小号作为补全新增单独成类,
  * 互不影响。
  */
-class BeeCountGlanceSmallWidgetProvider : HomeWidgetProvider() {
+class BeeCountGlanceSmallWidgetProvider : BeeCountBaseWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountGlanceSmall"
         private const val IMAGE_KEY = "widget_glance_small"

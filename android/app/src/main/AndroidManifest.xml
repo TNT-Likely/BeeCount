@@ -122,6 +122,12 @@
         </receiver>
 
         <!-- 桌面小组件 -->
+        <receiver android:name=".WidgetSizeProfileReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".WidgetLocaleReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -137,6 +143,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/beecount_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/beecount_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:收支速览·小号(补全:老 provider 只有中号且不可改动,
@@ -150,6 +158,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/glance_small_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/glance_small_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:净资产 -->
@@ -162,6 +172,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/net_worth_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/net_worth_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:快速记账 -->
@@ -174,6 +186,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_add_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/quick_add_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:预算进度 -->
@@ -186,6 +200,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/budget_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/budget_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:最近交易 -->
@@ -198,6 +214,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/recent_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/recent_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:按尺寸拆分的入口(空子类复用父类逻辑,见
@@ -212,6 +230,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/net_worth_medium_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/net_worth_medium_widget_info_hyperos" />
         </receiver>
         <receiver android:name=".BeeCountNetWorthLargeWidgetProvider"
             android:label="@string/widget_networth_large_name"
@@ -222,6 +242,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/net_worth_large_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/net_worth_large_widget_info_hyperos" />
         </receiver>
         <receiver android:name=".BeeCountBudgetMediumWidgetProvider"
             android:label="@string/widget_budget_medium_name"
@@ -232,6 +254,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/budget_medium_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/budget_medium_widget_info_hyperos" />
         </receiver>
         <receiver android:name=".BeeCountQuickAddMediumWidgetProvider"
             android:label="@string/widget_quickadd_medium_name"
@@ -242,6 +266,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_add_medium_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/quick_add_medium_widget_info_hyperos" />
         </receiver>
         <receiver android:name=".BeeCountRecentLargeWidgetProvider"
             android:label="@string/widget_recent_large_name"
@@ -252,6 +278,8 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/recent_large_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/recent_large_widget_info_hyperos" />
         </receiver>
 
         <!-- 桌面小组件:综合仪表盘 -->
@@ -264,17 +292,23 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/dashboard_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/dashboard_widget_info_hyperos" />
         </receiver>
 
         <receiver android:name=".BeeCountConsumptionRhythmWidgetProvider"
             android:label="@string/widget_consumption_rhythm_name" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/consumption_rhythm_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/consumption_rhythm_widget_info_hyperos" />
         </receiver>
         <receiver android:name=".BeeCountBeeTrailWidgetProvider"
             android:label="@string/widget_bee_trail_name" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/bee_trail_widget_info" />
+            <meta-data android:name="com.tntlikely.beecount.widget.HYPEROS"
+                android:resource="@xml/bee_trail_widget_info_hyperos" />
         </receiver>
 
     </application>
@@ -284,6 +318,10 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

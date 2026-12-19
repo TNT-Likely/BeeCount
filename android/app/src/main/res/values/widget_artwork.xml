@@ -2,7 +2,12 @@
 <resources>
     <item type="id" name="widget_image" />
     <item type="id" name="widget_image_dark" />
-    <style name="WidgetArtworkImage">
-        <item name="android:id">@id/widget_image</item>
+    <dimen name="widget_compact_short_min_height">110dp</dimen>
+    <dimen name="widget_compact_large_min_height">250dp</dimen>
+    <style name="WidgetArtworkLightImage">
+        <item name="android:visibility">visible</item>
+    </style>
+    <style name="WidgetArtworkDarkImage">
+        <item name="android:visibility">gone</item>
     </style>
 </resources>

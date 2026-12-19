@@ -43,6 +43,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WidgetSizeProfile.refresh(applicationContext)
         clearReadNotificationBadges()
     }
 

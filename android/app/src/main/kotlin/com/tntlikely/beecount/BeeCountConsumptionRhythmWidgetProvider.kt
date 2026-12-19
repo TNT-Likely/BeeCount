@@ -7,10 +7,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetProvider
 
 /** 中号消费节奏组件，展示 Flutter 离屏渲染的 `widget_consumptionRhythm_medium`。 */
-class BeeCountConsumptionRhythmWidgetProvider : HomeWidgetProvider() {
+class BeeCountConsumptionRhythmWidgetProvider : BeeCountBaseWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray, data: SharedPreferences) {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.consumption_rhythm_widget)
