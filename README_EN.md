@@ -482,6 +482,15 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 
 ---
 
+## 🐝 Awesome BeeCount
+
+> ⚠️ Community third-party projects — not official; evaluate before use.
+
+- [BeeCount-Cloud-Worker](https://github.com/WuBarlynn/BeeCount-Cloud-Worker) — Community port of BeeCount Cloud to Cloudflare Workers; self-host your sync service with one command.
+- [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — Community category packs (100 / 181 categories, importable) and AI screenshot bookkeeping prompts.
+
+---
+
 ## 🙏 Acknowledgments
 
 Thanks to [Guhe Bake (Internet Pure Land)](https://www.ghxi.com/) and [Star Mochen](https://mp.weixin.qq.com/s/HieVbKzpdUvnoaCa_9xjkA) for promoting this project.
