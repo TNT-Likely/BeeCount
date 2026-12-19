@@ -482,6 +482,14 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 
 ---
 
+## 🐝 Awesome BeeCount
+
+> ⚠️ The projects below are third-party projects maintained by the community — not official, not affiliated with this project; please evaluate them yourself before use.
+
+- [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — Community category packs and AI bookkeeping prompts for BeeCount: two .zip category packs, a lean everyday edition (100 categories) and a full edition (181 categories), filling in common categories such as social gifts, water, electricity and gas bills, property management fees, phone and broadband bills, medical care, digital devices, travel, taxes and insurance. All icons reuse BeeCount's built-in icons, and the packs import directly in the App via "Mine → Data Management → Category Management → Import Categories". Also includes a screenshot bookkeeping prompt tuned for GLM-4V-Flash and a general-purpose detailed prompt.
+
+---
+
 ## 🙏 Acknowledgments
 
 Thanks to [Guhe Bake (Internet Pure Land)](https://www.ghxi.com/) and [Star Mochen](https://mp.weixin.qq.com/s/HieVbKzpdUvnoaCa_9xjkA) for promoting this project.
