@@ -13268,7 +13268,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryNameRequired => '請輸入分類名稱';
 
   @override
-  String get categoryNameTooLong => '分類名稱不能超過4個字';
+  String get categoryNameTooLong => '分類名稱不能超過10個字';
 
   @override
   String get categoryNameDuplicate => '分類名稱已存在';
