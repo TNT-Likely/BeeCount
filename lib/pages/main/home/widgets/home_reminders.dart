@@ -152,6 +152,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
             icon: 'Download',
             label: l10n.updateNewVersionTitle(updateOffer.manifest.version),
             detail: updateOffer.notes,
+            // 摘要保持单行，超出用省略号，提醒条高度与标题行数无关
+            detailMaxLines: 1,
             action: l10n.updateBannerAction,
             onOpen: () => widget.onUpdate!(updateOffer),
             onDismiss: () => unawaited(
@@ -208,6 +210,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           required String icon,
           required String label,
           String? detail,
+          int? detailMaxLines,
           required String action,
           required VoidCallback onOpen,
           required VoidCallback onDismiss}) =>
@@ -219,6 +222,9 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
               child: BeeStatus(
                   label: label,
                   detail: detail,
+                  detailMaxLines: detailMaxLines,
+                  detailOverflow:
+                      detailMaxLines == null ? null : TextOverflow.ellipsis,
                   icon: BeeLineIcon(icon,
                       size: 20, color: Theme.of(context).hintColor),
                   action: TextButton(

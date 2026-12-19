@@ -15,6 +15,7 @@ import 'package:beecount/utils/app_version.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:dio/dio.dart' as dio;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -618,6 +619,12 @@ void main() {
       expect(find.text('去更新'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-poll-banner-universal_exp')),
           findsNothing);
+      // The summary is capped at one line with an ellipsis; the title is not.
+      final summary = tester.widget<Text>(find.text('修复内置计算器问题'));
+      expect(summary.maxLines, 1);
+      expect(summary.overflow, TextOverflow.ellipsis);
+      final title = tester.widget<Text>(find.text('发现新版本 4.1.2'));
+      expect(title.maxLines, isNull);
 
       await tester.tap(find.text('去更新'));
       await tester.pump();
@@ -647,6 +654,57 @@ void main() {
       // Once the update banner is gone the poll banner takes its slot back.
       expect(find.byKey(const ValueKey('home-poll-banner-universal_exp')),
           findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('update summary stays on one line on a narrow screen',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        HomeReminderPolicy.budgetKey: true,
+      });
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      const summary = '修复内置计算器切换运算符归零的问题，并支持按账本和时间范围导出账单，另有多项体验优化';
+      final notifier = updateNotifier(_FakeClient(
+        result: AppUpdateManifest.tryParse({
+          ..._manifestJson(),
+          'notes': {'zh': summary},
+        }),
+      ));
+      await notifier.refreshIfEligible();
+
+      await tester.pumpWidget(wrapApp(
+        HomeReminders(
+          now: now,
+          onMonthly: (_) {},
+          onAnnual: (_) {},
+          onBudget: () {},
+          onUpdate: (_) {},
+        ),
+        overrides: [
+          appUpdateStateProvider.overrideWith((_) => notifier),
+          budgetOverviewProvider.overrideWith((_) async => null),
+        ],
+      ));
+      await tester.pumpAndSettle();
+
+      RenderParagraph paragraph(String text) =>
+          tester.renderObject<RenderParagraph>(find.descendant(
+              of: find.text(text), matching: find.byType(RichText)));
+      int lines(RenderParagraph p, String text) => p
+          .getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: text.length))
+          .map((box) => box.top)
+          .toSet()
+          .length;
+      // A long summary is ellipsized on one line instead of wrapping.
+      expect(lines(paragraph(summary), summary), 1);
+      expect(paragraph(summary).didExceedMaxLines, isTrue);
+      // The title is not capped and keeps its full text.
+      final title = paragraph('发现新版本 4.1.2');
+      expect(title.didExceedMaxLines, isFalse);
+      expect(tester.widget<Text>(find.text('发现新版本 4.1.2')).maxLines, isNull);
       await tester.pump(const Duration(seconds: 3));
     });
 
