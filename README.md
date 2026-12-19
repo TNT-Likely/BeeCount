@@ -486,6 +486,7 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 
 > ⚠️ 以下为社区第三方项目,非官方出品,使用前请自行评估。
 
+- [BeeCount-Cloud-Worker](https://github.com/WuBarlynn/BeeCount-Cloud-Worker) — 社区移植的 Cloudflare Workers 版 BeeCount Cloud,一条命令自建同步服务。
 - [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — 社区分类包(精简 100 / 全量 181 分类,可直接导入)与 AI 截图记账提示词。
 
 ---
