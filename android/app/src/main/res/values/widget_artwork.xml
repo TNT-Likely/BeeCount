@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Launchers ignoring targetCellHeight use the grid minimum (2 × 70 − 30),
+         not the Flutter canvas height of 155/169dp, which can require a third row. -->
+    <dimen name="widget_min_height_two_rows">110dp</dimen>
     <item type="id" name="widget_image" />
     <item type="id" name="widget_image_dark" />
     <style name="WidgetArtworkImage">
