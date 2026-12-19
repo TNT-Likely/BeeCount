@@ -2211,7 +2211,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryNameRequired => '카테고리 이름을 입력해 주세요';
 
   @override
-  String get categoryNameTooLong => '카테고리 이름은 4자를 초과할 수 없습니다';
+  String get categoryNameTooLong => '카테고리 이름은 10자를 초과할 수 없습니다';
 
   @override
   String get categoryNameDuplicate => '이미 존재하는 카테고리 이름입니다';
