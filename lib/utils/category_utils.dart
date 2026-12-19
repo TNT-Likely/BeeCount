@@ -10,6 +10,11 @@ class CategoryUtils {
   /// 分隔符：用于在翻译字符串中分隔多个分类名称
   static const String separator = '-';
 
+  /// 分类名称的长度上限，按用户可见字符（字符簇）计数，emoji 计 1 个。
+  ///
+  /// 编辑页输入框的截断、表单校验和超长提示文案共用，避免口径漂移。
+  static const int nameMaxLength = 20;
+
   /// 判断分类名称是否为key格式（新系统）
   /// 如果包含下划线或在默认分类列表中，则认为是key
   static bool isCategoryKey(String name) {

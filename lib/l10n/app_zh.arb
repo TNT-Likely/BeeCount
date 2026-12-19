@@ -930,7 +930,7 @@
   "categoryNameLabel": "分类名称",
   "categoryNameHint": "请输入分类名称",
   "categoryNameRequired": "请输入分类名称",
-  "categoryNameTooLong": "分类名称不能超过10个字",
+  "categoryNameTooLong": "分类名称不能超过{max}个字",
   "categoryNameDuplicate": "分类名称已存在",
   "categoryIconLabel": "分类图标",
   "categoryCustomIconTitle": "自定义图标",

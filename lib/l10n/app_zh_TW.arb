@@ -795,7 +795,7 @@
     "categoryNameHint": "請輸入分類名稱",
     "categoryNameLabel": "分類名稱",
     "categoryNameRequired": "請輸入分類名稱",
-    "categoryNameTooLong": "分類名稱不能超過10個字",
+    "categoryNameTooLong": "分類名稱不能超過{max}個字",
     "categoryNew": "新建分類",
     "categoryNewTitle": "新建分類",
     "categoryParentCategoryHint": "請選擇父分類",

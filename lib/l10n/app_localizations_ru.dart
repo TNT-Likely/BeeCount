@@ -2299,7 +2299,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get categoryNameRequired => 'Введите название категории';
 
   @override
-  String get categoryNameTooLong => 'Название категории должно быть не длиннее 10 символов';
+  String categoryNameTooLong(int max) {
+    return 'Название категории должно быть не длиннее $max символов';
+  }
 
   @override
   String get categoryNameDuplicate => 'Категория с таким названием уже есть';

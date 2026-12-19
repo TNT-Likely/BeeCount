@@ -535,7 +535,7 @@
   "categoryNameLabel": "카테고리 이름",
   "categoryNameHint": "카테고리 이름을 입력하세요",
   "categoryNameRequired": "카테고리 이름을 입력해 주세요",
-  "categoryNameTooLong": "카테고리 이름은 10자를 초과할 수 없습니다",
+  "categoryNameTooLong": "카테고리 이름은 {max}자를 초과할 수 없습니다",
   "categoryNameDuplicate": "이미 존재하는 카테고리 이름입니다",
   "categoryIconLabel": "카테고리 아이콘",
   "categoryCustomIconTitle": "사용자 지정 아이콘",

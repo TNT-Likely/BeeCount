@@ -2211,7 +2211,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryNameRequired => '请输入分类名称';
 
   @override
-  String get categoryNameTooLong => '分类名称不能超过10个字';
+  String categoryNameTooLong(int max) {
+    return '分类名称不能超过$max个字';
+  }
 
   @override
   String get categoryNameDuplicate => '分类名称已存在';
@@ -13268,7 +13270,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryNameRequired => '請輸入分類名稱';
 
   @override
-  String get categoryNameTooLong => '分類名稱不能超過10個字';
+  String categoryNameTooLong(int max) {
+    return '分類名稱不能超過$max個字';
+  }
 
   @override
   String get categoryNameDuplicate => '分類名稱已存在';

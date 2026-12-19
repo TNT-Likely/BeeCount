@@ -81,14 +81,17 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                           hint: l.categoryNameHint,
                           controller: _nameController,
                           autovalidateMode: AutovalidateMode.onUserInteraction,
-                          maxLength: 10,
+                          maxLength: CategoryUtils.nameMaxLength,
                           enabled: !_busy,
                           error: _duplicate ? l.categoryNameDuplicate : null,
                           textInputAction: TextInputAction.done,
+                          // 与输入框 maxLength 同口径按字符簇计数，emoji 计 1 个。
                           validator: (v) => (v?.trim().isEmpty ?? true)
                               ? l.categoryNameRequired
-                              : v!.trim().length > 10
-                                  ? l.categoryNameTooLong
+                              : v!.trim().characters.length >
+                                      CategoryUtils.nameMaxLength
+                                  ? l.categoryNameTooLong(
+                                      CategoryUtils.nameMaxLength)
                                   : _duplicate
                                       ? l.categoryNameDuplicate
                                       : null),

@@ -4183,8 +4183,8 @@ abstract class AppLocalizations {
   /// No description provided for @categoryNameTooLong.
   ///
   /// In en, this message translates to:
-  /// **'Category name cannot exceed 10 characters'**
-  String get categoryNameTooLong;
+  /// **'Category name cannot exceed {max} characters'**
+  String categoryNameTooLong(int max);
 
   /// No description provided for @categoryNameDuplicate.
   ///

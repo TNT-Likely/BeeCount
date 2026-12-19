@@ -637,7 +637,7 @@
   "categoryNameLabel": "Название категории",
   "categoryNameHint": "Введите название категории",
   "categoryNameRequired": "Введите название категории",
-  "categoryNameTooLong": "Название категории должно быть не длиннее 10 символов",
+  "categoryNameTooLong": "Название категории должно быть не длиннее {max} символов",
   "categoryNameDuplicate": "Категория с таким названием уже есть",
   "categoryIconLabel": "Значок категории",
   "categoryCustomIconTitle": "Свой значок",

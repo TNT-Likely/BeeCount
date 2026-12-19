@@ -2211,7 +2211,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryNameRequired => 'Please enter category name';
 
   @override
-  String get categoryNameTooLong => 'Category name cannot exceed 10 characters';
+  String categoryNameTooLong(int max) {
+    return 'Category name cannot exceed $max characters';
+  }
 
   @override
   String get categoryNameDuplicate => 'Category name already exists';

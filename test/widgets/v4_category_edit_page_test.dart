@@ -8,6 +8,7 @@ import 'package:beecount/pages/category/category_edit_page.dart';
 import 'package:beecount/pages/category/editor/bindings/category_icon_draft.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/services/custom_icon_service.dart';
+import 'package:beecount/utils/category_utils.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -96,7 +97,8 @@ void main() {
   Future<void> open(WidgetTester tester, CategoryEditPage page,
       {Size size = const Size(398, 844),
       double scale = 1,
-      Brightness brightness = Brightness.light}) async {
+      Brightness brightness = Brightness.light,
+      Locale locale = const Locale('zh')}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -105,7 +107,7 @@ void main() {
         container: container,
         child: MaterialApp(
             theme: beeTheme(brightness: brightness),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
@@ -382,6 +384,141 @@ void main() {
     expect((await repo.getSubCategories(usedId)).single.name, '筛选后的子分类');
     await close(tester);
   });
+  // 10 个均为非 BMP 的 emoji：10 个可见字符，占 20 个 UTF-16 码元。
+  const emoji = '🍔🍟🌭🍿🧃🥤🍩🍰🥐🥨';
+  const twenty = '一二三四五六七八九十一二三四五六七八九十';
+  const tooLong = '$twenty壹贰叁肆伍';
+  Future<void> save(WidgetTester tester) =>
+      touch(tester, find.text(l(tester).commonSave));
+  String typed(WidgetTester tester) =>
+      tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text;
+  testWidgets('名称上限为 20 个可见字符，11~20 字可输入并保存，第 21 个字被输入框拦下',
+      (tester) async {
+    const eleven = '团队建设活动与员工福利';
+    expect(CategoryUtils.nameMaxLength, 20);
+    expect(twenty.characters.length, 20);
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    final tooLongText = l(tester).categoryNameTooLong(CategoryUtils.nameMaxLength);
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength,
+        CategoryUtils.nameMaxLength);
+    await tester.enterText(find.byType(TextFormField), eleven);
+    await tester.pump();
+    expect(find.text(tooLongText), findsNothing);
+    await save(tester);
+    expect(find.byType(CategoryEditPage), findsNothing);
+    expect((await repo.getAllCategories()).single.name, eleven);
+
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    await tester.enterText(find.byType(TextFormField), tooLong);
+    await tester.pump();
+    expect(typed(tester), twenty);
+    expect(find.text(tooLongText), findsNothing);
+    await save(tester);
+    expect(find.byType(CategoryEditPage), findsNothing);
+    final saved =
+        (await repo.getAllCategories()).where((c) => c.name == twenty).toList();
+    expect(saved, hasLength(1));
+    await close(tester);
+  });
+  testWidgets('含 emoji 的名称按可见字符计数，不再误报超长', (tester) async {
+    const family = '👨‍👩‍👧‍👦';
+    expect(emoji.characters.length, 10);
+    expect(emoji.length, 20);
+    expect(family.characters.length, 1);
+    expect(family.length, 11);
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    final tooLongText = l(tester).categoryNameTooLong(CategoryUtils.nameMaxLength);
+    // 15 个 emoji 占 30 个 UTF-16 码元：输入框按字符簇完整保留，校验同口径放行。
+    final fifteen = emoji + emoji.substring(0, 10);
+    expect(fifteen.characters.length, 15);
+    await tester.enterText(find.byType(TextFormField), fifteen);
+    await tester.pump();
+    expect(typed(tester), fifteen);
+    expect(find.text(tooLongText), findsNothing);
+    await save(tester);
+    expect((await repo.getAllCategories()).single.name, fifteen);
+
+    // 超过 20 个可见字符时在输入阶段截断，emoji 与 ZWJ 组合序列各计 1 个。
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    await tester.enterText(find.byType(TextFormField), '${emoji * 2}🌮');
+    await tester.pump();
+    expect(typed(tester), emoji * 2);
+    expect(find.text(tooLongText), findsNothing);
+    await save(tester);
+    expect(
+        (await repo.getAllCategories()).where((c) => c.name == emoji * 2),
+            hasLength(1));
+    await open(tester, const CategoryEditPage(kind: 'expense'));
+    await tester.enterText(find.byType(TextFormField), family * 21);
+    await tester.pump();
+    expect(typed(tester), family * 20);
+    expect(find.text(tooLongText), findsNothing);
+    await save(tester);
+    expect((await repo.getAllCategories()).where((c) => c.name == family * 20),
+        hasLength(1));
+
+    // 数据层写入的名称恰好 20 个可见字符（40 个码元）时校验放行，超出则拦截。
+    final exact = await repo.createCategory(name: emoji * 2, kind: 'income');
+    await open(tester,
+        CategoryEditPage(
+            kind: 'income', category: await repo.getCategoryById(exact)));
+    expect(typed(tester), emoji * 2);
+    await save(tester);
+    expect((await repo.getCategoryById(exact))!.name, emoji * 2);
+    expect(find.byType(CategoryEditPage), findsNothing);
+    final over = await repo.createCategory(name: emoji * 3, kind: 'income');
+    await open(tester,
+        CategoryEditPage(kind: 'income', category: await repo.getCategoryById(over)));
+    expect(typed(tester), emoji * 3);
+    await save(tester);
+    expect(find.text(tooLongText), findsWidgets);
+    expect((await repo.getCategoryById(over))!.name, emoji * 3);
+    await close(tester);
+  });
+  testWidgets('导入或同步写入的超长名称在编辑页提示含 20 的文案并阻止保存',
+      (tester) async {
+    expect(tooLong.characters.length, 25);
+    final id = await repo.createCategory(name: tooLong, kind: 'expense');
+    await open(tester,
+        CategoryEditPage(kind: 'expense', category: await repo.getCategoryById(id)));
+    expect(typed(tester), tooLong);
+    await save(tester);
+    final message = l(tester).categoryNameTooLong(CategoryUtils.nameMaxLength);
+    expect(message, '分类名称不能超过20个字');
+    expect(find.text(message), findsWidgets);
+    expect(find.byType(CategoryEditPage), findsOneWidget);
+    expect((await repo.getCategoryById(id))!.name, tooLong);
+    await tester.enterText(find.byType(TextFormField), twenty);
+    await tester.pump();
+    expect(find.text(message), findsNothing);
+    await save(tester);
+    expect((await repo.getCategoryById(id))!.name, twenty);
+    expect(find.byType(CategoryEditPage), findsNothing);
+    await close(tester);
+  });
+  const messages = [
+    (Locale('zh'), '分类名称不能超过20个字'),
+    (Locale('en'), 'Category name cannot exceed 20 characters'),
+    (Locale('zh', 'TW'), '分類名稱不能超過20個字'),
+    (Locale('ko'), '카테고리 이름은 20자를 초과할 수 없습니다'),
+    (Locale('ru'), 'Название категории должно быть не длиннее 20 символов'),
+  ];
+  for (final (locale, expected) in messages) {
+    testWidgets('超长提示文案在 ${locale.toLanguageTag()} 下显示当前上限',
+        (tester) async {
+      final id = await repo.createCategory(name: tooLong, kind: 'expense');
+      await open(tester,
+          CategoryEditPage(
+              kind: 'expense', category: await repo.getCategoryById(id)),
+          locale: locale);
+      await save(tester);
+      expect(
+          l(tester).categoryNameTooLong(CategoryUtils.nameMaxLength), expected);
+      expect(find.text(expected), findsWidgets);
+      expect((await repo.getCategoryById(id))!.name, tooLong);
+      await close(tester);
+    });
+  }
   final frozenGeometry = jsonDecode(
       File('test/fixtures/v4-category-editor-geometry.json')
           .readAsStringSync()) as Map;

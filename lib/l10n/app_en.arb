@@ -1095,7 +1095,14 @@
   "categoryNameLabel": "Category Name",
   "categoryNameHint": "Enter category name",
   "categoryNameRequired": "Please enter category name",
-  "categoryNameTooLong": "Category name cannot exceed 10 characters",
+  "categoryNameTooLong": "Category name cannot exceed {max} characters",
+  "@categoryNameTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "categoryNameDuplicate": "Category name already exists",
   "categoryIconLabel": "Category Icon",
   "categoryCustomIconTitle": "Custom Icon",
