@@ -11139,4 +11139,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => 'Direct transactions only';
+
+  @override
+  String get updateBannerAction => 'Update';
+
+  @override
+  String updateAvailablePill(String version) {
+    return 'New $version';
+  }
 }

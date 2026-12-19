@@ -39,6 +39,7 @@ Cloud 新变化先留在 BeeCount 忽略的 `.docs/changelogs/cloud-<版本>.md`
 - 确认 GitHub Release 与镜像/安装包实际存在，版本和发布 SHA 正确。
 - Cloud Release 若由 CI 自动生成提交列表，从本地发布说明草稿补入用户可读摘要及升级说明，保留已有 Docker、提交和贡献者记录；自动列表不替代发布说明。
 - 相应版本发布成功后完成官网中英日志；功能页、侧栏和相关链接同步。官网按当前用户授权提交 PR 或合并发布，不默认直推 main。
+- App 发版的官网 PR 同时更新 `static/app-latest.json`：APK 渠道的升级提醒读取它判断新版本。`version` 与 tag 一致（不带 `v`），`publishedAt` 取 Release 实际发布时间，`notes` 写简中、繁中、英文各一句话摘要，`apk` 内四个 ABI 的 `url` 与 `size` 抄自 GitHub Release 资产，`force` 保持 `false`。仅维护版也照常更新版本号；不发布该文件即不提醒。
 - CI 失败时保留失败记录，修复后重跑对应任务；不删除、改写已经公开的 tag，不自动改发另一个版本。
 
 ## 5. 收尾

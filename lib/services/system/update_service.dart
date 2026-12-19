@@ -417,6 +417,47 @@ class UpdateService {
     }
   }
 
+  /// 已知版本与下载地址时的更新入口（首页升级提醒条使用）：跳过远程检查，
+  /// 走与手动检查相同的下载、安装与失败兜底。
+  static Future<void> installKnownUpdate(
+    BuildContext context,
+    String downloadUrl, {
+    required Function(double progress, String status) setProgress,
+  }) async {
+    if (!Platform.isAndroid) return;
+    try {
+      final downloadResult = await downloadAndInstallUpdate(
+        context,
+        downloadUrl,
+        onProgress: setProgress,
+      );
+      if (!context.mounted) return;
+      // 成功、用户取消或没有可展示的错误时保持静默
+      if (downloadResult.success ||
+          downloadResult.message == null ||
+          downloadResult.type == UpdateResultType.userCancelled) {
+        return;
+      }
+
+      // 等待一段时间确保下载对话框完全关闭，避免黑屏
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!context.mounted) return;
+
+      final localizedError =
+          _localizeUpdateMessage(context, downloadResult.message!);
+      await UpdateDialogs.showDownloadErrorWithFallback(
+          context, localizedError.isNotEmpty ? localizedError : downloadResult.message!);
+    } catch (e) {
+      logger.error('UpdateService', '下载更新失败', e);
+      if (context.mounted) {
+        await UpdateDialogs.showDownloadErrorWithFallback(
+            context, AppLocalizations.of(context).updateCheckingUpdateError('$e'));
+      }
+    } finally {
+      setProgress(0.0, '');
+    }
+  }
+
   /// 获取缓存的APK路径
   static Future<String?> getCachedApkPath() async {
     return UpdateCache.getCachedApkPath();

@@ -11059,6 +11059,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -21948,4 +21956,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
 }

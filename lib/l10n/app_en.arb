@@ -6054,5 +6054,14 @@
   },
   "analyticsCategoryUnspecified": "Unspecified",
   "categoryDetailBackToFamily": "View all",
-  "categoryDetailDirectOnlyHint": "Direct transactions only"
+  "categoryDetailDirectOnlyHint": "Direct transactions only",
+  "updateBannerAction": "Update",
+  "updateAvailablePill": "New {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }

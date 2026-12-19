@@ -20619,6 +20619,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Direct transactions only'**
   String get categoryDetailDirectOnlyHint;
+
+  /// No description provided for @updateBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateBannerAction;
+
+  /// No description provided for @updateAvailablePill.
+  ///
+  /// In en, this message translates to:
+  /// **'New {version}'**
+  String updateAvailablePill(String version);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

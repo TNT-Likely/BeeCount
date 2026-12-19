@@ -47,3 +47,4 @@ export 'home_summary_providers.dart';
 export 'recording_category_columns_provider.dart';
 export 'github_community_provider.dart';
 export 'voxpop_poll_providers.dart';
+export 'app_update_providers.dart';

@@ -5055,5 +5055,14 @@
   },
   "analyticsCategoryUnspecified": "未细分",
   "categoryDetailBackToFamily": "查看全部",
-  "categoryDetailDirectOnlyHint": "仅一级直属交易"
+  "categoryDetailDirectOnlyHint": "仅一级直属交易",
+  "updateBannerAction": "去更新",
+  "updateAvailablePill": "新版本 {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }
