@@ -71,6 +71,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _openAIChat() {
+    if (!ref.read(aiChatPolicyAllowedProvider)) return;
     _transactionListKey.currentState?.switchToStreamMode();
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const AIChatPage()),

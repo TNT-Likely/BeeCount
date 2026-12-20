@@ -1,9 +1,38 @@
 import Flutter
+import StoreKit
 import UIKit
 import UserNotifications
 
+@available(iOS 13.0, *)
+private final class StorefrontObserver: NSObject, SKPaymentTransactionObserver {
+  private let channel: FlutterMethodChannel
+
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+  }
+
+  func paymentQueue(_ queue: SKPaymentQueue, updatedTransactions transactions: [SKPaymentTransaction]) {
+    // 交易处理由 in_app_purchase 插件接管，此处仅监听店面切换。
+  }
+
+  func paymentQueueDidChangeStorefront(_ queue: SKPaymentQueue) {
+    let code = queue.storefront?.countryCode
+    DispatchQueue.main.async {
+      self.channel.invokeMethod("storefrontChanged", arguments: code)
+    }
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var storefrontObserver: AnyObject?
+
+  deinit {
+    if #available(iOS 13.0, *), let observer = storefrontObserver as? SKPaymentTransactionObserver {
+      SKPaymentQueue.default().remove(observer)
+    }
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -17,6 +46,22 @@ import UserNotifications
       if let registrar = registrar {
         AppIntentsBridge.register(with: registrar)
       }
+
+      // 注册 App Store 店面地区查询通道（仅用于渠道合规门控）
+      let storefrontChannel = FlutterMethodChannel(
+        name: "com.beecount.storefront",
+        binaryMessenger: controller.binaryMessenger
+      )
+      storefrontChannel.setMethodCallHandler { call, result in
+        if call.method == "getStorefrontCountryCode" {
+          result(SKPaymentQueue.default().storefront?.countryCode)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
+      let observer = StorefrontObserver(channel: storefrontChannel)
+      storefrontObserver = observer
+      SKPaymentQueue.default().add(observer)
     }
 
     // 设置通知中心代理

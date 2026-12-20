@@ -31,6 +31,14 @@ on:
         description: "补充校验其他渠道已用的最高 Android versionCode"
         required: false
         default: ""
+      cn_appstore_disable_ai_chat:
+        description: "国区 App Store 关闭 AI 聊天（default 读取仓库变量 CN_APPSTORE_DISABLE_AI_CHAT，未配置时默认开启屏蔽）"
+        type: choice
+        options:
+          - "default"
+          - "true"
+          - "false"
+        default: "default"
 
 # 与独立 Beta 共用发布串行锁；发布不相互取消。
 concurrency:
@@ -634,6 +642,9 @@ jobs:
           fi
 
       - name: Build iOS (no codesign)
+        env:
+          INPUT_CN_DISABLE_AI_CHAT: ${{ github.event.inputs.cn_appstore_disable_ai_chat || '' }}
+          VAR_CN_DISABLE_AI_CHAT: ${{ vars.CN_APPSTORE_DISABLE_AI_CHAT }}
         run: |
           export CI_VERSION='${{ steps.meta.outputs.tag_name }}'
           export GIT_COMMIT='${{ github.sha }}'
@@ -645,8 +656,21 @@ jobs:
               echo "::error::官方 iOS 包需要原 Release 签名配置"
               exit 1
             fi
+            CN_DISABLE_AI_CHAT="$INPUT_CN_DISABLE_AI_CHAT"
+            if [[ -z "$CN_DISABLE_AI_CHAT" || "$CN_DISABLE_AI_CHAT" == "default" ]]; then
+              CN_DISABLE_AI_CHAT="$VAR_CN_DISABLE_AI_CHAT"
+            fi
+            if [[ -z "$CN_DISABLE_AI_CHAT" ]]; then
+              CN_DISABLE_AI_CHAT="true"
+            fi
+            if [[ "$CN_DISABLE_AI_CHAT" != "true" && "$CN_DISABLE_AI_CHAT" != "false" ]]; then
+              echo "::error::CN_APPSTORE_DISABLE_AI_CHAT 必须为 true 或 false，当前为：$CN_DISABLE_AI_CHAT"
+              exit 1
+            fi
+            echo "CN App Store AI chat disabled: $CN_DISABLE_AI_CHAT"
             official_args=(--target tool/official_app/main.dart
               --dart-define=APP_CHANNEL=appstore
+              --dart-define=CN_APPSTORE_DISABLE_AI_CHAT="$CN_DISABLE_AI_CHAT"
               --dart-define=BEECOUNT_PAID_SKINS_ENABLED=true
               --dart-define=BEECOUNT_SKIN_SALES=true
               --dart-define=BEECOUNT_SKIN_PRODUCTION_SALES=true)

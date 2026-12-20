@@ -71,33 +71,35 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
               EdgeInsets.symmetric(horizontal: compact ? 17 : 20, vertical: 8),
           leading: widget.showBack ? const BackButton() : null,
           actions: [
-            TextButton.icon(
-                label: const Text('AI', style: TextStyle(fontSize: 13)),
-                icon: const BeeLineIcon('Sparkles', size: 17),
-                onPressed: () async {
-                  final type = _type,
-                      scope = _scope,
-                      customRange = _customRange;
-                  final views = await _query!
-                      .onError((_, __) => <String, AnalyticsResult>{});
-                  if (!context.mounted ||
-                      id != ref.read(currentLedgerIdProvider) ||
-                      type != _type ||
-                      scope != _scope ||
-                      customRange != _customRange ||
-                      month != ref.read(selectedMonthProvider)) {
-                    return;
-                  }
-                  final data = views[type];
-                  await Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                          builder: (_) => AIChatPage(view: {
-                                if (data != null) ...{
-                                  'source': 'insights',
-                                  'ledgerId': id,
-                                  'scope': scope,
-                                  'flow': type,
+            if (ref.watch(aiChatPolicyAllowedProvider))
+              TextButton.icon(
+                  label: const Text('AI', style: TextStyle(fontSize: 13)),
+                  icon: const BeeLineIcon('Sparkles', size: 17),
+                  onPressed: () async {
+                    if (!ref.read(aiChatPolicyAllowedProvider)) return;
+                    final type = _type,
+                        scope = _scope,
+                        customRange = _customRange;
+                    final views = await _query!
+                        .onError((_, __) => <String, AnalyticsResult>{});
+                    if (!context.mounted ||
+                        id != ref.read(currentLedgerIdProvider) ||
+                        type != _type ||
+                        scope != _scope ||
+                        customRange != _customRange ||
+                        month != ref.read(selectedMonthProvider)) {
+                      return;
+                    }
+                    final data = views[type];
+                    await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => AIChatPage(view: {
+                                  if (data != null) ...{
+                                    'source': 'insights',
+                                    'ledgerId': id,
+                                    'scope': scope,
+                                    'flow': type,
                                   'start': data.start.toIso8601String(),
                                   'end': data.end.toIso8601String(),
                                 }
