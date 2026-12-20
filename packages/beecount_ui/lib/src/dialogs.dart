@@ -18,13 +18,27 @@ class BeeDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
+    final currentCards = BeeCardTheme.ofTheme(theme);
+    final cards = currentCards.surface.a < 1 || currentCards.soft.a < 1
+        ? BeeCardTheme.fromBrightness(theme.brightness)
+        : currentCards;
+    final dialogTheme = identical(cards, currentCards)
+        ? theme
+        : theme.copyWith(
+            dividerColor: cards.divider,
+            dividerTheme: theme.dividerTheme.copyWith(color: cards.divider),
+            extensions: [
+              ...theme.extensions.values.where((e) => e is! BeeCardTheme),
+              cards,
+            ],
+          );
+    final accent = dialogTheme.colorScheme.primary;
     final foreground =
         ThemeData.estimateBrightnessForColor(accent) == Brightness.light
             ? const Color(0xff262829)
             : Colors.white;
-    final actionTheme = theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(onPrimary: foreground),
+    final actionTheme = dialogTheme.copyWith(
+        colorScheme: dialogTheme.colorScheme.copyWith(onPrimary: foreground),
         filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
                 backgroundColor: accent,
@@ -38,86 +52,94 @@ class BeeDialog extends StatelessWidget {
                     borderRadius: BorderRadius.circular(13)))),
         textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
-                backgroundColor: BeeCardTheme.of(context).soft,
-                foregroundColor: theme.colorScheme.onSurface,
+                backgroundColor: cards.soft,
+                foregroundColor: dialogTheme.colorScheme.onSurface,
                 minimumSize: const Size(44, 44),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(13)))));
-    return Dialog(
-        backgroundColor: BeeCardTheme.of(context).overlay,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
-        child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxWidth: 360,
-                maxHeight: MediaQuery.sizeOf(context).height * .85),
-            child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(children: [
-                        Expanded(
-                            child: DefaultTextStyle.merge(
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurface),
-                                child: title)),
-                        if (showClose)
-                          SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CloseButton(
-                                  style: IconButton.styleFrom(
-                                      padding: EdgeInsets.zero),
-                                  onPressed: () => Navigator.maybePop(context)))
-                      ]),
-                      if (content != null) ...[
-                        const SizedBox(height: 13),
-                        Flexible(
-                            child: SingleChildScrollView(
+    return Theme(
+        data: dialogTheme,
+        child: Dialog(
+            backgroundColor: cards.overlay,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
+            child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: 360,
+                    maxHeight: MediaQuery.sizeOf(context).height * .85),
+                child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(children: [
+                            Expanded(
                                 child: DefaultTextStyle.merge(
                                     style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.6,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
                                         color:
-                                            theme.colorScheme.onSurfaceVariant),
-                                    child: content!)))
-                      ],
-                      if (actions.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        Theme(
-                            data: actionTheme,
-                            child: stackActions
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                        for (var i = 0;
-                                            i < actions.length;
-                                            i++) ...[
-                                          if (i > 0) const SizedBox(height: 8),
-                                          actions[i]
-                                        ]
-                                      ])
-                                : Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                        for (var i = 0;
-                                            i < actions.length;
-                                            i++) ...[
-                                          if (i > 0) const SizedBox(width: 8),
-                                          Expanded(child: actions[i])
-                                        ]
-                                      ]))
-                      ],
-                    ]))));
+                                            dialogTheme.colorScheme.onSurface),
+                                    child: title)),
+                            if (showClose)
+                              SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: CloseButton(
+                                      style: IconButton.styleFrom(
+                                          padding: EdgeInsets.zero),
+                                      onPressed: () =>
+                                          Navigator.maybePop(context)))
+                          ]),
+                          if (content != null) ...[
+                            const SizedBox(height: 13),
+                            Flexible(
+                                child: SingleChildScrollView(
+                                    child: DefaultTextStyle.merge(
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            height: 1.6,
+                                            color: dialogTheme
+                                                .colorScheme.onSurfaceVariant),
+                                        child: content!)))
+                          ],
+                          if (actions.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Theme(
+                                data: actionTheme,
+                                child: stackActions
+                                    ? Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                            for (var i = 0;
+                                                i < actions.length;
+                                                i++) ...[
+                                              if (i > 0)
+                                                const SizedBox(height: 8),
+                                              actions[i]
+                                            ]
+                                          ])
+                                    : Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                            for (var i = 0;
+                                                i < actions.length;
+                                                i++) ...[
+                                              if (i > 0)
+                                                const SizedBox(width: 8),
+                                              Expanded(child: actions[i])
+                                            ]
+                                          ]))
+                          ],
+                        ])))));
   }
 }
 
