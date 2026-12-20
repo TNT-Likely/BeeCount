@@ -19,6 +19,8 @@ class CategoryMatcher {
     'その他',
     '기타',
     'другое',
+    'прочие',
+    'прочее',
   };
   static const _genericClues = {
     '支出',
@@ -41,6 +43,9 @@ class CategoryMatcher {
     'income',
     'cost',
   };
+
+  static bool isGenericName(String name) =>
+      _neutral.contains(name.trim().toLowerCase());
 
   /// Refine a parent match when the text identifies one of its children.
   static Category? matchChild({

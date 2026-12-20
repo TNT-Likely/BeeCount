@@ -76,6 +76,8 @@ class BillCardWidget extends ConsumerWidget {
         ? billInfo.currency!.trim().toUpperCase()
         : ledger?.currency ?? 'CNY';
     final l10n = AppLocalizations.of(context);
+    final category = billInfo.category ??
+        (billInfo.type == BillType.transfer ? null : l10n.commonUncategorized);
     final hidden = ref.watch(hideAmountsProvider);
     final amount = hidden
         ? '****'
@@ -103,7 +105,7 @@ class BillCardWidget extends ConsumerWidget {
               style: theme.textTheme.headlineMedium
                   ?.copyWith(fontWeight: FontWeight.w600)),
           Text([
-            if (billInfo.category != null) billInfo.category!,
+            if (category != null) category,
             if (_accountSummary != null) _accountSummary!
           ].join(' · ')),
           const Divider(),
@@ -163,7 +165,7 @@ class BillCardWidget extends ConsumerWidget {
         fields: [
           BeeAssistantBillField(l10n.billCardAmount, amount),
           BeeAssistantBillField(
-              l10n.billCardCategory, billInfo.category ?? l10n.commonOther),
+              l10n.billCardCategory, category ?? l10n.commonOther),
           BeeAssistantBillField(
               l10n.billCardTime, _formatTime(context, billInfo.time)),
           if (billInfo.type != null)

@@ -15,7 +15,6 @@ import '../../providers/currency_providers.dart';
 import '../../services/system/logger_service.dart';
 import '../../services/export/config_export_service.dart';
 import '../../services/attachment_export_import_service.dart';
-import '../../services/data/seed_service.dart';
 import '../../utils/currencies.dart';
 import '../../utils/file_picker_helper.dart';
 import '../shared/branding/bee_artwork.dart';

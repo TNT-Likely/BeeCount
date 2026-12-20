@@ -1,14 +1,9 @@
-import 'dart:ui' show Locale;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/providers/ai_provider_manager.dart';
-import '../services/data/seed_service.dart';
-import '../utils/app_localizations_resolver.dart';
 import 'database_providers.dart';
 import 'home_summary_providers.dart';
-import 'language_provider.dart';
 import 'recording_category_columns_provider.dart';
 import 'recording_category_sort_provider.dart';
 import 'theme_providers.dart';
@@ -192,25 +187,6 @@ final cachedTransactionsWithCategoryProvider = StateProvider<
           Account? toAccount
         })>?>((ref) => null);
 
-/// 启动时给存量分类集补种默认预设新增的一级「其他」(一次性,只补这一项)。
-///
-/// 冷启动时 languageProvider 可能还没加载完,这里直接按偏好键取应用内语言
-/// (与提醒恢复路径同一做法)。是否需要补种由
-/// [SeedService.backfillOtherCategoriesOnce] 判断。
-Future<void> _backfillOtherCategories(Ref ref) async {
-  final repository = ref.read(repositoryProvider);
-  final prefs = await SharedPreferences.getInstance();
-  final languageCode = prefs.getString(LanguageNotifier.languagePrefKey);
-  final countryCode = prefs.getString(LanguageNotifier.languagePrefCountryKey);
-  final l10n = resolveAppLocalizations(
-      languageCode == null ? null : Locale(languageCode, countryCode));
-  final created = await SeedService.backfillOtherCategoriesOnce(
-      repository: repository, l10n: l10n, prefs: prefs);
-  if (created > 0) {
-    logger.info('Splash', '已为存量分类集补种 $created 个默认「其他」分类');
-  }
-}
-
 // 应用初始化Provider - 管理数据预加载
 final appSplashInitProvider = FutureProvider<void>((ref) async {
   const tag = 'Splash';
@@ -266,15 +242,6 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       await ref.watch(activeCloudConfigProvider.future);
     } catch (e) {
       logger.warning(tag, '读取云服务配置失败，继续执行本地周期扫描: $e');
-    }
-    if (disposed) return;
-
-    // 存量用户升级后补种默认预设新增的一级「其他」(AI 记账分类兜底的目标)。
-    // 放在首屏预加载之前,首页看到的分类已是补种后的;一次性,失败不影响启动。
-    try {
-      await _backfillOtherCategories(ref);
-    } catch (e, stackTrace) {
-      logger.error(tag, '补种默认「其他」分类失败(下次启动重试)', e, stackTrace);
     }
     if (disposed) return;
 

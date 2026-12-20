@@ -2,8 +2,7 @@
 //
 // 锁死:
 // - AI 分类完全匹配 / 模糊匹配 / 规则匹配的优先级
-// - 「其他」分类兜底(只认一级的通用「其他」;官方默认预设、各语言预设与存量
-//   补种的完整场景见 ai_category_fallback_test.dart),无「其他」时使用最后一个
+// - 分类匹配落空时复用通用一级分类，缺少明确候选时留空
 // - 账户完全 / 模糊 / 类型映射匹配,以及同账本币种过滤
 // - 转账场景的双账户匹配 + 同账户去重
 // - 类型推断:BillType 显式 > category 含转账字样 > 默认 expense
@@ -326,7 +325,7 @@ void main() {
       expect(cat?.name, '其它');
     });
 
-    test('无「其他」时使用最后一个分类作为兜底', () async {
+    test('无通用一级分类时保存为未分类', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense', sortOrder: 1);
       await repo.createCategory(name: '购物', kind: 'expense', sortOrder: 2);
       await repo.createCategory(name: '娱乐', kind: 'expense', sortOrder: 3);
@@ -340,9 +339,8 @@ void main() {
         ledgerId: ledgerId,
       );
       final tx = await repo.getTransactionById(txId!);
-      // 应使用 sortOrder 最大的那个(列表 last)
-      final cat = await repo.getCategoryById(tx!.categoryId!);
-      expect(cat?.name, '娱乐');
+      expect(tx!.categoryId, isNull);
+      expect(tx.amount, 30);
     });
   });
 

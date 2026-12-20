@@ -68,6 +68,31 @@ void main() {
   });
 
   group('AiBookkeeper.fromText', () {
+    test('小票结果清除未分类交易的原始 AI 分类名', () async {
+      final other = (await repo.getAllCategories())
+          .singleWhere((category) => category.name == '其他');
+      await repo.deleteCategory(other.id);
+      final engine = _FakeEngine(bills: [
+        BillInfo(amount: -30, category: '高铁票', type: BillType.expense),
+      ]);
+      final bookkeeper = AiBookkeeper(
+        repository: repo,
+        engine: engine,
+        persister: persister,
+      );
+
+      final result = await bookkeeper.fromText(
+        text: '高铁票30',
+        ledgerId: ledgerId,
+        billingTypes: const ['ai_chat'],
+      );
+
+      final tx = await repo.getTransactionById(result.transactionIds.single);
+      expect(tx!.categoryId, isNull);
+      expect(result.savedBills.single.category, isNull);
+      expect(result.savedBills.single.toJson()['category'], isNull);
+    });
+
     test('单笔成功 → savedBills.length == 1 + isMulti=false', () async {
       final engine = _FakeEngine(bills: [
         BillInfo(

@@ -274,7 +274,10 @@ class AiBookkeeper {
         actualAccount = acc?.name;
       }
       return bill.copyWith(
-        category: actualCategory ?? bill.category,
+        category: actualCategory,
+        clearCategory: tx.type != 'transfer' &&
+            tx.categoryId == null &&
+            tx.categorySyncIdOverride == null,
         account: actualAccount ?? bill.account,
       );
     } catch (e, st) {

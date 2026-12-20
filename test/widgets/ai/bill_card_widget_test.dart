@@ -6,6 +6,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final (locale, label) in const [
+    (Locale('zh'), '未分类'),
+    (Locale('zh', 'TW'), '未分類'),
+    (Locale('en'), 'Uncategorized'),
+  ]) {
+    testWidgets('未分类小票显示 $label ($locale)', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(children: [
+                const BillCardWidget(billInfo: BillInfo(amount: 30)),
+                const BillCardWidget(
+                  billInfo: BillInfo(amount: 30),
+                  compact: true,
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(label), findsNWidgets(2));
+    });
+  }
+
   testWidgets('记账成功卡片展示标签和币种', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

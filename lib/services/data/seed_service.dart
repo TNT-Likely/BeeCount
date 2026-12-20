@@ -3,7 +3,6 @@ import '../../data/repositories/category_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../system/logger_service.dart';
 import 'package:drift/drift.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 /// 种子数据服务
@@ -33,19 +32,7 @@ class SeedService {
   static String deterministicAccountSyncId(String type) =>
       _seedUuid.v5(_seedSyncNamespace, 'acc:$type');
 
-  /// 默认预设里一级通用「其他」的确定性 syncId。分类兜底按它识别官方默认的
-  /// 那一个,存量补种也写同一个值,所以多端各自补种后云端只留一份。
-  static String otherCategorySyncId(String kind) =>
-      deterministicCategorySyncId(kind: kind, level: 1, key: otherCategoryKey);
-
   // ========== 一级分类模式的默认分类 key ==========
-
-  /// 默认预设里那个**一级通用「其他」**的 seed key（支出、收入各一个）。
-  ///
-  /// AI 记账的分类匹配全部落空时只兜底到它（见 `BillCreationService`）。
-  /// 名字随语言和用户改名而变，syncId 由本 key 确定性生成，是跨语言、
-  /// 跨设备识别它的稳定标识。
-  static const String otherCategoryKey = 'other';
 
   /// 默认支出分类 key 列表（一级分类模式）
   static const List<String> flatExpenseCategoryKeys = [
@@ -56,24 +43,15 @@ class SeedService {
     'delivery', 'property', 'parking', 'donation', 'gift', 'tax',
     'beverage', 'clothing', 'snacks', 'red_packet', 'fruit', 'game',
     'book', 'lover', 'decoration', 'daily_goods', 'lottery', 'stock',
-    'social_security', 'express', 'work',
-    // 通用「其他」固定排在末尾
-    otherCategoryKey
+    'social_security', 'express', 'work'
   ];
 
   /// 默认收入分类 key 列表（一级分类模式）
   static const List<String> flatIncomeCategoryKeys = [
     'salary', 'investment', 'red_packet', 'bonus', 'reimbursement',
     'part_time', 'gift', 'interest', 'refund', 'invest_income',
-    'second_hand', 'social_benefit', 'tax_refund', 'provident_fund',
-    // 通用「其他」固定排在末尾
-    otherCategoryKey
+    'second_hand', 'social_benefit', 'tax_refund', 'provident_fund'
   ];
-
-  /// 本机是否已经处理过「给存量分类集补种一级『其他』」。
-  /// 见 [backfillOtherCategoriesOnce]。
-  static const String otherCategoryBackfillPrefKey =
-      'default_other_category_backfilled_v1';
 
   // ========== 二级分类模式的默认分类（父分类 -> 子分类列表）==========
 
@@ -101,8 +79,6 @@ class SeedService {
     'housing': ['housing_rent', 'housing_property', 'housing_mortgage', 'housing_decoration'],
     'home': ['home_furniture', 'home_appliance', 'home_decor', 'home_bedding'],
     'beauty': ['beauty_skincare', 'beauty_cosmetics', 'beauty_salon', 'beauty_nail'],
-    // 通用「其他」固定排在末尾;它是不带子分类的一级分类,与一级分类模式同一个 key
-    otherCategoryKey: [],
   };
 
   /// 二级分类模式的默认收入分类
@@ -121,8 +97,6 @@ class SeedService {
     'social_benefit': ['social_benefit_unemployment', 'social_benefit_maternity', 'social_benefit_other'],
     'tax_refund': ['tax_refund_personal', 'tax_refund_other'],
     'provident_fund': ['provident_fund_withdrawal', 'provident_fund_interest'],
-    // 通用「其他」固定排在末尾;它是不带子分类的一级分类,与一级分类模式同一个 key
-    otherCategoryKey: [],
   };
 
   // ========== 分类图标映射 ==========
@@ -183,8 +157,6 @@ class SeedService {
       'social_security': 'security',
       'express': 'local_shipping',
       'work': 'work_outline',
-      // 支出、收入共用:通用的「分类」图标,v3 Material 表与 v4 线框映射表都有
-      'other': 'category',
 
       // 餐饮二级分类
       'dining_breakfast': 'free_breakfast',
@@ -522,10 +494,6 @@ class SeedService {
     String kind,
     AppLocalizations l10n,
   ) {
-    // 通用「其他」在两种分类模式下是同一个一级分类,名字取自一级分类清单的末项
-    if (key == otherCategoryKey) {
-      return _getTranslatedCategoryName(key, kind, l10n);
-    }
     if (kind == 'expense') {
       switch (key) {
         case 'dining': return l10n.categoryExpenseDining.split('-')[0].trim();
@@ -829,75 +797,6 @@ class SeedService {
         }
         createdCount++;
       }
-    }
-    return createdCount;
-  }
-
-  /// 启动时调用:给还没带一级通用「其他」的分类集补种这一项(一次性)。
-  ///
-  /// 默认预设的「其他」只随欢迎页种子进入**新安装**;升级上来的存量分类集、
-  /// 以及导入旧配置新建的库里都没有它,而 AI 记账的分类兜底只认它。
-  ///
-  /// - **一次性**:处理过后记到偏好标志位 [otherCategoryBackfillPrefKey],
-  ///   用户之后删掉「其他」不会再被补回。失败不置位,下次启动重试。
-  /// - **全新安装**不在这里处理:欢迎页还没走完时分类尚未种入。新安装的
-  ///   欢迎页种子已含「其他」,由欢迎页完成时直接置位。
-  ///
-  /// 返回本次新建的分类数。
-  static Future<int> backfillOtherCategoriesOnce({
-    required CategoryRepository repository,
-    required AppLocalizations l10n,
-    required SharedPreferences prefs,
-  }) async {
-    if (prefs.getBool(otherCategoryBackfillPrefKey) ?? false) return 0;
-    // 欢迎页没走完 = 全新安装,等下次启动再判断
-    if (!(prefs.getBool('welcome_shown') ?? false)) return 0;
-    final created = await addOtherCategories(repository: repository, l10n: l10n);
-    await prefs.setBool(otherCategoryBackfillPrefKey, true);
-    return created;
-  }
-
-  /// 给分类集补上默认预设的一级通用「其他」(支出、收入各一个),已有的跳过。
-  ///
-  /// - **只补这一项**:去重口径与 [addDefaultCategories] 相同(同 syncId 或同
-  ///   (name, kind) 即视为已有),不会把用户删掉的其他默认分类加回来。
-  /// - **与分类模式无关**:一级、二级两种预设里它都是同一个不带子分类的
-  ///   一级分类,syncId 也相同。该类型下没有任何分类时保持原样,不补。
-  ///
-  /// 返回新建的数量;重复调用返回 0。
-  static Future<int> addOtherCategories({
-    required CategoryRepository repository,
-    required AppLocalizations l10n,
-  }) async {
-    final categories = await repository.getAllCategories();
-    var createdCount = 0;
-    for (final kind in const ['expense', 'income']) {
-      final sameKind =
-          categories.where((category) => category.kind == kind).toList();
-      if (sameKind.isEmpty) continue;
-
-      final name = _getTranslatedCategoryName(otherCategoryKey, kind, l10n);
-      final syncId = otherCategorySyncId(kind);
-      // (name, kind) 联合唯一:同名分类已存在(哪怕在二级)时建不了,也不该再建
-      if (sameKind.any((c) => c.syncId == syncId || c.name == name)) continue;
-
-      final nextTopLevelOrder = sameKind
-              .where((category) => category.level == 1)
-              .fold<int>(
-                -1,
-                (maxOrder, category) => category.sortOrder > maxOrder
-                    ? category.sortOrder
-                    : maxOrder,
-              ) +
-          1;
-      await repository.createCategory(
-        name: name,
-        kind: kind,
-        icon: getDefaultIcon(otherCategoryKey),
-        sortOrder: nextTopLevelOrder,
-        syncId: syncId,
-      );
-      createdCount++;
     }
     return createdCount;
   }
