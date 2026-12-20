@@ -112,7 +112,8 @@ $_currencyFieldSpec
   /// 币种段落(A7)。给**自定义模板用户**的「插入币种段落」一键补丁用 ——
   /// 我们不覆盖用户模板(方案 a),但让他们一次点击就能把这个能力补进自己的
   /// 模板。内容与默认模板共用 [_currencyFieldSpec],不会漂移。
-  static const String currencySectionSnippet = '$_currencyFieldSpec\n{{CURRENCIES}}';
+  static const String currencySectionSnippet =
+      '$_currencyFieldSpec\n{{CURRENCIES}}';
 
   /// 默认模板用到的全部占位符。**新增占位符必须在此登记** ——
   /// [placeholdersMatchDefaultTemplate] 会双向校验,漏登记或登记了模板里没有的
@@ -165,6 +166,10 @@ $_currencyFieldSpec
       '\n'
       '判断后，不是账单则返回JSON空数组[]，是账单则继续。\n';
 
+  static const String billGuardForLocalSpeech =
+      '仅提取语音转写中已经发生、金额明确的交易。保留原文金额和币种。'
+      '日期、时间、数量和示例中的金额不能用于记账。若无明确交易，返回JSON空数组[]。\n';
+
   /// Hardcoded fallback 分类(context 不提供时使用)
   static const String _hardcodedCategoryHint = '分类列表：\n'
       '支出：餐饮、交通、购物、娱乐、居家、通讯、水电、医疗、教育\n'
@@ -201,6 +206,24 @@ $_currencyFieldSpec
         .replaceAll('{{CATEGORIES}}', _buildCategoryHint(context))
         .replaceAll('{{ACCOUNTS}}', _buildAccountHint(context))
         .replaceAll('{{CURRENCIES}}', _buildCurrencyHint(context));
+  }
+
+  /// 端侧视觉紧凑提示词，减少本机预填充 token 同时保留分类、账户与外币规则。
+  String buildCompactForOnDeviceVision({
+    required AiExtractionContext context,
+    DateTime? now,
+  }) {
+    final ts = now ?? DateTime.now();
+    final currentDate = '${ts.year}-${_pad(ts.month)}-${_pad(ts.day)}';
+    final currentTime = '$currentDate ${_pad(ts.hour)}:${_pad(ts.minute)}';
+    final base = context.ledgerCurrency.toUpperCase();
+    final accounts = _buildAccountHint(context);
+    return '''分析支付账单截图或收银小票，提取记账信息。
+当前时间：$currentTime
+账本主币种：$base
+${_buildCategoryHint(context)}$accounts
+规则：一张支付截图或收银小票只输出 1 笔账单（bills 只放 1 个对象，不要按商品明细拆成多笔；amount 填合计/TOTAL/实付总额；note ≤15字，优先填商户名）。
+字段：amount(支出负数，收入正数)、time(ISO8601，无时间用当前时间)、note、category(从分类列表选)、type(expense/income/transfer)、account(如有)、currency(外币填3位ISO代码如 USD/EUR/GBP/JPY/HKD，与 $base 相同省略)。''';
   }
 
   String _buildCategoryHint(AiExtractionContext ctx) {

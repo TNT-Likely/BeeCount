@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +39,23 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
   final String? initialCurrencyCode;
   final double? initialNativeAmount;
 
+  /// 新建交易时预填的待保存附件（如 AI 任务中心暂存的原图凭证）。
+  final List<File>? initialAttachments;
+
+  /// 顶部可选溯源提示条（如 AI 语音原文或原始凭证快捷预览条）。
+  final Widget? topBanner;
+
+  /// 新建/保存成功后的异步回执（供 AI 任务中心将草稿原子标记为已确认）。
+  final Future<void> Function(
+    int transactionId, {
+    required String kind,
+    required double amount,
+    required String? categoryName,
+    required int? accountId,
+    required String? note,
+    required int ledgerId,
+  })? onTransactionSaved;
+
   const TransactionEditorPage({
     super.key,
     this.isCopy = false,
@@ -54,6 +73,9 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.initialExcludeFromBudget = false,
     this.initialCurrencyCode,
     this.initialNativeAmount,
+    this.initialAttachments,
+    this.topBanner,
+    this.onTransactionSaved,
   });
 
   /// Reuse business fields only; saving takes the normal creation path.
@@ -220,6 +242,7 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                       : () =>
                           _cardEditorKey.currentState?.showRecordingOptions(),
                   onChanged: _changeType),
+              if (widget.topBanner != null) widget.topBanner!,
               Expanded(
                 child: _cardInitFailed
                     ? Center(
@@ -241,6 +264,19 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 },
                                 onTransferComplete: () =>
                                     Navigator.pop(context),
+                                onTransferSaved: widget.onTransactionSaved == null
+                                    ? null
+                                    : (txId, amount, fromAccountId, note,
+                                            ledgerId) =>
+                                        widget.onTransactionSaved!(
+                                          txId,
+                                          kind: 'transfer',
+                                          amount: amount,
+                                          categoryName: l10n.transferTitle,
+                                          accountId: fromAccountId,
+                                          note: note,
+                                          ledgerId: ledgerId,
+                                        ),
                                 initialFromAccountId: widget.initialAccountId,
                                 initialToAccountId: widget.initialToAccountId,
                                 editingTransactionId:
@@ -249,6 +285,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 initialNote: widget.initialNote,
                                 initialDate: widget.initialDate,
                                 initialTagIds: widget.initialTagIds,
+                                initialPendingAttachments:
+                                    widget.initialAttachments,
                                 initialExcludeFromStats:
                                     widget.initialExcludeFromStats,
                                 initialExcludeFromBudget:
@@ -295,6 +333,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 initialAccountId: _cardInitialAccountId,
                                 initialTagIds:
                                     _cardReset ? null : widget.initialTagIds,
+                                initialPendingAttachments: _cardReset
+                                    ? null
+                                    : widget.initialAttachments,
                                 showAccountPicker: true,
                                 ledgerId: _cardLedgerId,
                                 editingTransactionId:
@@ -311,7 +352,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     ? null
                                     : widget.initialNativeAmount,
                                 allowContinueAdding: !widget.isCopy &&
-                                    widget.editingTransactionId == null,
+                                    widget.editingTransactionId == null &&
+                                    widget.onTransactionSaved == null,
                                 onSubmit: (result) async {
                                   final category = _cardCategory;
                                   if (category == null || _cardSaving) return;
@@ -413,13 +455,30 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     AmountEditorResult res, {
     required int targetLedgerId,
   }) async {
+    int? createdTxId;
     await persistRecordingDraft(ref,
         ledgerId: targetLedgerId,
         category: c,
         kind: kind,
         result: res,
         editingId: widget.editingTransactionId ?? _retryTransactionId,
-        onCreated: (id) => _retryTransactionId = id);
+        onCreated: (id) {
+          _retryTransactionId = id;
+          createdTxId = id;
+        });
+    final savedTxId =
+        widget.editingTransactionId ?? createdTxId ?? _retryTransactionId;
+    if (savedTxId != null && widget.onTransactionSaved != null) {
+      await widget.onTransactionSaved!(
+        savedTxId,
+        kind: kind,
+        amount: res.amount,
+        categoryName: c.name,
+        accountId: res.accountId,
+        note: res.note,
+        ledgerId: targetLedgerId,
+      );
+    }
     // 更新小组件数据（后台执行，不阻塞UI）
     if (mounted) {
       updateAppWidget(ref);

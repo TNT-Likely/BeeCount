@@ -4,6 +4,8 @@ import '../../ai/core/bill_info.dart';
 import '../../agent/permission/agent_authorization_gate.dart';
 import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_manager.dart';
+import '../../ai/local/on_device_model.dart';
+import '../../ai/privacy/ai_privacy_consent.dart';
 import '../../utils/app_localizations_resolver.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -37,18 +39,32 @@ class AIChatService {
   bool cancelAgentRun(String runId) => _agentFacade.cancelRun(runId);
 
   /// Local configuration validation only; does not call the provider.
-  static Future<AIConfigValidationResult> validateApiKey() async {
+  static Future<AIConfigValidationResult> validateTextService({
+    AppLocalizations? l10n,
+  }) async {
+    final l = l10n ?? resolveAppLocalizations(null);
     final config = await AIProviderManager.getProviderForCapability(
       AICapabilityType.text,
     );
     if (config == null) {
-      return AIConfigValidationResult.invalid('未配置文本对话服务商');
+      return AIConfigValidationResult.invalid(l.aiProviderNotConfiguredText);
+    }
+    if (config.isOnDevice) {
+      return await OnDeviceModel.shared.ready()
+          ? AIConfigValidationResult.valid()
+          : AIConfigValidationResult.invalid(OnDeviceModel.shared.supported
+              ? l.aiOnDeviceRecovery
+              : l.aiOnDeviceUnsupported);
     }
     if (!config.isValid) {
-      return AIConfigValidationResult.invalid('未配置 API Key');
+      return AIConfigValidationResult.invalid(l.aiProviderNoApiKey);
     }
     if (!config.supportsText) {
-      return AIConfigValidationResult.invalid('未配置文本模型');
+      return AIConfigValidationResult.invalid(
+          l.aiProviderMissingTextModelFor(config.name));
+    }
+    if (!await AiPrivacyConsentStore.isConsented()) {
+      return AIConfigValidationResult.invalid(l.aiCloudConsentRequired);
     }
     return AIConfigValidationResult.valid();
   }

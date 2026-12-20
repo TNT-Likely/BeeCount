@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../ai/providers/ai_provider_config.dart';
 import '../../../../ai/providers/ai_provider_manager.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../ai/local/on_device_model.dart';
+import '../../../../providers/ai_config_providers.dart';
+import '../on_device_model_page.dart';
 
 final aiProviderListRefreshProvider = StateProvider<int>((ref) => 0);
 final aiProvidersProvider =
@@ -19,6 +22,24 @@ class AIProviderCatalog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final phase = ref.watch(aiOnDeviceModelPhaseProvider);
+    final speechPhase = ref.watch(aiOnDeviceSpeechPhaseProvider);
+    final selected = ref.watch(aiCapabilityBindingProvider).valueOrNull;
+    const localId = AIServiceProviderConfig.onDeviceId;
+    final showOnDevice = phase != OnDeviceModelPhase.unavailable ||
+        speechPhase != OnDeviceModelPhase.unavailable ||
+        selected?.textProviderId == localId ||
+        selected?.visionProviderId == localId ||
+        selected?.speechProviderId == localId;
+    final localModels = [
+      if (phase != OnDeviceModelPhase.unavailable ||
+          selected?.textProviderId == localId ||
+          selected?.visionProviderId == localId)
+        '${OnDeviceModel.displayName} · ${phase.label(l)}',
+      if (speechPhase != OnDeviceModelPhase.unavailable ||
+          selected?.speechProviderId == localId)
+        '${OnDeviceModel.speechDisplayName} · ${speechPhase.label(l)}',
+    ];
     return ref.watch(aiProvidersProvider).when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -31,6 +52,20 @@ class AIProviderCatalog extends ConsumerWidget {
                 Text(l.aiProviderManageSubtitle,
                     style: TextStyle(
                         fontSize: 11, color: Theme.of(context).hintColor)),
+                if (showOnDevice)
+                  BeeSurface(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: BeeMenuRow(
+                      title: l.aiOnDeviceProvider,
+                      subtitle: localModels.join('\n'),
+                      leading: const BeeLineIcon('Smartphone'),
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OnDeviceModelPage(),
+                          )),
+                    ),
+                  ),
                 for (final p in providers)
                   BeeAIProviderCard(
                       name: p.name,

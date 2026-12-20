@@ -266,13 +266,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get aiConsentTitle => '开启 AI 功能前,请知悉';
+  String get aiConsentTitle => '使用云端 AI 服务前';
 
   @override
-  String get aiConsentBody => 'AI 功能需将相关数据发送给你所配置的第三方 AI 服务商进行处理:\n\n• 发送给谁:默认「智谱 GLM」(open.bigmodel.cn,由智谱华章运营);若你自行配置了其它第三方 AI 服务商,则发送给你填写的服务商。\n• 发送什么:你主动用于识别/对话的内容 —— 账单图片、语音录音、你输入的文字,以及为完成识别/分析所需的分类名称、账户名称和相关交易记录。\n• 用途:仅用于账单识别、记账与你发起的对话分析;蜜蜂记账自身不收集、不存储这些数据。\n\n数据由该第三方服务商按其隐私政策处理。开启即表示你同意上述数据共享。';
+  String get aiConsentBody => '云端 AI 功能会将相关数据发送给你所配置的第三方 AI 服务商进行处理:\n\n• 发送给谁:默认「智谱 GLM」(open.bigmodel.cn,由智谱华章运营);若你自行配置了其它第三方 AI 服务商,则发送给你填写的服务商。\n• 发送什么:你主动用于识别/对话的内容 —— 账单图片、语音录音、你输入的文字,以及为完成识别/分析所需的分类名称、账户名称和相关交易记录。\n• 用途:仅用于账单识别、记账与你发起的对话分析;蜜蜂记账自身不收集、不存储这些数据。\n\n数据由该第三方服务商按其隐私政策处理。同意后可使用云端 AI 服务。';
 
   @override
-  String get aiConsentAgree => '同意并开启';
+  String get aiConsentAgree => '同意';
 
   @override
   String get aboutPrivacyPolicy => '隐私政策';
@@ -4697,7 +4697,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSettingsTitle => 'AI小助手';
 
   @override
-  String get aiSettingsSubtitle => '配置AI模型和识别策略';
+  String get aiSettingsSubtitle => '配置 AI 服务商和能力绑定';
 
   @override
   String get aiEnableTitle => '启用AI小助手';
@@ -5823,6 +5823,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentRecordIncomplete => '未识别到完整的记账信息，请补充金额和用途后重试。';
 
   @override
+  String get agentRecordNotSaved => '这笔账未写入账本，请重试。';
+
+  @override
   String agentRecordChooseSubcategory(String parent, String choices) {
     return '这次还没记账。请在原记账内容里加上「$parent」下的一个子分类，再发给我。可选分类有 $choices。';
   }
@@ -6151,7 +6154,158 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPromptAdvancedSettings => '高级设置';
 
   @override
-  String get aiAdvancedSettingsDesc => '模型选择、执行策略、本地模型、提示词';
+  String get aiAdvancedSettingsDesc => '自定义账单识别提示词';
+
+  @override
+  String get aiCloudConsentRequired => '请在 AI 设置中选择云端服务商并同意数据共享。';
+
+  @override
+  String get aiOnDeviceProvider => '本机';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return '文本模型 · 约 $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return '基础模型 · 约 $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => '移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceVisionTitle => '视觉扩展';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return '约 $size · 与基础模型配合使用';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => '请先下载基础模型';
+
+  @override
+  String get aiOnDeviceVisionDownload => '下载视觉扩展';
+
+  @override
+  String get aiOnDeviceVisionTest => '测试图片理解';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => '测试通过，本机模型已识别示例图片。';
+
+  @override
+  String get aiOnDeviceVisionRemove => '移除视觉扩展';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => '移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => '在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。';
+
+  @override
+  String get aiOnDeviceVisionRecovery => '本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。';
+
+  @override
+  String get aiOnDeviceInvalidImage => '无法读取这张图片，请换一张重试。';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return '语音模型 · 约 $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => '下载语音模型';
+
+  @override
+  String get aiOnDeviceSpeechTest => '测试语音转文字';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return '示例转写：$transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => '移除语音模型';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => '移除后，本机语音转文字会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => '在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => '本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。';
+
+  @override
+  String get aiOnDeviceInvalidAudio => '无法读取这段录音，请重新录制。';
+
+  @override
+  String get aiOnDevicePending => '待下载';
+
+  @override
+  String get aiOnDeviceDownloading => '正在下载模型';
+
+  @override
+  String get aiOnDevicePaused => '下载已暂停';
+
+  @override
+  String get aiOnDeviceVerifying => '正在校验模型文件';
+
+  @override
+  String get aiOnDeviceReady => '可使用';
+
+  @override
+  String get aiOnDeviceDownloadFailed => '下载中断，请检查网络后继续。';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => '模型文件校验失败，请重新下载。';
+
+  @override
+  String get aiOnDeviceStorageFailed => '无法存取模型，请检查设备空间后重试。';
+
+  @override
+  String get aiOnDeviceDownload => '下载模型';
+
+  @override
+  String get aiOnDeviceResume => '继续下载';
+
+  @override
+  String get aiOnDevicePause => '暂停';
+
+  @override
+  String get aiOnDeviceRemove => '移除模型';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => '移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。';
+
+  @override
+  String get aiOnDeviceTest => '测试模型';
+
+  @override
+  String get aiOnDeviceTestPassed => '测试通过，本机模型已完成示例工具调用。';
+
+  @override
+  String get aiOnDeviceDownloadHint => '安装模型后，文本对话可在离线时运行。';
+
+  @override
+  String get aiOnDeviceChooseHint => '在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。';
+
+  @override
+  String get aiOnDeviceUnsupported => '当前设备或 App 版本无法运行本机模型。';
+
+  @override
+  String get aiOnDeviceRecovery => '本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。';
+
+  @override
+  String get aiOnDeviceContextTooLong => '这次对话超出本机模型的处理长度。请缩短问题或开启新对话。';
+
+  @override
+  String get aiOnDeviceTimedOut => '本机模型处理超时，请重试。';
+
+  @override
+  String get aiOnDeviceFailed => '本机模型未能完成这次请求，请重试。';
 
   @override
   String get aiPromptEditEntry => '提示词编辑';
@@ -10763,6 +10917,427 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pollLoadFailed => '无法加载投票页，请检查网络或使用浏览器打开';
+
+  @override
+  String get smartBillingGroupAiAndTasks => 'AI 与任务';
+
+  @override
+  String get smartBillingGroupExecution => '识别与入账方式';
+
+  @override
+  String get smartBillingGroupAutomation => '系统自动化触发';
+
+  @override
+  String get smartBillingGroupPreferences => '记账偏好';
+
+  @override
+  String get smartBillingGroupGuide => '使用指南';
+
+  @override
+  String get smartBillingGuideAccordionTitle => '触发方式说明';
+
+  @override
+  String get smartBillingGuideAccordionSubtitle => '长按底部「记账」可使用拍照、相册、语音记账';
+
+  @override
+  String get smartBillingBackgroundModeTitle => '后台静默执行';
+
+  @override
+  String get smartBillingBackgroundModeDesc => '选图、拍照或语音后立即返回，识别完成后通知结果';
+
+  @override
+  String get smartBillingReviewModeTitle => '识别结果先进入待确认区';
+
+  @override
+  String get smartBillingReviewModeDesc => '默认自动识别并自动记账；开启后先在任务中心核对再入账';
+
+  @override
+  String get smartBillingModeSummaryDefault => '当前生效：前台识别 · 自动入账（默认）\n提交后弹窗等待并直接写入账本；耗时较久时可点「转入后台」。';
+
+  @override
+  String get smartBillingModeSummaryBgAuto => '当前生效：后台静默执行 · 自动入账\n提交后立即返回原页，后台完成自动记账并通知；异常项留存任务中心可重试。';
+
+  @override
+  String get smartBillingModeSummaryFgReview => '当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，单笔打开完整记账页核对保存，多笔进任务中心处理。';
+
+  @override
+  String get smartBillingModeSummaryBgReview => '当前生效：后台静默执行 · 待确认区核对\n提交秒返不阻塞，后台完成后首页提醒；集中核对原图/原文后一键或编辑入账。';
+
+  @override
+  String get smartBillingAiStatusEnabled => '已启用';
+
+  @override
+  String get smartBillingAiStatusDisabled => '未启用';
+
+  @override
+  String get smartBillingAutoStatusOn => '已开启';
+
+  @override
+  String get smartBillingAutoStatusOff => '未开启';
+
+  @override
+  String get aiTaskCenterTitle => 'AI 任务中心';
+
+  @override
+  String get aiTaskCenterSubtitle => '查看后台进度、待确认账单与近 7 天记录';
+
+  @override
+  String aiTaskBadgePending(int count) {
+    return '$count 笔待确认';
+  }
+
+  @override
+  String aiTaskBadgeRunning(int count) {
+    return '$count 项识别中';
+  }
+
+  @override
+  String aiTaskBadgeFailed(int count) {
+    return '$count 项未完成';
+  }
+
+  @override
+  String get aiTaskBadgeHistory => '近 7 天记录';
+
+  @override
+  String get aiTaskTabPending => '待确认';
+
+  @override
+  String get aiTaskTabRunning => '进行中';
+
+  @override
+  String get aiTaskTabAnomaly => '异常';
+
+  @override
+  String get aiTaskTabDone => '已处理';
+
+  @override
+  String aiTaskHomeBannerPendingTitle(int count) {
+    return '$count 笔 AI 账单待确认';
+  }
+
+  @override
+  String get aiTaskHomeBannerPendingDetail => '点击核对原图、语音原文与分类后入账';
+
+  @override
+  String aiTaskHomeBannerPendingWithRunning(int runningCount) {
+    return '另有 $runningCount 项正在后台识别 · 核对后入账';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningTitle(int count) {
+    return 'AI 正在后台识别（$count）';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningDetail(String source) {
+    return '$source · 可继续浏览或记其他账';
+  }
+
+  @override
+  String aiTaskHomeBannerFailedTitle(int count) {
+    return '$count 项 AI 识别未完成';
+  }
+
+  @override
+  String get aiTaskHomeBannerFailedDetail => '可一键重新识别或带原图手动补记';
+
+  @override
+  String get aiTaskHomeBannerGoReview => '去确认';
+
+  @override
+  String get aiTaskHomeBannerView => '查看';
+
+  @override
+  String get aiTaskSourceImage => '相册图片';
+
+  @override
+  String get aiTaskSourceCamera => '拍照记账';
+
+  @override
+  String get aiTaskSourceVoice => '语音记账';
+
+  @override
+  String get aiTaskSourceScreenshot => '自动截图';
+
+  @override
+  String get aiTaskSourceShare => '分享图片';
+
+  @override
+  String get aiTaskSourceShortcut => '快捷指令';
+
+  @override
+  String aiTaskStageQueued(int ahead) {
+    return '排队等待中（前方还有 $ahead 项）';
+  }
+
+  @override
+  String get aiTaskStagePreparing => '正在准备识别数据…';
+
+  @override
+  String get aiTaskStageTranscribing => '正在将语音转为文字…';
+
+  @override
+  String get aiTaskStageInferring => 'AI 正在解析账单内容…';
+
+  @override
+  String get aiTaskStageMatching => '正在匹配分类与账户…';
+
+  @override
+  String get aiTaskRunningHintReview => '完成后将放入待确认区，可安全离开当前页';
+
+  @override
+  String get aiTaskRunningHintAuto => '完成后将自动入账并通知，可安全离开当前页';
+
+  @override
+  String get aiTaskQueueSerialHint => '串行执行，保护本机内存稳定';
+
+  @override
+  String get aiTaskEvidenceImageTitle => '已暂存原始凭证图片';
+
+  @override
+  String get aiTaskEvidenceImageSubtitle => '点击放大核对原图 · 入账自动附为附件';
+
+  @override
+  String get aiTaskEvidenceImageNoAttach => '点击放大核对原图';
+
+  @override
+  String get aiTaskEvidenceVoiceSubtitle => '语音转写原文 · 核对后可直接入账';
+
+  @override
+  String get aiTaskEvidenceTextSubtitle => '快捷指令传入原文';
+
+  @override
+  String get aiTaskWarningFallbackCategory => '兜底分类';
+
+  @override
+  String get aiTaskWarningMissingAccount => '未匹配账户';
+
+  @override
+  String get aiTaskWarningMissingRate => '外币暂缺汇率（1:1 暂记）';
+
+  @override
+  String get aiTaskWarningPossibleDuplicate => '疑似重复账单';
+
+  @override
+  String get aiTaskWarningLedgerMissing => '目标账本已失效，请修改';
+
+  @override
+  String get aiTaskActionConfirm => '确认入账';
+
+  @override
+  String aiTaskActionConfirmSelected(int count) {
+    return '确认勾选（$count笔）';
+  }
+
+  @override
+  String get aiTaskActionConfirmAll => '全部确认入账';
+
+  @override
+  String get aiTaskActionEdit => '修改';
+
+  @override
+  String get aiTaskActionDiscard => '忽略';
+
+  @override
+  String get aiTaskActionDiscardGroup => '忽略整组';
+
+  @override
+  String get aiTaskActionCancel => '取消任务';
+
+  @override
+  String get aiTaskActionRetry => '重新识别';
+
+  @override
+  String get aiTaskActionManualBook => '手动补记';
+
+  @override
+  String get aiTaskActionDelete => '删除';
+
+  @override
+  String get aiTaskActionClearDone => '清空记录';
+
+  @override
+  String get aiTaskActionMoveToBackground => '转入后台';
+
+  @override
+  String get aiTaskActionViewOriginal => '看原图';
+
+  @override
+  String aiTaskBatchSummary(int count) {
+    return '已选 $count 笔待确认';
+  }
+
+  @override
+  String get aiTaskBatchSub => '确认后写入账本并同步';
+
+  @override
+  String get aiTaskConfirmAllDialogTitle => '全部确认入账？';
+
+  @override
+  String aiTaskConfirmAllDialogBody(int count) {
+    return '将把当前 $count 笔待确认草稿写入对应账本并触发同步。';
+  }
+
+  @override
+  String get aiTaskStatusFailedBadge => '识别失败';
+
+  @override
+  String get aiTaskStatusNoBillBadge => '未检测到账单';
+
+  @override
+  String get aiTaskStatusConfirmedBadge => '已确认入账';
+
+  @override
+  String get aiTaskStatusAutoBookedBadge => '自动入账';
+
+  @override
+  String get aiTaskStatusDiscardedBadge => '已忽略';
+
+  @override
+  String get aiTaskStatusCancelledBadge => '已取消';
+
+  @override
+  String get aiTaskNoBillReason => '未检测到有效支付账单（可能是非账单截图或录音不清）';
+
+  @override
+  String get aiTaskDoneRetentionHint => '本地保留 7 天，过期自动清理暂存文件';
+
+  @override
+  String get aiTaskEmptyPendingTitle => '暂无待确认账单';
+
+  @override
+  String get aiTaskEmptyPendingDescReview => '新的 AI 识别完成后会出现在这里，核对后可一键入账或进完整记账页修改。';
+
+  @override
+  String get aiTaskEmptyPendingDescAuto => '当前为默认自动记账模式；如需先核对再入账，可在智能记账设置中开启待确认区。';
+
+  @override
+  String get aiTaskEmptyRunningTitle => '当前没有进行中的识别任务';
+
+  @override
+  String get aiTaskEmptyRunningDesc => '开启「后台静默执行」后，选图或语音会在这里按序执行，不阻塞前台操作。';
+
+  @override
+  String get aiTaskEmptyAnomalyTitle => '暂无异常或未识别任务';
+
+  @override
+  String get aiTaskEmptyAnomalyDesc => '后台超时、失败或未识别出账单的条目会暂存于此，方便重跑或带原图补记。';
+
+  @override
+  String get aiTaskEmptyDoneTitle => '近 7 天暂无已处理记录';
+
+  @override
+  String get aiTaskEmptyDoneDesc => '已确认入账、后台自动入账及已忽略的任务会在这里保留 7 天。';
+
+  @override
+  String get aiTaskToastQueuedReview => '已转入后台识别，完成后将放入待确认区';
+
+  @override
+  String get aiTaskToastQueuedAuto => '已转入后台识别，完成后将自动记账并通知';
+
+  @override
+  String aiTaskToastConfirmedCount(int count) {
+    return '已确认入账 $count 笔';
+  }
+
+  @override
+  String aiTaskToastConfirmedPartial(int confirmed, int skipped) {
+    return '已确认 $confirmed 笔，跳过 $skipped 笔异常项';
+  }
+
+  @override
+  String get aiTaskToastDiscarded => '已忽略并清理暂存文件';
+
+  @override
+  String get aiTaskToastRetried => '已重新加入后台识别队列';
+
+  @override
+  String get aiTaskToastRetryMediaMissing => '原始凭证文件已失效，请手动补记';
+
+  @override
+  String get aiTaskToastCancelled => '已取消该识别任务';
+
+  @override
+  String get aiTaskToastDoneCleared => '已清空历史记录';
+
+  @override
+  String aiTaskToastPendingReady(int count) {
+    return 'AI 识别完成，有 $count 笔账单待确认';
+  }
+
+  @override
+  String aiTaskToastAutoBooked(String amount) {
+    return '后台自动记账成功：$amount';
+  }
+
+  @override
+  String get aiTaskToastFailed => '后台识别未完成，可在任务中心重试';
+
+  @override
+  String aiTaskEditorBannerVoice(String text) {
+    return '语音原文：$text';
+  }
+
+  @override
+  String aiTaskEditorBannerImage(String source) {
+    return '已关联$source原始凭证，保存后自动作为附件';
+  }
+
+  @override
+  String aiTaskEditorBannerText(String text) {
+    return '识别原文：$text';
+  }
+
+  @override
+  String get aiTaskNotifyChannelName => 'AI 识别任务通知';
+
+  @override
+  String get aiTaskNotifyChannelDesc => '后台 AI 识别进度、待确认提醒与自动记账结果';
+
+  @override
+  String get aiTaskBgServiceTitle => '蜜蜂记账正在识别账单';
+
+  @override
+  String aiTaskBgServiceBody(int count) {
+    return '后台队列剩余 $count 项任务，完成后将自动停止';
+  }
+
+  @override
+  String aiTaskNotifyPendingTitle(int count) {
+    return '$count 笔 AI 账单待确认';
+  }
+
+  @override
+  String aiTaskNotifyPendingBody(String amount, String note) {
+    return '金额 $amount · $note，点击进入任务中心核对';
+  }
+
+  @override
+  String get aiTaskNotifyTapToReview => '点击打开 AI 任务中心核对并入账';
+
+  @override
+  String get aiTaskNotifyIosPausedTitle => '后台识别已暂存';
+
+  @override
+  String get aiTaskNotifyIosPausedBody => '受系统后台时长限制，下次打开蜜蜂记账将自动继续识别';
+
+  @override
+  String get aiTaskErrorInterrupted => '应用在识别途中被系统关闭，可点击重新识别';
+
+  @override
+  String get aiTaskErrorMediaMissing => '原始图片或录音文件已不存在';
+
+  @override
+  String get aiTaskAccountUnmatched => '未指定账户';
+
+  @override
+  String get storageAiTaskCache => 'AI 任务暂存文件';
+
+  @override
+  String storageClearAiTaskCacheMessage(String size) {
+    return '将清理已完成或过期的 AI 任务暂存文件（$size），不会影响进行中或待确认的任务。';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -11027,13 +11602,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get aiConsentTitle => '開啟 AI 功能前,請知悉';
+  String get aiConsentTitle => '使用雲端 AI 服務前';
 
   @override
-  String get aiConsentBody => 'AI 功能需將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。開啟即表示你同意上述資料共享。';
+  String get aiConsentBody => '雲端 AI 功能會將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。同意後可使用雲端 AI 服務。';
 
   @override
-  String get aiConsentAgree => '同意並開啟';
+  String get aiConsentAgree => '同意';
 
   @override
   String get aboutPrivacyPolicy => '隱私政策';
@@ -15458,7 +16033,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiSettingsTitle => 'AI 小助手';
 
   @override
-  String get aiSettingsSubtitle => '設定 AI 模型和識別策略';
+  String get aiSettingsSubtitle => '設定 AI 服務商和能力綁定';
 
   @override
   String get aiEnableTitle => '啟用 AI 小助手';
@@ -16584,6 +17159,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get agentRecordIncomplete => '未識別到完整的記帳資訊，請補充金額和用途後重試。';
 
   @override
+  String get agentRecordNotSaved => '這筆帳未寫入帳本，請重試。';
+
+  @override
   String agentRecordChooseSubcategory(String parent, String choices) {
     return '這次還沒記帳。請在原記帳內容裡加上「$parent」下的一個子分類，再傳給我。可選分類有 $choices。';
   }
@@ -16912,7 +17490,158 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiPromptAdvancedSettings => '進階設定';
 
   @override
-  String get aiAdvancedSettingsDesc => '模型選擇、執行策略、本地模型、提示詞';
+  String get aiAdvancedSettingsDesc => '自訂帳單辨識提示詞';
+
+  @override
+  String get aiCloudConsentRequired => '請在 AI 設定中選擇雲端服務商並同意資料共享。';
+
+  @override
+  String get aiOnDeviceProvider => '本機';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return '文字模型 · 約 $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return '基礎模型 · 約 $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => '移除基礎模型後，本機文字對話和圖片理解會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceVisionTitle => '視覺擴充';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return '約 $size · 與基礎模型搭配使用';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => '請先下載基礎模型';
+
+  @override
+  String get aiOnDeviceVisionDownload => '下載視覺擴充';
+
+  @override
+  String get aiOnDeviceVisionTest => '測試圖片理解';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => '測試通過，本機模型已辨識示例圖片。';
+
+  @override
+  String get aiOnDeviceVisionRemove => '移除視覺擴充';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => '移除視覺擴充後，本機圖片理解會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => '在「能力綁定 → 圖片理解」選擇本機後，可離線辨識照片中的帳單。';
+
+  @override
+  String get aiOnDeviceVisionRecovery => '本機圖片理解暫時無法使用。請在 AI 設定中檢查基礎模型和視覺擴充，或選擇其他圖片服務商。';
+
+  @override
+  String get aiOnDeviceInvalidImage => '無法讀取這張圖片，請換一張重試。';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return '語音模型 · 約 $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => '下載語音模型';
+
+  @override
+  String get aiOnDeviceSpeechTest => '測試語音轉文字';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return '範例轉寫：$transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => '移除語音模型';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => '移除後，本機語音轉文字會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => '在「能力綁定 → 語音轉文字」選擇本機。將「文字對話」也選為本機，即可離線完成語音記帳。';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => '本機語音轉文字暫時無法使用。請在 AI 設定中檢查語音模型，或選擇其他語音服務商。';
+
+  @override
+  String get aiOnDeviceInvalidAudio => '無法讀取這段錄音，請重新錄製。';
+
+  @override
+  String get aiOnDevicePending => '待下載';
+
+  @override
+  String get aiOnDeviceDownloading => '正在下載模型';
+
+  @override
+  String get aiOnDevicePaused => '下載已暫停';
+
+  @override
+  String get aiOnDeviceVerifying => '正在驗證模型檔案';
+
+  @override
+  String get aiOnDeviceReady => '可使用';
+
+  @override
+  String get aiOnDeviceDownloadFailed => '下載中斷，請檢查網路後繼續。';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => '模型檔案驗證失敗，請重新下載。';
+
+  @override
+  String get aiOnDeviceStorageFailed => '無法存取模型，請檢查裝置空間後重試。';
+
+  @override
+  String get aiOnDeviceDownload => '下載模型';
+
+  @override
+  String get aiOnDeviceResume => '繼續下載';
+
+  @override
+  String get aiOnDevicePause => '暫停';
+
+  @override
+  String get aiOnDeviceRemove => '移除模型';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => '移除模型會釋放儲存空間。若已選用本機，重新下載後可繼續使用，也可以手動切換服務商。';
+
+  @override
+  String get aiOnDeviceTest => '測試模型';
+
+  @override
+  String get aiOnDeviceTestPassed => '測試通過，本機模型已完成範例工具呼叫。';
+
+  @override
+  String get aiOnDeviceDownloadHint => '安裝模型後，文字對話可在離線時執行。';
+
+  @override
+  String get aiOnDeviceChooseHint => '在「能力綁定 → 文字對話」選擇本機後，AI 助手會使用此模型。';
+
+  @override
+  String get aiOnDeviceUnsupported => '目前裝置或 App 版本無法執行本機模型。';
+
+  @override
+  String get aiOnDeviceRecovery => '本機模型無法使用。請在 AI 設定中檢查模型，或選擇其他文字服務商。';
+
+  @override
+  String get aiOnDeviceContextTooLong => '這次對話超出本機模型的處理長度。請縮短問題或開啟新對話。';
+
+  @override
+  String get aiOnDeviceTimedOut => '本機模型處理逾時，請重試。';
+
+  @override
+  String get aiOnDeviceFailed => '本機模型未能完成這次請求，請重試。';
 
   @override
   String get aiPromptEditEntry => '提示詞編輯';
@@ -21356,4 +22085,425 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pollLoadFailed => '無法載入投票頁，請檢查網路或使用瀏覽器開啟';
+
+  @override
+  String get smartBillingGroupAiAndTasks => 'AI 與任務';
+
+  @override
+  String get smartBillingGroupExecution => '辨識與入帳方式';
+
+  @override
+  String get smartBillingGroupAutomation => '系統自動化觸發';
+
+  @override
+  String get smartBillingGroupPreferences => '記帳偏好';
+
+  @override
+  String get smartBillingGroupGuide => '使用指南';
+
+  @override
+  String get smartBillingGuideAccordionTitle => '觸發方式說明';
+
+  @override
+  String get smartBillingGuideAccordionSubtitle => '長按底部「記帳」可使用拍照、相簿、語音記帳';
+
+  @override
+  String get smartBillingBackgroundModeTitle => '背景靜默執行';
+
+  @override
+  String get smartBillingBackgroundModeDesc => '選圖、拍照或語音後立即返回，辨識完成後通知結果';
+
+  @override
+  String get smartBillingReviewModeTitle => '辨識結果先進入待確認區';
+
+  @override
+  String get smartBillingReviewModeDesc => '預設自動辨識並自動記帳；開啟後先在任務中心核對再入帳';
+
+  @override
+  String get smartBillingModeSummaryDefault => '目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。';
+
+  @override
+  String get smartBillingModeSummaryBgAuto => '目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。';
+
+  @override
+  String get smartBillingModeSummaryFgReview => '目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫帳本，單筆開啟完整記帳頁核對儲存，多筆進任務中心處理。';
+
+  @override
+  String get smartBillingModeSummaryBgReview => '目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。';
+
+  @override
+  String get smartBillingAiStatusEnabled => '已啟用';
+
+  @override
+  String get smartBillingAiStatusDisabled => '未啟用';
+
+  @override
+  String get smartBillingAutoStatusOn => '已開啟';
+
+  @override
+  String get smartBillingAutoStatusOff => '未開啟';
+
+  @override
+  String get aiTaskCenterTitle => 'AI 任務中心';
+
+  @override
+  String get aiTaskCenterSubtitle => '檢視背景進度、待確認帳單與近 7 天紀錄';
+
+  @override
+  String aiTaskBadgePending(int count) {
+    return '$count 筆待確認';
+  }
+
+  @override
+  String aiTaskBadgeRunning(int count) {
+    return '$count 項辨識中';
+  }
+
+  @override
+  String aiTaskBadgeFailed(int count) {
+    return '$count 項未完成';
+  }
+
+  @override
+  String get aiTaskBadgeHistory => '近 7 天紀錄';
+
+  @override
+  String get aiTaskTabPending => '待確認';
+
+  @override
+  String get aiTaskTabRunning => '進行中';
+
+  @override
+  String get aiTaskTabAnomaly => '異常';
+
+  @override
+  String get aiTaskTabDone => '已處理';
+
+  @override
+  String aiTaskHomeBannerPendingTitle(int count) {
+    return '$count 筆 AI 帳單待確認';
+  }
+
+  @override
+  String get aiTaskHomeBannerPendingDetail => '點擊核對原圖、語音原文與分類後入帳';
+
+  @override
+  String aiTaskHomeBannerPendingWithRunning(int runningCount) {
+    return '另有 $runningCount 項正在背景辨識 · 核對後入帳';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningTitle(int count) {
+    return 'AI 正在背景辨識（$count）';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningDetail(String source) {
+    return '$source · 可繼續瀏覽或記其他帳';
+  }
+
+  @override
+  String aiTaskHomeBannerFailedTitle(int count) {
+    return '$count 項 AI 辨識未完成';
+  }
+
+  @override
+  String get aiTaskHomeBannerFailedDetail => '可一鍵重新辨識或帶原圖手動補記';
+
+  @override
+  String get aiTaskHomeBannerGoReview => '去確認';
+
+  @override
+  String get aiTaskHomeBannerView => '檢視';
+
+  @override
+  String get aiTaskSourceImage => '相簿圖片';
+
+  @override
+  String get aiTaskSourceCamera => '拍照記帳';
+
+  @override
+  String get aiTaskSourceVoice => '語音記帳';
+
+  @override
+  String get aiTaskSourceScreenshot => '自動截圖';
+
+  @override
+  String get aiTaskSourceShare => '分享圖片';
+
+  @override
+  String get aiTaskSourceShortcut => '捷徑指令';
+
+  @override
+  String aiTaskStageQueued(int ahead) {
+    return '排隊等待中（前方還有 $ahead 項）';
+  }
+
+  @override
+  String get aiTaskStagePreparing => '正在準備辨識資料…';
+
+  @override
+  String get aiTaskStageTranscribing => '正在將語音轉為文字…';
+
+  @override
+  String get aiTaskStageInferring => 'AI 正在解析帳單內容…';
+
+  @override
+  String get aiTaskStageMatching => '正在配對分類與帳戶…';
+
+  @override
+  String get aiTaskRunningHintReview => '完成後將放入待確認區，可安全離開目前頁面';
+
+  @override
+  String get aiTaskRunningHintAuto => '完成後將自動入帳並通知，可安全離開目前頁面';
+
+  @override
+  String get aiTaskQueueSerialHint => '串行執行，保護本機記憶體穩定';
+
+  @override
+  String get aiTaskEvidenceImageTitle => '已暫存原始憑證圖片';
+
+  @override
+  String get aiTaskEvidenceImageSubtitle => '點擊放大核對原圖 · 入帳自動附為附件';
+
+  @override
+  String get aiTaskEvidenceImageNoAttach => '點擊放大核對原圖';
+
+  @override
+  String get aiTaskEvidenceVoiceSubtitle => '語音轉寫原文 · 核對後可直接入帳';
+
+  @override
+  String get aiTaskEvidenceTextSubtitle => '捷徑傳入原文';
+
+  @override
+  String get aiTaskWarningFallbackCategory => '預設分類';
+
+  @override
+  String get aiTaskWarningMissingAccount => '未配對帳戶';
+
+  @override
+  String get aiTaskWarningMissingRate => '外幣暫缺匯率（1:1 暫記）';
+
+  @override
+  String get aiTaskWarningPossibleDuplicate => '疑似重複帳單';
+
+  @override
+  String get aiTaskWarningLedgerMissing => '目標帳本已失效，請修改';
+
+  @override
+  String get aiTaskActionConfirm => '確認入帳';
+
+  @override
+  String aiTaskActionConfirmSelected(int count) {
+    return '確認勾選（$count筆）';
+  }
+
+  @override
+  String get aiTaskActionConfirmAll => '全部確認入帳';
+
+  @override
+  String get aiTaskActionEdit => '修改';
+
+  @override
+  String get aiTaskActionDiscard => '忽略';
+
+  @override
+  String get aiTaskActionDiscardGroup => '忽略整組';
+
+  @override
+  String get aiTaskActionCancel => '取消任務';
+
+  @override
+  String get aiTaskActionRetry => '重新辨識';
+
+  @override
+  String get aiTaskActionManualBook => '手動補記';
+
+  @override
+  String get aiTaskActionDelete => '刪除';
+
+  @override
+  String get aiTaskActionClearDone => '清空紀錄';
+
+  @override
+  String get aiTaskActionMoveToBackground => '轉入背景';
+
+  @override
+  String get aiTaskActionViewOriginal => '看原圖';
+
+  @override
+  String aiTaskBatchSummary(int count) {
+    return '已選 $count 筆待確認';
+  }
+
+  @override
+  String get aiTaskBatchSub => '確認後寫入帳本並同步';
+
+  @override
+  String get aiTaskConfirmAllDialogTitle => '全部確認入帳？';
+
+  @override
+  String aiTaskConfirmAllDialogBody(int count) {
+    return '將把目前 $count 筆待確認草稿寫入對應帳本並觸發同步。';
+  }
+
+  @override
+  String get aiTaskStatusFailedBadge => '辨識失敗';
+
+  @override
+  String get aiTaskStatusNoBillBadge => '未偵測到帳單';
+
+  @override
+  String get aiTaskStatusConfirmedBadge => '已確認入帳';
+
+  @override
+  String get aiTaskStatusAutoBookedBadge => '自動入帳';
+
+  @override
+  String get aiTaskStatusDiscardedBadge => '已忽略';
+
+  @override
+  String get aiTaskStatusCancelledBadge => '已取消';
+
+  @override
+  String get aiTaskNoBillReason => '未偵測到有效支付帳單（可能是非帳單截圖或錄音不清）';
+
+  @override
+  String get aiTaskDoneRetentionHint => '本機保留 7 天，過期自動清理暫存檔案';
+
+  @override
+  String get aiTaskEmptyPendingTitle => '暫無待確認帳單';
+
+  @override
+  String get aiTaskEmptyPendingDescReview => '新的 AI 辨識完成後會出現在這裡，核對後可一鍵入帳或進完整記帳頁修改。';
+
+  @override
+  String get aiTaskEmptyPendingDescAuto => '目前為預設自動記帳模式；如需先核對再入帳，可在智慧記帳設定中開啟待確認區。';
+
+  @override
+  String get aiTaskEmptyRunningTitle => '目前沒有進行中的辨識任務';
+
+  @override
+  String get aiTaskEmptyRunningDesc => '開啟「背景靜默執行」後，選圖或語音會在這裡依序執行，不阻塞前景操作。';
+
+  @override
+  String get aiTaskEmptyAnomalyTitle => '暫無異常或未辨識任務';
+
+  @override
+  String get aiTaskEmptyAnomalyDesc => '背景逾時、失敗或未辨識出帳單的項目會暫存於此，方便重跑或帶原圖補記。';
+
+  @override
+  String get aiTaskEmptyDoneTitle => '近 7 天暫無已處理紀錄';
+
+  @override
+  String get aiTaskEmptyDoneDesc => '已確認入帳、背景自動入帳及已忽略的任務會在這裡保留 7 天。';
+
+  @override
+  String get aiTaskToastQueuedReview => '已轉入背景辨識，完成後將放入待確認區';
+
+  @override
+  String get aiTaskToastQueuedAuto => '已轉入背景辨識，完成後將自動記帳並通知';
+
+  @override
+  String aiTaskToastConfirmedCount(int count) {
+    return '已確認入帳 $count 筆';
+  }
+
+  @override
+  String aiTaskToastConfirmedPartial(int confirmed, int skipped) {
+    return '已確認 $confirmed 筆，跳過 $skipped 筆異常項';
+  }
+
+  @override
+  String get aiTaskToastDiscarded => '已忽略並清理暫存檔案';
+
+  @override
+  String get aiTaskToastRetried => '已重新加入背景辨識佇列';
+
+  @override
+  String get aiTaskToastRetryMediaMissing => '原始憑證檔案已失效，請手動補記';
+
+  @override
+  String get aiTaskToastCancelled => '已取消該辨識任務';
+
+  @override
+  String get aiTaskToastDoneCleared => '已清空歷史紀錄';
+
+  @override
+  String aiTaskToastPendingReady(int count) {
+    return 'AI 辨識完成，有 $count 筆帳單待確認';
+  }
+
+  @override
+  String aiTaskToastAutoBooked(String amount) {
+    return '背景自動記帳成功：$amount';
+  }
+
+  @override
+  String get aiTaskToastFailed => '背景辨識未完成，可在任務中心重試';
+
+  @override
+  String aiTaskEditorBannerVoice(String text) {
+    return '語音原文：$text';
+  }
+
+  @override
+  String aiTaskEditorBannerImage(String source) {
+    return '已關聯$source原始憑證，儲存後自動作為附件';
+  }
+
+  @override
+  String aiTaskEditorBannerText(String text) {
+    return '辨識原文：$text';
+  }
+
+  @override
+  String get aiTaskNotifyChannelName => 'AI 辨識任務通知';
+
+  @override
+  String get aiTaskNotifyChannelDesc => '背景 AI 辨識進度、待確認提醒與自動記帳結果';
+
+  @override
+  String get aiTaskBgServiceTitle => '蜜蜂記帳正在辨識帳單';
+
+  @override
+  String aiTaskBgServiceBody(int count) {
+    return '背景佇列剩餘 $count 項任務，完成後將自動停止';
+  }
+
+  @override
+  String aiTaskNotifyPendingTitle(int count) {
+    return '$count 筆 AI 帳單待確認';
+  }
+
+  @override
+  String aiTaskNotifyPendingBody(String amount, String note) {
+    return '金額 $amount · $note，點擊進入任務中心核對';
+  }
+
+  @override
+  String get aiTaskNotifyTapToReview => '點擊開啟 AI 任務中心核對並入帳';
+
+  @override
+  String get aiTaskNotifyIosPausedTitle => '背景辨識已暫存';
+
+  @override
+  String get aiTaskNotifyIosPausedBody => '受系統背景時長限制，下次開啟蜜蜂記帳將自動繼續辨識';
+
+  @override
+  String get aiTaskErrorInterrupted => '應用程式在辨識途中被系統關閉，可點擊重新辨識';
+
+  @override
+  String get aiTaskErrorMediaMissing => '原始圖片或錄音檔案已不存在';
+
+  @override
+  String get aiTaskAccountUnmatched => '未指定帳戶';
+
+  @override
+  String get storageAiTaskCache => 'AI 任務暫存檔案';
+
+  @override
+  String storageClearAiTaskCacheMessage(String size) {
+    return '將清理已完成或過期的 AI 任務暫存檔案（$size），不會影響進行中或待確認的任務。';
+  }
 }

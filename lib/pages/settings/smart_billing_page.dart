@@ -19,9 +19,11 @@ class SmartBillingPage extends ConsumerWidget {
           child: BeePageBody(eager: true, children: [
         Text(l.smartBillingPageSubtitle,
             style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
-        const SmartBillingEntries(),
+        const SmartBillingCoreSection(),
+        const SmartBillingExecutionSection(),
+        const SmartBillingAutomationSection(),
         const SmartBillingPreferences(),
-        const SmartBillingVoicePreferences()
+        const SmartBillingGuideSection(),
       ]))
     ]));
   }

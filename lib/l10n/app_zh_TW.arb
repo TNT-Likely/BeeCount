@@ -30,9 +30,9 @@
     "agentQueryPartial": "仍有查詢尚未完成，可以接著核對。",
     "agentMonthlyReview": "回顧這個帳期",
     "agentMonthlyReviewPrompt": "回顧洞察頁選取的帳期，對比上一個可比期間的收支與分類，解釋最大的變化。",
-    "aiConsentTitle": "開啟 AI 功能前,請知悉",
-    "aiConsentBody": "AI 功能需將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。開啟即表示你同意上述資料共享。",
-    "aiConsentAgree": "同意並開啟",
+    "aiConsentTitle": "使用雲端 AI 服務前",
+    "aiConsentBody": "雲端 AI 功能會將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。同意後可使用雲端 AI 服務。",
+    "aiConsentAgree": "同意",
     "aboutPrivacyPolicy": "隱私政策",
     "aboutChangelog": "更新日誌",
     "about": "關於",
@@ -265,7 +265,54 @@
     "aiPromptInsertVarSection": "插入 {name} 段落",
     "aiPromptVarSectionInserted": "已追加 {name} 段落，確認後儲存",
     "aiPromptAdvancedSettings": "進階設定",
-    "aiAdvancedSettingsDesc": "模型選擇、執行策略、本地模型、提示詞",
+    "aiAdvancedSettingsDesc": "自訂帳單辨識提示詞",
+    "aiCloudConsentRequired": "請在 AI 設定中選擇雲端服務商並同意資料共享。",
+    "aiOnDeviceProvider": "本機",
+    "aiOnDeviceModelSize": "文字模型 · 約 {size}",
+    "aiOnDeviceBaseSize": "基礎模型 · 約 {size}",
+    "aiOnDeviceBaseRemoveConfirm": "移除基礎模型後，本機文字對話和圖片理解會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceVisionTitle": "視覺擴充",
+    "aiOnDeviceVisionSize": "約 {size} · 與基礎模型搭配使用",
+    "aiOnDeviceVisionNeedsBase": "請先下載基礎模型",
+    "aiOnDeviceVisionDownload": "下載視覺擴充",
+    "aiOnDeviceVisionTest": "測試圖片理解",
+    "aiOnDeviceVisionTestPassed": "測試通過，本機模型已辨識示例圖片。",
+    "aiOnDeviceVisionRemove": "移除視覺擴充",
+    "aiOnDeviceVisionRemoveConfirm": "移除視覺擴充後，本機圖片理解會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceVisionChooseHint": "在「能力綁定 → 圖片理解」選擇本機後，可離線辨識照片中的帳單。",
+    "aiOnDeviceVisionRecovery": "本機圖片理解暫時無法使用。請在 AI 設定中檢查基礎模型和視覺擴充，或選擇其他圖片服務商。",
+    "aiOnDeviceInvalidImage": "無法讀取這張圖片，請換一張重試。",
+    "aiOnDeviceSpeechSize": "語音模型 · 約 {size}",
+    "aiOnDeviceSpeechDownload": "下載語音模型",
+    "aiOnDeviceSpeechTest": "測試語音轉文字",
+    "aiOnDeviceSpeechTestPassed": "範例轉寫：{transcript}",
+    "aiOnDeviceSpeechRemove": "移除語音模型",
+    "aiOnDeviceSpeechRemoveConfirm": "移除後，本機語音轉文字會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceSpeechChooseHint": "在「能力綁定 → 語音轉文字」選擇本機。將「文字對話」也選為本機，即可離線完成語音記帳。",
+    "aiOnDeviceSpeechRecovery": "本機語音轉文字暫時無法使用。請在 AI 設定中檢查語音模型，或選擇其他語音服務商。",
+    "aiOnDeviceInvalidAudio": "無法讀取這段錄音，請重新錄製。",
+    "aiOnDevicePending": "待下載",
+    "aiOnDeviceDownloading": "正在下載模型",
+    "aiOnDevicePaused": "下載已暫停",
+    "aiOnDeviceVerifying": "正在驗證模型檔案",
+    "aiOnDeviceReady": "可使用",
+    "aiOnDeviceDownloadFailed": "下載中斷，請檢查網路後繼續。",
+    "aiOnDeviceIntegrityFailed": "模型檔案驗證失敗，請重新下載。",
+    "aiOnDeviceStorageFailed": "無法存取模型，請檢查裝置空間後重試。",
+    "aiOnDeviceDownload": "下載模型",
+    "aiOnDeviceResume": "繼續下載",
+    "aiOnDevicePause": "暫停",
+    "aiOnDeviceRemove": "移除模型",
+    "aiOnDeviceRemoveConfirm": "移除模型會釋放儲存空間。若已選用本機，重新下載後可繼續使用，也可以手動切換服務商。",
+    "aiOnDeviceTest": "測試模型",
+    "aiOnDeviceTestPassed": "測試通過，本機模型已完成範例工具呼叫。",
+    "aiOnDeviceDownloadHint": "安裝模型後，文字對話可在離線時執行。",
+    "aiOnDeviceChooseHint": "在「能力綁定 → 文字對話」選擇本機後，AI 助手會使用此模型。",
+    "aiOnDeviceUnsupported": "目前裝置或 App 版本無法執行本機模型。",
+    "aiOnDeviceRecovery": "本機模型無法使用。請在 AI 設定中檢查模型，或選擇其他文字服務商。",
+    "aiOnDeviceContextTooLong": "這次對話超出本機模型的處理長度。請縮短問題或開啟新對話。",
+    "aiOnDeviceTimedOut": "本機模型處理逾時，請重試。",
+    "aiOnDeviceFailed": "本機模型未能完成這次請求，請重試。",
     "aiPromptContent": "提示詞內容",
     "aiPromptEditEntry": "提示詞編輯",
     "aiPromptEditEntryDesc": "自訂 AI 帳單識別提示詞，可分享給其他使用者",
@@ -308,7 +355,7 @@
     "aiQuickCommandSavingTipsDesc": "個性化省錢建議",
     "aiQuickCommandSavingTipsPrompt": "請根據以下資料給出實用的省錢建議：\n\n[categoryStats]\n\n[recentTrends]\n\n請給出3-5條具體可行的建議。請用繁體中文回覆。",
     "aiQuickCommandSavingTipsTitle": "省錢小貼士",
-    "aiSettingsSubtitle": "設定 AI 模型和識別策略",
+    "aiSettingsSubtitle": "設定 AI 服務商和能力綁定",
     "aiSettingsTitle": "AI 小助手",
     "aiStrategyCloudFirst": "雲端優先",
     "aiStrategyCloudFirstDesc": "優先使用雲端 API，失敗後降級到本機",
@@ -3382,6 +3429,7 @@
     "agentQueryValidationFailed": "查詢參數未能修正，目前無法給出可靠結果。請重試。",
     "agentRecordCreated": "已建立 {count} 筆帳單。",
     "agentRecordIncomplete": "未識別到完整的記帳資訊，請補充金額和用途後重試。",
+    "agentRecordNotSaved": "這筆帳未寫入帳本，請重試。",
     "agentRecordChooseSubcategory": "這次還沒記帳。請在原記帳內容裡加上「{parent}」下的一個子分類，再傳給我。可選分類有 {choices}。",
     "agentRunCancelled": "本次操作已停止。",
     "agentRunFailed": "AI 服務暫時無法使用，請稍後重試。",
@@ -4176,5 +4224,247 @@
       }
     }
   },
-  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟"
+  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
+  "smartBillingGroupAiAndTasks": "AI 與任務",
+  "smartBillingGroupExecution": "辨識與入帳方式",
+  "smartBillingGroupAutomation": "系統自動化觸發",
+  "smartBillingGroupPreferences": "記帳偏好",
+  "smartBillingGroupGuide": "使用指南",
+  "smartBillingGuideAccordionTitle": "觸發方式說明",
+  "smartBillingGuideAccordionSubtitle": "長按底部「記帳」可使用拍照、相簿、語音記帳",
+  "smartBillingBackgroundModeTitle": "背景靜默執行",
+  "smartBillingBackgroundModeDesc": "選圖、拍照或語音後立即返回，辨識完成後通知結果",
+  "smartBillingReviewModeTitle": "辨識結果先進入待確認區",
+  "smartBillingReviewModeDesc": "預設自動辨識並自動記帳；開啟後先在任務中心核對再入帳",
+  "smartBillingModeSummaryDefault": "目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。",
+  "smartBillingModeSummaryBgAuto": "目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。",
+  "smartBillingModeSummaryFgReview": "目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫帳本，單筆開啟完整記帳頁核對儲存，多筆進任務中心處理。",
+  "smartBillingModeSummaryBgReview": "目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。",
+  "smartBillingAiStatusEnabled": "已啟用",
+  "smartBillingAiStatusDisabled": "未啟用",
+  "smartBillingAutoStatusOn": "已開啟",
+  "smartBillingAutoStatusOff": "未開啟",
+  "aiTaskCenterTitle": "AI 任務中心",
+  "aiTaskCenterSubtitle": "檢視背景進度、待確認帳單與近 7 天紀錄",
+  "aiTaskBadgePending": "{count} 筆待確認",
+  "@aiTaskBadgePending": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskBadgeRunning": "{count} 項辨識中",
+  "@aiTaskBadgeRunning": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskBadgeFailed": "{count} 項未完成",
+  "@aiTaskBadgeFailed": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskBadgeHistory": "近 7 天紀錄",
+  "aiTaskTabPending": "待確認",
+  "aiTaskTabRunning": "進行中",
+  "aiTaskTabAnomaly": "異常",
+  "aiTaskTabDone": "已處理",
+  "aiTaskHomeBannerPendingTitle": "{count} 筆 AI 帳單待確認",
+  "@aiTaskHomeBannerPendingTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskHomeBannerPendingDetail": "點擊核對原圖、語音原文與分類後入帳",
+  "aiTaskHomeBannerPendingWithRunning": "另有 {runningCount} 項正在背景辨識 · 核對後入帳",
+  "@aiTaskHomeBannerPendingWithRunning": {
+    "placeholders": {
+      "runningCount": { "type": "int" }
+    }
+  },
+  "aiTaskHomeBannerRunningTitle": "AI 正在背景辨識（{count}）",
+  "@aiTaskHomeBannerRunningTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskHomeBannerRunningDetail": "{source} · 可繼續瀏覽或記其他帳",
+  "@aiTaskHomeBannerRunningDetail": {
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "aiTaskHomeBannerFailedTitle": "{count} 項 AI 辨識未完成",
+  "@aiTaskHomeBannerFailedTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskHomeBannerFailedDetail": "可一鍵重新辨識或帶原圖手動補記",
+  "aiTaskHomeBannerGoReview": "去確認",
+  "aiTaskHomeBannerView": "檢視",
+  "aiTaskSourceImage": "相簿圖片",
+  "aiTaskSourceCamera": "拍照記帳",
+  "aiTaskSourceVoice": "語音記帳",
+  "aiTaskSourceScreenshot": "自動截圖",
+  "aiTaskSourceShare": "分享圖片",
+  "aiTaskSourceShortcut": "捷徑指令",
+  "aiTaskStageQueued": "排隊等待中（前方還有 {ahead} 項）",
+  "@aiTaskStageQueued": {
+    "placeholders": {
+      "ahead": { "type": "int" }
+    }
+  },
+  "aiTaskStagePreparing": "正在準備辨識資料…",
+  "aiTaskStageTranscribing": "正在將語音轉為文字…",
+  "aiTaskStageInferring": "AI 正在解析帳單內容…",
+  "aiTaskStageMatching": "正在配對分類與帳戶…",
+  "aiTaskRunningHintReview": "完成後將放入待確認區，可安全離開目前頁面",
+  "aiTaskRunningHintAuto": "完成後將自動入帳並通知，可安全離開目前頁面",
+  "aiTaskQueueSerialHint": "串行執行，保護本機記憶體穩定",
+  "aiTaskEvidenceImageTitle": "已暫存原始憑證圖片",
+  "aiTaskEvidenceImageSubtitle": "點擊放大核對原圖 · 入帳自動附為附件",
+  "aiTaskEvidenceImageNoAttach": "點擊放大核對原圖",
+  "aiTaskEvidenceVoiceSubtitle": "語音轉寫原文 · 核對後可直接入帳",
+  "aiTaskEvidenceTextSubtitle": "捷徑傳入原文",
+  "aiTaskWarningFallbackCategory": "預設分類",
+  "aiTaskWarningMissingAccount": "未配對帳戶",
+  "aiTaskWarningMissingRate": "外幣暫缺匯率（1:1 暫記）",
+  "aiTaskWarningPossibleDuplicate": "疑似重複帳單",
+  "aiTaskWarningLedgerMissing": "目標帳本已失效，請修改",
+  "aiTaskActionConfirm": "確認入帳",
+  "aiTaskActionConfirmSelected": "確認勾選（{count}筆）",
+  "@aiTaskActionConfirmSelected": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskActionConfirmAll": "全部確認入帳",
+  "aiTaskActionEdit": "修改",
+  "aiTaskActionDiscard": "忽略",
+  "aiTaskActionDiscardGroup": "忽略整組",
+  "aiTaskActionCancel": "取消任務",
+  "aiTaskActionRetry": "重新辨識",
+  "aiTaskActionManualBook": "手動補記",
+  "aiTaskActionDelete": "刪除",
+  "aiTaskActionClearDone": "清空紀錄",
+  "aiTaskActionMoveToBackground": "轉入背景",
+  "aiTaskActionViewOriginal": "看原圖",
+  "aiTaskBatchSummary": "已選 {count} 筆待確認",
+  "@aiTaskBatchSummary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskBatchSub": "確認後寫入帳本並同步",
+  "aiTaskConfirmAllDialogTitle": "全部確認入帳？",
+  "aiTaskConfirmAllDialogBody": "將把目前 {count} 筆待確認草稿寫入對應帳本並觸發同步。",
+  "@aiTaskConfirmAllDialogBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskStatusFailedBadge": "辨識失敗",
+  "aiTaskStatusNoBillBadge": "未偵測到帳單",
+  "aiTaskStatusConfirmedBadge": "已確認入帳",
+  "aiTaskStatusAutoBookedBadge": "自動入帳",
+  "aiTaskStatusDiscardedBadge": "已忽略",
+  "aiTaskStatusCancelledBadge": "已取消",
+  "aiTaskNoBillReason": "未偵測到有效支付帳單（可能是非帳單截圖或錄音不清）",
+  "aiTaskDoneRetentionHint": "本機保留 7 天，過期自動清理暫存檔案",
+  "aiTaskEmptyPendingTitle": "暫無待確認帳單",
+  "aiTaskEmptyPendingDescReview": "新的 AI 辨識完成後會出現在這裡，核對後可一鍵入帳或進完整記帳頁修改。",
+  "aiTaskEmptyPendingDescAuto": "目前為預設自動記帳模式；如需先核對再入帳，可在智慧記帳設定中開啟待確認區。",
+  "aiTaskEmptyRunningTitle": "目前沒有進行中的辨識任務",
+  "aiTaskEmptyRunningDesc": "開啟「背景靜默執行」後，選圖或語音會在這裡依序執行，不阻塞前景操作。",
+  "aiTaskEmptyAnomalyTitle": "暫無異常或未辨識任務",
+  "aiTaskEmptyAnomalyDesc": "背景逾時、失敗或未辨識出帳單的項目會暫存於此，方便重跑或帶原圖補記。",
+  "aiTaskEmptyDoneTitle": "近 7 天暫無已處理紀錄",
+  "aiTaskEmptyDoneDesc": "已確認入帳、背景自動入帳及已忽略的任務會在這裡保留 7 天。",
+  "aiTaskToastQueuedReview": "已轉入背景辨識，完成後將放入待確認區",
+  "aiTaskToastQueuedAuto": "已轉入背景辨識，完成後將自動記帳並通知",
+  "aiTaskToastConfirmedCount": "已確認入帳 {count} 筆",
+  "@aiTaskToastConfirmedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskToastConfirmedPartial": "已確認 {confirmed} 筆，跳過 {skipped} 筆異常項",
+  "@aiTaskToastConfirmedPartial": {
+    "placeholders": {
+      "confirmed": { "type": "int" },
+      "skipped": { "type": "int" }
+    }
+  },
+  "aiTaskToastDiscarded": "已忽略並清理暫存檔案",
+  "aiTaskToastRetried": "已重新加入背景辨識佇列",
+  "aiTaskToastRetryMediaMissing": "原始憑證檔案已失效，請手動補記",
+  "aiTaskToastCancelled": "已取消該辨識任務",
+  "aiTaskToastDoneCleared": "已清空歷史紀錄",
+  "aiTaskToastPendingReady": "AI 辨識完成，有 {count} 筆帳單待確認",
+  "@aiTaskToastPendingReady": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskToastAutoBooked": "背景自動記帳成功：{amount}",
+  "@aiTaskToastAutoBooked": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "aiTaskToastFailed": "背景辨識未完成，可在任務中心重試",
+  "aiTaskEditorBannerVoice": "語音原文：{text}",
+  "@aiTaskEditorBannerVoice": {
+    "placeholders": {
+      "text": { "type": "String" }
+    }
+  },
+  "aiTaskEditorBannerImage": "已關聯{source}原始憑證，儲存後自動作為附件",
+  "@aiTaskEditorBannerImage": {
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "aiTaskEditorBannerText": "辨識原文：{text}",
+  "@aiTaskEditorBannerText": {
+    "placeholders": {
+      "text": { "type": "String" }
+    }
+  },
+  "aiTaskNotifyChannelName": "AI 辨識任務通知",
+  "aiTaskNotifyChannelDesc": "背景 AI 辨識進度、待確認提醒與自動記帳結果",
+  "aiTaskBgServiceTitle": "蜜蜂記帳正在辨識帳單",
+  "aiTaskBgServiceBody": "背景佇列剩餘 {count} 項任務，完成後將自動停止",
+  "@aiTaskBgServiceBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskNotifyPendingTitle": "{count} 筆 AI 帳單待確認",
+  "@aiTaskNotifyPendingTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "aiTaskNotifyPendingBody": "金額 {amount} · {note}，點擊進入任務中心核對",
+  "@aiTaskNotifyPendingBody": {
+    "placeholders": {
+      "amount": { "type": "String" },
+      "note": { "type": "String" }
+    }
+  },
+  "aiTaskNotifyTapToReview": "點擊開啟 AI 任務中心核對並入帳",
+  "aiTaskNotifyIosPausedTitle": "背景辨識已暫存",
+  "aiTaskNotifyIosPausedBody": "受系統背景時長限制，下次開啟蜜蜂記帳將自動繼續辨識",
+  "aiTaskErrorInterrupted": "應用程式在辨識途中被系統關閉，可點擊重新辨識",
+  "aiTaskErrorMediaMissing": "原始圖片或錄音檔案已不存在",
+  "aiTaskAccountUnmatched": "未指定帳戶",
+  "storageAiTaskCache": "AI 任務暫存檔案",
+  "storageClearAiTaskCacheMessage": "將清理已完成或過期的 AI 任務暫存檔案（{size}），不會影響進行中或待確認的任務。",
+  "@storageClearAiTaskCacheMessage": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  }
 }

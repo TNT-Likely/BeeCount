@@ -1,6 +1,7 @@
 import 'package:agentcore/agentcore.dart' as core;
 
 import '../../ai/providers/ai_provider_factory.dart';
+import '../../ai/providers/ai_provider_manager.dart';
 import '../../services/system/logger_service.dart';
 import '../../utils/app_localizations_resolver.dart';
 import 'agent_prompt_builder.dart';
@@ -39,7 +40,15 @@ final class OpenAiCompatibleNativeToolTransport
     List<core.AgentNativeToolDefinition>? toolDefinitions,
     String? systemPrompt,
   }) : _delegate = core.OpenAiCompatibleNativeToolTransport(
-          toolStream: toolStream ?? AIProviderFactory.chatWithToolsStream,
+          toolStream: toolStream ??
+              ({required messages, required tools, logTag}) =>
+                  AIProviderFactory.chatWithToolsStream(
+                    messages: messages,
+                    tools: tools,
+                    logTag: logTag,
+                    onDeviceSystemPrompt: systemPrompt ??
+                        AgentPromptBuilder.nativeOnDeviceSystemPrompt,
+                  ),
           toolDefinitions: toolDefinitions ?? LocalAgentToolCatalog.definitions,
           systemPrompt: systemPrompt ?? AgentPromptBuilder.nativeSystemPrompt,
           logSink: _log,
@@ -86,19 +95,82 @@ final class NativeToolAgentModel
     String? emptyFinalText,
   }) : _delegate = core.NativeToolAgentModel(
           transport: transport,
-          promptBuilder: promptBuilder.buildNative,
+          promptBuilder: (request) => AIProviderManager.isOnDeviceTextRequest()
+              ? promptBuilder.buildOnDevice(request)
+              : promptBuilder.buildNative(request),
           ledgerScopedToolNames: _ledgerScopedTools,
           toolTurnTimeout: toolTurnTimeout,
           // 缺省按语言解析(测试可经 localeTestValue 固定),不再硬编码中文。
-          emptyFinalText:
-              emptyFinalText ?? resolveAppLocalizations(null).agentEmptyFinalReply,
+          emptyFinalText: emptyFinalText ??
+              resolveAppLocalizations(null).agentEmptyFinalReply,
         );
 
   final core.NativeToolAgentModel _delegate;
 
   @override
-  Future<core.AgentTurn> nextTurn(core.AgentRequest request) =>
-      _delegate.nextTurn(request);
+  Future<core.AgentTurn> nextTurn(core.AgentRequest request) async {
+    if (!AIProviderManager.isOnDeviceTextRequest()) {
+      return _delegate.nextTurn(request);
+    }
+    final clock = Stopwatch()..start();
+    logger.onDeviceAi(OnDeviceAiLogEvent.inferenceStarted);
+    try {
+      final turn = await _delegate.nextTurn(request);
+      logger.onDeviceAi(
+        turn is core.AgentToolCallsTurn
+            ? OnDeviceAiLogEvent.inferenceTools
+            : OnDeviceAiLogEvent.inferenceText,
+        elapsed: clock.elapsed,
+      );
+      if (turn is core.AgentToolCallsTurn) {
+        return core.AgentTurn.toolCalls([
+          for (final call in turn.calls)
+            _restoreRecordSource(call, request.text),
+        ]);
+      }
+      return turn;
+    } catch (error) {
+      final event = switch (error) {
+        core.AgentNativeToolRunCancelledException() =>
+          OnDeviceAiLogEvent.inferenceCancelled,
+        core.AgentNativeToolTimeoutException() =>
+          OnDeviceAiLogEvent.inferenceTimedOut,
+        AIException(code: AIExceptionCode.localModelUnavailable) =>
+          OnDeviceAiLogEvent.inferenceUnavailable,
+        AIException(code: AIExceptionCode.localContextTooLong) =>
+          OnDeviceAiLogEvent.inferenceContextTooLong,
+        AIException(code: AIExceptionCode.localModelTimedOut) =>
+          OnDeviceAiLogEvent.inferenceTimedOut,
+        _ => OnDeviceAiLogEvent.inferenceFailed,
+      };
+      logger.onDeviceAi(event, elapsed: clock.elapsed);
+      rethrow;
+    }
+  }
+
+  static final _hanSpacing =
+      RegExp(r'(?<=[\u3400-\u9fff])\s+|\s+(?=[\u3400-\u9fff])');
+
+  // Small models sometimes insert spaces between Han characters and amounts.
+  // Restore the original only if the echo still matches the current message.
+  static core.AgentToolCall _restoreRecordSource(
+      core.AgentToolCall call, String original) {
+    if (call.name != 'record_transaction_from_text' ||
+        call.arguments['sourceText'] is! String) {
+      return call;
+    }
+    final echo = call.arguments['sourceText'] as String;
+    if (echo == original ||
+        echo.trim().replaceAll(_hanSpacing, '') !=
+            original.trim().replaceAll(_hanSpacing, '')) {
+      return call;
+    }
+    return core.AgentToolCall(
+      id: call.id,
+      name: call.name,
+      arguments: {...call.arguments, 'sourceText': original},
+    );
+  }
 
   @override
   void disposeRun(String runId) => _delegate.disposeRun(runId);

@@ -6,15 +6,17 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
+import '../pages/ai/task_center/ai_task_center_page.dart';
+import '../pages/ai/task_center/ai_task_editor_launcher.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
+import '../services/ai/task_center/ai_task_models.dart';
+import '../services/ai/task_center/ai_task_providers.dart';
 import '../providers.dart';
-import '../providers/ai_chat_providers.dart';
 import '../providers/ai_config_providers.dart';
 import '../providers/voice_billing_providers.dart';
 import '../services/system/logger_service.dart';
 import '../ai/providers/ai_provider_manager.dart';
 import '../ai/providers/ai_provider_config.dart';
-import '../services/billing/post_processor.dart';
 import '../services/data/tag_seed_service.dart';
 import '../pages/shared/dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -43,13 +45,21 @@ class VoiceBillingHelper {
         return;
       }
 
-      // 检查语音能力对应的服务商是否已配置 API Key（使用新的 Provider 系统）
+      // Check the selected speech provider before asking for microphone access.
       final speechProvider = await AIProviderManager.getProviderForCapability(
         AICapabilityType.speech,
       );
-      if (speechProvider == null || !speechProvider.isValid) {
+      final localSpeech = speechProvider?.isOnDevice == true;
+      final speechReady = localSpeech
+          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.speech)
+          : speechProvider?.isValid == true;
+      if (!speechReady) {
         if (!context.mounted) return;
-        showBeeToast(context, l10n.fabActionVoiceDisabled);
+        showBeeToast(
+            context,
+            localSpeech
+                ? l10n.aiOnDeviceSpeechRecovery
+                : l10n.fabActionVoiceDisabled);
         return;
       }
 
@@ -135,6 +145,7 @@ class VoiceBillingHelper {
           recorder: recorder,
           triggerMode: settings.triggerMode,
           silenceTimeoutMs: settings.silenceTimeoutMs,
+          localSpeech: localSpeech,
         ),
       );
     } catch (e) {
@@ -149,6 +160,7 @@ class VoiceBillingHelper {
 class _VoiceRecordingDialog extends ConsumerStatefulWidget {
   final String audioPath;
   final AudioRecorder recorder;
+  final bool localSpeech;
 
   /// 触发方式：自动检测停顿 / 按住说话
   final VoiceTriggerMode triggerMode;
@@ -161,6 +173,7 @@ class _VoiceRecordingDialog extends ConsumerStatefulWidget {
     required this.recorder,
     required this.triggerMode,
     required this.silenceTimeoutMs,
+    required this.localSpeech,
   });
 
   @override
@@ -235,9 +248,10 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     final l10n = AppLocalizations.of(context);
     try {
       await widget.recorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.wav,
-        ),
+        widget.localSpeech
+            ? const RecordConfig(
+                encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1)
+            : const RecordConfig(encoder: AudioEncoder.wav),
         path: widget.audioPath,
       );
 
@@ -441,14 +455,19 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     } catch (_) {}
   }
 
+  String? _activeTaskId;
+  bool _movedToBackground = false;
+
   Future<void> _stopAndProcess() async {
     if (!_isRecording) return;
 
     final l10n = AppLocalizations.of(context);
+    final backgroundMode = ref.read(smartBillingBackgroundModeProvider);
+    final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
     _saving.value = false;
     setState(() {
       _isRecording = false;
-      _isProcessing = true;
+      _isProcessing = !backgroundMode;
       _status = l10n.voiceRecordingProcessing;
     });
 
@@ -461,57 +480,97 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         throw Exception(l10n.voiceRecordingNoLedger);
       }
 
-      logger.info('VoiceRecording', '调用 AiBookkeeper.fromAudio');
-      final bookkeeper = ref.read(aiBookkeeperProvider);
-      final response = await bookkeeper.fromAudio(
-        audio: audioFile,
+      final queue = ref.read(aiTaskQueueServiceProvider);
+      final taskId = await queue.enqueueAudio(
+        audioFile: audioFile,
         ledgerId: currentLedger.id,
+        ledgerName: currentLedger.name,
         billingTypes: [
           TagSeedService.billingTypeVoice,
           TagSeedService.billingTypeAi,
         ],
-        l10n: l10n,
-        onSaving: () {
-          if (mounted) _saving.value = true;
-        },
+        reviewBeforeSave: reviewMode,
       );
+      _activeTaskId = taskId;
 
-      if (!mounted) return;
-
-      // 把识别文字立即展示出来,让用户能看到「机器听到了什么」
-      if (response.recognizedText != null) {
-        setState(() {
-          _recognizedText = response.recognizedText;
-        });
-        logger.info('VoiceRecording', '识别文字: ${response.recognizedText}');
-      }
-
-      if (!response.result.success) {
+      if (backgroundMode) {
+        if (!mounted) return;
         Navigator.of(context).pop();
-        // 识别有文字但没提取出账单 → 展示原文给用户;完全没识别到 → 通用失败
-        final msg = response.recognizedText != null
-            ? l10n.voiceRecordingNoInfoDetected(response.recognizedText!)
-            : l10n.voiceRecordingNoInfo;
-        showBeeToast(context, msg, tone: BeeTone.warning);
+        showBeeToast(
+          context,
+          reviewMode
+              ? l10n.aiTaskToastQueuedReview
+              : l10n.aiTaskToastQueuedAuto,
+          tone: BeeTone.neutral,
+        );
         return;
       }
 
-      await PostProcessor.run(ref, ledgerId: currentLedger.id, tags: true);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      if (!mounted) return;
+      logger.info('VoiceRecording', '等待任务队列处理语音: $taskId');
+      final done = await queue.waitForTask(taskId);
+      if (_movedToBackground || !mounted) return;
+      if (done == null || done.task.status == AiTaskStatus.cancelled) return;
 
-      final toast = response.result.isMulti
-          ? '${l10n.voiceRecordingSuccess} × ${response.result.savedCount}'
-          : l10n.voiceRecordingSuccess;
-      // 多币种降级提示(A5):缺汇率已按 1:1 暂记,指路统计页补折算
-      final unconverted = response.result.unconvertedCurrencies;
-      showBeeToast(
-          context,
-          unconverted.isEmpty
-              ? toast
-              : '$toast\n${l10n.aiBillingRateMissingHint(unconverted.join('、'))}',
-          tone: unconverted.isEmpty ? BeeTone.success : BeeTone.warning);
+      final recognizedText = done.task.rawText;
+      if (recognizedText != null && recognizedText.isNotEmpty) {
+        setState(() {
+          _recognizedText = recognizedText;
+        });
+        logger.info('VoiceRecording', '识别文字: $recognizedText');
+      }
+
+      final nav = Navigator.of(context);
+
+      if (done.task.status == AiTaskStatus.pendingReview) {
+        final pending = done.pendingDrafts;
+        nav.pop();
+        if (!nav.mounted) return;
+        if (pending.length == 1) {
+          await AiTaskEditorLauncher.openDraftInEditor(
+            nav.context,
+            ref,
+            item: done,
+            draft: pending.first,
+          );
+        } else if (pending.isNotEmpty) {
+          await nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => AiTaskCenterPage(
+                initialTab: AiTaskCenterTab.pending,
+                focusTaskId: taskId,
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (done.task.status == AiTaskStatus.autoBooked) {
+        nav.pop();
+        if (!nav.mounted) return;
+        final count = done.drafts.length;
+        final toast = count > 1
+            ? '${l10n.voiceRecordingSuccess} × $count'
+            : l10n.voiceRecordingSuccess;
+        showBeeToast(nav.context, toast, tone: BeeTone.success);
+        return;
+      }
+
+      if (done.task.status == AiTaskStatus.noBill) {
+        nav.pop();
+        if (!nav.mounted) return;
+        final msg = recognizedText != null && recognizedText.isNotEmpty
+            ? l10n.voiceRecordingNoInfoDetected(recognizedText)
+            : l10n.voiceRecordingNoInfo;
+        showBeeToast(nav.context, msg, tone: BeeTone.warning);
+        return;
+      }
+
+      setState(() {
+        _isProcessing = false;
+        _status = l10n.voiceRecordingRecognizeFailed(
+            done.task.errorMessage ?? l10n.aiOcrCheckLog);
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -673,6 +732,26 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         sourceLabel: l10n.voiceRecordingTitle,
         ledgerName: ref.watch(currentLedgerProvider).valueOrNull?.name,
         voice: true,
+        onMoveToBackground: _activeTaskId == null
+            ? null
+            : () {
+                _movedToBackground = true;
+                final taskId = _activeTaskId!;
+                ref.read(aiTaskQueueServiceProvider).detachWaiter(taskId);
+                final reviewMode =
+                    ref.read(smartBillingReviewBeforeSaveProvider);
+                final nav = Navigator.of(context);
+                nav.pop();
+                if (nav.mounted) {
+                  showBeeToast(
+                    nav.context,
+                    reviewMode
+                        ? l10n.aiTaskToastQueuedReview
+                        : l10n.aiTaskToastQueuedAuto,
+                    tone: BeeTone.neutral,
+                  );
+                }
+              },
       );
     }
     return AlertDialog(

@@ -13168,6 +13168,2165 @@ class ExchangeRateOverridesCompanion
   }
 }
 
+class $AiRecognitionTasksTable extends AiRecognitionTasks
+    with TableInfo<$AiRecognitionTasksTable, AiRecognitionTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiRecognitionTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sourceTypeMeta =
+      const VerificationMeta('sourceType');
+  @override
+  late final GeneratedColumn<String> sourceType = GeneratedColumn<String>(
+      'source_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _stageMeta = const VerificationMeta('stage');
+  @override
+  late final GeneratedColumn<String> stage = GeneratedColumn<String>(
+      'stage', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _landingModeMeta =
+      const VerificationMeta('landingMode');
+  @override
+  late final GeneratedColumn<String> landingMode = GeneratedColumn<String>(
+      'landing_mode', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetLedgerIdMeta =
+      const VerificationMeta('targetLedgerId');
+  @override
+  late final GeneratedColumn<int> targetLedgerId = GeneratedColumn<int>(
+      'target_ledger_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _targetLedgerNameMeta =
+      const VerificationMeta('targetLedgerName');
+  @override
+  late final GeneratedColumn<String> targetLedgerName = GeneratedColumn<String>(
+      'target_ledger_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _autoAddAttachmentMeta =
+      const VerificationMeta('autoAddAttachment');
+  @override
+  late final GeneratedColumn<bool> autoAddAttachment = GeneratedColumn<bool>(
+      'auto_add_attachment', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_add_attachment" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _keepOriginalMeta =
+      const VerificationMeta('keepOriginal');
+  @override
+  late final GeneratedColumn<bool> keepOriginal = GeneratedColumn<bool>(
+      'keep_original', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("keep_original" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _stagedMediaPathMeta =
+      const VerificationMeta('stagedMediaPath');
+  @override
+  late final GeneratedColumn<String> stagedMediaPath = GeneratedColumn<String>(
+      'staged_media_path', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _recognitionMediaPathMeta =
+      const VerificationMeta('recognitionMediaPath');
+  @override
+  late final GeneratedColumn<String> recognitionMediaPath =
+      GeneratedColumn<String>('recognition_media_path', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _rawTextMeta =
+      const VerificationMeta('rawText');
+  @override
+  late final GeneratedColumn<String> rawText = GeneratedColumn<String>(
+      'raw_text', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _billingTypesJsonMeta =
+      const VerificationMeta('billingTypesJson');
+  @override
+  late final GeneratedColumn<String> billingTypesJson = GeneratedColumn<String>(
+      'billing_types_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  static const VerificationMeta _providerLabelMeta =
+      const VerificationMeta('providerLabel');
+  @override
+  late final GeneratedColumn<String> providerLabel = GeneratedColumn<String>(
+      'provider_label', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _elapsedMsMeta =
+      const VerificationMeta('elapsedMs');
+  @override
+  late final GeneratedColumn<int> elapsedMs = GeneratedColumn<int>(
+      'elapsed_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _errorCodeMeta =
+      const VerificationMeta('errorCode');
+  @override
+  late final GeneratedColumn<String> errorCode = GeneratedColumn<String>(
+      'error_code', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _errorMessageMeta =
+      const VerificationMeta('errorMessage');
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+      'error_message', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _retryCountMeta =
+      const VerificationMeta('retryCount');
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+      'retry_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _startedAtMeta =
+      const VerificationMeta('startedAt');
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+      'started_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _finishedAtMeta =
+      const VerificationMeta('finishedAt');
+  @override
+  late final GeneratedColumn<DateTime> finishedAt = GeneratedColumn<DateTime>(
+      'finished_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        sourceType,
+        status,
+        stage,
+        landingMode,
+        targetLedgerId,
+        targetLedgerName,
+        autoAddAttachment,
+        keepOriginal,
+        stagedMediaPath,
+        recognitionMediaPath,
+        rawText,
+        billingTypesJson,
+        providerLabel,
+        elapsedMs,
+        errorCode,
+        errorMessage,
+        retryCount,
+        createdAt,
+        startedAt,
+        finishedAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_recognition_tasks';
+  @override
+  VerificationContext validateIntegrity(Insertable<AiRecognitionTask> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('source_type')) {
+      context.handle(
+          _sourceTypeMeta,
+          sourceType.isAcceptableOrUnknown(
+              data['source_type']!, _sourceTypeMeta));
+    } else if (isInserting) {
+      context.missing(_sourceTypeMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('stage')) {
+      context.handle(
+          _stageMeta, stage.isAcceptableOrUnknown(data['stage']!, _stageMeta));
+    }
+    if (data.containsKey('landing_mode')) {
+      context.handle(
+          _landingModeMeta,
+          landingMode.isAcceptableOrUnknown(
+              data['landing_mode']!, _landingModeMeta));
+    } else if (isInserting) {
+      context.missing(_landingModeMeta);
+    }
+    if (data.containsKey('target_ledger_id')) {
+      context.handle(
+          _targetLedgerIdMeta,
+          targetLedgerId.isAcceptableOrUnknown(
+              data['target_ledger_id']!, _targetLedgerIdMeta));
+    } else if (isInserting) {
+      context.missing(_targetLedgerIdMeta);
+    }
+    if (data.containsKey('target_ledger_name')) {
+      context.handle(
+          _targetLedgerNameMeta,
+          targetLedgerName.isAcceptableOrUnknown(
+              data['target_ledger_name']!, _targetLedgerNameMeta));
+    }
+    if (data.containsKey('auto_add_attachment')) {
+      context.handle(
+          _autoAddAttachmentMeta,
+          autoAddAttachment.isAcceptableOrUnknown(
+              data['auto_add_attachment']!, _autoAddAttachmentMeta));
+    }
+    if (data.containsKey('keep_original')) {
+      context.handle(
+          _keepOriginalMeta,
+          keepOriginal.isAcceptableOrUnknown(
+              data['keep_original']!, _keepOriginalMeta));
+    }
+    if (data.containsKey('staged_media_path')) {
+      context.handle(
+          _stagedMediaPathMeta,
+          stagedMediaPath.isAcceptableOrUnknown(
+              data['staged_media_path']!, _stagedMediaPathMeta));
+    }
+    if (data.containsKey('recognition_media_path')) {
+      context.handle(
+          _recognitionMediaPathMeta,
+          recognitionMediaPath.isAcceptableOrUnknown(
+              data['recognition_media_path']!, _recognitionMediaPathMeta));
+    }
+    if (data.containsKey('raw_text')) {
+      context.handle(_rawTextMeta,
+          rawText.isAcceptableOrUnknown(data['raw_text']!, _rawTextMeta));
+    }
+    if (data.containsKey('billing_types_json')) {
+      context.handle(
+          _billingTypesJsonMeta,
+          billingTypesJson.isAcceptableOrUnknown(
+              data['billing_types_json']!, _billingTypesJsonMeta));
+    }
+    if (data.containsKey('provider_label')) {
+      context.handle(
+          _providerLabelMeta,
+          providerLabel.isAcceptableOrUnknown(
+              data['provider_label']!, _providerLabelMeta));
+    }
+    if (data.containsKey('elapsed_ms')) {
+      context.handle(_elapsedMsMeta,
+          elapsedMs.isAcceptableOrUnknown(data['elapsed_ms']!, _elapsedMsMeta));
+    }
+    if (data.containsKey('error_code')) {
+      context.handle(_errorCodeMeta,
+          errorCode.isAcceptableOrUnknown(data['error_code']!, _errorCodeMeta));
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+          _errorMessageMeta,
+          errorMessage.isAcceptableOrUnknown(
+              data['error_message']!, _errorMessageMeta));
+    }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+          _retryCountMeta,
+          retryCount.isAcceptableOrUnknown(
+              data['retry_count']!, _retryCountMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(_startedAtMeta,
+          startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta));
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+          _finishedAtMeta,
+          finishedAt.isAcceptableOrUnknown(
+              data['finished_at']!, _finishedAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiRecognitionTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiRecognitionTask(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      sourceType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source_type'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      stage: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}stage']),
+      landingMode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}landing_mode'])!,
+      targetLedgerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}target_ledger_id'])!,
+      targetLedgerName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}target_ledger_name'])!,
+      autoAddAttachment: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}auto_add_attachment'])!,
+      keepOriginal: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}keep_original'])!,
+      stagedMediaPath: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}staged_media_path']),
+      recognitionMediaPath: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}recognition_media_path']),
+      rawText: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_text']),
+      billingTypesJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}billing_types_json'])!,
+      providerLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}provider_label']),
+      elapsedMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}elapsed_ms']),
+      errorCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}error_code']),
+      errorMessage: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}error_message']),
+      retryCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}retry_count'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      startedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}started_at']),
+      finishedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}finished_at']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $AiRecognitionTasksTable createAlias(String alias) {
+    return $AiRecognitionTasksTable(attachedDatabase, alias);
+  }
+}
+
+class AiRecognitionTask extends DataClass
+    implements Insertable<AiRecognitionTask> {
+  final String id;
+  final String sourceType;
+  final String status;
+  final String? stage;
+  final String landingMode;
+  final int targetLedgerId;
+  final String targetLedgerName;
+  final bool autoAddAttachment;
+  final bool keepOriginal;
+  final String? stagedMediaPath;
+  final String? recognitionMediaPath;
+  final String? rawText;
+  final String billingTypesJson;
+  final String? providerLabel;
+  final int? elapsedMs;
+  final String? errorCode;
+  final String? errorMessage;
+  final int retryCount;
+  final DateTime createdAt;
+  final DateTime? startedAt;
+  final DateTime? finishedAt;
+  final DateTime updatedAt;
+  const AiRecognitionTask(
+      {required this.id,
+      required this.sourceType,
+      required this.status,
+      this.stage,
+      required this.landingMode,
+      required this.targetLedgerId,
+      required this.targetLedgerName,
+      required this.autoAddAttachment,
+      required this.keepOriginal,
+      this.stagedMediaPath,
+      this.recognitionMediaPath,
+      this.rawText,
+      required this.billingTypesJson,
+      this.providerLabel,
+      this.elapsedMs,
+      this.errorCode,
+      this.errorMessage,
+      required this.retryCount,
+      required this.createdAt,
+      this.startedAt,
+      this.finishedAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['source_type'] = Variable<String>(sourceType);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || stage != null) {
+      map['stage'] = Variable<String>(stage);
+    }
+    map['landing_mode'] = Variable<String>(landingMode);
+    map['target_ledger_id'] = Variable<int>(targetLedgerId);
+    map['target_ledger_name'] = Variable<String>(targetLedgerName);
+    map['auto_add_attachment'] = Variable<bool>(autoAddAttachment);
+    map['keep_original'] = Variable<bool>(keepOriginal);
+    if (!nullToAbsent || stagedMediaPath != null) {
+      map['staged_media_path'] = Variable<String>(stagedMediaPath);
+    }
+    if (!nullToAbsent || recognitionMediaPath != null) {
+      map['recognition_media_path'] = Variable<String>(recognitionMediaPath);
+    }
+    if (!nullToAbsent || rawText != null) {
+      map['raw_text'] = Variable<String>(rawText);
+    }
+    map['billing_types_json'] = Variable<String>(billingTypesJson);
+    if (!nullToAbsent || providerLabel != null) {
+      map['provider_label'] = Variable<String>(providerLabel);
+    }
+    if (!nullToAbsent || elapsedMs != null) {
+      map['elapsed_ms'] = Variable<int>(elapsedMs);
+    }
+    if (!nullToAbsent || errorCode != null) {
+      map['error_code'] = Variable<String>(errorCode);
+    }
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['retry_count'] = Variable<int>(retryCount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || startedAt != null) {
+      map['started_at'] = Variable<DateTime>(startedAt);
+    }
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<DateTime>(finishedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  AiRecognitionTasksCompanion toCompanion(bool nullToAbsent) {
+    return AiRecognitionTasksCompanion(
+      id: Value(id),
+      sourceType: Value(sourceType),
+      status: Value(status),
+      stage:
+          stage == null && nullToAbsent ? const Value.absent() : Value(stage),
+      landingMode: Value(landingMode),
+      targetLedgerId: Value(targetLedgerId),
+      targetLedgerName: Value(targetLedgerName),
+      autoAddAttachment: Value(autoAddAttachment),
+      keepOriginal: Value(keepOriginal),
+      stagedMediaPath: stagedMediaPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stagedMediaPath),
+      recognitionMediaPath: recognitionMediaPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recognitionMediaPath),
+      rawText: rawText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawText),
+      billingTypesJson: Value(billingTypesJson),
+      providerLabel: providerLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(providerLabel),
+      elapsedMs: elapsedMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(elapsedMs),
+      errorCode: errorCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorCode),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      retryCount: Value(retryCount),
+      createdAt: Value(createdAt),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AiRecognitionTask.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiRecognitionTask(
+      id: serializer.fromJson<String>(json['id']),
+      sourceType: serializer.fromJson<String>(json['sourceType']),
+      status: serializer.fromJson<String>(json['status']),
+      stage: serializer.fromJson<String?>(json['stage']),
+      landingMode: serializer.fromJson<String>(json['landingMode']),
+      targetLedgerId: serializer.fromJson<int>(json['targetLedgerId']),
+      targetLedgerName: serializer.fromJson<String>(json['targetLedgerName']),
+      autoAddAttachment: serializer.fromJson<bool>(json['autoAddAttachment']),
+      keepOriginal: serializer.fromJson<bool>(json['keepOriginal']),
+      stagedMediaPath: serializer.fromJson<String?>(json['stagedMediaPath']),
+      recognitionMediaPath:
+          serializer.fromJson<String?>(json['recognitionMediaPath']),
+      rawText: serializer.fromJson<String?>(json['rawText']),
+      billingTypesJson: serializer.fromJson<String>(json['billingTypesJson']),
+      providerLabel: serializer.fromJson<String?>(json['providerLabel']),
+      elapsedMs: serializer.fromJson<int?>(json['elapsedMs']),
+      errorCode: serializer.fromJson<String?>(json['errorCode']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      startedAt: serializer.fromJson<DateTime?>(json['startedAt']),
+      finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sourceType': serializer.toJson<String>(sourceType),
+      'status': serializer.toJson<String>(status),
+      'stage': serializer.toJson<String?>(stage),
+      'landingMode': serializer.toJson<String>(landingMode),
+      'targetLedgerId': serializer.toJson<int>(targetLedgerId),
+      'targetLedgerName': serializer.toJson<String>(targetLedgerName),
+      'autoAddAttachment': serializer.toJson<bool>(autoAddAttachment),
+      'keepOriginal': serializer.toJson<bool>(keepOriginal),
+      'stagedMediaPath': serializer.toJson<String?>(stagedMediaPath),
+      'recognitionMediaPath': serializer.toJson<String?>(recognitionMediaPath),
+      'rawText': serializer.toJson<String?>(rawText),
+      'billingTypesJson': serializer.toJson<String>(billingTypesJson),
+      'providerLabel': serializer.toJson<String?>(providerLabel),
+      'elapsedMs': serializer.toJson<int?>(elapsedMs),
+      'errorCode': serializer.toJson<String?>(errorCode),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'retryCount': serializer.toJson<int>(retryCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'startedAt': serializer.toJson<DateTime?>(startedAt),
+      'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AiRecognitionTask copyWith(
+          {String? id,
+          String? sourceType,
+          String? status,
+          Value<String?> stage = const Value.absent(),
+          String? landingMode,
+          int? targetLedgerId,
+          String? targetLedgerName,
+          bool? autoAddAttachment,
+          bool? keepOriginal,
+          Value<String?> stagedMediaPath = const Value.absent(),
+          Value<String?> recognitionMediaPath = const Value.absent(),
+          Value<String?> rawText = const Value.absent(),
+          String? billingTypesJson,
+          Value<String?> providerLabel = const Value.absent(),
+          Value<int?> elapsedMs = const Value.absent(),
+          Value<String?> errorCode = const Value.absent(),
+          Value<String?> errorMessage = const Value.absent(),
+          int? retryCount,
+          DateTime? createdAt,
+          Value<DateTime?> startedAt = const Value.absent(),
+          Value<DateTime?> finishedAt = const Value.absent(),
+          DateTime? updatedAt}) =>
+      AiRecognitionTask(
+        id: id ?? this.id,
+        sourceType: sourceType ?? this.sourceType,
+        status: status ?? this.status,
+        stage: stage.present ? stage.value : this.stage,
+        landingMode: landingMode ?? this.landingMode,
+        targetLedgerId: targetLedgerId ?? this.targetLedgerId,
+        targetLedgerName: targetLedgerName ?? this.targetLedgerName,
+        autoAddAttachment: autoAddAttachment ?? this.autoAddAttachment,
+        keepOriginal: keepOriginal ?? this.keepOriginal,
+        stagedMediaPath: stagedMediaPath.present
+            ? stagedMediaPath.value
+            : this.stagedMediaPath,
+        recognitionMediaPath: recognitionMediaPath.present
+            ? recognitionMediaPath.value
+            : this.recognitionMediaPath,
+        rawText: rawText.present ? rawText.value : this.rawText,
+        billingTypesJson: billingTypesJson ?? this.billingTypesJson,
+        providerLabel:
+            providerLabel.present ? providerLabel.value : this.providerLabel,
+        elapsedMs: elapsedMs.present ? elapsedMs.value : this.elapsedMs,
+        errorCode: errorCode.present ? errorCode.value : this.errorCode,
+        errorMessage:
+            errorMessage.present ? errorMessage.value : this.errorMessage,
+        retryCount: retryCount ?? this.retryCount,
+        createdAt: createdAt ?? this.createdAt,
+        startedAt: startedAt.present ? startedAt.value : this.startedAt,
+        finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  AiRecognitionTask copyWithCompanion(AiRecognitionTasksCompanion data) {
+    return AiRecognitionTask(
+      id: data.id.present ? data.id.value : this.id,
+      sourceType:
+          data.sourceType.present ? data.sourceType.value : this.sourceType,
+      status: data.status.present ? data.status.value : this.status,
+      stage: data.stage.present ? data.stage.value : this.stage,
+      landingMode:
+          data.landingMode.present ? data.landingMode.value : this.landingMode,
+      targetLedgerId: data.targetLedgerId.present
+          ? data.targetLedgerId.value
+          : this.targetLedgerId,
+      targetLedgerName: data.targetLedgerName.present
+          ? data.targetLedgerName.value
+          : this.targetLedgerName,
+      autoAddAttachment: data.autoAddAttachment.present
+          ? data.autoAddAttachment.value
+          : this.autoAddAttachment,
+      keepOriginal: data.keepOriginal.present
+          ? data.keepOriginal.value
+          : this.keepOriginal,
+      stagedMediaPath: data.stagedMediaPath.present
+          ? data.stagedMediaPath.value
+          : this.stagedMediaPath,
+      recognitionMediaPath: data.recognitionMediaPath.present
+          ? data.recognitionMediaPath.value
+          : this.recognitionMediaPath,
+      rawText: data.rawText.present ? data.rawText.value : this.rawText,
+      billingTypesJson: data.billingTypesJson.present
+          ? data.billingTypesJson.value
+          : this.billingTypesJson,
+      providerLabel: data.providerLabel.present
+          ? data.providerLabel.value
+          : this.providerLabel,
+      elapsedMs: data.elapsedMs.present ? data.elapsedMs.value : this.elapsedMs,
+      errorCode: data.errorCode.present ? data.errorCode.value : this.errorCode,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      retryCount:
+          data.retryCount.present ? data.retryCount.value : this.retryCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      finishedAt:
+          data.finishedAt.present ? data.finishedAt.value : this.finishedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiRecognitionTask(')
+          ..write('id: $id, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('status: $status, ')
+          ..write('stage: $stage, ')
+          ..write('landingMode: $landingMode, ')
+          ..write('targetLedgerId: $targetLedgerId, ')
+          ..write('targetLedgerName: $targetLedgerName, ')
+          ..write('autoAddAttachment: $autoAddAttachment, ')
+          ..write('keepOriginal: $keepOriginal, ')
+          ..write('stagedMediaPath: $stagedMediaPath, ')
+          ..write('recognitionMediaPath: $recognitionMediaPath, ')
+          ..write('rawText: $rawText, ')
+          ..write('billingTypesJson: $billingTypesJson, ')
+          ..write('providerLabel: $providerLabel, ')
+          ..write('elapsedMs: $elapsedMs, ')
+          ..write('errorCode: $errorCode, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        id,
+        sourceType,
+        status,
+        stage,
+        landingMode,
+        targetLedgerId,
+        targetLedgerName,
+        autoAddAttachment,
+        keepOriginal,
+        stagedMediaPath,
+        recognitionMediaPath,
+        rawText,
+        billingTypesJson,
+        providerLabel,
+        elapsedMs,
+        errorCode,
+        errorMessage,
+        retryCount,
+        createdAt,
+        startedAt,
+        finishedAt,
+        updatedAt
+      ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiRecognitionTask &&
+          other.id == this.id &&
+          other.sourceType == this.sourceType &&
+          other.status == this.status &&
+          other.stage == this.stage &&
+          other.landingMode == this.landingMode &&
+          other.targetLedgerId == this.targetLedgerId &&
+          other.targetLedgerName == this.targetLedgerName &&
+          other.autoAddAttachment == this.autoAddAttachment &&
+          other.keepOriginal == this.keepOriginal &&
+          other.stagedMediaPath == this.stagedMediaPath &&
+          other.recognitionMediaPath == this.recognitionMediaPath &&
+          other.rawText == this.rawText &&
+          other.billingTypesJson == this.billingTypesJson &&
+          other.providerLabel == this.providerLabel &&
+          other.elapsedMs == this.elapsedMs &&
+          other.errorCode == this.errorCode &&
+          other.errorMessage == this.errorMessage &&
+          other.retryCount == this.retryCount &&
+          other.createdAt == this.createdAt &&
+          other.startedAt == this.startedAt &&
+          other.finishedAt == this.finishedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AiRecognitionTasksCompanion extends UpdateCompanion<AiRecognitionTask> {
+  final Value<String> id;
+  final Value<String> sourceType;
+  final Value<String> status;
+  final Value<String?> stage;
+  final Value<String> landingMode;
+  final Value<int> targetLedgerId;
+  final Value<String> targetLedgerName;
+  final Value<bool> autoAddAttachment;
+  final Value<bool> keepOriginal;
+  final Value<String?> stagedMediaPath;
+  final Value<String?> recognitionMediaPath;
+  final Value<String?> rawText;
+  final Value<String> billingTypesJson;
+  final Value<String?> providerLabel;
+  final Value<int?> elapsedMs;
+  final Value<String?> errorCode;
+  final Value<String?> errorMessage;
+  final Value<int> retryCount;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> startedAt;
+  final Value<DateTime?> finishedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const AiRecognitionTasksCompanion({
+    this.id = const Value.absent(),
+    this.sourceType = const Value.absent(),
+    this.status = const Value.absent(),
+    this.stage = const Value.absent(),
+    this.landingMode = const Value.absent(),
+    this.targetLedgerId = const Value.absent(),
+    this.targetLedgerName = const Value.absent(),
+    this.autoAddAttachment = const Value.absent(),
+    this.keepOriginal = const Value.absent(),
+    this.stagedMediaPath = const Value.absent(),
+    this.recognitionMediaPath = const Value.absent(),
+    this.rawText = const Value.absent(),
+    this.billingTypesJson = const Value.absent(),
+    this.providerLabel = const Value.absent(),
+    this.elapsedMs = const Value.absent(),
+    this.errorCode = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AiRecognitionTasksCompanion.insert({
+    required String id,
+    required String sourceType,
+    required String status,
+    this.stage = const Value.absent(),
+    required String landingMode,
+    required int targetLedgerId,
+    this.targetLedgerName = const Value.absent(),
+    this.autoAddAttachment = const Value.absent(),
+    this.keepOriginal = const Value.absent(),
+    this.stagedMediaPath = const Value.absent(),
+    this.recognitionMediaPath = const Value.absent(),
+    this.rawText = const Value.absent(),
+    this.billingTypesJson = const Value.absent(),
+    this.providerLabel = const Value.absent(),
+    this.elapsedMs = const Value.absent(),
+    this.errorCode = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        sourceType = Value(sourceType),
+        status = Value(status),
+        landingMode = Value(landingMode),
+        targetLedgerId = Value(targetLedgerId);
+  static Insertable<AiRecognitionTask> custom({
+    Expression<String>? id,
+    Expression<String>? sourceType,
+    Expression<String>? status,
+    Expression<String>? stage,
+    Expression<String>? landingMode,
+    Expression<int>? targetLedgerId,
+    Expression<String>? targetLedgerName,
+    Expression<bool>? autoAddAttachment,
+    Expression<bool>? keepOriginal,
+    Expression<String>? stagedMediaPath,
+    Expression<String>? recognitionMediaPath,
+    Expression<String>? rawText,
+    Expression<String>? billingTypesJson,
+    Expression<String>? providerLabel,
+    Expression<int>? elapsedMs,
+    Expression<String>? errorCode,
+    Expression<String>? errorMessage,
+    Expression<int>? retryCount,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? finishedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sourceType != null) 'source_type': sourceType,
+      if (status != null) 'status': status,
+      if (stage != null) 'stage': stage,
+      if (landingMode != null) 'landing_mode': landingMode,
+      if (targetLedgerId != null) 'target_ledger_id': targetLedgerId,
+      if (targetLedgerName != null) 'target_ledger_name': targetLedgerName,
+      if (autoAddAttachment != null) 'auto_add_attachment': autoAddAttachment,
+      if (keepOriginal != null) 'keep_original': keepOriginal,
+      if (stagedMediaPath != null) 'staged_media_path': stagedMediaPath,
+      if (recognitionMediaPath != null)
+        'recognition_media_path': recognitionMediaPath,
+      if (rawText != null) 'raw_text': rawText,
+      if (billingTypesJson != null) 'billing_types_json': billingTypesJson,
+      if (providerLabel != null) 'provider_label': providerLabel,
+      if (elapsedMs != null) 'elapsed_ms': elapsedMs,
+      if (errorCode != null) 'error_code': errorCode,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (retryCount != null) 'retry_count': retryCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (startedAt != null) 'started_at': startedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AiRecognitionTasksCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? sourceType,
+      Value<String>? status,
+      Value<String?>? stage,
+      Value<String>? landingMode,
+      Value<int>? targetLedgerId,
+      Value<String>? targetLedgerName,
+      Value<bool>? autoAddAttachment,
+      Value<bool>? keepOriginal,
+      Value<String?>? stagedMediaPath,
+      Value<String?>? recognitionMediaPath,
+      Value<String?>? rawText,
+      Value<String>? billingTypesJson,
+      Value<String?>? providerLabel,
+      Value<int?>? elapsedMs,
+      Value<String?>? errorCode,
+      Value<String?>? errorMessage,
+      Value<int>? retryCount,
+      Value<DateTime>? createdAt,
+      Value<DateTime?>? startedAt,
+      Value<DateTime?>? finishedAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return AiRecognitionTasksCompanion(
+      id: id ?? this.id,
+      sourceType: sourceType ?? this.sourceType,
+      status: status ?? this.status,
+      stage: stage ?? this.stage,
+      landingMode: landingMode ?? this.landingMode,
+      targetLedgerId: targetLedgerId ?? this.targetLedgerId,
+      targetLedgerName: targetLedgerName ?? this.targetLedgerName,
+      autoAddAttachment: autoAddAttachment ?? this.autoAddAttachment,
+      keepOriginal: keepOriginal ?? this.keepOriginal,
+      stagedMediaPath: stagedMediaPath ?? this.stagedMediaPath,
+      recognitionMediaPath: recognitionMediaPath ?? this.recognitionMediaPath,
+      rawText: rawText ?? this.rawText,
+      billingTypesJson: billingTypesJson ?? this.billingTypesJson,
+      providerLabel: providerLabel ?? this.providerLabel,
+      elapsedMs: elapsedMs ?? this.elapsedMs,
+      errorCode: errorCode ?? this.errorCode,
+      errorMessage: errorMessage ?? this.errorMessage,
+      retryCount: retryCount ?? this.retryCount,
+      createdAt: createdAt ?? this.createdAt,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sourceType.present) {
+      map['source_type'] = Variable<String>(sourceType.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (stage.present) {
+      map['stage'] = Variable<String>(stage.value);
+    }
+    if (landingMode.present) {
+      map['landing_mode'] = Variable<String>(landingMode.value);
+    }
+    if (targetLedgerId.present) {
+      map['target_ledger_id'] = Variable<int>(targetLedgerId.value);
+    }
+    if (targetLedgerName.present) {
+      map['target_ledger_name'] = Variable<String>(targetLedgerName.value);
+    }
+    if (autoAddAttachment.present) {
+      map['auto_add_attachment'] = Variable<bool>(autoAddAttachment.value);
+    }
+    if (keepOriginal.present) {
+      map['keep_original'] = Variable<bool>(keepOriginal.value);
+    }
+    if (stagedMediaPath.present) {
+      map['staged_media_path'] = Variable<String>(stagedMediaPath.value);
+    }
+    if (recognitionMediaPath.present) {
+      map['recognition_media_path'] =
+          Variable<String>(recognitionMediaPath.value);
+    }
+    if (rawText.present) {
+      map['raw_text'] = Variable<String>(rawText.value);
+    }
+    if (billingTypesJson.present) {
+      map['billing_types_json'] = Variable<String>(billingTypesJson.value);
+    }
+    if (providerLabel.present) {
+      map['provider_label'] = Variable<String>(providerLabel.value);
+    }
+    if (elapsedMs.present) {
+      map['elapsed_ms'] = Variable<int>(elapsedMs.value);
+    }
+    if (errorCode.present) {
+      map['error_code'] = Variable<String>(errorCode.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<DateTime>(finishedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiRecognitionTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('status: $status, ')
+          ..write('stage: $stage, ')
+          ..write('landingMode: $landingMode, ')
+          ..write('targetLedgerId: $targetLedgerId, ')
+          ..write('targetLedgerName: $targetLedgerName, ')
+          ..write('autoAddAttachment: $autoAddAttachment, ')
+          ..write('keepOriginal: $keepOriginal, ')
+          ..write('stagedMediaPath: $stagedMediaPath, ')
+          ..write('recognitionMediaPath: $recognitionMediaPath, ')
+          ..write('rawText: $rawText, ')
+          ..write('billingTypesJson: $billingTypesJson, ')
+          ..write('providerLabel: $providerLabel, ')
+          ..write('elapsedMs: $elapsedMs, ')
+          ..write('errorCode: $errorCode, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiRecognitionDraftsTable extends AiRecognitionDrafts
+    with TableInfo<$AiRecognitionDraftsTable, AiRecognitionDraft> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiRecognitionDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+      'task_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sortIndexMeta =
+      const VerificationMeta('sortIndex');
+  @override
+  late final GeneratedColumn<int> sortIndex = GeneratedColumn<int>(
+      'sort_index', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _currencyCodeMeta =
+      const VerificationMeta('currencyCode');
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+      'currency_code', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _happenedAtMeta =
+      const VerificationMeta('happenedAt');
+  @override
+  late final GeneratedColumn<DateTime> happenedAt = GeneratedColumn<DateTime>(
+      'happened_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _ledgerIdMeta =
+      const VerificationMeta('ledgerId');
+  @override
+  late final GeneratedColumn<int> ledgerId = GeneratedColumn<int>(
+      'ledger_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _categoryIdMeta =
+      const VerificationMeta('categoryId');
+  @override
+  late final GeneratedColumn<int> categoryId = GeneratedColumn<int>(
+      'category_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _categorySyncIdOverrideMeta =
+      const VerificationMeta('categorySyncIdOverride');
+  @override
+  late final GeneratedColumn<String> categorySyncIdOverride =
+      GeneratedColumn<String>('category_sync_id_override', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryNameMeta =
+      const VerificationMeta('categoryName');
+  @override
+  late final GeneratedColumn<String> categoryName = GeneratedColumn<String>(
+      'category_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _accountIdMeta =
+      const VerificationMeta('accountId');
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+      'account_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _accountSyncIdOverrideMeta =
+      const VerificationMeta('accountSyncIdOverride');
+  @override
+  late final GeneratedColumn<String> accountSyncIdOverride =
+      GeneratedColumn<String>('account_sync_id_override', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _accountNameMeta =
+      const VerificationMeta('accountName');
+  @override
+  late final GeneratedColumn<String> accountName = GeneratedColumn<String>(
+      'account_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _toAccountIdMeta =
+      const VerificationMeta('toAccountId');
+  @override
+  late final GeneratedColumn<int> toAccountId = GeneratedColumn<int>(
+      'to_account_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _toAccountSyncIdOverrideMeta =
+      const VerificationMeta('toAccountSyncIdOverride');
+  @override
+  late final GeneratedColumn<String> toAccountSyncIdOverride =
+      GeneratedColumn<String>('to_account_sync_id_override', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _toAccountNameMeta =
+      const VerificationMeta('toAccountName');
+  @override
+  late final GeneratedColumn<String> toAccountName = GeneratedColumn<String>(
+      'to_account_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _attachSourceImageMeta =
+      const VerificationMeta('attachSourceImage');
+  @override
+  late final GeneratedColumn<bool> attachSourceImage = GeneratedColumn<bool>(
+      'attach_source_image', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("attach_source_image" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _warningsJsonMeta =
+      const VerificationMeta('warningsJson');
+  @override
+  late final GeneratedColumn<String> warningsJson = GeneratedColumn<String>(
+      'warnings_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  static const VerificationMeta _confirmedTransactionIdMeta =
+      const VerificationMeta('confirmedTransactionId');
+  @override
+  late final GeneratedColumn<int> confirmedTransactionId = GeneratedColumn<int>(
+      'confirmed_transaction_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _rawBillJsonMeta =
+      const VerificationMeta('rawBillJson');
+  @override
+  late final GeneratedColumn<String> rawBillJson = GeneratedColumn<String>(
+      'raw_bill_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('{}'));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        taskId,
+        sortIndex,
+        status,
+        type,
+        amount,
+        currencyCode,
+        happenedAt,
+        note,
+        ledgerId,
+        categoryId,
+        categorySyncIdOverride,
+        categoryName,
+        accountId,
+        accountSyncIdOverride,
+        accountName,
+        toAccountId,
+        toAccountSyncIdOverride,
+        toAccountName,
+        attachSourceImage,
+        warningsJson,
+        confirmedTransactionId,
+        rawBillJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_recognition_drafts';
+  @override
+  VerificationContext validateIntegrity(Insertable<AiRecognitionDraft> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(_taskIdMeta,
+          taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta));
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('sort_index')) {
+      context.handle(_sortIndexMeta,
+          sortIndex.isAcceptableOrUnknown(data['sort_index']!, _sortIndexMeta));
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+          _currencyCodeMeta,
+          currencyCode.isAcceptableOrUnknown(
+              data['currency_code']!, _currencyCodeMeta));
+    }
+    if (data.containsKey('happened_at')) {
+      context.handle(
+          _happenedAtMeta,
+          happenedAt.isAcceptableOrUnknown(
+              data['happened_at']!, _happenedAtMeta));
+    } else if (isInserting) {
+      context.missing(_happenedAtMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('ledger_id')) {
+      context.handle(_ledgerIdMeta,
+          ledgerId.isAcceptableOrUnknown(data['ledger_id']!, _ledgerIdMeta));
+    } else if (isInserting) {
+      context.missing(_ledgerIdMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+          _categoryIdMeta,
+          categoryId.isAcceptableOrUnknown(
+              data['category_id']!, _categoryIdMeta));
+    }
+    if (data.containsKey('category_sync_id_override')) {
+      context.handle(
+          _categorySyncIdOverrideMeta,
+          categorySyncIdOverride.isAcceptableOrUnknown(
+              data['category_sync_id_override']!, _categorySyncIdOverrideMeta));
+    }
+    if (data.containsKey('category_name')) {
+      context.handle(
+          _categoryNameMeta,
+          categoryName.isAcceptableOrUnknown(
+              data['category_name']!, _categoryNameMeta));
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(_accountIdMeta,
+          accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta));
+    }
+    if (data.containsKey('account_sync_id_override')) {
+      context.handle(
+          _accountSyncIdOverrideMeta,
+          accountSyncIdOverride.isAcceptableOrUnknown(
+              data['account_sync_id_override']!, _accountSyncIdOverrideMeta));
+    }
+    if (data.containsKey('account_name')) {
+      context.handle(
+          _accountNameMeta,
+          accountName.isAcceptableOrUnknown(
+              data['account_name']!, _accountNameMeta));
+    }
+    if (data.containsKey('to_account_id')) {
+      context.handle(
+          _toAccountIdMeta,
+          toAccountId.isAcceptableOrUnknown(
+              data['to_account_id']!, _toAccountIdMeta));
+    }
+    if (data.containsKey('to_account_sync_id_override')) {
+      context.handle(
+          _toAccountSyncIdOverrideMeta,
+          toAccountSyncIdOverride.isAcceptableOrUnknown(
+              data['to_account_sync_id_override']!,
+              _toAccountSyncIdOverrideMeta));
+    }
+    if (data.containsKey('to_account_name')) {
+      context.handle(
+          _toAccountNameMeta,
+          toAccountName.isAcceptableOrUnknown(
+              data['to_account_name']!, _toAccountNameMeta));
+    }
+    if (data.containsKey('attach_source_image')) {
+      context.handle(
+          _attachSourceImageMeta,
+          attachSourceImage.isAcceptableOrUnknown(
+              data['attach_source_image']!, _attachSourceImageMeta));
+    }
+    if (data.containsKey('warnings_json')) {
+      context.handle(
+          _warningsJsonMeta,
+          warningsJson.isAcceptableOrUnknown(
+              data['warnings_json']!, _warningsJsonMeta));
+    }
+    if (data.containsKey('confirmed_transaction_id')) {
+      context.handle(
+          _confirmedTransactionIdMeta,
+          confirmedTransactionId.isAcceptableOrUnknown(
+              data['confirmed_transaction_id']!, _confirmedTransactionIdMeta));
+    }
+    if (data.containsKey('raw_bill_json')) {
+      context.handle(
+          _rawBillJsonMeta,
+          rawBillJson.isAcceptableOrUnknown(
+              data['raw_bill_json']!, _rawBillJsonMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiRecognitionDraft map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiRecognitionDraft(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      taskId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}task_id'])!,
+      sortIndex: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_index'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
+      currencyCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency_code']),
+      happenedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}happened_at'])!,
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note']),
+      ledgerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}ledger_id'])!,
+      categoryId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}category_id']),
+      categorySyncIdOverride: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}category_sync_id_override']),
+      categoryName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_name']),
+      accountId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}account_id']),
+      accountSyncIdOverride: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}account_sync_id_override']),
+      accountName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}account_name']),
+      toAccountId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}to_account_id']),
+      toAccountSyncIdOverride: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}to_account_sync_id_override']),
+      toAccountName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}to_account_name']),
+      attachSourceImage: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}attach_source_image'])!,
+      warningsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}warnings_json'])!,
+      confirmedTransactionId: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}confirmed_transaction_id']),
+      rawBillJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_bill_json'])!,
+    );
+  }
+
+  @override
+  $AiRecognitionDraftsTable createAlias(String alias) {
+    return $AiRecognitionDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class AiRecognitionDraft extends DataClass
+    implements Insertable<AiRecognitionDraft> {
+  final String id;
+  final String taskId;
+  final int sortIndex;
+  final String status;
+  final String type;
+  final double amount;
+  final String? currencyCode;
+  final DateTime happenedAt;
+  final String? note;
+  final int ledgerId;
+  final int? categoryId;
+  final String? categorySyncIdOverride;
+  final String? categoryName;
+  final int? accountId;
+  final String? accountSyncIdOverride;
+  final String? accountName;
+  final int? toAccountId;
+  final String? toAccountSyncIdOverride;
+  final String? toAccountName;
+  final bool attachSourceImage;
+  final String warningsJson;
+  final int? confirmedTransactionId;
+  final String rawBillJson;
+  const AiRecognitionDraft(
+      {required this.id,
+      required this.taskId,
+      required this.sortIndex,
+      required this.status,
+      required this.type,
+      required this.amount,
+      this.currencyCode,
+      required this.happenedAt,
+      this.note,
+      required this.ledgerId,
+      this.categoryId,
+      this.categorySyncIdOverride,
+      this.categoryName,
+      this.accountId,
+      this.accountSyncIdOverride,
+      this.accountName,
+      this.toAccountId,
+      this.toAccountSyncIdOverride,
+      this.toAccountName,
+      required this.attachSourceImage,
+      required this.warningsJson,
+      this.confirmedTransactionId,
+      required this.rawBillJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['sort_index'] = Variable<int>(sortIndex);
+    map['status'] = Variable<String>(status);
+    map['type'] = Variable<String>(type);
+    map['amount'] = Variable<double>(amount);
+    if (!nullToAbsent || currencyCode != null) {
+      map['currency_code'] = Variable<String>(currencyCode);
+    }
+    map['happened_at'] = Variable<DateTime>(happenedAt);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['ledger_id'] = Variable<int>(ledgerId);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<int>(categoryId);
+    }
+    if (!nullToAbsent || categorySyncIdOverride != null) {
+      map['category_sync_id_override'] =
+          Variable<String>(categorySyncIdOverride);
+    }
+    if (!nullToAbsent || categoryName != null) {
+      map['category_name'] = Variable<String>(categoryName);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<int>(accountId);
+    }
+    if (!nullToAbsent || accountSyncIdOverride != null) {
+      map['account_sync_id_override'] = Variable<String>(accountSyncIdOverride);
+    }
+    if (!nullToAbsent || accountName != null) {
+      map['account_name'] = Variable<String>(accountName);
+    }
+    if (!nullToAbsent || toAccountId != null) {
+      map['to_account_id'] = Variable<int>(toAccountId);
+    }
+    if (!nullToAbsent || toAccountSyncIdOverride != null) {
+      map['to_account_sync_id_override'] =
+          Variable<String>(toAccountSyncIdOverride);
+    }
+    if (!nullToAbsent || toAccountName != null) {
+      map['to_account_name'] = Variable<String>(toAccountName);
+    }
+    map['attach_source_image'] = Variable<bool>(attachSourceImage);
+    map['warnings_json'] = Variable<String>(warningsJson);
+    if (!nullToAbsent || confirmedTransactionId != null) {
+      map['confirmed_transaction_id'] = Variable<int>(confirmedTransactionId);
+    }
+    map['raw_bill_json'] = Variable<String>(rawBillJson);
+    return map;
+  }
+
+  AiRecognitionDraftsCompanion toCompanion(bool nullToAbsent) {
+    return AiRecognitionDraftsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      sortIndex: Value(sortIndex),
+      status: Value(status),
+      type: Value(type),
+      amount: Value(amount),
+      currencyCode: currencyCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currencyCode),
+      happenedAt: Value(happenedAt),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      ledgerId: Value(ledgerId),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      categorySyncIdOverride: categorySyncIdOverride == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categorySyncIdOverride),
+      categoryName: categoryName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryName),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
+      accountSyncIdOverride: accountSyncIdOverride == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountSyncIdOverride),
+      accountName: accountName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountName),
+      toAccountId: toAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountId),
+      toAccountSyncIdOverride: toAccountSyncIdOverride == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountSyncIdOverride),
+      toAccountName: toAccountName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountName),
+      attachSourceImage: Value(attachSourceImage),
+      warningsJson: Value(warningsJson),
+      confirmedTransactionId: confirmedTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confirmedTransactionId),
+      rawBillJson: Value(rawBillJson),
+    );
+  }
+
+  factory AiRecognitionDraft.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiRecognitionDraft(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      sortIndex: serializer.fromJson<int>(json['sortIndex']),
+      status: serializer.fromJson<String>(json['status']),
+      type: serializer.fromJson<String>(json['type']),
+      amount: serializer.fromJson<double>(json['amount']),
+      currencyCode: serializer.fromJson<String?>(json['currencyCode']),
+      happenedAt: serializer.fromJson<DateTime>(json['happenedAt']),
+      note: serializer.fromJson<String?>(json['note']),
+      ledgerId: serializer.fromJson<int>(json['ledgerId']),
+      categoryId: serializer.fromJson<int?>(json['categoryId']),
+      categorySyncIdOverride:
+          serializer.fromJson<String?>(json['categorySyncIdOverride']),
+      categoryName: serializer.fromJson<String?>(json['categoryName']),
+      accountId: serializer.fromJson<int?>(json['accountId']),
+      accountSyncIdOverride:
+          serializer.fromJson<String?>(json['accountSyncIdOverride']),
+      accountName: serializer.fromJson<String?>(json['accountName']),
+      toAccountId: serializer.fromJson<int?>(json['toAccountId']),
+      toAccountSyncIdOverride:
+          serializer.fromJson<String?>(json['toAccountSyncIdOverride']),
+      toAccountName: serializer.fromJson<String?>(json['toAccountName']),
+      attachSourceImage: serializer.fromJson<bool>(json['attachSourceImage']),
+      warningsJson: serializer.fromJson<String>(json['warningsJson']),
+      confirmedTransactionId:
+          serializer.fromJson<int?>(json['confirmedTransactionId']),
+      rawBillJson: serializer.fromJson<String>(json['rawBillJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'sortIndex': serializer.toJson<int>(sortIndex),
+      'status': serializer.toJson<String>(status),
+      'type': serializer.toJson<String>(type),
+      'amount': serializer.toJson<double>(amount),
+      'currencyCode': serializer.toJson<String?>(currencyCode),
+      'happenedAt': serializer.toJson<DateTime>(happenedAt),
+      'note': serializer.toJson<String?>(note),
+      'ledgerId': serializer.toJson<int>(ledgerId),
+      'categoryId': serializer.toJson<int?>(categoryId),
+      'categorySyncIdOverride':
+          serializer.toJson<String?>(categorySyncIdOverride),
+      'categoryName': serializer.toJson<String?>(categoryName),
+      'accountId': serializer.toJson<int?>(accountId),
+      'accountSyncIdOverride':
+          serializer.toJson<String?>(accountSyncIdOverride),
+      'accountName': serializer.toJson<String?>(accountName),
+      'toAccountId': serializer.toJson<int?>(toAccountId),
+      'toAccountSyncIdOverride':
+          serializer.toJson<String?>(toAccountSyncIdOverride),
+      'toAccountName': serializer.toJson<String?>(toAccountName),
+      'attachSourceImage': serializer.toJson<bool>(attachSourceImage),
+      'warningsJson': serializer.toJson<String>(warningsJson),
+      'confirmedTransactionId': serializer.toJson<int?>(confirmedTransactionId),
+      'rawBillJson': serializer.toJson<String>(rawBillJson),
+    };
+  }
+
+  AiRecognitionDraft copyWith(
+          {String? id,
+          String? taskId,
+          int? sortIndex,
+          String? status,
+          String? type,
+          double? amount,
+          Value<String?> currencyCode = const Value.absent(),
+          DateTime? happenedAt,
+          Value<String?> note = const Value.absent(),
+          int? ledgerId,
+          Value<int?> categoryId = const Value.absent(),
+          Value<String?> categorySyncIdOverride = const Value.absent(),
+          Value<String?> categoryName = const Value.absent(),
+          Value<int?> accountId = const Value.absent(),
+          Value<String?> accountSyncIdOverride = const Value.absent(),
+          Value<String?> accountName = const Value.absent(),
+          Value<int?> toAccountId = const Value.absent(),
+          Value<String?> toAccountSyncIdOverride = const Value.absent(),
+          Value<String?> toAccountName = const Value.absent(),
+          bool? attachSourceImage,
+          String? warningsJson,
+          Value<int?> confirmedTransactionId = const Value.absent(),
+          String? rawBillJson}) =>
+      AiRecognitionDraft(
+        id: id ?? this.id,
+        taskId: taskId ?? this.taskId,
+        sortIndex: sortIndex ?? this.sortIndex,
+        status: status ?? this.status,
+        type: type ?? this.type,
+        amount: amount ?? this.amount,
+        currencyCode:
+            currencyCode.present ? currencyCode.value : this.currencyCode,
+        happenedAt: happenedAt ?? this.happenedAt,
+        note: note.present ? note.value : this.note,
+        ledgerId: ledgerId ?? this.ledgerId,
+        categoryId: categoryId.present ? categoryId.value : this.categoryId,
+        categorySyncIdOverride: categorySyncIdOverride.present
+            ? categorySyncIdOverride.value
+            : this.categorySyncIdOverride,
+        categoryName:
+            categoryName.present ? categoryName.value : this.categoryName,
+        accountId: accountId.present ? accountId.value : this.accountId,
+        accountSyncIdOverride: accountSyncIdOverride.present
+            ? accountSyncIdOverride.value
+            : this.accountSyncIdOverride,
+        accountName: accountName.present ? accountName.value : this.accountName,
+        toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+        toAccountSyncIdOverride: toAccountSyncIdOverride.present
+            ? toAccountSyncIdOverride.value
+            : this.toAccountSyncIdOverride,
+        toAccountName:
+            toAccountName.present ? toAccountName.value : this.toAccountName,
+        attachSourceImage: attachSourceImage ?? this.attachSourceImage,
+        warningsJson: warningsJson ?? this.warningsJson,
+        confirmedTransactionId: confirmedTransactionId.present
+            ? confirmedTransactionId.value
+            : this.confirmedTransactionId,
+        rawBillJson: rawBillJson ?? this.rawBillJson,
+      );
+  AiRecognitionDraft copyWithCompanion(AiRecognitionDraftsCompanion data) {
+    return AiRecognitionDraft(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      sortIndex: data.sortIndex.present ? data.sortIndex.value : this.sortIndex,
+      status: data.status.present ? data.status.value : this.status,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      happenedAt:
+          data.happenedAt.present ? data.happenedAt.value : this.happenedAt,
+      note: data.note.present ? data.note.value : this.note,
+      ledgerId: data.ledgerId.present ? data.ledgerId.value : this.ledgerId,
+      categoryId:
+          data.categoryId.present ? data.categoryId.value : this.categoryId,
+      categorySyncIdOverride: data.categorySyncIdOverride.present
+          ? data.categorySyncIdOverride.value
+          : this.categorySyncIdOverride,
+      categoryName: data.categoryName.present
+          ? data.categoryName.value
+          : this.categoryName,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      accountSyncIdOverride: data.accountSyncIdOverride.present
+          ? data.accountSyncIdOverride.value
+          : this.accountSyncIdOverride,
+      accountName:
+          data.accountName.present ? data.accountName.value : this.accountName,
+      toAccountId:
+          data.toAccountId.present ? data.toAccountId.value : this.toAccountId,
+      toAccountSyncIdOverride: data.toAccountSyncIdOverride.present
+          ? data.toAccountSyncIdOverride.value
+          : this.toAccountSyncIdOverride,
+      toAccountName: data.toAccountName.present
+          ? data.toAccountName.value
+          : this.toAccountName,
+      attachSourceImage: data.attachSourceImage.present
+          ? data.attachSourceImage.value
+          : this.attachSourceImage,
+      warningsJson: data.warningsJson.present
+          ? data.warningsJson.value
+          : this.warningsJson,
+      confirmedTransactionId: data.confirmedTransactionId.present
+          ? data.confirmedTransactionId.value
+          : this.confirmedTransactionId,
+      rawBillJson:
+          data.rawBillJson.present ? data.rawBillJson.value : this.rawBillJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiRecognitionDraft(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('sortIndex: $sortIndex, ')
+          ..write('status: $status, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('happenedAt: $happenedAt, ')
+          ..write('note: $note, ')
+          ..write('ledgerId: $ledgerId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('categorySyncIdOverride: $categorySyncIdOverride, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('accountId: $accountId, ')
+          ..write('accountSyncIdOverride: $accountSyncIdOverride, ')
+          ..write('accountName: $accountName, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAccountSyncIdOverride: $toAccountSyncIdOverride, ')
+          ..write('toAccountName: $toAccountName, ')
+          ..write('attachSourceImage: $attachSourceImage, ')
+          ..write('warningsJson: $warningsJson, ')
+          ..write('confirmedTransactionId: $confirmedTransactionId, ')
+          ..write('rawBillJson: $rawBillJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        id,
+        taskId,
+        sortIndex,
+        status,
+        type,
+        amount,
+        currencyCode,
+        happenedAt,
+        note,
+        ledgerId,
+        categoryId,
+        categorySyncIdOverride,
+        categoryName,
+        accountId,
+        accountSyncIdOverride,
+        accountName,
+        toAccountId,
+        toAccountSyncIdOverride,
+        toAccountName,
+        attachSourceImage,
+        warningsJson,
+        confirmedTransactionId,
+        rawBillJson
+      ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiRecognitionDraft &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.sortIndex == this.sortIndex &&
+          other.status == this.status &&
+          other.type == this.type &&
+          other.amount == this.amount &&
+          other.currencyCode == this.currencyCode &&
+          other.happenedAt == this.happenedAt &&
+          other.note == this.note &&
+          other.ledgerId == this.ledgerId &&
+          other.categoryId == this.categoryId &&
+          other.categorySyncIdOverride == this.categorySyncIdOverride &&
+          other.categoryName == this.categoryName &&
+          other.accountId == this.accountId &&
+          other.accountSyncIdOverride == this.accountSyncIdOverride &&
+          other.accountName == this.accountName &&
+          other.toAccountId == this.toAccountId &&
+          other.toAccountSyncIdOverride == this.toAccountSyncIdOverride &&
+          other.toAccountName == this.toAccountName &&
+          other.attachSourceImage == this.attachSourceImage &&
+          other.warningsJson == this.warningsJson &&
+          other.confirmedTransactionId == this.confirmedTransactionId &&
+          other.rawBillJson == this.rawBillJson);
+}
+
+class AiRecognitionDraftsCompanion extends UpdateCompanion<AiRecognitionDraft> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<int> sortIndex;
+  final Value<String> status;
+  final Value<String> type;
+  final Value<double> amount;
+  final Value<String?> currencyCode;
+  final Value<DateTime> happenedAt;
+  final Value<String?> note;
+  final Value<int> ledgerId;
+  final Value<int?> categoryId;
+  final Value<String?> categorySyncIdOverride;
+  final Value<String?> categoryName;
+  final Value<int?> accountId;
+  final Value<String?> accountSyncIdOverride;
+  final Value<String?> accountName;
+  final Value<int?> toAccountId;
+  final Value<String?> toAccountSyncIdOverride;
+  final Value<String?> toAccountName;
+  final Value<bool> attachSourceImage;
+  final Value<String> warningsJson;
+  final Value<int?> confirmedTransactionId;
+  final Value<String> rawBillJson;
+  final Value<int> rowid;
+  const AiRecognitionDraftsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.sortIndex = const Value.absent(),
+    this.status = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.happenedAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.ledgerId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.categorySyncIdOverride = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.accountSyncIdOverride = const Value.absent(),
+    this.accountName = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAccountSyncIdOverride = const Value.absent(),
+    this.toAccountName = const Value.absent(),
+    this.attachSourceImage = const Value.absent(),
+    this.warningsJson = const Value.absent(),
+    this.confirmedTransactionId = const Value.absent(),
+    this.rawBillJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AiRecognitionDraftsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.sortIndex = const Value.absent(),
+    required String status,
+    required String type,
+    required double amount,
+    this.currencyCode = const Value.absent(),
+    required DateTime happenedAt,
+    this.note = const Value.absent(),
+    required int ledgerId,
+    this.categoryId = const Value.absent(),
+    this.categorySyncIdOverride = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.accountSyncIdOverride = const Value.absent(),
+    this.accountName = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAccountSyncIdOverride = const Value.absent(),
+    this.toAccountName = const Value.absent(),
+    this.attachSourceImage = const Value.absent(),
+    this.warningsJson = const Value.absent(),
+    this.confirmedTransactionId = const Value.absent(),
+    this.rawBillJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        taskId = Value(taskId),
+        status = Value(status),
+        type = Value(type),
+        amount = Value(amount),
+        happenedAt = Value(happenedAt),
+        ledgerId = Value(ledgerId);
+  static Insertable<AiRecognitionDraft> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<int>? sortIndex,
+    Expression<String>? status,
+    Expression<String>? type,
+    Expression<double>? amount,
+    Expression<String>? currencyCode,
+    Expression<DateTime>? happenedAt,
+    Expression<String>? note,
+    Expression<int>? ledgerId,
+    Expression<int>? categoryId,
+    Expression<String>? categorySyncIdOverride,
+    Expression<String>? categoryName,
+    Expression<int>? accountId,
+    Expression<String>? accountSyncIdOverride,
+    Expression<String>? accountName,
+    Expression<int>? toAccountId,
+    Expression<String>? toAccountSyncIdOverride,
+    Expression<String>? toAccountName,
+    Expression<bool>? attachSourceImage,
+    Expression<String>? warningsJson,
+    Expression<int>? confirmedTransactionId,
+    Expression<String>? rawBillJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (sortIndex != null) 'sort_index': sortIndex,
+      if (status != null) 'status': status,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (happenedAt != null) 'happened_at': happenedAt,
+      if (note != null) 'note': note,
+      if (ledgerId != null) 'ledger_id': ledgerId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (categorySyncIdOverride != null)
+        'category_sync_id_override': categorySyncIdOverride,
+      if (categoryName != null) 'category_name': categoryName,
+      if (accountId != null) 'account_id': accountId,
+      if (accountSyncIdOverride != null)
+        'account_sync_id_override': accountSyncIdOverride,
+      if (accountName != null) 'account_name': accountName,
+      if (toAccountId != null) 'to_account_id': toAccountId,
+      if (toAccountSyncIdOverride != null)
+        'to_account_sync_id_override': toAccountSyncIdOverride,
+      if (toAccountName != null) 'to_account_name': toAccountName,
+      if (attachSourceImage != null) 'attach_source_image': attachSourceImage,
+      if (warningsJson != null) 'warnings_json': warningsJson,
+      if (confirmedTransactionId != null)
+        'confirmed_transaction_id': confirmedTransactionId,
+      if (rawBillJson != null) 'raw_bill_json': rawBillJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AiRecognitionDraftsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? taskId,
+      Value<int>? sortIndex,
+      Value<String>? status,
+      Value<String>? type,
+      Value<double>? amount,
+      Value<String?>? currencyCode,
+      Value<DateTime>? happenedAt,
+      Value<String?>? note,
+      Value<int>? ledgerId,
+      Value<int?>? categoryId,
+      Value<String?>? categorySyncIdOverride,
+      Value<String?>? categoryName,
+      Value<int?>? accountId,
+      Value<String?>? accountSyncIdOverride,
+      Value<String?>? accountName,
+      Value<int?>? toAccountId,
+      Value<String?>? toAccountSyncIdOverride,
+      Value<String?>? toAccountName,
+      Value<bool>? attachSourceImage,
+      Value<String>? warningsJson,
+      Value<int?>? confirmedTransactionId,
+      Value<String>? rawBillJson,
+      Value<int>? rowid}) {
+    return AiRecognitionDraftsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      sortIndex: sortIndex ?? this.sortIndex,
+      status: status ?? this.status,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
+      currencyCode: currencyCode ?? this.currencyCode,
+      happenedAt: happenedAt ?? this.happenedAt,
+      note: note ?? this.note,
+      ledgerId: ledgerId ?? this.ledgerId,
+      categoryId: categoryId ?? this.categoryId,
+      categorySyncIdOverride:
+          categorySyncIdOverride ?? this.categorySyncIdOverride,
+      categoryName: categoryName ?? this.categoryName,
+      accountId: accountId ?? this.accountId,
+      accountSyncIdOverride:
+          accountSyncIdOverride ?? this.accountSyncIdOverride,
+      accountName: accountName ?? this.accountName,
+      toAccountId: toAccountId ?? this.toAccountId,
+      toAccountSyncIdOverride:
+          toAccountSyncIdOverride ?? this.toAccountSyncIdOverride,
+      toAccountName: toAccountName ?? this.toAccountName,
+      attachSourceImage: attachSourceImage ?? this.attachSourceImage,
+      warningsJson: warningsJson ?? this.warningsJson,
+      confirmedTransactionId:
+          confirmedTransactionId ?? this.confirmedTransactionId,
+      rawBillJson: rawBillJson ?? this.rawBillJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (sortIndex.present) {
+      map['sort_index'] = Variable<int>(sortIndex.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (happenedAt.present) {
+      map['happened_at'] = Variable<DateTime>(happenedAt.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (ledgerId.present) {
+      map['ledger_id'] = Variable<int>(ledgerId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<int>(categoryId.value);
+    }
+    if (categorySyncIdOverride.present) {
+      map['category_sync_id_override'] =
+          Variable<String>(categorySyncIdOverride.value);
+    }
+    if (categoryName.present) {
+      map['category_name'] = Variable<String>(categoryName.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (accountSyncIdOverride.present) {
+      map['account_sync_id_override'] =
+          Variable<String>(accountSyncIdOverride.value);
+    }
+    if (accountName.present) {
+      map['account_name'] = Variable<String>(accountName.value);
+    }
+    if (toAccountId.present) {
+      map['to_account_id'] = Variable<int>(toAccountId.value);
+    }
+    if (toAccountSyncIdOverride.present) {
+      map['to_account_sync_id_override'] =
+          Variable<String>(toAccountSyncIdOverride.value);
+    }
+    if (toAccountName.present) {
+      map['to_account_name'] = Variable<String>(toAccountName.value);
+    }
+    if (attachSourceImage.present) {
+      map['attach_source_image'] = Variable<bool>(attachSourceImage.value);
+    }
+    if (warningsJson.present) {
+      map['warnings_json'] = Variable<String>(warningsJson.value);
+    }
+    if (confirmedTransactionId.present) {
+      map['confirmed_transaction_id'] =
+          Variable<int>(confirmedTransactionId.value);
+    }
+    if (rawBillJson.present) {
+      map['raw_bill_json'] = Variable<String>(rawBillJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiRecognitionDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('sortIndex: $sortIndex, ')
+          ..write('status: $status, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('happenedAt: $happenedAt, ')
+          ..write('note: $note, ')
+          ..write('ledgerId: $ledgerId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('categorySyncIdOverride: $categorySyncIdOverride, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('accountId: $accountId, ')
+          ..write('accountSyncIdOverride: $accountSyncIdOverride, ')
+          ..write('accountName: $accountName, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAccountSyncIdOverride: $toAccountSyncIdOverride, ')
+          ..write('toAccountName: $toAccountName, ')
+          ..write('attachSourceImage: $attachSourceImage, ')
+          ..write('warningsJson: $warningsJson, ')
+          ..write('confirmedTransactionId: $confirmedTransactionId, ')
+          ..write('rawBillJson: $rawBillJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$BeeDatabase extends GeneratedDatabase {
   _$BeeDatabase(QueryExecutor e) : super(e);
   $BeeDatabaseManager get managers => $BeeDatabaseManager(this);
@@ -13207,6 +15366,10 @@ abstract class _$BeeDatabase extends GeneratedDatabase {
   late final $ExchangeRatesTable exchangeRates = $ExchangeRatesTable(this);
   late final $ExchangeRateOverridesTable exchangeRateOverrides =
       $ExchangeRateOverridesTable(this);
+  late final $AiRecognitionTasksTable aiRecognitionTasks =
+      $AiRecognitionTasksTable(this);
+  late final $AiRecognitionDraftsTable aiRecognitionDrafts =
+      $AiRecognitionDraftsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -13237,7 +15400,9 @@ abstract class _$BeeDatabase extends GeneratedDatabase {
         syncPullErrors,
         pendingTransactionMoves,
         exchangeRates,
-        exchangeRateOverrides
+        exchangeRateOverrides,
+        aiRecognitionTasks,
+        aiRecognitionDrafts
       ];
 }
 
@@ -19540,6 +21705,913 @@ typedef $$ExchangeRateOverridesTableProcessedTableManager
         ),
         ExchangeRateOverride,
         PrefetchHooks Function()>;
+typedef $$AiRecognitionTasksTableCreateCompanionBuilder
+    = AiRecognitionTasksCompanion Function({
+  required String id,
+  required String sourceType,
+  required String status,
+  Value<String?> stage,
+  required String landingMode,
+  required int targetLedgerId,
+  Value<String> targetLedgerName,
+  Value<bool> autoAddAttachment,
+  Value<bool> keepOriginal,
+  Value<String?> stagedMediaPath,
+  Value<String?> recognitionMediaPath,
+  Value<String?> rawText,
+  Value<String> billingTypesJson,
+  Value<String?> providerLabel,
+  Value<int?> elapsedMs,
+  Value<String?> errorCode,
+  Value<String?> errorMessage,
+  Value<int> retryCount,
+  Value<DateTime> createdAt,
+  Value<DateTime?> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$AiRecognitionTasksTableUpdateCompanionBuilder
+    = AiRecognitionTasksCompanion Function({
+  Value<String> id,
+  Value<String> sourceType,
+  Value<String> status,
+  Value<String?> stage,
+  Value<String> landingMode,
+  Value<int> targetLedgerId,
+  Value<String> targetLedgerName,
+  Value<bool> autoAddAttachment,
+  Value<bool> keepOriginal,
+  Value<String?> stagedMediaPath,
+  Value<String?> recognitionMediaPath,
+  Value<String?> rawText,
+  Value<String> billingTypesJson,
+  Value<String?> providerLabel,
+  Value<int?> elapsedMs,
+  Value<String?> errorCode,
+  Value<String?> errorMessage,
+  Value<int> retryCount,
+  Value<DateTime> createdAt,
+  Value<DateTime?> startedAt,
+  Value<DateTime?> finishedAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$AiRecognitionTasksTableFilterComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionTasksTable> {
+  $$AiRecognitionTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stage => $composableBuilder(
+      column: $table.stage, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get landingMode => $composableBuilder(
+      column: $table.landingMode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get targetLedgerId => $composableBuilder(
+      column: $table.targetLedgerId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get targetLedgerName => $composableBuilder(
+      column: $table.targetLedgerName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get autoAddAttachment => $composableBuilder(
+      column: $table.autoAddAttachment,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get keepOriginal => $composableBuilder(
+      column: $table.keepOriginal, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stagedMediaPath => $composableBuilder(
+      column: $table.stagedMediaPath,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recognitionMediaPath => $composableBuilder(
+      column: $table.recognitionMediaPath,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rawText => $composableBuilder(
+      column: $table.rawText, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get billingTypesJson => $composableBuilder(
+      column: $table.billingTypesJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get providerLabel => $composableBuilder(
+      column: $table.providerLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get elapsedMs => $composableBuilder(
+      column: $table.elapsedMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get errorCode => $composableBuilder(
+      column: $table.errorCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+      column: $table.errorMessage, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+      column: $table.retryCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AiRecognitionTasksTableOrderingComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionTasksTable> {
+  $$AiRecognitionTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stage => $composableBuilder(
+      column: $table.stage, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get landingMode => $composableBuilder(
+      column: $table.landingMode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get targetLedgerId => $composableBuilder(
+      column: $table.targetLedgerId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get targetLedgerName => $composableBuilder(
+      column: $table.targetLedgerName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get autoAddAttachment => $composableBuilder(
+      column: $table.autoAddAttachment,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get keepOriginal => $composableBuilder(
+      column: $table.keepOriginal,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stagedMediaPath => $composableBuilder(
+      column: $table.stagedMediaPath,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recognitionMediaPath => $composableBuilder(
+      column: $table.recognitionMediaPath,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rawText => $composableBuilder(
+      column: $table.rawText, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get billingTypesJson => $composableBuilder(
+      column: $table.billingTypesJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get providerLabel => $composableBuilder(
+      column: $table.providerLabel,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get elapsedMs => $composableBuilder(
+      column: $table.elapsedMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get errorCode => $composableBuilder(
+      column: $table.errorCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+      column: $table.errorMessage,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+      column: $table.retryCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AiRecognitionTasksTableAnnotationComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionTasksTable> {
+  $$AiRecognitionTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get stage =>
+      $composableBuilder(column: $table.stage, builder: (column) => column);
+
+  GeneratedColumn<String> get landingMode => $composableBuilder(
+      column: $table.landingMode, builder: (column) => column);
+
+  GeneratedColumn<int> get targetLedgerId => $composableBuilder(
+      column: $table.targetLedgerId, builder: (column) => column);
+
+  GeneratedColumn<String> get targetLedgerName => $composableBuilder(
+      column: $table.targetLedgerName, builder: (column) => column);
+
+  GeneratedColumn<bool> get autoAddAttachment => $composableBuilder(
+      column: $table.autoAddAttachment, builder: (column) => column);
+
+  GeneratedColumn<bool> get keepOriginal => $composableBuilder(
+      column: $table.keepOriginal, builder: (column) => column);
+
+  GeneratedColumn<String> get stagedMediaPath => $composableBuilder(
+      column: $table.stagedMediaPath, builder: (column) => column);
+
+  GeneratedColumn<String> get recognitionMediaPath => $composableBuilder(
+      column: $table.recognitionMediaPath, builder: (column) => column);
+
+  GeneratedColumn<String> get rawText =>
+      $composableBuilder(column: $table.rawText, builder: (column) => column);
+
+  GeneratedColumn<String> get billingTypesJson => $composableBuilder(
+      column: $table.billingTypesJson, builder: (column) => column);
+
+  GeneratedColumn<String> get providerLabel => $composableBuilder(
+      column: $table.providerLabel, builder: (column) => column);
+
+  GeneratedColumn<int> get elapsedMs =>
+      $composableBuilder(column: $table.elapsedMs, builder: (column) => column);
+
+  GeneratedColumn<String> get errorCode =>
+      $composableBuilder(column: $table.errorCode, builder: (column) => column);
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+      column: $table.errorMessage, builder: (column) => column);
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+      column: $table.retryCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AiRecognitionTasksTableTableManager extends RootTableManager<
+    _$BeeDatabase,
+    $AiRecognitionTasksTable,
+    AiRecognitionTask,
+    $$AiRecognitionTasksTableFilterComposer,
+    $$AiRecognitionTasksTableOrderingComposer,
+    $$AiRecognitionTasksTableAnnotationComposer,
+    $$AiRecognitionTasksTableCreateCompanionBuilder,
+    $$AiRecognitionTasksTableUpdateCompanionBuilder,
+    (
+      AiRecognitionTask,
+      BaseReferences<_$BeeDatabase, $AiRecognitionTasksTable, AiRecognitionTask>
+    ),
+    AiRecognitionTask,
+    PrefetchHooks Function()> {
+  $$AiRecognitionTasksTableTableManager(
+      _$BeeDatabase db, $AiRecognitionTasksTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiRecognitionTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiRecognitionTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiRecognitionTasksTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> sourceType = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String?> stage = const Value.absent(),
+            Value<String> landingMode = const Value.absent(),
+            Value<int> targetLedgerId = const Value.absent(),
+            Value<String> targetLedgerName = const Value.absent(),
+            Value<bool> autoAddAttachment = const Value.absent(),
+            Value<bool> keepOriginal = const Value.absent(),
+            Value<String?> stagedMediaPath = const Value.absent(),
+            Value<String?> recognitionMediaPath = const Value.absent(),
+            Value<String?> rawText = const Value.absent(),
+            Value<String> billingTypesJson = const Value.absent(),
+            Value<String?> providerLabel = const Value.absent(),
+            Value<int?> elapsedMs = const Value.absent(),
+            Value<String?> errorCode = const Value.absent(),
+            Value<String?> errorMessage = const Value.absent(),
+            Value<int> retryCount = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> startedAt = const Value.absent(),
+            Value<DateTime?> finishedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AiRecognitionTasksCompanion(
+            id: id,
+            sourceType: sourceType,
+            status: status,
+            stage: stage,
+            landingMode: landingMode,
+            targetLedgerId: targetLedgerId,
+            targetLedgerName: targetLedgerName,
+            autoAddAttachment: autoAddAttachment,
+            keepOriginal: keepOriginal,
+            stagedMediaPath: stagedMediaPath,
+            recognitionMediaPath: recognitionMediaPath,
+            rawText: rawText,
+            billingTypesJson: billingTypesJson,
+            providerLabel: providerLabel,
+            elapsedMs: elapsedMs,
+            errorCode: errorCode,
+            errorMessage: errorMessage,
+            retryCount: retryCount,
+            createdAt: createdAt,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String sourceType,
+            required String status,
+            Value<String?> stage = const Value.absent(),
+            required String landingMode,
+            required int targetLedgerId,
+            Value<String> targetLedgerName = const Value.absent(),
+            Value<bool> autoAddAttachment = const Value.absent(),
+            Value<bool> keepOriginal = const Value.absent(),
+            Value<String?> stagedMediaPath = const Value.absent(),
+            Value<String?> recognitionMediaPath = const Value.absent(),
+            Value<String?> rawText = const Value.absent(),
+            Value<String> billingTypesJson = const Value.absent(),
+            Value<String?> providerLabel = const Value.absent(),
+            Value<int?> elapsedMs = const Value.absent(),
+            Value<String?> errorCode = const Value.absent(),
+            Value<String?> errorMessage = const Value.absent(),
+            Value<int> retryCount = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> startedAt = const Value.absent(),
+            Value<DateTime?> finishedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AiRecognitionTasksCompanion.insert(
+            id: id,
+            sourceType: sourceType,
+            status: status,
+            stage: stage,
+            landingMode: landingMode,
+            targetLedgerId: targetLedgerId,
+            targetLedgerName: targetLedgerName,
+            autoAddAttachment: autoAddAttachment,
+            keepOriginal: keepOriginal,
+            stagedMediaPath: stagedMediaPath,
+            recognitionMediaPath: recognitionMediaPath,
+            rawText: rawText,
+            billingTypesJson: billingTypesJson,
+            providerLabel: providerLabel,
+            elapsedMs: elapsedMs,
+            errorCode: errorCode,
+            errorMessage: errorMessage,
+            retryCount: retryCount,
+            createdAt: createdAt,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AiRecognitionTasksTableProcessedTableManager = ProcessedTableManager<
+    _$BeeDatabase,
+    $AiRecognitionTasksTable,
+    AiRecognitionTask,
+    $$AiRecognitionTasksTableFilterComposer,
+    $$AiRecognitionTasksTableOrderingComposer,
+    $$AiRecognitionTasksTableAnnotationComposer,
+    $$AiRecognitionTasksTableCreateCompanionBuilder,
+    $$AiRecognitionTasksTableUpdateCompanionBuilder,
+    (
+      AiRecognitionTask,
+      BaseReferences<_$BeeDatabase, $AiRecognitionTasksTable, AiRecognitionTask>
+    ),
+    AiRecognitionTask,
+    PrefetchHooks Function()>;
+typedef $$AiRecognitionDraftsTableCreateCompanionBuilder
+    = AiRecognitionDraftsCompanion Function({
+  required String id,
+  required String taskId,
+  Value<int> sortIndex,
+  required String status,
+  required String type,
+  required double amount,
+  Value<String?> currencyCode,
+  required DateTime happenedAt,
+  Value<String?> note,
+  required int ledgerId,
+  Value<int?> categoryId,
+  Value<String?> categorySyncIdOverride,
+  Value<String?> categoryName,
+  Value<int?> accountId,
+  Value<String?> accountSyncIdOverride,
+  Value<String?> accountName,
+  Value<int?> toAccountId,
+  Value<String?> toAccountSyncIdOverride,
+  Value<String?> toAccountName,
+  Value<bool> attachSourceImage,
+  Value<String> warningsJson,
+  Value<int?> confirmedTransactionId,
+  Value<String> rawBillJson,
+  Value<int> rowid,
+});
+typedef $$AiRecognitionDraftsTableUpdateCompanionBuilder
+    = AiRecognitionDraftsCompanion Function({
+  Value<String> id,
+  Value<String> taskId,
+  Value<int> sortIndex,
+  Value<String> status,
+  Value<String> type,
+  Value<double> amount,
+  Value<String?> currencyCode,
+  Value<DateTime> happenedAt,
+  Value<String?> note,
+  Value<int> ledgerId,
+  Value<int?> categoryId,
+  Value<String?> categorySyncIdOverride,
+  Value<String?> categoryName,
+  Value<int?> accountId,
+  Value<String?> accountSyncIdOverride,
+  Value<String?> accountName,
+  Value<int?> toAccountId,
+  Value<String?> toAccountSyncIdOverride,
+  Value<String?> toAccountName,
+  Value<bool> attachSourceImage,
+  Value<String> warningsJson,
+  Value<int?> confirmedTransactionId,
+  Value<String> rawBillJson,
+  Value<int> rowid,
+});
+
+class $$AiRecognitionDraftsTableFilterComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionDraftsTable> {
+  $$AiRecognitionDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortIndex => $composableBuilder(
+      column: $table.sortIndex, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+      column: $table.currencyCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get happenedAt => $composableBuilder(
+      column: $table.happenedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get ledgerId => $composableBuilder(
+      column: $table.ledgerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categorySyncIdOverride => $composableBuilder(
+      column: $table.categorySyncIdOverride,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryName => $composableBuilder(
+      column: $table.categoryName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get accountSyncIdOverride => $composableBuilder(
+      column: $table.accountSyncIdOverride,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get accountName => $composableBuilder(
+      column: $table.accountName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get toAccountId => $composableBuilder(
+      column: $table.toAccountId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get toAccountSyncIdOverride => $composableBuilder(
+      column: $table.toAccountSyncIdOverride,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get toAccountName => $composableBuilder(
+      column: $table.toAccountName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get attachSourceImage => $composableBuilder(
+      column: $table.attachSourceImage,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get warningsJson => $composableBuilder(
+      column: $table.warningsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get confirmedTransactionId => $composableBuilder(
+      column: $table.confirmedTransactionId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rawBillJson => $composableBuilder(
+      column: $table.rawBillJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$AiRecognitionDraftsTableOrderingComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionDraftsTable> {
+  $$AiRecognitionDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+      column: $table.taskId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortIndex => $composableBuilder(
+      column: $table.sortIndex, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+      column: $table.currencyCode,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get happenedAt => $composableBuilder(
+      column: $table.happenedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get note => $composableBuilder(
+      column: $table.note, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get ledgerId => $composableBuilder(
+      column: $table.ledgerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categorySyncIdOverride => $composableBuilder(
+      column: $table.categorySyncIdOverride,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryName => $composableBuilder(
+      column: $table.categoryName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get accountSyncIdOverride => $composableBuilder(
+      column: $table.accountSyncIdOverride,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get accountName => $composableBuilder(
+      column: $table.accountName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get toAccountId => $composableBuilder(
+      column: $table.toAccountId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get toAccountSyncIdOverride => $composableBuilder(
+      column: $table.toAccountSyncIdOverride,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get toAccountName => $composableBuilder(
+      column: $table.toAccountName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get attachSourceImage => $composableBuilder(
+      column: $table.attachSourceImage,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get warningsJson => $composableBuilder(
+      column: $table.warningsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get confirmedTransactionId => $composableBuilder(
+      column: $table.confirmedTransactionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rawBillJson => $composableBuilder(
+      column: $table.rawBillJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AiRecognitionDraftsTableAnnotationComposer
+    extends Composer<_$BeeDatabase, $AiRecognitionDraftsTable> {
+  $$AiRecognitionDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<int> get sortIndex =>
+      $composableBuilder(column: $table.sortIndex, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+      column: $table.currencyCode, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get happenedAt => $composableBuilder(
+      column: $table.happenedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get ledgerId =>
+      $composableBuilder(column: $table.ledgerId, builder: (column) => column);
+
+  GeneratedColumn<int> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => column);
+
+  GeneratedColumn<String> get categorySyncIdOverride => $composableBuilder(
+      column: $table.categorySyncIdOverride, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryName => $composableBuilder(
+      column: $table.categoryName, builder: (column) => column);
+
+  GeneratedColumn<int> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get accountSyncIdOverride => $composableBuilder(
+      column: $table.accountSyncIdOverride, builder: (column) => column);
+
+  GeneratedColumn<String> get accountName => $composableBuilder(
+      column: $table.accountName, builder: (column) => column);
+
+  GeneratedColumn<int> get toAccountId => $composableBuilder(
+      column: $table.toAccountId, builder: (column) => column);
+
+  GeneratedColumn<String> get toAccountSyncIdOverride => $composableBuilder(
+      column: $table.toAccountSyncIdOverride, builder: (column) => column);
+
+  GeneratedColumn<String> get toAccountName => $composableBuilder(
+      column: $table.toAccountName, builder: (column) => column);
+
+  GeneratedColumn<bool> get attachSourceImage => $composableBuilder(
+      column: $table.attachSourceImage, builder: (column) => column);
+
+  GeneratedColumn<String> get warningsJson => $composableBuilder(
+      column: $table.warningsJson, builder: (column) => column);
+
+  GeneratedColumn<int> get confirmedTransactionId => $composableBuilder(
+      column: $table.confirmedTransactionId, builder: (column) => column);
+
+  GeneratedColumn<String> get rawBillJson => $composableBuilder(
+      column: $table.rawBillJson, builder: (column) => column);
+}
+
+class $$AiRecognitionDraftsTableTableManager extends RootTableManager<
+    _$BeeDatabase,
+    $AiRecognitionDraftsTable,
+    AiRecognitionDraft,
+    $$AiRecognitionDraftsTableFilterComposer,
+    $$AiRecognitionDraftsTableOrderingComposer,
+    $$AiRecognitionDraftsTableAnnotationComposer,
+    $$AiRecognitionDraftsTableCreateCompanionBuilder,
+    $$AiRecognitionDraftsTableUpdateCompanionBuilder,
+    (
+      AiRecognitionDraft,
+      BaseReferences<_$BeeDatabase, $AiRecognitionDraftsTable,
+          AiRecognitionDraft>
+    ),
+    AiRecognitionDraft,
+    PrefetchHooks Function()> {
+  $$AiRecognitionDraftsTableTableManager(
+      _$BeeDatabase db, $AiRecognitionDraftsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiRecognitionDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiRecognitionDraftsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiRecognitionDraftsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> taskId = const Value.absent(),
+            Value<int> sortIndex = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<double> amount = const Value.absent(),
+            Value<String?> currencyCode = const Value.absent(),
+            Value<DateTime> happenedAt = const Value.absent(),
+            Value<String?> note = const Value.absent(),
+            Value<int> ledgerId = const Value.absent(),
+            Value<int?> categoryId = const Value.absent(),
+            Value<String?> categorySyncIdOverride = const Value.absent(),
+            Value<String?> categoryName = const Value.absent(),
+            Value<int?> accountId = const Value.absent(),
+            Value<String?> accountSyncIdOverride = const Value.absent(),
+            Value<String?> accountName = const Value.absent(),
+            Value<int?> toAccountId = const Value.absent(),
+            Value<String?> toAccountSyncIdOverride = const Value.absent(),
+            Value<String?> toAccountName = const Value.absent(),
+            Value<bool> attachSourceImage = const Value.absent(),
+            Value<String> warningsJson = const Value.absent(),
+            Value<int?> confirmedTransactionId = const Value.absent(),
+            Value<String> rawBillJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AiRecognitionDraftsCompanion(
+            id: id,
+            taskId: taskId,
+            sortIndex: sortIndex,
+            status: status,
+            type: type,
+            amount: amount,
+            currencyCode: currencyCode,
+            happenedAt: happenedAt,
+            note: note,
+            ledgerId: ledgerId,
+            categoryId: categoryId,
+            categorySyncIdOverride: categorySyncIdOverride,
+            categoryName: categoryName,
+            accountId: accountId,
+            accountSyncIdOverride: accountSyncIdOverride,
+            accountName: accountName,
+            toAccountId: toAccountId,
+            toAccountSyncIdOverride: toAccountSyncIdOverride,
+            toAccountName: toAccountName,
+            attachSourceImage: attachSourceImage,
+            warningsJson: warningsJson,
+            confirmedTransactionId: confirmedTransactionId,
+            rawBillJson: rawBillJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String taskId,
+            Value<int> sortIndex = const Value.absent(),
+            required String status,
+            required String type,
+            required double amount,
+            Value<String?> currencyCode = const Value.absent(),
+            required DateTime happenedAt,
+            Value<String?> note = const Value.absent(),
+            required int ledgerId,
+            Value<int?> categoryId = const Value.absent(),
+            Value<String?> categorySyncIdOverride = const Value.absent(),
+            Value<String?> categoryName = const Value.absent(),
+            Value<int?> accountId = const Value.absent(),
+            Value<String?> accountSyncIdOverride = const Value.absent(),
+            Value<String?> accountName = const Value.absent(),
+            Value<int?> toAccountId = const Value.absent(),
+            Value<String?> toAccountSyncIdOverride = const Value.absent(),
+            Value<String?> toAccountName = const Value.absent(),
+            Value<bool> attachSourceImage = const Value.absent(),
+            Value<String> warningsJson = const Value.absent(),
+            Value<int?> confirmedTransactionId = const Value.absent(),
+            Value<String> rawBillJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              AiRecognitionDraftsCompanion.insert(
+            id: id,
+            taskId: taskId,
+            sortIndex: sortIndex,
+            status: status,
+            type: type,
+            amount: amount,
+            currencyCode: currencyCode,
+            happenedAt: happenedAt,
+            note: note,
+            ledgerId: ledgerId,
+            categoryId: categoryId,
+            categorySyncIdOverride: categorySyncIdOverride,
+            categoryName: categoryName,
+            accountId: accountId,
+            accountSyncIdOverride: accountSyncIdOverride,
+            accountName: accountName,
+            toAccountId: toAccountId,
+            toAccountSyncIdOverride: toAccountSyncIdOverride,
+            toAccountName: toAccountName,
+            attachSourceImage: attachSourceImage,
+            warningsJson: warningsJson,
+            confirmedTransactionId: confirmedTransactionId,
+            rawBillJson: rawBillJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AiRecognitionDraftsTableProcessedTableManager = ProcessedTableManager<
+    _$BeeDatabase,
+    $AiRecognitionDraftsTable,
+    AiRecognitionDraft,
+    $$AiRecognitionDraftsTableFilterComposer,
+    $$AiRecognitionDraftsTableOrderingComposer,
+    $$AiRecognitionDraftsTableAnnotationComposer,
+    $$AiRecognitionDraftsTableCreateCompanionBuilder,
+    $$AiRecognitionDraftsTableUpdateCompanionBuilder,
+    (
+      AiRecognitionDraft,
+      BaseReferences<_$BeeDatabase, $AiRecognitionDraftsTable,
+          AiRecognitionDraft>
+    ),
+    AiRecognitionDraft,
+    PrefetchHooks Function()>;
 
 class $BeeDatabaseManager {
   final _$BeeDatabase _db;
@@ -19601,4 +22673,8 @@ class $BeeDatabaseManager {
       $$ExchangeRatesTableTableManager(_db, _db.exchangeRates);
   $$ExchangeRateOverridesTableTableManager get exchangeRateOverrides =>
       $$ExchangeRateOverridesTableTableManager(_db, _db.exchangeRateOverrides);
+  $$AiRecognitionTasksTableTableManager get aiRecognitionTasks =>
+      $$AiRecognitionTasksTableTableManager(_db, _db.aiRecognitionTasks);
+  $$AiRecognitionDraftsTableTableManager get aiRecognitionDrafts =>
+      $$AiRecognitionDraftsTableTableManager(_db, _db.aiRecognitionDrafts);
 }

@@ -75,3 +75,4 @@ design-prototypes/
 # Local official package checkouts
 /.official/
 /pubspec_overrides.yaml
+/native/local_ai/artifacts/

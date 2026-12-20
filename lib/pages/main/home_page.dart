@@ -18,6 +18,7 @@ import '../shared/pickers/wheel_date_picker.dart';
 import 'home/bindings/transaction_list.dart';
 import '../transaction/search_page.dart';
 import '../ai/ai_chat_page.dart';
+import '../ai/task_center/ai_task_center_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/month_range.dart';
 import '../../services/export/share_poster_service.dart';
@@ -193,6 +194,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       case 'calendar':
         Navigator.push(
             context, MaterialPageRoute(builder: (_) => const CalendarPage()));
+      case 'ai-tasks':
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const AiTaskCenterPage()));
       case 'annual':
         Navigator.push(
             context,
@@ -302,7 +306,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 context,
                 MaterialPageRoute(
                     builder: (_) => const BeeCountCloudSyncPage())),
-            onPoll: (poll) => openVoxPopPollPage(context, poll)),
+            onPoll: (poll) => openVoxPopPollPage(context, poll),
+            onAiTasks: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AiTaskCenterPage()))),
         journal: HomeJournalFrame(
             key: _journalFrameKey,
             initialPreview: initialPreview?.preview,

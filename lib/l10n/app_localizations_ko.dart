@@ -5823,6 +5823,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentRecordIncomplete => 'The transaction details are incomplete. Please include an amount and purpose, then try again.';
 
   @override
+  String get agentRecordNotSaved => 'This transaction was not saved. Please try again.';
+
+  @override
   String agentRecordChooseSubcategory(String parent, String choices) {
     return 'No entries were saved. Please add one of these $parent categories to your original request and send it again: $choices.';
   }
@@ -6158,6 +6161,157 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiAdvancedSettingsDesc => '모델 선택, 전략, 로컬 모델, 프롬프트';
+
+  @override
+  String get aiCloudConsentRequired => 'Choose a cloud provider in AI Settings and consent to data sharing.';
+
+  @override
+  String get aiOnDeviceProvider => 'On-device';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return 'Text model · about $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return 'Base model · about $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => 'Removing the base model pauses on-device text and image understanding. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceVisionTitle => 'Vision extension';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return 'About $size · requires the base model';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => 'Download the base model first.';
+
+  @override
+  String get aiOnDeviceVisionDownload => 'Download vision extension';
+
+  @override
+  String get aiOnDeviceVisionTest => 'Test image understanding';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => 'Test passed. The on-device model recognized the sample image.';
+
+  @override
+  String get aiOnDeviceVisionRemove => 'Remove vision extension';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => 'Removing the vision extension pauses on-device image understanding. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => 'Choose On device under Image understanding to recognize bills offline.';
+
+  @override
+  String get aiOnDeviceVisionRecovery => 'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.';
+
+  @override
+  String get aiOnDeviceInvalidImage => 'Couldn\'t read this image. Choose another image and try again.';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return 'Speech model · about $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => 'Download speech model';
+
+  @override
+  String get aiOnDeviceSpeechTest => 'Test speech to text';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return 'Sample transcript: $transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => 'Remove speech model';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => 'Removing the speech model pauses on-device transcription. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => 'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => 'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.';
+
+  @override
+  String get aiOnDeviceInvalidAudio => 'Couldn\'t read the recording. Please record a new clip.';
+
+  @override
+  String get aiOnDevicePending => 'Download required';
+
+  @override
+  String get aiOnDeviceDownloading => 'Downloading model';
+
+  @override
+  String get aiOnDevicePaused => 'Download paused';
+
+  @override
+  String get aiOnDeviceVerifying => 'Verifying model file';
+
+  @override
+  String get aiOnDeviceReady => 'Ready';
+
+  @override
+  String get aiOnDeviceDownloadFailed => 'Download interrupted. Check your connection and try again.';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => 'Model verification failed. Download the model again.';
+
+  @override
+  String get aiOnDeviceStorageFailed => 'Couldn\'t access the model. Check available storage and try again.';
+
+  @override
+  String get aiOnDeviceDownload => 'Download model';
+
+  @override
+  String get aiOnDeviceResume => 'Resume download';
+
+  @override
+  String get aiOnDevicePause => 'Pause';
+
+  @override
+  String get aiOnDeviceRemove => 'Remove model';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => 'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.';
+
+  @override
+  String get aiOnDeviceTest => 'Test model';
+
+  @override
+  String get aiOnDeviceTestPassed => 'Test passed. The on-device model completed the sample tool call.';
+
+  @override
+  String get aiOnDeviceDownloadHint => 'Once installed, the model can run text chat offline.';
+
+  @override
+  String get aiOnDeviceChooseHint => 'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.';
+
+  @override
+  String get aiOnDeviceUnsupported => 'On-device models are unavailable on this device or app build.';
+
+  @override
+  String get aiOnDeviceRecovery => 'The on-device model is unavailable. Check the model in AI Settings or select another text provider.';
+
+  @override
+  String get aiOnDeviceContextTooLong => 'This conversation is too long for the on-device model. Shorten your request or start a new chat.';
+
+  @override
+  String get aiOnDeviceTimedOut => 'The on-device model timed out. Try again.';
+
+  @override
+  String get aiOnDeviceFailed => 'The on-device model couldn\'t complete the request. Try again.';
 
   @override
   String get aiPromptEditEntry => '프롬프트 편집기';
@@ -10831,4 +10985,425 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pollLoadFailed => 'Unable to load the poll. Check your network or open it in your browser.';
+
+  @override
+  String get smartBillingGroupAiAndTasks => 'AI & Tasks';
+
+  @override
+  String get smartBillingGroupExecution => 'Recognition & Saving';
+
+  @override
+  String get smartBillingGroupAutomation => 'System Automation';
+
+  @override
+  String get smartBillingGroupPreferences => 'Bookkeeping Preferences';
+
+  @override
+  String get smartBillingGroupGuide => 'Usage Guide';
+
+  @override
+  String get smartBillingGuideAccordionTitle => 'How to Trigger';
+
+  @override
+  String get smartBillingGuideAccordionSubtitle => 'Long-press the bottom \"Add\" button for camera, gallery, or voice';
+
+  @override
+  String get smartBillingBackgroundModeTitle => 'Run silently in background';
+
+  @override
+  String get smartBillingBackgroundModeDesc => 'Return immediately after picking media or speaking; get notified when done';
+
+  @override
+  String get smartBillingReviewModeTitle => 'Review before saving';
+
+  @override
+  String get smartBillingReviewModeDesc => 'Auto-save is on by default; enable to hold AI results in the Task Center for review';
+
+  @override
+  String get smartBillingModeSummaryDefault => 'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.';
+
+  @override
+  String get smartBillingModeSummaryBgAuto => 'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.';
+
+  @override
+  String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nOpens the full editor for single bills or Task Center for multiple bills before writing to the ledger.';
+
+  @override
+  String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
+
+  @override
+  String get smartBillingAiStatusEnabled => 'Enabled';
+
+  @override
+  String get smartBillingAiStatusDisabled => 'Disabled';
+
+  @override
+  String get smartBillingAutoStatusOn => 'On';
+
+  @override
+  String get smartBillingAutoStatusOff => 'Off';
+
+  @override
+  String get aiTaskCenterTitle => 'AI Task Center';
+
+  @override
+  String get aiTaskCenterSubtitle => 'Background progress, pending confirmations, and 7-day history';
+
+  @override
+  String aiTaskBadgePending(int count) {
+    return '$count to review';
+  }
+
+  @override
+  String aiTaskBadgeRunning(int count) {
+    return '$count running';
+  }
+
+  @override
+  String aiTaskBadgeFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String get aiTaskBadgeHistory => '7-day history';
+
+  @override
+  String get aiTaskTabPending => 'Review';
+
+  @override
+  String get aiTaskTabRunning => 'Running';
+
+  @override
+  String get aiTaskTabAnomaly => 'Issues';
+
+  @override
+  String get aiTaskTabDone => 'Done';
+
+  @override
+  String aiTaskHomeBannerPendingTitle(int count) {
+    return '$count AI bill(s) to confirm';
+  }
+
+  @override
+  String get aiTaskHomeBannerPendingDetail => 'Tap to check receipt or transcript and save';
+
+  @override
+  String aiTaskHomeBannerPendingWithRunning(int runningCount) {
+    return '$runningCount more running in background';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningTitle(int count) {
+    return 'AI recognizing in background ($count)';
+  }
+
+  @override
+  String aiTaskHomeBannerRunningDetail(String source) {
+    return '$source · You can keep using the app';
+  }
+
+  @override
+  String aiTaskHomeBannerFailedTitle(int count) {
+    return '$count AI task(s) need attention';
+  }
+
+  @override
+  String get aiTaskHomeBannerFailedDetail => 'Retry or record manually with the original receipt';
+
+  @override
+  String get aiTaskHomeBannerGoReview => 'Review';
+
+  @override
+  String get aiTaskHomeBannerView => 'View';
+
+  @override
+  String get aiTaskSourceImage => 'Gallery';
+
+  @override
+  String get aiTaskSourceCamera => 'Camera';
+
+  @override
+  String get aiTaskSourceVoice => 'Voice';
+
+  @override
+  String get aiTaskSourceScreenshot => 'Screenshot';
+
+  @override
+  String get aiTaskSourceShare => 'Shared Image';
+
+  @override
+  String get aiTaskSourceShortcut => 'Shortcut';
+
+  @override
+  String aiTaskStageQueued(int ahead) {
+    return 'Queued ($ahead ahead)';
+  }
+
+  @override
+  String get aiTaskStagePreparing => 'Preparing input…';
+
+  @override
+  String get aiTaskStageTranscribing => 'Transcribing audio…';
+
+  @override
+  String get aiTaskStageInferring => 'Extracting bill details…';
+
+  @override
+  String get aiTaskStageMatching => 'Matching category & account…';
+
+  @override
+  String get aiTaskRunningHintReview => 'Results will wait in Review; you can leave this page';
+
+  @override
+  String get aiTaskRunningHintAuto => 'Will auto-save and notify you; you can leave this page';
+
+  @override
+  String get aiTaskQueueSerialHint => 'Runs serially to keep device memory safe';
+
+  @override
+  String get aiTaskEvidenceImageTitle => 'Original receipt saved locally';
+
+  @override
+  String get aiTaskEvidenceImageSubtitle => 'Tap to inspect · Attached automatically on save';
+
+  @override
+  String get aiTaskEvidenceImageNoAttach => 'Tap to inspect original image';
+
+  @override
+  String get aiTaskEvidenceVoiceSubtitle => 'Voice transcript · Verify before saving';
+
+  @override
+  String get aiTaskEvidenceTextSubtitle => 'Original shortcut text';
+
+  @override
+  String get aiTaskWarningFallbackCategory => 'Fallback category';
+
+  @override
+  String get aiTaskWarningMissingAccount => 'No account matched';
+
+  @override
+  String get aiTaskWarningMissingRate => 'No local FX rate (1:1)';
+
+  @override
+  String get aiTaskWarningPossibleDuplicate => 'Possible duplicate';
+
+  @override
+  String get aiTaskWarningLedgerMissing => 'Target ledger removed — please edit';
+
+  @override
+  String get aiTaskActionConfirm => 'Confirm';
+
+  @override
+  String aiTaskActionConfirmSelected(int count) {
+    return 'Confirm ($count)';
+  }
+
+  @override
+  String get aiTaskActionConfirmAll => 'Confirm All';
+
+  @override
+  String get aiTaskActionEdit => 'Edit';
+
+  @override
+  String get aiTaskActionDiscard => 'Ignore';
+
+  @override
+  String get aiTaskActionDiscardGroup => 'Ignore All';
+
+  @override
+  String get aiTaskActionCancel => 'Cancel';
+
+  @override
+  String get aiTaskActionRetry => 'Retry';
+
+  @override
+  String get aiTaskActionManualBook => 'Record Manually';
+
+  @override
+  String get aiTaskActionDelete => 'Delete';
+
+  @override
+  String get aiTaskActionClearDone => 'Clear History';
+
+  @override
+  String get aiTaskActionMoveToBackground => 'Run in Background';
+
+  @override
+  String get aiTaskActionViewOriginal => 'View Image';
+
+  @override
+  String aiTaskBatchSummary(int count) {
+    return '$count selected to confirm';
+  }
+
+  @override
+  String get aiTaskBatchSub => 'Saves to ledger and syncs immediately';
+
+  @override
+  String get aiTaskConfirmAllDialogTitle => 'Confirm all pending bills?';
+
+  @override
+  String aiTaskConfirmAllDialogBody(int count) {
+    return '$count pending draft(s) will be written to your ledger and synced.';
+  }
+
+  @override
+  String get aiTaskStatusFailedBadge => 'Failed';
+
+  @override
+  String get aiTaskStatusNoBillBadge => 'No bill detected';
+
+  @override
+  String get aiTaskStatusConfirmedBadge => 'Confirmed';
+
+  @override
+  String get aiTaskStatusAutoBookedBadge => 'Auto-saved';
+
+  @override
+  String get aiTaskStatusDiscardedBadge => 'Ignored';
+
+  @override
+  String get aiTaskStatusCancelledBadge => 'Cancelled';
+
+  @override
+  String get aiTaskNoBillReason => 'No valid payment bill was detected in this input';
+
+  @override
+  String get aiTaskDoneRetentionHint => 'Kept locally for 7 days, then cleaned automatically';
+
+  @override
+  String get aiTaskEmptyPendingTitle => 'Nothing to review';
+
+  @override
+  String get aiTaskEmptyPendingDescReview => 'Recognized AI drafts will appear here for quick confirmation or editing.';
+
+  @override
+  String get aiTaskEmptyPendingDescAuto => 'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.';
+
+  @override
+  String get aiTaskEmptyRunningTitle => 'No active recognition tasks';
+
+  @override
+  String get aiTaskEmptyRunningDesc => 'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.';
+
+  @override
+  String get aiTaskEmptyAnomalyTitle => 'No issues';
+
+  @override
+  String get aiTaskEmptyAnomalyDesc => 'Timed-out, failed, or unrecognized items stay here so you can retry or record manually.';
+
+  @override
+  String get aiTaskEmptyDoneTitle => 'No history in the last 7 days';
+
+  @override
+  String get aiTaskEmptyDoneDesc => 'Confirmed, auto-saved, and ignored tasks are kept locally for 7 days.';
+
+  @override
+  String get aiTaskToastQueuedReview => 'Queued in background; results will wait for review';
+
+  @override
+  String get aiTaskToastQueuedAuto => 'Queued in background; will auto-save and notify you';
+
+  @override
+  String aiTaskToastConfirmedCount(int count) {
+    return 'Saved $count bill(s)';
+  }
+
+  @override
+  String aiTaskToastConfirmedPartial(int confirmed, int skipped) {
+    return 'Saved $confirmed, skipped $skipped needing attention';
+  }
+
+  @override
+  String get aiTaskToastDiscarded => 'Ignored and cleaned staged media';
+
+  @override
+  String get aiTaskToastRetried => 'Re-queued for recognition';
+
+  @override
+  String get aiTaskToastRetryMediaMissing => 'Original media is no longer available';
+
+  @override
+  String get aiTaskToastCancelled => 'Recognition task cancelled';
+
+  @override
+  String get aiTaskToastDoneCleared => 'History cleared';
+
+  @override
+  String aiTaskToastPendingReady(int count) {
+    return 'AI finished: $count bill(s) ready to review';
+  }
+
+  @override
+  String aiTaskToastAutoBooked(String amount) {
+    return 'Auto-saved in background: $amount';
+  }
+
+  @override
+  String get aiTaskToastFailed => 'Background recognition failed; retry in Task Center';
+
+  @override
+  String aiTaskEditorBannerVoice(String text) {
+    return 'Transcript: $text';
+  }
+
+  @override
+  String aiTaskEditorBannerImage(String source) {
+    return '$source receipt attached automatically on save';
+  }
+
+  @override
+  String aiTaskEditorBannerText(String text) {
+    return 'Source text: $text';
+  }
+
+  @override
+  String get aiTaskNotifyChannelName => 'AI Recognition Tasks';
+
+  @override
+  String get aiTaskNotifyChannelDesc => 'Background AI progress, pending reviews, and auto-book results';
+
+  @override
+  String get aiTaskBgServiceTitle => 'BeeCount is recognizing bills';
+
+  @override
+  String aiTaskBgServiceBody(int count) {
+    return '$count task(s) remaining in background queue';
+  }
+
+  @override
+  String aiTaskNotifyPendingTitle(int count) {
+    return '$count AI bill(s) to confirm';
+  }
+
+  @override
+  String aiTaskNotifyPendingBody(String amount, String note) {
+    return '$amount · $note. Tap to review in Task Center';
+  }
+
+  @override
+  String get aiTaskNotifyTapToReview => 'Tap to review in AI Task Center';
+
+  @override
+  String get aiTaskNotifyIosPausedTitle => 'Background recognition paused';
+
+  @override
+  String get aiTaskNotifyIosPausedBody => 'Open BeeCount to automatically resume remaining AI tasks';
+
+  @override
+  String get aiTaskErrorInterrupted => 'Interrupted while the app was closed. Tap Retry to run again.';
+
+  @override
+  String get aiTaskErrorMediaMissing => 'Original image or audio file is missing';
+
+  @override
+  String get aiTaskAccountUnmatched => 'No account';
+
+  @override
+  String get storageAiTaskCache => 'AI task cache';
+
+  @override
+  String storageClearAiTaskCacheMessage(String size) {
+    return 'Clears finished or expired AI task files ($size). Active and pending tasks are kept safe.';
+  }
 }

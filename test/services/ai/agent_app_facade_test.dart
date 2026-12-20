@@ -2,6 +2,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'dart:ui' show Locale;
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:agentcore/agentcore.dart'
     hide
@@ -44,6 +45,7 @@ import 'package:beecount/agent/permission/agent_tool_permission.dart';
 import 'package:beecount/agent/runtime/agent_execution_settings.dart';
 import 'package:beecount/agent/permission/shared_preferences_agent_tool_permission_store.dart';
 import 'package:beecount/agent/tools/local_agent_tools.dart';
+import 'package:beecount/ai/providers/ai_provider_manager.dart';
 import 'package:beecount/data/db.dart' hide AgentToolCall;
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/services/ai/agent_app_facade.dart';
@@ -289,6 +291,157 @@ void main() {
     expect(response.type, 'bill_card');
     expect(gateway.recordedTexts, ['早饭花了8元']);
   });
+
+  test('local recording restores spacing and waits for confirmation', () async {
+    SharedPreferences.setMockInitialValues({'ai_text_on_device_v1': true});
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    logger.clear();
+    const text = '中午吃饭花了15';
+    final transport = OpenAiCompatibleNativeToolTransport(
+      toolStream: ({required messages, required tools, logTag}) =>
+          Stream.value({
+        'choices': [
+          {
+            'delta': {
+              'tool_calls': [
+                {
+                  'index': 0,
+                  'id': 'local-record',
+                  'function': {
+                    'name': 'record_transaction_from_text',
+                    'arguments': jsonEncode({
+                      'sourceText': '中午吃饭花了 15',
+                      'receiptOnly': true,
+                      'entry': {'amount': 15, 'type': 'expense'},
+                    }),
+                  },
+                },
+              ],
+            },
+            'finish_reason': 'tool_calls',
+          },
+        ],
+      }),
+    );
+    final facade = AgentAppFacade(
+      memoryRepository: LocalAgentMemoryRepository(db),
+      toolGateway: gateway,
+      permissionStore:
+          _MemoryPermissionStore(permission: AgentToolPermission.ask),
+      model: NativeToolAgentModel(transport: transport),
+    );
+
+    final events = <AgentRunEvent>[];
+    await AIProviderManager.withTextProvider(() async {
+      await for (final event
+          in facade.processMessageEvents(message: text, ledgerId: 1)) {
+        events.add(event);
+        if (event is AgentToolAuthorizationRequestedEvent) {
+          expect(event.request.arguments['sourceText'], text);
+          expect(gateway.recordedTexts, isEmpty);
+          expect(
+            facade.resolveToolAuthorization(event.request.authorizationId,
+                AgentToolAuthorizationChoice.allowOnce),
+            isTrue,
+          );
+        }
+      }
+    });
+
+    expect(
+        events.whereType<AgentToolAuthorizationRequestedEvent>(), hasLength(1));
+    expect(gateway.recordedTexts, [text]);
+    expect(events.whereType<AgentRunCompletedEvent>().single.result.type,
+        'bill_card');
+    final logs = await logger.snapshotForExport();
+    expect(
+        logs.where((entry) => entry.tag == 'OnDeviceAI').map((e) => e.message),
+        containsAllInOrder([
+          startsWith('开始本机推理'),
+          startsWith('推理返回工具请求'),
+          '记账工具等待确认',
+          '记账工具返回已保存回执',
+        ]));
+    final exported = LoggerService.formatExport(logs, DateTime.now());
+    expect(exported, contains('[AgentCore]'));
+    expect(exported, contains('[AgentNativeTools]'));
+    expect(exported, contains('record_transaction_from_text'));
+  });
+
+  for (final echo in <String?>[null, '中午吃饭花了 25']) {
+    test(
+        'local reply requires a saved receipt when source is ${echo ?? 'absent'}',
+        () async {
+      SharedPreferences.setMockInitialValues({'ai_text_on_device_v1': true});
+      addTearDown(() => SharedPreferences.setMockInitialValues({}));
+      logger.clear();
+      const text = '中午吃饭花了15';
+      const claim = '✅ 记账成功。中午吃饭花了 15 元。';
+      final transport = OpenAiCompatibleNativeToolTransport(
+        toolStream: ({required messages, required tools, logTag}) {
+          final hasResult =
+              messages.any((message) => message['role'] == 'tool');
+          if (echo != null && !hasResult) {
+            return Stream.value({
+              'choices': [
+                {
+                  'delta': {
+                    'tool_calls': [
+                      {
+                        'index': 0,
+                        'id': 'mismatched-source',
+                        'function': {
+                          'name': 'record_transaction_from_text',
+                          'arguments': jsonEncode({'sourceText': echo}),
+                        },
+                      },
+                    ],
+                  },
+                  'finish_reason': 'tool_calls',
+                },
+              ],
+            });
+          }
+          return Stream.value({
+            'choices': [
+              {
+                'delta': {'content': claim},
+                'finish_reason': 'stop',
+              },
+            ],
+          });
+        },
+      );
+      final memory = LocalAgentMemoryRepository(db);
+      final facade = AgentAppFacade(
+        memoryRepository: memory,
+        toolGateway: gateway,
+        permissionStore: _MemoryPermissionStore(),
+        model: NativeToolAgentModel(transport: transport),
+        runIdFactory: () => 'unverified-record',
+      );
+
+      final events = await AIProviderManager.withTextProvider(
+        () => facade.processMessageEvents(message: text, ledgerId: 1).toList(),
+      );
+      expect(events.whereType<AgentTextDeltaEvent>(), isEmpty);
+      expect(events.whereType<AgentToolAuthorizationRequestedEvent>(), isEmpty);
+      expect(gateway.recordedTexts, isEmpty);
+      final response =
+          events.whereType<AgentRunCompletedEvent>().single.result.response;
+      expect(response.type, 'error');
+      expect(response.text, '这笔账未写入账本，请重试。');
+      final audits = await memory.listToolCalls('unverified-record');
+      expect(
+          audits.map((audit) => audit.status), echo == null ? [] : ['denied']);
+      expect(
+          logger.logs
+              .where((entry) => entry.tag == 'OnDeviceAI')
+              .map((entry) => entry.message),
+          contains('已拦截缺少回执的记账成功答复'));
+      expect(logger.exportAsText(), contains('[AgentCore]'));
+    });
+  }
 
   test('ledger query streams native answer deltas before final completion',
       () async {

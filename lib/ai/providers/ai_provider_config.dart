@@ -41,6 +41,21 @@ class AIServiceProviderConfig {
     required this.createdAt,
   });
 
+  static const onDeviceId = 'beecount_on_device';
+
+  static AIServiceProviderConfig onDevice(String model,
+          {bool vision = false, String audioModel = ''}) =>
+      AIServiceProviderConfig(
+        id: onDeviceId,
+        name: 'BeeCount',
+        textModel: model,
+        visionModel: vision ? model : '',
+        audioModel: audioModel,
+        createdAt: DateTime.utc(2026, 12),
+      );
+
+  bool get isOnDevice => id == onDeviceId;
+
   /// 智谱GLM 默认配置
   static AIServiceProviderConfig get zhipuDefault => AIServiceProviderConfig(
         id: 'zhipu_glm',

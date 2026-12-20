@@ -25,6 +25,7 @@ class MainActivity: FlutterFragmentActivity() {
     private val SCREENSHOT_CHANNEL = "com.tntlikely.beecount/screenshot"
     private val LOGGER_CHANNEL = "com.beecount.logger"
     private val SHARE_CHANNEL = "com.tntlikely.beecount/share"
+    private val AI_TASK_BG_CHANNEL = "com.tntlikely.beecount/ai_task_bg"
 
     private var screenshotObserver: ScreenshotObserver? = null
 
@@ -165,6 +166,23 @@ class MainActivity: FlutterFragmentActivity() {
         // 日志桥接的MethodChannel
         val loggerChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOGGER_CHANNEL)
         LoggerPlugin.setup(loggerChannel)
+
+        // AI 任务队列短时前台服务保活桥接
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AI_TASK_BG_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "startOrUpdate" -> {
+                    val title = call.argument<String>("title") ?: "BeeCount"
+                    val body = call.argument<String>("body") ?: ""
+                    AiTaskForegroundService.startOrUpdate(applicationContext, title, body)
+                    result.success(null)
+                }
+                "stop" -> {
+                    AiTaskForegroundService.stop(applicationContext)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         // 截图监听的MethodChannel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SCREENSHOT_CHANNEL).setMethodCallHandler { call, result ->

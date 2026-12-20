@@ -495,6 +495,72 @@ class SharedLedgerTags extends Table {
   Set<Column> get primaryKey => {ledgerSyncId, syncId};
 }
 
+/// 纯本地 AI 识别任务队列（v38，绝不参与云同步）。
+/// 只有用户确认入账写入正式 `transactions` 后，交易才走既有云同步链路。
+class AiRecognitionTasks extends Table {
+  TextColumn get id => text()();
+  TextColumn get sourceType =>
+      text()(); // image / camera / voice / screenshot / share / shortcut_text
+  TextColumn get status =>
+      text()(); // queued / running / pending_review / confirmed / auto_booked / no_bill / failed / cancelled / discarded
+  TextColumn get stage =>
+      text().nullable()(); // preparing / transcribing / inferring / matching
+  TextColumn get landingMode => text()(); // auto_book / review
+  IntColumn get targetLedgerId => integer()();
+  TextColumn get targetLedgerName => text().withDefault(const Constant(''))();
+  BoolColumn get autoAddAttachment =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get keepOriginal => boolean().withDefault(const Constant(false))();
+  TextColumn get stagedMediaPath => text().nullable()();
+  TextColumn get recognitionMediaPath => text().nullable()();
+  TextColumn get rawText => text().nullable()();
+  TextColumn get billingTypesJson => text().withDefault(const Constant('[]'))();
+  TextColumn get providerLabel => text().nullable()();
+  IntColumn get elapsedMs => integer().nullable()();
+  TextColumn get errorCode => text().nullable()();
+  TextColumn get errorMessage => text().nullable()();
+  IntColumn get retryCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get startedAt => dateTime().nullable()();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 纯本地 AI 识别待确认草稿明细（1 对 N 挂在 AiRecognitionTasks 下，不进云同步）。
+class AiRecognitionDrafts extends Table {
+  TextColumn get id => text()();
+  TextColumn get taskId => text()();
+  IntColumn get sortIndex => integer().withDefault(const Constant(0))();
+  TextColumn get status =>
+      text()(); // pending / confirming / confirmed / auto_booked / discarded
+  TextColumn get type => text()(); // expense / income / transfer
+  RealColumn get amount => real()();
+  TextColumn get currencyCode => text().nullable()();
+  DateTimeColumn get happenedAt => dateTime()();
+  TextColumn get note => text().nullable()();
+  IntColumn get ledgerId => integer()();
+  IntColumn get categoryId => integer().nullable()();
+  TextColumn get categorySyncIdOverride => text().nullable()();
+  TextColumn get categoryName => text().nullable()();
+  IntColumn get accountId => integer().nullable()();
+  TextColumn get accountSyncIdOverride => text().nullable()();
+  TextColumn get accountName => text().nullable()();
+  IntColumn get toAccountId => integer().nullable()();
+  TextColumn get toAccountSyncIdOverride => text().nullable()();
+  TextColumn get toAccountName => text().nullable()();
+  BoolColumn get attachSourceImage =>
+      boolean().withDefault(const Constant(true))();
+  TextColumn get warningsJson => text().withDefault(const Constant('[]'))();
+  IntColumn get confirmedTransactionId => integer().nullable()();
+  TextColumn get rawBillJson => text().withDefault(const Constant('{}'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(tables: [
   Ledgers,
   Accounts,
@@ -522,6 +588,8 @@ class SharedLedgerTags extends Table {
   PendingTransactionMoves,
   ExchangeRates,
   ExchangeRateOverrides,
+  AiRecognitionTasks,
+  AiRecognitionDrafts,
 ])
 class BeeDatabase extends _$BeeDatabase {
   BeeDatabase() : super(_openConnection());
@@ -532,7 +600,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1306,6 +1374,14 @@ class BeeDatabase extends _$BeeDatabase {
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
             }
           }
+          if (from < 38) {
+            logger.info('DBMigration', '开始迁移到 v38: AI 识别任务中心本地队列');
+            await _createTableIfMissing(
+                migrator, 'ai_recognition_tasks', aiRecognitionTasks);
+            await _createTableIfMissing(
+                migrator, 'ai_recognition_drafts', aiRecognitionDrafts);
+            logger.info('DBMigration', 'v38 迁移完成');
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1367,6 +1443,12 @@ class BeeDatabase extends _$BeeDatabase {
           'ON recurring_transactions(ledger_id)',
       'CREATE INDEX IF NOT EXISTS idx_tx_tag_overrides_tag_sync_id '
           'ON transaction_tag_overrides(tag_sync_id)',
+      'CREATE INDEX IF NOT EXISTS idx_ai_tasks_status_created '
+          'ON ai_recognition_tasks(status, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_ai_drafts_task_id '
+          'ON ai_recognition_drafts(task_id, sort_index)',
+      'CREATE INDEX IF NOT EXISTS idx_ai_drafts_status '
+          'ON ai_recognition_drafts(status)',
     ]) {
       await customStatement(ddl);
     }

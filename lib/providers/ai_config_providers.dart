@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../ai/providers/ai_constants.dart';
 import '../ai/providers/ai_provider_config.dart';
 import '../ai/providers/ai_provider_manager.dart';
+import '../ai/local/on_device_model.dart';
 
 /// AI 执行策略
 enum AIStrategy {
@@ -183,16 +184,47 @@ final aiEnabledProvider = Provider<bool>((ref) {
 final aiCapabilityBindingRefreshProvider = StateProvider<int>((ref) => 0);
 
 /// 能力绑定数据 Provider
-final aiCapabilityBindingProvider = FutureProvider<AICapabilityBinding>((ref) async {
+final aiCapabilityBindingProvider =
+    FutureProvider<AICapabilityBinding>((ref) async {
   ref.watch(aiCapabilityBindingRefreshProvider);
-  return AIProviderManager.getCapabilityBinding();
+  return AIProviderManager.getEffectiveCapabilityBinding();
 });
 
 /// 服务商列表刷新 Provider (供能力选择使用)
-final aiProviderListForCapabilityRefreshProvider = StateProvider<int>((ref) => 0);
+final aiProviderListForCapabilityRefreshProvider =
+    StateProvider<int>((ref) => 0);
 
 /// 服务商列表 Provider (供能力选择使用)
-final aiProviderListForCapabilityProvider = FutureProvider<List<AIServiceProviderConfig>>((ref) async {
+final aiProviderListForCapabilityProvider =
+    FutureProvider<List<AIServiceProviderConfig>>((ref) async {
   ref.watch(aiProviderListForCapabilityRefreshProvider);
-  return AIProviderManager.getProviders();
+  ref.watch(aiCapabilityBindingRefreshProvider);
+  final providers = await AIProviderManager.getProviders();
+  return [
+    ...providers,
+    if (OnDeviceModel.shared.supported ||
+        OnDeviceModel.speechModel.supported ||
+        await AIProviderManager.hasOnDeviceBinding())
+      AIProviderManager.onDeviceConfig,
+  ];
 });
+
+final aiOnDeviceModelPhaseProvider = Provider<OnDeviceModelPhase>(
+    (ref) => _watchModelPhase(ref, OnDeviceModel.shared));
+
+final aiOnDeviceVisionPhaseProvider = Provider<OnDeviceModelPhase>(
+    (ref) => _watchModelPhase(ref, OnDeviceModel.visionProjector));
+
+final aiOnDeviceSpeechPhaseProvider = Provider<OnDeviceModelPhase>(
+    (ref) => _watchModelPhase(ref, OnDeviceModel.speechModel));
+
+OnDeviceModelPhase _watchModelPhase(Ref ref, OnDeviceModel model) {
+  final phase = model.phase;
+  void changed() {
+    if (model.phase != phase) ref.invalidateSelf();
+  }
+
+  model.addListener(changed);
+  ref.onDispose(() => model.removeListener(changed));
+  return phase;
+}

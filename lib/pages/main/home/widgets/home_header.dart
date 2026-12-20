@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../settings/personalize_page.dart' show headerStyleProvider;
 import '../../../../providers.dart';
+import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
@@ -105,6 +106,9 @@ class HomeHeaderBinding extends ConsumerWidget {
     final style = ref.watch(homeSummaryStyleProvider);
     ref.watch(headerStyleProvider);
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? true;
+    final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
+        ref.watch(smartBillingReviewBeforeSaveProvider) ||
+        ref.watch(aiTaskSummaryProvider).totalCount > 0;
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
@@ -148,6 +152,11 @@ class HomeHeaderBinding extends ConsumerWidget {
                         value: 'calendar',
                         label: l.calendarTitle,
                         icon: const BeeLineIcon('CalendarDays', size: 20)),
+                    if (showAiTasksMenu)
+                      BeeMenuAction(
+                          value: 'ai-tasks',
+                          label: l.aiTaskCenterTitle,
+                          icon: const BeeLineIcon('Inbox', size: 20)),
                     BeeMenuAction(
                         value: 'share',
                         label: l.v4HomeMonthShare,
