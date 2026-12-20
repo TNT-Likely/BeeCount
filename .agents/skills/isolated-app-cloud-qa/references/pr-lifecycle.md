@@ -13,8 +13,8 @@
 | `id` | 在同一轮保持不变的唯一 ID |
 | `pr_urls` | GitHub 返回的完整关联 PR URL，可先为空 |
 | `pending_pr_repos` | 本轮已知关联、尚未拿到 PR URL 的仓库，无则为空 |
-| `runs` | 本轮每个 run 的 ID、确切根目录和原始 manifest 路径，包含失败及重试。额外创建的资源也记录其所有权证据 |
-| `report` | run 外的 HTML、固定 ZIP、ZIP SHA256 和对应仓库的实测 SHA |
+| `runs` | 本轮每个 run 的 ID、确切根目录、原始 manifest 路径，以及最小非敏感外部身份（UDID/AVD、PID 启动时间、独占 DerivedData 登记、`normal_build_record`、增开理由与 `build_pruned` 状态），包含失败及重试 |
+| `report` | 经内容哈希归档后的独立 HTML、固定 ZIP、ZIP/HTML SHA256 与对应仓库实测 SHA（位于 `.git/beecount-qa/evidence/<轮次>/<zip_sha256>/`，不随 run 或工作树删除） |
 | `delivery` | 按 PR 和 ZIP SHA256 保存主报告附件及校验状态，或指向主报告 PR 的 `reference_pr` |
 | `delivery_receipts`、`cleanup_receipt` | 按已授权发布的 PR URL 记录 run 外的交付回执路径，并另存本轮清理回执路径 |
 | `keep_after_merge` | 仅在用户明确要求继续保留环境时设为真 |
@@ -34,17 +34,20 @@ python3 <BeeCount 源 checkout>/scripts/qa/pr_lifecycle.py find <GitHub PR URL>
 
 ## 合并后清理
 
-1. 处理 BeeCount PR 合并时先根据实际 URL 查交接记录，有获准但未完成的附件交付时接续缺失步骤。用户授权后完成合并。当前工具确认合并、会话接到合并事件或接续已合并 PR 时，查询记录内所有 PR 的 GitHub 状态，确认均为 `MERGED`、待关联列表为空。有关联 PR 仍在等待时保留共享环境，最后一个合并时接续。
-2. 全部合并即在当前会话执行[完整清理](cleanup.md)，无需再次确认。用户明确要求继续保留时记入交接记录并保留；用户提前结束验收或要求清理时，直接核对并回收本轮资源。没有可归属的 QA 记录时按普通 PR 流程完成合并。
-3. 从原始 manifest 核实资源，按回执和实际状态跳过已完成项。某项身份不匹配或清理失败时，记录尚存资源和具体原因，并完成其余可核验的清理。最后报告环境状态及保留的独立证据。发布的 ZIP 保持原校验值，附件需要补发时可从 run 外接续。
+1. 处理 BeeCount PR 合并时先根据实际 URL 查交接记录，有获准但未完成的附件交付时接续缺失步骤。用户授权后完成合并。当前工具确认合并、会话接到合并事件、接续已合并 PR，或用户级 `launchd` 每 15 分钟执行 `reconcile --auto` 时，查询记录内所有需要检查的 PR（按规范 URL 去重，设超时与退避），确认均为 `MERGED` 且含合并提交、待关联列表为空。有关联 PR 仍在等待时保留共享环境，最后一个合并时接续。
+2. 全部合并即执行[完整清理](cleanup.md)，无需再次确认；定时任务仅在全部条件可证实时自动执行，绝不使用 `--end-review`。用户明确要求继续保留时记入交接记录并保留；用户提前结束验收或要求清理时，直接核对并回收本轮资源。没有可归属的 QA 记录时按普通 PR 流程完成合并。
+3. 从原始 manifest 与外部最小身份核实资源，按回执和实际状态跳过已完成项；目录已消失且全部外部设备/进程/DerivedData 可证明不存在时单列 `verified_absent`，无法证明时保留 `blocked_identity` 异常。某项身份不匹配或清理失败时，记录尚存资源和具体原因，并完成其余可核验的清理。最后报告环境状态及保留的独立证据。发布的 ZIP 保持原校验值，附件需要补发时可从独立归档接续。
 
 ## 分阶段命令
 
-用主 BeeCount checkout 的脚本。其他 checkout 可显式指定 --repo 指向同一登记位置。
+用主 BeeCount checkout 的脚本（其他 checkout 或旧工作树显式指定 `--repo` / `--registry-repo` 指向主 checkout，源码用 `--app-repo "$PWD"`）。
 
-- start ROUND [--expect-pr OWNER/REPO] 建立或补充轮次；design ROUND HTML --baseline SHA 登记已交付的设计稿。
-- QA runner 的 prepare 自动登记，多个尝试传 --round ROUND。自定义 runner 在准备时写私有 manifest.json 和 .qa-owner，再用 register-run ROUND ROOT 登记。用 --registry-repo 将 Cloud 或私仓尝试登记到主 checkout。
-- bind ROUND PR_URL 关联实际 PR；status ROUND 查看本轮状态，find PR_URL 用于跨会话查询。老记录仍可查询。
-- report ROUND --html HTML --zip ZIP --tested OWNER/REPO=SHA 登记不可变报告。交付时用 delivery ROUND PR_URL upload --name FILE --value URL 逐个保存上传结果；正文复核后用 published；用 verified --value DOWNLOADED_ZIP 校验回下载。
-- delivery ROUND PR_URL reference --value REPORT_PR_URL 登记已核对的引用。两条 PR 都须绑定本轮，主报告 PR 须已校验当前 ZIP。
-- cleanup PR_URL 默认核对清单，满足关联 PR 条件后用 --apply 回收。用户明确结束验收时用 --end-review。keep ROUND on 可保留人工验收。reconcile 检查有待回收记录的 PR，加 --apply 回收已满足条件的本机资源。
+- `overview` / `scheduler` / `metrics`：跨轮次状态概览、实时并发调度负荷与排队信息、阶段耗时和空间回收指标。
+- `start ROUND [--expect-pr OWNER/REPO]` 建立或补充轮次；`design ROUND HTML --baseline SHA` 登记已交付的设计稿。
+- QA runner 的 `prepare --round ROUND` 自动登记并默认复用同轮设备（增开需 `--new-run --reason "<理由>"`）。自定义 runner 在准备时写私有 `manifest.json` 和 `.qa-owner`，再用 `register-run ROUND ROOT` 登记。用 `--registry-repo` 将 Cloud 或私仓尝试登记到主 checkout。
+- `bind ROUND PR_URL` 关联实际 PR；`status ROUND` 查看本轮状态，`find PR_URL` 用于跨会话查询。
+- `report ROUND --html HTML --zip ZIP --tested OWNER/REPO=SHA` 登记并自动按内容哈希归档不可变报告；`archive-evidence ROUND` 归档既有有效报告；`repair-evidence ROUND --zip FILE` 仅接受同哈希副本修复缺失路径（绝不改写历史哈希）。交付时用 `delivery ROUND PR_URL upload|published|verified|reference` 记录回执。
+- `prune-build ROUND [--run RUN_ID] [--apply]`：交付检查通过后预览或释放本轮可再生构建文件与独占 DerivedData，保留运行中的人工验收设备、账本和 Cloud。
+- `cleanup PR_URL` 默认核对清单，满足关联 PR 条件后用 `--apply` 回收。用户明确结束验收时用 `--end-review`。`keep ROUND on` 保留人工验收。
+- `reconcile [--apply] [--auto] [--offline]`：全量核查所有轮次（含无 PR、保留、等待、损坏与异常），正常等待返回 0、存在阻塞返回非零；`reconcile-config --enable|--disable|--status` 控制自动补查开关；`launchd status|install|enable|disable|uninstall [--mode dry-run|apply]` 管理本机 15 分钟定时补查。
+- `audit [--family-repos]`：只读盘点轮次、Xcode DerivedData 候选、各工具托管 Git 工作树与证据健康状况。

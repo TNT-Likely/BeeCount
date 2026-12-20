@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise BeeCount's actual sync engine against temporary SQLite and PostgreSQL Clouds."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,8 @@ import urllib.request
 
 from isolated_app_cloud import export_commit
 from cloud_sync_report import render
+from pr_lifecycle import add_round_arguments, default_registry_repo, registry
+from qa_scheduler import acquire_step_lease
 
 APP = Path(__file__).resolve().parents[2]
 SERVER = Path(__file__).with_name("cloud_sync_server.py")
@@ -283,6 +285,7 @@ def main():
     parser.add_argument("--transactions", type=int, default=1200)
     parser.add_argument("--seed", type=int, default=20261126)
     parser.add_argument("--output", type=Path, help="new results directory (system temp by default)")
+    add_round_arguments(parser)
     cfg = parser.parse_args()
     if cfg.transactions < 48:
         parser.error("The 48 representative transactions require --transactions >= 48")
@@ -300,7 +303,18 @@ def main():
         parser.error("Use each --case once")
     if not (APP / ".dart_tool/package_config.json").is_file():
         subprocess.run([cfg.flutter, "pub", "get"], cwd=APP, check=True)
-    return run(cfg)
+    lease_ctx = nullcontext(None)
+    if not os.environ.get("CI"):
+        try:
+            reg = registry(default_registry_repo(cfg.registry_repo))
+            lease_ctx = acquire_step_lease(
+                reg, "full_regression",
+                round_id=cfg.round, label=f"cloud-sync-baseline:{cfg.suite}",
+            )
+        except (OSError, subprocess.SubprocessError):
+            lease_ctx = nullcontext(None)
+    with lease_ctx:
+        return run(cfg)
 
 
 if __name__ == "__main__":

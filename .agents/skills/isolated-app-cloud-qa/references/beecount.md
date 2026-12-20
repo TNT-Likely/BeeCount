@@ -8,16 +8,27 @@ App 仓维护 `scripts/qa/isolated_app_cloud.py`、`scripts/qa/test_isolation.py
 
 保留同样的隔离身份核验：私有 run 与所有权标记、源码/skill hash、原有设备保护名单、run 所属的 UDID/serial、独立包和共享容器、安装前产物核验及已有 QA 数据备份。按被测功能设置本地 fixture 和可见断言；交接同一正常入口 App，清理实际创建的本轮资源。
 
-`isolated_app_cloud.py prepare` 默认启动 Cloud。仅 App 用 prepare --app-only 准备一台隔离 iOS 模拟器，然后 build 和 run；review 复用原有安装及数据，restart-check 重启正常 App。重复 prepare 时传同一个 --round，默认复用同运行时的已登记设备。确有需要时才加 --new-run。Android 使用下方私有 AVD 入口。复用所需的源码副本、产物和设备核验能力，按实际独立 App 入口执行；需要适配测试驱动时移除 Cloud 探针、鉴权、同步 fixture 及 Cloud 特有的可见文字依赖，不能伪造服务成功结果。现有 `notification_badge_check.py` 依赖已完成联调的正常入口 App，仅用于复用该类 run，不作为纯 App 验收必须启动 Cloud 的理由。
+`isolated_app_cloud.py prepare` 支持 `--app-only`（仅 App）和 `--cloud-repo`（App + Cloud 联调）。所有入口（App-only、Cloud 联调、Android）统一传 `--round "$qa_round"`，默认复用同轮已登记的兼容设备；改代码后直接在同 run 上原地增量重建，保留设备、数据库、附件与备份。旧工作树直接调用主 BeeCount checkout 的脚本并传 `--app-repo "$PWD"`。确有设备/运行时不兼容或需保护人工验收数据时，才加 `--new-run --reason "<理由>"` 增开设备。Android 使用下方私有 AVD 入口。复用所需的源码副本、产物和设备核验能力，按实际独立 App 入口执行；需要适配测试驱动时移除 Cloud 探针、鉴权、同步 fixture 及 Cloud 特有的可见文字依赖，不能伪造服务成功结果。现有 `notification_badge_check.py` 依赖已完成联调的正常入口 App，仅用于复用该类 run，不作为纯 App 验收必须启动 Cloud 的理由。
+
+```sh
+qa_round='<稳定轮次ID>'
+python3 scripts/qa/isolated_app_cloud.py prepare --app-only --round "$qa_round" --app-repo "$PWD"
+qa_run_dir='<本次输出的私有run目录>'
+python3 scripts/qa/isolated_app_cloud.py build --run "$qa_run_dir" --app-repo "$PWD"
+python3 scripts/qa/isolated_app_cloud.py run --run "$qa_run_dir"
+python3 scripts/qa/isolated_app_cloud.py review --run "$qa_run_dir"
+# 交付检查通过后，可提前释放可再生构建中间物与独占 DerivedData（保留运行中的设备与账本）
+python3 scripts/qa/pr_lifecycle.py prune-build "$qa_round" --apply
+```
 
 ### Android 角标专项
 
-`scripts/qa/android_notification_badge.py` 是仅 App 入口，在 macOS 本机已安装的 Android SDK / API 37.2 镜像上创建私有 Pixel AVD；不启动 Cloud。保护全部已有 adb serial 和 AVD，主包为 `com.tntlikely.beecount.qa.dev.debug`，测试包再加 `.test`。安装前核对 APK 实际包名、FileProvider、instrumentation 目标和两包一致的签名；不是只检查 Gradle 配置。
+`scripts/qa/android_notification_badge.py` 是仅 App 入口，在 macOS 本机已安装的 Android SDK / API 37.2 镜像上创建私有 Pixel AVD；不启动 Cloud。保护全部已有 adb serial 和 AVD，主包为 `com.tntlikely.beecount.qa.dev.debug`，测试包再加 `.test`。安装前核对 APK 实际包名、FileProvider、instrumentation 目标和两包一致的签名；不是只检查 Gradle 配置。传 `--round "$qa_round"` 默认复用同轮 AVD，支持原地增量重建与 `prune-build`。
 
 ```sh
-python3 scripts/qa/android_notification_badge.py prepare
+python3 scripts/qa/android_notification_badge.py prepare --round "$qa_round" --app-repo "$PWD"
 qa_run_dir='<本次输出的Android私有run目录>'
-python3 scripts/qa/android_notification_badge.py build --run "$qa_run_dir"
+python3 scripts/qa/android_notification_badge.py build --run "$qa_run_dir" --app-repo "$PWD"
 python3 scripts/qa/android_notification_badge.py run --run "$qa_run_dir"
 python3 scripts/qa/android_notification_badge.py review --run "$qa_run_dir"
 ```
@@ -35,15 +46,16 @@ python3 scripts/qa/android_notification_badge.py review --run "$qa_run_dir"
 ```sh
 python3 -m unittest discover -s scripts/qa -p 'test_*.py' -v
 python3 scripts/qa/isolated_app_cloud.py prepare \
+  --round "$qa_round" --app-repo "$PWD" \
   --cloud-repo ../BeeCount-Cloud --cloud-ref <已提交的分支或SHA> \
   --flutter <Flutter可执行文件>
 ```
 
-`prepare` 会创建私有 run 和模拟器，并打印 run 路径、UDID 和 loopback Cloud origin。同一功能已有身份和场景均匹配的本轮 run 时，用该目录执行后续命令和重试。人工验收交接后用 `review` 恢复。
+`prepare` 会创建或复用同轮私有 run 和模拟器，并打印 run 路径、UDID 和 loopback Cloud origin。同一功能已有身份和场景均匹配的未交接本轮 run 时，传相同 `--round` 默认复用设备（Cloud SHA 变化时原地刷新 Cloud 源码与新库，不另建模拟器）；增开新设备须传 `--new-run --reason "<理由>"`。人工验收交接后用 `review` 恢复，交付通过后可执行 `pr_lifecycle.py prune-build "$qa_round" --apply` 释放构建中间物。
 
 ```sh
 qa_run_dir='<本次打印的run目录>'
-python3 scripts/qa/isolated_app_cloud.py build --run "$qa_run_dir" --flutter <Flutter可执行文件>
+python3 scripts/qa/isolated_app_cloud.py build --run "$qa_run_dir" --app-repo "$PWD" --flutter <Flutter可执行文件>
 python3 scripts/qa/isolated_app_cloud.py preflight --run "$qa_run_dir"
 python3 scripts/qa/isolated_app_cloud.py run --run "$qa_run_dir" --flutter <Flutter可执行文件>
 python3 scripts/qa/isolated_app_cloud.py restart-check --run "$qa_run_dir" --flutter <Flutter可执行文件>

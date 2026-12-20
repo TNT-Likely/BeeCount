@@ -11,14 +11,23 @@ import threading
 import time
 
 import isolated_app_cloud as qa
+from pr_lifecycle import default_registry_repo, find_round_for_run, registry
+from qa_scheduler import acquire_step_lease
 
 
-def check(root, manifest):
+def check(root, manifest, *, registry_repo=None):
     qa.device(manifest)
     qa.cloud_identity(manifest)
     installed = Path(qa.command(['xcrun', 'simctl', 'get_app_container', manifest['udid'], qa.APP_ID, 'app']))
     if hashlib.sha256((installed / 'Runner').read_bytes()).hexdigest() != manifest.get('normal_artifact_hash'):
         raise ValueError('Badge checks require the verified normal-entry QA artifact')
+    directory = None
+    round_id = manifest.get('round_id')
+    try:
+        directory = registry(default_registry_repo(registry_repo or manifest.get('registry_repo')))
+        round_id = round_id or find_round_for_run(directory, root)
+    except (OSError, subprocess.SubprocessError):
+        directory = None
     attempt = str(time.time_ns())
     native = qa.inside(root, root / ('native-notification-badge-' + attempt))
     native.mkdir()  # Never overwrite prior evidence or repeat fixtures silently.
@@ -61,21 +70,32 @@ def check(root, manifest):
     server = HTTPServer(('127.0.0.1', 0), Control)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    lease_ctx = (
+        acquire_step_lease(
+            directory, 'device_automation',
+            round_id=round_id, run_id=manifest.get('run_id'), label='ios-badge-check', disk_path=root,
+        )
+        if directory is not None
+        else qa.nullcontext(None)
+    )
     try:
-        source = Path(__file__).with_name('notification_badge_smoke.swift').read_text()
-        source = source.replace('__QA_CONTROL_ORIGIN__', f'http://127.0.0.1:{server.server_port}{token}')
-        (native / 'QASmoke.swift').write_text(source)
-        subprocess.run(['ruby', str(Path(__file__).with_name('create_smoke_project.rb')), str(native)], check=True)
-        args = ['xcodebuild', '-project', str(native / 'QASmoke.xcodeproj'), '-scheme', 'QASmoke',
-                '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', f'id={manifest["udid"]}',
-                '-derivedDataPath', str(native / 'build'), '-parallel-testing-enabled', 'NO', 'CODE_SIGNING_ALLOWED=NO']
-        with (root / f'raw-logs/badge-build-{attempt}.log').open('w') as log:
-            subprocess.run([args[0], 'build-for-testing', *args[1:]], stdout=log, stderr=log, check=True)
-        qa.verify_smoke_bundles(native)
-        qa.device(manifest)
-        with (root / f'raw-logs/badge-test-{attempt}.log').open('w') as log:
-            result = subprocess.run([args[0], 'test-without-building', *args[1:],
-                                     '-resultBundlePath', str(native / 'result.xcresult')], stdout=log, stderr=log)
+        with lease_ctx as lease:
+            source = Path(__file__).with_name('notification_badge_smoke.swift').read_text()
+            source = source.replace('__QA_CONTROL_ORIGIN__', f'http://127.0.0.1:{server.server_port}{token}')
+            (native / 'QASmoke.swift').write_text(source)
+            subprocess.run(['ruby', str(Path(__file__).with_name('create_smoke_project.rb')), str(native)], check=True)
+            args = ['xcodebuild', '-project', str(native / 'QASmoke.xcodeproj'), '-scheme', 'QASmoke',
+                    '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', f'id={manifest["udid"]}',
+                    '-derivedDataPath', str(native / 'build'), '-parallel-testing-enabled', 'NO', 'CODE_SIGNING_ALLOWED=NO']
+            if lease is not None:
+                args += ['-jobs', str(lease.recommended_parallelism)]
+            with (root / f'raw-logs/badge-build-{attempt}.log').open('w') as log:
+                subprocess.run([args[0], 'build-for-testing', *args[1:]], stdout=log, stderr=log, check=True)
+            qa.verify_smoke_bundles(native)
+            qa.device(manifest)
+            with (root / f'raw-logs/badge-test-{attempt}.log').open('w') as log:
+                result = subprocess.run([args[0], 'test-without-building', *args[1:],
+                                         '-resultBundlePath', str(native / 'result.xcresult')], stdout=log, stderr=log)
         passed = result.returncode == 0 and [c['id'] for c in cases] == list(expected)
         report = dict(
             status='PASS' if passed else 'FAIL', exit_code=result.returncode, cases=cases,
@@ -99,5 +119,6 @@ def check(root, manifest):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True)
+    parser.add_argument('--registry-repo')
     args = parser.parse_args()
-    check(*qa.load_run(args.run))
+    check(*qa.load_run(args.run), registry_repo=args.registry_repo)

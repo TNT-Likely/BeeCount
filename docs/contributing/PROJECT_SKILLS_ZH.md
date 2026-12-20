@@ -23,14 +23,14 @@ Codex 与 Claude Code 均支持项目 skill 目录及目录符号链接，依据
 
 ## 在 Cloud / Website 使用
 
-这些 skill 可用于 BeeCount 家族仓库。源码集中维护在 BeeCount，安装器将源目录引用到指定项目的 skill 目录。
+这些 skill（含 `beecount-delivery`、`beecount-pr`、`beecount-pr-qa-evidence`、`beecount-qa-cleanup`、`beecount-ui-design`、`beecount-release` 与 `isolated-app-cloud-qa`）统一维护在 BeeCount 仓，安装器将全部源目录引用到指定项目的 skill 目录，保证 Cloud、Website 与 App 读到同一份工作流规则。
 
 ```sh
 python3 scripts/agents/project_skills.py install --project ../BeeCount-Cloud
 python3 scripts/agents/project_skills.py install --project ../BeeCount-Website
 ```
 
-在 BeeCount 仓之外运行时使用脚本实际路径；自定义 source checkout 可传 `--source-repo <BeeCount目录>`。worktree 安装需要指定真实目标项目路径，不假定 worktree 目录相邻。
+在 BeeCount 仓之外运行时使用脚本实际路径；自定义 source checkout 可传 `--source-repo <BeeCount目录>`。worktree 安装需要指定真实目标项目路径，不假定 worktree 目录相邻。QA 准备阶段也会通过 `project_skills.check_freshness()` 做只读版本一致性检查，发现旧 worktree 规则滞后时提示改用主 checkout 入口，绝不自动覆盖仓库或客户端自有文件。
 
 Cloud / Website 引用是本地安装，不提交跨仓符号链接。安装器把自身创建的路径加入该仓 `.git/info/exclude`，不修改已有 `.claude` 设置、认证或其他 skill。克隆单独的 Cloud/Website 仓不会自动克隆 BeeCount，也不会自动全局安装；需要这些流程时再执行上述命令。
 
