@@ -90,4 +90,67 @@ void main() {
     expect(selected, 'income');
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    for (final withSkinMaterial in [false, true]) {
+      testWidgets(
+          '日间与夜间模式下默认分段控件的选中态与未选中态有明显区分 ($brightness, skin=$withSkinMaterial)',
+          (tester) async {
+        final baseTheme = beeTheme(brightness: brightness);
+        await tester.pumpWidget(MaterialApp(
+          theme: withSkinMaterial
+              ? BeePageMaterial.theme(baseTheme, opacity: .4, blur: 0)
+              : baseTheme,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                child: BeeSegmented<int>(
+                  value: 4,
+                  items: const [
+                    BeeSegment(4, '4列'),
+                    BeeSegment(5, '5列'),
+                  ],
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ));
+
+        final track = tester.widget<DecoratedBox>(find.descendant(
+            of: find.byType(BeeSegmented<int>),
+            matching: find.byType(DecoratedBox)));
+        final trackDecoration = track.decoration as BoxDecoration;
+        final selectedMaterial = tester.widget<Material>(find
+            .ancestor(of: find.text('4列'), matching: find.byType(Material))
+            .first);
+        final unselectedMaterial = tester.widget<Material>(find
+            .ancestor(of: find.text('5列'), matching: find.byType(Material))
+            .first);
+        final selectedText = tester.widget<Text>(find.text('4列'));
+        final unselectedText = tester.widget<Text>(find.text('5列'));
+
+        expect(trackDecoration.color!.a, 1);
+        expect(selectedMaterial.color!.a, 1);
+        expect(selectedMaterial.color, isNot(Colors.transparent));
+        expect(unselectedMaterial.color, Colors.transparent);
+        expect(selectedMaterial.color, isNot(trackDecoration.color));
+        expect(
+          (selectedMaterial.color!.computeLuminance() -
+                  trackDecoration.color!.computeLuminance())
+              .abs(),
+          greaterThan(0.05),
+        );
+        if (brightness == Brightness.light) {
+          expect(selectedMaterial.elevation, greaterThan(0));
+        }
+        final selectedShape = selectedMaterial.shape as RoundedRectangleBorder;
+        expect(selectedShape.side, isNot(BorderSide.none));
+        expect(selectedText.style?.fontWeight, FontWeight.w600);
+        expect(unselectedText.style?.fontWeight, FontWeight.w400);
+        expect(selectedText.style?.color, isNot(unselectedText.style?.color));
+      });
+    }
+  }
 }

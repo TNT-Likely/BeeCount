@@ -242,12 +242,36 @@ class BeeSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, bounds) {
-        final style =
-            Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13);
+        final theme = Theme.of(context);
+        final cards = BeeCardTheme.ofTheme(theme);
+        final isDark = theme.brightness == Brightness.dark;
+        final style = theme.textTheme.bodyMedium!.copyWith(fontSize: 13);
+        final selectedStyle = style.copyWith(
+            fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface);
+        final unselectedStyle = style.copyWith(
+            fontWeight: FontWeight.w400,
+            color:
+                theme.colorScheme.onSurface.withValues(alpha: isDark ? .62 : .58));
+        final opaqueSoft = cards.soft.a < 1
+            ? (isDark
+                ? Color.alphaBlend(cards.soft, cards.overlay)
+                : BeeCardTheme.fromBrightness(Brightness.light).soft)
+            : cards.soft;
+        final trackColor = isDark
+            ? opaqueSoft
+            : Color.lerp(opaqueSoft, theme.colorScheme.onSurface, .08)!;
+        final selectedColor = isDark
+            ? Color.lerp(opaqueSoft, Colors.white, .16)!
+            : cards.overlay;
+        final selectedBorder = BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: .12)
+                : theme.colorScheme.onSurface.withValues(alpha: .10),
+            width: .75);
         double widest = 0;
         for (final item in items) {
           final painter = TextPainter(
-              text: TextSpan(text: item.label, style: style),
+              text: TextSpan(text: item.label, style: selectedStyle),
               textDirection: Directionality.of(context),
               textScaler: MediaQuery.textScalerOf(context))
             ..layout();
@@ -257,20 +281,21 @@ class BeeSegmented<T> extends StatelessWidget {
         final equal = bounds.hasBoundedWidth &&
             (widest + 24) * items.length + 8 <= bounds.maxWidth;
         Widget segment(BeeSegment<T> item) {
+          final selected = item.value == value;
           final enabled = onChanged != null && item.enabled;
           return Semantics(
-              selected: item.value == value,
+              selected: selected,
               enabled: enabled,
               inMutuallyExclusiveGroup: true,
               child: Opacity(
                   opacity: enabled ? 1 : .45,
                   child: Material(
-                      color: item.value == value
-                          ? BeeCardTheme.of(context).surface
-                          : Colors.transparent,
-                      elevation: dense && item.value == value ? 1 : 0,
-                      shadowColor: Colors.black12,
-                      borderRadius: BorderRadius.circular(9),
+                      color: selected ? selectedColor : Colors.transparent,
+                      elevation: selected ? (isDark ? 0 : 1.5) : 0,
+                      shadowColor: Colors.black.withValues(alpha: .18),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          side: selected ? selectedBorder : BorderSide.none),
                       child: InkWell(
                           splashFactory: NoSplash.splashFactory,
                           highlightColor: Colors.transparent,
@@ -285,19 +310,9 @@ class BeeSegmented<T> extends StatelessWidget {
                                           horizontal: 12,
                                           vertical: dense ? 0 : 8),
                                       child: Text(item.label,
-                                          style: dense
-                                              ? style.copyWith(
-                                                  fontWeight:
-                                                      item.value == value
-                                                          ? FontWeight.w500
-                                                          : FontWeight.w400,
-                                                  color: item.value == value
-                                                      ? Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurface
-                                                      : Theme.of(context)
-                                                          .hintColor)
-                                              : style,
+                                          style: selected
+                                              ? selectedStyle
+                                              : unselectedStyle,
                                           maxLines: 1,
                                           overflow:
                                               TextOverflow.ellipsis))))))));
@@ -317,7 +332,11 @@ class BeeSegmented<T> extends StatelessWidget {
                 .toList());
         return DecoratedBox(
             decoration: BoxDecoration(
-                color: BeeCardTheme.of(context).soft,
+                color: trackColor,
+                border: Border.all(
+                    color: theme.colorScheme.onSurface
+                        .withValues(alpha: isDark ? .08 : .06),
+                    width: .5),
                 borderRadius: BorderRadius.circular(13)),
             child: Padding(
                 padding: const EdgeInsets.all(4),
