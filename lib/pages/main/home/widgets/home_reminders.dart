@@ -46,6 +46,7 @@ class HomeReminders extends ConsumerStatefulWidget {
       this.onCloudVersion,
       this.onPoll,
       this.onAiTasks,
+      this.onUpdate,
       this.now});
   final ValueChanged<DateTime> onMonthly;
   final ValueChanged<int> onAnnual;
@@ -53,6 +54,7 @@ class HomeReminders extends ConsumerStatefulWidget {
   final VoidCallback? onCloudVersion;
   final ValueChanged<VoxPopPoll>? onPoll;
   final VoidCallback? onAiTasks;
+  final ValueChanged<AppUpdateOffer>? onUpdate;
   final DateTime? now;
   @override
   ConsumerState<HomeReminders> createState() => _HomeRemindersState();
@@ -109,8 +111,13 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
         cloudCompat.needsNotice &&
         dismissedPairs != null &&
         !dismissedPairs.contains(cloudCompat.dismissPairKey);
+    final appUpdate = ref.watch(appUpdateStateProvider);
+    final updateOffer = widget.onUpdate != null
+        ? appUpdate.offer(Localizations.localeOf(context), current.now)
+        : null;
     final pollState = ref.watch(voxPopPollStateProvider);
-    final bannerPoll = widget.onPoll != null
+    // 升级提醒在场时让投票横幅让位，首屏最多只留一条公告型提醒。
+    final bannerPoll = widget.onPoll != null && updateOffer == null
         ? pollState.homeBannerPoll(current.now)
         : null;
     final pendingPollsCount = pollState.pendingPolls(current.now).length;
@@ -204,6 +211,18 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                 .dismiss(cloudCompat.dismissPairKey),
           ),
         ),
+      if (updateOffer != null)
+        _notice(context,
+            key: const ValueKey('home-update-banner'),
+            icon: 'Download',
+            label: l10n.updateNewVersionTitle(updateOffer.manifest.version),
+            detail: updateOffer.notes,
+            // 摘要保持单行，超出用省略号，提醒条高度与标题行数无关
+            detailMaxLines: 1,
+            action: l10n.updateBannerAction,
+            onOpen: () => widget.onUpdate!(updateOffer),
+            onDismiss: () => unawaited(
+                ref.read(appUpdateStateProvider.notifier).snooze())),
       if (bannerPoll != null)
         _notice(context,
             key: ValueKey('home-poll-banner-${bannerPoll.id}'),
@@ -256,6 +275,7 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           required String icon,
           required String label,
           String? detail,
+          int? detailMaxLines,
           required String action,
           required VoidCallback onOpen,
           required VoidCallback onDismiss}) =>
@@ -267,6 +287,9 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
               child: BeeStatus(
                   label: label,
                   detail: detail,
+                  detailMaxLines: detailMaxLines,
+                  detailOverflow:
+                      detailMaxLines == null ? null : TextOverflow.ellipsis,
                   icon: BeeLineIcon(icon,
                       size: 20, color: Theme.of(context).hintColor),
                   action: TextButton(

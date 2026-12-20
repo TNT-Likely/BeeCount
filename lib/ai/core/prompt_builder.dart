@@ -192,10 +192,9 @@ $_currencyFieldSpec
     final currentDate = '${ts.year}-${_pad(ts.month)}-${_pad(ts.day)}';
     final currentTime = '$currentDate ${_pad(ts.hour)}:${_pad(ts.minute)}';
 
-    final template = (context.customPromptTemplate != null &&
-            context.customPromptTemplate!.trim().isNotEmpty)
-        ? context.customPromptTemplate!
-        : defaultTemplate;
+    final custom = context.customPromptTemplate;
+    final useCustom = custom != null && custom.trim().isNotEmpty;
+    final template = useCustom ? custom : defaultTemplate;
 
     return template
         .replaceAll('{{BILL_GUARD}}', billGuard)
@@ -203,7 +202,8 @@ $_currencyFieldSpec
         .replaceAll('{{CURRENT_TIME}}', currentTime)
         .replaceAll('{{CURRENT_DATE}}', currentDate)
         .replaceAll('{{OCR_TEXT}}', ocrText)
-        .replaceAll('{{CATEGORIES}}', _buildCategoryHint(context))
+        .replaceAll('{{CATEGORIES}}',
+            _buildCategoryHint(context, flat: useCustom))
         .replaceAll('{{ACCOUNTS}}', _buildAccountHint(context))
         .replaceAll('{{CURRENCIES}}', _buildCurrencyHint(context));
   }
@@ -221,21 +221,27 @@ $_currencyFieldSpec
     return '''分析支付账单截图或收银小票，提取记账信息。
 当前时间：$currentTime
 账本主币种：$base
-${_buildCategoryHint(context)}$accounts
+${_buildCategoryHint(context, flat: true)}$accounts
 规则：一张支付截图或收银小票只输出 1 笔账单（bills 只放 1 个对象，不要按商品明细拆成多笔；amount 填合计/TOTAL/实付总额；note ≤15字，优先填商户名）。
 字段：amount(支出负数，收入正数)、time(ISO8601，无时间用当前时间)、note、category(从分类列表选)、type(expense/income/transfer)、account(如有)、currency(外币填3位ISO代码如 USD/EUR/GBP/JPY/HKD，与 $base 相同省略)。''';
   }
 
-  String _buildCategoryHint(AiExtractionContext ctx) {
-    if (ctx.expenseCategories.isEmpty && ctx.incomeCategories.isEmpty) {
-      return _hardcodedCategoryHint;
+  String _buildCategoryHint(AiExtractionContext ctx, {required bool flat}) {
+    String labels(List<String> names, List<AiCategoryGroup> groups) {
+      if (flat || groups.isEmpty) return names.join('、');
+      return groups.map((group) {
+        if (group.children.isEmpty) return group.name;
+        return '${group.name}（二级：${group.children.join('、')}）';
+      }).join('；');
     }
+    final expense = labels(ctx.expenseCategories, ctx.expenseHierarchy);
+    final income = labels(ctx.incomeCategories, ctx.incomeHierarchy);
     final parts = <String>[];
-    if (ctx.expenseCategories.isNotEmpty) {
-      parts.add('支出：${ctx.expenseCategories.join('、')}');
-    }
-    if (ctx.incomeCategories.isNotEmpty) {
-      parts.add('收入：${ctx.incomeCategories.join('、')}');
+    if (expense.isNotEmpty) parts.add('支出：$expense');
+    if (income.isNotEmpty) parts.add('收入：$income');
+    if (parts.isEmpty) return _hardcodedCategoryHint;
+    if (!flat && (ctx.expenseHierarchy.isNotEmpty || ctx.incomeHierarchy.isNotEmpty)) {
+      parts.add('有明确明细时选匹配的二级分类，只涉及大类时直接选一级分类。category 只填所选分类的名称。');
     }
     return '分类列表：\n${parts.join('\n')}';
   }

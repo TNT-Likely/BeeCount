@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../data/db.dart';
+import '../../utils/credit_card_statement.dart';
 
 /// 实体序列化工具
 /// 将本地 Drift 实体转为 JSON payload（用于 sync push）
@@ -80,7 +81,12 @@ class EntitySerializer {
 
   // ==================== Account ====================
 
-  static Map<String, dynamic> serializeAccount(Account account) {
+  static Map<String, dynamic> serializeAccount(
+    Account account, {
+    String? billingDayRule,
+  }) {
+    final validBillingDayRule =
+        CreditBillingDayRule.tryFromStorage(billingDayRule)?.storageValue;
     return {
       'syncId': account.syncId,
       'name': account.name,
@@ -91,6 +97,10 @@ class EntitySerializer {
       if (account.creditLimit != null) 'creditLimit': account.creditLimit,
       if (account.billingDay != null) 'billingDay': account.billingDay,
       if (account.paymentDueDay != null) 'paymentDueDay': account.paymentDueDay,
+      // 信用卡账单日当天消费归属偏好(#697):仅信用卡且已显式配置合法值时发送，
+      // 缺键时由服务端 _USER_MERGE_SPECS 保留既有云端偏好。
+      if (account.type == 'credit_card' && validBillingDayRule != null)
+        'billingDayRule': validBillingDayRule,
       if (account.bankName != null) 'bankName': account.bankName,
       if (account.cardLastFour != null) 'cardLastFour': account.cardLastFour,
       if (account.note != null) 'note': account.note,
@@ -139,10 +149,17 @@ class EntitySerializer {
       // 自定义图标上传到云后的引用，让 web 端能直接拉到对应文件。
       if (iconCloudFileId != null) 'iconCloudFileId': iconCloudFileId,
       if (iconCloudSha256 != null) 'iconCloudSha256': iconCloudSha256,
-      if (parentName != null) 'parentName': parentName,
+      if (parentName != null)
+        'parentName': parentName
+      else if (category.level == 1 && category.parentId == null)
+        'parentName': '',
       // 共享账本二级分类:parent 的稳定 syncId,server 端 projection.upsert_category
       // 直接用,不再依赖 parent_name 反查(同名 + 重命名场景更稳)。
-      if (parentSyncId != null) 'parentSyncId': parentSyncId,
+      // 当二级分类升级为一级分类(level==1, parentId==null)时显式发空串以清除云端旧父引用。
+      if (parentSyncId != null)
+        'parentSyncId': parentSyncId
+      else if (category.level == 1 && category.parentId == null)
+        'parentSyncId': '',
     };
   }
 

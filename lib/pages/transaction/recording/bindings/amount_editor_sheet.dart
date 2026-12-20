@@ -7,12 +7,14 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:decimal/decimal.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
+import 'recording_amount_calculator.dart';
 import 'recording_category_section.dart';
 import '../../../../data/db.dart';
+import '../../../../data/recording_category_usage.dart';
+import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../providers/shared_ledger_providers.dart';
 import '../../../../styles/tokens.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -177,24 +179,37 @@ RecordingAuthor _author(
       image: absolute == null ? null : NetworkImage(absolute));
 }
 
-class _RecordingCategoryColumnsControl extends ConsumerStatefulWidget {
-  const _RecordingCategoryColumnsControl({required this.headingStyle});
+class _RecordingCategoryPreferenceControl<T> extends ConsumerStatefulWidget {
+  const _RecordingCategoryPreferenceControl({
+    required this.heading,
+    required this.headingStyle,
+    required this.hint,
+    required this.items,
+    required this.preference,
+    required this.defaultValue,
+    required this.save,
+  });
 
+  final String heading;
   final TextStyle headingStyle;
+  final String hint;
+  final List<BeeSegment<T>> items;
+  final ProviderListenable<AsyncValue<T>> preference;
+  final T defaultValue;
+  final Future<void> Function(WidgetRef, T) save;
 
   @override
-  ConsumerState<_RecordingCategoryColumnsControl> createState() =>
-      _RecordingCategoryColumnsControlState();
+  ConsumerState<_RecordingCategoryPreferenceControl<T>> createState() =>
+      _RecordingCategoryPreferenceControlState<T>();
 }
 
-class _RecordingCategoryColumnsControlState
-    extends ConsumerState<_RecordingCategoryColumnsControl> {
+class _RecordingCategoryPreferenceControlState<T>
+    extends ConsumerState<_RecordingCategoryPreferenceControl<T>> {
   bool _saving = false;
   bool _saveFailed = false;
 
-  Future<void> _select(int columns) async {
-    if (_saving ||
-        ref.read(recordingCategoryColumnsProvider).valueOrNull == columns) {
+  Future<void> _select(T value) async {
+    if (_saving || ref.read(widget.preference).valueOrNull == value) {
       return;
     }
     setState(() {
@@ -203,9 +218,7 @@ class _RecordingCategoryColumnsControlState
     });
     var failed = false;
     try {
-      await ref
-          .read(recordingCategoryColumnsProvider.notifier)
-          .setColumns(columns);
+      await widget.save(ref, value);
     } catch (_) {
       failed = true;
     }
@@ -219,23 +232,20 @@ class _RecordingCategoryColumnsControlState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final preference = ref.watch(recordingCategoryColumnsProvider);
+    final preference = ref.watch(widget.preference);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(l10n.v4RecordingCategoryColumns, style: widget.headingStyle),
+        Text(widget.heading, style: widget.headingStyle),
         const SizedBox(height: 8),
-        BeeSegmented<int>(
-          items: [
-            BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
-            BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
-          ],
-          value: preference.valueOrNull ?? 4,
+        BeeSegmented<T>(
+          items: widget.items,
+          value: preference.valueOrNull ?? widget.defaultValue,
           onChanged: _saving || preference.isLoading ? null : _select,
         ),
         const SizedBox(height: 6),
-        Text(l10n.v4RecordingCategoryColumnsScope),
+        Text(widget.hint),
         if (_saveFailed) ...[
           const SizedBox(height: 8),
           BeeStatus(label: l10n.v4RecordingSaveFailed, tone: BeeTone.error),
@@ -333,7 +343,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
 }
 
 class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
-  late String _amountStr;
+  late final RecordingAmountCalculator _calc;
   late DateTime _date;
   int? _selectedAccountId;
   bool _accountChoiceTouched = false;
@@ -344,7 +354,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   // and historical values need protection even before they have been edited.
   bool get hasContentToDiscard =>
       _hasCardDraft ||
-      (double.tryParse(_amountStr) ?? 0) != 0 ||
+      _calc.effectiveTotal != 0 ||
       _noteCtrl.text.trim().isNotEmpty ||
       _selectedTagIds.isNotEmpty ||
       _excludeFromStats ||
@@ -363,9 +373,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   }
 
   final TextEditingController _noteCtrl = TextEditingController();
-  // 运算缓存：支持简单 + / - 键入累计
-  double _acc = 0;
-  String? _op; // 最近一次运算符，null 表示尚未进入运算模式
   // 两个运算符键各自独立的模式(false=加/减,true=乘/除),长按各自切换,互不影响。
   bool _mulKey1 = false; // 键1:+ ↔ ×
   bool _mulKey2 = false; // 键2:− ↔ ÷
@@ -425,13 +432,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       _loadAccountCurrency(widget.initialAccountId!);
     }
     // 保留原始小数（最多两位），避免编辑已有记录时小数被截断为整数
-    final init = widget.initialAmount ?? 0;
-    final s = init.toStringAsFixed(2);
-    // 去除多余 0 和结尾的小数点
-    final trimmed = s.contains('.')
-        ? s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
-        : s;
-    _amountStr = trimmed.isEmpty ? '0' : trimmed;
+    _calc = RecordingAmountCalculator(initialAmount: widget.initialAmount);
     _noteCtrl.text = widget.initialNote ?? '';
 
     // 监听焦点变化
@@ -677,7 +678,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   /// 折算预览(仅外币时出现,金额下方右对齐一行,反馈9):`≈ 86.40 CNY`。
   /// 汇率数字不展示(自动拉取内部使用);获取失败时本行变错误提示,可点手填(L8)。
-  Widget _buildCurrencySection(BuildContext context) {
+  Widget _buildCurrencySection(BuildContext context,
+      {bool compactInline = false}) {
     if (widget.transactionKind == 'transfer' && !widget.cardLayout) {
       return const SizedBox.shrink();
     }
@@ -695,20 +697,26 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         if (mounted) _maybeAutoFetchRate();
       });
     }
-    final current = double.tryParse(_amountStr) ?? 0.0;
-    final amount = _op == null ? current : _compute(_acc, _op!, current).abs();
-    final preview = (rate != null && rate > 0) ? (amount * rate) : null;
+    final amount = _calc.effectiveTotal.abs();
+    final preview =
+        (rate != null && rate > 0 && amount.isFinite) ? (amount * rate) : null;
     final rateMissing = rate == null && !_fetchingRate;
 
     if (widget.cardLayout) {
       return RecordingConversionSummary(
           key: const ValueKey('recording-conversion'),
-          label: l10n.v4RecordingConvertedLabel(ledgerBase),
+          label:
+              compactInline ? '' : l10n.v4RecordingConvertedLabel(ledgerBase),
           value: preview != null
-              ? '≈ ${getCurrencySymbol(ledgerBase)}${preview.toStringAsFixed(2)}'
+              ? (compactInline
+                  ? l10n.txConvertedPreview(
+                      preview.toStringAsFixed(2), ledgerBase)
+                  : '≈ ${getCurrencySymbol(ledgerBase)}${preview.toStringAsFixed(2)}')
               : _fetchingRate
                   ? '…'
-                  : l10n.txRateMissingHint,
+                  : (compactInline
+                      ? '${l10n.txRateLabel} $ledgerBase'
+                      : l10n.txRateMissingHint),
           isError: rateMissing,
           onTap: _editRate);
     }
@@ -723,35 +731,22 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         onTap: rateMissing ? _editRate : null);
   }
 
+  String? _recordedAmountHint(double total) {
+    if (!total.isFinite || total == 0) return null;
+    if (total > 0 && !_calc.recordedAmountDiffersFromInput) return null;
+    final symbol = getDistinctCurrencySymbol(_txCurrency());
+    final amount = RecordingAmountCalculator.formatRecordedAmount(total);
+    return AppLocalizations.of(context)
+        .v4RecordingActualAmount('$symbol$amount');
+  }
+
   void _append(String s) {
-    setState(() {
-      if (s == '.') {
-        if (_amountStr.contains('.')) return;
-      }
-      // 限制两位小数
-      if (_amountStr.contains('.')) {
-        final dot = _amountStr.indexOf('.');
-        final decimals = _amountStr.length - dot - 1;
-        if (s != '.' && decimals >= 2) return;
-      }
-      // 去除前导 0
-      if (_amountStr == '0' && s != '.') {
-        _amountStr = s;
-      } else if (_amountStr == '-0' && s != '.') {
-        _amountStr = '-$s';
-      } else {
-        _amountStr += s;
-      }
-    });
+    setState(() => _calc.append(s));
     SystemSound.play(SystemSoundType.click);
   }
 
   void _backspace() {
-    setState(() {
-      if (_amountStr.isEmpty) return;
-      _amountStr = _amountStr.substring(0, _amountStr.length - 1);
-      if (_amountStr.isEmpty) _amountStr = '0';
-    });
+    setState(() => _calc.backspace());
     SystemSound.play(SystemSoundType.click);
   }
 
@@ -763,8 +758,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
 
-    final current = double.tryParse(_amountStr) ?? 0.0;
-    final total = _op == null ? current : _compute(_acc, _op!, current);
+    final total = _calc.effectiveTotal;
     if (!total.isFinite || total.abs() <= 0) return;
 
     setState(() => _isSubmitting = true);
@@ -858,47 +852,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     }
   }
 
-  /// 用 Decimal 精确运算(避免浮点漂移,如 0.1+0.2),左到右无运算符优先级,
-  /// 除零保护;结果四舍五入到最多两位小数(金额精度)。
-  double _compute(double a, String op, double b) {
-    final da = Decimal.parse(a.toStringAsFixed(2));
-    final db = Decimal.parse(b.toStringAsFixed(2));
-    final Decimal r;
-    switch (op) {
-      case '+':
-        r = da + db;
-        break;
-      case '-':
-        r = da - db;
-        break;
-      case '×':
-        r = da * db;
-        break;
-      case '÷':
-        if (db == Decimal.zero) return a; // 除零保护:保持被除数不变
-        r = (da.toRational() / db.toRational())
-            .toDecimal(scaleOnInfinitePrecision: 12);
-        break;
-      default:
-        return b;
-    }
-    return r.round(scale: 2).toDouble();
-  }
-
-  /// 运算符显示字形(减号用真减号 −,而非连字符 -)。
-  String _opGlyph(String op) {
-    switch (op) {
-      case '-':
-        return '−';
-      case '×':
-        return '×';
-      case '÷':
-        return '÷';
-      default:
-        return '+';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
@@ -907,37 +860,16 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final extraPadding =
         (_noteFieldHasFocus && keyboardHeight > 0) ? 100.0 : 0.0;
 
-    double parsed() => double.tryParse(_amountStr) ?? 0.0;
-
     void applyOp(String op) {
-      final cur = parsed();
-      if (_op == null) {
-        // 首次点击运算符，将当前值存入累加器
-        _acc = cur;
-      } else {
-        // 左到右:先把上一个运算符算掉
-        _acc = _compute(_acc, _op!, cur);
-      }
-      _op = op;
-      _amountStr = '0';
+      _calc.applyOperator(op);
       HapticFeedback.selectionClick();
       SystemSound.play(SystemSoundType.click);
       setState(() {});
     }
 
-    // 计算等号：完成当前运算，将结果存入 _amountStr，清空运算状态
+    // 计算等号：完成当前运算，将结果存入输入串，清空运算状态
     void applyEquals() {
-      if (_op == null) return; // 没有运算符，不执行
-      final cur = parsed();
-      final total = _compute(_acc, _op!, cur);
-      // 格式化结果
-      final s = total.abs().toStringAsFixed(2);
-      final trimmed = s.contains('.')
-          ? s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
-          : s;
-      _amountStr = trimmed.isEmpty ? '0' : trimmed;
-      _acc = 0;
-      _op = null;
+      if (!_calc.applyEquals()) return; // 没有运算符，不执行
       HapticFeedback.selectionClick();
       SystemSound.play(SystemSoundType.click);
       setState(() {});
@@ -967,23 +899,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             RecordingLegacyAmount(
-                amount: _amountStr,
+                amount: _calc.legacyAmountText,
                 currency: _buildCurrencyChip(context),
                 authors: widget.editingTransactionId == null
                     ? null
                     : _TxAuthorAvatars(
                         editingTransactionId: widget.editingTransactionId!),
-                accumulated: _acc
-                    .abs()
-                    .toStringAsFixed(2)
-                    .replaceFirst(RegExp(r'\.?0+$'), ''),
-                operator: _op == null ? null : _opGlyph(_op!),
-                result: _op == null
-                    ? null
-                    : _compute(_acc, _op!, parsed())
-                        .abs()
-                        .toStringAsFixed(2)
-                        .replaceFirst(RegExp(r'\.?0+$'), ''),
+                accumulated: _calc.legacyAccumulatedText,
+                operator: _calc.hasOperator
+                    ? RecordingAmountCalculator.operatorGlyph(_calc.operator!)
+                    : null,
+                result: _calc.legacyResultText,
+                recordedAmountHint: _recordedAmountHint(_calc.effectiveTotal),
                 conversion: _buildCurrencySection(context)),
             const SizedBox(height: 10),
             RecordingNoteField(
@@ -1066,15 +993,17 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 },
                 dateLabel: fmtDate(_date),
                 timeLabel: showTime ? fmtTime(_date) : null,
-                calculating: _op != null,
+                calculating: _calc.hasOperator,
                 saving: _isSubmitting,
-                enabled: (_op != null || parsed().abs() > 0) && !_isSubmitting,
+                enabled:
+                    (_calc.hasOperator || _calc.currentInputValue.abs() > 0) &&
+                        !_isSubmitting,
                 continueAdding: widget.allowContinueAdding,
                 finishLabel: AppLocalizations.of(context).commonFinish,
                 doubleTapLabel:
                     AppLocalizations.of(context).transactionDoubleTapHint,
                 onFinish: () {
-                  if (_op != null) {
+                  if (_calc.hasOperator) {
                     applyEquals();
                     return;
                   }
@@ -1102,8 +1031,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   bool get _hasCardDraft =>
       widget.externalDraftChanged ||
-      _op != null ||
-      (double.tryParse(_amountStr) ?? 0) != (widget.initialAmount ?? 0) ||
+      _calc.hasOperator ||
+      _calc.currentInputValue != (widget.initialAmount ?? 0) ||
       _noteCtrl.text != (widget.initialNote ?? '') ||
       _selectedAccountId != widget.initialAccountId ||
       _pickedCurrency != widget.initialCurrencyCode?.toUpperCase() ||
@@ -1143,14 +1072,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  void _clearCardAmount() => setState(() {
-        _amountStr = '0';
-        _acc = 0;
-        _op = null;
-      });
+  void _clearCardAmount() => setState(_calc.clear);
 
   Future<void> showRecordingOptions() =>
-      _showFlagsDialog(showCategoryColumns: true);
+      _showFlagsDialog(showCategoryPreferences: true);
 
   Future<void> _pickCardAccount() async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1257,8 +1182,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Widget _buildCardLayout(BuildContext context, ValueChanged<String> applyOp,
       VoidCallback applyEquals) {
     final l10n = AppLocalizations.of(context);
-    final current = double.tryParse(_amountStr) ?? 0;
-    final total = _op == null ? current : _compute(_acc, _op!, current);
+    final total = _calc.effectiveTotal;
     final valid = widget.canSubmit &&
         total.isFinite &&
         total.abs() > 0 &&
@@ -1283,9 +1207,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             <TransactionAttachment>[];
     final attachmentCount =
         savedAttachments.length + _pendingAttachments.length;
-    final amount = _op == null
-        ? (_amountStr.contains('.') ? _amountStr : current.toStringAsFixed(2))
-        : '${_acc.toStringAsFixed(2)} ${_opGlyph(_op!)} $_amountStr';
+    final amount = _calc.cardDisplayText;
     Widget meta(String key, String icon, String label, VoidCallback onTap,
             {Widget? child}) =>
         RecordingMetaControl(
@@ -1301,23 +1223,9 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final compact = MediaQuery.sizeOf(context).height -
             MediaQuery.viewPaddingOf(context).vertical <
         720;
-    final amountCard = RecordingAmountCard(
-        compact: compact,
-        currency: _buildCurrencyChip(context),
-        symbol:
-            _txCurrency() == 'USD' ? 'US\$' : getCurrencySymbol(_txCurrency()),
-        ledger: RecordingLedgerControl(
-            key: const ValueKey('recording-ledger'),
-            name: ledger?.name ?? '',
-            onTap: widget.onLedgerChanged == null ? null : _pickCardLedger),
-        amount: amount,
-        hint: _op == null
-            ? l10n.v4RecordingCalculationHint
-            : '= ${total.abs().toStringAsFixed(2)}',
-        conversion: _txCurrency() == ref.watch(currentLedgerCurrencyProvider)
-            ? null
-            : _buildCurrencySection(context));
     final noteExpanded = !compact || _cardNoteExpanded;
+    final recordedAmountHint = _recordedAmountHint(total);
+    final isForeign = _txCurrency() != ref.watch(currentLedgerCurrencyProvider);
     final narrow = MediaQuery.sizeOf(context).width <= 340;
     final dateLabel =
         '${narrow ? '${_date.month}.${_date.day.toString().padLeft(2, '0')}' : DateFormat.MMMd(l10n.localeName).format(_date)}${ref.watch(showTransactionTimeProvider) ? ' ${_date.hour.toString().padLeft(2, '0')}:${_date.minute.toString().padLeft(2, '0')}' : ''}';
@@ -1400,38 +1308,72 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       },
       child: AbsorbPointer(
         absorbing: _isSubmitting,
-        child: RecordingFrame(
-            amount: amountCard,
-            details: details,
-            category: widget.categorySection ?? const SizedBox.shrink(),
-            fitCategory: fallback != null,
-            authors: widget.editingTransactionId == null
-                ? null
-                : _TxAuthorAvatars(
-                    editingTransactionId: widget.editingTransactionId!),
-            compact: compact,
-            narrow: narrow,
-            transfer: widget.transactionKind == 'transfer',
-            keyboardVisible: editingText,
-            transparentDock: PageSkinBackdropScope.contains(context),
-            keypad: RecordingKeypad(
-                compact: compact,
-                onDigit: _append,
-                onOperator: applyOp,
-                onBackspace: _backspace,
-                onClear: _clearCardAmount,
-                deleteLabel: l10n.commonDelete),
-            actions: RecordingActions(
-                showSaveNext: widget.allowContinueAdding,
-                saveNextLabel: l10n.v4RecordingSaveNext,
-                onSaveNext: valid ? () => _submit(continueAdding: true) : null,
-                onEquals: applyEquals,
-                saving: _isSubmitting,
-                saveLabel: widget.canSubmit
-                    ? l10n.commonSave
-                    : widget.blockedSubmitLabel ??
-                        l10n.v4RecordingSelectCategory,
-                onSave: valid ? () => _submit(continueAdding: false) : null)),
+        child: LayoutBuilder(builder: (context, constraints) {
+          // SafeArea 已消费外层 padding，直接按当前剩余高度判断是否合并辅助行，
+          // 同时覆盖系统键盘弹出与短屏叠加安全区且备注展开的场景。
+          final mergeThreshold = noteExpanded ? 464.0 : 415.0;
+          final singleAuxiliaryRow = editingText ||
+              (compact &&
+                  constraints.hasBoundedHeight &&
+                  constraints.maxHeight < mergeThreshold);
+          final compactConversion =
+              singleAuxiliaryRow && recordedAmountHint != null && isForeign;
+          final amountCard = RecordingAmountCard(
+              compact: compact,
+              singleAuxiliaryRow: singleAuxiliaryRow,
+              currency: _buildCurrencyChip(context),
+              symbol: _txCurrency() == 'USD'
+                  ? 'US\$'
+                  : getCurrencySymbol(_txCurrency()),
+              ledger: RecordingLedgerControl(
+                  key: const ValueKey('recording-ledger'),
+                  name: ledger?.name ?? '',
+                  onTap:
+                      widget.onLedgerChanged == null ? null : _pickCardLedger),
+              amount: amount,
+              recordedAmountHint: recordedAmountHint,
+              hint: !_calc.hasOperator || !total.isFinite
+                  ? l10n.v4RecordingCalculationHint
+                  : '= ${total.abs().toStringAsFixed(2)}',
+              conversion: isForeign
+                  ? _buildCurrencySection(context,
+                      compactInline: compactConversion)
+                  : null);
+          return RecordingFrame(
+              amount: amountCard,
+              details: details,
+              category: widget.categorySection ?? const SizedBox.shrink(),
+              fitCategory: fallback != null,
+              authors: widget.editingTransactionId == null
+                  ? null
+                  : _TxAuthorAvatars(
+                      editingTransactionId: widget.editingTransactionId!),
+              compact: compact,
+              narrow: narrow,
+              transfer: widget.transactionKind == 'transfer',
+              keyboardVisible: editingText,
+              compactSpacing: recordedAmountHint != null,
+              transparentDock: PageSkinBackdropScope.contains(context),
+              keypad: RecordingKeypad(
+                  compact: compact,
+                  onDigit: _append,
+                  onOperator: applyOp,
+                  onBackspace: _backspace,
+                  onClear: _clearCardAmount,
+                  deleteLabel: l10n.commonDelete),
+              actions: RecordingActions(
+                  showSaveNext: widget.allowContinueAdding,
+                  saveNextLabel: l10n.v4RecordingSaveNext,
+                  onSaveNext:
+                      valid ? () => _submit(continueAdding: true) : null,
+                  onEquals: applyEquals,
+                  saving: _isSubmitting,
+                  saveLabel: widget.canSubmit
+                      ? l10n.commonSave
+                      : widget.blockedSubmitLabel ??
+                          l10n.v4RecordingSelectCategory,
+                  onSave: valid ? () => _submit(continueAdding: false) : null));
+        }),
       ),
     );
   }
@@ -1460,7 +1402,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     return _buildRowContent(selectedTags, _pendingAttachments.length, []);
   }
 
-  Future<void> _showFlagsDialog({bool showCategoryColumns = false}) async {
+  Future<void> _showFlagsDialog({bool showCategoryPreferences = false}) async {
     if (widget.transactionKind == 'transfer') return;
     final l10n = AppLocalizations.of(context);
     final primary = ref.read(displaySkinPrimaryColorProvider);
@@ -1508,19 +1450,51 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
             return _editorDialog(
               backgroundColor: BeeTokens.surface(context),
               title: Text(
-                showCategoryColumns
+                showCategoryPreferences
                     ? l10n.txFlagMoreOptions
                     : l10n.txFlagDialogTitle,
                 style:
                     headingStyle.copyWith(fontSize: 17.0.scaled(context, ref)),
               ),
-              content: showCategoryColumns
+              content: showCategoryPreferences
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _RecordingCategoryColumnsControl(
-                            headingStyle: headingStyle),
+                        _RecordingCategoryPreferenceControl<int>(
+                          heading: l10n.v4RecordingCategoryColumns,
+                          headingStyle: headingStyle,
+                          hint: l10n.v4RecordingCategoryColumnsScope,
+                          items: [
+                            BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
+                            BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
+                          ],
+                          preference: recordingCategoryColumnsProvider,
+                          defaultValue: 4,
+                          save: (ref, value) => ref
+                              .read(recordingCategoryColumnsProvider.notifier)
+                              .setColumns(value),
+                        ),
+                        const SizedBox(height: 14),
+                        _RecordingCategoryPreferenceControl<
+                            RecordingCategorySort>(
+                          heading: l10n.v4RecordingCategorySort,
+                          headingStyle: headingStyle,
+                          hint: l10n.v4RecordingCategorySortHint,
+                          items: [
+                            BeeSegment(RecordingCategorySort.custom,
+                                l10n.v4RecordingCategorySortCustom),
+                            BeeSegment(RecordingCategorySort.count,
+                                l10n.v4RecordingCategorySortCount),
+                            BeeSegment(RecordingCategorySort.recent,
+                                l10n.v4RecordingCategorySortRecent),
+                          ],
+                          preference: recordingCategorySortProvider,
+                          defaultValue: RecordingCategorySort.custom,
+                          save: (ref, value) => ref
+                              .read(recordingCategorySortProvider.notifier)
+                              .setSort(value),
+                        ),
                         const Divider(height: 24),
                         Text(l10n.txFlagDialogTitle, style: headingStyle),
                         flags,

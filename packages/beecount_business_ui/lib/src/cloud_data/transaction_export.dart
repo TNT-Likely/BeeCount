@@ -1,8 +1,7 @@
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
-/// Presentation of a fixed CSV export. The host supplies the current ledger,
-/// localized columns and task state; repository, platform and file I/O stay out.
+/// Presentation of a CSV export with an optional scope control.
 class BeeTransactionExport extends StatelessWidget {
   const BeeTransactionExport({
     super.key,
@@ -12,6 +11,9 @@ class BeeTransactionExport extends StatelessWidget {
     required this.actionLabel,
     required this.onExport,
     this.ledgerName,
+    this.onLedgerTap,
+    this.scopeControl,
+    this.actionHint,
     this.exporting = false,
     this.progress = 0,
     this.savedMessage,
@@ -21,10 +23,12 @@ class BeeTransactionExport extends StatelessWidget {
 
   final String description, ledgerLabel, actionLabel;
   final String? ledgerName, savedMessage, errorTitle, errorMessage;
+  final Widget? scopeControl;
+  final String? actionHint;
   final List<String> fieldLabels;
   final bool exporting;
   final double progress;
-  final VoidCallback? onExport;
+  final VoidCallback? onExport, onLedgerTap;
 
   @override
   Widget build(BuildContext context) {
@@ -44,15 +48,20 @@ class BeeTransactionExport extends StatelessWidget {
         const SizedBox(height: 12),
         Text(description,
             style: TextStyle(fontSize: 13, height: 1.6, color: muted)),
-        if (ledgerName != null) ...[
+        if (ledgerName != null || onLedgerTap != null) ...[
           const SizedBox(height: 14),
           const Divider(height: 1),
           BeeMenuRow(
               title: ledgerLabel,
               subtitle: ledgerName,
-              leading: const BeeLineIcon('BookOpen', size: 20)),
+              leading: const BeeLineIcon('BookOpen', size: 20),
+              onTap: exporting ? null : onLedgerTap),
         ],
       ])),
+      if (scopeControl case final control?) ...[
+        const SizedBox(height: 12),
+        control,
+      ],
       const SizedBox(height: 12),
       BeeSurface(
           child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -76,6 +85,13 @@ class BeeTransactionExport extends StatelessWidget {
           icon: const BeeLineIcon('FileDown', size: 18),
           loading: exporting,
           onPressed: exporting ? null : onExport),
+      if (actionHint case final hint?) ...[
+        const SizedBox(height: 8),
+        Semantics(
+          liveRegion: true,
+          child: Text(hint, style: TextStyle(fontSize: 12, color: muted)),
+        ),
+      ],
       if (exporting) ...[
         const SizedBox(height: 12),
         BeeSurface(

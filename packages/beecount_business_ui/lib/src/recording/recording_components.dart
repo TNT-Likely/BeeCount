@@ -71,42 +71,53 @@ class RecordingConversionSummary extends StatelessWidget {
   final bool isError;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 18),
-          child: Row(children: [
-            Expanded(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 11,
-                        height: 1.2,
-                        color: Theme.of(context).hintColor))),
-            const SizedBox(width: 8),
-            Expanded(
-                flex: 2,
-                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  Flexible(
-                      child: Text(value,
-                          key: const ValueKey('recording-conversion-value'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                              fontSize: 12,
-                              height: 1.2,
-                              color: isError
-                                  ? Theme.of(context).colorScheme.error
-                                  : null))),
-                  const SizedBox(width: 4),
-                  BeeLineIcon('ChevronRight',
-                      key: const ValueKey('recording-conversion-chevron'),
-                      size: 13,
-                      color: Theme.of(context).hintColor),
-                ])),
-          ])));
+  Widget build(BuildContext context) {
+    final compactValue = label.isEmpty;
+    final valueText = Text(value,
+        key: const ValueKey('recording-conversion-value'),
+        maxLines: 1,
+        overflow: compactValue ? TextOverflow.visible : TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: TextStyle(
+            fontSize: 12,
+            height: 1.2,
+            color: isError ? Theme.of(context).colorScheme.error : null));
+    final valueRow = Row(
+        mainAxisSize: label.isEmpty ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+              child: compactValue
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: valueText)
+                  : valueText),
+          const SizedBox(width: 4),
+          BeeLineIcon('ChevronRight',
+              key: const ValueKey('recording-conversion-chevron'),
+              size: 13,
+              color: Theme.of(context).hintColor),
+        ]);
+    return InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 18),
+            child: label.isEmpty
+                ? valueRow
+                : Row(children: [
+                    Expanded(
+                        child: Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11,
+                                height: 1.2,
+                                color: Theme.of(context).hintColor))),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 2, child: valueRow),
+                  ])));
+  }
 }
 
 class RecordingAmountCard extends StatelessWidget {
@@ -117,15 +128,19 @@ class RecordingAmountCard extends StatelessWidget {
       required this.amount,
       required this.hint,
       required this.symbol,
+      this.recordedAmountHint,
       this.conversion,
-      this.compact = false});
+      this.compact = false,
+      this.singleAuxiliaryRow = false});
   final Widget currency;
   final Widget ledger;
   final String amount;
   final String hint;
   final String symbol;
+  final String? recordedAmountHint;
   final Widget? conversion;
   final bool compact;
+  final bool singleAuxiliaryRow;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +162,23 @@ class RecordingAmountCard extends StatelessWidget {
                       fontSize: compact ? 28 : 33,
                       fontWeight: FontWeight.w600)),
             ]));
+    final hintText = recordedAmountHint ?? hint;
+    final hintStyle = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(fontSize: 11, color: Theme.of(context).hintColor);
+    // 常规提示直接缩放一屏完整可见；超长精确展开串（如 1e308）改用横向滚动避免缩到无法辨认。
+    Widget buildHintContent(String text) {
+      final child = Text(text, maxLines: 1, style: hintStyle);
+      return text.length > 40
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal, child: child)
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: child);
+    }
+
     return BeeSurface(
         padding: EdgeInsets.fromLTRB(compact ? 12 : 16, compact ? 0 : 9,
             compact ? 12 : 16, compact ? 0 : 6),
@@ -175,20 +207,35 @@ class RecordingAmountCard extends StatelessWidget {
                   ])),
               SizedBox(height: 44, child: amountLine),
             ],
-            if (!compact || conversion != null)
+            if (singleAuxiliaryRow &&
+                recordedAmountHint != null &&
+                conversion != null)
               SizedBox(
                 height: compact ? 18 : 30,
-                child: conversion ??
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(hint,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                    fontSize: 11,
-                                    color: Theme.of(context).hintColor))),
-              ),
+                child: Row(children: [
+                  Expanded(
+                      child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: buildHintContent(recordedAmountHint!))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: Align(
+                          alignment: Alignment.centerRight,
+                          child: conversion!)),
+                ]),
+              )
+            else ...[
+              if (recordedAmountHint != null ||
+                  (!compact && conversion == null))
+                SizedBox(
+                  height: compact || conversion != null ? 18 : 30,
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: buildHintContent(hintText)),
+                ),
+              if (conversion != null)
+                SizedBox(height: compact ? 18 : 30, child: conversion),
+            ],
           ],
         ));
   }
@@ -344,7 +391,11 @@ class RecordingCategoryTile extends StatelessWidget {
                                       expanded
                                           ? Icons.keyboard_arrow_up
                                           : Icons.keyboard_arrow_down,
-                                      size: 13)),
+                                      size: 13,
+                                      color: selected
+                                          ? theme.colorScheme.onPrimary
+                                          : theme
+                                              .colorScheme.onSurfaceVariant)),
                           ])),
                       const SizedBox(height: _labelGap),
                       Text(label,
@@ -364,49 +415,105 @@ class RecordingSubcategoryChip extends StatelessWidget {
       required this.icon,
       required this.selected,
       required this.onTap,
+      this.detail,
+      this.inlineDetail,
       this.wrapLabel = false});
   final String label;
   final Widget icon;
   final bool selected;
+  final String? detail;
+  final String? inlineDetail;
   final bool wrapLabel;
   final VoidCallback? onTap;
 
-  @override
-  Widget build(BuildContext context) => Semantics(
-        selected: selected,
-        enabled: onTap != null,
-        button: true,
-        child: Material(
-          color:
-              selected ? BeeCardTheme.of(context).surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: wrapLabel ? 6 : 7, vertical: 7),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  icon,
-                  const SizedBox(width: 5),
-                  Flexible(
-                      child: Text(label,
-                          maxLines: wrapLabel ? null : 1,
-                          overflow: wrapLabel
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400))),
-                ])),
-          ),
-        ),
+  static TextStyle? _labelStyle(BuildContext context, bool selected) =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400);
+
+  static TextSpan _labelText(
+          BuildContext context, String label, String? inlineDetail,
+          {TextStyle? style}) =>
+      TextSpan(
+        text: label,
+        style: style,
+        children: [
+          if (inlineDetail != null)
+            TextSpan(
+              text: '\u00a0$inlineDetail',
+              style:
+                  TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
+            ),
+        ],
       );
+
+  /// Measures the same caption shown by the chip, including an inline detail.
+  static TextPainter labelPainter(BuildContext context, String label,
+      {String? inlineDetail, bool selected = false, int? maxLines}) {
+    final defaults = DefaultTextStyle.of(context);
+    var style = defaults.style.merge(_labelStyle(context, selected));
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    return TextPainter(
+      text: _labelText(context, label, inlineDetail, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      textHeightBehavior: defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+      maxLines: maxLines,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final detailText = detail;
+    final labelRow = Row(mainAxisSize: MainAxisSize.min, children: [
+      icon,
+      const SizedBox(width: 5),
+      Flexible(
+          child: Text.rich(_labelText(context, label, inlineDetail),
+              maxLines: wrapLabel ? null : 1,
+              overflow:
+                  wrapLabel ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: _labelStyle(context, selected))),
+    ]);
+    final content = detailText == null
+        ? labelRow
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              labelRow,
+              const SizedBox(height: 2),
+              Text(detailText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 10, height: 1.2, color: theme.hintColor)),
+            ],
+          );
+    final radius = BorderRadius.circular(12);
+    return Semantics(
+      selected: selected,
+      enabled: onTap != null,
+      button: true,
+      child: Material(
+        color: selected ? BeeCardTheme.of(context).surface : Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: wrapLabel ? 6 : 7, vertical: 7),
+              child: content),
+        ),
+      ),
+    );
+  }
 }
 
 /// All four operators are directly available; calculation stays in the app.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount/cloud/sync_diff_service.dart';
 import 'package:beecount/data/db.dart' as db;
 import 'package:beecount/l10n/app_localizations.dart';
@@ -321,6 +323,73 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pump();
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'BeeDialog and BeeSheet restore opaque BeeCardTheme over translucent skin ($brightness)',
+        (t) async {
+      final base = beeTheme(brightness: brightness);
+      final expected = BeeCardTheme.fromBrightness(brightness);
+      late BuildContext hostContext;
+      await t.pumpWidget(MaterialApp(
+        theme: BeePageMaterial.theme(base, opacity: .4, blur: 0),
+        home: Builder(builder: (ctx) {
+          hostContext = ctx;
+          return const Scaffold(body: SizedBox.expand());
+        }),
+      ));
+      await t.pumpAndSettle();
+
+      expect(BeeCardTheme.of(hostContext).surface.a, lessThan(1));
+      expect(BeeCardTheme.of(hostContext).soft.a, lessThan(1));
+
+      unawaited(showBeeDialog<void>(
+        hostContext,
+        title: '更多选项',
+        child: BeeSegmented<int>(
+          value: 4,
+          items: const [BeeSegment(4, '4 个（默认）'), BeeSegment(5, '5 个')],
+          onChanged: (_) {},
+        ),
+        actions: [TextButton(onPressed: () {}, child: const Text('确定'))],
+      ));
+      await t.pumpAndSettle();
+
+      final segInDialog = find.descendant(
+          of: find.byType(BeeDialog),
+          matching: find.byType(BeeSegmented<int>));
+      final dialogCards = BeeCardTheme.of(t.element(segInDialog));
+      expect(dialogCards.surface, expected.surface);
+      expect(dialogCards.soft, expected.soft);
+      expect(dialogCards.surface.a, 1);
+      expect(dialogCards.soft.a, 1);
+      expect(dialogCards.surface, isNot(dialogCards.soft));
+      Navigator.of(hostContext).pop();
+      await t.pumpAndSettle();
+
+      unawaited(showBeeSheet<void>(
+        hostContext,
+        title: '更多选项',
+        child: BeeSegmented<int>(
+          value: 4,
+          items: const [BeeSegment(4, '4 个（默认）'), BeeSegment(5, '5 个')],
+          onChanged: (_) {},
+        ),
+      ));
+      await t.pumpAndSettle();
+
+      final segInSheet = find.descendant(
+          of: find.byType(BeeSheet),
+          matching: find.byType(BeeSegmented<int>));
+      final sheetCards = BeeCardTheme.of(t.element(segInSheet));
+      expect(sheetCards.surface, expected.surface);
+      expect(sheetCards.soft, expected.soft);
+      expect(sheetCards.surface.a, 1);
+      expect(sheetCards.soft.a, 1);
+      Navigator.of(hostContext).pop();
+      await t.pumpAndSettle();
     });
   }
 }

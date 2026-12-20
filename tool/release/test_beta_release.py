@@ -411,7 +411,7 @@ class Arm64ContractTests(unittest.TestCase):
         self.assertIn('"$RELEASE_INPUT_TAG" == *-beta.*', stable_yaml)
         # Stable jobs may support push; the mandatory source gate rejects
         # Beta before either platform builder can run.
-        self.assertIn('"${TARGET_TAG,,}" == *beta*', stable_yaml)
+        self.assertIn('"$TARGET_TAG" == *[Bb][Ee][Tt][Aa]*', stable_yaml)
         self.assertIn('needs: [check-branch]', stable_yaml)
         self.assertNotIn("|| github.event_name == 'push'", stable_yaml)
         gradle = (root / "android/app/build.gradle").read_text()

@@ -8,6 +8,7 @@ export 'database_providers.dart';
 
 // 统计相关
 export 'statistics_providers.dart';
+export 'credit_card_statement_providers.dart';
 
 // 多币种相关
 export 'currency_providers.dart';
@@ -46,3 +47,4 @@ export 'home_summary_providers.dart';
 export 'recording_category_columns_provider.dart';
 export 'github_community_provider.dart';
 export 'voxpop_poll_providers.dart';
+export 'app_update_providers.dart';

@@ -125,6 +125,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
         unawaited(ref
             .read(voxPopPollStateProvider.notifier)
             .refreshIfNeeded(locale: Localizations.localeOf(context)));
+        // APK 渠道的升级提醒与投票同锚点静默检查（内部有 6 小时节流，失败静默）
+        unawaited(ref.read(appUpdateStateProvider.notifier).refreshIfEligible());
       });
     });
   }
@@ -803,6 +805,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
       unawaited(pollNotifier
           .recordAppOpen(isColdStart: false)
           .then((_) => pollNotifier.refreshIfNeeded(locale: currentLocale)));
+      // 回前台同样静默检查一次新版本（6 小时内只请求一次）
+      unawaited(ref.read(appUpdateStateProvider.notifier).refreshIfEligible());
     }
   }
 

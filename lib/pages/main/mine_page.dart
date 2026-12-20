@@ -10,6 +10,7 @@ import 'mine/widgets/mine_profile.dart';
 import 'mine/bindings/mine_cloud.dart';
 import 'mine/bindings/mine_actions.dart';
 import '../../providers/github_star_provider.dart';
+import '../../providers/app_update_providers.dart';
 import '../../providers/voxpop_poll_providers.dart';
 import '../../services/ai/task_center/ai_task_providers.dart';
 import '../../services/export/share_poster_service.dart';
@@ -33,11 +34,12 @@ class MinePage extends ConsumerWidget {
     void open(Widget page) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     Widget row(String title, String subtitle, String icon, VoidCallback onTap,
-            {bool highlight = false}) =>
+            {bool highlight = false, Widget? trailing}) =>
         BeeMenuRow(
             title: title,
             subtitle: subtitle,
             onTap: onTap,
+            trailing: trailing,
             leading: highlight
                 ? FeatureDot(
                     anchor: 'personalize', child: BeeLineIcon(icon, size: 19))
@@ -119,6 +121,8 @@ class MinePage extends ConsumerWidget {
         onTap: () => open(const SmartBillingPage()),
       );
     }
+    // APK 渠道发现新版本时的持久入口；提醒条被关闭后仍然可见。
+    final appUpdate = ref.watch(appUpdateStateProvider).available;
     return V4PageScaffold(
         profileHeaderSkin: true,
         backgroundColor: BeeCardTheme.of(context).canvas,
@@ -152,7 +156,16 @@ class MinePage extends ConsumerWidget {
                 group(l.v4MineHelpGroup, [
                   if (pollRow != null) pollRow,
                   row(l.about, l.aboutDesc, 'Info',
-                      () => open(const AboutPage())),
+                      () => open(const AboutPage()),
+                      trailing: appUpdate == null
+                          ? null
+                          : BeeStatusPill(
+                              key: const ValueKey('mine-about-update'),
+                              label: l.updateAvailablePill(appUpdate.version),
+                              tone: BeeTone.warning,
+                              icon: BeeLineIcon('Download',
+                                  size: 12,
+                                  color: beeToneColor(context, BeeTone.warning)))),
                   row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp', () async {
                     if (kHelpCenterInApp) {
                       open(const HelpCenterPage());

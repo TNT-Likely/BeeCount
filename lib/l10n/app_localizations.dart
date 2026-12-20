@@ -5941,8 +5941,80 @@ abstract class AppLocalizations {
   /// No description provided for @exportDescription.
   ///
   /// In en, this message translates to:
-  /// **'Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.'**
+  /// **'Export transactions from the selected ledger to CSV.'**
   String get exportDescription;
+
+  /// No description provided for @exportDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Time range'**
+  String get exportDateRange;
+
+  /// No description provided for @exportAllDates.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get exportAllDates;
+
+  /// No description provided for @exportThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get exportThisMonth;
+
+  /// No description provided for @exportLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get exportLastMonth;
+
+  /// No description provided for @exportCustomDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get exportCustomDates;
+
+  /// No description provided for @exportCustomDateRangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom time range'**
+  String get exportCustomDateRangeTitle;
+
+  /// No description provided for @exportCountingTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting transactions…'**
+  String get exportCountingTransactions;
+
+  /// No description provided for @exportRetryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get exportRetryCount;
+
+  /// No description provided for @exportCountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t count the transactions.'**
+  String get exportCountFailed;
+
+  /// No description provided for @exportEmptyRange.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no transactions in this period. The CSV will contain the header row.'**
+  String get exportEmptyRange;
+
+  /// No description provided for @exportCountedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Export 1 transaction} other{Export {count} transactions}}'**
+  String exportCountedButton(int count);
+
+  /// No description provided for @exportCountedShareButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Export & share 1 transaction} other{Export & share {count} transactions}}'**
+  String exportCountedShareButton(int count);
 
   /// No description provided for @exportButtonIOS.
   ///
@@ -11068,18 +11140,6 @@ abstract class AppLocalizations {
   /// **'The transaction details are incomplete. Please include an amount and purpose, then try again.'**
   String get agentRecordIncomplete;
 
-  /// No description provided for @agentRecordNotSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'This transaction was not saved. Please try again.'**
-  String get agentRecordNotSaved;
-
-  /// No description provided for @agentRecordChooseSubcategory.
-  ///
-  /// In en, this message translates to:
-  /// **'No entries were saved. Please add one of these {parent} categories to your original request and send it again: {choices}.'**
-  String agentRecordChooseSubcategory(String parent, String choices);
-
   /// No description provided for @agentRecordCreated.
   ///
   /// In en, this message translates to:
@@ -11703,288 +11763,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Customize the bill recognition prompt'**
   String get aiAdvancedSettingsDesc;
-
-  /// No description provided for @aiCloudConsentRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a cloud provider in AI Settings and consent to data sharing.'**
-  String get aiCloudConsentRequired;
-
-  /// No description provided for @aiOnDeviceProvider.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device'**
-  String get aiOnDeviceProvider;
-
-  /// No description provided for @aiOnDeviceModelSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Text model · about {size}'**
-  String aiOnDeviceModelSize(String size);
-
-  /// No description provided for @aiOnDeviceBaseSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Base model · about {size}'**
-  String aiOnDeviceBaseSize(String size);
-
-  /// No description provided for @aiOnDeviceBaseRemoveConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Removing the base model pauses on-device text and image understanding. Download it again to resume.'**
-  String get aiOnDeviceBaseRemoveConfirm;
-
-  /// No description provided for @aiOnDeviceVisionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Vision extension'**
-  String get aiOnDeviceVisionTitle;
-
-  /// No description provided for @aiOnDeviceVisionSize.
-  ///
-  /// In en, this message translates to:
-  /// **'About {size} · requires the base model'**
-  String aiOnDeviceVisionSize(String size);
-
-  /// No description provided for @aiOnDeviceVisionNeedsBase.
-  ///
-  /// In en, this message translates to:
-  /// **'Download the base model first.'**
-  String get aiOnDeviceVisionNeedsBase;
-
-  /// No description provided for @aiOnDeviceVisionDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download vision extension'**
-  String get aiOnDeviceVisionDownload;
-
-  /// No description provided for @aiOnDeviceVisionTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Test image understanding'**
-  String get aiOnDeviceVisionTest;
-
-  /// No description provided for @aiOnDeviceVisionTestPassed.
-  ///
-  /// In en, this message translates to:
-  /// **'Test passed. The on-device model recognized the sample image.'**
-  String get aiOnDeviceVisionTestPassed;
-
-  /// No description provided for @aiOnDeviceVisionRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove vision extension'**
-  String get aiOnDeviceVisionRemove;
-
-  /// No description provided for @aiOnDeviceVisionRemoveConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Removing the vision extension pauses on-device image understanding. Download it again to resume.'**
-  String get aiOnDeviceVisionRemoveConfirm;
-
-  /// No description provided for @aiOnDeviceVisionChooseHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose On device under Image understanding to recognize bills offline.'**
-  String get aiOnDeviceVisionChooseHint;
-
-  /// No description provided for @aiOnDeviceVisionRecovery.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.'**
-  String get aiOnDeviceVisionRecovery;
-
-  /// No description provided for @aiOnDeviceInvalidImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t read this image. Choose another image and try again.'**
-  String get aiOnDeviceInvalidImage;
-
-  /// No description provided for @aiOnDeviceSpeechSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech model · about {size}'**
-  String aiOnDeviceSpeechSize(String size);
-
-  /// No description provided for @aiOnDeviceSpeechDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download speech model'**
-  String get aiOnDeviceSpeechDownload;
-
-  /// No description provided for @aiOnDeviceSpeechTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Test speech to text'**
-  String get aiOnDeviceSpeechTest;
-
-  /// No description provided for @aiOnDeviceSpeechTestPassed.
-  ///
-  /// In en, this message translates to:
-  /// **'Sample transcript: {transcript}'**
-  String aiOnDeviceSpeechTestPassed(String transcript);
-
-  /// No description provided for @aiOnDeviceSpeechRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove speech model'**
-  String get aiOnDeviceSpeechRemove;
-
-  /// No description provided for @aiOnDeviceSpeechRemoveConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Removing the speech model pauses on-device transcription. Download it again to resume.'**
-  String get aiOnDeviceSpeechRemoveConfirm;
-
-  /// No description provided for @aiOnDeviceSpeechChooseHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.'**
-  String get aiOnDeviceSpeechChooseHint;
-
-  /// No description provided for @aiOnDeviceSpeechRecovery.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.'**
-  String get aiOnDeviceSpeechRecovery;
-
-  /// No description provided for @aiOnDeviceInvalidAudio.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t read the recording. Please record a new clip.'**
-  String get aiOnDeviceInvalidAudio;
-
-  /// No description provided for @aiOnDevicePending.
-  ///
-  /// In en, this message translates to:
-  /// **'Download required'**
-  String get aiOnDevicePending;
-
-  /// No description provided for @aiOnDeviceDownloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading model'**
-  String get aiOnDeviceDownloading;
-
-  /// No description provided for @aiOnDevicePaused.
-  ///
-  /// In en, this message translates to:
-  /// **'Download paused'**
-  String get aiOnDevicePaused;
-
-  /// No description provided for @aiOnDeviceVerifying.
-  ///
-  /// In en, this message translates to:
-  /// **'Verifying model file'**
-  String get aiOnDeviceVerifying;
-
-  /// No description provided for @aiOnDeviceReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Ready'**
-  String get aiOnDeviceReady;
-
-  /// No description provided for @aiOnDeviceDownloadFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Download interrupted. Check your connection and try again.'**
-  String get aiOnDeviceDownloadFailed;
-
-  /// No description provided for @aiOnDeviceIntegrityFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Model verification failed. Download the model again.'**
-  String get aiOnDeviceIntegrityFailed;
-
-  /// No description provided for @aiOnDeviceStorageFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t access the model. Check available storage and try again.'**
-  String get aiOnDeviceStorageFailed;
-
-  /// No description provided for @aiOnDeviceDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download model'**
-  String get aiOnDeviceDownload;
-
-  /// No description provided for @aiOnDeviceResume.
-  ///
-  /// In en, this message translates to:
-  /// **'Resume download'**
-  String get aiOnDeviceResume;
-
-  /// No description provided for @aiOnDevicePause.
-  ///
-  /// In en, this message translates to:
-  /// **'Pause'**
-  String get aiOnDevicePause;
-
-  /// No description provided for @aiOnDeviceRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove model'**
-  String get aiOnDeviceRemove;
-
-  /// No description provided for @aiOnDeviceRemoveConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.'**
-  String get aiOnDeviceRemoveConfirm;
-
-  /// No description provided for @aiOnDeviceTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Test model'**
-  String get aiOnDeviceTest;
-
-  /// No description provided for @aiOnDeviceTestPassed.
-  ///
-  /// In en, this message translates to:
-  /// **'Test passed. The on-device model completed the sample tool call.'**
-  String get aiOnDeviceTestPassed;
-
-  /// No description provided for @aiOnDeviceDownloadHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Once installed, the model can run text chat offline.'**
-  String get aiOnDeviceDownloadHint;
-
-  /// No description provided for @aiOnDeviceChooseHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.'**
-  String get aiOnDeviceChooseHint;
-
-  /// No description provided for @aiOnDeviceUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device models are unavailable on this device or app build.'**
-  String get aiOnDeviceUnsupported;
-
-  /// No description provided for @aiOnDeviceRecovery.
-  ///
-  /// In en, this message translates to:
-  /// **'The on-device model is unavailable. Check the model in AI Settings or select another text provider.'**
-  String get aiOnDeviceRecovery;
-
-  /// No description provided for @aiOnDeviceContextTooLong.
-  ///
-  /// In en, this message translates to:
-  /// **'This conversation is too long for the on-device model. Shorten your request or start a new chat.'**
-  String get aiOnDeviceContextTooLong;
-
-  /// No description provided for @aiOnDeviceTimedOut.
-  ///
-  /// In en, this message translates to:
-  /// **'The on-device model timed out. Try again.'**
-  String get aiOnDeviceTimedOut;
-
-  /// No description provided for @aiOnDeviceFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The on-device model couldn\'t complete the request. Try again.'**
-  String get aiOnDeviceFailed;
 
   /// No description provided for @aiPromptEditEntry.
   ///
@@ -17086,11 +16864,47 @@ abstract class AppLocalizations {
   /// **'Applies to income and expense entry on this device'**
   String get v4RecordingCategoryColumnsScope;
 
+  /// No description provided for @v4RecordingCategorySort.
+  ///
+  /// In en, this message translates to:
+  /// **'Category order'**
+  String get v4RecordingCategorySort;
+
+  /// No description provided for @v4RecordingCategorySortCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get v4RecordingCategorySortCustom;
+
+  /// No description provided for @v4RecordingCategorySortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'By count'**
+  String get v4RecordingCategorySortCount;
+
+  /// No description provided for @v4RecordingCategorySortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get v4RecordingCategorySortRecent;
+
+  /// No description provided for @v4RecordingCategorySortHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent uses transaction dates in the current ledger'**
+  String get v4RecordingCategorySortHint;
+
   /// No description provided for @v4RecordingCalculationHint.
   ///
   /// In en, this message translates to:
   /// **'Calculate with + − × ÷'**
   String get v4RecordingCalculationHint;
+
+  /// No description provided for @v4RecordingActualAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded amount: {amount}'**
+  String v4RecordingActualAmount(String amount);
 
   /// No description provided for @v4RecordingSaveNext.
   ///
@@ -20391,6 +20205,720 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to load the poll. Check your network or open it in your browser.'**
   String get pollLoadFailed;
+
+  /// No description provided for @creditStatementDueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement due'**
+  String get creditStatementDueTitle;
+
+  /// No description provided for @creditStatementBilledRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{range} · Billed'**
+  String creditStatementBilledRange(String range);
+
+  /// No description provided for @creditStatementDatesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill {billingDate} · Due {dueDate}'**
+  String creditStatementDatesShort(String billingDate, String dueDate);
+
+  /// No description provided for @creditStatementBillDateOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill {billingDate}'**
+  String creditStatementBillDateOnly(String billingDate);
+
+  /// No description provided for @creditStatementDatesMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day {billingDay} · Due day {dueDay}'**
+  String creditStatementDatesMonthly(int billingDay, int dueDay);
+
+  /// No description provided for @creditStatementBillingDayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day {billingDay}'**
+  String creditStatementBillingDayOnly(int billingDay);
+
+  /// No description provided for @creditStatementDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String creditStatementDaysLeft(int days);
+
+  /// No description provided for @creditStatementDueTodayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get creditStatementDueTodayShort;
+
+  /// No description provided for @creditStatementPaidOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid off'**
+  String get creditStatementPaidOff;
+
+  /// No description provided for @creditStatementDetailsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get creditStatementDetailsShort;
+
+  /// No description provided for @creditStatementUnbilledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbilled spending {amount} (next cycle)'**
+  String creditStatementUnbilledHint(String amount);
+
+  /// No description provided for @creditStatementNoUnbilledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No new unbilled spending since statement date'**
+  String get creditStatementNoUnbilledHint;
+
+  /// No description provided for @creditStatementRuleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule'**
+  String get creditStatementRuleButton;
+
+  /// No description provided for @creditStatementExpandBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Show statement breakdown'**
+  String get creditStatementExpandBreakdown;
+
+  /// No description provided for @creditStatementCollapseBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide statement breakdown'**
+  String get creditStatementCollapseBreakdown;
+
+  /// No description provided for @creditStatementCarryover.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous carryover'**
+  String get creditStatementCarryover;
+
+  /// No description provided for @creditStatementOpeningOverpayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening credit'**
+  String get creditStatementOpeningOverpayment;
+
+  /// No description provided for @creditStatementCycleExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle spending'**
+  String get creditStatementCycleExpense;
+
+  /// No description provided for @creditStatementCashOutSublabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes cash advance / transfer out'**
+  String get creditStatementCashOutSublabel;
+
+  /// No description provided for @creditStatementCashOutBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Noted'**
+  String get creditStatementCashOutBadge;
+
+  /// No description provided for @creditStatementCycleRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle refunds'**
+  String get creditStatementCycleRefund;
+
+  /// No description provided for @creditStatementCycleRepayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle repayments'**
+  String get creditStatementCycleRepayment;
+
+  /// No description provided for @creditStatementTotalDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Total statement due'**
+  String get creditStatementTotalDue;
+
+  /// No description provided for @creditStatementRuleSummaryPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule: '**
+  String get creditStatementRuleSummaryPrefix;
+
+  /// No description provided for @creditStatementRuleModify.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get creditStatementRuleModify;
+
+  /// No description provided for @creditStatementDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.'**
+  String get creditStatementDisclaimer;
+
+  /// No description provided for @creditStatementLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load statement'**
+  String get creditStatementLoadFailed;
+
+  /// No description provided for @creditStatementLoadFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Total debt is unaffected. Retry to recalculate the local billing cycle.'**
+  String get creditStatementLoadFailedDetail;
+
+  /// No description provided for @creditBillingDayRuleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement-day transactions'**
+  String get creditBillingDayRuleTitle;
+
+  /// No description provided for @creditBillingDayRuleNextCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next cycle (default)'**
+  String get creditBillingDayRuleNextCycle;
+
+  /// No description provided for @creditBillingDayRuleCurrentCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current cycle'**
+  String get creditBillingDayRuleCurrentCycle;
+
+  /// No description provided for @creditBillingDayRuleNextCycleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day counts toward next cycle'**
+  String get creditBillingDayRuleNextCycleShort;
+
+  /// No description provided for @creditBillingDayRuleCurrentCycleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Statement day counts toward current cycle'**
+  String get creditBillingDayRuleCurrentCycleShort;
+
+  /// No description provided for @creditBillingDayRuleNeedDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a statement day first to configure same-day attribution.'**
+  String get creditBillingDayRuleNeedDay;
+
+  /// No description provided for @creditBillingDayRuleNextCycleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions on day {day} are counted in the next billing cycle (standard for most banks).'**
+  String creditBillingDayRuleNextCycleDesc(int day);
+
+  /// No description provided for @creditBillingDayRuleCurrentCycleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions on day {day} are counted in the current billing cycle.'**
+  String creditBillingDayRuleCurrentCycleDesc(int day);
+
+  /// No description provided for @creditDetailLimitAndAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit & Account'**
+  String get creditDetailLimitAndAccount;
+
+  /// No description provided for @creditDetailAccountInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Info'**
+  String get creditDetailAccountInfo;
+
+  /// No description provided for @creditDetailUsedPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} used'**
+  String creditDetailUsedPercent(String percent);
+
+  /// No description provided for @creditDetailTotalDebtNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Debt (in Net Worth)'**
+  String get creditDetailTotalDebtNetWorth;
+
+  /// No description provided for @creditDetailOverpaymentNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Overpayment (in Net Worth)'**
+  String get creditDetailOverpaymentNetWorth;
+
+  /// No description provided for @creditDetailUnbilledNextCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbilled (Next Cycle)'**
+  String get creditDetailUnbilledNextCycle;
+
+  /// No description provided for @creditDetailUnbilledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unbilled'**
+  String get creditDetailUnbilledLabel;
+
+  /// No description provided for @creditDetailUnbilledNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get creditDetailUnbilledNone;
+
+  /// No description provided for @creditDetailTotalDebtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Debt'**
+  String get creditDetailTotalDebtLabel;
+
+  /// No description provided for @creditDetailCardNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get creditDetailCardNoteLabel;
+
+  /// No description provided for @creditDetailPaymentDueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Due'**
+  String get creditDetailPaymentDueLabel;
+
+  /// No description provided for @creditDetailSetBillingDayPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a billing day to calculate statement due'**
+  String get creditDetailSetBillingDayPrompt;
+
+  /// No description provided for @creditDetailSetBillingDayAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get creditDetailSetBillingDayAction;
+
+  /// No description provided for @creditDetailEstimateFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Available credit and statement due are estimated from recorded transactions; refer to your bank statement.'**
+  String get creditDetailEstimateFootnote;
+
+  /// No description provided for @creditDetailStatementFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from recorded transactions; refer to your bank statement.'**
+  String get creditDetailStatementFootnote;
+
+  /// No description provided for @creditDetailStatementFallbackError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load statement; showing total debt instead'**
+  String get creditDetailStatementFallbackError;
+
+  /// No description provided for @creditDetailDatesCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills day {billingDay} · Due day {dueDay}'**
+  String creditDetailDatesCompact(int billingDay, int dueDay);
+
+  /// No description provided for @creditDetailBillingDayCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills day {billingDay}'**
+  String creditDetailBillingDayCompact(int billingDay);
+
+  /// No description provided for @creditDetailRuleCurrentPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing day in current'**
+  String get creditDetailRuleCurrentPill;
+
+  /// No description provided for @creditDetailPaymentDayCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} · {countdown}'**
+  String creditDetailPaymentDayCountdown(int day, String countdown);
+
+  /// No description provided for @creditCardBillingDayRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a billing day'**
+  String get creditCardBillingDayRequired;
+
+  /// No description provided for @creditCardPaymentDueDayRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a payment due day'**
+  String get creditCardPaymentDueDayRequired;
+
+  /// No description provided for @creditCardDaysSoftHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add billing and payment due days to enable current statement and payment reminders'**
+  String get creditCardDaysSoftHint;
+
+  /// No description provided for @creditDetailBillingDayMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing day not set · Statement disabled'**
+  String get creditDetailBillingDayMissingTitle;
+
+  /// No description provided for @creditDetailBillingDayMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.'**
+  String get creditDetailBillingDayMissingBody;
+
+  /// No description provided for @creditDetailPaymentDueMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment due day not set · Reminders disabled'**
+  String get creditDetailPaymentDueMissingTitle;
+
+  /// No description provided for @creditDetailPaymentDueMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a payment due day to show due countdown and enable payment reminders.'**
+  String get creditDetailPaymentDueMissingBody;
+
+  /// No description provided for @creditListBillingDayMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Set billing day ›'**
+  String get creditListBillingDayMissingTag;
+
+  /// No description provided for @creditListPaymentDueMissingTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Set due day ›'**
+  String get creditListPaymentDueMissingTag;
+
+  /// No description provided for @categoryPickerUseParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use \"{name}\"'**
+  String categoryPickerUseParent(String name);
+
+  /// No description provided for @analyticsCategoryUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get analyticsCategoryUnspecified;
+
+  /// No description provided for @categoryDetailBackToFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get categoryDetailBackToFamily;
+
+  /// No description provided for @categoryDetailDirectOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct transactions only'**
+  String get categoryDetailDirectOnlyHint;
+
+  /// No description provided for @updateBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateBannerAction;
+
+  /// No description provided for @updateAvailablePill.
+  ///
+  /// In en, this message translates to:
+  /// **'New {version}'**
+  String updateAvailablePill(String version);
+
+  /// No description provided for @agentRecordNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction was not saved. Please try again.'**
+  String get agentRecordNotSaved;
+
+  /// No description provided for @aiCloudConsentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cloud provider in AI Settings and consent to data sharing.'**
+  String get aiCloudConsentRequired;
+
+  /// No description provided for @aiOnDeviceProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device'**
+  String get aiOnDeviceProvider;
+
+  /// No description provided for @aiOnDeviceModelSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text model · about {size}'**
+  String aiOnDeviceModelSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Base model · about {size}'**
+  String aiOnDeviceBaseSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the base model pauses on-device text and image understanding. Download it again to resume.'**
+  String get aiOnDeviceBaseRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision extension'**
+  String get aiOnDeviceVisionTitle;
+
+  /// No description provided for @aiOnDeviceVisionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} · requires the base model'**
+  String aiOnDeviceVisionSize(String size);
+
+  /// No description provided for @aiOnDeviceVisionNeedsBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the base model first.'**
+  String get aiOnDeviceVisionNeedsBase;
+
+  /// No description provided for @aiOnDeviceVisionDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download vision extension'**
+  String get aiOnDeviceVisionDownload;
+
+  /// No description provided for @aiOnDeviceVisionTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test image understanding'**
+  String get aiOnDeviceVisionTest;
+
+  /// No description provided for @aiOnDeviceVisionTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model recognized the sample image.'**
+  String get aiOnDeviceVisionTestPassed;
+
+  /// No description provided for @aiOnDeviceVisionRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove vision extension'**
+  String get aiOnDeviceVisionRemove;
+
+  /// No description provided for @aiOnDeviceVisionRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the vision extension pauses on-device image understanding. Download it again to resume.'**
+  String get aiOnDeviceVisionRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose On device under Image understanding to recognize bills offline.'**
+  String get aiOnDeviceVisionChooseHint;
+
+  /// No description provided for @aiOnDeviceVisionRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.'**
+  String get aiOnDeviceVisionRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this image. Choose another image and try again.'**
+  String get aiOnDeviceInvalidImage;
+
+  /// No description provided for @aiOnDeviceSpeechSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model · about {size}'**
+  String aiOnDeviceSpeechSize(String size);
+
+  /// No description provided for @aiOnDeviceSpeechDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download speech model'**
+  String get aiOnDeviceSpeechDownload;
+
+  /// No description provided for @aiOnDeviceSpeechTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test speech to text'**
+  String get aiOnDeviceSpeechTest;
+
+  /// No description provided for @aiOnDeviceSpeechTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample transcript: {transcript}'**
+  String aiOnDeviceSpeechTestPassed(String transcript);
+
+  /// No description provided for @aiOnDeviceSpeechRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove speech model'**
+  String get aiOnDeviceSpeechRemove;
+
+  /// No description provided for @aiOnDeviceSpeechRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the speech model pauses on-device transcription. Download it again to resume.'**
+  String get aiOnDeviceSpeechRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceSpeechChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.'**
+  String get aiOnDeviceSpeechChooseHint;
+
+  /// No description provided for @aiOnDeviceSpeechRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.'**
+  String get aiOnDeviceSpeechRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the recording. Please record a new clip.'**
+  String get aiOnDeviceInvalidAudio;
+
+  /// No description provided for @aiOnDevicePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Download required'**
+  String get aiOnDevicePending;
+
+  /// No description provided for @aiOnDeviceDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading model'**
+  String get aiOnDeviceDownloading;
+
+  /// No description provided for @aiOnDevicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Download paused'**
+  String get aiOnDevicePaused;
+
+  /// No description provided for @aiOnDeviceVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying model file'**
+  String get aiOnDeviceVerifying;
+
+  /// No description provided for @aiOnDeviceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get aiOnDeviceReady;
+
+  /// No description provided for @aiOnDeviceDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download interrupted. Check your connection and try again.'**
+  String get aiOnDeviceDownloadFailed;
+
+  /// No description provided for @aiOnDeviceIntegrityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model verification failed. Download the model again.'**
+  String get aiOnDeviceIntegrityFailed;
+
+  /// No description provided for @aiOnDeviceStorageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t access the model. Check available storage and try again.'**
+  String get aiOnDeviceStorageFailed;
+
+  /// No description provided for @aiOnDeviceDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model'**
+  String get aiOnDeviceDownload;
+
+  /// No description provided for @aiOnDeviceResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get aiOnDeviceResume;
+
+  /// No description provided for @aiOnDevicePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get aiOnDevicePause;
+
+  /// No description provided for @aiOnDeviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove model'**
+  String get aiOnDeviceRemove;
+
+  /// No description provided for @aiOnDeviceRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.'**
+  String get aiOnDeviceRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test model'**
+  String get aiOnDeviceTest;
+
+  /// No description provided for @aiOnDeviceTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model completed the sample tool call.'**
+  String get aiOnDeviceTestPassed;
+
+  /// No description provided for @aiOnDeviceDownloadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once installed, the model can run text chat offline.'**
+  String get aiOnDeviceDownloadHint;
+
+  /// No description provided for @aiOnDeviceChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.'**
+  String get aiOnDeviceChooseHint;
+
+  /// No description provided for @aiOnDeviceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device models are unavailable on this device or app build.'**
+  String get aiOnDeviceUnsupported;
+
+  /// No description provided for @aiOnDeviceRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model is unavailable. Check the model in AI Settings or select another text provider.'**
+  String get aiOnDeviceRecovery;
+
+  /// No description provided for @aiOnDeviceContextTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is too long for the on-device model. Shorten your request or start a new chat.'**
+  String get aiOnDeviceContextTooLong;
+
+  /// No description provided for @aiOnDeviceTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model timed out. Try again.'**
+  String get aiOnDeviceTimedOut;
+
+  /// No description provided for @aiOnDeviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model couldn\'t complete the request. Try again.'**
+  String get aiOnDeviceFailed;
 
   /// No description provided for @smartBillingGroupAiAndTasks.
   ///

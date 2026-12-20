@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
@@ -169,6 +170,7 @@ class RecurringTransactions extends Table {
   IntColumn get accountId => integer().nullable()();
   IntColumn get toAccountId => integer().nullable()(); // 转账的目标账户
   TextColumn get note => text().nullable()();
+  TextColumn get tagSyncIdsJson => text().nullable()();
 
   /// v32 周期账单币种(issue #444):模板币种(ISO 大写)。
   /// NULL = 账本本位币(存量语义);挂了账户时生成仍以账户币种为准(账户内不混币)。
@@ -194,6 +196,13 @@ class RecurringTransactions extends Table {
 
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+extension RecurringTransactionTags on RecurringTransaction {
+  List<String> get tagSyncIds {
+    final raw = tagSyncIdsJson;
+    return raw == null ? const [] : (jsonDecode(raw) as List).cast<String>();
+  }
 }
 
 // AI 对话表
@@ -600,7 +609,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1375,12 +1384,19 @@ class BeeDatabase extends _$BeeDatabase {
             }
           }
           if (from < 38) {
-            logger.info('DBMigration', '开始迁移到 v38: AI 识别任务中心本地队列');
+            await _addColumnIfMissing(
+              'recurring_transactions',
+              'tag_sync_ids_json',
+              'ALTER TABLE recurring_transactions ADD COLUMN tag_sync_ids_json TEXT',
+            );
+          }
+          if (from < 39) {
+            logger.info('DBMigration', '开始迁移到 v39: AI 识别任务中心本地队列');
             await _createTableIfMissing(
                 migrator, 'ai_recognition_tasks', aiRecognitionTasks);
             await _createTableIfMissing(
                 migrator, 'ai_recognition_drafts', aiRecognitionDrafts);
-            logger.info('DBMigration', 'v38 迁移完成');
+            logger.info('DBMigration', 'v39 迁移完成');
           }
         },
         onCreate: (m) async {
@@ -1419,6 +1435,8 @@ class BeeDatabase extends _$BeeDatabase {
           'ON budgets(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_happened_at '
           'ON transactions(ledger_id, happened_at DESC)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_ledger_type '
+          'ON transactions(ledger_id, type)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_id '
           'ON transactions(category_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_account_id '

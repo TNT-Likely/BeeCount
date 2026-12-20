@@ -1317,7 +1317,19 @@
     }
   },
   "exportTitle": "导出",
-  "exportDescription": "支持导出的数据类型：\n• 交易记录（收入/支出/转账）\n• 分类信息\n• 账户信息\n\n点击下方按钮选择保存位置，开始导出当前账本为 CSV 文件。",
+  "exportDescription": "将所选账本的账单导出为 CSV。",
+  "exportDateRange": "时间范围",
+  "exportAllDates": "全部时间",
+  "exportThisMonth": "本月",
+  "exportLastMonth": "上月",
+  "exportCustomDates": "自定义",
+  "exportCustomDateRangeTitle": "自定义时间范围",
+  "exportCountingTransactions": "正在统计账单…",
+  "exportRetryCount": "重试",
+  "exportCountFailed": "无法统计账单笔数。",
+  "exportEmptyRange": "该时间范围内没有账单，CSV 将保留表头。",
+  "exportCountedButton": "导出 {count} 笔",
+  "exportCountedShareButton": "导出并分享 {count} 笔",
   "exportButtonIOS": "导出并分享",
   "exportButtonAndroid": "导出数据",
   "exportSavedTo": "已保存到：{path}",
@@ -2529,8 +2541,6 @@
   "agentNativeToolsUnsupported": "当前模型可以进行普通对话，但不支持读取或操作账本所需的原生工具调用。请前往“设置 > AI 设置 > 服务商管理”切换模型或运行文本模型测试。",
   "agentTurnTimedOut": "AI 响应超时，请稍后重试。",
   "agentRecordIncomplete": "未识别到完整的记账信息，请补充金额和用途后重试。",
-  "agentRecordNotSaved": "这笔账未写入账本，请重试。",
-  "agentRecordChooseSubcategory": "这次还没记账。请在原记账内容里加上「{parent}」下的一个子分类，再发给我。可选分类有 {choices}。",
   "agentRecordCreated": "已创建 {count} 笔账单。",
   "@agentRecordCreated": {
     "placeholders": {
@@ -2678,53 +2688,6 @@
   "aiPromptEditSubtitle": "自定义AI账单识别提示词",
   "aiPromptAdvancedSettings": "高级设置",
   "aiAdvancedSettingsDesc": "自定义账单识别提示词",
-  "aiCloudConsentRequired": "请在 AI 设置中选择云端服务商并同意数据共享。",
-  "aiOnDeviceProvider": "本机",
-  "aiOnDeviceModelSize": "文本模型 · 约 {size}",
-  "aiOnDeviceBaseSize": "基础模型 · 约 {size}",
-  "aiOnDeviceBaseRemoveConfirm": "移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。",
-  "aiOnDeviceVisionTitle": "视觉扩展",
-  "aiOnDeviceVisionSize": "约 {size} · 与基础模型配合使用",
-  "aiOnDeviceVisionNeedsBase": "请先下载基础模型",
-  "aiOnDeviceVisionDownload": "下载视觉扩展",
-  "aiOnDeviceVisionTest": "测试图片理解",
-  "aiOnDeviceVisionTestPassed": "测试通过，本机模型已识别示例图片。",
-  "aiOnDeviceVisionRemove": "移除视觉扩展",
-  "aiOnDeviceVisionRemoveConfirm": "移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。",
-  "aiOnDeviceVisionChooseHint": "在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。",
-  "aiOnDeviceVisionRecovery": "本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。",
-  "aiOnDeviceInvalidImage": "无法读取这张图片，请换一张重试。",
-  "aiOnDeviceSpeechSize": "语音模型 · 约 {size}",
-  "aiOnDeviceSpeechDownload": "下载语音模型",
-  "aiOnDeviceSpeechTest": "测试语音转文字",
-  "aiOnDeviceSpeechTestPassed": "示例转写：{transcript}",
-  "aiOnDeviceSpeechRemove": "移除语音模型",
-  "aiOnDeviceSpeechRemoveConfirm": "移除后，本机语音转文字会暂停使用。重新下载后可继续使用。",
-  "aiOnDeviceSpeechChooseHint": "在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。",
-  "aiOnDeviceSpeechRecovery": "本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。",
-  "aiOnDeviceInvalidAudio": "无法读取这段录音，请重新录制。",
-  "aiOnDevicePending": "待下载",
-  "aiOnDeviceDownloading": "正在下载模型",
-  "aiOnDevicePaused": "下载已暂停",
-  "aiOnDeviceVerifying": "正在校验模型文件",
-  "aiOnDeviceReady": "可使用",
-  "aiOnDeviceDownloadFailed": "下载中断，请检查网络后继续。",
-  "aiOnDeviceIntegrityFailed": "模型文件校验失败，请重新下载。",
-  "aiOnDeviceStorageFailed": "无法存取模型，请检查设备空间后重试。",
-  "aiOnDeviceDownload": "下载模型",
-  "aiOnDeviceResume": "继续下载",
-  "aiOnDevicePause": "暂停",
-  "aiOnDeviceRemove": "移除模型",
-  "aiOnDeviceRemoveConfirm": "移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。",
-  "aiOnDeviceTest": "测试模型",
-  "aiOnDeviceTestPassed": "测试通过，本机模型已完成示例工具调用。",
-  "aiOnDeviceDownloadHint": "安装模型后，文本对话可在离线时运行。",
-  "aiOnDeviceChooseHint": "在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。",
-  "aiOnDeviceUnsupported": "当前设备或 App 版本无法运行本机模型。",
-  "aiOnDeviceRecovery": "本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。",
-  "aiOnDeviceContextTooLong": "这次对话超出本机模型的处理长度。请缩短问题或开启新对话。",
-  "aiOnDeviceTimedOut": "本机模型处理超时，请重试。",
-  "aiOnDeviceFailed": "本机模型未能完成这次请求，请重试。",
   "aiPromptEditEntry": "提示词编辑",
   "aiPromptEditEntryDesc": "自定义AI账单识别提示词，可分享给其他用户",
   "aiPromptVariables": "变量说明",
@@ -4068,7 +4031,13 @@
   "v4RecordingCategoryColumnsFour": "4 个（默认）",
   "v4RecordingCategoryColumnsFive": "5 个",
   "v4RecordingCategoryColumnsScope": "在本机的收支记账页生效",
+  "v4RecordingCategorySort": "分类排序",
+  "v4RecordingCategorySortCustom": "自定义",
+  "v4RecordingCategorySortCount": "按笔数",
+  "v4RecordingCategorySortRecent": "最近使用",
+  "v4RecordingCategorySortHint": "最近使用按当前账本的账单日期排序",
   "v4RecordingCalculationHint": "支持 + − × ÷ 四则运算",
+  "v4RecordingActualAmount": "实际入账：{amount}",
   "v4RecordingSaveNext": "再记一笔",
   "v4RecordingClearAmount": "清空金额",
   "v4RecordingSelectCategory": "请选择分类",
@@ -4907,6 +4876,242 @@
     }
   },
   "pollLoadFailed": "无法加载投票页，请检查网络或使用浏览器打开",
+  "creditStatementDueTitle": "本期应还",
+  "creditStatementBilledRange": "{range} · 已出账",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "账单日 {billingDate} · 还款日 {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "账单日 {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "账单日 每月{billingDay}日 · 还款日 每月{dueDay}日",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "账单日 每月{billingDay}日",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "剩 {days} 天",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "今天还款",
+  "creditStatementPaidOff": "已还清",
+  "creditStatementDetailsShort": "明细",
+  "creditStatementUnbilledHint": "未出账消费 {amount}（计入下期）",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "账单日后暂无新增未出账消费",
+  "creditStatementRuleButton": "口径",
+  "creditStatementExpandBreakdown": "查看本期明细",
+  "creditStatementCollapseBreakdown": "收起本期明细",
+  "creditStatementCarryover": "上期结转",
+  "creditStatementOpeningOverpayment": "期初溢缴款",
+  "creditStatementCycleExpense": "本期消费",
+  "creditStatementCashOutSublabel": "其中含取现 / 转出",
+  "creditStatementCashOutBadge": "单独标注",
+  "creditStatementCycleRefund": "本期退款",
+  "creditStatementCycleRepayment": "周期内还款",
+  "creditStatementTotalDue": "本期应还合计",
+  "creditStatementRuleSummaryPrefix": "归属规则：",
+  "creditStatementRuleModify": "修改",
+  "creditStatementDisclaimer": "按已记流水与设定账单日估算，账单日后的消费与还款计入下期，实际应还以银行为准。",
+  "creditStatementLoadFailed": "本期账单加载失败",
+  "creditStatementLoadFailedDetail": "总欠款不受影响，可重试读取本地账期统计。",
+  "creditBillingDayRuleTitle": "账单日当天消费归属",
+  "creditBillingDayRuleNextCycle": "计入下期（默认）",
+  "creditBillingDayRuleCurrentCycle": "计入本期",
+  "creditBillingDayRuleNextCycleShort": "账单日当天计入下期",
+  "creditBillingDayRuleCurrentCycleShort": "账单日当天计入本期",
+  "creditBillingDayRuleNeedDay": "请先选择账单日后再设置当天消费归属。",
+  "creditBillingDayRuleNextCycleDesc": "账单日（每月{day}日）当天消费计入下一账期，符合多数银行规则。",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "账单日（每月{day}日）当天消费计入当期账单。",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "额度与账户",
+  "creditDetailAccountInfo": "账户信息",
+  "creditDetailUsedPercent": "已用 {percent}",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "当前总欠款（计入净资产）",
+  "creditDetailOverpaymentNetWorth": "当前溢缴款（计入净资产）",
+  "creditDetailUnbilledNextCycle": "未出账消费（计入下期）",
+  "creditDetailUnbilledLabel": "未出账消费",
+  "creditDetailUnbilledNone": "暂无",
+  "creditDetailTotalDebtLabel": "当前总欠款",
+  "creditDetailCardNoteLabel": "卡片备注",
+  "creditDetailPaymentDueLabel": "还款日",
+  "creditDetailSetBillingDayPrompt": "设置账单日后可自动计算本期应还",
+  "creditDetailSetBillingDayAction": "去设置",
+  "creditDetailEstimateFootnote": "估算可用与本期应还均按已记流水计算，实际以银行为准。",
+  "creditDetailStatementFootnote": "按已记流水估算，实际应还以银行为准。",
+  "creditDetailStatementFallbackError": "本期账单计算失败，已回退展示总欠款",
+  "creditDetailDatesCompact": "每月{billingDay}日出账 · {dueDay}日还款",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "每月{billingDay}日出账",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "账单日计入本期",
+  "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "请选择账单日",
+  "creditCardPaymentDueDayRequired": "请选择还款日",
+  "creditCardDaysSoftHint": "补充账单日与还款日，以启用本期账单与还款提醒",
+  "creditDetailBillingDayMissingTitle": "未设置账单日，本期账单未启用",
+  "creditDetailBillingDayMissingBody": "当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。",
+  "creditDetailPaymentDueMissingTitle": "未设置还款日，还款提醒未启用",
+  "creditDetailPaymentDueMissingBody": "补充还款日后，可显示还款倒计时并开启到期还款提醒。",
+  "creditListBillingDayMissingTag": "未设账单日 ›",
+  "creditListPaymentDueMissingTag": "未设还款日 ›",
+  "categoryPickerUseParent": "使用「{name}」",
+  "@categoryPickerUseParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsCategoryUnspecified": "未细分",
+  "categoryDetailBackToFamily": "查看全部",
+  "categoryDetailDirectOnlyHint": "仅一级直属交易",
+  "updateBannerAction": "去更新",
+  "updateAvailablePill": "新版本 {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agentRecordNotSaved": "这笔账未写入账本，请重试。",
+  "aiCloudConsentRequired": "请在 AI 设置中选择云端服务商并同意数据共享。",
+  "aiOnDeviceProvider": "本机",
+  "aiOnDeviceModelSize": "文本模型 · 约 {size}",
+  "aiOnDeviceBaseSize": "基础模型 · 约 {size}",
+  "aiOnDeviceBaseRemoveConfirm": "移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceVisionTitle": "视觉扩展",
+  "aiOnDeviceVisionSize": "约 {size} · 与基础模型配合使用",
+  "aiOnDeviceVisionNeedsBase": "请先下载基础模型",
+  "aiOnDeviceVisionDownload": "下载视觉扩展",
+  "aiOnDeviceVisionTest": "测试图片理解",
+  "aiOnDeviceVisionTestPassed": "测试通过，本机模型已识别示例图片。",
+  "aiOnDeviceVisionRemove": "移除视觉扩展",
+  "aiOnDeviceVisionRemoveConfirm": "移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceVisionChooseHint": "在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。",
+  "aiOnDeviceVisionRecovery": "本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。",
+  "aiOnDeviceInvalidImage": "无法读取这张图片，请换一张重试。",
+  "aiOnDeviceSpeechSize": "语音模型 · 约 {size}",
+  "aiOnDeviceSpeechDownload": "下载语音模型",
+  "aiOnDeviceSpeechTest": "测试语音转文字",
+  "aiOnDeviceSpeechTestPassed": "示例转写：{transcript}",
+  "aiOnDeviceSpeechRemove": "移除语音模型",
+  "aiOnDeviceSpeechRemoveConfirm": "移除后，本机语音转文字会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceSpeechChooseHint": "在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。",
+  "aiOnDeviceSpeechRecovery": "本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。",
+  "aiOnDeviceInvalidAudio": "无法读取这段录音，请重新录制。",
+  "aiOnDevicePending": "待下载",
+  "aiOnDeviceDownloading": "正在下载模型",
+  "aiOnDevicePaused": "下载已暂停",
+  "aiOnDeviceVerifying": "正在校验模型文件",
+  "aiOnDeviceReady": "可使用",
+  "aiOnDeviceDownloadFailed": "下载中断，请检查网络后继续。",
+  "aiOnDeviceIntegrityFailed": "模型文件校验失败，请重新下载。",
+  "aiOnDeviceStorageFailed": "无法存取模型，请检查设备空间后重试。",
+  "aiOnDeviceDownload": "下载模型",
+  "aiOnDeviceResume": "继续下载",
+  "aiOnDevicePause": "暂停",
+  "aiOnDeviceRemove": "移除模型",
+  "aiOnDeviceRemoveConfirm": "移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。",
+  "aiOnDeviceTest": "测试模型",
+  "aiOnDeviceTestPassed": "测试通过，本机模型已完成示例工具调用。",
+  "aiOnDeviceDownloadHint": "安装模型后，文本对话可在离线时运行。",
+  "aiOnDeviceChooseHint": "在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。",
+  "aiOnDeviceUnsupported": "当前设备或 App 版本无法运行本机模型。",
+  "aiOnDeviceRecovery": "本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。",
+  "aiOnDeviceContextTooLong": "这次对话超出本机模型的处理长度。请缩短问题或开启新对话。",
+  "aiOnDeviceTimedOut": "本机模型处理超时，请重试。",
+  "aiOnDeviceFailed": "本机模型未能完成这次请求，请重试。",
   "smartBillingGroupAiAndTasks": "AI 与任务",
   "smartBillingGroupExecution": "识别与入账方式",
   "smartBillingGroupAutomation": "系统自动化触发",
@@ -4931,19 +5136,25 @@
   "aiTaskBadgePending": "{count} 笔待确认",
   "@aiTaskBadgePending": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeRunning": "{count} 项识别中",
   "@aiTaskBadgeRunning": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeFailed": "{count} 项未完成",
   "@aiTaskBadgeFailed": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeHistory": "近 7 天记录",
@@ -4954,32 +5165,42 @@
   "aiTaskHomeBannerPendingTitle": "{count} 笔 AI 账单待确认",
   "@aiTaskHomeBannerPendingTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerPendingDetail": "点击核对原图、语音原文与分类后入账",
   "aiTaskHomeBannerPendingWithRunning": "另有 {runningCount} 项正在后台识别 · 核对后入账",
   "@aiTaskHomeBannerPendingWithRunning": {
     "placeholders": {
-      "runningCount": { "type": "int" }
+      "runningCount": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerRunningTitle": "AI 正在后台识别（{count}）",
   "@aiTaskHomeBannerRunningTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerRunningDetail": "{source} · 可继续浏览或记其他账",
   "@aiTaskHomeBannerRunningDetail": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "aiTaskHomeBannerFailedTitle": "{count} 项 AI 识别未完成",
   "@aiTaskHomeBannerFailedTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerFailedDetail": "可一键重新识别或带原图手动补记",
@@ -4994,7 +5215,9 @@
   "aiTaskStageQueued": "排队等待中（前方还有 {ahead} 项）",
   "@aiTaskStageQueued": {
     "placeholders": {
-      "ahead": { "type": "int" }
+      "ahead": {
+        "type": "int"
+      }
     }
   },
   "aiTaskStagePreparing": "正在准备识别数据…",
@@ -5018,7 +5241,9 @@
   "aiTaskActionConfirmSelected": "确认勾选（{count}笔）",
   "@aiTaskActionConfirmSelected": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskActionConfirmAll": "全部确认入账",
@@ -5035,7 +5260,9 @@
   "aiTaskBatchSummary": "已选 {count} 笔待确认",
   "@aiTaskBatchSummary": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBatchSub": "确认后写入账本并同步",
@@ -5043,7 +5270,9 @@
   "aiTaskConfirmAllDialogBody": "将把当前 {count} 笔待确认草稿写入对应账本并触发同步。",
   "@aiTaskConfirmAllDialogBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskStatusFailedBadge": "识别失败",
@@ -5068,14 +5297,20 @@
   "aiTaskToastConfirmedCount": "已确认入账 {count} 笔",
   "@aiTaskToastConfirmedCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastConfirmedPartial": "已确认 {confirmed} 笔，跳过 {skipped} 笔异常项",
   "@aiTaskToastConfirmedPartial": {
     "placeholders": {
-      "confirmed": { "type": "int" },
-      "skipped": { "type": "int" }
+      "confirmed": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastDiscarded": "已忽略并清理暂存文件",
@@ -5086,32 +5321,42 @@
   "aiTaskToastPendingReady": "AI 识别完成，有 {count} 笔账单待确认",
   "@aiTaskToastPendingReady": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastAutoBooked": "后台自动记账成功：{amount}",
   "@aiTaskToastAutoBooked": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "aiTaskToastFailed": "后台识别未完成，可在任务中心重试",
   "aiTaskEditorBannerVoice": "语音原文：{text}",
   "@aiTaskEditorBannerVoice": {
     "placeholders": {
-      "text": { "type": "String" }
+      "text": {
+        "type": "String"
+      }
     }
   },
   "aiTaskEditorBannerImage": "已关联{source}原始凭证，保存后自动作为附件",
   "@aiTaskEditorBannerImage": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "aiTaskEditorBannerText": "识别原文：{text}",
   "@aiTaskEditorBannerText": {
     "placeholders": {
-      "text": { "type": "String" }
+      "text": {
+        "type": "String"
+      }
     }
   },
   "aiTaskNotifyChannelName": "AI 识别任务通知",
@@ -5120,20 +5365,28 @@
   "aiTaskBgServiceBody": "后台队列剩余 {count} 项任务，完成后将自动停止",
   "@aiTaskBgServiceBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskNotifyPendingTitle": "{count} 笔 AI 账单待确认",
   "@aiTaskNotifyPendingTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskNotifyPendingBody": "金额 {amount} · {note}，点击进入任务中心核对",
   "@aiTaskNotifyPendingBody": {
     "placeholders": {
-      "amount": { "type": "String" },
-      "note": { "type": "String" }
+      "amount": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
     }
   },
   "aiTaskNotifyTapToReview": "点击打开 AI 任务中心核对并入账",
@@ -5143,11 +5396,12 @@
   "aiTaskErrorMediaMissing": "原始图片或录音文件已不存在",
   "aiTaskAccountUnmatched": "未指定账户",
   "storageAiTaskCache": "AI 任务暂存文件",
-  "storageClearAiTaskCacheMessage": "将清理已完成或过期的 AI 任务暂存文件（{size}），不会影响进行中或待确认的任务。"
-  ,
+  "storageClearAiTaskCacheMessage": "将清理已完成或过期的 AI 任务暂存文件（{size}），不会影响进行中或待确认的任务。",
   "@storageClearAiTaskCacheMessage": {
     "placeholders": {
-      "size": { "type": "String" }
+      "size": {
+        "type": "String"
+      }
     }
   }
 }

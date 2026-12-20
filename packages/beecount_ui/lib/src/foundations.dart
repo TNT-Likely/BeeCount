@@ -449,9 +449,15 @@ class BeeStatus extends StatelessWidget {
       this.action,
       this.icon,
       this.onDismiss,
-      this.dismissLabel});
+      this.dismissLabel,
+      this.detailMaxLines,
+      this.detailOverflow});
   final String label;
   final String? detail;
+
+  /// Detail line limit; null keeps the existing wrapping behavior.
+  final int? detailMaxLines;
+  final TextOverflow? detailOverflow;
   final BeeTone tone;
   final Widget? action, icon;
   final VoidCallback? onDismiss;
@@ -491,6 +497,8 @@ class BeeStatus extends StatelessWidget {
                         height: 1.5)),
                 if (detail != null)
                   Text(detail!,
+                      maxLines: detailMaxLines,
+                      overflow: detailOverflow,
                       style: TextStyle(
                           fontSize: 11, color: Theme.of(context).hintColor))
               ])),
@@ -576,32 +584,55 @@ class BeeSheet extends StatelessWidget {
   final Widget? footer;
   final VoidCallback? onClose;
   @override
-  Widget build(BuildContext context) => SafeArea(
-      top: false,
-      child: Padding(
-          padding: EdgeInsets.fromLTRB(
-              20, 10, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                    child: Container(
-                        width: 32,
-                        height: 4,
-                        decoration: BoxDecoration(
-                            color: Theme.of(context).dividerColor,
-                            borderRadius: BorderRadius.circular(2)))),
-                Row(children: [
-                  Expanded(
-                      child: Text(title,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600))),
-                  CloseButton(onPressed: onClose)
-                ]),
-                Flexible(child: child),
-                if (footer != null) ...[const SizedBox(height: 12), footer!],
-              ])));
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final currentCards = BeeCardTheme.ofTheme(theme);
+    final cards = currentCards.surface.a < 1 || currentCards.soft.a < 1
+        ? BeeCardTheme.fromBrightness(theme.brightness)
+        : currentCards;
+    final sheetTheme = identical(cards, currentCards)
+        ? theme
+        : theme.copyWith(
+            dividerColor: cards.divider,
+            dividerTheme: theme.dividerTheme.copyWith(color: cards.divider),
+            extensions: [
+              ...theme.extensions.values.where((e) => e is! BeeCardTheme),
+              cards,
+            ],
+          );
+    return Theme(
+        data: sheetTheme,
+        child: SafeArea(
+            top: false,
+            child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                    20, 10, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                          child: Container(
+                              width: 32,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                  color: sheetTheme.dividerColor,
+                                  borderRadius: BorderRadius.circular(2)))),
+                      Row(children: [
+                        Expanded(
+                            child: Text(title,
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600))),
+                        CloseButton(onPressed: onClose)
+                      ]),
+                      Flexible(child: child),
+                      if (footer != null) ...[
+                        const SizedBox(height: 12),
+                        footer!
+                      ],
+                    ]))));
+  }
 }
 
 Future<T?> showBeeSheet<T>(BuildContext context,

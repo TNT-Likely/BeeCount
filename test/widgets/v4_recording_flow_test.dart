@@ -6,11 +6,13 @@ import 'dart:ui' as ui;
 import 'package:beecount_ui/beecount_ui.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/recording_category_usage.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/recording_category_sort_provider.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
 import 'package:beecount/pages/shared/selectors/account_selector.dart';
@@ -109,6 +111,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     String skin = 'none',
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -171,7 +174,7 @@ void main() {
                   child: child!),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              locale: const Locale('zh'),
+              locale: locale,
               home: Builder(
                   builder: (context) => Scaffold(
                       body: Center(
@@ -221,7 +224,7 @@ void main() {
   }
 
   for (final kind in ['expense', 'income']) {
-    recordingTest('$kind 有子分类的父类只展开，不启用保存；子类可正常记账', (tester) async {
+    recordingTest('$kind 父类可直接保存，切换父子与折叠保留选中项', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
       final child = kind == 'expense'
           ? lunchId
@@ -229,46 +232,49 @@ void main() {
               parentId: parent, name: '基本工资', kind: 'income');
       await open(tester, page: TransactionEditorPage(initialKind: kind));
       await key(tester, '8');
+      final editor = find.byType(AmountEditorSheet);
+      int? selected() => tester.widget<AmountEditorSheet>(editor).categoryId;
+      final parentChip = find.descendant(
+          of: find.byType(RecordingSubcategoryGrid),
+          matching: find.byKey(ValueKey('recording-category-$parent')));
+      final panel = find.byType(RecordingSubcategoryGrid);
       await category(tester, parent);
-      expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          isNull);
+      expect(selected(), parent);
+      expect(panel, findsOneWidget);
+      expect(parentChip, findsNothing);
       expect(
           tester
               .widget<FilledButton>(
                   find.byKey(const ValueKey('recording-save')))
               .onPressed,
-          isNull);
-      final parentChip = find.descendant(
-          of: find.byType(RecordingSubcategoryGrid),
-          matching: find.byKey(ValueKey('recording-category-$parent')));
-      expect(parentChip, findsNothing);
-      await category(tester, parent); // Collapsing must not choose it either.
-      expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          isNull);
+          isNotNull);
+      await category(tester, parent);
+      expect(selected(), parent);
+      expect(panel, findsNothing);
       await category(tester, parent);
       await category(tester, child);
-      await category(tester, parent); // Keep the previous leaf selection.
-      expect(
-          tester
-              .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
-              .categoryId,
-          child);
+      expect(selected(), child);
+      await category(tester, parent);
+      expect(selected(), parent);
+      expect(panel, findsOneWidget);
+      if (kind == 'expense') {
+        final leaf = (await repo.getAllCategories())
+            .singleWhere((category) => category.name == '居家');
+        await category(tester, leaf.id);
+        expect(selected(), leaf.id);
+        expect(panel, findsNothing);
+        await category(tester, parent);
+      }
       await press(tester, 'recording-save');
       await tester.pumpAndSettle();
       final saved = (await db.select(db.transactions).get()).single;
-      expect(saved.categoryId, child);
+      expect(saved.categoryId, parent);
       expect(saved.type, kind);
       expect(saved.amount, 8);
       expect(tester.takeException(), isNull);
     });
 
-    recordingTest('$kind 更多分类中的父类不可确认，搜索后仍只能选子类', (tester) async {
+    recordingTest('$kind 更多分类可确认父类，也可以通过搜索选择二级', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
       final child = kind == 'expense'
           ? lunchId
@@ -294,10 +300,9 @@ void main() {
       final confirm = find.descendant(
           of: find.byType(BottomSheet),
           matching: find.widgetWithText(BeeButton, '确定'));
-      expect(tester.widget<BeeButton>(confirm).onPressed, isNull);
+      expect(tester.widget<BeeButton>(confirm).onPressed, isNotNull);
       expect(find.widgetWithText(RecordingSubcategoryChip, parentName),
           findsNothing);
-      expect(tester.widget<BeeButton>(confirm).onPressed, isNull);
       await tester.enterText(
           find.descendant(
               of: find.byType(BottomSheet), matching: find.byType(TextField)),
@@ -690,7 +695,7 @@ void main() {
     final saved = (await db.select(db.transactions).get()).single;
     expect(saved.amount, 32);
     expect(saved.note, '切换前的备注');
-    expect(saved.categoryId, lunchId);
+    expect(saved.categoryId, home.id);
     expect(saved.excludeFromBudget, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -752,6 +757,176 @@ void main() {
     expect(find.byType(BeeCategoryPicker), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  recordingTest('三种分类排序共用主网格和更多分类，保留草稿并在下一笔更新', (tester) async {
+    final categories = await repo.getAllCategories();
+    final shopping = categories.singleWhere((c) => c.name == '购物').id;
+    final transport = categories.singleWhere((c) => c.name == '交通').id;
+    final coffee = await repo.createSubCategory(
+        parentId: foodId, name: '咖啡', kind: 'expense');
+    Future<void> seed(int categoryId, int day) async {
+      await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 1,
+        categoryId: categoryId,
+        happenedAt: DateTime(2025, 1, day),
+      );
+    }
+
+    await seed(lunchId, 1);
+    await seed(lunchId, 2);
+    await seed(coffee, 16);
+    for (var day = 3; day < 7; day++) {
+      await seed(shopping, day);
+    }
+    await seed(transport, 20);
+
+    await open(tester);
+    final header = find.byType(RecordingHeader);
+    final editor = find.byType(AmountEditorSheet);
+    final dialog = find.byType(BeeDialog);
+    final note = find.byKey(const ValueKey('recording-note'));
+    final amount = find.byKey(const ValueKey('recording-amount'));
+    final l10n = AppLocalizations.of(tester.element(header));
+    final sortControl = find.byType(BeeSegmented<RecordingCategorySort>);
+
+    List<String> parents() => tester
+        .widgetList<RecordingCategoryTile>(find.descendant(
+            of: find.byType(RecordingCategorySection),
+            matching: find.byType(RecordingCategoryTile)))
+        .map((tile) => tile.label)
+        .toList();
+    List<String> children() => tester
+        .widget<RecordingSubcategoryGrid>(find.byType(RecordingSubcategoryGrid))
+        .items
+        .map((item) => item.label)
+        .toList();
+    Future<void> showOptions() async {
+      await tester.tap(find.byTooltip(l10n.txFlagMoreOptions));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: dialog, matching: find.text(l10n.v4RecordingCategorySort)),
+          findsOneWidget);
+    }
+
+    Future<void> chooseSort(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: dialog, matching: find.text(l10n.commonConfirm)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(parents().take(3), ['餐饮', '饮品', '交通']);
+    await capture(tester, 'category-sort-custom');
+    await key(tester, '3');
+    await key(tester, '2');
+    await tester.enterText(note, '分类排序前的草稿');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await category(tester, foodId);
+    await category(tester, lunchId);
+
+    await showOptions();
+    expect(
+        tester.widget<BeeSegmented<RecordingCategorySort>>(sortControl).value,
+        RecordingCategorySort.custom);
+    await capture(tester, 'category-sort-options');
+    await chooseSort(l10n.v4RecordingCategorySortCount);
+    expect(parents().take(3), ['购物', '餐饮', '交通']);
+    expect(children(), ['午餐', '咖啡']);
+    await capture(tester, 'category-sort-count');
+
+    await showOptions();
+    await chooseSort(l10n.v4RecordingCategorySortRecent);
+    expect(parents().take(3), ['交通', '餐饮', '购物']);
+    expect(children(), ['咖啡', '午餐']);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, lunchId);
+    expect(tester.widget<Text>(amount).data, '32.00');
+    expect(tester.widget<TextField>(note).controller!.text, '分类排序前的草稿');
+    await capture(tester, 'category-sort-recent');
+
+    await press(tester, 'recording-more-categories');
+    await tester.pumpAndSettle();
+    final picker =
+        tester.widget<BeeCategoryPicker>(find.byType(BeeCategoryPicker));
+    expect(picker.items.take(3).map((item) => item.label), ['交通', '餐饮', '购物']);
+    expect(picker.items[1].children.map((item) => item.label), ['咖啡', '午餐']);
+    await capture(tester, 'category-sort-full-picker');
+    await tester.tap(find.text(l10n.commonCancel));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(tester.element(editor));
+    await seed(shopping, 31);
+    container.read(syncGenerationProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(parents().take(3), ['交通', '餐饮', '购物']);
+
+    await press(tester, 'recording-save-next');
+    await tester.pumpAndSettle();
+    expect(parents().take(3), ['餐饮', '购物', '交通']);
+    expect(tester.widget<AmountEditorSheet>(editor).categoryId, isNull);
+    await capture(tester, 'category-sort-next');
+    final transactions = await db.select(db.transactions).get();
+    final saved = transactions.singleWhere((tx) => tx.note == '分类排序前的草稿');
+    expect(saved.categoryId, lunchId);
+    expect(saved.amount, 32);
+    expect(transactions.length, 10);
+    expect(
+        (await SharedPreferences.getInstance())
+            .getString(RecordingCategorySortPreference.preferenceKey),
+        'recent');
+
+    await showOptions();
+    await chooseSort(l10n.v4RecordingCategorySortCustom);
+    expect(parents().take(3), ['餐饮', '饮品', '交通']);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (locale, heading, custom, frequency, recent) in const [
+    (Locale('en'), 'Category order', 'Custom', 'By count', 'Recent'),
+    (Locale('zh', 'TW'), '分類排序', '自訂', '按筆數', '最近使用'),
+  ]) {
+    recordingTest('分类排序在 ${locale.toLanguageTag()} 窄屏大字号下可操作', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auto_sync': false,
+        RecordingCategorySortPreference.preferenceKey: 'recent',
+      });
+      await open(
+        tester,
+        page: const TransactionEditorPage(initialKind: 'income'),
+        size: const Size(320, 568),
+        textScale: 1.4,
+        brightness: Brightness.dark,
+        locale: locale,
+      );
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(RecordingHeader)));
+      await tester.tap(find.byTooltip(l10n.txFlagMoreOptions));
+      await tester.pumpAndSettle();
+      expect(find.text(heading), findsOneWidget);
+      final sort = find.byType(BeeSegmented<RecordingCategorySort>);
+      expect(tester.widget<BeeSegmented<RecordingCategorySort>>(sort).value,
+          RecordingCategorySort.recent);
+      for (final label in [custom, frequency, recent]) {
+        final choice = find.descendant(of: sort, matching: find.text(label));
+        await tester.ensureVisible(choice);
+        await tester.pumpAndSettle();
+        expect(choice.hitTestable(), findsOneWidget);
+      }
+      await capture(tester, 'category-sort-${locale.toLanguageTag()}-compact');
+      final byCount = find.descendant(of: sort, matching: find.text(frequency));
+      await tester.ensureVisible(byCount);
+      await tester.tap(byCount);
+      await tester.pumpAndSettle();
+      expect(tester.widget<BeeSegmented<RecordingCategorySort>>(sort).value,
+          RecordingCategorySort.count);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final size in [const Size(398, 844), const Size(320, 568)]) {
     recordingTest('更多分类选中末尾二级后完整露出，表单与键盘保持固定 $size', (tester) async {
@@ -1193,6 +1368,563 @@ void main() {
     await press(tester, 'recording-save');
     await tester.pumpAndSettle();
     expect((await db.select(db.transactions).get()).single.amount, .3);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('收入负结果退格后保留符号并提示实际入账，直接保存为正数', (tester) async {
+    await open(tester,
+        page:
+            const TransactionEditorPage(initialKind: 'income', quickAdd: true));
+    await category(tester, incomeId);
+    final hint = find.text('实际入账：¥7.00');
+    for (final token in '5-12'.split('')) {
+      await key(tester, token);
+    }
+    expect(hint, findsOneWidget);
+    await key(tester, '+');
+    expect(find.text('-7.00 +'), findsOneWidget);
+    expect(hint, findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('-7.00'), findsOneWidget);
+    expect(hint, findsOneWidget);
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.type, 'income');
+    expect(saved.categoryId, incomeId);
+    expect(saved.currencyCode, 'CNY');
+    expect(saved.amount, 7);
+    expect(saved.nativeAmount, 7);
+  });
+
+  recordingTest('负数继续连算，零和正数恢复原计算提示', (tester) async {
+    await open(tester);
+    for (final token in '5-12+⌫+'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text('实际入账：¥7.00'), findsOneWidget);
+    await key(tester, '7');
+    expect(find.text('= 0.00'), findsOneWidget);
+    expect(find.textContaining('实际入账'), findsNothing);
+    await key(tester, '⌫');
+    await key(tester, '2');
+    await key(tester, '0');
+    expect(find.text('-7.00 + 20'), findsOneWidget);
+    expect(find.text('= 13.00'), findsOneWidget);
+    expect(find.textContaining('实际入账'), findsNothing);
+  });
+
+  for (final (locale, hint) in [
+    (const Locale('zh'), '实际入账：¥7.00'),
+    (const Locale('zh', 'TW'), '實際入帳：¥7.00'),
+    (const Locale('en'), 'Recorded amount: ¥7.00'),
+  ]) {
+    recordingTest('小屏负数显示实际入账金额 $locale', (tester) async {
+      await open(tester, size: const Size(320, 568), locale: locale);
+      for (final token in '5-12+⌫'.split('')) {
+        await key(tester, token);
+      }
+      expect(find.text(hint).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  recordingTest('小屏外币负数同时显示实际入账金额和本位币折算', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        textScale: 1.4,
+        page: const TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialAmount: 5,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 36));
+    for (final token in '-12+⌫'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+    expect(find.text('≈ ¥50.40').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scenario in [
+    (name: '默认无安全区284键盘', safeTop: 0.0, insets: 284.0),
+    (name: '顶部安全区20+284键盘', safeTop: 20.0, insets: 284.0),
+    (name: '真实Android状态栏31+284键盘', safeTop: 31.0, insets: 284.0),
+    (name: '无安全区300更高键盘', safeTop: 0.0, insets: 300.0),
+  ]) {
+    recordingTest('小屏外币负数打开备注键盘不溢出且保留实际入账、折算与保存按钮 ${scenario.name}',
+        (tester) async {
+      await open(tester,
+          size: const Size(320, 568),
+          safeTop: scenario.safeTop,
+          textScale: 1.4,
+          page: TransactionEditorPage(
+              initialKind: 'expense',
+              quickAdd: true,
+              initialCategoryId: foodId,
+              initialAmount: 5,
+              initialCurrencyCode: 'USD',
+              initialNativeAmount: 36));
+      for (final token in '-12'.split('')) {
+        await key(tester, token);
+      }
+      await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(bottom: scenario.insets);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      final noteField = find.byKey(const ValueKey('recording-note'));
+      expect(tester.widget<TextField>(noteField).focusNode!.hasFocus, isTrue);
+      await tester.enterText(noteField, '小屏外币备注');
+      await tester.pump();
+      expect(tester.widget<TextField>(noteField).controller!.text, '小屏外币备注');
+
+      final save = find.byKey(const ValueKey('recording-save'));
+      final saveRect = tester.getRect(save);
+      expect(saveRect.bottom, lessThanOrEqualTo(568 - scenario.insets));
+      expect(save.hitTestable(), findsOneWidget);
+
+      expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+      final conversion = find.byKey(const ValueKey('recording-conversion'));
+      expect(find.text('≈ 50.40 CNY').hitTestable(), findsOneWidget);
+      expect(conversion.hitTestable(), findsOneWidget);
+
+      await tester.tap(conversion);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeDialog), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  recordingTest('小屏 JPY 账本录入 CNY 负数打开备注键盘时保留可区分的本位币代码', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'JPY' WHERE id = 1");
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialAmount: 5,
+            initialCurrencyCode: 'CNY',
+            initialNativeAmount: 100));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text('实际入账：¥7.00').hitTestable(), findsOneWidget);
+    final conversionValue =
+        find.byKey(const ValueKey('recording-conversion-value'));
+    expect(find.text('≈ 140.00 JPY').hitTestable(), findsOneWidget);
+    expect(tester.widget<Text>(conversionValue).overflow, TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏英文缺失汇率与负数同显打开备注键盘零溢出且右箭头完整', (tester) async {
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        locale: const Locale('en'),
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialAmount: 5,
+            initialCurrencyCode: 'USD',
+            initialNativeAmount: 0));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text(r'Recorded amount: US$7.00').hitTestable(), findsOneWidget);
+    final rateValue = find.byKey(const ValueKey('recording-conversion-value'));
+    expect(find.text('Rate CNY').hitTestable(), findsOneWidget);
+    expect(tester.widget<Text>(rateValue).overflow, TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(
+        find
+            .byKey(const ValueKey('recording-conversion-chevron'))
+            .hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏外币转账负数打开备注键盘零溢出且保存按钮完整可见', (tester) async {
+    final usdFrom =
+        await repo.createAccount(ledgerId: 1, name: '美元储蓄', currency: 'USD');
+    final usdTo =
+        await repo.createAccount(ledgerId: 1, name: '美元钱包', currency: 'USD');
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: usdFrom,
+            initialToAccountId: usdTo,
+            initialAmount: 5));
+    for (final token in '-12'.split('')) {
+      await key(tester, token);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'实际入账：US$7.00').hitTestable(), findsOneWidget);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('小屏外币超大精度异常金额打开备注键盘同显实际入账与折算零溢出', (tester) async {
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(320, 568),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialCurrencyCode: 'USD',
+            initialAmount: 0,
+            initialNativeAmount: 0));
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.text(r'实际入账：US$9007199254740992.00').hitTestable(),
+        findsOneWidget);
+    final expectedConverted =
+        '≈ ${(9007199254740992.0 * 7.2).toStringAsFixed(2)} CNY';
+    expect(find.text(expectedConverted).hitTestable(), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('recording-conversion-value')))
+            .overflow,
+        TextOverflow.visible);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 284));
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('短屏含上下安全区展开备注并收起键盘后录入精度异常外币仍零溢出', (tester) async {
+    await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
+    await open(tester,
+        size: const Size(360, 568),
+        safeTop: 24,
+        safeBottom: 48,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense',
+            quickAdd: true,
+            initialCategoryId: foodId,
+            initialCurrencyCode: 'USD',
+            initialAmount: 0,
+            initialNativeAmount: 0));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(find.byKey(const ValueKey('recording-note')), findsOneWidget);
+    expect(find.text(r'实际入账：US$9007199254740992.00').hitTestable(),
+        findsOneWidget);
+    final expectedConverted =
+        '≈ ${(9007199254740992.0 * 7.2).toStringAsFixed(2)} CNY';
+    expect(find.text(expectedConverted).hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('超短屏本位币展开备注并收起键盘后录入精度异常金额仍零溢出', (tester) async {
+    await open(tester,
+        size: const Size(320, 480),
+        safeTop: 20,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('超短屏含上下安全区且备注收起时录入精度异常金额仍零溢出', (tester) async {
+    await open(tester,
+        size: const Size(320, 480),
+        safeTop: 24,
+        safeBottom: 32,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-save')).hitTestable(),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('436px 临界高度展开备注录入精度异常金额零溢出，精度归零表达式不误提示入账', (tester) async {
+    // 360×522 含 safeTop=40（扣除 46px Header 后 RecordingFrame 恰为 436px）
+    await open(tester,
+        size: const Size(360, 522),
+        safeTop: 40,
+        textScale: 1.4,
+        page: TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, initialCategoryId: foodId));
+    await tester.tap(find.byKey(const ValueKey('recording-note-compact')));
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    for (final digit in '9007199254740992'.split('')) {
+      await key(tester, digit);
+    }
+    await key(tester, '-');
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    // 精度舍入归零且保存按钮禁用时，不提示“实际入账：¥0.00”
+    expect(find.textContaining('实际入账'), findsNothing);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
+            .onPressed,
+        isNull);
+
+    // 清空后输入 9007199254740993，临界 436px 高度触发紧缩零溢出
+    await tester.longPress(find.byKey(const ValueKey('recording-key-⌫')));
+    await tester.pumpAndSettle();
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        find.text('实际入账：¥9007199254740992.00').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('VND 账本超大整数超出 double 精度时保存前展示实际入账值并与落库一致', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'VND' WHERE id = 1");
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    for (final digit in '9007199254740993'.split('')) {
+      await key(tester, digit);
+    }
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '9007199254740993.00');
+    expect(find.text('实际入账：₫9007199254740992.00'), findsOneWidget);
+
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.currencyCode, 'VND');
+    expect(saved.amount, 9007199254740992.0);
+    expect(saved.nativeAmount, 9007199254740992.0);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('VND 账本保存并读回完整的 13 位金额', (tester) async {
+    await db
+        .customStatement("UPDATE ledgers SET currency = 'VND' WHERE id = 1");
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    for (final digit in '1234567890123'.split('')) {
+      await key(tester, digit);
+    }
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.currencyCode, 'VND');
+    expect(saved.amount, 1234567890123);
+    expect(saved.nativeAmount, 1234567890123);
+  });
+
+  recordingTest('运算溢出时禁止保存，退格后可恢复', (tester) async {
+    await open(tester,
+        page: const TransactionEditorPage(
+            initialKind: 'expense', initialAmount: 1e308, quickAdd: true));
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    final save = find.byKey(const ValueKey('recording-save'));
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await key(tester, '×');
+    await key(tester, '9');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await key(tester, '⌫');
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  recordingTest('超大乘积在锁定态保留指数展示，退格进入编辑时展开为十进制并逐位退格', (tester) async {
+    await open(tester);
+    for (final token in '100000000000×100000000000+'.split('')) {
+      await key(tester, token);
+    }
+    expect(find.text('1e+22 +'), findsOneWidget);
+    expect(find.text('= 1e+22'), findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('10000000000000000000000.00'), findsOneWidget);
+    await key(tester, '⌫');
+    expect(find.text('1000000000000000000000.00'), findsOneWidget);
+    await key(tester, '+');
+    expect(find.text('1e+21 +'), findsOneWidget);
+    expect(find.text('= 1e+21'), findsOneWidget);
+  });
+
+  recordingTest('计算器切换运算符不归零、退格删除运算符及显式输入 0 与小数点补全', (tester) async {
+    String amountText() => tester
+        .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+        .data!;
+    bool saveEnabled() =>
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
+            .onPressed !=
+        null;
+
+    await open(tester);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+
+    // 1. 输入 12 ×：不补假 0，提示 = 12.00，保存按钮保持可用
+    await key(tester, '1');
+    await key(tester, '2');
+    await key(tester, '×');
+    expect(amountText(), '12.00 ×');
+    expect(find.text('= 12.00'), findsOneWidget);
+    expect(saveEnabled(), isTrue);
+
+    // 2. 未输入右操作数直接切换运算符：不把 12 × 0 算成 0
+    await key(tester, '+');
+    expect(amountText(), '12.00 +');
+    expect(find.text('= 12.00'), findsOneWidget);
+    await key(tester, '÷');
+    expect(amountText(), '12.00 ÷');
+    await key(tester, '×');
+    expect(amountText(), '12.00 ×');
+
+    // 3. 显式输入 0 参与乘法：12 × 0 = 0，保存禁用；退格后恢复 12.00 × 与保存可用
+    await key(tester, '0');
+    expect(amountText(), '12.00 × 0');
+    expect(find.text('= 0.00'), findsOneWidget);
+    expect(saveEnabled(), isFalse);
+    await key(tester, '⌫');
+    expect(amountText(), '12.00 ×');
+    expect(find.text('= 12.00'), findsOneWidget);
+    expect(saveEnabled(), isTrue);
+
+    // 4. 输入右操作数 3 后连续退格：删右操作数 -> 删运算符 -> 删左操作数
+    await key(tester, '3');
+    expect(amountText(), '12.00 × 3');
+    await key(tester, '⌫');
+    expect(amountText(), '12.00 ×');
+    await key(tester, '⌫');
+    expect(amountText(), '12.00');
+    await key(tester, '⌫');
+    expect(amountText(), '1.00');
+
+    // 5. 空右操作数直接按小数点自动补全 0.，如 1 + .5 = 1.5
+    await key(tester, '+');
+    await key(tester, '.');
+    expect(amountText(), '1.00 + 0.');
+    await key(tester, '5');
+    expect(amountText(), '1.00 + 0.5');
+    expect(find.text('= 1.50'), findsOneWidget);
+
+    // 6. 悬空运算符直接保存：先等号收敛为 1.5，再按 × 悬空直接点保存仍存 1.5
+    await press(tester, 'recording-equals');
+    await tester.pump();
+    expect(amountText(), '1.5');
+    await key(tester, '×');
+    expect(amountText(), '1.50 ×');
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+
+    final saved = await db.select(db.transactions).get();
+    expect(saved, hasLength(1));
+    expect(saved.single.amount, 1.5);
+    expect(tester.takeException(), isNull);
+  });
+
+  recordingTest('编辑已有金额输入运算符后退格还原不触发放弃草稿弹窗', (tester) async {
+    await open(tester,
+        page: TransactionEditorPage(
+          initialCategoryId: foodId,
+          initialKind: 'expense',
+          initialAmount: 12.5,
+          quickAdd: true,
+        ));
+    await key(tester, '×');
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '12.50 ×');
+    await key(tester, '⌫');
+    expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('recording-amount')))
+            .data,
+        '12.5');
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('打开记账'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

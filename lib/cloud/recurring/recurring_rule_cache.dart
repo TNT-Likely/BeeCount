@@ -64,6 +64,14 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
       throw CloudNotAuthenticatedException();
     }
     final cached = readCachedRuleBook(prefs, api, ledger, scope);
+    final localCategories =
+        refs == null && cached == null && !ledger.isShared
+            ? await repo.getAllCategories()
+            : const <Category>[];
+    final localCategorySyncIdById = <int, String>{
+      for (final c in localCategories)
+        if (c.syncId != null) c.id: c.syncId!,
+    };
     response['categories'] = refs != null
         ? [
             for (final c in refs.categories)
@@ -77,15 +85,17 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
           ]
         : cached?.options('categories') ??
             [
-              if (!ledger.isShared)
-                for (final c in await repo.getAllCategories())
-                  if (c.syncId != null)
-                    {
-                      'id': c.syncId,
-                      'name': c.name,
-                      'kind': c.kind,
-                      'icon': c.icon
-                    }
+              for (final c in localCategories)
+                if (c.syncId != null)
+                  {
+                    'id': c.syncId,
+                    'name': c.name,
+                    'kind': c.kind,
+                    'icon': c.icon,
+                    'parent_id': c.parentId != null
+                        ? localCategorySyncIdById[c.parentId]
+                        : null,
+                  }
             ];
     response['accounts'] = refs != null
         ? [
@@ -98,6 +108,19 @@ Future<CloudRuleBook> refreshRecurringRuleBook({
                 for (final a in await repo.getAllAccounts())
                   if (a.syncId != null)
                     {'id': a.syncId, 'name': a.name, 'currency': a.currency}
+            ];
+    response['tags'] = refs != null
+        ? [
+            for (final tag in refs.tags)
+              if (tag.syncId.isNotEmpty && tag.name.isNotEmpty)
+                {'id': tag.syncId, 'name': tag.name, 'color': tag.color}
+          ]
+        : cached?.snapshot['tags'] ??
+            [
+              if (!ledger.isShared || ledger.myRole == 'owner')
+                for (final tag in await repo.getAllTags())
+                  if (tag.syncId != null)
+                    {'id': tag.syncId, 'name': tag.name, 'color': tag.color}
             ];
     if (identical(_activeReads[scope], read)) {
       await prefs.setString(key, jsonEncode(response));

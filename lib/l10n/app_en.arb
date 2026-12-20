@@ -1429,7 +1429,35 @@
   "authErrorWeakPassword": "Password is too simple, please include letters and numbers, at least 6 characters.",
   "importSelectCsvFile": "Please select a file to import (CSV/TSV/XLSX supported)",
   "exportTitle": "Export",
-  "exportDescription": "Supported export types:\n• Transactions (Income/Expense/Transfer)\n• Categories\n• Accounts\n\nClick the button below to select save location and export current ledger to CSV file.",
+  "exportDescription": "Export transactions from the selected ledger to CSV.",
+  "exportDateRange": "Time range",
+  "exportAllDates": "All time",
+  "exportThisMonth": "This month",
+  "exportLastMonth": "Last month",
+  "exportCustomDates": "Custom",
+  "exportCustomDateRangeTitle": "Custom time range",
+  "exportCountingTransactions": "Counting transactions…",
+  "exportRetryCount": "Retry",
+  "exportCountFailed": "Couldn’t count the transactions.",
+  "exportEmptyRange": "There are no transactions in this period. The CSV will contain the header row.",
+  "exportCountedButton": "{count, plural, =1{Export 1 transaction} other{Export {count} transactions}}",
+  "@exportCountedButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "exportCountedShareButton": "{count, plural, =1{Export & share 1 transaction} other{Export & share {count} transactions}}",
+  "@exportCountedShareButton": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "exportButtonIOS": "Export and Share",
   "exportButtonAndroid": "Export Data",
   "exportSavedTo": "Saved to: {path}",
@@ -2735,14 +2763,6 @@
   "agentNativeToolsUnsupported": "This model can chat normally, but it does not support the native tool calls required to read or change ledger data. Open Settings > AI Settings > Provider Management to test or switch models.",
   "agentTurnTimedOut": "The AI response timed out. Please try again shortly.",
   "agentRecordIncomplete": "The transaction details are incomplete. Please include an amount and purpose, then try again.",
-  "agentRecordNotSaved": "This transaction was not saved. Please try again.",
-  "agentRecordChooseSubcategory": "No entries were saved. Please add one of these {parent} categories to your original request and send it again: {choices}.",
-  "@agentRecordChooseSubcategory": {
-    "placeholders": {
-      "parent": { "type": "String" },
-      "choices": { "type": "String" }
-    }
-  },
   "agentRecordCreated": "Created {count, plural, =1{1 transaction} other{{count} transactions}}.",
   "@agentRecordCreated": {
     "placeholders": {
@@ -2890,62 +2910,6 @@
   "aiPromptEditSubtitle": "Customize AI bill recognition prompt",
   "aiPromptAdvancedSettings": "Advanced Settings",
   "aiAdvancedSettingsDesc": "Customize the bill recognition prompt",
-  "aiCloudConsentRequired": "Choose a cloud provider in AI Settings and consent to data sharing.",
-  "aiOnDeviceProvider": "On-device",
-  "aiOnDeviceModelSize": "Text model · about {size}",
-  "@aiOnDeviceModelSize": {
-    "placeholders": {
-      "size": { "type": "String" }
-    }
-  },
-  "aiOnDeviceBaseSize": "Base model · about {size}",
-  "@aiOnDeviceBaseSize": {"placeholders": {"size": {"type": "String"}}},
-  "aiOnDeviceBaseRemoveConfirm": "Removing the base model pauses on-device text and image understanding. Download it again to resume.",
-  "aiOnDeviceVisionTitle": "Vision extension",
-  "aiOnDeviceVisionSize": "About {size} · requires the base model",
-  "@aiOnDeviceVisionSize": {"placeholders": {"size": {"type": "String"}}},
-  "aiOnDeviceVisionNeedsBase": "Download the base model first.",
-  "aiOnDeviceVisionDownload": "Download vision extension",
-  "aiOnDeviceVisionTest": "Test image understanding",
-  "aiOnDeviceVisionTestPassed": "Test passed. The on-device model recognized the sample image.",
-  "aiOnDeviceVisionRemove": "Remove vision extension",
-  "aiOnDeviceVisionRemoveConfirm": "Removing the vision extension pauses on-device image understanding. Download it again to resume.",
-  "aiOnDeviceVisionChooseHint": "Choose On device under Image understanding to recognize bills offline.",
-  "aiOnDeviceVisionRecovery": "On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.",
-  "aiOnDeviceInvalidImage": "Couldn't read this image. Choose another image and try again.",
-  "aiOnDeviceSpeechSize": "Speech model · about {size}",
-  "@aiOnDeviceSpeechSize": {"placeholders": {"size": {"type": "String"}}},
-  "aiOnDeviceSpeechDownload": "Download speech model",
-  "aiOnDeviceSpeechTest": "Test speech to text",
-  "aiOnDeviceSpeechTestPassed": "Sample transcript: {transcript}",
-  "@aiOnDeviceSpeechTestPassed": {"placeholders": {"transcript": {"type": "String"}}},
-  "aiOnDeviceSpeechRemove": "Remove speech model",
-  "aiOnDeviceSpeechRemoveConfirm": "Removing the speech model pauses on-device transcription. Download it again to resume.",
-  "aiOnDeviceSpeechChooseHint": "Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.",
-  "aiOnDeviceSpeechRecovery": "On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.",
-  "aiOnDeviceInvalidAudio": "Couldn't read the recording. Please record a new clip.",
-  "aiOnDevicePending": "Download required",
-  "aiOnDeviceDownloading": "Downloading model",
-  "aiOnDevicePaused": "Download paused",
-  "aiOnDeviceVerifying": "Verifying model file",
-  "aiOnDeviceReady": "Ready",
-  "aiOnDeviceDownloadFailed": "Download interrupted. Check your connection and try again.",
-  "aiOnDeviceIntegrityFailed": "Model verification failed. Download the model again.",
-  "aiOnDeviceStorageFailed": "Couldn't access the model. Check available storage and try again.",
-  "aiOnDeviceDownload": "Download model",
-  "aiOnDeviceResume": "Resume download",
-  "aiOnDevicePause": "Pause",
-  "aiOnDeviceRemove": "Remove model",
-  "aiOnDeviceRemoveConfirm": "Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.",
-  "aiOnDeviceTest": "Test model",
-  "aiOnDeviceTestPassed": "Test passed. The on-device model completed the sample tool call.",
-  "aiOnDeviceDownloadHint": "Once installed, the model can run text chat offline.",
-  "aiOnDeviceChooseHint": "Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.",
-  "aiOnDeviceUnsupported": "On-device models are unavailable on this device or app build.",
-  "aiOnDeviceRecovery": "The on-device model is unavailable. Check the model in AI Settings or select another text provider.",
-  "aiOnDeviceContextTooLong": "This conversation is too long for the on-device model. Shorten your request or start a new chat.",
-  "aiOnDeviceTimedOut": "The on-device model timed out. Try again.",
-  "aiOnDeviceFailed": "The on-device model couldn't complete the request. Try again.",
   "aiPromptEditEntry": "Prompt Editor",
   "aiPromptEditEntryDesc": "Customize AI bill recognition prompt, shareable with others",
   "aiPromptVariables": "Variables",
@@ -3532,9 +3496,21 @@
   "budgetSetupHint": "Set a budget to control monthly spending",
   "budgetSetupAction": "Set up",
   "cloudSyncPushConflicts": "Cloud retained its version for {count} conflicting edit(s).",
-  "@cloudSyncPushConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSyncPushUnconfirmed": "{count} change(s) have not been confirmed and remain queued.",
-  "@cloudSyncPushUnconfirmed": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushUnconfirmed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",
@@ -3567,7 +3543,13 @@
   "syncHealthRowTag": "Tags",
   "syncHealthRowUnpushed": "Pending pushes",
   "syncHealthRecentConflicts": "{count, plural, =1{In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.} other{In the past 7 days, Cloud could not accept {count} local edits because of version conflicts.}}",
-  "@syncHealthRecentConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@syncHealthRecentConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthValue": "Local {local} · Cloud {remote}",
   "@syncHealthValue": {
     "placeholders": {
@@ -4675,7 +4657,20 @@
   "v4RecordingCategoryColumnsFour": "4 (default)",
   "v4RecordingCategoryColumnsFive": "5",
   "v4RecordingCategoryColumnsScope": "Applies to income and expense entry on this device",
+  "v4RecordingCategorySort": "Category order",
+  "v4RecordingCategorySortCustom": "Custom",
+  "v4RecordingCategorySortCount": "By count",
+  "v4RecordingCategorySortRecent": "Recent",
+  "v4RecordingCategorySortHint": "Recent uses transaction dates in the current ledger",
   "v4RecordingCalculationHint": "Calculate with + − × ÷",
+  "v4RecordingActualAmount": "Recorded amount: {amount}",
+  "@v4RecordingActualAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "v4RecordingSaveNext": "Save & add another",
   "v4RecordingClearAmount": "Clear amount",
   "v4RecordingSelectCategory": "Choose a category",
@@ -5001,7 +4996,9 @@
   "v4HomeSummaryStyleOption": "{style} summary",
   "@v4HomeSummaryStyleOption": {
     "placeholders": {
-      "style": { "type": "String" }
+      "style": {
+        "type": "String"
+      }
     }
   },
   "v4HomeSummaryFullDescription": "Emphasizes spending above income, balance, and budget",
@@ -5266,7 +5263,9 @@
   "agentAnswerMonthBalance": "{month} balance",
   "@agentAnswerMonthBalance": {
     "placeholders": {
-      "month": { "type": "String" }
+      "month": {
+        "type": "String"
+      }
     }
   },
   "agentAnswerAccountBreakdown": "Spending by account",
@@ -5898,6 +5897,277 @@
     }
   },
   "pollLoadFailed": "Unable to load the poll. Check your network or open it in your browser.",
+  "creditStatementDueTitle": "Statement due",
+  "creditStatementBilledRange": "{range} · Billed",
+  "@creditStatementBilledRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesShort": "Bill {billingDate} · Due {dueDate}",
+  "@creditStatementDatesShort": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      },
+      "dueDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementBillDateOnly": "Bill {billingDate}",
+  "@creditStatementBillDateOnly": {
+    "placeholders": {
+      "billingDate": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementDatesMonthly": "Statement day {billingDay} · Due day {dueDay}",
+  "@creditStatementDatesMonthly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementBillingDayOnly": "Statement day {billingDay}",
+  "@creditStatementBillingDayOnly": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDaysLeft": "{days}d left",
+  "@creditStatementDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "creditStatementDueTodayShort": "Due today",
+  "creditStatementPaidOff": "Paid off",
+  "creditStatementDetailsShort": "Details",
+  "creditStatementUnbilledHint": "Unbilled spending {amount} (next cycle)",
+  "@creditStatementUnbilledHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditStatementNoUnbilledHint": "No new unbilled spending since statement date",
+  "creditStatementRuleButton": "Rule",
+  "creditStatementExpandBreakdown": "Show statement breakdown",
+  "creditStatementCollapseBreakdown": "Hide statement breakdown",
+  "creditStatementCarryover": "Previous carryover",
+  "creditStatementOpeningOverpayment": "Opening credit",
+  "creditStatementCycleExpense": "Cycle spending",
+  "creditStatementCashOutSublabel": "Includes cash advance / transfer out",
+  "creditStatementCashOutBadge": "Noted",
+  "creditStatementCycleRefund": "Cycle refunds",
+  "creditStatementCycleRepayment": "Cycle repayments",
+  "creditStatementTotalDue": "Total statement due",
+  "creditStatementRuleSummaryPrefix": "Rule: ",
+  "creditStatementRuleModify": "Edit",
+  "creditStatementDisclaimer": "Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.",
+  "creditStatementLoadFailed": "Failed to load statement",
+  "creditStatementLoadFailedDetail": "Total debt is unaffected. Retry to recalculate the local billing cycle.",
+  "creditBillingDayRuleTitle": "Statement-day transactions",
+  "creditBillingDayRuleNextCycle": "Next cycle (default)",
+  "creditBillingDayRuleCurrentCycle": "Current cycle",
+  "creditBillingDayRuleNextCycleShort": "Statement day counts toward next cycle",
+  "creditBillingDayRuleCurrentCycleShort": "Statement day counts toward current cycle",
+  "creditBillingDayRuleNeedDay": "Select a statement day first to configure same-day attribution.",
+  "creditBillingDayRuleNextCycleDesc": "Transactions on day {day} are counted in the next billing cycle (standard for most banks).",
+  "@creditBillingDayRuleNextCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditBillingDayRuleCurrentCycleDesc": "Transactions on day {day} are counted in the current billing cycle.",
+  "@creditBillingDayRuleCurrentCycleDesc": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailLimitAndAccount": "Credit & Account",
+  "creditDetailAccountInfo": "Account Info",
+  "creditDetailUsedPercent": "{percent} used",
+  "@creditDetailUsedPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "creditDetailTotalDebtNetWorth": "Total Debt (in Net Worth)",
+  "creditDetailOverpaymentNetWorth": "Overpayment (in Net Worth)",
+  "creditDetailUnbilledNextCycle": "Unbilled (Next Cycle)",
+  "creditDetailUnbilledLabel": "Unbilled",
+  "creditDetailUnbilledNone": "None",
+  "creditDetailTotalDebtLabel": "Total Debt",
+  "creditDetailCardNoteLabel": "Note",
+  "creditDetailPaymentDueLabel": "Payment Due",
+  "creditDetailSetBillingDayPrompt": "Set a billing day to calculate statement due",
+  "creditDetailSetBillingDayAction": "Set up",
+  "creditDetailEstimateFootnote": "Available credit and statement due are estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFootnote": "Estimated from recorded transactions; refer to your bank statement.",
+  "creditDetailStatementFallbackError": "Failed to load statement; showing total debt instead",
+  "creditDetailDatesCompact": "Bills day {billingDay} · Due day {dueDay}",
+  "@creditDetailDatesCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      },
+      "dueDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailBillingDayCompact": "Bills day {billingDay}",
+  "@creditDetailBillingDayCompact": {
+    "placeholders": {
+      "billingDay": {
+        "type": "int"
+      }
+    }
+  },
+  "creditDetailRuleCurrentPill": "Billing day in current",
+  "creditDetailPaymentDayCountdown": "Day {day} · {countdown}",
+  "@creditDetailPaymentDayCountdown": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "creditCardBillingDayRequired": "Please select a billing day",
+  "creditCardPaymentDueDayRequired": "Please select a payment due day",
+  "creditCardDaysSoftHint": "Add billing and payment due days to enable current statement and payment reminders",
+  "creditDetailBillingDayMissingTitle": "Billing day not set · Statement disabled",
+  "creditDetailBillingDayMissingBody": "Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.",
+  "creditDetailPaymentDueMissingTitle": "Payment due day not set · Reminders disabled",
+  "creditDetailPaymentDueMissingBody": "Add a payment due day to show due countdown and enable payment reminders.",
+  "creditListBillingDayMissingTag": "Set billing day ›",
+  "creditListPaymentDueMissingTag": "Set due day ›",
+  "categoryPickerUseParent": "Use \"{name}\"",
+  "@categoryPickerUseParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsCategoryUnspecified": "Unspecified",
+  "categoryDetailBackToFamily": "View all",
+  "categoryDetailDirectOnlyHint": "Direct transactions only",
+  "updateBannerAction": "Update",
+  "updateAvailablePill": "New {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agentRecordNotSaved": "This transaction was not saved. Please try again.",
+  "aiCloudConsentRequired": "Choose a cloud provider in AI Settings and consent to data sharing.",
+  "aiOnDeviceProvider": "On-device",
+  "aiOnDeviceModelSize": "Text model · about {size}",
+  "@aiOnDeviceModelSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceBaseSize": "Base model · about {size}",
+  "@aiOnDeviceBaseSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceBaseRemoveConfirm": "Removing the base model pauses on-device text and image understanding. Download it again to resume.",
+  "aiOnDeviceVisionTitle": "Vision extension",
+  "aiOnDeviceVisionSize": "About {size} · requires the base model",
+  "@aiOnDeviceVisionSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionNeedsBase": "Download the base model first.",
+  "aiOnDeviceVisionDownload": "Download vision extension",
+  "aiOnDeviceVisionTest": "Test image understanding",
+  "aiOnDeviceVisionTestPassed": "Test passed. The on-device model recognized the sample image.",
+  "aiOnDeviceVisionRemove": "Remove vision extension",
+  "aiOnDeviceVisionRemoveConfirm": "Removing the vision extension pauses on-device image understanding. Download it again to resume.",
+  "aiOnDeviceVisionChooseHint": "Choose On device under Image understanding to recognize bills offline.",
+  "aiOnDeviceVisionRecovery": "On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.",
+  "aiOnDeviceInvalidImage": "Couldn't read this image. Choose another image and try again.",
+  "aiOnDeviceSpeechSize": "Speech model · about {size}",
+  "@aiOnDeviceSpeechSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechDownload": "Download speech model",
+  "aiOnDeviceSpeechTest": "Test speech to text",
+  "aiOnDeviceSpeechTestPassed": "Sample transcript: {transcript}",
+  "@aiOnDeviceSpeechTestPassed": {
+    "placeholders": {
+      "transcript": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechRemove": "Remove speech model",
+  "aiOnDeviceSpeechRemoveConfirm": "Removing the speech model pauses on-device transcription. Download it again to resume.",
+  "aiOnDeviceSpeechChooseHint": "Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.",
+  "aiOnDeviceSpeechRecovery": "On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.",
+  "aiOnDeviceInvalidAudio": "Couldn't read the recording. Please record a new clip.",
+  "aiOnDevicePending": "Download required",
+  "aiOnDeviceDownloading": "Downloading model",
+  "aiOnDevicePaused": "Download paused",
+  "aiOnDeviceVerifying": "Verifying model file",
+  "aiOnDeviceReady": "Ready",
+  "aiOnDeviceDownloadFailed": "Download interrupted. Check your connection and try again.",
+  "aiOnDeviceIntegrityFailed": "Model verification failed. Download the model again.",
+  "aiOnDeviceStorageFailed": "Couldn't access the model. Check available storage and try again.",
+  "aiOnDeviceDownload": "Download model",
+  "aiOnDeviceResume": "Resume download",
+  "aiOnDevicePause": "Pause",
+  "aiOnDeviceRemove": "Remove model",
+  "aiOnDeviceRemoveConfirm": "Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.",
+  "aiOnDeviceTest": "Test model",
+  "aiOnDeviceTestPassed": "Test passed. The on-device model completed the sample tool call.",
+  "aiOnDeviceDownloadHint": "Once installed, the model can run text chat offline.",
+  "aiOnDeviceChooseHint": "Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.",
+  "aiOnDeviceUnsupported": "On-device models are unavailable on this device or app build.",
+  "aiOnDeviceRecovery": "The on-device model is unavailable. Check the model in AI Settings or select another text provider.",
+  "aiOnDeviceContextTooLong": "This conversation is too long for the on-device model. Shorten your request or start a new chat.",
+  "aiOnDeviceTimedOut": "The on-device model timed out. Try again.",
+  "aiOnDeviceFailed": "The on-device model couldn't complete the request. Try again.",
   "smartBillingGroupAiAndTasks": "AI & Tasks",
   "smartBillingGroupExecution": "Recognition & Saving",
   "smartBillingGroupAutomation": "System Automation",
@@ -5922,19 +6192,25 @@
   "aiTaskBadgePending": "{count} to review",
   "@aiTaskBadgePending": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeRunning": "{count} running",
   "@aiTaskBadgeRunning": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeFailed": "{count} failed",
   "@aiTaskBadgeFailed": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBadgeHistory": "7-day history",
@@ -5945,32 +6221,42 @@
   "aiTaskHomeBannerPendingTitle": "{count} AI bill(s) to confirm",
   "@aiTaskHomeBannerPendingTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerPendingDetail": "Tap to check receipt or transcript and save",
   "aiTaskHomeBannerPendingWithRunning": "{runningCount} more running in background",
   "@aiTaskHomeBannerPendingWithRunning": {
     "placeholders": {
-      "runningCount": { "type": "int" }
+      "runningCount": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerRunningTitle": "AI recognizing in background ({count})",
   "@aiTaskHomeBannerRunningTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerRunningDetail": "{source} · You can keep using the app",
   "@aiTaskHomeBannerRunningDetail": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "aiTaskHomeBannerFailedTitle": "{count} AI task(s) need attention",
   "@aiTaskHomeBannerFailedTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskHomeBannerFailedDetail": "Retry or record manually with the original receipt",
@@ -5985,7 +6271,9 @@
   "aiTaskStageQueued": "Queued ({ahead} ahead)",
   "@aiTaskStageQueued": {
     "placeholders": {
-      "ahead": { "type": "int" }
+      "ahead": {
+        "type": "int"
+      }
     }
   },
   "aiTaskStagePreparing": "Preparing input…",
@@ -6009,7 +6297,9 @@
   "aiTaskActionConfirmSelected": "Confirm ({count})",
   "@aiTaskActionConfirmSelected": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskActionConfirmAll": "Confirm All",
@@ -6026,7 +6316,9 @@
   "aiTaskBatchSummary": "{count} selected to confirm",
   "@aiTaskBatchSummary": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskBatchSub": "Saves to ledger and syncs immediately",
@@ -6034,7 +6326,9 @@
   "aiTaskConfirmAllDialogBody": "{count} pending draft(s) will be written to your ledger and synced.",
   "@aiTaskConfirmAllDialogBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskStatusFailedBadge": "Failed",
@@ -6059,14 +6353,20 @@
   "aiTaskToastConfirmedCount": "Saved {count} bill(s)",
   "@aiTaskToastConfirmedCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastConfirmedPartial": "Saved {confirmed}, skipped {skipped} needing attention",
   "@aiTaskToastConfirmedPartial": {
     "placeholders": {
-      "confirmed": { "type": "int" },
-      "skipped": { "type": "int" }
+      "confirmed": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastDiscarded": "Ignored and cleaned staged media",
@@ -6077,32 +6377,42 @@
   "aiTaskToastPendingReady": "AI finished: {count} bill(s) ready to review",
   "@aiTaskToastPendingReady": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskToastAutoBooked": "Auto-saved in background: {amount}",
   "@aiTaskToastAutoBooked": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "aiTaskToastFailed": "Background recognition failed; retry in Task Center",
   "aiTaskEditorBannerVoice": "Transcript: {text}",
   "@aiTaskEditorBannerVoice": {
     "placeholders": {
-      "text": { "type": "String" }
+      "text": {
+        "type": "String"
+      }
     }
   },
   "aiTaskEditorBannerImage": "{source} receipt attached automatically on save",
   "@aiTaskEditorBannerImage": {
     "placeholders": {
-      "source": { "type": "String" }
+      "source": {
+        "type": "String"
+      }
     }
   },
   "aiTaskEditorBannerText": "Source text: {text}",
   "@aiTaskEditorBannerText": {
     "placeholders": {
-      "text": { "type": "String" }
+      "text": {
+        "type": "String"
+      }
     }
   },
   "aiTaskNotifyChannelName": "AI Recognition Tasks",
@@ -6111,20 +6421,28 @@
   "aiTaskBgServiceBody": "{count} task(s) remaining in background queue",
   "@aiTaskBgServiceBody": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskNotifyPendingTitle": "{count} AI bill(s) to confirm",
   "@aiTaskNotifyPendingTitle": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "aiTaskNotifyPendingBody": "{amount} · {note}. Tap to review in Task Center",
   "@aiTaskNotifyPendingBody": {
     "placeholders": {
-      "amount": { "type": "String" },
-      "note": { "type": "String" }
+      "amount": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
     }
   },
   "aiTaskNotifyTapToReview": "Tap to review in AI Task Center",
@@ -6137,7 +6455,9 @@
   "storageClearAiTaskCacheMessage": "Clears finished or expired AI task files ({size}). Active and pending tasks are kept safe.",
   "@storageClearAiTaskCacheMessage": {
     "placeholders": {
-      "size": { "type": "String" }
+      "size": {
+        "type": "String"
+      }
     }
   }
 }

@@ -3136,7 +3136,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportTitle => '导出';
 
   @override
-  String get exportDescription => '支持导出的数据类型：\n• 交易记录（收入/支出/转账）\n• 分类信息\n• 账户信息\n\n点击下方按钮选择保存位置，开始导出当前账本为 CSV 文件。';
+  String get exportDescription => '将所选账本的账单导出为 CSV。';
+
+  @override
+  String get exportDateRange => '时间范围';
+
+  @override
+  String get exportAllDates => '全部时间';
+
+  @override
+  String get exportThisMonth => '本月';
+
+  @override
+  String get exportLastMonth => '上月';
+
+  @override
+  String get exportCustomDates => '自定义';
+
+  @override
+  String get exportCustomDateRangeTitle => '自定义时间范围';
+
+  @override
+  String get exportCountingTransactions => '正在统计账单…';
+
+  @override
+  String get exportRetryCount => '重试';
+
+  @override
+  String get exportCountFailed => '无法统计账单笔数。';
+
+  @override
+  String get exportEmptyRange => '该时间范围内没有账单，CSV 将保留表头。';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '导出 $countString 笔';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '导出并分享 $countString 笔';
+  }
 
   @override
   String get exportButtonIOS => '导出并分享';
@@ -5823,14 +5869,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentRecordIncomplete => '未识别到完整的记账信息，请补充金额和用途后重试。';
 
   @override
-  String get agentRecordNotSaved => '这笔账未写入账本，请重试。';
-
-  @override
-  String agentRecordChooseSubcategory(String parent, String choices) {
-    return '这次还没记账。请在原记账内容里加上「$parent」下的一个子分类，再发给我。可选分类有 $choices。';
-  }
-
-  @override
   String agentRecordCreated(int count) {
     return '已创建 $count 笔账单。';
   }
@@ -6155,157 +6193,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiAdvancedSettingsDesc => '自定义账单识别提示词';
-
-  @override
-  String get aiCloudConsentRequired => '请在 AI 设置中选择云端服务商并同意数据共享。';
-
-  @override
-  String get aiOnDeviceProvider => '本机';
-
-  @override
-  String aiOnDeviceModelSize(String size) {
-    return '文本模型 · 约 $size';
-  }
-
-  @override
-  String aiOnDeviceBaseSize(String size) {
-    return '基础模型 · 约 $size';
-  }
-
-  @override
-  String get aiOnDeviceBaseRemoveConfirm => '移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。';
-
-  @override
-  String get aiOnDeviceVisionTitle => '视觉扩展';
-
-  @override
-  String aiOnDeviceVisionSize(String size) {
-    return '约 $size · 与基础模型配合使用';
-  }
-
-  @override
-  String get aiOnDeviceVisionNeedsBase => '请先下载基础模型';
-
-  @override
-  String get aiOnDeviceVisionDownload => '下载视觉扩展';
-
-  @override
-  String get aiOnDeviceVisionTest => '测试图片理解';
-
-  @override
-  String get aiOnDeviceVisionTestPassed => '测试通过，本机模型已识别示例图片。';
-
-  @override
-  String get aiOnDeviceVisionRemove => '移除视觉扩展';
-
-  @override
-  String get aiOnDeviceVisionRemoveConfirm => '移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。';
-
-  @override
-  String get aiOnDeviceVisionChooseHint => '在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。';
-
-  @override
-  String get aiOnDeviceVisionRecovery => '本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。';
-
-  @override
-  String get aiOnDeviceInvalidImage => '无法读取这张图片，请换一张重试。';
-
-  @override
-  String aiOnDeviceSpeechSize(String size) {
-    return '语音模型 · 约 $size';
-  }
-
-  @override
-  String get aiOnDeviceSpeechDownload => '下载语音模型';
-
-  @override
-  String get aiOnDeviceSpeechTest => '测试语音转文字';
-
-  @override
-  String aiOnDeviceSpeechTestPassed(String transcript) {
-    return '示例转写：$transcript';
-  }
-
-  @override
-  String get aiOnDeviceSpeechRemove => '移除语音模型';
-
-  @override
-  String get aiOnDeviceSpeechRemoveConfirm => '移除后，本机语音转文字会暂停使用。重新下载后可继续使用。';
-
-  @override
-  String get aiOnDeviceSpeechChooseHint => '在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。';
-
-  @override
-  String get aiOnDeviceSpeechRecovery => '本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。';
-
-  @override
-  String get aiOnDeviceInvalidAudio => '无法读取这段录音，请重新录制。';
-
-  @override
-  String get aiOnDevicePending => '待下载';
-
-  @override
-  String get aiOnDeviceDownloading => '正在下载模型';
-
-  @override
-  String get aiOnDevicePaused => '下载已暂停';
-
-  @override
-  String get aiOnDeviceVerifying => '正在校验模型文件';
-
-  @override
-  String get aiOnDeviceReady => '可使用';
-
-  @override
-  String get aiOnDeviceDownloadFailed => '下载中断，请检查网络后继续。';
-
-  @override
-  String get aiOnDeviceIntegrityFailed => '模型文件校验失败，请重新下载。';
-
-  @override
-  String get aiOnDeviceStorageFailed => '无法存取模型，请检查设备空间后重试。';
-
-  @override
-  String get aiOnDeviceDownload => '下载模型';
-
-  @override
-  String get aiOnDeviceResume => '继续下载';
-
-  @override
-  String get aiOnDevicePause => '暂停';
-
-  @override
-  String get aiOnDeviceRemove => '移除模型';
-
-  @override
-  String get aiOnDeviceRemoveConfirm => '移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。';
-
-  @override
-  String get aiOnDeviceTest => '测试模型';
-
-  @override
-  String get aiOnDeviceTestPassed => '测试通过，本机模型已完成示例工具调用。';
-
-  @override
-  String get aiOnDeviceDownloadHint => '安装模型后，文本对话可在离线时运行。';
-
-  @override
-  String get aiOnDeviceChooseHint => '在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。';
-
-  @override
-  String get aiOnDeviceUnsupported => '当前设备或 App 版本无法运行本机模型。';
-
-  @override
-  String get aiOnDeviceRecovery => '本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。';
-
-  @override
-  String get aiOnDeviceContextTooLong => '这次对话超出本机模型的处理长度。请缩短问题或开启新对话。';
-
-  @override
-  String get aiOnDeviceTimedOut => '本机模型处理超时，请重试。';
-
-  @override
-  String get aiOnDeviceFailed => '本机模型未能完成这次请求，请重试。';
 
   @override
   String get aiPromptEditEntry => '提示词编辑';
@@ -9096,7 +8983,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4RecordingCategoryColumnsScope => '在本机的收支记账页生效';
 
   @override
+  String get v4RecordingCategorySort => '分类排序';
+
+  @override
+  String get v4RecordingCategorySortCustom => '自定义';
+
+  @override
+  String get v4RecordingCategorySortCount => '按笔数';
+
+  @override
+  String get v4RecordingCategorySortRecent => '最近使用';
+
+  @override
+  String get v4RecordingCategorySortHint => '最近使用按当前账本的账单日期排序';
+
+  @override
   String get v4RecordingCalculationHint => '支持 + − × ÷ 四则运算';
+
+  @override
+  String v4RecordingActualAmount(String amount) {
+    return '实际入账：$amount';
+  }
 
   @override
   String get v4RecordingSaveNext => '再记一笔';
@@ -10917,6 +10824,403 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pollLoadFailed => '无法加载投票页，请检查网络或使用浏览器打开';
+
+  @override
+  String get creditStatementDueTitle => '本期应还';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · 已出账';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return '账单日 $billingDate · 还款日 $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return '账单日 $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return '账单日 每月$billingDay日 · 还款日 每月$dueDay日';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return '账单日 每月$billingDay日';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => '今天还款';
+
+  @override
+  String get creditStatementPaidOff => '已还清';
+
+  @override
+  String get creditStatementDetailsShort => '明细';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return '未出账消费 $amount（计入下期）';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => '账单日后暂无新增未出账消费';
+
+  @override
+  String get creditStatementRuleButton => '口径';
+
+  @override
+  String get creditStatementExpandBreakdown => '查看本期明细';
+
+  @override
+  String get creditStatementCollapseBreakdown => '收起本期明细';
+
+  @override
+  String get creditStatementCarryover => '上期结转';
+
+  @override
+  String get creditStatementOpeningOverpayment => '期初溢缴款';
+
+  @override
+  String get creditStatementCycleExpense => '本期消费';
+
+  @override
+  String get creditStatementCashOutSublabel => '其中含取现 / 转出';
+
+  @override
+  String get creditStatementCashOutBadge => '单独标注';
+
+  @override
+  String get creditStatementCycleRefund => '本期退款';
+
+  @override
+  String get creditStatementCycleRepayment => '周期内还款';
+
+  @override
+  String get creditStatementTotalDue => '本期应还合计';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => '归属规则：';
+
+  @override
+  String get creditStatementRuleModify => '修改';
+
+  @override
+  String get creditStatementDisclaimer => '按已记流水与设定账单日估算，账单日后的消费与还款计入下期，实际应还以银行为准。';
+
+  @override
+  String get creditStatementLoadFailed => '本期账单加载失败';
+
+  @override
+  String get creditStatementLoadFailedDetail => '总欠款不受影响，可重试读取本地账期统计。';
+
+  @override
+  String get creditBillingDayRuleTitle => '账单日当天消费归属';
+
+  @override
+  String get creditBillingDayRuleNextCycle => '计入下期（默认）';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => '计入本期';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => '账单日当天计入下期';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => '账单日当天计入本期';
+
+  @override
+  String get creditBillingDayRuleNeedDay => '请先选择账单日后再设置当天消费归属。';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return '账单日（每月$day日）当天消费计入下一账期，符合多数银行规则。';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return '账单日（每月$day日）当天消费计入当期账单。';
+  }
+
+  @override
+  String get creditDetailLimitAndAccount => '额度与账户';
+
+  @override
+  String get creditDetailAccountInfo => '账户信息';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '已用 $percent';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => '当前总欠款（计入净资产）';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => '当前溢缴款（计入净资产）';
+
+  @override
+  String get creditDetailUnbilledNextCycle => '未出账消费（计入下期）';
+
+  @override
+  String get creditDetailUnbilledLabel => '未出账消费';
+
+  @override
+  String get creditDetailUnbilledNone => '暂无';
+
+  @override
+  String get creditDetailTotalDebtLabel => '当前总欠款';
+
+  @override
+  String get creditDetailCardNoteLabel => '卡片备注';
+
+  @override
+  String get creditDetailPaymentDueLabel => '还款日';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => '设置账单日后可自动计算本期应还';
+
+  @override
+  String get creditDetailSetBillingDayAction => '去设置';
+
+  @override
+  String get creditDetailEstimateFootnote => '估算可用与本期应还均按已记流水计算，实际以银行为准。';
+
+  @override
+  String get creditDetailStatementFootnote => '按已记流水估算，实际应还以银行为准。';
+
+  @override
+  String get creditDetailStatementFallbackError => '本期账单计算失败，已回退展示总欠款';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return '每月$billingDay日出账 · $dueDay日还款';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return '每月$billingDay日出账';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => '账单日计入本期';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return '每月$day日 · $countdown';
+  }
+
+  @override
+  String get creditCardBillingDayRequired => '请选择账单日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '请选择还款日';
+
+  @override
+  String get creditCardDaysSoftHint => '补充账单日与还款日，以启用本期账单与还款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未设置账单日，本期账单未启用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '当前仅展示总欠款；补充账单日与还款日后，即可自动计算本期应还并开启还款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未设置还款日，还款提醒未启用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '补充还款日后，可显示还款倒计时并开启到期还款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未设账单日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未设还款日 ›';
+
+  @override
+  String categoryPickerUseParent(String name) {
+    return '使用「$name」';
+  }
+
+  @override
+  String get analyticsCategoryUnspecified => '未细分';
+
+  @override
+  String get categoryDetailBackToFamily => '查看全部';
+
+  @override
+  String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
+
+  @override
+  String get agentRecordNotSaved => '这笔账未写入账本，请重试。';
+
+  @override
+  String get aiCloudConsentRequired => '请在 AI 设置中选择云端服务商并同意数据共享。';
+
+  @override
+  String get aiOnDeviceProvider => '本机';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return '文本模型 · 约 $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return '基础模型 · 约 $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => '移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceVisionTitle => '视觉扩展';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return '约 $size · 与基础模型配合使用';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => '请先下载基础模型';
+
+  @override
+  String get aiOnDeviceVisionDownload => '下载视觉扩展';
+
+  @override
+  String get aiOnDeviceVisionTest => '测试图片理解';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => '测试通过，本机模型已识别示例图片。';
+
+  @override
+  String get aiOnDeviceVisionRemove => '移除视觉扩展';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => '移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => '在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。';
+
+  @override
+  String get aiOnDeviceVisionRecovery => '本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。';
+
+  @override
+  String get aiOnDeviceInvalidImage => '无法读取这张图片，请换一张重试。';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return '语音模型 · 约 $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => '下载语音模型';
+
+  @override
+  String get aiOnDeviceSpeechTest => '测试语音转文字';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return '示例转写：$transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => '移除语音模型';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => '移除后，本机语音转文字会暂停使用。重新下载后可继续使用。';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => '在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => '本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。';
+
+  @override
+  String get aiOnDeviceInvalidAudio => '无法读取这段录音，请重新录制。';
+
+  @override
+  String get aiOnDevicePending => '待下载';
+
+  @override
+  String get aiOnDeviceDownloading => '正在下载模型';
+
+  @override
+  String get aiOnDevicePaused => '下载已暂停';
+
+  @override
+  String get aiOnDeviceVerifying => '正在校验模型文件';
+
+  @override
+  String get aiOnDeviceReady => '可使用';
+
+  @override
+  String get aiOnDeviceDownloadFailed => '下载中断，请检查网络后继续。';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => '模型文件校验失败，请重新下载。';
+
+  @override
+  String get aiOnDeviceStorageFailed => '无法存取模型，请检查设备空间后重试。';
+
+  @override
+  String get aiOnDeviceDownload => '下载模型';
+
+  @override
+  String get aiOnDeviceResume => '继续下载';
+
+  @override
+  String get aiOnDevicePause => '暂停';
+
+  @override
+  String get aiOnDeviceRemove => '移除模型';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => '移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。';
+
+  @override
+  String get aiOnDeviceTest => '测试模型';
+
+  @override
+  String get aiOnDeviceTestPassed => '测试通过，本机模型已完成示例工具调用。';
+
+  @override
+  String get aiOnDeviceDownloadHint => '安装模型后，文本对话可在离线时运行。';
+
+  @override
+  String get aiOnDeviceChooseHint => '在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。';
+
+  @override
+  String get aiOnDeviceUnsupported => '当前设备或 App 版本无法运行本机模型。';
+
+  @override
+  String get aiOnDeviceRecovery => '本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。';
+
+  @override
+  String get aiOnDeviceContextTooLong => '这次对话超出本机模型的处理长度。请缩短问题或开启新对话。';
+
+  @override
+  String get aiOnDeviceTimedOut => '本机模型处理超时，请重试。';
+
+  @override
+  String get aiOnDeviceFailed => '本机模型未能完成这次请求，请重试。';
 
   @override
   String get smartBillingGroupAiAndTasks => 'AI 与任务';
@@ -13547,7 +13851,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryNameRequired => '請輸入分類名稱';
 
   @override
-  String get categoryNameTooLong => '分類名稱不能超過4個字';
+  String get categoryNameTooLong => '分類名稱不能超過10個字';
 
   @override
   String get categoryNameDuplicate => '分類名稱已存在';
@@ -14472,7 +14776,53 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get exportTitle => '匯出';
 
   @override
-  String get exportDescription => '支援匯出的資料類型：\n• 交易記錄（收入／支出／轉帳）\n• 分類資訊\n• 帳戶資訊\n\n點擊下方按鈕選擇儲存位置，開始匯出目前帳本為 CSV 檔案。';
+  String get exportDescription => '將所選帳本的帳單匯出為 CSV。';
+
+  @override
+  String get exportDateRange => '時間範圍';
+
+  @override
+  String get exportAllDates => '全部時間';
+
+  @override
+  String get exportThisMonth => '本月';
+
+  @override
+  String get exportLastMonth => '上月';
+
+  @override
+  String get exportCustomDates => '自訂';
+
+  @override
+  String get exportCustomDateRangeTitle => '自訂時間範圍';
+
+  @override
+  String get exportCountingTransactions => '正在統計帳單…';
+
+  @override
+  String get exportRetryCount => '重試';
+
+  @override
+  String get exportCountFailed => '無法統計帳單筆數。';
+
+  @override
+  String get exportEmptyRange => '該時間範圍內沒有帳單，CSV 將保留表頭。';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '匯出 $countString 筆';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '匯出並分享 $countString 筆';
+  }
 
   @override
   String get exportButtonIOS => '匯出並分享';
@@ -17159,14 +17509,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get agentRecordIncomplete => '未識別到完整的記帳資訊，請補充金額和用途後重試。';
 
   @override
-  String get agentRecordNotSaved => '這筆帳未寫入帳本，請重試。';
-
-  @override
-  String agentRecordChooseSubcategory(String parent, String choices) {
-    return '這次還沒記帳。請在原記帳內容裡加上「$parent」下的一個子分類，再傳給我。可選分類有 $choices。';
-  }
-
-  @override
   String agentRecordCreated(int count) {
     return '已建立 $count 筆帳單。';
   }
@@ -17491,157 +17833,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aiAdvancedSettingsDesc => '自訂帳單辨識提示詞';
-
-  @override
-  String get aiCloudConsentRequired => '請在 AI 設定中選擇雲端服務商並同意資料共享。';
-
-  @override
-  String get aiOnDeviceProvider => '本機';
-
-  @override
-  String aiOnDeviceModelSize(String size) {
-    return '文字模型 · 約 $size';
-  }
-
-  @override
-  String aiOnDeviceBaseSize(String size) {
-    return '基礎模型 · 約 $size';
-  }
-
-  @override
-  String get aiOnDeviceBaseRemoveConfirm => '移除基礎模型後，本機文字對話和圖片理解會暫停使用。重新下載後可繼續使用。';
-
-  @override
-  String get aiOnDeviceVisionTitle => '視覺擴充';
-
-  @override
-  String aiOnDeviceVisionSize(String size) {
-    return '約 $size · 與基礎模型搭配使用';
-  }
-
-  @override
-  String get aiOnDeviceVisionNeedsBase => '請先下載基礎模型';
-
-  @override
-  String get aiOnDeviceVisionDownload => '下載視覺擴充';
-
-  @override
-  String get aiOnDeviceVisionTest => '測試圖片理解';
-
-  @override
-  String get aiOnDeviceVisionTestPassed => '測試通過，本機模型已辨識示例圖片。';
-
-  @override
-  String get aiOnDeviceVisionRemove => '移除視覺擴充';
-
-  @override
-  String get aiOnDeviceVisionRemoveConfirm => '移除視覺擴充後，本機圖片理解會暫停使用。重新下載後可繼續使用。';
-
-  @override
-  String get aiOnDeviceVisionChooseHint => '在「能力綁定 → 圖片理解」選擇本機後，可離線辨識照片中的帳單。';
-
-  @override
-  String get aiOnDeviceVisionRecovery => '本機圖片理解暫時無法使用。請在 AI 設定中檢查基礎模型和視覺擴充，或選擇其他圖片服務商。';
-
-  @override
-  String get aiOnDeviceInvalidImage => '無法讀取這張圖片，請換一張重試。';
-
-  @override
-  String aiOnDeviceSpeechSize(String size) {
-    return '語音模型 · 約 $size';
-  }
-
-  @override
-  String get aiOnDeviceSpeechDownload => '下載語音模型';
-
-  @override
-  String get aiOnDeviceSpeechTest => '測試語音轉文字';
-
-  @override
-  String aiOnDeviceSpeechTestPassed(String transcript) {
-    return '範例轉寫：$transcript';
-  }
-
-  @override
-  String get aiOnDeviceSpeechRemove => '移除語音模型';
-
-  @override
-  String get aiOnDeviceSpeechRemoveConfirm => '移除後，本機語音轉文字會暫停使用。重新下載後可繼續使用。';
-
-  @override
-  String get aiOnDeviceSpeechChooseHint => '在「能力綁定 → 語音轉文字」選擇本機。將「文字對話」也選為本機，即可離線完成語音記帳。';
-
-  @override
-  String get aiOnDeviceSpeechRecovery => '本機語音轉文字暫時無法使用。請在 AI 設定中檢查語音模型，或選擇其他語音服務商。';
-
-  @override
-  String get aiOnDeviceInvalidAudio => '無法讀取這段錄音，請重新錄製。';
-
-  @override
-  String get aiOnDevicePending => '待下載';
-
-  @override
-  String get aiOnDeviceDownloading => '正在下載模型';
-
-  @override
-  String get aiOnDevicePaused => '下載已暫停';
-
-  @override
-  String get aiOnDeviceVerifying => '正在驗證模型檔案';
-
-  @override
-  String get aiOnDeviceReady => '可使用';
-
-  @override
-  String get aiOnDeviceDownloadFailed => '下載中斷，請檢查網路後繼續。';
-
-  @override
-  String get aiOnDeviceIntegrityFailed => '模型檔案驗證失敗，請重新下載。';
-
-  @override
-  String get aiOnDeviceStorageFailed => '無法存取模型，請檢查裝置空間後重試。';
-
-  @override
-  String get aiOnDeviceDownload => '下載模型';
-
-  @override
-  String get aiOnDeviceResume => '繼續下載';
-
-  @override
-  String get aiOnDevicePause => '暫停';
-
-  @override
-  String get aiOnDeviceRemove => '移除模型';
-
-  @override
-  String get aiOnDeviceRemoveConfirm => '移除模型會釋放儲存空間。若已選用本機，重新下載後可繼續使用，也可以手動切換服務商。';
-
-  @override
-  String get aiOnDeviceTest => '測試模型';
-
-  @override
-  String get aiOnDeviceTestPassed => '測試通過，本機模型已完成範例工具呼叫。';
-
-  @override
-  String get aiOnDeviceDownloadHint => '安裝模型後，文字對話可在離線時執行。';
-
-  @override
-  String get aiOnDeviceChooseHint => '在「能力綁定 → 文字對話」選擇本機後，AI 助手會使用此模型。';
-
-  @override
-  String get aiOnDeviceUnsupported => '目前裝置或 App 版本無法執行本機模型。';
-
-  @override
-  String get aiOnDeviceRecovery => '本機模型無法使用。請在 AI 設定中檢查模型，或選擇其他文字服務商。';
-
-  @override
-  String get aiOnDeviceContextTooLong => '這次對話超出本機模型的處理長度。請縮短問題或開啟新對話。';
-
-  @override
-  String get aiOnDeviceTimedOut => '本機模型處理逾時，請重試。';
-
-  @override
-  String get aiOnDeviceFailed => '本機模型未能完成這次請求，請重試。';
 
   @override
   String get aiPromptEditEntry => '提示詞編輯';
@@ -20432,7 +20623,27 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4RecordingCategoryColumnsScope => '在此裝置的收支記帳頁生效';
 
   @override
+  String get v4RecordingCategorySort => '分類排序';
+
+  @override
+  String get v4RecordingCategorySortCustom => '自訂';
+
+  @override
+  String get v4RecordingCategorySortCount => '按筆數';
+
+  @override
+  String get v4RecordingCategorySortRecent => '最近使用';
+
+  @override
+  String get v4RecordingCategorySortHint => '最近使用按目前帳本的帳單日期排序';
+
+  @override
   String get v4RecordingCalculationHint => '支援 + − × ÷ 四則運算';
+
+  @override
+  String v4RecordingActualAmount(String amount) {
+    return '實際入帳：$amount';
+  }
 
   @override
   String get v4RecordingSaveNext => '再記一筆';
@@ -22085,6 +22296,403 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pollLoadFailed => '無法載入投票頁，請檢查網路或使用瀏覽器開啟';
+
+  @override
+  String get creditStatementDueTitle => '本期應還';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · 已出帳';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return '結帳日 $billingDate · 繳款日 $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return '結帳日 $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return '結帳日 每月$billingDay日 · 繳款日 每月$dueDay日';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return '結帳日 每月$billingDay日';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => '今日繳款';
+
+  @override
+  String get creditStatementPaidOff => '已繳清';
+
+  @override
+  String get creditStatementDetailsShort => '明細';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return '未出帳消費 $amount（計入下期）';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => '結帳日後暫無新增未出帳消費';
+
+  @override
+  String get creditStatementRuleButton => '口徑';
+
+  @override
+  String get creditStatementExpandBreakdown => '查看本期明細';
+
+  @override
+  String get creditStatementCollapseBreakdown => '收起本期明細';
+
+  @override
+  String get creditStatementCarryover => '上期結轉';
+
+  @override
+  String get creditStatementOpeningOverpayment => '期初溢繳款';
+
+  @override
+  String get creditStatementCycleExpense => '本期消費';
+
+  @override
+  String get creditStatementCashOutSublabel => '其中含預借現金 / 轉出';
+
+  @override
+  String get creditStatementCashOutBadge => '單獨標註';
+
+  @override
+  String get creditStatementCycleRefund => '本期退款';
+
+  @override
+  String get creditStatementCycleRepayment => '週期內還款';
+
+  @override
+  String get creditStatementTotalDue => '本期應還合計';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => '歸屬規則：';
+
+  @override
+  String get creditStatementRuleModify => '修改';
+
+  @override
+  String get creditStatementDisclaimer => '依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。';
+
+  @override
+  String get creditStatementLoadFailed => '本期帳單載入失敗';
+
+  @override
+  String get creditStatementLoadFailedDetail => '總欠款不受影響，可重試讀取本地帳期統計。';
+
+  @override
+  String get creditBillingDayRuleTitle => '結帳日當天消費歸屬';
+
+  @override
+  String get creditBillingDayRuleNextCycle => '計入下期（預設）';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => '計入本期';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => '結帳日當天計入下期';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => '結帳日當天計入本期';
+
+  @override
+  String get creditBillingDayRuleNeedDay => '請先選擇結帳日後再設定當天消費歸屬。';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return '結帳日（每月$day日）當天消費計入下一帳期，符合多數銀行規則。';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return '結帳日（每月$day日）當天消費計入當期帳單。';
+  }
+
+  @override
+  String get creditDetailLimitAndAccount => '額度與帳戶';
+
+  @override
+  String get creditDetailAccountInfo => '帳戶資訊';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '已用 $percent';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => '目前總欠款（計入淨資產）';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => '目前溢繳款（計入淨資產）';
+
+  @override
+  String get creditDetailUnbilledNextCycle => '未出帳消費（計入下期）';
+
+  @override
+  String get creditDetailUnbilledLabel => '未出帳消費';
+
+  @override
+  String get creditDetailUnbilledNone => '暫無';
+
+  @override
+  String get creditDetailTotalDebtLabel => '目前總欠款';
+
+  @override
+  String get creditDetailCardNoteLabel => '卡片備註';
+
+  @override
+  String get creditDetailPaymentDueLabel => '繳款日';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => '設定結帳日後可自動計算本期應還';
+
+  @override
+  String get creditDetailSetBillingDayAction => '去設定';
+
+  @override
+  String get creditDetailEstimateFootnote => '估算可用與本期應還均依已記流水計算，實際以銀行為準。';
+
+  @override
+  String get creditDetailStatementFootnote => '依已記流水估算，實際應還以銀行為準。';
+
+  @override
+  String get creditDetailStatementFallbackError => '本期帳單計算失敗，已回退顯示總欠款';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return '每月$billingDay日結帳 · $dueDay日繳款';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return '每月$billingDay日結帳';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => '結帳日計入本期';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return '每月$day日 · $countdown';
+  }
+
+  @override
+  String get creditCardBillingDayRequired => '請選擇帳單日';
+
+  @override
+  String get creditCardPaymentDueDayRequired => '請選擇還款日';
+
+  @override
+  String get creditCardDaysSoftHint => '補充帳單日與還款日，以啟用本期帳單與還款提醒';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => '未設定結帳日，本期帳單未啟用';
+
+  @override
+  String get creditDetailBillingDayMissingBody => '目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => '未設定還款日，還款提醒未啟用';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => '補充還款日後，可顯示還款倒數並開啟到期還款提醒。';
+
+  @override
+  String get creditListBillingDayMissingTag => '未設結帳日 ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => '未設還款日 ›';
+
+  @override
+  String categoryPickerUseParent(String name) {
+    return '使用「$name」';
+  }
+
+  @override
+  String get analyticsCategoryUnspecified => '未細分';
+
+  @override
+  String get categoryDetailBackToFamily => '檢視全部';
+
+  @override
+  String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
+
+  @override
+  String get agentRecordNotSaved => '這筆帳未寫入帳本，請重試。';
+
+  @override
+  String get aiCloudConsentRequired => '請在 AI 設定中選擇雲端服務商並同意資料共享。';
+
+  @override
+  String get aiOnDeviceProvider => '本機';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return '文字模型 · 約 $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return '基礎模型 · 約 $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => '移除基礎模型後，本機文字對話和圖片理解會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceVisionTitle => '視覺擴充';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return '約 $size · 與基礎模型搭配使用';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => '請先下載基礎模型';
+
+  @override
+  String get aiOnDeviceVisionDownload => '下載視覺擴充';
+
+  @override
+  String get aiOnDeviceVisionTest => '測試圖片理解';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => '測試通過，本機模型已辨識示例圖片。';
+
+  @override
+  String get aiOnDeviceVisionRemove => '移除視覺擴充';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => '移除視覺擴充後，本機圖片理解會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => '在「能力綁定 → 圖片理解」選擇本機後，可離線辨識照片中的帳單。';
+
+  @override
+  String get aiOnDeviceVisionRecovery => '本機圖片理解暫時無法使用。請在 AI 設定中檢查基礎模型和視覺擴充，或選擇其他圖片服務商。';
+
+  @override
+  String get aiOnDeviceInvalidImage => '無法讀取這張圖片，請換一張重試。';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return '語音模型 · 約 $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => '下載語音模型';
+
+  @override
+  String get aiOnDeviceSpeechTest => '測試語音轉文字';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return '範例轉寫：$transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => '移除語音模型';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => '移除後，本機語音轉文字會暫停使用。重新下載後可繼續使用。';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => '在「能力綁定 → 語音轉文字」選擇本機。將「文字對話」也選為本機，即可離線完成語音記帳。';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => '本機語音轉文字暫時無法使用。請在 AI 設定中檢查語音模型，或選擇其他語音服務商。';
+
+  @override
+  String get aiOnDeviceInvalidAudio => '無法讀取這段錄音，請重新錄製。';
+
+  @override
+  String get aiOnDevicePending => '待下載';
+
+  @override
+  String get aiOnDeviceDownloading => '正在下載模型';
+
+  @override
+  String get aiOnDevicePaused => '下載已暫停';
+
+  @override
+  String get aiOnDeviceVerifying => '正在驗證模型檔案';
+
+  @override
+  String get aiOnDeviceReady => '可使用';
+
+  @override
+  String get aiOnDeviceDownloadFailed => '下載中斷，請檢查網路後繼續。';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => '模型檔案驗證失敗，請重新下載。';
+
+  @override
+  String get aiOnDeviceStorageFailed => '無法存取模型，請檢查裝置空間後重試。';
+
+  @override
+  String get aiOnDeviceDownload => '下載模型';
+
+  @override
+  String get aiOnDeviceResume => '繼續下載';
+
+  @override
+  String get aiOnDevicePause => '暫停';
+
+  @override
+  String get aiOnDeviceRemove => '移除模型';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => '移除模型會釋放儲存空間。若已選用本機，重新下載後可繼續使用，也可以手動切換服務商。';
+
+  @override
+  String get aiOnDeviceTest => '測試模型';
+
+  @override
+  String get aiOnDeviceTestPassed => '測試通過，本機模型已完成範例工具呼叫。';
+
+  @override
+  String get aiOnDeviceDownloadHint => '安裝模型後，文字對話可在離線時執行。';
+
+  @override
+  String get aiOnDeviceChooseHint => '在「能力綁定 → 文字對話」選擇本機後，AI 助手會使用此模型。';
+
+  @override
+  String get aiOnDeviceUnsupported => '目前裝置或 App 版本無法執行本機模型。';
+
+  @override
+  String get aiOnDeviceRecovery => '本機模型無法使用。請在 AI 設定中檢查模型，或選擇其他文字服務商。';
+
+  @override
+  String get aiOnDeviceContextTooLong => '這次對話超出本機模型的處理長度。請縮短問題或開啟新對話。';
+
+  @override
+  String get aiOnDeviceTimedOut => '本機模型處理逾時，請重試。';
+
+  @override
+  String get aiOnDeviceFailed => '本機模型未能完成這次請求，請重試。';
 
   @override
   String get smartBillingGroupAiAndTasks => 'AI 與任務';

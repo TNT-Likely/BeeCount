@@ -32,6 +32,7 @@ SCENARIOS = {
     'transaction-copy': 'integration_test/transaction_copy_live_test.dart',
     'transaction-move': 'integration_test/transaction_ledger_move_live_test.dart',
     'category-parent': 'integration_test/category_parent_live_test.dart',
+    'parent-category-recording': 'integration_test/parent_category_recording_live_test.dart',
     'category-delete': 'integration_test/category_delete_live_test.dart',
     'web-transaction-images': 'integration_test/web_transaction_images_live_test.dart',
     'mcp-receipt-attachments': 'integration_test/mcp_receipt_attachments_live_test.dart',
@@ -213,7 +214,7 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity):
                REGISTRATION_ENABLED='true', ALLOW_APP_RW_SCOPES='true',
                BACKUP_SCHEDULER_ENABLED='false', RAG_INDEX_REFRESH_INTERVAL_SECONDS='0',
                EXCHANGE_RATE_PROXY_ENABLED='false', EMBEDDING_API_KEY='',
-               **({'APP_VERSION': '1.11.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
+               **({'APP_VERSION': '1.12.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
                **paths)
     write_json(root / 'cloud-env.json', env)
     manifest['cloud_python'] = str(python)
@@ -400,7 +401,7 @@ def build(root, manifest, flutter):
     source = snapshot(root, manifest)
     build_args = [flutter, 'build', 'ios', '--debug', '--simulator']
     if manifest.get('scenario') == 'cloud-version-compatibility':
-        build_args += ['--build-name=4.1.0', '--build-number=410']
+        build_args += ['--build-name=4.2.0', '--build-number=420']
     if manifest.get('mode') != 'app-only':
         build_args += ['--target', SCENARIOS[manifest.get('scenario', 'transaction-copy')],
                        f'--dart-define-from-file={root / "defines.json"}']
@@ -765,7 +766,7 @@ def restart_check(root, manifest, flutter):
     with (root / 'raw-logs/normal-build.log').open('w') as log:
         normal_args = [flutter, 'build', 'ios', '--debug', '--simulator', '--target', 'lib/main.dart']
         if manifest.get('scenario') == 'cloud-version-compatibility':
-            normal_args += ['--build-name=4.1.0', '--build-number=410']
+            normal_args += ['--build-name=4.2.0', '--build-number=420']
         subprocess.run(normal_args, cwd=source, stdout=log, stderr=log, check=True)
     manifest['resolved_lock_sha256'] = hashlib.sha256((source / 'pubspec.lock').read_bytes()).hexdigest()
     app = source / 'build/ios/iphonesimulator/Runner.app'
@@ -845,6 +846,27 @@ def restart_check(root, manifest, flutter):
                 if child is None or child['parent_id'] != parent['id'] or child['level'] != 2:
                     raise ValueError('Normal App restart lost a stable child category relationship')
         rows = dict(transactions=rows, parent_name=parent['name'], child_sync_ids=report['child_sync_ids'])
+    elif manifest.get('scenario') == 'parent-category-recording':
+        with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
+            db.row_factory = sqlite3.Row
+            ledger_sync_id = report['ledger_sync_id']
+            parent_sync_id = report['parent_sync_id']
+            child_sync_id = report['child_sync_id']
+            direct = dict(db.execute(
+                'SELECT t.sync_id, t.amount FROM transactions t JOIN ledgers l ON l.id=t.ledger_id '
+                'WHERE l.sync_id=? AND t.category_sync_id_override=? AND t.category_id IS NULL',
+                (ledger_sync_id, parent_sync_id)))
+            expected = {report['app_transaction_sync_id']: 20,
+                        report['cloud_transaction_sync_id']: 25}
+            if direct != expected:
+                raise ValueError('Normal App restart changed the shared ledger direct transactions')
+            child = db.execute(
+                'SELECT level, parent_sync_id FROM shared_ledger_categories '
+                'WHERE ledger_sync_id=? AND sync_id=?', (ledger_sync_id, child_sync_id)).fetchone()
+            if child is None or child['level'] != 2 or child['parent_sync_id'] != parent_sync_id:
+                raise ValueError('Normal App restart lost the shared ledger category hierarchy')
+        rows = dict(direct_transactions=direct, parent_sync_id=parent_sync_id,
+                    child_sync_id=child_sync_id)
     elif manifest.get('scenario') == 'cloud-version-compatibility':
         expected_ids = set(report['expected_tx_sync_ids'])
         actual_ids = {r['sync_id'] for r in rows}

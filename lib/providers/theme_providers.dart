@@ -10,6 +10,7 @@ import '../styles/header_skins.dart';
 import '../skins/premium_skins.dart';
 import '../theme.dart';
 import '../providers.dart';
+import 'recording_category_sort_provider.dart';
 
 // 主题模式Provider（默认跟随系统）
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
@@ -623,6 +624,8 @@ void _pushAppearanceToCloud(Ref ref) {
         logger.info('theme_providers',
             'bound skin color pushed before appearance: $hex');
       }
+      final recordingSort =
+          ref.read(recordingCategorySortProvider.notifier).configuredSort;
       final appearance = <String, dynamic>{
         'header_decoration_style': ref.read(headerDecorationStyleProvider),
         'compact_amount': ref.read(compactAmountProvider),
@@ -633,6 +636,8 @@ void _pushAppearanceToCloud(Ref ref) {
         'note_history_scope': ref.read(noteHistoryScopeProvider).name,
         'note_history_sort': ref.read(noteHistorySortProvider).name,
         'note_history_limit': ref.read(noteHistoryLimitProvider),
+        if (recordingSort != null)
+          RecordingCategorySortPreference.preferenceKey: recordingSort.name,
       };
       await cloudProvider.updateMyProfileAppearance(appearance: appearance);
       logger.info(

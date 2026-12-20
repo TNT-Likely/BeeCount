@@ -161,6 +161,7 @@ class _BeeChoicePickerState<T> extends State<BeeChoicePicker<T>> {
             child: items.isEmpty
                 ? BeeEmptyState(title: widget.emptyLabel)
                 : ListView(
+                    primary: false,
                     shrinkWrap: true,
                     children: items
                         .map((i) => BeeMenuRow(

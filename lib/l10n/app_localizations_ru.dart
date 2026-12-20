@@ -3259,6 +3259,64 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exportDescription => 'Можно экспортировать:\n• Транзакции (доходы, расходы и переводы)\n• Категории\n• Счета\n\nНажмите кнопку ниже, чтобы выбрать место сохранения и экспортировать текущую ведомость в CSV.';
 
   @override
+  String get exportDateRange => 'Time range';
+
+  @override
+  String get exportAllDates => 'All time';
+
+  @override
+  String get exportThisMonth => 'This month';
+
+  @override
+  String get exportLastMonth => 'Last month';
+
+  @override
+  String get exportCustomDates => 'Custom';
+
+  @override
+  String get exportCustomDateRangeTitle => 'Custom time range';
+
+  @override
+  String get exportCountingTransactions => 'Counting transactions…';
+
+  @override
+  String get exportRetryCount => 'Retry';
+
+  @override
+  String get exportCountFailed => 'Couldn’t count the transactions.';
+
+  @override
+  String get exportEmptyRange => 'There are no transactions in this period. The CSV will contain the header row.';
+
+  @override
+  String exportCountedButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export $countString transactions',
+      one: 'Export 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exportCountedShareButton(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Export & share $countString transactions',
+      one: 'Export & share 1 transaction',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exportButtonIOS => 'Экспортировать и поделиться';
 
   @override
@@ -6015,14 +6073,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get agentRecordIncomplete => 'Не хватает данных о транзакции. Укажите сумму и назначение, затем попробуйте ещё раз.';
 
   @override
-  String get agentRecordNotSaved => 'This transaction was not saved. Please try again.';
-
-  @override
-  String agentRecordChooseSubcategory(String parent, String choices) {
-    return 'No entries were saved. Please add one of these $parent categories to your original request and send it again: $choices.';
-  }
-
-  @override
   String agentRecordCreated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6363,157 +6413,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiAdvancedSettingsDesc => 'Выбор модели, режим выполнения, локальная модель и подсказка';
-
-  @override
-  String get aiCloudConsentRequired => 'Choose a cloud provider in AI Settings and consent to data sharing.';
-
-  @override
-  String get aiOnDeviceProvider => 'On-device';
-
-  @override
-  String aiOnDeviceModelSize(String size) {
-    return 'Text model · about $size';
-  }
-
-  @override
-  String aiOnDeviceBaseSize(String size) {
-    return 'Base model · about $size';
-  }
-
-  @override
-  String get aiOnDeviceBaseRemoveConfirm => 'Removing the base model pauses on-device text and image understanding. Download it again to resume.';
-
-  @override
-  String get aiOnDeviceVisionTitle => 'Vision extension';
-
-  @override
-  String aiOnDeviceVisionSize(String size) {
-    return 'About $size · requires the base model';
-  }
-
-  @override
-  String get aiOnDeviceVisionNeedsBase => 'Download the base model first.';
-
-  @override
-  String get aiOnDeviceVisionDownload => 'Download vision extension';
-
-  @override
-  String get aiOnDeviceVisionTest => 'Test image understanding';
-
-  @override
-  String get aiOnDeviceVisionTestPassed => 'Test passed. The on-device model recognized the sample image.';
-
-  @override
-  String get aiOnDeviceVisionRemove => 'Remove vision extension';
-
-  @override
-  String get aiOnDeviceVisionRemoveConfirm => 'Removing the vision extension pauses on-device image understanding. Download it again to resume.';
-
-  @override
-  String get aiOnDeviceVisionChooseHint => 'Choose On device under Image understanding to recognize bills offline.';
-
-  @override
-  String get aiOnDeviceVisionRecovery => 'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.';
-
-  @override
-  String get aiOnDeviceInvalidImage => 'Couldn\'t read this image. Choose another image and try again.';
-
-  @override
-  String aiOnDeviceSpeechSize(String size) {
-    return 'Speech model · about $size';
-  }
-
-  @override
-  String get aiOnDeviceSpeechDownload => 'Download speech model';
-
-  @override
-  String get aiOnDeviceSpeechTest => 'Test speech to text';
-
-  @override
-  String aiOnDeviceSpeechTestPassed(String transcript) {
-    return 'Sample transcript: $transcript';
-  }
-
-  @override
-  String get aiOnDeviceSpeechRemove => 'Remove speech model';
-
-  @override
-  String get aiOnDeviceSpeechRemoveConfirm => 'Removing the speech model pauses on-device transcription. Download it again to resume.';
-
-  @override
-  String get aiOnDeviceSpeechChooseHint => 'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.';
-
-  @override
-  String get aiOnDeviceSpeechRecovery => 'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.';
-
-  @override
-  String get aiOnDeviceInvalidAudio => 'Couldn\'t read the recording. Please record a new clip.';
-
-  @override
-  String get aiOnDevicePending => 'Download required';
-
-  @override
-  String get aiOnDeviceDownloading => 'Downloading model';
-
-  @override
-  String get aiOnDevicePaused => 'Download paused';
-
-  @override
-  String get aiOnDeviceVerifying => 'Verifying model file';
-
-  @override
-  String get aiOnDeviceReady => 'Ready';
-
-  @override
-  String get aiOnDeviceDownloadFailed => 'Download interrupted. Check your connection and try again.';
-
-  @override
-  String get aiOnDeviceIntegrityFailed => 'Model verification failed. Download the model again.';
-
-  @override
-  String get aiOnDeviceStorageFailed => 'Couldn\'t access the model. Check available storage and try again.';
-
-  @override
-  String get aiOnDeviceDownload => 'Download model';
-
-  @override
-  String get aiOnDeviceResume => 'Resume download';
-
-  @override
-  String get aiOnDevicePause => 'Pause';
-
-  @override
-  String get aiOnDeviceRemove => 'Remove model';
-
-  @override
-  String get aiOnDeviceRemoveConfirm => 'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.';
-
-  @override
-  String get aiOnDeviceTest => 'Test model';
-
-  @override
-  String get aiOnDeviceTestPassed => 'Test passed. The on-device model completed the sample tool call.';
-
-  @override
-  String get aiOnDeviceDownloadHint => 'Once installed, the model can run text chat offline.';
-
-  @override
-  String get aiOnDeviceChooseHint => 'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.';
-
-  @override
-  String get aiOnDeviceUnsupported => 'On-device models are unavailable on this device or app build.';
-
-  @override
-  String get aiOnDeviceRecovery => 'The on-device model is unavailable. Check the model in AI Settings or select another text provider.';
-
-  @override
-  String get aiOnDeviceContextTooLong => 'This conversation is too long for the on-device model. Shorten your request or start a new chat.';
-
-  @override
-  String get aiOnDeviceTimedOut => 'The on-device model timed out. Try again.';
-
-  @override
-  String get aiOnDeviceFailed => 'The on-device model couldn\'t complete the request. Try again.';
 
   @override
   String get aiPromptEditEntry => 'Редактор подсказки';
@@ -9476,7 +9375,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get v4RecordingCategoryColumnsScope => 'Applies to income and expense entry on this device';
 
   @override
+  String get v4RecordingCategorySort => 'Category order';
+
+  @override
+  String get v4RecordingCategorySortCustom => 'Custom';
+
+  @override
+  String get v4RecordingCategorySortCount => 'By count';
+
+  @override
+  String get v4RecordingCategorySortRecent => 'Recent';
+
+  @override
+  String get v4RecordingCategorySortHint => 'Recent uses transaction dates in the current ledger';
+
+  @override
   String get v4RecordingCalculationHint => 'Для расчётов: + − × ÷';
+
+  @override
+  String v4RecordingActualAmount(String amount) {
+    return 'Recorded amount: $amount';
+  }
 
   @override
   String get v4RecordingSaveNext => 'Ещё одну';
@@ -11439,6 +11358,403 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pollLoadFailed => 'Unable to load the poll. Check your network or open it in your browser.';
+
+  @override
+  String get creditStatementDueTitle => 'Statement due';
+
+  @override
+  String creditStatementBilledRange(String range) {
+    return '$range · Billed';
+  }
+
+  @override
+  String creditStatementDatesShort(String billingDate, String dueDate) {
+    return 'Bill $billingDate · Due $dueDate';
+  }
+
+  @override
+  String creditStatementBillDateOnly(String billingDate) {
+    return 'Bill $billingDate';
+  }
+
+  @override
+  String creditStatementDatesMonthly(int billingDay, int dueDay) {
+    return 'Statement day $billingDay · Due day $dueDay';
+  }
+
+  @override
+  String creditStatementBillingDayOnly(int billingDay) {
+    return 'Statement day $billingDay';
+  }
+
+  @override
+  String creditStatementDaysLeft(int days) {
+    return '${days}d left';
+  }
+
+  @override
+  String get creditStatementDueTodayShort => 'Due today';
+
+  @override
+  String get creditStatementPaidOff => 'Paid off';
+
+  @override
+  String get creditStatementDetailsShort => 'Details';
+
+  @override
+  String creditStatementUnbilledHint(String amount) {
+    return 'Unbilled spending $amount (next cycle)';
+  }
+
+  @override
+  String get creditStatementNoUnbilledHint => 'No new unbilled spending since statement date';
+
+  @override
+  String get creditStatementRuleButton => 'Rule';
+
+  @override
+  String get creditStatementExpandBreakdown => 'Show statement breakdown';
+
+  @override
+  String get creditStatementCollapseBreakdown => 'Hide statement breakdown';
+
+  @override
+  String get creditStatementCarryover => 'Previous carryover';
+
+  @override
+  String get creditStatementOpeningOverpayment => 'Opening credit';
+
+  @override
+  String get creditStatementCycleExpense => 'Cycle spending';
+
+  @override
+  String get creditStatementCashOutSublabel => 'Includes cash advance / transfer out';
+
+  @override
+  String get creditStatementCashOutBadge => 'Noted';
+
+  @override
+  String get creditStatementCycleRefund => 'Cycle refunds';
+
+  @override
+  String get creditStatementCycleRepayment => 'Cycle repayments';
+
+  @override
+  String get creditStatementTotalDue => 'Total statement due';
+
+  @override
+  String get creditStatementRuleSummaryPrefix => 'Rule: ';
+
+  @override
+  String get creditStatementRuleModify => 'Edit';
+
+  @override
+  String get creditStatementDisclaimer => 'Estimated from recorded transactions and statement day. Post-statement spending and repayments roll into the next cycle; refer to your bank statement.';
+
+  @override
+  String get creditStatementLoadFailed => 'Failed to load statement';
+
+  @override
+  String get creditStatementLoadFailedDetail => 'Total debt is unaffected. Retry to recalculate the local billing cycle.';
+
+  @override
+  String get creditBillingDayRuleTitle => 'Statement-day transactions';
+
+  @override
+  String get creditBillingDayRuleNextCycle => 'Next cycle (default)';
+
+  @override
+  String get creditBillingDayRuleCurrentCycle => 'Current cycle';
+
+  @override
+  String get creditBillingDayRuleNextCycleShort => 'Statement day counts toward next cycle';
+
+  @override
+  String get creditBillingDayRuleCurrentCycleShort => 'Statement day counts toward current cycle';
+
+  @override
+  String get creditBillingDayRuleNeedDay => 'Select a statement day first to configure same-day attribution.';
+
+  @override
+  String creditBillingDayRuleNextCycleDesc(int day) {
+    return 'Transactions on day $day are counted in the next billing cycle (standard for most banks).';
+  }
+
+  @override
+  String creditBillingDayRuleCurrentCycleDesc(int day) {
+    return 'Transactions on day $day are counted in the current billing cycle.';
+  }
+
+  @override
+  String get creditDetailLimitAndAccount => 'Credit & Account';
+
+  @override
+  String get creditDetailAccountInfo => 'Account Info';
+
+  @override
+  String creditDetailUsedPercent(String percent) {
+    return '$percent used';
+  }
+
+  @override
+  String get creditDetailTotalDebtNetWorth => 'Total Debt (in Net Worth)';
+
+  @override
+  String get creditDetailOverpaymentNetWorth => 'Overpayment (in Net Worth)';
+
+  @override
+  String get creditDetailUnbilledNextCycle => 'Unbilled (Next Cycle)';
+
+  @override
+  String get creditDetailUnbilledLabel => 'Unbilled';
+
+  @override
+  String get creditDetailUnbilledNone => 'None';
+
+  @override
+  String get creditDetailTotalDebtLabel => 'Total Debt';
+
+  @override
+  String get creditDetailCardNoteLabel => 'Note';
+
+  @override
+  String get creditDetailPaymentDueLabel => 'Payment Due';
+
+  @override
+  String get creditDetailSetBillingDayPrompt => 'Set a billing day to calculate statement due';
+
+  @override
+  String get creditDetailSetBillingDayAction => 'Set up';
+
+  @override
+  String get creditDetailEstimateFootnote => 'Available credit and statement due are estimated from recorded transactions; refer to your bank statement.';
+
+  @override
+  String get creditDetailStatementFootnote => 'Estimated from recorded transactions; refer to your bank statement.';
+
+  @override
+  String get creditDetailStatementFallbackError => 'Failed to load statement; showing total debt instead';
+
+  @override
+  String creditDetailDatesCompact(int billingDay, int dueDay) {
+    return 'Bills day $billingDay · Due day $dueDay';
+  }
+
+  @override
+  String creditDetailBillingDayCompact(int billingDay) {
+    return 'Bills day $billingDay';
+  }
+
+  @override
+  String get creditDetailRuleCurrentPill => 'Billing day in current';
+
+  @override
+  String creditDetailPaymentDayCountdown(int day, String countdown) {
+    return 'Day $day · $countdown';
+  }
+
+  @override
+  String get creditCardBillingDayRequired => 'Please select a billing day';
+
+  @override
+  String get creditCardPaymentDueDayRequired => 'Please select a payment due day';
+
+  @override
+  String get creditCardDaysSoftHint => 'Add billing and payment due days to enable current statement and payment reminders';
+
+  @override
+  String get creditDetailBillingDayMissingTitle => 'Billing day not set · Statement disabled';
+
+  @override
+  String get creditDetailBillingDayMissingBody => 'Only total debt is shown. Add billing and payment due days to calculate statement due and enable reminders.';
+
+  @override
+  String get creditDetailPaymentDueMissingTitle => 'Payment due day not set · Reminders disabled';
+
+  @override
+  String get creditDetailPaymentDueMissingBody => 'Add a payment due day to show due countdown and enable payment reminders.';
+
+  @override
+  String get creditListBillingDayMissingTag => 'Set billing day ›';
+
+  @override
+  String get creditListPaymentDueMissingTag => 'Set due day ›';
+
+  @override
+  String categoryPickerUseParent(String name) {
+    return 'Use \"$name\"';
+  }
+
+  @override
+  String get analyticsCategoryUnspecified => 'Unspecified';
+
+  @override
+  String get categoryDetailBackToFamily => 'View all';
+
+  @override
+  String get categoryDetailDirectOnlyHint => 'Direct transactions only';
+
+  @override
+  String get updateBannerAction => 'Update';
+
+  @override
+  String updateAvailablePill(String version) {
+    return 'New $version';
+  }
+
+  @override
+  String get agentRecordNotSaved => 'This transaction was not saved. Please try again.';
+
+  @override
+  String get aiCloudConsentRequired => 'Choose a cloud provider in AI Settings and consent to data sharing.';
+
+  @override
+  String get aiOnDeviceProvider => 'On-device';
+
+  @override
+  String aiOnDeviceModelSize(String size) {
+    return 'Text model · about $size';
+  }
+
+  @override
+  String aiOnDeviceBaseSize(String size) {
+    return 'Base model · about $size';
+  }
+
+  @override
+  String get aiOnDeviceBaseRemoveConfirm => 'Removing the base model pauses on-device text and image understanding. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceVisionTitle => 'Vision extension';
+
+  @override
+  String aiOnDeviceVisionSize(String size) {
+    return 'About $size · requires the base model';
+  }
+
+  @override
+  String get aiOnDeviceVisionNeedsBase => 'Download the base model first.';
+
+  @override
+  String get aiOnDeviceVisionDownload => 'Download vision extension';
+
+  @override
+  String get aiOnDeviceVisionTest => 'Test image understanding';
+
+  @override
+  String get aiOnDeviceVisionTestPassed => 'Test passed. The on-device model recognized the sample image.';
+
+  @override
+  String get aiOnDeviceVisionRemove => 'Remove vision extension';
+
+  @override
+  String get aiOnDeviceVisionRemoveConfirm => 'Removing the vision extension pauses on-device image understanding. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceVisionChooseHint => 'Choose On device under Image understanding to recognize bills offline.';
+
+  @override
+  String get aiOnDeviceVisionRecovery => 'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.';
+
+  @override
+  String get aiOnDeviceInvalidImage => 'Couldn\'t read this image. Choose another image and try again.';
+
+  @override
+  String aiOnDeviceSpeechSize(String size) {
+    return 'Speech model · about $size';
+  }
+
+  @override
+  String get aiOnDeviceSpeechDownload => 'Download speech model';
+
+  @override
+  String get aiOnDeviceSpeechTest => 'Test speech to text';
+
+  @override
+  String aiOnDeviceSpeechTestPassed(String transcript) {
+    return 'Sample transcript: $transcript';
+  }
+
+  @override
+  String get aiOnDeviceSpeechRemove => 'Remove speech model';
+
+  @override
+  String get aiOnDeviceSpeechRemoveConfirm => 'Removing the speech model pauses on-device transcription. Download it again to resume.';
+
+  @override
+  String get aiOnDeviceSpeechChooseHint => 'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.';
+
+  @override
+  String get aiOnDeviceSpeechRecovery => 'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.';
+
+  @override
+  String get aiOnDeviceInvalidAudio => 'Couldn\'t read the recording. Please record a new clip.';
+
+  @override
+  String get aiOnDevicePending => 'Download required';
+
+  @override
+  String get aiOnDeviceDownloading => 'Downloading model';
+
+  @override
+  String get aiOnDevicePaused => 'Download paused';
+
+  @override
+  String get aiOnDeviceVerifying => 'Verifying model file';
+
+  @override
+  String get aiOnDeviceReady => 'Ready';
+
+  @override
+  String get aiOnDeviceDownloadFailed => 'Download interrupted. Check your connection and try again.';
+
+  @override
+  String get aiOnDeviceIntegrityFailed => 'Model verification failed. Download the model again.';
+
+  @override
+  String get aiOnDeviceStorageFailed => 'Couldn\'t access the model. Check available storage and try again.';
+
+  @override
+  String get aiOnDeviceDownload => 'Download model';
+
+  @override
+  String get aiOnDeviceResume => 'Resume download';
+
+  @override
+  String get aiOnDevicePause => 'Pause';
+
+  @override
+  String get aiOnDeviceRemove => 'Remove model';
+
+  @override
+  String get aiOnDeviceRemoveConfirm => 'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.';
+
+  @override
+  String get aiOnDeviceTest => 'Test model';
+
+  @override
+  String get aiOnDeviceTestPassed => 'Test passed. The on-device model completed the sample tool call.';
+
+  @override
+  String get aiOnDeviceDownloadHint => 'Once installed, the model can run text chat offline.';
+
+  @override
+  String get aiOnDeviceChooseHint => 'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.';
+
+  @override
+  String get aiOnDeviceUnsupported => 'On-device models are unavailable on this device or app build.';
+
+  @override
+  String get aiOnDeviceRecovery => 'The on-device model is unavailable. Check the model in AI Settings or select another text provider.';
+
+  @override
+  String get aiOnDeviceContextTooLong => 'This conversation is too long for the on-device model. Shorten your request or start a new chat.';
+
+  @override
+  String get aiOnDeviceTimedOut => 'The on-device model timed out. Try again.';
+
+  @override
+  String get aiOnDeviceFailed => 'The on-device model couldn\'t complete the request. Try again.';
 
   @override
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
