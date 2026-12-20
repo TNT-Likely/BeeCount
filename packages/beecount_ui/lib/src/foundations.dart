@@ -449,9 +449,15 @@ class BeeStatus extends StatelessWidget {
       this.action,
       this.icon,
       this.onDismiss,
-      this.dismissLabel});
+      this.dismissLabel,
+      this.detailMaxLines,
+      this.detailOverflow});
   final String label;
   final String? detail;
+
+  /// Detail line limit; null keeps the existing wrapping behavior.
+  final int? detailMaxLines;
+  final TextOverflow? detailOverflow;
   final BeeTone tone;
   final Widget? action, icon;
   final VoidCallback? onDismiss;
@@ -491,6 +497,8 @@ class BeeStatus extends StatelessWidget {
                         height: 1.5)),
                 if (detail != null)
                   Text(detail!,
+                      maxLines: detailMaxLines,
+                      overflow: detailOverflow,
                       style: TextStyle(
                           fontSize: 11, color: Theme.of(context).hintColor))
               ])),

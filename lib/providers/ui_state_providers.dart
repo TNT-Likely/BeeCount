@@ -13,6 +13,7 @@ import 'statistics_providers.dart';
 import 'budget_providers.dart';
 import 'font_scale_provider.dart';
 import 'update_providers.dart';
+import 'app_update_providers.dart';
 import 'smart_billing_providers.dart';
 import '../data/db.dart';
 import '../utils/month_range.dart';
@@ -222,6 +223,9 @@ final appSplashInitProvider = FutureProvider<void>((ref) async {
       ref.watch(baseCurrencyInitProvider.future),
       ref.watch(headerSkinInitProvider.future),
       ref.watch(securityInitProvider.future),
+      // APK 渠道的升级提醒只恢复本地缓存（无网络），首页首帧即带结果。
+      // 延后一个事件再启动：Riverpod 不允许在 provider 初始化期间修改其他 provider。
+      Future<void>(() => ref.read(appUpdateStateProvider.notifier).loadCached()),
     ]);
     logger.info(tag,
         '基础配置初始化完成: ${DateTime.now().difference(stepTime).inMilliseconds}ms');

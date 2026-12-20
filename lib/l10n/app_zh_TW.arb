@@ -4373,5 +4373,14 @@
   },
   "analyticsCategoryUnspecified": "未細分",
   "categoryDetailBackToFamily": "檢視全部",
-  "categoryDetailDirectOnlyHint": "僅一級直屬交易"
+  "categoryDetailDirectOnlyHint": "僅一級直屬交易",
+  "updateBannerAction": "去更新",
+  "updateAvailablePill": "新版本 {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }
