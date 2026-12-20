@@ -2399,10 +2399,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryParentRequiredTitle => '오류';
 
   @override
-  String get categoryExpenseList => '식사-교통-쇼핑-오락-홈리빙-가족-통신비-공과금-주거-의료-교육-반려동물-운동-디지털-여행-술담배-육아-미용-수리-인간관계-학습-자동차-택시-지하철-배달음식-관리비-주차-기부-선물-세금-음료-의류-간식-축의금-과일-게임-도서-데이트-인테리어-생활용품-복권-주식-사회보험-택배-업무';
+  String get categoryExpenseList => '식사-교통-쇼핑-오락-홈리빙-가족-통신비-공과금-주거-의료-교육-반려동물-운동-디지털-여행-술담배-육아-미용-수리-인간관계-학습-자동차-택시-지하철-배달음식-관리비-주차-기부-선물-세금-음료-의류-간식-축의금-과일-게임-도서-데이트-인테리어-생활용품-복권-주식-사회보험-택배-업무-기타';
 
   @override
-  String get categoryIncomeList => '급여-투자-세뱃돈-보너스-환급-아르바이트-선물받음-이자-환불-투자수익-중고거래-사회복지-세금환급-주택공적금';
+  String get categoryIncomeList => '급여-투자-세뱃돈-보너스-환급-아르바이트-선물받음-이자-환불-투자수익-중고거래-사회복지-세금환급-주택공적금-기타';
 
   @override
   String get categoryExpenseDining => '식사-아침-점심-저녁-배달의민족-쿠팡이츠-요기요-외식-식비';

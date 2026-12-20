@@ -72,6 +72,9 @@ mixin _WelcomeActions on ConsumerState<WelcomePage> {
       await prefs.setString('baseCurrency', currency);
       ref.read(baseCurrencyProvider.notifier).state = currency.toUpperCase();
       await prefs.setBool('welcome_shown', true);
+      // 新版种子已带默认「其他」:本机不需要再做存量补种,之后用户删掉它也不会
+      // 被补回。见 SeedService.backfillOtherCategoriesOnce。
+      await prefs.setBool(SeedService.otherCategoryBackfillPrefKey, true);
       if (!mounted) return;
       setState(() => _completed = true);
       ref.read(shouldShowWelcomeProvider.notifier).state = false;

@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/category_node.dart';
 import '../../l10n/app_localizations.dart';
+import '../data/seed_service.dart';
 import '../data/tag_seed_service.dart';
 import '../system/logger_service.dart';
 import 'category_matcher.dart';
@@ -63,10 +64,10 @@ class BillCreationService {
         .where((category) => category.kind == transactionType)
         .toList();
 
-    // 3. 匹配分类(AI 名称 → 完全匹配 → 模糊匹配 → 规则匹配 → 兜底"其他")
+    // 3. 匹配分类(AI 名称 → 完全匹配 → 模糊匹配 → 规则匹配 → 兜底一级「其他」)
     final categoryId = _matchCategory(bill.category, bill.note ?? '', categories,
             sourceText: sourceText) ??
-        _fallbackCategoryId(categories);
+        _fallbackCategoryId(categories, transactionType);
     final category = categories.firstWhereOrNull((c) => c.id == categoryId);
     final sharedCategory = category != null && category.id < 0;
 
@@ -274,21 +275,52 @@ class BillCreationService {
     );
   }
 
-  /// 获取兜底分类("其他"系列或最后一个)
-  int? _fallbackCategoryId(List<Category> categories) {
+  /// 兜底分类:只认**一级**的通用「其他」,没有时才退到列表最后一个。
+  ///
+  /// 二级子分类(「其他投资亏损」「其他娱乐」…)语义很窄,永远不作兜底 ——
+  /// 旧实现从一级/二级混排的列表里取第一个名字含「其他」的,落到的正是它们。
+  ///
+  /// 1. 官方默认预设的一级「其他」:按确定性 seed syncId 识别,不看名字
+  ///    (名字随语言和用户改名而变,syncId 不变);
+  /// 2. 用户自建的一级「其他」:按各语言预设里的写法匹配名称;
+  /// 3. 都没有(用户删掉了):保留原来的最后退路。这时落到的分类与这笔账
+  ///    无关,所以日志提到 warning。
+  int? _fallbackCategoryId(List<Category> categories, String kind) {
     if (categories.isEmpty) return null;
-    const keywords = ['其他', 'other', '其它', '杂项', 'misc'];
+    final topLevel = categories.where((c) => c.level == 1);
+
+    final officialSyncId = SeedService.otherCategorySyncId(kind);
+    final official =
+        topLevel.firstWhereOrNull((c) => c.syncId == officialSyncId);
+    if (official != null) {
+      logger.debug(
+          _tag, '[分类兜底] 使用"${official.name}"(ID:${official.id})');
+      return official.id;
+    }
+
+    // 各语言预设里「其他」的实际写法:中/繁、英、韩、俄
+    const keywords = [
+      '其他', 'other', '其它', '杂项', 'misc',
+      '기타', 'другое', 'прочие', 'прочее',
+    ];
     for (final k in keywords) {
-      final hit = categories.firstWhereOrNull(
-        (c) => c.name.toLowerCase().contains(k.toLowerCase()),
+      final hit = topLevel.firstWhereOrNull(
+        (c) => c.name.toLowerCase().contains(k),
       );
       if (hit != null) {
         logger.debug(_tag, '[分类兜底] 使用"${hit.name}"(ID:${hit.id})');
         return hit.id;
       }
     }
+
     final last = categories.last;
-    logger.debug(_tag, '[分类兜底] 使用"${last.name}"(ID:${last.id})');
+    if (kind == 'expense' || kind == 'income') {
+      logger.warning(
+          _tag, '[分类兜底] 没有一级「其他」,使用列表最后一个"${last.name}"(ID:${last.id})');
+    } else {
+      // 转账只有虚拟转账分类一个,落到这里是常态
+      logger.debug(_tag, '[分类兜底] 使用"${last.name}"(ID:${last.id})');
+    }
     return last.id;
   }
 
