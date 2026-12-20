@@ -71,9 +71,11 @@ void main() {
     }
 
     expect(appId, 'com.tntlikely.beecount.qa');
+    const appVersion = '4.2.0';
+    const cloudVersion = '1.12.0';
     final pkg = await PackageInfo.fromPlatform();
     expect(pkg.packageName, appId);
-    expect(pkg.version, '4.1.0');
+    expect(pkg.version, appVersion);
     expect(runId.startsWith('beecount-qa-'), isTrue);
 
     final identity = await api('GET', '/__qa__/identity');
@@ -154,7 +156,7 @@ void main() {
     );
     await waitFor(find.text('我的'));
 
-    // 1. 匹配状态（App 4.1.0 + Cloud 1.11.0）
+    // 1. App 与 Cloud 均达到推荐版本。
     final initialSync = await engine
         .sync(ledgerId: '$ledgerId')
         .timeout(const Duration(seconds: 60));
@@ -167,20 +169,21 @@ void main() {
     final currentDevice = devices.cast<Map<String, dynamic>>().firstWhere(
           (d) => d['id'] == beeAuth.currentDeviceId,
         );
-    expect((currentDevice['app_version'] as String?)?.startsWith('4.1.0'), isTrue);
+    expect((currentDevice['app_version'] as String?)?.startsWith(appVersion), isTrue);
 
     await container.refresh(beecountCloudServerInfoProvider.future);
     await tap(find.text('我的'));
-    await waitFor(find.textContaining('BeeCount Cloud v1.11.0'));
+    await waitFor(find.textContaining('BeeCount Cloud v$cloudVersion'));
     await tap(find.byType(BeeSyncStatus));
-    await waitFor(find.textContaining('App v4.1.0 · Cloud v1.11.0', skipOffstage: false));
+    await waitFor(find.textContaining(
+        'App v$appVersion · Cloud v$cloudVersion', skipOffstage: false));
     expect(find.text('建议升级 BeeCount Cloud'), findsNothing);
     expect(find.text('请先升级 BeeCount Cloud'), findsNothing);
     await binding.takeScreenshot('01-matched-sync-page');
-    pass('V01', 'App 4.1.0 与 Cloud 1.11.0 匹配时无升级打扰，云同步页显示已匹配，且 X-BeeCount-App-Version 刷新了服务端设备版本。');
+    pass('V01', 'App $appVersion 与 Cloud $cloudVersion 匹配，云同步页无升级提示，且 X-BeeCount-App-Version 刷新了服务端设备版本。');
 
-    // 2. Cloud 低于推荐版本（1.10.1）：温和提示 + 首页一次性提醒 + 放行同步
-    await setServerPolicy(version: '1.10.1', minApp: '4.0.0', recApp: '4.0.0');
+    // 2. App 先升级后，连接仍在服务的 Cloud 1.11.0。
+    await setServerPolicy(version: '1.11.0', minApp: '4.0.0', recApp: '4.1.0');
     await container.refresh(beecountCloudServerInfoProvider.future);
     await container.refresh(cloudVersionCompatibilityProvider.future);
     await waitFor(find.text('建议升级 BeeCount Cloud'));
@@ -210,7 +213,7 @@ void main() {
     await tap(find.text('知道了'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('建议升级 BeeCount Cloud'), findsNothing);
-    pass('V02', 'Cloud 1.10.1 触发建议升级提示，首页一次性卡片点击「知道了」后持久化关闭，同步保持放行（19.80 正常上云）。');
+    pass('V02', 'Cloud 1.11.0 触发建议升级提示，首页一次性卡片点击「知道了」后持久化关闭，同步保持放行（19.80 正常上云）。');
 
     // 3. Cloud 低于最低版本（1.9.0）：强提示 + 暂停云同步 + 本地记账正常
     await setServerPolicy(version: '1.9.0', minApp: '4.0.0', recApp: '4.0.0');
@@ -260,16 +263,17 @@ void main() {
     container.read(cloudVersionRuntimeBlockProvider.notifier).state =
         CloudVersionCompatibility.fromUpgradeRequired(
       caught426 as BeeCountCloudUpgradeRequiredException,
-      fallbackAppVersion: '4.1.0',
+      fallbackAppVersion: appVersion,
     );
     await waitFor(find.text('请先更新 BeeCount App'));
     await binding.takeScreenshot('05-app-required-426');
     pass('V04', '服务端提高 min_app_version 后，真实 /sync/push 返回 HTTP 426，App 解析结构化错误并切换为「请先更新 BeeCount App」。');
 
-    // 5. 服务端升级回 1.11.0，用户点「重新检测」即时恢复并自动补传离线交易
-    await setServerPolicy(version: '1.11.0', minApp: '4.0.0', recApp: '4.1.0');
+    // 5. 恢复推荐版本与正常门槛，重新检测后补传离线交易。
+    await setServerPolicy(version: cloudVersion, minApp: '4.0.0', recApp: appVersion);
     await tap(find.text('重新检测'));
-    await waitFor(find.textContaining('App v4.1.0 · Cloud v1.11.0', skipOffstage: false));
+    await waitFor(find.textContaining(
+        'App v$appVersion · Cloud v$cloudVersion', skipOffstage: false));
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('请先更新 BeeCount App'), findsNothing);
     expect(find.text('请先升级 BeeCount Cloud'), findsNothing);
@@ -281,7 +285,7 @@ void main() {
     final finalRemote = await remoteTxIds();
     expect(finalRemote, containsAll([tx1SyncId, tx2SyncId, tx3SyncId]));
     await binding.takeScreenshot('06-recovered-matched');
-    pass('V05', 'Cloud 升级至 1.11.0 后点击「重新检测」立即消除阻断，恢复同步并补传离线期间记下的 31.00，两端 3 笔账单完全一致。');
+    pass('V05', 'Cloud 恢复至 $cloudVersion 后点击「重新检测」立即消除阻断，恢复同步并补传离线期间记下的 31.00，两端 3 笔账单完全一致。');
 
     // 回到明细页准备正常入口重启验证
     nav.popUntil((route) => route.isFirst);
