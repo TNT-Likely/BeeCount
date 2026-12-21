@@ -2848,6 +2848,18 @@
   "budgetMonthlyBudget": "本月预算",
   "budgetUsed": "已用",
   "budgetRemaining": "剩余",
+  "budgetReserveToggle": "预留本期周期支出",
+  "budgetReserved": "周期支出预留",
+  "budgetDisposable": "可支配",
+  "budgetReserveUnavailable": "暂时无法估算本期周期支出",
+  "budgetReserveDetails": "明细",
+  "budgetReserveTitle": "本期预留明细",
+  "budgetReservePending": "尚未入账",
+  "budgetReserveCount": "共 {count} 笔 · 合计",
+  "budgetReserveTotal": "合计",
+  "budgetReserveEmpty": "本期没有待入账的周期支出",
+  "budgetReserveNoItems": "当前服务仅提供预留合计，暂时无法查看明细。",
+  "budgetReserveDays": "剩余 {days} 天（含今天）",
   "budgetDaysRemaining": "剩余 {days} 天",
   "@budgetDaysRemaining": {
     "placeholders": {

@@ -30,6 +30,14 @@ class _BudgetCardEnabledNotifier extends StateNotifier<bool> {
   }
 }
 
+/// 预算卡和明细按设备所在的自然日计算。
+final budgetClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final budgetDayProvider = Provider<DateTime>((ref) {
+  final now = ref.watch(budgetClockProvider)();
+  return DateTime(now.year, now.month, now.day);
+});
+
 /// 预算刷新触发器
 final budgetRefreshProvider = StateProvider<int>((ref) => 0);
 
@@ -56,17 +64,18 @@ final allBudgetsProvider = FutureProvider<List<Budget>>((ref) async {
 /// 当前账本的预算概览
 final budgetOverviewProvider = FutureProvider<BudgetOverview?>((ref) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
-  final now = DateTime.now();
-
-  return repo.getBudgetOverview(ledgerId, now);
+  ref.watch(budgetDayProvider);
+  return repo.getBudgetOverview(ledgerId, ref.watch(budgetClockProvider)());
 });
 
 /// 分类预算列表
 final categoryBudgetsProvider = FutureProvider<List<CategoryBudgetUsage>>((ref) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
@@ -86,6 +95,7 @@ final budgetsStreamProvider = StreamProvider<List<Budget>>((ref) {
 /// 指定分类的预算使用情况
 final categoryBudgetUsageProvider = FutureProvider.family<CategoryBudgetUsage?, int>((ref, categoryId) async {
   ref.watch(budgetRefreshProvider);
+  ref.watch(statsRefreshProvider);
 
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);

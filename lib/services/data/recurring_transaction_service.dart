@@ -340,6 +340,31 @@ class RecurringTransactionService {
     return nxt;
   }
 
+  /// Yield unposted dates in [start, end). Start from the same cursor as the
+  /// editor, including the first-run catch-up policy of the transaction writer.
+  static Iterable<DateTime> pendingDatesInPeriod(RecurringScheduleSpec spec,
+      {required DateTime now, required DateTime start, required DateTime end}) sync* {
+    final first = previewUpcomingOccurrences(spec, count: 1, now: now);
+    if (first.isEmpty) return;
+    final until = spec.endDate == null ? null : dateOnly(spec.endDate!);
+    var date = first.single.date;
+    if (date.isBefore(start) &&
+        (spec.frequency == RecurringFrequency.daily ||
+            spec.frequency == RecurringFrequency.weekly)) {
+      final days = calendarDaysBetween(start, date);
+      final step = (spec.interval < 1 ? 1 : spec.interval) *
+          (spec.frequency == RecurringFrequency.weekly ? 7 : 1);
+      final offset = (step - days % step) % step;
+      date = DateTime(start.year, start.month, start.day + offset);
+    }
+    while (date.isBefore(end) && (until == null || !date.isAfter(until))) {
+      if (!date.isBefore(start)) yield date;
+      final next = _stepOccurrence(spec, cursor: date).date;
+      if (!next.isAfter(date)) break;
+      date = next;
+    }
+  }
+
   /// 纯函数推演接下来 [count] 次启动记账时间（与真实生成完全同源）
   static List<RecurringOccurrencePreview> previewUpcomingOccurrences(
     RecurringScheduleSpec spec, {

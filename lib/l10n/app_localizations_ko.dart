@@ -6576,6 +6576,46 @@ class AppLocalizationsKo extends AppLocalizations {
   String get budgetRemaining => '남은 금액';
 
   @override
+  String get budgetReserveToggle => 'Reserve recurring expenses for this period';
+
+  @override
+  String get budgetReserved => 'Reserved for recurring expenses';
+
+  @override
+  String get budgetDisposable => 'Available to spend';
+
+  @override
+  String get budgetReserveUnavailable => 'Recurring expenses cannot be estimated right now';
+
+  @override
+  String get budgetReserveDetails => 'Details';
+
+  @override
+  String get budgetReserveTitle => 'Reserved expenses';
+
+  @override
+  String get budgetReservePending => 'Not yet posted';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '$count scheduled · Total';
+  }
+
+  @override
+  String get budgetReserveTotal => 'Total';
+
+  @override
+  String get budgetReserveEmpty => 'No pending recurring expenses this period';
+
+  @override
+  String get budgetReserveNoItems => 'Only the reserved total is available from this server.';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '$days days left, including today';
+  }
+
+  @override
   String budgetDaysRemaining(int days) {
     return '$days일 남음';
   }

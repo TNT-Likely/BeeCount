@@ -3070,6 +3070,26 @@
   "budgetMonthlyBudget": "Monthly Budget",
   "budgetUsed": "Used",
   "budgetRemaining": "Remaining",
+  "budgetReserveToggle": "Reserve recurring expenses for this period",
+  "budgetReserved": "Reserved for recurring expenses",
+  "budgetDisposable": "Available to spend",
+  "budgetReserveUnavailable": "Recurring expenses cannot be estimated right now",
+  "budgetReserveDetails": "Details",
+  "budgetReserveTitle": "Reserved expenses",
+  "budgetReservePending": "Not yet posted",
+  "budgetReserveCount": "{count} scheduled · Total",
+  "budgetReserveTotal": "Total",
+  "budgetReserveEmpty": "No pending recurring expenses this period",
+  "budgetReserveNoItems": "Only the reserved total is available from this server.",
+  "@budgetReserveCount": {"placeholders": {"count": {"type": "int"}}},
+  "budgetReserveDays": "{days} days left, including today",
+  "@budgetReserveDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "budgetDaysRemaining": "{days} days remaining",
   "@budgetDaysRemaining": {
     "placeholders": {
