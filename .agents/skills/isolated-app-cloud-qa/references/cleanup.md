@@ -17,10 +17,10 @@
 2. 关闭本轮创建的浏览器标签页。专用浏览器进程只在命令中的 `--user-data-dir` 精确属于该 run 时停止；核对其子进程也已退出后，再删除 profile。日常浏览器只关闭本轮标签页，不删除用户 profile、不停止其他会话。
 3. 再次确认 UDID 不在该 run 的 `protected_udids` 中，且当前设备名称/runtime 与 manifest 一致。对这个确切 UDID 执行 `xcrun simctl shutdown <UDID>`（若仍在运行），然后 `xcrun simctl delete <UDID>`。只 shutdown 或 uninstall App 都不能回收整个模拟器。不得使用 `booted`、`all`、`unavailable` 或设备名称匹配批量删除。
    Android run 核对 serial 不在 `protected_serials` 中、`adb -s <serial> emu avd name` 与 manifest 相符、模拟器 PID/启动时间匹配后，仅对该 serial 执行 `adb -s <serial> emu kill`；退出后随 run 删除私有 AVD 注册和设备目录。端口被其他 AVD 复用时不关闭它，只按已核验的私有目录回收已退出的旧资源；不删除全局 AVD 或操作已连接手机。
-4. 对核验后的确切 run 根目录执行受路径约束的递归删除，涵盖数据库、附件、凭证/env、私有备份、原始日志、测试证据副本、源码快照、App/原生 UI 构建与 xcresult、前端依赖与产物、专用浏览器 profile。目录中的链接只删除链接本身，不跟随删除目标。准备阶段未创建 UDID 的 run 不操作任何设备，仅回收可核验的服务和目录。
-5. 本轮额外创建的临时 Git worktree，只有在工作区干净、所需提交已合并或另行保存、没有进程继续使用它时才归档/移除；托管 worktree 使用对应归档工具。保留常驻 checkout、其他任务的 worktree、全局 Flutter/Xcode/runtime、pnpm 缓存及共享虚拟环境。
+4. 核验并删除本轮已登记的外部独占构建目录（如 `manifest['external_build_dirs']` 中的 Xcode DerivedData，必须逐项校验位于 `DerivedData` 直接子目录、非 `ModuleCache*`、非符号链接、`info.plist` 的 `WorkspacePath` 精确属于本 run、inode 未被替换且无活跃进程占用），再对核验后的确切 run 根目录执行受路径约束的递归删除，涵盖数据库、附件、凭证/env、私有备份、原始日志、测试证据副本、源码快照、App/原生 UI 构建与 xcresult、前端依赖与产物、专用浏览器 profile。目录中的链接只删除链接本身，不跟随删除目标。历史未登记的 DerivedData 仅由 `pr_lifecycle.py audit` 列为候选，禁止按 `Runner-*` 前缀批量删除或清空 `ModuleCache`。准备阶段未创建 UDID 的 run 不操作任何设备，仅回收可核验的服务和目录。
+5. 本轮额外创建的临时 Git worktree，只有在工作区干净、所需提交已合并或另行保存、不含未归档 QA 证据或大体积人工数据、没有进程继续使用它时，才通过原托管工具（T3 / Codex / Orca / `git worktree remove`）归档或移除；先用 `pr_lifecycle.py audit --family-repos` 核对候选清单。保留常驻 checkout、用户专门保留的工作树、其他任务的 worktree、全局 Flutter/Xcode/runtime、pnpm 缓存及共享虚拟环境。
 
-现有 `stop` 保留数据，不是终结清理命令。不能以“服务已关闭”替代以上删除步骤，也不能清空系统临时目录、整个 CoreSimulator/Devices 目录、Docker 全局 volume 或共享构建缓存。
+现有 `stop` 保留数据、`prune-build` 仅释放可再生构建中间物并保留运行中的人工验收环境，两者都不是终结清理命令。不能以“服务已关闭”或“构建已裁剪”替代终结删除步骤，也不能清空系统临时目录、整个 CoreSimulator/Devices 目录、Docker 全局 volume 或共享构建缓存。
 
 ## 验证与交接
 

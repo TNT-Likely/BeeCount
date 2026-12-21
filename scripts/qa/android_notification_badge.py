@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """App-only Android badge acceptance on a new private AVD; never uses Cloud."""
 import argparse
+from contextlib import nullcontext
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -9,11 +11,25 @@ import re
 import shutil
 import socket
 import subprocess
+import tarfile
 import tempfile
 import time
 
 import isolated_app_cloud as qa
-from pr_lifecycle import add_round_arguments, register_prepared_run, run_lock
+from pr_lifecycle import (
+    add_round_arguments,
+    checked_id,
+    default_registry_repo,
+    file_lock,
+    find_round_for_run,
+    read_record,
+    register_prepared_run,
+    registry,
+    run_lock,
+    sync_run_metadata,
+)
+from qa_resources import prune_run_build_artifacts
+from qa_scheduler import acquire_step_lease, record_metric
 
 APP_ID = 'com.tntlikely.beecount.qa.dev.debug'
 TEST_ID = APP_ID + '.test'
@@ -57,27 +73,128 @@ def environment(root):
                 ANDROID_AVD_HOME=str(root / 'avd-registry'))
 
 
+def _patch_android_gradle(source):
+    build = source / 'android/app/build.gradle'
+    if not build.is_file():
+        return
+    build.write_text(
+        build.read_text()
+        .replace('applicationId = "com.tntlikely.beecount"', 'applicationId = "com.tntlikely.beecount.qa"')
+        .replace('"@string/app_name_test"', '"BeeCount QA"')
+    )
+
+
+def _resolve_registry(args=None, m=None):
+    explicit = getattr(args, 'registry_repo', None) if args is not None else None
+    if not explicit and m:
+        explicit = m.get('registry_repo')
+    try:
+        return registry(default_registry_repo(explicit))
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _persist(root, m, *, directory=None, round_id=None):
+    qa.write_json(root / 'manifest.json', m)
+    if directory is not None:
+        try:
+            sync_run_metadata(directory, round_id or m.get('round_id'), root, m)
+        except (OSError, ValueError):
+            pass
+
+
+def _step_lease(directory, step_kind, *, round_id=None, run_id=None, label=None, disk_path=None):
+    if directory is None:
+        return nullcontext(None)
+    return acquire_step_lease(
+        directory, step_kind, round_id=round_id, run_id=run_id, label=label, disk_path=disk_path,
+    )
+
+
 def prepare(args):
+    app_repo = Path(args.app_repo).expanduser().resolve() if getattr(args, 'app_repo', None) else qa.PROJECT
+    qa._advisory_skill_check(app_repo)
+    directory = _resolve_registry(args)
+    qa._maybe_trigger_overdue_reconcile(directory)
+
+    if getattr(args, 'round', None) and directory is not None:
+        round_id = checked_id(args.round)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with file_lock(directory / (round_id + '.prepare.lock')):
+            path = directory / (round_id + '.json')
+            existing_runs = []
+            if path.exists():
+                record, _ = read_record(path)
+                existing_runs = list(record.get('runs', []))
+            if existing_runs and getattr(args, 'new_run', False) and not getattr(args, 'reason', None):
+                raise ValueError(
+                    'Provide --reason when creating an additional Android QA AVD/run in an existing round'
+                )
+            if existing_runs and not getattr(args, 'new_run', False):
+                for item in reversed(existing_runs):
+                    root = Path(item['root'])
+                    if not root.is_dir():
+                        continue
+                    try:
+                        with run_lock(root):
+                            _, m = load(root)
+                            if m.get('android_app_id') != APP_ID:
+                                continue
+                            if m.get('review_pending'):
+                                raise ValueError(
+                                    f'Existing Android run {m["run_id"]} is awaiting human review; '
+                                    'use review to resume or pass --new-run --reason "..."'
+                                )
+                            device(m)
+                            m['app_repo'] = str(app_repo)
+                            m['round_id'] = round_id
+                            _persist(root, m, directory=directory, round_id=round_id)
+                            print(f'Reusing QA round: {round_id}; run: {root}', flush=True)
+                            return
+                    except ValueError as err:
+                        if 'awaiting human review' in str(err):
+                            raise
+                        continue
+            prepare_new(args, app_repo=app_repo)
+            return
+    prepare_new(args, app_repo=app_repo)
+
+
+def prepare_new(args, *, app_repo=None):
+    app_repo = Path(app_repo or getattr(args, 'app_repo', None) or qa.PROJECT).expanduser().resolve()
+    reason = getattr(args, 'reason', None)
     root = Path(tempfile.mkdtemp(prefix='beecount-android-qa-')).resolve()
     root.chmod(0o700)
     (root / '.qa-owner').write_text(root.name)
     with run_lock(root):
-        qa.write_json(root / 'manifest.json', dict(
+        seed = dict(
             root=str(root), run_id=root.name, app_id=qa.APP_ID,
-            android_app_id=APP_ID))
-        register_prepared_run(args, root)
-        prepare_avd(root)
+            android_app_id=APP_ID, app_repo=str(app_repo),
+            registry_repo=str(default_registry_repo(getattr(args, 'registry_repo', None))),
+        )
+        if reason:
+            seed['new_run_reason'] = reason
+        qa.write_json(root / 'manifest.json', seed)
+        directory, round_id = register_prepared_run(args, root, reason=reason)
+        prepare_avd(root, app_repo=app_repo, directory=directory, round_id=round_id, reason=reason)
 
 
-def prepare_avd(root):
+def prepare_avd(root, *, app_repo=None, directory=None, round_id=None, reason=None):
+    app_repo = Path(app_repo or qa.PROJECT).expanduser().resolve()
     for name in ('evidence', 'raw-logs', 'private-backups', 'android-user', 'avd-registry'):
         (root / name).mkdir(mode=0o700)
     _, identity = qa.read_skill_identity(argparse.Namespace(skill_dir=None, skill_repo=None))
-    m = dict(root=str(root), run_id=root.name, mode='app-only', app_id=qa.APP_ID,
-             android_app_id=APP_ID, avd_name='BeeCount-QA-' + root.name,
-             protected_serials=[line.split()[0] for line in qa.command([ADB, 'devices']).splitlines()[1:] if line.strip()],
-             protected_avds=qa.command([EMULATOR, '-list-avds']).splitlines(),
-             cloud='not-applicable', pull_requests=[], **identity)
+    m = dict(
+        root=str(root), run_id=root.name, mode='app-only', app_id=qa.APP_ID,
+        android_app_id=APP_ID, avd_name='BeeCount-QA-' + root.name,
+        app_repo=str(app_repo), round_id=round_id,
+        registry_repo=str(default_registry_repo(None)),
+        protected_serials=[line.split()[0] for line in qa.command([ADB, 'devices']).splitlines()[1:] if line.strip()],
+        protected_avds=qa.command([EMULATOR, '-list-avds']).splitlines(),
+        cloud='not-applicable', pull_requests=[], **identity,
+    )
+    if reason:
+        m['new_run_reason'] = reason
     for port in range(5554, 5586, 2):
         try:
             with socket.socket() as a, socket.socket() as b:
@@ -89,11 +206,9 @@ def prepare_avd(root):
     else:
         raise ValueError('No free owned emulator port')
     m.update(serial=f'emulator-{port}', port=port)
-    qa.write_json(root / 'manifest.json', m)
-    source = qa.snapshot(root, m)
-    build = source / 'android/app/build.gradle'
-    build.write_text(build.read_text().replace('applicationId = "com.tntlikely.beecount"',
-        'applicationId = "com.tntlikely.beecount.qa"').replace('"@string/app_name_test"', '"BeeCount QA"'))
+    _persist(root, m, directory=directory, round_id=round_id)
+    source = qa.snapshot(root, m, app_repo=app_repo)
+    _patch_android_gradle(source)
     env = environment(root)
     avd_env = dict(env, JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home')
     with (root / 'raw-logs/avd-create.log').open('w') as log:
@@ -106,25 +221,44 @@ def prepare_avd(root):
                                  '-no-snapshot', '-no-boot-anim', '-no-audio'], env=env,
                                 stdout=log, stderr=log, start_new_session=True)
     m.update(emulator_pid=proc.pid, emulator_process_start=qa.command(['ps', '-p', str(proc.pid), '-o', 'lstart=']))
-    qa.write_json(root / 'manifest.json', m)
+    _persist(root, m, directory=directory, round_id=round_id)
     print(root, flush=True)
     print(f'New owned Android device: {m["serial"]}; Cloud: not applicable', flush=True)
 
 
-def build(root, m, flutter):
-    source = root / 'app-source'
+def build(root, m, flutter, *, app_repo=None, clean_build=False, directory=None, round_id=None):
+    source = qa.snapshot(root, m, app_repo=app_repo, clean_build=clean_build)
+    _patch_android_gradle(source)
+    incremental = bool(
+        m.get('last_snapshot_incremental')
+        and (source / 'build/app/outputs/flutter-apk/app-dev-debug.apk').is_file()
+        and (source / '.dart_tool/package_config.json').is_file()
+    )
+    step_kind = 'incremental_build' if incremental else 'native_full_build'
     env = environment(root)
-    for name, command, cwd in [
-        ('pub', [flutter, 'pub', 'get'], source),
-        ('apk', [flutter, 'build', 'apk', '--debug', '--flavor', 'dev', '--target-platform', 'android-arm64'], source),
-        ('native-tests', ['./gradlew', ':app:assembleDevDebugAndroidTest'], source / 'android')]:
-        print('Android QA build: ' + name, flush=True)
-        with (root / f'raw-logs/{name}.log').open('w') as log:
-            subprocess.run(command, cwd=cwd, env=env, stdout=log, stderr=log, check=True)
-    verify(root, m)
+    attempt = str(time.time_ns())
+    with _step_lease(
+        directory, step_kind, round_id=round_id, run_id=m['run_id'], label='android-build', disk_path=root,
+    ) as lease:
+        workers = lease.recommended_parallelism if lease is not None else None
+        gradle_cmd = ['./gradlew', ':app:assembleDevDebugAndroidTest']
+        if workers:
+            gradle_cmd.append(f'--max-workers={workers}')
+        stages = [
+            ('apk', [flutter, 'build', 'apk', '--debug', '--flavor', 'dev', '--target-platform', 'android-arm64'], source),
+            ('native-tests', gradle_cmd, source / 'android'),
+        ]
+        if not incremental:
+            stages.insert(0, ('pub', [flutter, 'pub', 'get'], source))
+        for name, cmd, cwd in stages:
+            print(f'Android QA build ({step_kind}): ' + name, flush=True)
+            with (root / f'raw-logs/{name}-{attempt}.log').open('w') as log:
+                subprocess.run(cmd, cwd=cwd, env=env, stdout=log, stderr=log, check=True)
+        m['build_pruned'] = False
+        verify(root, m, directory=directory, round_id=round_id)
 
 
-def verify(root, m):
+def verify(root, m, *, directory=None, round_id=None):
     apk = root / 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
     test = root / 'app-source/build/app/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk'
     certificates = []
@@ -146,7 +280,7 @@ def verify(root, m):
     if len(set(certificates)) != 1:
         raise ValueError('QA App and instrumentation APK signatures must match before installation')
     m['signer_sha256'] = certificates[0]
-    qa.write_json(root / 'manifest.json', m)
+    _persist(root, m, directory=directory, round_id=round_id)
     return apk, test
 
 
@@ -162,53 +296,59 @@ def backup(root, m):
     qa.write_json(root / 'manifest.json', m)
 
 
-def run(root, m):
+def run(root, m, *, directory=None, round_id=None):
     if m.get('review_pending'):
         raise ValueError('Human review data must not be overwritten by rerunning fixtures')
     device(m)
     attempt = str(time.time_ns())
-    apk, test = verify(root, m)
-    adb(m, 'shell', 'settings', 'put', 'global', 'device_provisioned', '1')
-    adb(m, 'shell', 'settings', 'put', 'secure', 'user_setup_complete', '1')
-    backup(root, m)
-    adb(m, 'install', '-r', str(apk), capture_output=True)
-    adb(m, 'install', '-r', str(test), capture_output=True)
-    adb(m, 'shell', 'pm', 'grant', APP_ID, 'android.permission.POST_NOTIFICATIONS')
-    adb(m, 'shell', 'appops', 'set', APP_ID, 'SCHEDULE_EXACT_ALARM', 'allow')
-    adb(m, 'shell', 'run-as', APP_ID, 'rm', '-rf', 'files/badge-qa')
-    with (root / f'raw-logs/instrumentation-{attempt}.log').open('w') as log:
-        result = adb(m, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.tntlikely.beecount.NotificationBadgeTest', TEST_ID + '/androidx.test.runner.AndroidJUnitRunner', stdout=log, stderr=log, check=False)
-    output = (root / f'raw-logs/instrumentation-{attempt}.log').read_text()
-    passed = result.returncode == 0 and 'OK (1 test)' in output and 'FAILURES' not in output
-    qa.write_json(root / 'evidence/execution.json', dict(status='PASS' if passed else 'FAIL',
-                  instrumentation_exit_code=result.returncode, assertions_passed=passed, cloud='not-applicable'))
-    m['instrumentation_passed'] = passed
-    m.setdefault('native_runs', []).append(dict(attempt=attempt, status='PASS' if passed else 'FAIL', exit_code=result.returncode))
-    qa.write_json(root / 'manifest.json', m)
-    device(m)
-    exported = adb(m, 'exec-out', 'run-as', APP_ID, 'tar', '-cf', '-', 'files/badge-qa', capture_output=True, check=False)
-    import io, tarfile
-    attempt_dir = root / 'evidence' / ('attempt-' + attempt)
-    attempt_dir.mkdir()
-    if exported.returncode == 0:
-        with tarfile.open(fileobj=io.BytesIO(exported.stdout)) as archive:
-            for entry in archive.getmembers():
-                if entry.isfile():
-                    data = archive.extractfile(entry).read()
-                    (attempt_dir / Path(entry.name).name).write_bytes(data)
-                    (root / 'evidence' / Path(entry.name).name).write_bytes(data)
-    with (attempt_dir / 'last-screen.png').open('wb') as file:
-        adb(m, 'exec-out', 'screencap', '-p', stdout=file)
-    if not passed:
-        raise RuntimeError('Android badge assertions failed; private evidence retained')
-    review(root, m)
+    apk, test = verify(root, m, directory=directory, round_id=round_id)
+    with _step_lease(
+        directory, 'device_automation', round_id=round_id, run_id=m['run_id'], label='android-run', disk_path=root,
+    ):
+        adb(m, 'shell', 'settings', 'put', 'global', 'device_provisioned', '1')
+        adb(m, 'shell', 'settings', 'put', 'secure', 'user_setup_complete', '1')
+        backup(root, m)
+        adb(m, 'install', '-r', str(apk), capture_output=True)
+        adb(m, 'install', '-r', str(test), capture_output=True)
+        adb(m, 'shell', 'pm', 'grant', APP_ID, 'android.permission.POST_NOTIFICATIONS')
+        adb(m, 'shell', 'appops', 'set', APP_ID, 'SCHEDULE_EXACT_ALARM', 'allow')
+        adb(m, 'shell', 'run-as', APP_ID, 'rm', '-rf', 'files/badge-qa')
+        with (root / f'raw-logs/instrumentation-{attempt}.log').open('w') as log:
+            result = adb(m, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                'com.tntlikely.beecount.NotificationBadgeTest', TEST_ID + '/androidx.test.runner.AndroidJUnitRunner', stdout=log, stderr=log, check=False)
+        output = (root / f'raw-logs/instrumentation-{attempt}.log').read_text()
+        passed = result.returncode == 0 and 'OK (1 test)' in output and 'FAILURES' not in output
+        qa.write_json(root / 'evidence/execution.json', dict(status='PASS' if passed else 'FAIL',
+                      instrumentation_exit_code=result.returncode, assertions_passed=passed, cloud='not-applicable'))
+        m['instrumentation_passed'] = passed
+        m.setdefault('native_runs', []).append(dict(attempt=attempt, status='PASS' if passed else 'FAIL', exit_code=result.returncode))
+        _persist(root, m, directory=directory, round_id=round_id)
+        device(m)
+        exported = adb(m, 'exec-out', 'run-as', APP_ID, 'tar', '-cf', '-', 'files/badge-qa', capture_output=True, check=False)
+        attempt_dir = root / 'evidence' / ('attempt-' + attempt)
+        attempt_dir.mkdir()
+        if exported.returncode == 0:
+            with tarfile.open(fileobj=io.BytesIO(exported.stdout)) as archive:
+                for entry in archive.getmembers():
+                    if entry.isfile():
+                        data = archive.extractfile(entry).read()
+                        (attempt_dir / Path(entry.name).name).write_bytes(data)
+                        (root / 'evidence' / Path(entry.name).name).write_bytes(data)
+        with (attempt_dir / 'last-screen.png').open('wb') as file:
+            adb(m, 'exec-out', 'screencap', '-p', stdout=file)
+        if not passed:
+            raise RuntimeError('Android badge assertions failed; private evidence retained')
+    review(root, m, directory=directory, round_id=round_id)
     print('Android App-only badge acceptance passed', flush=True)
 
 
-def review(root, m):
+def review(root, m, *, directory=None, round_id=None):
     device(m)
-    apk, _ = verify(root, m)
+    apk_path = root / 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
+    if apk_path.is_file():
+        verify(root, m, directory=directory, round_id=round_id)
+    elif not m.get('apk_sha256'):
+        raise ValueError('Missing verified apk_sha256 and built APK is no longer present')
     installed = qa.command([ADB, '-s', m['serial'], 'shell', 'pm', 'path', APP_ID]).split(':', 1)[1].strip()
     with (root / 'installed.apk').open('wb') as file:
         adb(m, 'exec-out', 'cat', installed, stdout=file)
@@ -220,24 +360,51 @@ def review(root, m):
         adb(m, 'exec-out', 'screencap', '-p', stdout=file)
     m['normal_entry_running'] = bool(qa.command([ADB, '-s', m['serial'], 'shell', 'pidof', APP_ID]))
     m['review_pending'] = True
-    qa.write_json(root / 'manifest.json', m)
+    _persist(root, m, directory=directory, round_id=round_id)
     print(f'Normal Android QA App remains available on {m["serial"]}', flush=True)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'build', 'run', 'review'))
+    parser.add_argument('action', choices=('prepare', 'build', 'run', 'review', 'prune-build'))
     parser.add_argument('--run')
+    parser.add_argument('--app-repo', help='Target BeeCount App checkout/worktree for source snapshots')
+    parser.add_argument('--new-run', action='store_true', help='Create an additional Android AVD when required')
+    parser.add_argument('--reason', help='Reason for creating an additional Android AVD in this round')
+    parser.add_argument('--clean-build', action='store_true', help='Force a clean rebuild instead of incremental snapshot')
+    parser.add_argument('--apply', action='store_true', help='Apply destructive build pruning (prune-build only)')
     parser.add_argument('--flutter', default=shutil.which('flutter'))
     add_round_arguments(parser)
     args = parser.parse_args()
     if args.action == 'prepare':
         prepare(args)
     else:
-        if not args.run: parser.error('--run is required')
+        if not args.run:
+            parser.error('--run is required')
         root, _ = load(args.run)
         with run_lock(root):
             root, manifest = load(args.run)
-            if args.action == 'build': build(root, manifest, args.flutter)
-            elif args.action == 'run': run(root, manifest)
-            else: review(root, manifest)
+            directory = _resolve_registry(args, manifest)
+            round_id = args.round or manifest.get('round_id') or (
+                find_round_for_run(directory, root) if directory is not None else None
+            )
+            if args.action == 'build':
+                build(root, manifest, args.flutter, app_repo=args.app_repo,
+                      clean_build=args.clean_build, directory=directory, round_id=round_id)
+            elif args.action == 'run':
+                run(root, manifest, directory=directory, round_id=round_id)
+            elif args.action == 'prune-build':
+                result = prune_run_build_artifacts(root, manifest, apply=args.apply)
+                if result.get('manifest_updated'):
+                    _persist(root, manifest, directory=directory, round_id=round_id)
+                if args.apply and directory is not None:
+                    try:
+                        record_metric(directory, {
+                            'action': 'prune-build', 'round_id': round_id,
+                            'run_id': manifest['run_id'], 'reclaimed_bytes': result['reclaimed_bytes'],
+                        })
+                    except OSError:
+                        pass
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            else:
+                review(root, manifest, directory=directory, round_id=round_id)
