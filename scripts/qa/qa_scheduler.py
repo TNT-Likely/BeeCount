@@ -229,10 +229,10 @@ def classify_pressure(
             notes.append(f'近期交换写入升高 (+{swap_delta_mb:.0f} MiB)')
 
     if load_ratio is not None:
-        if load_ratio >= 1.5:
+        if load_ratio >= 2.2:
             critical = True
             notes.append(f'CPU 负荷过高 (load1={load_1m:.2f}/{cpu_count})')
-        elif load_ratio >= 1.0:
+        elif load_ratio >= 1.25:
             elevated = True
             notes.append(f'CPU 负荷偏高 (load1={load_1m:.2f}/{cpu_count})')
 

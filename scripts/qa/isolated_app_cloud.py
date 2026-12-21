@@ -779,7 +779,11 @@ def verify_artifact(root, manifest):
 
 def _register_xcode_derived_data(root, manifest, source, *, directory=None, round_id=None):
     workspace = source / 'ios/Runner.xcworkspace'
-    discovered = find_workspace_derived_data(workspace)
+    extra_projects = [
+        source / 'ios/Runner.xcodeproj',
+        source / 'ios/Pods/Pods.xcodeproj',
+    ]
+    discovered = find_workspace_derived_data(workspace, extra_project_paths=extra_projects)
     if discovered:
         manifest['external_build_dirs'] = merge_external_build_dirs(
             manifest.get('external_build_dirs'), discovered,
@@ -1408,10 +1412,16 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
 def open_app_only(root, manifest, *, install, directory=None, round_id=None):
     current = device(manifest)
     udid = manifest['udid']
-    with _step_lease(
-        directory, 'device_automation',
-        round_id=round_id, run_id=manifest['run_id'], label='ios-app-only', disk_path=root,
-    ):
+    # Manual review resume (install=False) is lightweight and never occupies a heavy execution slot.
+    lease_ctx = (
+        _step_lease(
+            directory, 'device_automation',
+            round_id=round_id, run_id=manifest['run_id'], label='ios-app-only', disk_path=root,
+        )
+        if install
+        else nullcontext(None)
+    )
+    with lease_ctx:
         if current['state'] == 'Shutdown':
             command(['xcrun', 'simctl', 'boot', udid])
         command(['xcrun', 'simctl', 'bootstatus', udid, '-b'])

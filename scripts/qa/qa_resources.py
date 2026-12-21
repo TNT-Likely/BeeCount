@@ -101,16 +101,53 @@ def canonical_path_str(path: str | Path) -> str:
     return norm
 
 
+def _macos_path_variants(path: str | Path) -> list[str]:
+    canon = canonical_path_str(path)
+    variants = [canon]
+    if canon.startswith('/private/var/') or canon.startswith('/private/tmp/'):
+        variants.append(canon.removeprefix('/private'))
+    return variants
+
+
+def xcode_derived_data_name(path_str: str) -> str:
+    """Compute Xcode's deterministic <Stem>-<28-char base26 MD5> DerivedData folder name."""
+    stem = path_str.rsplit('/', 1)[-1].split('.', 1)[0]
+    digest = hashlib.md5(path_str.encode('utf-8')).digest()
+    first = int.from_bytes(digest[:8], 'big')
+    second = int.from_bytes(digest[8:], 'big')
+    chars = [''] * 28
+    for idx in range(13, -1, -1):
+        chars[idx] = chr(ord('a') + (first % 26))
+        first //= 26
+    for idx in range(27, 13, -1):
+        chars[idx] = chr(ord('a') + (second % 26))
+        second //= 26
+    return f"{stem}-{''.join(chars)}"
+
+
 def find_workspace_derived_data(
     workspace_path: Path,
     *,
+    extra_project_paths: list[Path] | None = None,
     derived_data_root: Path = DEFAULT_DERIVED_DATA_ROOT,
 ) -> list[dict]:
-    """Locate exclusive Xcode DerivedData directories whose WorkspacePath matches exactly."""
+    """Locate exclusive Xcode DerivedData directories for an owned workspace/project.
+
+    Matches workspaces via exact info.plist WorkspacePath and also captures empty/stub
+    Xcode DerivedData folders (without info.plist, e.g. from -showBuildSettings on
+    Runner.xcodeproj / Pods.xcodeproj) only when their folder name matches Xcode's exact
+    deterministic 128-bit MD5 path hash.
+    """
     dd_root = Path(derived_data_root)
     if not dd_root.is_dir():
         return []
     expected_ws = canonical_path_str(Path(workspace_path).resolve())
+    deterministic_map: dict[str, str] = {}
+    for target in [workspace_path, *(extra_project_paths or [])]:
+        canon_target = canonical_path_str(Path(target).resolve() if Path(target).exists() else target)
+        for variant in _macos_path_variants(canon_target):
+            deterministic_map[xcode_derived_data_name(variant)] = canon_target
+
     matches: list[dict] = []
     for child in sorted(dd_root.iterdir()):
         if child.is_symlink() or not child.is_dir():
@@ -118,20 +155,31 @@ def find_workspace_derived_data(
         if child.name.startswith('ModuleCache'):
             continue
         ws = _read_workspace_path(child)
-        if ws is None:
-            continue
-        ws_canon = canonical_path_str(ws.resolve() if ws.exists() else ws)
-        if ws_canon != expected_ws:
-            continue
-        stat = child.lstat()
-        matches.append({
-            'kind': 'xcode_derived_data',
-            'path': str(child.resolve()),
-            'workspace_path': expected_ws,
-            'dev': stat.st_dev,
-            'ino': stat.st_ino,
-            'registered_at': time.time(),
-        })
+        if ws is not None:
+            ws_canon = canonical_path_str(ws.resolve() if ws.exists() else ws)
+            if ws_canon != expected_ws:
+                continue
+            stat = child.lstat()
+            matches.append({
+                'kind': 'xcode_derived_data',
+                'match_mode': 'workspace_plist',
+                'path': str(child.resolve()),
+                'workspace_path': expected_ws,
+                'dev': stat.st_dev,
+                'ino': stat.st_ino,
+                'registered_at': time.time(),
+            })
+        elif child.name in deterministic_map:
+            stat = child.lstat()
+            matches.append({
+                'kind': 'xcode_derived_data',
+                'match_mode': 'deterministic_path_hash',
+                'path': str(child.resolve()),
+                'workspace_path': deterministic_map[child.name],
+                'dev': stat.st_dev,
+                'ino': stat.st_ino,
+                'registered_at': time.time(),
+            })
     return matches
 
 
@@ -207,13 +255,20 @@ def verify_external_build_dir(
         raise ValueError(f'Resolved external build directory escapes DerivedData root: {resolved}')
 
     actual_ws = _read_workspace_path(resolved)
-    if actual_ws is None:
+    if actual_ws is not None:
+        actual_ws_canon = canonical_path_str(actual_ws.resolve() if actual_ws.exists() else actual_ws)
+        if actual_ws_canon != ws_canon:
+            raise ValueError(
+                f'External DerivedData WorkspacePath differs ({actual_ws_canon} != {ws_canon})'
+            )
+    elif entry.get('match_mode') == 'deterministic_path_hash':
+        expected_names = {xcode_derived_data_name(variant) for variant in _macos_path_variants(ws_canon)}
+        if resolved.name not in expected_names:
+            raise ValueError(
+                f'External DerivedData folder name does not match deterministic hash for {ws_canon}: {resolved.name}'
+            )
+    else:
         raise ValueError(f'External DerivedData directory is missing a valid info.plist WorkspacePath: {resolved}')
-    actual_ws_canon = canonical_path_str(actual_ws.resolve() if actual_ws.exists() else actual_ws)
-    if actual_ws_canon != ws_canon:
-        raise ValueError(
-            f'External DerivedData WorkspacePath differs ({actual_ws_canon} != {ws_canon})'
-        )
 
     stat = resolved.lstat()
     if entry.get('dev') is not None and stat.st_dev != entry['dev']:

@@ -556,6 +556,27 @@ class ResourceAndReconcileTests(unittest.TestCase):
             qa_resources.canonical_path_str('/var/folders/yd/abc/T/beecount-qa-1/app-source/ios/Runner.xcworkspace'),
             qa_resources.canonical_path_str('/private/var/folders/yd/abc/T/beecount-qa-1/app-source/ios/Runner.xcworkspace'),
         )
+        # Deterministic 128-bit MD5 folder name catches xcodebuild -showBuildSettings stubs lacking info.plist.
+        root, _ = self._create_run('beecount-qa-stub', round_id='stub-r')
+        ws = root / 'app-source/ios/Runner.xcworkspace'
+        proj = root / 'app-source/ios/Runner.xcodeproj'
+        ws.mkdir(parents=True)
+        proj.mkdir(parents=True)
+        stub_name = qa_resources.xcode_derived_data_name(str(proj.resolve()))
+        stub_dir = self.derived_root / stub_name
+        stub_dir.mkdir()
+        (stub_dir / 'Logs').mkdir()
+        found = qa_resources.find_workspace_derived_data(
+            ws, extra_project_paths=[proj], derived_data_root=self.derived_root,
+        )
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]['match_mode'], 'deterministic_path_hash')
+        with patch.object(qa_resources, '_path_open_by_process', return_value=False):
+            res = qa_resources.remove_external_build_dirs(
+                found, root, apply=True, derived_data_root=self.derived_root,
+            )
+        self.assertEqual(res[0]['state'], 'removed')
+        self.assertFalse(stub_dir.exists())
 
     def test_android_review_succeeds_after_build_pruned(self):
         aroot = self.base / 'beecount-android-qa-pruned'
