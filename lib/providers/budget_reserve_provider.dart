@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../cloud/recurring/cloud_recurring_rules.dart';
 import '../cloud/recurring/recurring_rule_cache.dart';
 import '../data/db.dart';
+import '../data/repositories/budget_repository.dart';
 import '../providers.dart';
 import '../services/data/recurring_transaction_service.dart';
 import '../utils/month_range.dart';
@@ -171,6 +172,7 @@ final _remoteReserve = StreamProvider.autoDispose.family<
     BudgetReserveDetails?,
     ({
       int ledgerId,
+      String currency,
       String budget,
       double used,
       DateRange period
@@ -199,7 +201,8 @@ final _remoteReserve = StreamProvider.autoDispose.family<
   final zone = await budgetTimeZone(
       period.start.timeZoneOffset, period.end.timeZoneOffset,
       ruleZone: ruleZone is String ? ruleZone : null);
-  final prefix = '${key.budget}/${period.start.millisecondsSinceEpoch}/'
+  final prefix = '${key.budget}/${key.currency}/'
+      '${period.start.millisecondsSinceEpoch}/'
       '${period.end.millisecondsSinceEpoch}/${key.used}/$offset/${zone ?? ''}/';
   final cached = prefs.getString(cacheKey);
   if (cached != null && cached.startsWith(prefix)) {
@@ -230,35 +233,66 @@ final _remoteReserve = StreamProvider.autoDispose.family<
 /// Local budgets remain available even when Cloud is offline. The page only
 /// subscribes to this optional estimate after the user turns it on.
 final budgetReserveDetailsProvider =
-    Provider.autoDispose<BudgetReserveDetails?>((ref) {
-  final ledger = ref.watch(currentLedgerProvider).asData?.value;
-  if (ledger == null || ledger.id != ref.watch(currentLedgerIdProvider)) {
-    return null;
+    NotifierProvider.autoDispose<_BudgetReserveDetails, BudgetReserveDetails?>(
+        _BudgetReserveDetails.new);
+
+class _BudgetReserveDetails extends AutoDisposeNotifier<BudgetReserveDetails?> {
+  ({BudgetPeriodScope scope, BudgetReserveDetails details})? _localSnapshot;
+
+  @override
+  BudgetReserveDetails? build() {
+    final previous = _localSnapshot;
+    _localSnapshot = null;
+    final ledger = ref.watch(currentLedgerProvider).valueOrNull;
+    if (ledger == null || ledger.id != ref.watch(currentLedgerIdProvider)) {
+      return null;
+    }
+    final cloud = ref.watch(cloudRecurringModeProvider).valueOrNull;
+    if (cloud == null) return null;
+    final now = ref.watch(budgetDayProvider);
+    final scope = (
+      ledgerId: ledger.id,
+      currency: ledger.currency,
+      period: periodContaining(now, ledger.monthStartDay),
+    );
+    final overviewState = ref.watch(budgetOverviewProvider);
+    final overview = overviewState.valueOrNull;
+    if (overviewState.hasError || overview == null || overview.scope != scope) {
+      return null;
+    }
+    final usage = overview.totalBudget;
+    if (usage == null) return null;
+    if (cloud) {
+      final budgetId = overview.totalBudgetSyncId;
+      if (budgetId == null) return null;
+      return ref
+          .watch(_remoteReserve((
+            ledgerId: scope.ledgerId,
+            currency: scope.currency,
+            budget: budgetId,
+            used: usage.used,
+            period: scope.period,
+          )))
+          .valueOrNull;
+    }
+
+    // The scheduler may advance the rule cursor before the updated used amount
+    // returns. Keep the previous estimate paired with the previous balance.
+    if (overviewState.isLoading) {
+      if (previous?.scope != scope) return null;
+      _localSnapshot = previous;
+      return previous?.details;
+    }
+    final rules = ref.watch(allRecurringTransactionsProvider).valueOrNull;
+    final accounts = ref.watch(allAccountsStreamProvider).valueOrNull;
+    if (rules == null || accounts == null) return null;
+    final categories = ref.watch(categoriesProvider).valueOrNull;
+    final details = localBudgetReserveDetails(ledger, rules, accounts, now,
+        categories: {
+          if (categories != null)
+            for (final category in categories) category.id: category.name,
+        });
+    if (details != null) _localSnapshot = (scope: scope, details: details);
+    return details;
   }
-  final cloud = ref.watch(cloudRecurringModeProvider).valueOrNull;
-  if (cloud == null) return null;
-  final now = ref.watch(budgetDayProvider);
-  // A reloading page can still display the previous period's posted balance.
-  final usage = ref.watch(budgetOverviewProvider).asData?.value?.totalBudget;
-  if (usage == null) return null;
-  if (cloud) {
-    final budgetId = ref.watch(totalBudgetProvider).asData?.value?.syncId;
-    if (budgetId == null) return null;
-    return ref
-        .watch(_remoteReserve((
-          ledgerId: ledger.id,
-          budget: budgetId,
-          used: usage.used,
-          period: periodContaining(now, ledger.monthStartDay)
-        )))
-        .valueOrNull;
-  }
-  final rules = ref.watch(allRecurringTransactionsProvider).valueOrNull;
-  final accounts = ref.watch(allAccountsStreamProvider).valueOrNull;
-  if (rules == null || accounts == null) return null;
-  final categories = ref.watch(categoriesProvider).valueOrNull;
-  return localBudgetReserveDetails(ledger, rules, accounts, now, categories: {
-    if (categories != null)
-      for (final c in categories) c.id: c.name
-  });
-});
+}

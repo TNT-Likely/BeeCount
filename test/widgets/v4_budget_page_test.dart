@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:beecount/cloud/recurring/cloud_recurring_rules.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/budget_repository.dart';
@@ -11,13 +12,17 @@ import 'package:beecount/providers.dart';
 import 'package:beecount/providers/budget_providers.dart';
 import 'package:beecount/services/billing/post_processor.dart';
 import 'package:beecount/services/data/recurring_transaction_service.dart';
+import 'package:beecount/utils/month_range.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../cloud/sync/_fakes/fake_beecount_cloud_provider.dart';
 
 class _Repo extends LocalRepository {
   _Repo(super.db);
@@ -31,12 +36,52 @@ class _Repo extends LocalRepository {
   }
 }
 
+class _BudgetUsageCloud extends FakeBeeCountCloudProvider {
+  _BudgetUsageCloud(this.period);
+
+  final DateRange period;
+  final List<double> usageReads = [];
+
+  @override
+  Future<Map<String, dynamic>?> readBudgetReserveUsage(
+      String ledgerId, String budgetId, double used, {String? timeZone}) async {
+    usageReads.add(used);
+    return {
+      'period_start': period.start.toUtc().toIso8601String(),
+      'period_end': period.end.toUtc().toIso8601String(),
+      'recurring_reserve': 20,
+      'recurring_reserve_items': [
+        {
+          'due_date': period.start.toIso8601String().substring(0, 10),
+          'name': '云端会员',
+          'amount': 20,
+        },
+      ],
+    };
+  }
+}
+
 void main() {
   DateTime? nowForBudget;
   late BeeDatabase db;
   late _Repo repo;
   late ProviderContainer c;
   late int parent, child, total, category;
+
+  ProviderContainer makeContainer({_BudgetUsageCloud? cloud}) =>
+      ProviderContainer(overrides: [
+        budgetClockProvider
+            .overrideWithValue(() => nowForBudget ?? DateTime.now()),
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+        currentLedgerIdProvider.overrideWith((ref) => 1),
+        syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+        if (cloud != null) ...[
+          cloudRecurringModeProvider.overrideWith((ref) async => true),
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      ]);
+
   setUp(() async {
     nowForBudget = null;
     SharedPreferences.setMockInitialValues(
@@ -56,14 +101,7 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await db.customStatement(
         "INSERT INTO transactions(ledger_id,type,amount,native_amount,category_id,happened_at,exclude_from_stats,exclude_from_budget) VALUES(1,'expense',100,NULL,$parent,$now,0,0),(1,'expense',30,NULL,$child,$now,1,0),(1,'expense',12,85.2,$child,$now,0,0),(1,'expense',500,NULL,$parent,$now,0,1),(1,'income',99,NULL,NULL,$now,0,0)");
-    c = ProviderContainer(overrides: [
-      budgetClockProvider
-          .overrideWithValue(() => nowForBudget ?? DateTime.now()),
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
-      currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService())
-    ]);
+    c = makeContainer();
   });
   tearDown(() async {
     c.dispose();
@@ -236,6 +274,92 @@ void main() {
       variant: const TargetPlatformVariant(
           {TargetPlatform.iOS, TargetPlatform.android}));
 
+  testWidgets('同账期自动补记刷新时，金额和打开的明细维持上一份快照', (t) async {
+    final now = DateTime.now();
+    await repo.updateBudget(total, amount: 1000);
+    await repo.addRecurringTransaction(
+      ledgerId: 1,
+      type: 'expense',
+      note: '本地会员',
+      amount: 20,
+      frequency: 'monthly',
+      interval: 1,
+      dayOfMonth: now.day,
+      startDate: now,
+      endDate: now,
+    );
+    await open(t);
+    await t.tap(find.text('预留本期周期支出'));
+    await ready(t, find.text('周期支出预留'));
+    await t.tap(find.text('周期支出预留'));
+    await t.pumpAndSettle();
+    final card = find.byType(BeeBudgetOverview, skipOffstage: false);
+    final before = t.widget<BeeBudgetOverview>(card);
+    expect(find.text('本地会员'), findsOneWidget);
+
+    repo.gate = Completer<void>();
+    await db.transaction(() async {
+      await db.customStatement(
+          "INSERT INTO transactions(ledger_id,type,amount,happened_at) VALUES(1,'expense',20,?)",
+          [now.millisecondsSinceEpoch ~/ 1000]);
+      await db.update(db.recurringTransactions).write(
+          RecurringTransactionsCompanion(lastGeneratedDate: Value(now)));
+    });
+    c.read(statsRefreshProvider.notifier).state++;
+    await t.pump();
+    expect(c.read(budgetOverviewProvider).isLoading, isTrue);
+    final during = t.widget<BeeBudgetOverview>(card);
+    expect(during.used, before.used);
+    expect(during.daysLabel, before.daysLabel);
+    expect(during.dailyLabel, before.dailyLabel);
+    expect(find.text('本地会员'), findsOneWidget);
+    expect(find.text(r'$764.80', skipOffstage: false), findsOneWidget);
+    expect(find.text(l(t).budgetReserveUnavailable, skipOffstage: false),
+        findsNothing);
+
+    repo.gate!.complete();
+    await ready(t, find.text('本期没有待入账的周期支出'));
+    final after = t.widget<BeeBudgetOverview>(card);
+    expect(after.used, r'$235.20');
+    expect(find.descendant(
+        of: find.byWidget(after.footer!, skipOffstage: false),
+        matching: find.text(r'$764.80', skipOffstage: false),
+        skipOffstage: false), findsOneWidget);
+    await close(t);
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
+
+  testWidgets('同账期云端概览重载保留明细且不重复请求预留', (t) async {
+    await db.customStatement("UPDATE ledgers SET sync_id='qa-budget' WHERE id=1");
+    final cloud = _BudgetUsageCloud(periodContaining(DateTime.now(), 8));
+    c.dispose();
+    c = makeContainer(cloud: cloud);
+    await open(t);
+    await t.tap(find.text('预留本期周期支出'));
+    await ready(t, find.text('周期支出预留'));
+    await t.tap(find.text('周期支出预留'));
+    await t.pumpAndSettle();
+    expect(find.text('云端会员'), findsOneWidget);
+    expect(cloud.usageReads, [215.2]);
+
+    repo.gate = Completer<void>();
+    c.read(statsRefreshProvider.notifier).state++;
+    await t.pump();
+    expect(c.read(budgetOverviewProvider).isLoading, isTrue);
+    expect(find.text('云端会员'), findsOneWidget);
+    expect(cloud.usageReads, [215.2]);
+
+    repo.gate!.complete();
+    for (var i = 0; i < 30 && c.read(budgetOverviewProvider).isLoading; i++) {
+      await t.pump(const Duration(milliseconds: 30));
+    }
+    expect(c.read(budgetOverviewProvider).isLoading, isFalse);
+    expect(find.text('云端会员'), findsOneWidget);
+    expect(cloud.usageReads, [215.2]);
+    await close(t);
+  });
+
   for (final resume in [false, true]) {
     testWidgets('打开的预留明细随账期更新，后台恢复=$resume', (t) async {
       nowForBudget = DateTime(2027, 1, 7, 23, 59, 30);
@@ -271,7 +395,10 @@ void main() {
       }
       await t.pump();
       // Don't pair a new period's reserve with the previous period's balance.
-      final stale = find.text('可支配').evaluate().isNotEmpty;
+      final stale =
+          find.text('可支配', skipOffstage: false).evaluate().isNotEmpty ||
+              find.text('扣款7').evaluate().isNotEmpty ||
+              find.text('扣款8').evaluate().isNotEmpty;
       repo.gate!.complete();
       await ready(t, find.text('扣款8'));
       expect(stale, isFalse);
