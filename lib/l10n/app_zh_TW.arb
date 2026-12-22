@@ -3829,7 +3829,7 @@
     "v4TrendClosing": "期末金額",
     "v4TrendOpening": "期初金額",
     "welcomeAttachmentBackupDescription": "TAR.GZ · 票據、截圖等附件",
-    "welcomeAttachmentRestoreDescription": "恢復票據與帳單的關聯，也可以稍後再匯入。",
+    "welcomeAttachmentRestoreDescription": "先還原附件檔案。匯入帳單 CSV 或進行雲端同步後，附件會連結到對應帳單。",
     "welcomeAttachmentRestoreTitle": "把回憶也帶回來。",
     "welcomeCloudLater": "無需現在設定。進入後可在「我的 · 雲端服務」中開啟。",
     "welcomeImportAttachmentsContinue": "匯入附件並完成",

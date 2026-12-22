@@ -6,6 +6,7 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/services/attachment_export_import_service.dart';
+import 'package:beecount/services/data_import_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
@@ -74,7 +75,8 @@ void main() {
   });
   test('真实归档服务保留附件元数据、图标、头像和进度，跳过/覆盖及缺文件恢复不改账单', () async {
     final service = container.read(attachmentExportImportServiceProvider),
-        before = await db.select(db.transactions).get();
+        before = await db.select(db.transactions).get(),
+        existingLinks = await db.select(db.transactionAttachments).get();
     final digest = sha256.convert(attachment.readAsBytesSync()).toString();
     final progress = <List<int>>[];
     final output = await service.exportAttachments(
@@ -123,15 +125,112 @@ void main() {
     final restore = await service.importAttachments(
         archivePath: output,
         conflictStrategy: AttachmentExportImportService.conflictSkip);
-    expect(restore.skipped, 1, reason: '原跳过策略同时考虑数据库记录，缺文件但记录还在也跳过');
-    expect(attachment.existsSync(), isFalse);
-    final repaired = await service.importAttachments(
-        archivePath: output,
-        conflictStrategy: AttachmentExportImportService.conflictOverwrite);
-    expect(repaired.overwritten, 1);
-    expect(repaired.imported, 1);
+    expect(restore.skipped, 0);
+    expect(restore.imported, 1, reason: '已有账单关联也可以补回缺失的图片文件');
     expect(sha256.convert(attachment.readAsBytesSync()).toString(), digest);
+    expect(await db.select(db.transactionAttachments).get(), existingLinks);
     expect(await db.select(db.transactions).get(), before);
+  });
+  test('跨设备恢复附件后按导入账单建立关联', () async {
+    final sourceRepo = container.read(repositoryProvider);
+    final date = DateTime(2026, 1, 6, 12);
+    final sourceSecond = await sourceRepo.addTransaction(
+        ledgerId: 1, type: 'expense', amount: 20, happenedAt: date);
+    final imageBytes = attachment.readAsBytesSync();
+    File('${root.path}/attachments/qa-second.png').writeAsBytesSync(imageBytes);
+    await sourceRepo.createAttachment(
+        transactionId: sourceSecond, fileName: 'qa-second.png');
+    final archivePath = (await container
+        .read(attachmentExportImportServiceProvider)
+        .exportAttachments())!;
+
+    final target = Directory('${root.path}/target')..createSync();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => target.path);
+    final targetDb = BeeDatabase.forTesting(NativeDatabase.memory());
+    final targetRepo = LocalRepository(targetDb);
+    final targetContainer = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(targetDb),
+      repositoryProvider.overrideWithValue(targetRepo),
+      attachmentServiceProvider
+          .overrideWith((ref) => _OwnedAttachments(ref, target)),
+    ]);
+    addTearDown(() async {
+      targetContainer.dispose();
+      await targetDb.close();
+    });
+    final targetLedger = await targetDb.into(targetDb.ledgers).insert(
+        LedgersCompanion.insert(name: '新设备', currency: const Value('CNY')));
+    final existingBill = await targetRepo.addTransaction(
+        ledgerId: targetLedger,
+        type: 'expense',
+        amount: 10,
+        happenedAt: date,
+        note: '新机已有账单');
+    expect(existingBill, 1);
+
+    final restore = await targetContainer
+        .read(attachmentExportImportServiceProvider)
+        .importAttachments(
+          archivePath: archivePath,
+          conflictStrategy: AttachmentExportImportService.conflictSkip,
+        );
+    expect(restore.success, isTrue);
+    expect(restore.imported, 2);
+    final restoredDirectory = await targetContainer
+        .read(attachmentServiceProvider)
+        .getAttachmentDirectory();
+    for (final name in ['qa-receipt.png', 'qa-second.png']) {
+      expect(await File('${restoredDirectory.path}/$name').readAsBytes(),
+          imageBytes);
+    }
+
+    final newBill = await targetRepo.addTransaction(
+        ledgerId: targetLedger,
+        type: 'expense',
+        amount: 15,
+        happenedAt: date,
+        note: '新机新增图片账单');
+    expect(newBill, sourceSecond);
+    await File('${restoredDirectory.path}/qa-local.png')
+        .writeAsBytes(imageBytes);
+    await targetRepo.createAttachment(
+        transactionId: newBill, fileName: 'qa-local.png');
+
+    Future<List<String>> filesOn(int id) async =>
+        (await targetRepo.getAttachmentsByTransaction(id))
+            .map((row) => row.fileName)
+            .toList();
+
+    expect({
+      '新机已有账单': await filesOn(existingBill),
+      '新机新增图片账单': await filesOn(newBill),
+    }, {
+      '新机已有账单': <String>[],
+      '新机新增图片账单': ['qa-local.png'],
+    });
+
+    final imported = await DataImportService().importData(
+      targetRepo,
+      targetLedger,
+      ImportData(transactions: [
+        ImportTransaction(
+          type: 'expense',
+          amount: 12,
+          happenedAt: date,
+          note: '导入的源账单',
+          attachments: const [ImportAttachment(fileName: 'qa-receipt.png')],
+        ),
+      ]),
+    );
+    expect(imported.inserted, 1);
+    final csvBill = await (targetDb.select(targetDb.transactions)
+          ..where((row) => row.note.equals('导入的源账单')))
+        .getSingle();
+    expect(await filesOn(csvBill.id), ['qa-receipt.png']);
+    expect(await filesOn(newBill), ['qa-local.png']);
   });
   test('缺失、损坏归档的失败不改已有附件与真实账单', () async {
     final service = container.read(attachmentExportImportServiceProvider),

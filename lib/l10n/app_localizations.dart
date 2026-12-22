@@ -17479,7 +17479,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeAttachmentRestoreDescription.
   ///
   /// In en, this message translates to:
-  /// **'Restore receipts and their transaction links, or import them later.'**
+  /// **'Restore the attachment files. Import your ledger CSV or sync from the cloud to link them to their transactions.'**
   String get welcomeAttachmentRestoreDescription;
 
   /// No description provided for @welcomeAttachmentBackupDescription.

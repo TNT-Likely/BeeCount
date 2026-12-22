@@ -9345,7 +9345,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeAttachmentRestoreTitle => 'Bring your memories back, too.';
 
   @override
-  String get welcomeAttachmentRestoreDescription => 'Restore receipts and their transaction links, or import them later.';
+  String get welcomeAttachmentRestoreDescription => 'Restore the attachment files. Import your ledger CSV or sync from the cloud to link them to their transactions.';
 
   @override
   String get welcomeAttachmentBackupDescription => 'TAR.GZ · Receipts, screenshots and attachments';
