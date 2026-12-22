@@ -314,6 +314,7 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
   <table align="left"><tr><td align="center"><a href="https://github.com/SeanHuang413"><img src="https://github.com/SeanHuang413.png" width="44" height="44" alt="春风亭" /></a><br/>¥9.99</td></tr></table>
   <table align="left"><tr><td align="center"><img src="assets/avatars/ge.svg" width="44" height="44" alt="*哥" /><br/>¥6</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/zifengfanzhuo"><img src="https://github.com/zifengfanzhuo.png" width="44" height="44" alt="紫风" /></a><br/>¥5</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/Cangwu1937"><img src="https://github.com/Cangwu1937.png" width="44" height="44" alt="冰糖葫芦不要冰" /></a><br/>¥5</td></tr></table>
   <br clear="all"/>
 </div>
 

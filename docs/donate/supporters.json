@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-22",
   "maintainers": [
     "TNT-Likely"
   ],
@@ -63,6 +63,11 @@
     {
       "github": "zifengfanzhuo",
       "name": "紫风",
+      "amountCny": 5
+    },
+    {
+      "github": "Cangwu1937",
+      "name": "冰糖葫芦不要冰",
       "amountCny": 5
     }
   ]
