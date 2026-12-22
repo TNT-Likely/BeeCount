@@ -1,4 +1,17 @@
 {
+  "galleryBatchTitle": "相簿多選記帳",
+  "gallerySelected": "已選 {total} 張圖片",
+  "galleryComplete": "記帳完成",
+  "galleryResult": "記帳結果",
+  "galleryRetryOne": "重試第 {index} 張",
+  "galleryRetrying": "正在重新辨識",
+  "galleryRetryDetail": "第 {index} 張圖片 · 已儲存的帳單不會重複記帳",
+  "galleryProgress": "已處理 {done}/{total} 張圖片",
+  "gallerySummary": "{total} 張圖片中有 {success} 張已記帳，共儲存 {bills} 筆。",
+  "galleryImageIssue": "第 {index} 張：{issue}",
+  "galleryRecognitionFailed": "辨識失敗。",
+  "galleryAttachmentFailed": "帳單已儲存，但附件儲存失敗。",
+  "galleryRetry": "重試辨識失敗的圖片",
     "agentQueryFlowCount": "{count} 筆{flow}",
     "agentQueryOpenBills": "查看 {countLabel}",
     "agentQueryIncomeAndExpense": "收支",
@@ -655,6 +668,18 @@
     "budgetMonthlyBudget": "本月預算",
     "budgetPeriodLabel": "週期",
     "budgetRemaining": "剩餘",
+    "budgetReserveToggle": "預留本期週期支出",
+    "budgetReserved": "週期支出預留",
+    "budgetDisposable": "可支配",
+    "budgetReserveUnavailable": "暫時無法估算本期週期支出",
+    "budgetReserveDetails": "明細",
+    "budgetReserveTitle": "本期預留明細",
+    "budgetReservePending": "尚未入帳",
+    "budgetReserveCount": "共 {count} 筆 · 合計",
+    "budgetReserveTotal": "合計",
+    "budgetReserveEmpty": "本期沒有待入帳的週期支出",
+    "budgetReserveNoItems": "目前服務僅提供預留合計，暫時無法查看明細。",
+    "budgetReserveDays": "剩餘 {days} 天（含今天）",
     "budgetSaveSuccess": "預算儲存成功",
     "budgetStartDayLabel": "起始日",
     "budgetTitle": "預算管理",
@@ -795,7 +820,7 @@
     "categoryNameHint": "請輸入分類名稱",
     "categoryNameLabel": "分類名稱",
     "categoryNameRequired": "請輸入分類名稱",
-    "categoryNameTooLong": "分類名稱不能超過4個字",
+    "categoryNameTooLong": "分類名稱不能超過10個字",
     "categoryNew": "新建分類",
     "categoryNewTitle": "新建分類",
     "categoryParentCategoryHint": "請選擇父分類",
@@ -3738,6 +3763,7 @@
     "v4MineSupportGroup": "支持我們",
     "v4QuickAddSlideHint": "長按後滑向目標，放開進入",
     "v4RateInvalid": "請輸入大於 0 的有效匯率",
+    "v4RecordingActualAmount": "實際入帳：{amount}",
     "v4RecordingCalculationHint": "支援 + − × ÷ 四則運算",
     "v4RecordingCategoriesFailed": "分類載入失敗",
     "v4RecordingCategoryColumns": "快捷分類每行數量",
@@ -4372,5 +4398,14 @@
   },
   "analyticsCategoryUnspecified": "未細分",
   "categoryDetailBackToFamily": "檢視全部",
-  "categoryDetailDirectOnlyHint": "僅一級直屬交易"
+  "categoryDetailDirectOnlyHint": "僅一級直屬交易",
+  "updateBannerAction": "去更新",
+  "updateAvailablePill": "新版本 {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }

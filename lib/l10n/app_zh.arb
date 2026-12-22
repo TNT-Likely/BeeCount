@@ -1,4 +1,17 @@
 {
+  "galleryBatchTitle": "相册多选记账",
+  "gallerySelected": "已选 {total} 张图片",
+  "galleryComplete": "记账完成",
+  "galleryResult": "记账结果",
+  "galleryRetryOne": "重试第 {index} 张",
+  "galleryRetrying": "正在重新识别",
+  "galleryRetryDetail": "第 {index} 张图片 · 已保存的账单不会重复记账",
+  "galleryProgress": "已处理 {done}/{total} 张图片",
+  "gallerySummary": "{total} 张图片中有 {success} 张已记账，共保存 {bills} 笔。",
+  "galleryImageIssue": "第 {index} 张：{issue}",
+  "galleryRecognitionFailed": "识别失败。",
+  "galleryAttachmentFailed": "账单已保存，但附件保存失败。",
+  "galleryRetry": "重试识别失败的图片",
   "agentQueryFlowCount": "{count} 笔{flow}",
   "agentQueryOpenBills": "查看 {countLabel}",
   "agentQueryIncomeAndExpense": "收支",
@@ -2848,6 +2861,18 @@
   "budgetMonthlyBudget": "本月预算",
   "budgetUsed": "已用",
   "budgetRemaining": "剩余",
+  "budgetReserveToggle": "预留本期周期支出",
+  "budgetReserved": "周期支出预留",
+  "budgetDisposable": "可支配",
+  "budgetReserveUnavailable": "暂时无法估算本期周期支出",
+  "budgetReserveDetails": "明细",
+  "budgetReserveTitle": "本期预留明细",
+  "budgetReservePending": "尚未入账",
+  "budgetReserveCount": "共 {count} 笔 · 合计",
+  "budgetReserveTotal": "合计",
+  "budgetReserveEmpty": "本期没有待入账的周期支出",
+  "budgetReserveNoItems": "当前服务仅提供预留合计，暂时无法查看明细。",
+  "budgetReserveDays": "剩余 {days} 天（含今天）",
   "budgetDaysRemaining": "剩余 {days} 天",
   "@budgetDaysRemaining": {
     "placeholders": {
@@ -4038,6 +4063,7 @@
   "v4RecordingCategorySortRecent": "最近使用",
   "v4RecordingCategorySortHint": "最近使用按当前账本的账单日期排序",
   "v4RecordingCalculationHint": "支持 + − × ÷ 四则运算",
+  "v4RecordingActualAmount": "实际入账：{amount}",
   "v4RecordingSaveNext": "再记一笔",
   "v4RecordingClearAmount": "清空金额",
   "v4RecordingSelectCategory": "请选择分类",
@@ -5054,5 +5080,14 @@
   },
   "analyticsCategoryUnspecified": "未细分",
   "categoryDetailBackToFamily": "查看全部",
-  "categoryDetailDirectOnlyHint": "仅一级直属交易"
+  "categoryDetailDirectOnlyHint": "仅一级直属交易",
+  "updateBannerAction": "去更新",
+  "updateAvailablePill": "新版本 {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }

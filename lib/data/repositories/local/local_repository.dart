@@ -1375,10 +1375,11 @@ class LocalRepository extends BaseRepository {
   // ============================================
 
   Future<void> _recordCategoryChange(int id, String action) async {
-    if (changeTracker == null) return;
+    final tracker = changeTracker;
+    if (tracker == null) return;
     final syncId = (await _categoryRepo.getCategoryById(id))?.syncId;
     if (syncId == null) return;
-    await changeTracker!.recordUserGlobalChange(
+    await tracker.recordUserGlobalChange(
       entityType: 'category',
       entityId: id,
       entitySyncId: syncId,

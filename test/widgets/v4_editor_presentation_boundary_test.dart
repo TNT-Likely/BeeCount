@@ -197,4 +197,213 @@ void main() {
     expect(finishes, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('RecordingFrame 键盘紧缩隐藏 authors 时保留其子树状态且零溢出', (tester) async {
+    var initCount = 0;
+    var disposeCount = 0;
+    final tracker = _LifecycleProbe(
+      onInit: () => initCount++,
+      onDispose: () => disposeCount++,
+    );
+    final note = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(note.dispose);
+    addTearDown(focus.dispose);
+
+    Widget buildFrame(bool keyboardVisible) => SizedBox(
+          height: keyboardVisible ? 220 : 500,
+          child: RecordingFrame(
+            compact: true,
+            narrow: true,
+            fitCategory: true,
+            keyboardVisible: keyboardVisible,
+            authors: tracker,
+            amount: RecordingAmountCard(
+              compact: true,
+              singleAuxiliaryRow: keyboardVisible,
+              currency: RecordingCurrencyControl(currency: 'USD', onTap: () {}),
+              ledger: RecordingLedgerControl(name: '账本', onTap: () {}),
+              amount: '-7.00',
+              symbol: 'US\$',
+              hint: '',
+              recordedAmountHint: r'实际入账：US$7.00',
+              conversion: RecordingConversionSummary(
+                  label: keyboardVisible ? '' : '折合 CNY',
+                  value: keyboardVisible ? '≈ 50.40 CNY' : '≈ ¥50.40',
+                  onTap: () {}),
+            ),
+            category: const SizedBox.expand(),
+            details: RecordingDetailsCard(
+              noteExpanded: true,
+              note: RecordingNoteField(
+                controller: note,
+                focusNode: focus,
+                hint: '备注',
+              ),
+              date: RecordingMetaControl(label: '10.26', onTap: () {}),
+              tags: RecordingMetaControl(label: '标签', onTap: () {}),
+              attachment: RecordingAttachmentControl(
+                  label: '附件', count: 0, onTap: () {}),
+            ),
+            keypad: RecordingKeypad(
+              compact: true,
+              onDigit: (_) {},
+              onOperator: (_) {},
+              onBackspace: () {},
+              onClear: () {},
+              deleteLabel: '退格',
+            ),
+            actions: RecordingActions(
+                saveLabel: '保存', onEquals: () {}, onSave: () {}),
+          ),
+        );
+
+    await open(tester, buildFrame(false), size: const Size(320, 568));
+    expect(initCount, 1);
+    expect(disposeCount, 0);
+    expect(find.byType(RecordingAuthors), findsOneWidget);
+
+    await open(tester, buildFrame(true), size: const Size(320, 568));
+    expect(initCount, 1);
+    expect(disposeCount, 0);
+    expect(find.byType(RecordingAuthors), findsNothing);
+    expect(find.byType(RecordingAuthors, skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await open(tester, buildFrame(false), size: const Size(320, 568));
+    expect(initCount, 1);
+    expect(disposeCount, 0);
+    expect(find.byType(RecordingAuthors), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 阈值附近（360×640，剩余 250px，分类区仅剩 11px）隐藏 authors 仍零溢出且不销毁状态
+    await open(
+      tester,
+      SizedBox(
+        height: 250,
+        child: RecordingFrame(
+          compact: true,
+          narrow: false,
+          fitCategory: true,
+          keyboardVisible: true,
+          authors: tracker,
+          amount: RecordingAmountCard(
+            compact: true,
+            singleAuxiliaryRow: true,
+            currency: RecordingCurrencyControl(currency: 'CNY', onTap: () {}),
+            ledger: RecordingLedgerControl(name: '账本', onTap: () {}),
+            amount: '9007199254740993.00',
+            symbol: '¥',
+            hint: '',
+            recordedAmountHint: '实际入账：¥9007199254740992.00',
+          ),
+          category: const SizedBox.expand(),
+          details: RecordingDetailsCard(
+            noteExpanded: true,
+            note: RecordingNoteField(
+              controller: note,
+              focusNode: focus,
+              hint: '备注',
+            ),
+            date: RecordingMetaControl(label: '10.26', onTap: () {}),
+            tags: RecordingMetaControl(label: '标签', onTap: () {}),
+            attachment:
+                RecordingAttachmentControl(label: '附件', count: 0, onTap: () {}),
+          ),
+          keypad: RecordingKeypad(
+            compact: true,
+            onDigit: (_) {},
+            onOperator: (_) {},
+            onBackspace: () {},
+            onClear: () {},
+            deleteLabel: '退格',
+          ),
+          actions:
+              RecordingActions(saveLabel: '保存', onEquals: () {}, onSave: () {}),
+        ),
+      ),
+      size: const Size(360, 640),
+    );
+    expect(find.byType(RecordingAuthors), findsNothing);
+    expect(find.byType(RecordingAuthors, skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 收起键盘后（360×568 上下安全区 24+48，剩余 450px，分类区仅 13px）同样隐藏 authors 且保留子树状态
+    await open(
+      tester,
+      SizedBox(
+        height: 450,
+        child: RecordingFrame(
+          compact: true,
+          narrow: false,
+          fitCategory: true,
+          keyboardVisible: false,
+          authors: tracker,
+          amount: RecordingAmountCard(
+            compact: true,
+            currency: RecordingCurrencyControl(currency: 'CNY', onTap: () {}),
+            ledger: RecordingLedgerControl(name: '账本', onTap: () {}),
+            amount: '9007199254740993.00',
+            symbol: '¥',
+            hint: '',
+            recordedAmountHint: '实际入账：¥9007199254740992.00',
+          ),
+          category: const SizedBox.expand(),
+          details: RecordingDetailsCard(
+            noteExpanded: true,
+            note: RecordingNoteField(
+              controller: note,
+              focusNode: focus,
+              hint: '备注',
+            ),
+            date: RecordingMetaControl(label: '10.26', onTap: () {}),
+            tags: RecordingMetaControl(label: '标签', onTap: () {}),
+            attachment:
+                RecordingAttachmentControl(label: '附件', count: 0, onTap: () {}),
+          ),
+          keypad: RecordingKeypad(
+            compact: true,
+            onDigit: (_) {},
+            onOperator: (_) {},
+            onBackspace: () {},
+            onClear: () {},
+            deleteLabel: '退格',
+          ),
+          actions:
+              RecordingActions(saveLabel: '保存', onEquals: () {}, onSave: () {}),
+        ),
+      ),
+      size: const Size(360, 568),
+    );
+    expect(find.byType(RecordingAuthors), findsNothing);
+    expect(find.byType(RecordingAuthors, skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _LifecycleProbe extends StatefulWidget {
+  const _LifecycleProbe({required this.onInit, required this.onDispose});
+  final VoidCallback onInit;
+  final VoidCallback onDispose;
+
+  @override
+  State<_LifecycleProbe> createState() => _LifecycleProbeState();
+}
+
+class _LifecycleProbeState extends State<_LifecycleProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const RecordingAuthors(
+      authors: [RecordingAuthor(name: '林', tooltip: '林 创建')]);
 }

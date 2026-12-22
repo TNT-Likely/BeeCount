@@ -9,6 +9,57 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get galleryBatchTitle => '相册多选记账';
+
+  @override
+  String gallerySelected(int total) {
+    return '已选 $total 张图片';
+  }
+
+  @override
+  String get galleryComplete => '记账完成';
+
+  @override
+  String get galleryResult => '记账结果';
+
+  @override
+  String galleryRetryOne(int index) {
+    return '重试第 $index 张';
+  }
+
+  @override
+  String get galleryRetrying => '正在重新识别';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return '第 $index 张图片 · 已保存的账单不会重复记账';
+  }
+
+  @override
+  String galleryProgress(int done, int total) {
+    return '已处理 $done/$total 张图片';
+  }
+
+  @override
+  String gallerySummary(int success, int total, int bills) {
+    return '$total 张图片中有 $success 张已记账，共保存 $bills 笔。';
+  }
+
+  @override
+  String galleryImageIssue(int index, String issue) {
+    return '第 $index 张：$issue';
+  }
+
+  @override
+  String get galleryRecognitionFailed => '识别失败。';
+
+  @override
+  String get galleryAttachmentFailed => '账单已保存，但附件保存失败。';
+
+  @override
+  String get galleryRetry => '重试识别失败的图片';
+
+  @override
   String agentQueryFlowCount(int count, String flow) {
     return '$count 笔$flow';
   }
@@ -6558,6 +6609,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetRemaining => '剩余';
 
   @override
+  String get budgetReserveToggle => '预留本期周期支出';
+
+  @override
+  String get budgetReserved => '周期支出预留';
+
+  @override
+  String get budgetDisposable => '可支配';
+
+  @override
+  String get budgetReserveUnavailable => '暂时无法估算本期周期支出';
+
+  @override
+  String get budgetReserveDetails => '明细';
+
+  @override
+  String get budgetReserveTitle => '本期预留明细';
+
+  @override
+  String get budgetReservePending => '尚未入账';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '共 $count 笔 · 合计';
+  }
+
+  @override
+  String get budgetReserveTotal => '合计';
+
+  @override
+  String get budgetReserveEmpty => '本期没有待入账的周期支出';
+
+  @override
+  String get budgetReserveNoItems => '当前服务仅提供预留合计，暂时无法查看明细。';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '剩余 $days 天（含今天）';
+  }
+
+  @override
   String budgetDaysRemaining(int days) {
     return '剩余 $days 天';
   }
@@ -9001,6 +9092,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v4RecordingCalculationHint => '支持 + − × ÷ 四则运算';
 
   @override
+  String v4RecordingActualAmount(String amount) {
+    return '实际入账：$amount';
+  }
+
+  @override
   String get v4RecordingSaveNext => '再记一笔';
 
   @override
@@ -11054,11 +11150,70 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categoryDetailDirectOnlyHint => '仅一级直属交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw(): super('zh_TW');
+
+  @override
+  String get galleryBatchTitle => '相簿多選記帳';
+
+  @override
+  String gallerySelected(int total) {
+    return '已選 $total 張圖片';
+  }
+
+  @override
+  String get galleryComplete => '記帳完成';
+
+  @override
+  String get galleryResult => '記帳結果';
+
+  @override
+  String galleryRetryOne(int index) {
+    return '重試第 $index 張';
+  }
+
+  @override
+  String get galleryRetrying => '正在重新辨識';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return '第 $index 張圖片 · 已儲存的帳單不會重複記帳';
+  }
+
+  @override
+  String galleryProgress(int done, int total) {
+    return '已處理 $done/$total 張圖片';
+  }
+
+  @override
+  String gallerySummary(int success, int total, int bills) {
+    return '$total 張圖片中有 $success 張已記帳，共儲存 $bills 筆。';
+  }
+
+  @override
+  String galleryImageIssue(int index, String issue) {
+    return '第 $index 張：$issue';
+  }
+
+  @override
+  String get galleryRecognitionFailed => '辨識失敗。';
+
+  @override
+  String get galleryAttachmentFailed => '帳單已儲存，但附件儲存失敗。';
+
+  @override
+  String get galleryRetry => '重試辨識失敗的圖片';
 
   @override
   String agentQueryFlowCount(int count, String flow) {
@@ -13263,7 +13418,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryNameRequired => '請輸入分類名稱';
 
   @override
-  String get categoryNameTooLong => '分類名稱不能超過4個字';
+  String get categoryNameTooLong => '分類名稱不能超過10個字';
 
   @override
   String get categoryNameDuplicate => '分類名稱已存在';
@@ -17610,6 +17765,46 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get budgetRemaining => '剩餘';
 
   @override
+  String get budgetReserveToggle => '預留本期週期支出';
+
+  @override
+  String get budgetReserved => '週期支出預留';
+
+  @override
+  String get budgetDisposable => '可支配';
+
+  @override
+  String get budgetReserveUnavailable => '暫時無法估算本期週期支出';
+
+  @override
+  String get budgetReserveDetails => '明細';
+
+  @override
+  String get budgetReserveTitle => '本期預留明細';
+
+  @override
+  String get budgetReservePending => '尚未入帳';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '共 $count 筆 · 合計';
+  }
+
+  @override
+  String get budgetReserveTotal => '合計';
+
+  @override
+  String get budgetReserveEmpty => '本期沒有待入帳的週期支出';
+
+  @override
+  String get budgetReserveNoItems => '目前服務僅提供預留合計，暫時無法查看明細。';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '剩餘 $days 天（含今天）';
+  }
+
+  @override
   String budgetDaysRemaining(int days) {
     return '剩餘 $days 天';
   }
@@ -20053,6 +20248,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4RecordingCalculationHint => '支援 + − × ÷ 四則運算';
 
   @override
+  String v4RecordingActualAmount(String amount) {
+    return '實際入帳：$amount';
+  }
+
+  @override
   String get v4RecordingSaveNext => '再記一筆';
 
   @override
@@ -21938,4 +22138,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categoryDetailDirectOnlyHint => '僅一級直屬交易';
+
+  @override
+  String get updateBannerAction => '去更新';
+
+  @override
+  String updateAvailablePill(String version) {
+    return '新版本 $version';
+  }
 }

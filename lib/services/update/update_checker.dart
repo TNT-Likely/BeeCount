@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../github/github_token_store.dart';
 import '../system/logger_service.dart';
+import '../../utils/app_version.dart';
 import 'update_result.dart';
 
 /// 更新检查管理类
@@ -316,25 +317,16 @@ class UpdateChecker {
     final p = await PackageInfo.fromPlatform();
     final commit = const String.fromEnvironment('GIT_COMMIT');
     final buildTime = const String.fromEnvironment('BUILD_TIME');
-    final ciVersion = const String.fromEnvironment('CI_VERSION');
 
-    final version = ciVersion.isNotEmpty ? ciVersion : 'dev-${p.version}';
+    final version = resolveInstalledVersionName(p);
 
     return AppInfo(version, p.buildNumber,
         commit: commit.isEmpty ? null : commit,
         buildTime: buildTime.isEmpty ? null : buildTime);
   }
 
-  static String _normalizeVersion(String version) {
-    String normalized = version;
-    if (normalized.startsWith('v')) {
-      normalized = normalized.substring(1);
-    }
-    if (normalized.startsWith('dev-')) {
-      normalized = normalized.substring(4);
-    }
-    return normalized;
-  }
+  static String _normalizeVersion(String version) =>
+      normalizeAppVersion(version);
 
   static bool _isNewerVersion(String newVersion, String currentVersion) =>
       (compareVersionNames(newVersion, currentVersion) ?? 0) > 0;
@@ -342,55 +334,6 @@ class UpdateChecker {
   /// SemVer precedence, with the existing v/dev- prefixes and short numeric
   /// legacy versions retained. Invalid names never become update candidates.
   @visibleForTesting
-  static int? compareVersionNames(String candidate, String installed) {
-    ({List<int> core, List<String> pre})? parse(String raw) {
-      final match =
-          RegExp(r'^(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?'
-                  r'(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?'
-                  r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$')
-              .firstMatch(_normalizeVersion(raw));
-      if (match == null) return null;
-      final core = [for (var i = 1; i <= 3; i++) int.tryParse(match[i] ?? '0')];
-      if (core.contains(null)) return null;
-      final pre = match[4]?.split('.') ?? <String>[];
-      for (final id in pre) {
-        if (RegExp(r'^[0-9]+$').hasMatch(id) &&
-            id.length > 1 &&
-            id.startsWith('0')) {
-          return null;
-        }
-      }
-      return (core: core.cast<int>(), pre: pre);
-    }
-
-    final left = parse(candidate), right = parse(installed);
-    if (left == null || right == null) return null;
-    for (var i = 0; i < 3; i++) {
-      final order = left.core[i].compareTo(right.core[i]);
-      if (order != 0) return order;
-    }
-    if (left.pre.isEmpty || right.pre.isEmpty) {
-      return left.pre.isEmpty == right.pre.isEmpty
-          ? 0
-          : left.pre.isEmpty
-              ? 1
-              : -1;
-    }
-    for (var i = 0; i < left.pre.length && i < right.pre.length; i++) {
-      final a = left.pre[i], b = right.pre[i];
-      final aNumeric = RegExp(r'^[0-9]+$').hasMatch(a);
-      final bNumeric = RegExp(r'^[0-9]+$').hasMatch(b);
-      final order = aNumeric && bNumeric
-          ? a.length == b.length
-              ? a.compareTo(b)
-              : a.length.compareTo(b.length)
-          : aNumeric != bNumeric
-              ? aNumeric
-                  ? -1
-                  : 1
-              : a.compareTo(b);
-      if (order != 0) return order;
-    }
-    return left.pre.length.compareTo(right.pre.length);
-  }
+  static int? compareVersionNames(String candidate, String installed) =>
+      compareAppVersionNames(candidate, installed);
 }

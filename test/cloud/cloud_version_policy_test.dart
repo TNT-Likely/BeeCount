@@ -81,12 +81,12 @@ void main() {
 
     test('evaluates matched versions cleanly', () {
       final result = evaluateCloudVersionCompatibility(
-        appVersion: '4.1.0+12',
+        appVersion: '4.2.0+336',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
-          version: '1.11.0',
+          version: '1.12.0',
           minAppVersion: '4.0.0',
-          recommendedAppVersion: '4.1.0',
+          recommendedAppVersion: '4.2.0',
         ),
       );
       expect(result.status, CloudVersionMatchStatus.matched);
@@ -99,9 +99,9 @@ void main() {
         appVersion: '0.0.1',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
-          version: '1.11.0',
+          version: '1.12.0',
           minAppVersion: '4.0.0',
-          recommendedAppVersion: '4.1.0',
+          recommendedAppVersion: '4.2.0',
         ),
       );
       expect(devBuild.status, CloudVersionMatchStatus.matched);
@@ -109,10 +109,12 @@ void main() {
 
     test('distinguishes recommended vs required Cloud upgrades', () {
       final recommended = evaluateCloudVersionCompatibility(
-        appVersion: '4.1.0',
+        appVersion: '4.2.0',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
-          version: '1.10.1',
+          version: '1.11.0',
+          minAppVersion: '4.0.0',
+          recommendedAppVersion: '4.1.0',
         ),
       );
       expect(
@@ -121,7 +123,7 @@ void main() {
       );
       expect(recommended.isBlocking, isFalse);
       expect(recommended.upgradeTargetIsCloud, isTrue);
-      expect(recommended.targetVersion, '1.11.0');
+      expect(recommended.targetVersion, '1.12.0');
 
       final required = evaluateCloudVersionCompatibility(
         appVersion: '4.1.0',
@@ -138,11 +140,11 @@ void main() {
 
     test('distinguishes recommended vs required App updates', () {
       final recommended = evaluateCloudVersionCompatibility(
-        appVersion: '4.1.0',
+        appVersion: '4.1.1',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
           version: '1.12.0',
-          minAppVersion: '4.1.0',
+          minAppVersion: '4.0.0',
           recommendedAppVersion: '4.2.0',
         ),
       );
@@ -152,18 +154,18 @@ void main() {
       expect(recommended.targetVersion, '4.2.0');
 
       final required = evaluateCloudVersionCompatibility(
-        appVersion: '4.0.1',
+        appVersion: '3.9.0',
         server: const BeeCountCloudServerVersion(
           name: 'BeeCount Cloud',
           version: '1.12.0',
-          minAppVersion: '4.1.0',
+          minAppVersion: '4.0.0',
           recommendedAppVersion: '4.2.0',
         ),
       );
       expect(required.status, CloudVersionMatchStatus.upgradeAppRequired);
       expect(required.isBlocking, isTrue);
       expect(required.upgradeTargetIsApp, isTrue);
-      expect(required.targetVersion, '4.1.0');
+      expect(required.targetVersion, '4.0.0');
     });
 
     test('parses HTTP 426 response into blocking App upgrade compatibility', () {

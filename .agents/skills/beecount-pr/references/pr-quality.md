@@ -68,4 +68,4 @@ python3 scripts/qa/pr_lifecycle.py check-handoff "$qa_round" --run "$qa_run_id" 
   --compare "$qa_pr_url" "$qa_before_file" "$qa_after_file"
 ```
 
-通过时退出码为 0。校验读取所有关联 PR 的当前提交和正文，核对实测 SHA、报告及对照图，并检查指定的隔离 App 和 Cloud 是否仍在运行。缺项时保留草稿并处理实际报错。单独复查 PR 证据时用 `check-pr`，省略 `--run`。交接时同时人工核对界面、登录账号、账本数据和复核入口。
+通过时退出码为 0。校验读取所有关联 PR 的当前提交和正文，核对实测 SHA、独立归档报告及对照图，并检查指定的隔离 App（含 Runner 与 Flutter 载荷摘要；构建目录经 `prune-build` 释放后继续对照受保护的正常入口构建记录验证）和 Cloud 是否仍在运行。缺项时保留草稿并处理实际报错。单独复查 PR 证据时用 `check-pr`，省略 `--run`。交接时同时人工核对界面、登录账号、账本数据和复核入口，并写明恢复入口与构建裁剪状态。

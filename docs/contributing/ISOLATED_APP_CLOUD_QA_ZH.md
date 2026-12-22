@@ -4,7 +4,7 @@
 
 先按改动范围选择验收：纯 App 改动默认只使用独立设备、本地合成数据和相关真实 UI，不需要启动 Cloud 测试环境；仅当修改 Cloud，或验收目标明确需要真实接口、同步链路和跨端往返时，才执行 App 与 Cloud 联调。是否启动 Cloud 不取决于 App 本身是否具有同步功能。
 
-仅 App 仍需独立包及共享容器、产物身份核验、新设备保护、正常入口重启、脱敏报告和完整清理。Cloud 身份、Web 交接及双向同步在报告中标记“不适用（仅 App）”，无需 Cloud checkout、服务端依赖或 pnpm。当前 `isolated_app_cloud.py prepare` 是会启动 Cloud 的联调入口，没有仅 App 开关；纯 App 验收使用实际独立 App 入口并复用适用的隔离核验，不能为了运行下面的联调用例而额外启动 Cloud。现有 iOS 角标脚本 `notification_badge_check.py` 依赖联调 fixture，按纯 App 场景使用前需改用本地可见断言，不能沿用 Cloud 探针。
+仅 App 仍需独立包及共享容器、产物身份核验、新设备保护、正常入口重启、脱敏报告和完整清理。Cloud 身份、Web 交接及双向同步在报告中标记“不适用（仅 App）”，无需 Cloud checkout、服务端依赖或 pnpm。`isolated_app_cloud.py prepare` 已支持 `--app-only`（仅 App 隔离 iOS 模拟器）与 `--cloud-repo`（App + Cloud 联调）两条路径，所有入口统一传 `--round <轮次>` 默认复用同轮设备并支持原地增量重建，不因纯 App 验收而启动 Cloud；跨 worktree 调用主 checkout 脚本时可传 `--app-repo "$PWD"`。现有 iOS 角标脚本 `notification_badge_check.py` 依赖联调 fixture，按纯 App 场景使用前需改用本地可见断言，不能沿用 Cloud 探针。
 
 Android 角标已有仅 App 入口 `scripts/qa/android_notification_badge.py`，提供 `prepare / build / run / review`。它创建私有 Android AVD 和独立 QA 包，使用正常入口 APK 验证实际桌面角标、点击通知、持续任务及未来提醒，不启动 Cloud。环境要求、命令与范围见 [Android 角标专项](../../.agents/skills/isolated-app-cloud-qa/references/beecount.md#android-角标专项)。交接后只使用 `review`，不重放 fixture。
 
@@ -30,9 +30,20 @@ flutter test test/utils/transaction_copy_test.dart test/widgets/transaction_copy
 准备环境（以下为参数示例，按实际 checkout 路径替换）：
 
 ```sh
+qa_round='<稳定轮次ID>'
 git -C ../BeeCount-Cloud fetch origin main
-python3 scripts/qa/isolated_app_cloud.py prepare --cloud-repo ../BeeCount-Cloud
+python3 scripts/qa/isolated_app_cloud.py prepare \
+  --round "$qa_round" --app-repo "$PWD" \
+  --cloud-repo ../BeeCount-Cloud
 ```
+
+纯 App iOS 验收可直接执行：
+
+```sh
+python3 scripts/qa/isolated_app_cloud.py prepare --app-only --round "$qa_round" --app-repo "$PWD"
+```
+
+多会话同时开发时，轻任务与定向单测不排队；高开销编译与设备自动化由 `scripts/qa/qa_scheduler.py` 按步骤动态调度（常规 2 并行、持续低负荷允许 3 并行，原生完整编译最多 2 项；高压时自动降并发或延后新步骤，不打断进行中任务与人工验收）。可通过 `python3 scripts/qa/pr_lifecycle.py overview` 或 `scheduler` 查看当前状态。
 
 默认场景为 `transaction-copy`；分类关联修复使用 `prepare --scenario category-parent`。分类场景在真实 App 分类管理页改名父分类，等待浏览器在同一 QA 账本将父分类改为「QA Web伙食」、子分类「QA早餐」改为「QA早饭」，再通过实际同步引擎拉回并核对父子身份。网页操作由浏览器实际执行，不能以直接写 API 替代这两项 Web UI 验收。
 
@@ -71,7 +82,7 @@ python3 scripts/qa/notification_badge_check.py --run "$qa_run_dir"
 
 原生 UI runner 核对新设备和正常入口二进制身份，向独立 QA 包注入合成 APNs 通知，实际读取主屏幕角标并验证冷启动、后台返回、前台横幅、点击通知和重复切换。该命令不重装 App，证据写入 `notification-badge.json` 和 `badge-*.png`；不将 APNs 注入写成本地定时提醒投递验收，也不代表 iOS 15 或真机已经验收。执行后运行 `review` 保留同一环境。
 
-`build` 对当前 tracked 文件与 QA 入口生成源码副本，构建后核验实际主包和扩展的 ID / 签名 entitlement。改代码后创建新 run，再构建；不要将旧 artifact 当作新代码已通过。
+`build` 对目标工作树（`--app-repo`，默认当前 checkout）的 tracked 文件与 QA 入口做增量或全量源码同步，构建后记录独占 Xcode DerivedData、固化 Runner 与 Flutter 载荷摘要并核验实际主包和扩展的 ID / 签名 entitlement。同轮改代码后直接在原 run 上重新 `build` 复用设备与构建缓存；仅在设备/运行时不兼容或需保护已交接人工数据时，用 `--new-run --reason "<理由>"` 增开设备。不要将旧 artifact 当作新代码已通过。
 
 `run` 用 `flutter drive --use-application-binary` 安装已经检查的同一产物，并明确指定新 UDID。测试使用生产首页、编辑器、真实 Repository、真实运行时 provider、SyncEngine 和鉴权，fixture 为合成数据。测试用例不得在普通 `flutter test -d <现用设备>` 下运行。
 
@@ -83,7 +94,7 @@ python3 scripts/qa/notification_badge_check.py --run "$qa_run_dir"
 
 打开 QA Cloud 的浏览器页面，使用本次私有凭证登录和 App 相同的 QA 账号，选中同一账本并展示交易列表。凭证只在内存与授权的 QA 登录表单中使用，不打印到聊天、日志或公开报告。保留登录页面供用户继续操作；自动验收、浏览器页面查看与用户人工验收分开记录。
 
-自动验收或报告打包完成后保持本地服务和模拟器运行。交付时说明 App 入口、Cloud 地址、run 身份及版本，并按 [PR 验收交接](../../.agents/skills/isolated-app-cloud-qa/references/pr-lifecycle.md) 保存本机轮次记录。接续合并时按 PR 查找记录，确认所有关联 PR 已合并后立即清理。用户提前结束验收或要求完整清理时也执行，明确要求继续保留环境时除外。
+自动验收或报告打包完成后保持本地服务和模拟器运行。交付时说明 App 入口、Cloud 地址、run 身份及版本，并通过 `pr_lifecycle.py report` 按内容哈希将报告独立归档到 run 与工作树外。正常入口、`check-handoff` 与报告校验通过后，可执行 `pr_lifecycle.py prune-build "$qa_round" --apply` 提前释放本轮构建中间物与独占 DerivedData，继续保留运行中的设备、人工账本和 Cloud 供复核。接续合并时按 PR 查找记录，确认所有关联 PR 已合并后立即清理；本机亦可通过 `pr_lifecycle.py launchd` 安装每 15 分钟自动补查任务（带 `reconcile-config --disable` 开关）。用户提前结束验收或要求完整清理时也执行，明确要求继续保留环境时除外。
 
 以下命令只用于临时停止，不属于完整清理：
 

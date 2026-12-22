@@ -100,6 +100,84 @@ abstract class AppLocalizations {
     Locale('zh', 'TW')
   ];
 
+  /// No description provided for @galleryBatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-image billing'**
+  String get galleryBatchTitle;
+
+  /// No description provided for @gallerySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected {total} images'**
+  String gallerySelected(int total);
+
+  /// No description provided for @galleryComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Bills saved'**
+  String get galleryComplete;
+
+  /// No description provided for @galleryResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch results'**
+  String get galleryResult;
+
+  /// No description provided for @galleryRetryOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry image {index}'**
+  String galleryRetryOne(int index);
+
+  /// No description provided for @galleryRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying recognition'**
+  String get galleryRetrying;
+
+  /// No description provided for @galleryRetryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {index} · Saved bills will not be duplicated'**
+  String galleryRetryDetail(int index);
+
+  /// No description provided for @galleryProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed {done} of {total} images'**
+  String galleryProgress(int done, int total);
+
+  /// No description provided for @gallerySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded bills from {success} of {total} images. Saved {bills} bills.'**
+  String gallerySummary(int success, int total, int bills);
+
+  /// No description provided for @galleryImageIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {index}: {issue}'**
+  String galleryImageIssue(int index, String issue);
+
+  /// No description provided for @galleryRecognitionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition failed.'**
+  String get galleryRecognitionFailed;
+
+  /// No description provided for @galleryAttachmentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill saved, but the attachment could not be saved.'**
+  String get galleryAttachmentFailed;
+
+  /// No description provided for @galleryRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed recognition'**
+  String get galleryRetry;
+
   /// No description provided for @agentQueryFlowCount.
   ///
   /// In en, this message translates to:
@@ -12466,6 +12544,78 @@ abstract class AppLocalizations {
   /// **'Remaining'**
   String get budgetRemaining;
 
+  /// No description provided for @budgetReserveToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserve recurring expenses for this period'**
+  String get budgetReserveToggle;
+
+  /// No description provided for @budgetReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved for recurring expenses'**
+  String get budgetReserved;
+
+  /// No description provided for @budgetDisposable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to spend'**
+  String get budgetDisposable;
+
+  /// No description provided for @budgetReserveUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring expenses cannot be estimated right now'**
+  String get budgetReserveUnavailable;
+
+  /// No description provided for @budgetReserveDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get budgetReserveDetails;
+
+  /// No description provided for @budgetReserveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved expenses'**
+  String get budgetReserveTitle;
+
+  /// No description provided for @budgetReservePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet posted'**
+  String get budgetReservePending;
+
+  /// No description provided for @budgetReserveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} scheduled · Total'**
+  String budgetReserveCount(int count);
+
+  /// No description provided for @budgetReserveTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get budgetReserveTotal;
+
+  /// No description provided for @budgetReserveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending recurring expenses this period'**
+  String get budgetReserveEmpty;
+
+  /// No description provided for @budgetReserveNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the reserved total is available from this server.'**
+  String get budgetReserveNoItems;
+
+  /// No description provided for @budgetReserveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left, including today'**
+  String budgetReserveDays(int days);
+
   /// No description provided for @budgetDaysRemaining.
   ///
   /// In en, this message translates to:
@@ -16900,6 +17050,12 @@ abstract class AppLocalizations {
   /// **'Calculate with + − × ÷'**
   String get v4RecordingCalculationHint;
 
+  /// No description provided for @v4RecordingActualAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded amount: {amount}'**
+  String v4RecordingActualAmount(String amount);
+
   /// No description provided for @v4RecordingSaveNext.
   ///
   /// In en, this message translates to:
@@ -20613,6 +20769,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Direct transactions only'**
   String get categoryDetailDirectOnlyHint;
+
+  /// No description provided for @updateBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateBannerAction;
+
+  /// No description provided for @updateAvailablePill.
+  ///
+  /// In en, this message translates to:
+  /// **'New {version}'**
+  String updateAvailablePill(String version);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

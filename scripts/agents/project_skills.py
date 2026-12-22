@@ -122,6 +122,37 @@ def install(project: Path, source: Path, dry_run: bool) -> None:
     status(project, source)
 
 
+def check_freshness(project: Path, source: Path = SOURCE_REPO) -> dict:
+    """Read-only check whether project skills match source; never modifies files."""
+    try:
+        project_dir = project_root(project)
+        skills = source_skills(source)
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        return {'ok': False, 'error': str(exc), 'stale_skills': []}
+
+    stale = []
+    entries = []
+    for client in CLIENT_ROOTS:
+        for name, origin in skills.items():
+            path = project_dir / client / name / 'SKILL.md'
+            matches = path.is_file() and bundle_hash(path.parent) == bundle_hash(origin)
+            if not matches:
+                stale.append(f'{client}/{name}')
+            entries.append({
+                'client_root': client,
+                'skill': name,
+                'available': matches,
+                'kind': 'linked' if path.parent.is_symlink() else 'native',
+            })
+    return {
+        'ok': not stale,
+        'project': str(project_dir),
+        'source': str(source.resolve()),
+        'stale_skills': stale,
+        'entries': entries,
+    }
+
+
 def status(project: Path, source: Path) -> list[dict]:
     skills = source_skills(source)
     entries = []

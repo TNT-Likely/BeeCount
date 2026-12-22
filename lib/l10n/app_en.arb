@@ -1,4 +1,23 @@
 {
+  "galleryBatchTitle": "Multi-image billing",
+  "gallerySelected": "Selected {total} images",
+  "@gallerySelected": {"placeholders":{"total":{"type":"int"}}},
+  "galleryComplete": "Bills saved",
+  "galleryResult": "Batch results",
+  "galleryRetryOne": "Retry image {index}",
+  "@galleryRetryOne": {"placeholders":{"index":{"type":"int"}}},
+  "galleryRetrying": "Retrying recognition",
+  "galleryRetryDetail": "Image {index} · Saved bills will not be duplicated",
+  "@galleryRetryDetail": {"placeholders":{"index":{"type":"int"}}},
+  "galleryProgress": "Processed {done} of {total} images",
+  "@galleryProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "gallerySummary": "Recorded bills from {success} of {total} images. Saved {bills} bills.",
+  "@gallerySummary": {"placeholders":{"success":{"type":"int"},"total":{"type":"int"},"bills":{"type":"int"}}},
+  "galleryImageIssue": "Image {index}: {issue}",
+  "@galleryImageIssue": {"placeholders":{"index":{"type":"int"},"issue":{"type":"String"}}},
+  "galleryRecognitionFailed": "Recognition failed.",
+  "galleryAttachmentFailed": "Bill saved, but the attachment could not be saved.",
+  "galleryRetry": "Retry failed recognition",
   "agentQueryFlowCount": "{flow} · {count} transactions",
   "@agentQueryFlowCount": {
     "placeholders": {
@@ -3070,6 +3089,26 @@
   "budgetMonthlyBudget": "Monthly Budget",
   "budgetUsed": "Used",
   "budgetRemaining": "Remaining",
+  "budgetReserveToggle": "Reserve recurring expenses for this period",
+  "budgetReserved": "Reserved for recurring expenses",
+  "budgetDisposable": "Available to spend",
+  "budgetReserveUnavailable": "Recurring expenses cannot be estimated right now",
+  "budgetReserveDetails": "Details",
+  "budgetReserveTitle": "Reserved expenses",
+  "budgetReservePending": "Not yet posted",
+  "budgetReserveCount": "{count} scheduled · Total",
+  "budgetReserveTotal": "Total",
+  "budgetReserveEmpty": "No pending recurring expenses this period",
+  "budgetReserveNoItems": "Only the reserved total is available from this server.",
+  "@budgetReserveCount": {"placeholders": {"count": {"type": "int"}}},
+  "budgetReserveDays": "{days} days left, including today",
+  "@budgetReserveDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "budgetDaysRemaining": "{days} days remaining",
   "@budgetDaysRemaining": {
     "placeholders": {
@@ -4646,6 +4685,14 @@
   "v4RecordingCategorySortRecent": "Recent",
   "v4RecordingCategorySortHint": "Recent uses transaction dates in the current ledger",
   "v4RecordingCalculationHint": "Calculate with + − × ÷",
+  "v4RecordingActualAmount": "Recorded amount: {amount}",
+  "@v4RecordingActualAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "v4RecordingSaveNext": "Save & add another",
   "v4RecordingClearAmount": "Clear amount",
   "v4RecordingSelectCategory": "Choose a category",
@@ -6046,5 +6093,14 @@
   },
   "analyticsCategoryUnspecified": "Unspecified",
   "categoryDetailBackToFamily": "View all",
-  "categoryDetailDirectOnlyHint": "Direct transactions only"
+  "categoryDetailDirectOnlyHint": "Direct transactions only",
+  "updateBannerAction": "Update",
+  "updateAvailablePill": "New {version}",
+  "@updateAvailablePill": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }
