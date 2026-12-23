@@ -64,6 +64,9 @@ void main() {
             fileName: 'a.jpg',
           ),
         );
+    final attachmentDir = await Directory('${tmp.path}/attachments').create();
+    final attachment = File('${attachmentDir.path}/a.jpg');
+    await attachment.writeAsBytes([1, 2, 3]);
     await (db.delete(db.transactions)..where((t) => t.id.equals(tid))).go();
 
     // A7 — 孤儿二级分类
@@ -87,13 +90,16 @@ void main() {
 
     final after = await scanner.scanAll();
     expect(after.dbOrphans, isEmpty);
+    expect(await attachment.readAsBytes(), [1, 2, 3]);
+    expect(after.fileOrphans.single.filePath, attachment.path);
   });
 
   test('A5 tx 失主 account → 不删 tx,只把 account_id 置 null', () async {
     final lid = await db.into(db.ledgers).insert(
         LedgersCompanion.insert(name: 'L', syncId: const d.Value('l-sync')));
-    final accId = await db.into(db.accounts).insert(
-        AccountsCompanion.insert(ledgerId: lid, name: 'A'));
+    final accId = await db
+        .into(db.accounts)
+        .insert(AccountsCompanion.insert(ledgerId: lid, name: 'A'));
     final tid = await db.into(db.transactions).insert(
           TransactionsCompanion.insert(
             ledgerId: lid,

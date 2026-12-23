@@ -9319,7 +9319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get welcomeAttachmentRestoreTitle => '把回忆也带回来。';
 
   @override
-  String get welcomeAttachmentRestoreDescription => '恢复票据与账单的关联，也可以稍后再导入。';
+  String get welcomeAttachmentRestoreDescription => '先恢复附件文件。导入账单 CSV 或进行云同步后，附件会关联到对应账单。';
 
   @override
   String get welcomeAttachmentBackupDescription => 'TAR.GZ · 票据、截图等附件';
@@ -20475,7 +20475,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get welcomeAttachmentRestoreTitle => '把回憶也帶回來。';
 
   @override
-  String get welcomeAttachmentRestoreDescription => '恢復票據與帳單的關聯，也可以稍後再匯入。';
+  String get welcomeAttachmentRestoreDescription => '先還原附件檔案。匯入帳單 CSV 或進行雲端同步後，附件會連結到對應帳單。';
 
   @override
   String get welcomeAttachmentBackupDescription => 'TAR.GZ · 票據、截圖等附件';
