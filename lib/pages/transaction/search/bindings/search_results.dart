@@ -154,6 +154,7 @@ class SearchResults extends ConsumerWidget {
                       date: '',
                       totals: const []),
                 TransactionTileBinding(
+                    key: ValueKey('search-transaction-${row.t.id}'),
                     fullDate: true,
                     row: row,
                     tags: c.tags[row.t.id] ?? const [],

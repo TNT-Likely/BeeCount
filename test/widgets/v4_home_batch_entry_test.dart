@@ -105,11 +105,58 @@ void main() {
     await swipeDelete(tester);
     await tester.tap(find.text(l.commonConfirm));
     await tester.pumpAndSettle();
+    expect(find.text(l.ledgersDeleted), findsOneWidget);
     expect(await repo.getTransactionById(1), isNull);
     expect(await repo.getTransactionById(2), isNotNull);
     expect(await repo.getTransactionById(3), isNotNull);
     expect(row, findsNothing);
     expect(find.textContaining('待报销'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('左滑后修改关键词，替换到同一位置的交易不保留删除按钮', (tester) async {
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 15,
+        happenedAt: DateTime(2026, 10, 25),
+        note: '午餐');
+    await open(tester,
+        batch: false,
+        initialFilter: const TransactionSearchFilter(kind: 'expense'));
+    final rows = find.byType(TransactionListItem);
+    final delete =
+        find.byKey(const ValueKey('transaction-swipe-delete')).hitTestable();
+    expect(tester.widget<TransactionListItem>(rows.first).title, '午餐');
+    await tester.drag(rows.first, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+    expect(delete, findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '账本1');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TransactionListItem>(rows.first).title, '账本1的记录');
+    expect(delete, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('左滑确认前记录已被移除，提示选择已变更并保留其他记录', (tester) async {
+    final tag = await repo.createTag(name: '待报销', color: '#219c9c');
+    await repo.addTagToTransaction(transactionId: 1, tagId: tag);
+    await open(tester,
+        batch: false, initialFilter: TransactionSearchFilter(tagId: tag));
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    await swipeDelete(tester);
+    await repo.deleteTransaction(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(find.text(l.transactionMoveChanged), findsOneWidget);
+    expect(find.byType(TransactionListItem), findsNothing);
+    expect(await repo.getTransactionById(2), isNotNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

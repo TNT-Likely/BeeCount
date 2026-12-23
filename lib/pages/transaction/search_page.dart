@@ -79,7 +79,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (mounted && identical(_data, c) && filter != null) c.applyFilter(filter);
   }
 
-  Future<void> _write(Future<int> Function() action,
+  Future<void> _write(Future<int?> Function() action,
       String Function(int) success, String Function(String) failure) async {
     final c = _data!;
     if (_writing ||
@@ -90,7 +90,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     setState(() => _writing = true);
     try {
       final count = await action();
-      if (!mounted) return;
+      if (!mounted || count == null) return;
       ref.invalidate(countsForLedgerProvider(c.ledgerId));
       ref.read(statsRefreshProvider.notifier).state++;
       ref.read(budgetRefreshProvider.notifier).state++;
@@ -217,14 +217,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       // Check every identity before deleting the first selected row.
       for (final id in ids) {
         if ((await repo.getTransactionById(id))?.ledgerId != c.ledgerId) {
-          throw StateError('Batch scope changed');
+          if (mounted && identical(c, _data)) {
+            showBeeToast(context, l.transactionMoveChanged,
+                tone: BeeTone.warning);
+          }
+          return null;
         }
       }
       for (final id in ids) {
         await repo.deleteTransaction(id);
       }
       return ids.length;
-    }, l.searchBatchDeleteSuccess, l.searchBatchDeleteFailed);
+    }, c.batch ? l.searchBatchDeleteSuccess : (_) => l.ledgersDeleted,
+        c.batch ? l.searchBatchDeleteFailed : (_) => l.ledgersDeleteFailed);
   }
 
   List<Widget> _filterChips(TransactionSearchController c, AppLocalizations l) {
