@@ -28,6 +28,7 @@
 <p>
   <a href="https://count.beejz.com">🌐 官网</a> ·
   <a href="https://count.beejz.com/docs/intro">📖 文档</a> ·
+  <a href="https://count.beejz.com/privacy">🔒 隐私政策</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a> ·
   <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
   <a href="https://t.me/beecount">💬 Telegram</a> ·
@@ -348,10 +349,6 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 商业授权价格与购买流程见 [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)，或邮件联系 **sunxiaoyes@outlook.com**。详见 [LICENSE](LICENSE)。
 
 </details>
-
-### 隐私政策
-
-隐私政策与数据说明详见官网：[隐私政策](https://count.beejz.com/privacy)。
 
 ## 📦 相关生态
 

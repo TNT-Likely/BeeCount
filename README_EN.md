@@ -28,6 +28,7 @@
 <p>
   <a href="https://count.beejz.com/en/">🌐 Website</a> ·
   <a href="https://count.beejz.com/en/docs/intro">📖 Docs</a> ·
+  <a href="https://count.beejz.com/en/privacy">🔒 Privacy</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a> ·
   <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
   <a href="https://t.me/beecount">💬 Telegram</a> ·
@@ -348,10 +349,6 @@ This project uses the **Business Source License (BSL)**.
 For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md) or contact **sunxiaoyes@outlook.com**. See [LICENSE_EN](LICENSE_EN) for details.
 
 </details>
-
-### Privacy Policy
-
-For details on how your data is handled, see our [Privacy Policy](https://count.beejz.com/en/privacy).
 
 ## 📦 Ecosystem
 
