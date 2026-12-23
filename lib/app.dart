@@ -59,6 +59,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
+  ProviderSubscription<bool>? _aiChatPolicySubscription;
 
   // 快捷操作服务
   final QuickActionsService _quickActionsService = QuickActionsService();
@@ -135,7 +136,19 @@ class _BeeAppState extends ConsumerState<BeeApp>
         _handleAppLinkAction(action);
       }
     };
-    _quickActionsService.initialize();
+    _quickActionsService.initialize(
+      includeAiChat: ref.read(aiChatPolicyAllowedProvider),
+    );
+    _aiChatPolicySubscription = ref.listenManual<bool>(
+      aiChatPolicyAllowedProvider,
+      (previous, next) {
+        if (previous != next) {
+          unawaited(_quickActionsService.updateShortcutItems(
+            includeAiChat: next,
+          ));
+        }
+      },
+    );
     // 处理可能在初始化前就触发的快捷操作
     _quickActionsService.processPendingAction();
     logger.info('QuickActions', 'BeeApp: 快捷操作服务已设置');
@@ -550,6 +563,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
         ImageBillingHelper.openCameraForBilling(context, ref);
         break;
       case AppLinkAction.aiChat:
+        if (!ref.read(aiChatPolicyAllowedProvider)) {
+          logger.info('AppLink', 'BeeApp: 当前渠道/地区已关闭 AI 聊天，忽略 aiChat 入口');
+          break;
+        }
         nav.push(MaterialPageRoute(builder: (_) => const AIChatPage()));
         break;
       case AppLinkAction.newTransaction:
@@ -597,6 +614,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _pollRefreshTimer?.cancel();
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
+    _aiChatPolicySubscription?.close();
     _removeOverlay();
     _expandController.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -745,6 +763,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
       if (sync is SyncEngine) unawaited(sync.retryPendingRecurring());
       // 当app从后台恢复到前台时，更新小组件数据
       _updateWidget();
+      // 刷新 App Store 店面地区（切区后同步门控状态）
+      unawaited(ref.read(appStorefrontCountryCodeProvider.notifier).refresh());
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
       // 回到前台记录本地打开（5 分钟防抖），并按 30 分钟节流检查进行中投票（断网静默）

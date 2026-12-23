@@ -34,7 +34,7 @@ class QuickActionsService {
   bool _isInitialized = false;
 
   /// 初始化快捷操作服务
-  void initialize() {
+  void initialize({bool includeAiChat = true}) {
     if (_isInitialized) {
       logger.warning(_tag, '服务已初始化，跳过');
       return;
@@ -50,43 +50,54 @@ class QuickActionsService {
     _isInitialized = true;
 
     // 设置快捷操作项
-    _setupShortcutItems();
+    updateShortcutItems(includeAiChat: includeAiChat);
   }
 
-  /// 设置快捷操作项
-  Future<void> _setupShortcutItems() async {
-    try {
-      // 获取系统语言的 l10n
-      final systemLocale = PlatformDispatcher.instance.locale;
-      final l10n = lookupAppLocalizations(systemLocale);
-
-      // iOS 使用 xcassets 中的图标，Android 使用 drawable 资源
-      // 两个平台使用相同的图标名称
-      final items = <ShortcutItem>[
-        ShortcutItem(
-          type: actionImage,
-          localizedTitle: l10n.quickActionImage,
-          icon: 'ic_quick_image',
-        ),
-        ShortcutItem(
-          type: actionCamera,
-          localizedTitle: l10n.quickActionCamera,
-          icon: 'ic_quick_camera',
-        ),
-        ShortcutItem(
-          type: actionVoice,
-          localizedTitle: l10n.quickActionVoice,
-          icon: 'ic_quick_voice',
-        ),
+  /// 构建当前可用的快捷操作项列表（便于测试与动态同步）。
+  static List<ShortcutItem> buildShortcutItems({
+    required AppLocalizations l10n,
+    required bool includeAiChat,
+  }) {
+    // iOS 使用 xcassets 中的图标，Android 使用 drawable 资源
+    // 两个平台使用相同的图标名称
+    return <ShortcutItem>[
+      ShortcutItem(
+        type: actionImage,
+        localizedTitle: l10n.quickActionImage,
+        icon: 'ic_quick_image',
+      ),
+      ShortcutItem(
+        type: actionCamera,
+        localizedTitle: l10n.quickActionCamera,
+        icon: 'ic_quick_camera',
+      ),
+      ShortcutItem(
+        type: actionVoice,
+        localizedTitle: l10n.quickActionVoice,
+        icon: 'ic_quick_voice',
+      ),
+      if (includeAiChat)
         ShortcutItem(
           type: actionAiChat,
           localizedTitle: l10n.quickActionAiChat,
           icon: 'ic_quick_ai',
         ),
-      ];
+    ];
+  }
+
+  /// 根据渠道/地区可用性动态刷新快捷操作项
+  Future<void> updateShortcutItems({required bool includeAiChat}) async {
+    try {
+      // 获取系统语言的 l10n
+      final systemLocale = PlatformDispatcher.instance.locale;
+      final l10n = lookupAppLocalizations(systemLocale);
+      final items = buildShortcutItems(
+        l10n: l10n,
+        includeAiChat: includeAiChat,
+      );
 
       await _quickActions.setShortcutItems(items);
-      logger.info(_tag, '快捷操作项已设置: ${items.length} 个');
+      logger.info(_tag, '快捷操作项已设置: ${items.length} 个 (includeAiChat=$includeAiChat)');
     } catch (e) {
       // iOS 模拟器可能不支持快捷操作，忽略错误
       logger.warning(_tag, '设置快捷操作项失败（模拟器可能不支持）: $e');
