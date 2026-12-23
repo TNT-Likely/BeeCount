@@ -83,7 +83,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       String Function(int) success, String Function(String) failure) async {
     final c = _data!;
     if (_writing ||
-        c.selected.isEmpty ||
+        (c.batch && c.selected.isEmpty) ||
         ref.read(currentLedgerIdProvider) != c.ledgerId) {
       return;
     }
@@ -97,7 +97,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ref.read(tagListRefreshProvider.notifier).state++;
       PostProcessor.sync(ref, ledgerId: c.ledgerId);
       if (mounted && identical(_data, c)) {
-        c.afterWrite();
+        if (c.batch) c.afterWrite();
         await c.refresh();
         if (mounted) {
           showBeeToast(context, success(count), tone: BeeTone.success);
@@ -195,7 +195,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
   }
 
-  Future<void> _delete() async {
+  Future<void> _deleteSelected() async {
     final c = _data!,
         ids = _data!.selected.toList(),
         l = AppLocalizations.of(context);
@@ -205,7 +205,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         confirmLabel: l.commonDelete,
         cancelLabel: l.commonCancel,
         danger: true);
-    if (!mounted || !identical(c, _data) || !confirmed) return;
+    if (confirmed) await _deleteTransactions(c, ids);
+  }
+
+  Future<void> _deleteTransactions(
+      TransactionSearchController c, List<int> ids) async {
+    if (!mounted || !identical(c, _data)) return;
+    final l = AppLocalizations.of(context);
     await _write(() async {
       final repo = ref.read(repositoryProvider);
       // Check every identity before deleting the first selected row.
@@ -297,7 +303,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           (l.v4SearchSetTags, 'Tag', _tags),
                           if (canMove)
                             (l.transactionMoveAction, 'BookOpen', _move),
-                          (l.commonDelete, 'Trash2', _delete)
+                          (l.commonDelete, 'Trash2', _deleteSelected)
                         ])
                           BeeBatchAction(
                               label: action.$1,
@@ -369,6 +375,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       child: SearchResults(
                           data: c,
                           writing: _writing,
+                          onDelete: (id) => _deleteTransactions(c, [id]),
                           onScope: _filters,
                           onQuery: (query) {
                             _text.text = query;

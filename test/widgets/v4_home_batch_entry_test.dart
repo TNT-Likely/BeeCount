@@ -2,6 +2,7 @@ import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/pages/transaction/search/bindings/transaction_search.dart';
 import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
@@ -46,7 +47,11 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester,
-      {bool batch = true, bool filter = false, double scale = 1}) async {
+      {bool batch = true,
+      bool filter = false,
+      double scale = 1,
+      TransactionSearchFilter initialFilter =
+          const TransactionSearchFilter()}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
@@ -66,15 +71,75 @@ void main() {
                             MaterialPageRoute(
                                 builder: (_) => SearchPage(
                                     initialBatchMode: batch,
+                                    initialFilter: initialFilter,
                                     initialOpenFilter: filter))),
                         child: const Text('打开明细')))))));
     await tester.tap(find.text('打开明细'));
     await tester.pumpAndSettle();
   }
 
+  Future<void> swipeDelete(WidgetTester tester) async {
+    await tester.drag(
+        find.byType(TransactionListItem).first, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const ValueKey('transaction-swipe-delete')).hitTestable());
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    expect(find.text(l.deleteConfirmTitle), findsOneWidget);
+  }
+
+  testWidgets('标签筛选结果左滑删除只移除确认的记录，并保留筛选条件', (tester) async {
+    final tag = await repo.createTag(name: '待报销', color: '#219c9c');
+    await repo.addTagToTransaction(transactionId: 1, tagId: tag);
+    await open(tester,
+        batch: false, initialFilter: TransactionSearchFilter(tagId: tag));
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    final row = find.byType(TransactionListItem);
+    expect(row, findsOneWidget);
+
+    await swipeDelete(tester);
+    await tester.tap(find.text(l.commonCancel));
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionById(1), isNotNull);
+    await swipeDelete(tester);
+    await tester.tap(find.text(l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionById(1), isNull);
+    expect(await repo.getTransactionById(2), isNotNull);
+    expect(await repo.getTransactionById(3), isNotNull);
+    expect(row, findsNothing);
+    expect(find.textContaining('待报销'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('左滑删除弹窗期间切换账本，确认也不删除原记录', (tester) async {
+    await open(tester,
+        batch: false,
+        initialFilter: const TransactionSearchFilter(kind: 'expense'));
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    await swipeDelete(tester);
+    container.read(currentLedgerIdProvider.notifier).state = 2;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
+    expect(await repo.getTransactionsByLedger(2), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('首页直接批量入口不要求关键词，展示当前账本并可退出，实时新增同步刷新', (tester) async {
     await open(tester);
     expect(find.byType(TransactionListItem), findsNWidgets(2));
+    await tester.drag(
+        find.byType(TransactionListItem).first, const Offset(-140, 0));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('transaction-swipe-delete')), findsNothing);
     final l10n = AppLocalizations.of(tester.element(find.byType(SearchPage)));
     expect(find.text(l10n.v4SearchSelected(0)), findsOneWidget);
     await tester.tap(find.text(l10n.searchSelectAll).first);
