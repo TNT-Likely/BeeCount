@@ -28,6 +28,7 @@
 <p>
   <a href="https://count.beejz.com/en/">🌐 Website</a> ·
   <a href="https://count.beejz.com/en/docs/intro">📖 Docs</a> ·
+  <a href="https://count.beejz.com/en/privacy">🔒 Privacy</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a> ·
   <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
   <a href="https://t.me/beecount">💬 Telegram</a> ·

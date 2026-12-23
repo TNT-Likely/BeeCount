@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Required for Supabase network requests -->
+    <!-- Required for optional cloud sync, AI features, update checks, polls, exchange rates, and GitHub integration -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Required for voice recording -->

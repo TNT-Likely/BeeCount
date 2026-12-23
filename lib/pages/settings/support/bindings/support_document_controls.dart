@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -33,6 +35,37 @@ class SupportDocumentControls extends ConsumerStatefulWidget {
   /// 可选:自定义页面标题(不传用「使用帮助」)。复用本页打开其它文档(如更新
   /// 日志)时传对应标题。
   final String? title;
+
+  /// 校验内嵌文档 WebView 的导航目标是否在允许的白名单内。
+  ///
+  /// 仅放行 `about:` 无 host 内部跳转（如 `about:blank`）以及 `https` 协议的
+  /// `beejz.com` 及其子域；拦截非 `https` 协议及仿冒后缀域名（如 `evilbeejz.com`）。
+  @visibleForTesting
+  static bool isAllowedNavigation(Uri? uri) {
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    final host = uri.host.toLowerCase();
+    if (scheme == 'about' && host.isEmpty) return true;
+    if (scheme != 'https') return false;
+    return host == 'beejz.com' ||
+        (host.endsWith('.beejz.com') &&
+            host.length > '.beejz.com'.length &&
+            !host.startsWith('.'));
+  }
+
+  /// 外链转交系统浏览器前校验协议，仅放行安全的外部 URI（`https`/`http`/`mailto`）。
+  @visibleForTesting
+  static bool isSafeExternalUri(Uri? uri) {
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'http') {
+      return uri.host.isNotEmpty;
+    }
+    if (scheme == 'mailto') {
+      return uri.path.isNotEmpty;
+    }
+    return false;
+  }
 
   @override
   ConsumerState<SupportDocumentControls> createState() =>
@@ -106,12 +139,12 @@ class _SupportDocumentControlsState
           // 域名白名单:站内放行,外链转系统浏览器(防止内嵌页面漏出
           // 下载/捐赠等外链,这是审核合规的第二道防线)
           final uri = Uri.tryParse(request.url);
-          final host = uri?.host ?? '';
-          if (host.isEmpty || host.endsWith('beejz.com')) {
+          if (SupportDocumentControls.isAllowedNavigation(uri)) {
             return NavigationDecision.navigate;
           }
-          launchUrl(Uri.parse(request.url),
-              mode: LaunchMode.externalApplication);
+          if (SupportDocumentControls.isSafeExternalUri(uri)) {
+            unawaited(launchUrl(uri!, mode: LaunchMode.externalApplication));
+          }
           return NavigationDecision.prevent;
         },
       ))

@@ -104,7 +104,7 @@ class HomeHeaderBinding extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final style = ref.watch(homeSummaryStyleProvider);
     ref.watch(headerStyleProvider);
-    final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? true;
+    final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
     return PrimaryHeader(
         title: '',
         showTitleSection: false,

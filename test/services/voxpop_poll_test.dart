@@ -1,10 +1,11 @@
+import 'dart:convert';
+
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
 import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/budget_providers.dart';
 import 'package:beecount/providers/github_star_provider.dart';
-import 'package:beecount/services/polls/voxpop_activity_store.dart';
 import 'package:beecount/services/polls/voxpop_poll_service.dart';
 import 'package:beecount/utils/app_channel.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -24,29 +25,19 @@ class _FakeVoxPopClient extends VoxPopPollClient {
   int calls = 0;
   String? lastChannel;
   String? lastLang;
-  VoxPopActivityBatch? lastActivity;
-  bool acknowledgeActivity = true;
-  String? wrongAck;
-  Future<void> Function()? beforeResponse;
 
   @override
   Future<VoxPopPollFeed> fetchActivePolls({
     required String channel,
     required String lang,
-    VoxPopActivityBatch? activity,
   }) async {
     calls++;
     lastChannel = channel;
     lastLang = lang;
-    lastActivity = activity;
     if (throwError) {
       throw Exception('offline');
     }
-    await beforeResponse?.call();
-    return VoxPopPollFeed(
-      VoxPopPollClient.sortPollsByPriority(result),
-      activityAck: acknowledgeActivity ? activity?.id : wrongAck,
-    );
+    return VoxPopPollFeed(VoxPopPollClient.sortPollsByPriority(result));
   }
 }
 
@@ -186,7 +177,7 @@ void main() {
       expect(afterCooldown?.id, 'universal_exp');
     });
 
-    test('notifier throttles fetches to 30m and stays silent on error',
+    test('notifier throttles fetches to 3h and stays silent on error',
         () async {
       SharedPreferences.setMockInitialValues({});
       var current = now;
@@ -203,13 +194,18 @@ void main() {
       expect(client.lastLang, 'zh');
       expect(notifier.state.polls.first.id, 'ios_price');
 
-      // 10 minutes later -> throttled
-      current = current.add(const Duration(minutes: 10));
+      // 1 hour later -> still throttled
+      current = now.add(const Duration(hours: 1));
       await notifier.refreshIfNeeded(locale: const Locale('zh'));
       expect(client.calls, 1);
 
-      // 35 minutes later with error -> fails silently, keeps cached polls
-      current = current.add(const Duration(minutes: 35));
+      // 2 hours 59 minutes later -> still throttled
+      current = now.add(const Duration(hours: 2, minutes: 59));
+      await notifier.refreshIfNeeded(locale: const Locale('zh'));
+      expect(client.calls, 1);
+
+      // 3 hours 5 minutes later with error -> fetches, fails silently, keeps cached polls
+      current = now.add(const Duration(hours: 3, minutes: 5));
       client.throwError = true;
       await notifier.refreshIfNeeded(locale: const Locale('en'));
       expect(client.calls, 2);
@@ -408,150 +404,28 @@ void main() {
     });
   });
 
-  group('Anonymous activity batches', () {
-    const locale = Locale('zh');
-
-    test('poll discovery works when activity is disabled', () async {
-      SharedPreferences.setMockInitialValues({});
-      final client = _FakeVoxPopClient();
-      final notifier = VoxPopPollNotifier(client: client, channel: 'appstore');
-      addTearDown(notifier.dispose);
-
-      await notifier.recordAppOpen(isColdStart: true);
-      await notifier.refreshIfNeeded(locale: locale);
-
-      expect(client.calls, 1);
-      expect(client.lastActivity, isNull);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getKeys().where((key) => key.startsWith('voxpop_activity')),
-          isEmpty);
-    });
-
-    test(
-        'retries identical persisted data until acknowledged and keeps new opens',
+  group('VoxPopPollClient discovery request & legacy cleanup', () {
+    test('fetchActivePolls only sends app, channel, and lang query parameters',
         () async {
-      SharedPreferences.setMockInitialValues({});
-      var now = DateTime.utc(2026, 12, 1, 9);
-      final client = _FakeVoxPopClient(result: const [
-        VoxPopPoll(
-            id: 'test', title: 'Poll', url: 'https://voxpop.test/p/test'),
-      ]);
-      VoxPopPollNotifier openNotifier() => VoxPopPollNotifier(
-            client: client,
-            channel: 'appstore',
-            activityEnabled: true,
-            clock: () => now,
-          );
-
-      final notifier = openNotifier();
-      await notifier.recordAppOpen(isColdStart: true);
-      now = now.add(const Duration(minutes: 2));
-      await notifier.recordAppOpen(isColdStart: false);
-      now = now.add(const Duration(minutes: 10));
-      await notifier.recordAppOpen(isColdStart: false);
-
-      client.throwError = true;
-      await notifier.refreshIfNeeded(locale: locale);
-      final first = client.lastActivity!;
-      expect(first.toQueryParameters()['activity_days'], '2026-12-01:2:111');
-      notifier.dispose();
-
-      // Restore persisted state after the sender goes away.
-      await (await SharedPreferences.getInstance()).reload();
-      final restarted = openNotifier();
-      addTearDown(restarted.dispose);
-      client.throwError = false;
-      client.acknowledgeActivity = false;
-      await restarted.refreshIfNeeded(locale: locale);
-      expect(
-          client.lastActivity!.toQueryParameters(), first.toQueryParameters());
-      expect(restarted.state.activePolls(now).single.id, 'test');
-
-      client.wrongAck = 'unexpected-batch';
-      now = now.add(const Duration(minutes: 30));
-      await restarted.refreshIfNeeded(locale: locale);
-      expect(
-          client.lastActivity!.toQueryParameters(), first.toQueryParameters());
-
-      client.acknowledgeActivity = true;
-      client.beforeResponse = () => restarted.recordAppOpen(isColdStart: false);
-      now = now.add(const Duration(minutes: 30));
-      await restarted.refreshIfNeeded(locale: locale);
-      expect(
-          client.lastActivity!.toQueryParameters(), first.toQueryParameters());
-
-      client.beforeResponse = null;
-      now = now.add(const Duration(minutes: 30));
-      await restarted.refreshIfNeeded(locale: locale);
-      final next = client.lastActivity!;
-      expect(next.id, isNot(first.id));
-      expect(next.toQueryParameters()['activity_days'], '2026-12-01:1:000');
-
-      await restarted.refreshIfNeeded(locale: locale, force: true);
-      expect(client.lastActivity, isNull);
-    });
-
-    test('includes offline days with their own UTC week and month flags',
-        () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final store = VoxPopActivityStore(
-        prefs,
-        baseUrl: 'https://voxpop.test',
-        app: 'beecount',
-        channel: 'apk',
-      );
-      await store.recordOpen(DateTime.utc(2026, 12, 20), isColdStart: true);
-      await store.recordOpen(DateTime.utc(2026, 12, 31, 23, 59),
-          isColdStart: true);
-      await store.recordOpen(DateTime.utc(2027, 1, 1), isColdStart: false);
-      await store.recordOpen(DateTime.utc(2027, 1, 4), isColdStart: true);
-      final batch = (await store.prepare(DateTime.utc(2027, 1, 4)))!;
-      expect(
-        batch.toQueryParameters()['activity_days'],
-        '2026-12-31:1:111,2027-01-01:1:101,2027-01-04:1:110',
-      );
-
-      final otherServer = VoxPopActivityStore(
-        prefs,
-        baseUrl: 'https://other.test',
-        app: 'beecount',
-        channel: 'apk',
-      );
-      expect(await otherServer.prepare(DateTime.utc(2027, 1, 4)), isNull);
-      expect(await store.prepare(DateTime.utc(2027, 1, 12)), isNull);
-    });
-
-    test(
-        'sends the saved batch and reads the discovery response acknowledgment',
-        () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final store = VoxPopActivityStore(
-        prefs,
-        baseUrl: 'https://voxpop.test',
-        app: 'beecount',
-        channel: 'apk',
-      );
-      final now = DateTime.utc(2026, 12, 4);
-      await store.recordOpen(now, isColdStart: true);
-      final batch = (await store.prepare(now))!;
       final httpClient = dio.Dio();
       addTearDown(httpClient.close);
+      Map<String, String>? capturedQuery;
       httpClient.interceptors.add(dio.InterceptorsWrapper(
         onRequest: (request, handler) {
           expect(request.uri.path, '/api/app/polls');
-          expect(request.uri.queryParameters, {
-            'app': 'beecount',
-            'channel': 'apk',
-            'lang': 'en',
-            'activity_id': batch.id,
-            'activity_days': '2026-12-04:1:111',
-          });
+          capturedQuery = request.uri.queryParameters;
           handler.resolve(dio.Response(
             requestOptions: request,
             statusCode: 200,
-            data: {'polls': [], 'activityAck': batch.id},
+            data: {
+              'polls': [
+                {
+                  'id': 'universal_exp',
+                  'title': 'BeeCount Poll',
+                  'url': 'https://voxpop.test/p/universal_exp',
+                },
+              ],
+            },
           ));
         },
       ));
@@ -560,9 +434,48 @@ void main() {
       final feed = await client.fetchActivePolls(
         channel: 'apk',
         lang: 'en',
-        activity: batch,
       );
-      expect(feed.activityAck, batch.id);
+      expect(capturedQuery, {
+        'app': 'beecount',
+        'channel': 'apk',
+        'lang': 'en',
+      });
+      expect(feed.polls.map((p) => p.id), ['universal_exp']);
+    });
+
+    test(
+        'loadCached cleans legacy voxpop_activity keys without affecting cached polls',
+        () async {
+      const cachedPoll = VoxPopPoll(
+        id: 'cached_poll',
+        title: '缓存问卷',
+        url: 'https://voxpop.test/p/cached_poll',
+      );
+      SharedPreferences.setMockInitialValues({
+        VoxPopPollStore.cachedPollsKey: jsonEncode([cachedPoll.toJson()]),
+        'voxpop_activity_v2:https://voxpop.beejz.com/beecount/appstore':
+            '{"pending":{"2026-12-01":2}}',
+        'voxpop_activity_v2:https://voxpop.test/beecount/apk':
+            '{"pending":{"2026-12-02":1}}',
+        'unrelated_pref_key': 'keep_me',
+      });
+      final notifier = VoxPopPollNotifier(
+        client: _FakeVoxPopClient(),
+        channel: 'appstore',
+      );
+      addTearDown(notifier.dispose);
+
+      await notifier.loadCached();
+
+      expect(notifier.state.loaded, isTrue);
+      expect(notifier.state.polls.map((p) => p.id), ['cached_poll']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getKeys().where((k) => k.startsWith('voxpop_activity_')),
+        isEmpty,
+      );
+      expect(prefs.getString(VoxPopPollStore.cachedPollsKey), isNotNull);
+      expect(prefs.getString('unrelated_pref_key'), 'keep_me');
     });
   });
 }
