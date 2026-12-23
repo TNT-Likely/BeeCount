@@ -26,6 +26,7 @@ void main() {
 
   void configure({bool enabled = true}) {
     SharedPreferences.setMockInitialValues({
+      'ai_privacy_consent_version': 1,
       'ai_capability_binding_v2': '{"textProviderId":"zhipu_glm"}',
       'ai_providers_v2': jsonEncode([
         {

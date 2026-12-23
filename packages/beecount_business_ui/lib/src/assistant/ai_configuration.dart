@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
@@ -14,26 +16,40 @@ class BeeAICapabilityRow extends StatelessWidget {
   final Widget icon;
   final VoidCallback? onSelect;
   @override
-  Widget build(BuildContext context) => BeeMenuRow(
-        title: title,
-        subtitle: description,
-        leading: icon,
-        onTap: onSelect,
-        trailing: SizedBox(
-            width: 112,
-            child: Row(children: [
-              Expanded(
-                  child: Text(providerName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final maxProviderWidth = constraints.maxWidth * .46;
+          return BeeMenuRow(
+            title: title,
+            subtitle: description,
+            leading: icon,
+            onTap: onSelect,
+            trailing: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: math.min(112.0, maxProviderWidth),
+                maxWidth: maxProviderWidth,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: Text(
+                      providerName,
                       textAlign: TextAlign.end,
                       style: TextStyle(
-                          fontSize: 12, color: Theme.of(context).hintColor))),
-              if (onSelect != null) ...[
-                const SizedBox(width: 6),
-                const BeeLineIcon('ChevronRight', size: 16)
-              ],
-            ])),
+                          fontSize: 12, color: Theme.of(context).hintColor),
+                    ),
+                  ),
+                  if (onSelect != null) ...[
+                    const SizedBox(width: 6),
+                    const BeeLineIcon('ChevronRight', size: 16),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       );
 }
 

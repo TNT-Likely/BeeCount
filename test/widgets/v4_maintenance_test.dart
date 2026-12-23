@@ -66,14 +66,15 @@ void main() {
   final l = AppLocalizationsEn();
   late BeeDatabase db;
   late LocalRepository repo;
-  late Directory owned, docs, external, attachments, icons;
+  late Directory owned, docs, cache, external, attachments, icons;
   late _Scanner scanner;
   late _Cleaner cleaner;
   late LoggerService source;
   late SharedPreferences prefs;
   late List<LogEntry> logs;
   bool scanError = false, deleteFailure = false, noExternal = false;
-  int deletes = 0;
+  int deletes = 0, prepareOnDeviceRemovals = 0, refreshOnDeviceCalls = 0;
+  Future<void> Function()? beforeModelRemoval;
   Completer<void>? deleteGate;
   setUp(() async {
     logs = [
@@ -101,6 +102,7 @@ void main() {
     owned =
         await Directory.systemTemp.createTemp('beecount-r103-widget-owned-');
     docs = await Directory('${owned.path}/docs').create();
+    cache = await Directory('${owned.path}/cache').create();
     external = await Directory('${owned.path}/external').create();
     attachments = await Directory('${docs.path}/attachments').create();
     icons = await Directory('${docs.path}/custom_icons').create();
@@ -160,6 +162,9 @@ void main() {
     noExternal = false;
     deleteFailure = false;
     deletes = 0;
+    prepareOnDeviceRemovals = 0;
+    refreshOnDeviceCalls = 0;
+    beforeModelRemoval = null;
     deleteGate = null;
   });
   tearDown(() async {
@@ -204,7 +209,15 @@ void main() {
                       if (scanError) throw StateError('Owned scan failed');
                       return docs;
                     },
+                    cache: () async => cache,
                     external: () async => noExternal ? null : external,
+                    prepareOnDeviceModelRemoval: () async {
+                      prepareOnDeviceRemovals++;
+                      await beforeModelRemoval?.call();
+                    },
+                    refreshOnDeviceModel: () async {
+                      refreshOnDeviceCalls++;
+                    },
                     deleteFile: (file) async {
                       expect(file.path, startsWith(owned.path));
                       deletes++;
@@ -790,6 +803,62 @@ void main() {
     expect(
         await io(t, () => File('${attachments.path}/keep.jpg').exists()), true);
     expect(await db.select(db.transactionAttachments).get(), hasLength(3));
+  });
+  scenario('清理本机模型时包含视觉扩展和语音模型文件', (t) async {
+    final localAi =
+        await io(t, () => Directory('${cache.path}/local-ai').create());
+    final speechFiles = [
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.onnx'),
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.tokens.txt.part'),
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.sample.wav'),
+    ];
+    await io(t, () async {
+      await File('${localAi.path}/Qwen3.5-2B-f6d5376.gguf')
+          .writeAsBytes(List.filled(20, 7));
+      await File('${localAi.path}/Qwen3.5-2B-mmproj-F16-f6d5376.gguf.part')
+          .writeAsBytes(List.filled(5, 7));
+      for (final file in speechFiles) {
+        await file.writeAsBytes([1, 2, 3]);
+      }
+      await File('${localAi.path}/ignore.txt').writeAsBytes([1, 2]);
+      await Directory('${localAi.path}/nested').create();
+      await File('${localAi.path}/nested/skip.gguf').writeAsBytes([9]);
+      return true;
+    });
+    await show(t, const StorageManagementPage());
+    final card = t.widget<BeeMaintenanceAction>(
+        find.byKey(const ValueKey('maintenance-clear-models')));
+    expect(card.value, '44 B');
+    expect(card.subtitle, '7 ${l.storageFiles}');
+    final projector =
+        File('${localAi.path}/Qwen3.5-2B-mmproj-F16-f6d5376.gguf');
+    final part = File('${projector.path}.part');
+    beforeModelRemoval = () async {
+      await part.rename(projector.path);
+    };
+    await tap(t, l.storageAIModels);
+    await tap(t, l.commonConfirm);
+    expect(prepareOnDeviceRemovals, 1);
+    expect(refreshOnDeviceCalls, 1);
+    expect(deletes, 7);
+    expect(
+        await io(
+            t, () => File('${localAi.path}/Qwen3.5-2B-f6d5376.gguf').exists()),
+        false);
+    expect(await io(t, projector.exists), false);
+    expect(await io(t, part.exists), false);
+    for (final file in speechFiles) {
+      expect(await io(t, file.exists), false);
+    }
+    expect(
+        await io(t, () => File('${localAi.path}/ignore.txt').exists()), true);
+    expect(await io(t, () => File('${localAi.path}/nested/skip.gguf').exists()),
+        true);
+    await flush(t);
+    final cleared = t.widget<BeeMaintenanceAction>(
+        find.byKey(const ValueKey('maintenance-clear-models')));
+    expect(cleared.value, '0 B');
+    expect(cleared.onTap, isNull);
   });
   scenario('APK清理仅命中原匹配项不碰其他包和数据', (t) async {
     await show(t, const StorageManagementPage());

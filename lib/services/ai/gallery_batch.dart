@@ -11,13 +11,12 @@ Future<List<GalleryOutcome<R>>>
   required Future<T> Function(int index) recognize,
   required Future<R> Function(int index, T recognized) save,
   void Function(int completed)? onProgress,
+  int concurrency = _galleryRecognitionConcurrency,
 }) async {
+  final step = concurrency < 1 ? 1 : concurrency;
   final results = <GalleryOutcome<R>>[];
-  for (var start = 0;
-      start < indices.length;
-      start += _galleryRecognitionConcurrency) {
-    final group =
-        indices.skip(start).take(_galleryRecognitionConcurrency).toList();
+  for (var start = 0; start < indices.length; start += step) {
+    final group = indices.skip(start).take(step).toList();
     final recognized = await Future.wait(group.map((index) async {
       try {
         return await recognize(index);

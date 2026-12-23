@@ -35,6 +35,17 @@ target 'Runner' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
+  if ENV['BEECOUNT_LOCAL_AI'] == '1'
+    bridge = File.expand_path('../native/local_ai', __dir__)
+    unless File.directory?(File.join(bridge, 'artifacts/ios/BeeCountLlama.xcframework'))
+      raise 'Build the iOS local AI bridge before installing pods.'
+    end
+    pod 'BeeCountLlama', :path => bridge
+    if File.directory?(File.join(bridge, 'artifacts/speech/ios/SherpaOnnxC.xcframework'))
+      pod 'BeeCountSpeech', :path => bridge
+    end
+  end
+
   target 'RunnerTests' do
     inherit! :search_paths
   end

@@ -26,6 +26,7 @@ import 'providers/credit_card_reminder_providers.dart';
 import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
+import 'services/ai/task_center/ai_task_providers.dart';
 import 'services/system/logger_service.dart';
 import 'l10n/app_localizations.dart';
 import 'widget/widget_manager.dart';
@@ -311,6 +312,8 @@ void _setupUrlListener(ProviderContainer container) {
       }
       if (action == AppLinkAction.open && params != null) {
         container.read(pendingOpenPageProvider.notifier).state = params.page;
+        container.read(pendingOpenTaskIdProvider.notifier).state =
+            params.taskId;
       }
       container.read(pendingAppLinkActionProvider.notifier).state = action;
     };
@@ -366,10 +369,28 @@ void _setupUrlListener(ProviderContainer container) {
       }
     }
 
-    // app 变 ready 时,flush 冷启动期间暂存的 URL
+    // app 变 ready 时,flush 冷启动期间暂存的 URL，并恢复 AI 任务中心中断队列
     container.listen<AppInitState>(appInitStateProvider, (prev, next) {
-      if (next == AppInitState.ready) flushPendingUris();
+      if (next == AppInitState.ready) {
+        flushPendingUris();
+        unawaited(container.read(aiTaskNotificationsProvider).ensureInitialized());
+        unawaited(container
+            .read(aiTaskQueueServiceProvider)
+            .recoverInterruptedOnStartup());
+      }
     });
+
+    // 任务中心系统通知点击 → 路由到同一套 Deep Link 分发管道
+    container.read(aiTaskNotificationPayloadHandlerProvider.notifier).state =
+        (payload) {
+      final uri = Uri.tryParse(payload);
+      if (uri == null) return;
+      if (isAppReady()) {
+        dispatch(uri);
+      } else {
+        pendingUris.add(uri);
+      }
+    };
 
     // 监听URL(冷启动初始链接 + 应用在后台时的后续链接都走这里)
     appLinks.uriLinkStream.listen((uri) {

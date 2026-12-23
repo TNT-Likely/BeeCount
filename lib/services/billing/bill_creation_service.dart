@@ -22,6 +22,40 @@ import 'category_matcher.dart';
 /// 依赖 Riverpod,后台自动记账也能复用同一条汇率预拉路径(A6)。
 typedef EnsureRate = Future<bool> Function(String currencyCode);
 
+/// 供任务中心待确认区使用的预匹配草稿结果（不写入 transactions 表，纯本地只读解析）。
+class ResolvedBillDraft {
+  const ResolvedBillDraft({
+    required this.bill,
+    required this.type,
+    required this.amount,
+    required this.currencyCode,
+    required this.happenedAt,
+    required this.note,
+    required this.ledgerId,
+    this.categoryId,
+    this.categoryName,
+    this.accountId,
+    this.accountName,
+    this.toAccountId,
+    this.toAccountName,
+    this.warnings = const [],
+  });
+
+  final BillInfo bill;
+  final String type;
+  final double amount;
+  final String currencyCode;
+  final DateTime happenedAt;
+  final String? note;
+  final int ledgerId;
+  final int? categoryId;
+  final String? categoryName;
+  final int? accountId;
+  final String? accountName;
+  final int? toAccountId;
+  final String? toAccountName;
+  final List<String> warnings;
+}
 class BillCreationService {
   static const _tag = 'BillCreation';
 
@@ -195,6 +229,112 @@ class BillCreationService {
     return transactionId;
   }
 
+  /// 仅按与 [createFromBill] 相同的匹配规则解析草稿字段并计算预警标签，不写入交易、不发起网络请求。
+  Future<ResolvedBillDraft?> resolveDraftForReview({
+    required BillInfo bill,
+    required int ledgerId,
+    String? sourceText,
+  }) async {
+    final amount = bill.amount;
+    if (amount == null || amount.abs() <= 0) return null;
+
+    final transactionType = _resolveType(bill);
+    final ledger = await repo.getLedgerById(ledgerId);
+    final categories = (await CategoryHierarchy.forLedger(repo, ledger))
+        .where((category) => category.kind == transactionType)
+        .toList();
+    final warnings = <String>[];
+
+    var categoryId = _matchCategory(
+      bill.category,
+      bill.note ?? '',
+      categories,
+      sourceText: sourceText,
+    );
+    var usedFallbackCategory = false;
+    if (categoryId == null && categories.isNotEmpty) {
+      categoryId = _fallbackCategoryId(categories);
+      usedFallbackCategory = true;
+    }
+    final categoryName = categoryId == null
+        ? null
+        : categories.firstWhereOrNull((c) => c.id == categoryId)?.name;
+    if (usedFallbackCategory) {
+      warnings.add('fallback_category');
+    }
+
+    final ledgerCurrency = ledger?.currency;
+    final ledgerBase = ledgerCurrency == null || ledgerCurrency.isEmpty
+        ? 'CNY'
+        : ledgerCurrency.toUpperCase();
+    final requestedCurrency = bill.currency?.trim().toUpperCase();
+
+    int? accountId;
+    int? toAccountId;
+    if (transactionType == 'transfer') {
+      final source = bill.fromAccount ?? bill.account;
+      if (source != null && source.trim().isNotEmpty) {
+        accountId = await _matchAccountByName(source, requestedCurrency);
+      }
+      if (bill.toAccount != null && bill.toAccount!.trim().isNotEmpty) {
+        final fromCurrency = accountId == null
+            ? null
+            : (await repo.getAccount(accountId))?.currency.toUpperCase();
+        final transferCurrency =
+            fromCurrency ?? requestedCurrency ?? ledgerBase;
+        toAccountId =
+            await _matchAccountByName(bill.toAccount!, transferCurrency);
+      }
+      if (accountId != null && accountId == toAccountId) {
+        toAccountId = null;
+      }
+    } else {
+      accountId = await _matchAccount(
+        bill.account,
+        ledgerId,
+        transactionType: transactionType,
+        requestedCurrency: requestedCurrency,
+        ledgerBase: ledgerBase,
+      );
+    }
+
+    final matchedAccount =
+        accountId == null ? null : await repo.getAccount(accountId);
+    final matchedToAccount =
+        toAccountId == null ? null : await repo.getAccount(toAccountId);
+    final accountCurrency = (matchedAccount?.currency.isNotEmpty ?? false)
+        ? matchedAccount!.currency.toUpperCase()
+        : null;
+    final txCurrency = accountCurrency ?? requestedCurrency ?? ledgerBase;
+
+    final prefs = await SharedPreferences.getInstance();
+    final accountEnabled = prefs.getBool('account_feature_enabled') ?? true;
+    if (accountEnabled && accountId == null) {
+      warnings.add('missing_account');
+    }
+    if (txCurrency != ledgerBase &&
+        !await _hasLocalRate(ledgerBase, txCurrency)) {
+      warnings.add('missing_rate');
+    }
+
+    final happenedAt = bill.time ?? DateTime.now();
+    return ResolvedBillDraft(
+      bill: bill.copyWith(ledgerId: ledgerId),
+      type: transactionType,
+      amount: amount.abs(),
+      currencyCode: txCurrency,
+      happenedAt: happenedAt,
+      note: bill.note,
+      ledgerId: ledgerId,
+      categoryId: categoryId,
+      categoryName: categoryName,
+      accountId: accountId,
+      accountName: matchedAccount?.name,
+      toAccountId: toAccountId,
+      toAccountName: matchedToAccount?.name,
+      warnings: warnings,
+    );
+  }
   // ============================================================
   // 内部实现
   // ============================================================
@@ -269,7 +409,7 @@ class BillCreationService {
 
     return CategoryMatcher.smartMatch(
       merchant: note,
-      fullText: note,
+      fullText: sourceText ?? note,
       categories: categories,
     );
   }

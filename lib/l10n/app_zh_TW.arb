@@ -28,24 +28,24 @@
     "agentQueryResume": "繼續解讀",
     "agentQueryRetry": "重新查帳",
     "agentQueryReadFailed": "帳本查詢未完成",
-  "agentEvidenceScope": "查詢範圍",
-  "agentEvidenceNextPage": "下一頁",
-  "agentEvidenceLedgerChanged": "目前帳本已切換",
-  "agentEvidenceBills": "查看相關帳單",
-  "agentEvidenceCount": "共 {count} 筆",
-  "agentEvidenceFirstPage": "回到第一頁",
-  "agentEvidenceExcluded": "已依本次試算排除",
+    "agentEvidenceScope": "查詢範圍",
+    "agentEvidenceNextPage": "下一頁",
+    "agentEvidenceLedgerChanged": "目前帳本已切換",
+    "agentEvidenceBills": "查看相關帳單",
+    "agentEvidenceCount": "共 {count} 筆",
+    "agentEvidenceFirstPage": "回到第一頁",
+    "agentEvidenceExcluded": "已依本次試算排除",
     "agentDepthAuto": "自動",
     "agentDepthAutoDescription": "隨問題調整，綜合回顧最多 8 輪",
     "agentReceiptUnavailable": "原收據中有帳單已撤銷或已移出這個帳本。",
-  "agentReceiptInterrupted": "帳單已儲存，後續答覆中斷了。",
+    "agentReceiptInterrupted": "帳單已儲存，後續答覆中斷了。",
     "agentReceiptPartlySaved": "部分帳單未能儲存，以下是已記入的帳單。",
     "agentQueryPartial": "仍有查詢尚未完成，可以接著核對。",
     "agentMonthlyReview": "回顧這個帳期",
     "agentMonthlyReviewPrompt": "回顧洞察頁選取的帳期，對比上一個可比期間的收支與分類，解釋最大的變化。",
-    "aiConsentTitle": "開啟 AI 功能前,請知悉",
-    "aiConsentBody": "AI 功能需將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。開啟即表示你同意上述資料共享。",
-    "aiConsentAgree": "同意並開啟",
+    "aiConsentTitle": "使用雲端 AI 服務前",
+    "aiConsentBody": "雲端 AI 功能會將相關資料傳送給你所設定的第三方 AI 服務商進行處理:\n\n• 傳送給誰:預設「智譜 GLM」(open.bigmodel.cn,由智譜華章營運);若你自行設定了其它第三方 AI 服務商,則傳送給你填寫的服務商。\n• 傳送什麼:你主動用於辨識/對話的內容 —— 帳單圖片、語音錄音、你輸入的文字,以及為完成辨識/分析所需的分類名稱、帳戶名稱和相關交易記錄。\n• 用途:僅用於帳單辨識、記帳與你發起的對話分析;蜜蜂記帳本身不收集、不儲存這些資料。\n\n資料由該第三方服務商依其隱私政策處理。同意後可使用雲端 AI 服務。",
+    "aiConsentAgree": "同意",
     "aboutPrivacyPolicy": "隱私政策",
     "aboutChangelog": "更新日誌",
     "about": "關於",
@@ -278,7 +278,7 @@
     "aiPromptInsertVarSection": "插入 {name} 段落",
     "aiPromptVarSectionInserted": "已追加 {name} 段落，確認後儲存",
     "aiPromptAdvancedSettings": "進階設定",
-    "aiAdvancedSettingsDesc": "模型選擇、執行策略、本地模型、提示詞",
+    "aiAdvancedSettingsDesc": "自訂帳單辨識提示詞",
     "aiPromptContent": "提示詞內容",
     "aiPromptEditEntry": "提示詞編輯",
     "aiPromptEditEntryDesc": "自訂 AI 帳單識別提示詞，可分享給其他使用者",
@@ -321,7 +321,7 @@
     "aiQuickCommandSavingTipsDesc": "個性化省錢建議",
     "aiQuickCommandSavingTipsPrompt": "請根據以下資料給出實用的省錢建議：\n\n[categoryStats]\n\n[recentTrends]\n\n請給出3-5條具體可行的建議。請用繁體中文回覆。",
     "aiQuickCommandSavingTipsTitle": "省錢小貼士",
-    "aiSettingsSubtitle": "設定 AI 模型和識別策略",
+    "aiSettingsSubtitle": "設定 AI 服務商和能力綁定",
     "aiSettingsTitle": "AI 小助手",
     "aiStrategyCloudFirst": "雲端優先",
     "aiStrategyCloudFirstDesc": "優先使用雲端 API，失敗後降級到本機",
@@ -2517,11 +2517,11 @@
     "widgetTodayIncome": "今日收入",
     "widgetToday": "今日",
     "widgetFrequentCategories": "常用分類",
-  "widgetNoFrequentCategories": "暫無常用分類",
-  "widgetAccountBalances": "帳戶餘額",
-  "widgetSpendingShare": "支出占比",
-  "widgetAddExpense": "記一筆",
-  "widgetQuickAddLabel": "記一筆",
+    "widgetNoFrequentCategories": "暫無常用分類",
+    "widgetAccountBalances": "帳戶餘額",
+    "widgetSpendingShare": "支出占比",
+    "widgetAddExpense": "記一筆",
+    "widgetQuickAddLabel": "記一筆",
     "widgetBudgetTotal": "總額",
     "widgetBudgetRemaining": "剩",
     "widgetNoBudget": "未設預算",
@@ -2721,8 +2721,8 @@
     "budgetSetupHint": "設置預算，輕鬆掌控每月開支",
     "budgetSetupAction": "去設置",
     "cloudSyncPushConflicts": "發現 {count} 項版本衝突。",
-  "cloudSyncPushUnconfirmed": "{count} 項變更尚未得到確認，已保留待傳。",
-  "syncHealthTitle": "同步狀態",
+    "cloudSyncPushUnconfirmed": "{count} 項變更尚未得到確認，已保留待傳。",
+    "syncHealthTitle": "同步狀態",
     "cloudSyncHelpTitle": "同步說明 · 為什麼有時同步不動？",
     "cloudSyncHelpModesTitle": "三種同步方式",
     "cloudSyncHelpModesBody": "• 增量同步（日常自動）：記一筆 / 改一筆後，只把這條變化自動上傳下載，快、無需手動操作 —— 平時一直在跑的就是它。\n• 全量上傳：首次開啟雲同步、或雲端還沒有這個帳本的資料時，把本機全部資料一次性推上雲。\n• 全量下載：換新裝置、重裝、或本機為空時，從雲端把全部資料拉下來。",
@@ -3419,7 +3419,6 @@
     "agentQueryValidationFailed": "查詢參數未能修正，目前無法給出可靠結果。請重試。",
     "agentRecordCreated": "已建立 {count} 筆帳單。",
     "agentRecordIncomplete": "未識別到完整的記帳資訊，請補充金額和用途後重試。",
-
     "agentRunCancelled": "本次操作已停止。",
     "agentRunFailed": "AI 服務暫時無法使用，請稍後重試。",
     "agentRunStop": "停止",
@@ -3861,551 +3860,891 @@
     "transactionMoveUnsynced": "請先同步兩本帳本及附件，再移動帳單。",
     "transactionMovePending": "等待雲端確認。重新連線後會繼續恢復。",
     "transactionMoveFailed": "無法移動帳單，請確認連線後再試一次。",
-  "cloudRecurringOwner": "由 Cloud 按期入帳",
-  "cloudRecurringPausedService": "Cloud 自動記帳已停用，請檢查伺服器設定。",
-  "cloudRecurringPending": "本機週期帳單",
-  "cloudRecurringWaiting": "等待同步",
-  "cloudRecurringReview": "核對",
-  "cloudRecurringSimilar": "Cloud 有相似帳單，請選擇關聯或分別保留。",
-  "cloudRecurringInvalid": "請核對關聯的分類、帳戶和記帳日期。",
-  "cloudRecurringAdopt": "交給 Cloud",
-  "cloudRecurringCreateSeparate": "建立獨立的雲端規則",
-  "cloudRecurringLink": "選擇同一筆既有規則，或建立獨立的雲端規則。",
-  "cloudRecurringConflict": "規則已在其他裝置更新或正在入帳，請核對最新版本。",
-  "cloudRecurringUpgrade": "目前 Cloud 無法讀取此帳本的週期規則。請確認帳本已同步，並將伺服器升級至支援週期規則的版本。",
-  "cloudRecurringCached": "離線 · 顯示上次同步的規則，Cloud 仍依已確認規則執行。",
-  "cloudRecurringDraft": "本機草稿，待提交",
-  "cloudRecurringSaveDraft": "儲存草稿",
-  "cloudRecurringName": "規則名稱",
-  "cloudRecurringZone": "規則時區",
-  "cloudRecurringConfirm": "確認這些記帳日期後儲存至 Cloud。",
-  "cloudRecurringDistinct": "確認這是另一筆獨立的週期帳單",
-  "cloudRecurringConflictDraft": "採用最新規則後重新編輯",
-  "cloudRecurringManualReview": "這筆本機流水有修改或附件，請先在明細中核對兩筆記錄，再處理重複項目。",
-  "cloudRecurringDeletedHistory": "部分期次的雲端流水已刪除。確認後將移除這些流水的本機副本。",
-  "cloudRecurringKeepCloud": "以下期次已有流水。確認後保留已入帳的一筆，移除本機尚未上傳的重複副本。",
-  "cloudRecurringDraftChanges": "草稿中修改的欄位",
-  "cloudRecurringWeekDay": "每週星期幾",
-  "cloudRecurringYearMonth": "每年第幾月",
-  "cloudRecurringSyncFirst": "請先完成帳本同步再交接。",
-  "aiChatNavigation": "對話操作",
-  "aiChatNew": "新對話",
-  "aiChatHistory": "歷史對話",
-  "aiChatNoHistory": "這個帳本還沒有歷史對話。",
-  "aiChatPermissionsDepth": "權限與執行深度",
-  "aiChatClearCurrent": "清空這段對話",
-  "aiChatAnswerActions": "回答操作",
-  "aiChatCopyAnswer": "複製回答",
-  "aiChatAskAgain": "再問一次",
-  "aiChatRepeatQuery": "按相同條件重新查詢",
-  "aiChatCheckedCount": "已查帳 {count} 項",
-  "aiChatQueryProcess": "執行過程",
-  "aiChatWriteAccess": "記帳授權",
-  "aiChatWriteQuestion": "將這筆寫入帳本？",
-  "aiChatConfirmWrite": "確認記帳",
-  "aiChatWriteCancelled": "已取消，這筆沒有記入帳本。",
-  "aiChatInterrupted": "回答中斷",
-  "aiChatStopped": "已停止回答",
-  "aiChatHiddenMessage": "隱私模式已隱藏訊息內容",
-  "aiChatReceiptView": "查看這筆帳單",
-  "aiChatReplyDetails": "展開完整回答",
-  "agentAnswerIncomeExpense": "收支結餘",
-  "agentAnswerMonthBalance": "{month}結餘",
-  "agentAnswerAccountBreakdown": "分帳戶支出",
-  "agentAnswerLowerExpense": "比上期少支出",
-  "agentAnswerHigherExpense": "比上期多支出",
-  "agentAnswerEqualExpense": "與上期支出持平",
-  "agentAnswerUnassignedAccount": "未指定帳戶",
-  "agentAnswerTransferNote": "收支已排除 {count} 筆內部轉帳。",
-  "agentAnswerFrozenBill": "回答時的帳單",
-  "agentAnswerCurrentBill": "查看當前帳單",
-  "agentAnswerBillChanged": "這筆帳單在回答後有修改。",
-  "agentAnswerBillGone": "原帳單已不在此帳本，這裡保留回答時的記錄。",
-  "agentAnswerCurrentAmount": "當前金額",
-  "agentAnswerCurrentAccount": "當前帳戶",
-  "agentAnswerLegacyEvidence": "這條舊回覆僅保存了查詢條件，可按這些條件查看當前帳單。",
-  "agentAnswerLookupCurrent": "查詢當前帳單",
-  "agentAnswerCurrentResults": "按原條件查到的當前帳單",
-  "agentAnswerSnapshotUnavailable": "無法讀取回答時保存的明細。",
-  "aiChatStartTitle": "想從哪筆帳聊起？",
-  "aiChatStartExpense": "本期累計支出",
-  "aiChatStartExpenseCount": "{count} 筆支出",
-  "aiChatStartTrend": "支出走勢",
-  "aiChatStartReview": "回顧這段收支",
-  "aiChatStartReviewPrompt": "請回顧這個帳本從 {start} 到 {end} 的收支（含首尾兩天）。",
-  "aiChatStartTopics": "也可以這樣問",
-  "aiChatStartFood": "餐飲主要花在哪些帳戶？",
-  "aiChatStartFoodPrompt": "從 {start} 到 {end}（含首尾兩天），餐飲主要花在哪些帳戶？分別花了多少？",
-  "aiChatStartCompare": "比上期同期多花了多少？",
-  "aiChatStartComparePrompt": "請比較這個帳本從 {start} 到 {end}（含首尾兩天）和上個帳期同期的支出。",
-  "aiChatStartShopping": "這段時間購物花了多少？",
-  "aiChatStartShoppingPrompt": "從 {start} 到 {end}（含首尾兩天），購物一共花了多少？",
-  "aiChatStartRecord": "記一筆午餐",
-  "aiChatStartRecordDraft": "記一筆午餐，金額是",
-  "aiChatStartNoBills": "從第一筆開始",
-  "aiChatStartNoBillsDetail": "這個帳本還沒有流水。告訴我金額和用途，確認後就能記下第一筆。",
-  "aiChatStartNoModel": "先選一個文字模型",
-  "aiChatStartNoModelDetail": "連接文字服務後，AI 助手就能理解你的問題並使用帳本工具。",
-  "aiChatStartModelSettings": "開啟 AI 服務設定",
-  "aiChatStartLoadError": "帳本概覽未能載入",
-  "aiChatStartLoading": "正在讀取帳本…",
-  "aiChatStartQuickActions": "快捷操作",
-  "aiChatComposerHint": "問帳本，或記一筆…",
-  "aiChatRetryAnswer": "重試",
-  "aiChatPreviousPeriod": "上個月呢？",
-  "aiChatDiningAccounts": "餐飲按帳戶看",
-  "agentAnswerSnapshotLimit": "共符合 {total} 筆，已保存回答時最近 {saved} 筆的明細。",
-  "aiChatComposerUnconfigured": "設定文字模型後即可提問",
-  "aiChatAssistantName": "AI 助手",
-  "skinCollectionCount": "{count} 款合輯",
-  "skinOwnedCollectionCount": "已購 · {count} 款",
-  "skinUnlockPack": "解鎖 {count} 款 · {price}",
-  "skinRestoreOwned": "已恢復購買，可用合輯為「{names}」。",
-  "skinRestoreMissingPack": "找不到「{name}」的購買記錄。請使用購買時的 Apple 帳號重新查詢。",
-  "skinRedeemDetails": "在 App Store 的系統面板輸入贈送碼，即可解鎖該代碼對應的皮膚合輯。",
-  "skinPreviewExpand": "全螢幕試用",
-  "skinPreviewLedger": "範例帳本",
-  "skinPreviewLight": "淺色",
-  "skinPreviewDark": "深色",
-  "skinPreviewLunch": "午餐",
-  "skinPreviewMetro": "捷運",
-  "skinPreviewCoffee": "咖啡",
-  "skinPreviewIncome": "兼職收入",
-  "cloudVersionRecommendCloudTitle": "建議升級 BeeCount Cloud",
-  "cloudVersionRequireCloudTitle": "請先升級 BeeCount Cloud",
-  "cloudVersionRecommendAppTitle": "建議更新 BeeCount App",
-  "cloudVersionRequireAppTitle": "請先更新 BeeCount App",
-  "cloudVersionHomePauseCloudTitle": "雲同步已暫停 · 請升級 Cloud",
-  "cloudVersionHomePauseAppTitle": "雲同步已暫停 · 請更新 App",
-  "cloudVersionRecommendCloudDesc": "目前 Cloud 低於本版 App 推薦版本（v{target}+），部分新功能或同步體驗可能無法使用，建議升級伺服器端。",
-  "cloudVersionRequireCloudDesc": "目前 Cloud 低於最低要求（v{target}+），為避免同步異常已暫停雲同步。本機記帳不受影響，升級伺服器端後點擊重新偵測即可恢復。",
-  "cloudVersionRecommendAppDesc": "伺服器端已升級至較新版本，建議更新 App 至 v{target}+ 以獲得完整配套體驗。",
-  "cloudVersionRequireAppDesc": "伺服器端 Cloud v{server} 要求 App v{target}+，目前已暫停雲同步。本機記帳不受影響，更新 App 後即可恢復。",
-  "cloudVersionHomeRecommendCloudDesc": "目前伺服器端為 v{server}，升級至 v{target}+ 可搭配新版 App。",
-  "cloudVersionHomePauseCloudDesc": "目前 Cloud v{server} 低於最低要求 v{target}。本機記帳不受影響，升級後將自動恢復同步。",
-  "cloudVersionHomeRecommendAppDesc": "伺服器端已升級至 v{server}，建議更新 App 至 v{target}+。",
-  "cloudVersionHomePauseAppDesc": "伺服器端 Cloud v{server} 需要 App v{target}+。本機記帳不受影響，更新後將自動恢復同步。",
-  "cloudVersionChipMinCloud": "最低 Cloud v{version}+",
-  "cloudVersionChipRecCloud": "推薦 Cloud v{version}+",
-  "cloudVersionChipMinApp": "最低 App v{version}+",
-  "cloudVersionChipRecApp": "推薦 App v{version}+",
-  "cloudVersionRecheckAction": "重新偵測",
-  "cloudVersionUpgradeGuideAction": "查看升級說明",
-  "cloudVersionGoUpdateAction": "前往更新",
-  "cloudVersionViewAction": "前往查看",
-  "cloudVersionDismissAction": "知道了",
-  "cloudVersionUseOfflineAction": "先離線記帳",
-  "cloudVersionBadgeRecommend": "建議升級",
-  "cloudVersionBadgeOutdated": "版本過低",
-  "cloudVersionBadgeUpdateApp": "建議更新 App",
-  "cloudVersionSyncPausedCloud": "同步已暫停 · 請升級 Cloud",
-  "cloudVersionSyncPausedApp": "同步已暫停 · 請更新 App",
-  "cloudVersionMatchedShort": "版本已匹配",
-  "cloudVersionRecheckMatched": "已偵測到 Cloud v{version}，版本已匹配",
-  "cloudVersionRecheckStillMismatch": "版本仍不匹配，請完成升級後再試",
-  "cloudVersionRecheckFailed": "暫時無法連線伺服器端，請檢查網路後重試",
-  "cloudTestSuccessVersionMatched": "連線成功 · BeeCount Cloud v{version}（與目前 App 版本已匹配）",
-  "cloudTestVersionRecommendCloud": "連線成功（BeeCount Cloud v{version}），但低於推薦版本 v{target}，建議先升級伺服器端。仍可儲存並繼續使用。",
-  "cloudTestVersionRequireCloud": "已連通 BeeCount Cloud v{version}，但低於本版 App 最低要求 v{target}。請先升級伺服器端再開啟同步。",
-  "cloudTestVersionRecommendApp": "連線成功（BeeCount Cloud v{version}），伺服器端推薦搭配 App v{target}+，建議稍後更新應用程式。",
-  "cloudTestVersionRequireApp": "已連通 BeeCount Cloud v{version}，但伺服器端最低要求 App v{target}。請先更新 App 後再同步。",
-  "accountsEmptyTitle": "開始管理你的資產與負債",
-  "accountsEmptyDescription": "新增常用帳戶後，即可自動彙總淨資產、追蹤餘額趨勢與多幣別分布。",
-  "accountsEmptyAction": "新增第一個帳戶",
-  "headerSkinGroupCommunity": "社群榮譽典藏",
-  "headerSkinCommunityWoodblockLamp": "青燈刻木",
-  "headerSkinCommunityHoneyJar": "松間採蜜",
-  "headerSkinCommunityStarlitHive": "星野歸巢",
-  "githubCommunityTitle": "GitHub 社群",
-  "githubRateLimitUpdateHint": "GitHub 匿名請求已達速率上限（60 次/小時）。設定唯讀 GitHub Token 可提升至 5,000 次/小時。",
-  "githubConfigureTokenAction": "設定 Token",
-  "githubAboutEntrySubtitleWithUpdate": "設定唯讀 Token 解除更新限流，並查看社群貢獻與榮譽",
-  "githubAboutEntrySubtitleCommunityOnly": "連結唯讀 Token 查看生態專案貢獻與社群榮譽",
-  "githubAboutEntryExpired": "Token 已失效，請重新設定",
-  "githubUpdateBoostedSubtitle": "已啟用 GitHub Token 加速（5,000 次/小時）",
-  "githubTokenSetupTitle": "設定個人存取權杖 (PAT)",
-  "githubTokenExpiredTitle": "Token 已失效",
-  "githubTokenExpiredTag": "需重新設定",
-  "githubQuotaAnonTag": "匿名 60/h",
-  "githubTokenSetupDescWithUpdate": "填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，即可解除檢查更新 403 限流，並自動統計你在 BeeCount 家族全部專案的貢獻與贊助榮譽。",
-  "githubTokenSetupDescCommunityOnly": "填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，自動統計你在 BeeCount 家族全部專案的貢獻並解鎖對應社群榮譽。",
-  "githubTokenExpiredDesc": "目前儲存的權杖 {token} 已過期或被撤銷，請更換新權杖或清除。",
-  "githubTokenInputLabel": "GitHub Personal Access Token",
-  "githubTokenVerifyAndSave": "驗證並儲存",
-  "githubTokenVerifying": "正在驗證…",
-  "githubTokenVerifySuccess": "GitHub 身分已驗證並儲存",
-  "githubTokenCreateAction": "前往產生",
-  "githubTokenSecurityNote": "權杖僅儲存於本機，無須勾選任何寫入權限，絕不上傳雲端同步、匯出設定或寫入日誌。",
-  "githubTokenInvalidError": "Token 無效或已過期（HTTP 401/403），請檢查後重試。",
-  "githubRateLimitedError": "目前 GitHub API 配額已用盡，請稍後再試。",
-  "githubNetworkError": "無法連線 GitHub，請檢查網路環境後重試。",
-  "githubRefreshAction": "重新整理資料",
-  "githubRefreshSuccess": "社群貢獻與配額已更新",
-  "githubBenefitsTitle": "連結後可獲得",
-  "githubBenefitQuotaTitle": "檢查更新 API 速率配額",
-  "githubBenefitReposTitle": "生態專案貢獻彙整",
-  "githubBenefitReposValue": "6 個關聯倉庫",
-  "githubBenefitDonationTitle": "專案贊助支持核驗",
-  "githubBenefitDonationValue": "自動比對支持者名單",
-  "githubBenefitRewardsTitle": "社群榮譽與典藏皮膚",
-  "githubBenefitRewardsValue": "光環 · 皮膚 · 落款印",
-  "githubStarredMain": "已 Star 主倉庫",
-  "githubNotStarredMain": "未 Star 主倉庫",
-  "githubApiQuotaLabel": "API 速率配額（每小時重置）",
-  "githubContributionsTitle": "生態專案貢獻統計",
-  "githubReposCoverage": "涵蓋 {active} / {total} 個倉庫",
-  "githubStatCommits": "Commits",
-  "githubStatMergedPrs": "已合併 PR",
-  "githubStatIssues": "Issues 回饋",
-  "githubContributionsEmpty": "暫未在 BeeCount 及關聯倉庫中檢索到程式碼或 Issue 紀錄。",
-  "githubDonationTitle": "專案贊助支持",
-  "githubDonationVerified": "已核驗",
-  "githubDonationThanks": "感謝你的慷慨支持，每一份心意都在讓蜜蜂記帳走得更穩更遠。",
-  "githubMaintainerHonorNote": "專案維護者特權：自動享有最高級「蜂巢共創者」榮譽與全部社群典藏獎勵。",
-  "githubDonationNotFound": "暫未在支持者名單中比對到 @{login}。",
-  "githubDonationRegisterAction": "已贊助？前往登記",
-  "githubRewardsTitle": "社群榮譽獎勵",
-  "githubRewardsOpenSkins": "查看典藏皮膚 ({count})",
-  "githubRewardHaloTitle": "「我的」頁頭像光環與徽章",
-  "githubRewardHaloDesc": "在個人資料卡展示專屬榮譽光環與身分膠囊",
-  "githubRewardGreetingTitle": "社群致謝副標題",
-  "githubRewardGreetingDesc": "在「我的」頁取代預設標語，展示同行紀念語",
-  "githubRewardPosterChopTitle": "分享海報紙面落款印",
-  "githubRewardPosterChopDesc": "在分享卡片與年度報告右下角加蓋對應身分方印",
-  "githubRewardPosterChopPreview": "匯出分享卡片時落款示意",
-  "githubCurrentTokenLabel": "目前權杖（僅本機）",
-  "githubUnbindAction": "解除連結",
-  "githubUnbindTitle": "解除 GitHub 連結",
-  "githubUnbindMessage": "解除後將清除本機儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。",
-  "githubUnbindConfirm": "確認解除",
-  "githubUnboundToast": "已清除 GitHub Token",
-  "githubSkinLockedHintIOS": "社群共創榮譽限定",
-  "githubSkinUnlockAction": "前往社群頁解鎖",
-  "githubTierCoCreator": "蜂巢共創者",
-  "githubTierCoreContributor": "核心工蜂",
-  "githubTierBuilder": "築巢者",
-  "githubTierHiveGuardian": "蜂巢守護者",
-  "githubTierGoldPatron": "黃金蜜友",
-  "githubTierSupporter": "暖心贊助者",
-  "githubTierStargazer": "社群星友",
-  "githubGreetingMaintainer": "BeeCount 建立者 · @{login}",
-  "githubGreetingCoCreator": "與蜜蜂記帳共創同行 · {commits} 次提交 · 已支持 ¥{amount}",
-  "githubGreetingContributor": "感謝你的開源貢獻 · {commits} 次提交 · {prs} 個 PR",
-  "githubGreetingSupporter": "感謝你的溫暖支持 · {tier}",
-  "githubGreetingStargazer": "感謝點亮 Star · 與蜜蜂記帳同行",
-  "mineProfileBindGitHub": "綁定 GitHub",
-  "mineProfileBindGitHubSubtitle": "關聯開源貢獻、榮譽光環與典藏皮膚",
-  "githubHonorTiersAction": "榮譽等級體系",
-  "githubHonorTiersTitle": "社群榮譽等級體系",
-  "githubHonorTiersSubtitle": "依程式碼貢獻與專案支持雙軌累計；達成後自動解鎖對應頭像光環、徽章、落款印與典藏皮膚。",
-  "githubHonorTierCurrentHighest": "目前 · 最高等級",
-  "githubHonorTierCurrent": "目前等級",
-  "githubHonorTierUnlocked": "已達成",
-  "githubHonorRuleStargazer": "Star 主倉庫 TNT-Likely/BeeCount",
-  "githubHonorRuleBuilder": "生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）",
-  "githubHonorRuleCoreContributor": "≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個生態倉庫",
-  "githubHonorRuleSupporter": "累計支持 > ¥0（比對支持者名單）",
-  "githubHonorRuleGoldPatron": "累計支持 ≥ ¥50",
-  "githubHonorRuleHiveGuardian": "累計支持 ≥ ¥150",
-  "githubHonorRuleCoCreator": "同時達成程式碼貢獻 + 專案支持，或專案維護者（最高榮譽）",
-  "githubHonorRewardStargazer": "星點虛線環 · 社群星友徽章",
-  "githubHonorRewardCode": "青瓷/靛青環 · 解鎖「青燈刻木」皮膚 · 築巢落款印",
-  "githubHonorRewardDonation": "琥珀金環 · 解鎖「松間採蜜」皮膚 · 暖蜜落款印",
-  "githubHonorRewardCoCreator": "雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印",
-  "v4InsightsCustomRangeTitle": "自訂時間",
-  "v4InsightsCustomPresets": "快捷區間",
-  "v4InsightsCustomDates": "起止日期",
-  "v4InsightsCustomStartDate": "開始日期",
-  "v4InsightsCustomEndDate": "結束日期",
-  "v4InsightsCustomApply": "套用",
-  "v4InsightsPresetLast7Days": "近 7 天",
-  "v4InsightsPresetLast30Days": "近 30 天",
-  "v4InsightsPresetThisQuarter": "本季度",
-  "v4InsightsPresetLastQuarter": "上季度",
-  "v4InsightsPresetLast6Months": "近半年",
-  "v4InsightsPresetLastYear": "近一年",
-  "v4InsightsCustomSpanDays": "共 {count} 天",
-  "@v4InsightsCustomSpanDays": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
+    "cloudRecurringOwner": "由 Cloud 按期入帳",
+    "cloudRecurringPausedService": "Cloud 自動記帳已停用，請檢查伺服器設定。",
+    "cloudRecurringPending": "本機週期帳單",
+    "cloudRecurringWaiting": "等待同步",
+    "cloudRecurringReview": "核對",
+    "cloudRecurringSimilar": "Cloud 有相似帳單，請選擇關聯或分別保留。",
+    "cloudRecurringInvalid": "請核對關聯的分類、帳戶和記帳日期。",
+    "cloudRecurringAdopt": "交給 Cloud",
+    "cloudRecurringCreateSeparate": "建立獨立的雲端規則",
+    "cloudRecurringLink": "選擇同一筆既有規則，或建立獨立的雲端規則。",
+    "cloudRecurringConflict": "規則已在其他裝置更新或正在入帳，請核對最新版本。",
+    "cloudRecurringUpgrade": "目前 Cloud 無法讀取此帳本的週期規則。請確認帳本已同步，並將伺服器升級至支援週期規則的版本。",
+    "cloudRecurringCached": "離線 · 顯示上次同步的規則，Cloud 仍依已確認規則執行。",
+    "cloudRecurringDraft": "本機草稿，待提交",
+    "cloudRecurringSaveDraft": "儲存草稿",
+    "cloudRecurringName": "規則名稱",
+    "cloudRecurringZone": "規則時區",
+    "cloudRecurringConfirm": "確認這些記帳日期後儲存至 Cloud。",
+    "cloudRecurringDistinct": "確認這是另一筆獨立的週期帳單",
+    "cloudRecurringConflictDraft": "採用最新規則後重新編輯",
+    "cloudRecurringManualReview": "這筆本機流水有修改或附件，請先在明細中核對兩筆記錄，再處理重複項目。",
+    "cloudRecurringDeletedHistory": "部分期次的雲端流水已刪除。確認後將移除這些流水的本機副本。",
+    "cloudRecurringKeepCloud": "以下期次已有流水。確認後保留已入帳的一筆，移除本機尚未上傳的重複副本。",
+    "cloudRecurringDraftChanges": "草稿中修改的欄位",
+    "cloudRecurringWeekDay": "每週星期幾",
+    "cloudRecurringYearMonth": "每年第幾月",
+    "cloudRecurringSyncFirst": "請先完成帳本同步再交接。",
+    "aiChatNavigation": "對話操作",
+    "aiChatNew": "新對話",
+    "aiChatHistory": "歷史對話",
+    "aiChatNoHistory": "這個帳本還沒有歷史對話。",
+    "aiChatPermissionsDepth": "權限與執行深度",
+    "aiChatClearCurrent": "清空這段對話",
+    "aiChatAnswerActions": "回答操作",
+    "aiChatCopyAnswer": "複製回答",
+    "aiChatAskAgain": "再問一次",
+    "aiChatRepeatQuery": "按相同條件重新查詢",
+    "aiChatCheckedCount": "已查帳 {count} 項",
+    "aiChatQueryProcess": "執行過程",
+    "aiChatWriteAccess": "記帳授權",
+    "aiChatWriteQuestion": "將這筆寫入帳本？",
+    "aiChatConfirmWrite": "確認記帳",
+    "aiChatWriteCancelled": "已取消，這筆沒有記入帳本。",
+    "aiChatInterrupted": "回答中斷",
+    "aiChatStopped": "已停止回答",
+    "aiChatHiddenMessage": "隱私模式已隱藏訊息內容",
+    "aiChatReceiptView": "查看這筆帳單",
+    "aiChatReplyDetails": "展開完整回答",
+    "agentAnswerIncomeExpense": "收支結餘",
+    "agentAnswerMonthBalance": "{month}結餘",
+    "agentAnswerAccountBreakdown": "分帳戶支出",
+    "agentAnswerLowerExpense": "比上期少支出",
+    "agentAnswerHigherExpense": "比上期多支出",
+    "agentAnswerEqualExpense": "與上期支出持平",
+    "agentAnswerUnassignedAccount": "未指定帳戶",
+    "agentAnswerTransferNote": "收支已排除 {count} 筆內部轉帳。",
+    "agentAnswerFrozenBill": "回答時的帳單",
+    "agentAnswerCurrentBill": "查看當前帳單",
+    "agentAnswerBillChanged": "這筆帳單在回答後有修改。",
+    "agentAnswerBillGone": "原帳單已不在此帳本，這裡保留回答時的記錄。",
+    "agentAnswerCurrentAmount": "當前金額",
+    "agentAnswerCurrentAccount": "當前帳戶",
+    "agentAnswerLegacyEvidence": "這條舊回覆僅保存了查詢條件，可按這些條件查看當前帳單。",
+    "agentAnswerLookupCurrent": "查詢當前帳單",
+    "agentAnswerCurrentResults": "按原條件查到的當前帳單",
+    "agentAnswerSnapshotUnavailable": "無法讀取回答時保存的明細。",
+    "aiChatStartTitle": "想從哪筆帳聊起？",
+    "aiChatStartExpense": "本期累計支出",
+    "aiChatStartExpenseCount": "{count} 筆支出",
+    "aiChatStartTrend": "支出走勢",
+    "aiChatStartReview": "回顧這段收支",
+    "aiChatStartReviewPrompt": "請回顧這個帳本從 {start} 到 {end} 的收支（含首尾兩天）。",
+    "aiChatStartTopics": "也可以這樣問",
+    "aiChatStartFood": "餐飲主要花在哪些帳戶？",
+    "aiChatStartFoodPrompt": "從 {start} 到 {end}（含首尾兩天），餐飲主要花在哪些帳戶？分別花了多少？",
+    "aiChatStartCompare": "比上期同期多花了多少？",
+    "aiChatStartComparePrompt": "請比較這個帳本從 {start} 到 {end}（含首尾兩天）和上個帳期同期的支出。",
+    "aiChatStartShopping": "這段時間購物花了多少？",
+    "aiChatStartShoppingPrompt": "從 {start} 到 {end}（含首尾兩天），購物一共花了多少？",
+    "aiChatStartRecord": "記一筆午餐",
+    "aiChatStartRecordDraft": "記一筆午餐，金額是",
+    "aiChatStartNoBills": "從第一筆開始",
+    "aiChatStartNoBillsDetail": "這個帳本還沒有流水。告訴我金額和用途，確認後就能記下第一筆。",
+    "aiChatStartNoModel": "先選一個文字模型",
+    "aiChatStartNoModelDetail": "連接文字服務後，AI 助手就能理解你的問題並使用帳本工具。",
+    "aiChatStartModelSettings": "開啟 AI 服務設定",
+    "aiChatStartLoadError": "帳本概覽未能載入",
+    "aiChatStartLoading": "正在讀取帳本…",
+    "aiChatStartQuickActions": "快捷操作",
+    "aiChatComposerHint": "問帳本，或記一筆…",
+    "aiChatRetryAnswer": "重試",
+    "aiChatPreviousPeriod": "上個月呢？",
+    "aiChatDiningAccounts": "餐飲按帳戶看",
+    "agentAnswerSnapshotLimit": "共符合 {total} 筆，已保存回答時最近 {saved} 筆的明細。",
+    "aiChatComposerUnconfigured": "設定文字模型後即可提問",
+    "aiChatAssistantName": "AI 助手",
+    "skinCollectionCount": "{count} 款合輯",
+    "skinOwnedCollectionCount": "已購 · {count} 款",
+    "skinUnlockPack": "解鎖 {count} 款 · {price}",
+    "skinRestoreOwned": "已恢復購買，可用合輯為「{names}」。",
+    "skinRestoreMissingPack": "找不到「{name}」的購買記錄。請使用購買時的 Apple 帳號重新查詢。",
+    "skinRedeemDetails": "在 App Store 的系統面板輸入贈送碼，即可解鎖該代碼對應的皮膚合輯。",
+    "skinPreviewExpand": "全螢幕試用",
+    "skinPreviewLedger": "範例帳本",
+    "skinPreviewLight": "淺色",
+    "skinPreviewDark": "深色",
+    "skinPreviewLunch": "午餐",
+    "skinPreviewMetro": "捷運",
+    "skinPreviewCoffee": "咖啡",
+    "skinPreviewIncome": "兼職收入",
+    "cloudVersionRecommendCloudTitle": "建議升級 BeeCount Cloud",
+    "cloudVersionRequireCloudTitle": "請先升級 BeeCount Cloud",
+    "cloudVersionRecommendAppTitle": "建議更新 BeeCount App",
+    "cloudVersionRequireAppTitle": "請先更新 BeeCount App",
+    "cloudVersionHomePauseCloudTitle": "雲同步已暫停 · 請升級 Cloud",
+    "cloudVersionHomePauseAppTitle": "雲同步已暫停 · 請更新 App",
+    "cloudVersionRecommendCloudDesc": "目前 Cloud 低於本版 App 推薦版本（v{target}+），部分新功能或同步體驗可能無法使用，建議升級伺服器端。",
+    "cloudVersionRequireCloudDesc": "目前 Cloud 低於最低要求（v{target}+），為避免同步異常已暫停雲同步。本機記帳不受影響，升級伺服器端後點擊重新偵測即可恢復。",
+    "cloudVersionRecommendAppDesc": "伺服器端已升級至較新版本，建議更新 App 至 v{target}+ 以獲得完整配套體驗。",
+    "cloudVersionRequireAppDesc": "伺服器端 Cloud v{server} 要求 App v{target}+，目前已暫停雲同步。本機記帳不受影響，更新 App 後即可恢復。",
+    "cloudVersionHomeRecommendCloudDesc": "目前伺服器端為 v{server}，升級至 v{target}+ 可搭配新版 App。",
+    "cloudVersionHomePauseCloudDesc": "目前 Cloud v{server} 低於最低要求 v{target}。本機記帳不受影響，升級後將自動恢復同步。",
+    "cloudVersionHomeRecommendAppDesc": "伺服器端已升級至 v{server}，建議更新 App 至 v{target}+。",
+    "cloudVersionHomePauseAppDesc": "伺服器端 Cloud v{server} 需要 App v{target}+。本機記帳不受影響，更新後將自動恢復同步。",
+    "cloudVersionChipMinCloud": "最低 Cloud v{version}+",
+    "cloudVersionChipRecCloud": "推薦 Cloud v{version}+",
+    "cloudVersionChipMinApp": "最低 App v{version}+",
+    "cloudVersionChipRecApp": "推薦 App v{version}+",
+    "cloudVersionRecheckAction": "重新偵測",
+    "cloudVersionUpgradeGuideAction": "查看升級說明",
+    "cloudVersionGoUpdateAction": "前往更新",
+    "cloudVersionViewAction": "前往查看",
+    "cloudVersionDismissAction": "知道了",
+    "cloudVersionUseOfflineAction": "先離線記帳",
+    "cloudVersionBadgeRecommend": "建議升級",
+    "cloudVersionBadgeOutdated": "版本過低",
+    "cloudVersionBadgeUpdateApp": "建議更新 App",
+    "cloudVersionSyncPausedCloud": "同步已暫停 · 請升級 Cloud",
+    "cloudVersionSyncPausedApp": "同步已暫停 · 請更新 App",
+    "cloudVersionMatchedShort": "版本已匹配",
+    "cloudVersionRecheckMatched": "已偵測到 Cloud v{version}，版本已匹配",
+    "cloudVersionRecheckStillMismatch": "版本仍不匹配，請完成升級後再試",
+    "cloudVersionRecheckFailed": "暫時無法連線伺服器端，請檢查網路後重試",
+    "cloudTestSuccessVersionMatched": "連線成功 · BeeCount Cloud v{version}（與目前 App 版本已匹配）",
+    "cloudTestVersionRecommendCloud": "連線成功（BeeCount Cloud v{version}），但低於推薦版本 v{target}，建議先升級伺服器端。仍可儲存並繼續使用。",
+    "cloudTestVersionRequireCloud": "已連通 BeeCount Cloud v{version}，但低於本版 App 最低要求 v{target}。請先升級伺服器端再開啟同步。",
+    "cloudTestVersionRecommendApp": "連線成功（BeeCount Cloud v{version}），伺服器端推薦搭配 App v{target}+，建議稍後更新應用程式。",
+    "cloudTestVersionRequireApp": "已連通 BeeCount Cloud v{version}，但伺服器端最低要求 App v{target}。請先更新 App 後再同步。",
+    "accountsEmptyTitle": "開始管理你的資產與負債",
+    "accountsEmptyDescription": "新增常用帳戶後，即可自動彙總淨資產、追蹤餘額趨勢與多幣別分布。",
+    "accountsEmptyAction": "新增第一個帳戶",
+    "headerSkinGroupCommunity": "社群榮譽典藏",
+    "headerSkinCommunityWoodblockLamp": "青燈刻木",
+    "headerSkinCommunityHoneyJar": "松間採蜜",
+    "headerSkinCommunityStarlitHive": "星野歸巢",
+    "githubCommunityTitle": "GitHub 社群",
+    "githubRateLimitUpdateHint": "GitHub 匿名請求已達速率上限（60 次/小時）。設定唯讀 GitHub Token 可提升至 5,000 次/小時。",
+    "githubConfigureTokenAction": "設定 Token",
+    "githubAboutEntrySubtitleWithUpdate": "設定唯讀 Token 解除更新限流，並查看社群貢獻與榮譽",
+    "githubAboutEntrySubtitleCommunityOnly": "連結唯讀 Token 查看生態專案貢獻與社群榮譽",
+    "githubAboutEntryExpired": "Token 已失效，請重新設定",
+    "githubUpdateBoostedSubtitle": "已啟用 GitHub Token 加速（5,000 次/小時）",
+    "githubTokenSetupTitle": "設定個人存取權杖 (PAT)",
+    "githubTokenExpiredTitle": "Token 已失效",
+    "githubTokenExpiredTag": "需重新設定",
+    "githubQuotaAnonTag": "匿名 60/h",
+    "githubTokenSetupDescWithUpdate": "填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，即可解除檢查更新 403 限流，並自動統計你在 BeeCount 家族全部專案的貢獻與贊助榮譽。",
+    "githubTokenSetupDescCommunityOnly": "填寫零寫入權限（公開倉庫唯讀）的 GitHub Token，自動統計你在 BeeCount 家族全部專案的貢獻並解鎖對應社群榮譽。",
+    "githubTokenExpiredDesc": "目前儲存的權杖 {token} 已過期或被撤銷，請更換新權杖或清除。",
+    "githubTokenInputLabel": "GitHub Personal Access Token",
+    "githubTokenVerifyAndSave": "驗證並儲存",
+    "githubTokenVerifying": "正在驗證…",
+    "githubTokenVerifySuccess": "GitHub 身分已驗證並儲存",
+    "githubTokenCreateAction": "前往產生",
+    "githubTokenSecurityNote": "權杖僅儲存於本機，無須勾選任何寫入權限，絕不上傳雲端同步、匯出設定或寫入日誌。",
+    "githubTokenInvalidError": "Token 無效或已過期（HTTP 401/403），請檢查後重試。",
+    "githubRateLimitedError": "目前 GitHub API 配額已用盡，請稍後再試。",
+    "githubNetworkError": "無法連線 GitHub，請檢查網路環境後重試。",
+    "githubRefreshAction": "重新整理資料",
+    "githubRefreshSuccess": "社群貢獻與配額已更新",
+    "githubBenefitsTitle": "連結後可獲得",
+    "githubBenefitQuotaTitle": "檢查更新 API 速率配額",
+    "githubBenefitReposTitle": "生態專案貢獻彙整",
+    "githubBenefitReposValue": "6 個關聯倉庫",
+    "githubBenefitDonationTitle": "專案贊助支持核驗",
+    "githubBenefitDonationValue": "自動比對支持者名單",
+    "githubBenefitRewardsTitle": "社群榮譽與典藏皮膚",
+    "githubBenefitRewardsValue": "光環 · 皮膚 · 落款印",
+    "githubStarredMain": "已 Star 主倉庫",
+    "githubNotStarredMain": "未 Star 主倉庫",
+    "githubApiQuotaLabel": "API 速率配額（每小時重置）",
+    "githubContributionsTitle": "生態專案貢獻統計",
+    "githubReposCoverage": "涵蓋 {active} / {total} 個倉庫",
+    "githubStatCommits": "Commits",
+    "githubStatMergedPrs": "已合併 PR",
+    "githubStatIssues": "Issues 回饋",
+    "githubContributionsEmpty": "暫未在 BeeCount 及關聯倉庫中檢索到程式碼或 Issue 紀錄。",
+    "githubDonationTitle": "專案贊助支持",
+    "githubDonationVerified": "已核驗",
+    "githubDonationThanks": "感謝你的慷慨支持，每一份心意都在讓蜜蜂記帳走得更穩更遠。",
+    "githubMaintainerHonorNote": "專案維護者特權：自動享有最高級「蜂巢共創者」榮譽與全部社群典藏獎勵。",
+    "githubDonationNotFound": "暫未在支持者名單中比對到 @{login}。",
+    "githubDonationRegisterAction": "已贊助？前往登記",
+    "githubRewardsTitle": "社群榮譽獎勵",
+    "githubRewardsOpenSkins": "查看典藏皮膚 ({count})",
+    "githubRewardHaloTitle": "「我的」頁頭像光環與徽章",
+    "githubRewardHaloDesc": "在個人資料卡展示專屬榮譽光環與身分膠囊",
+    "githubRewardGreetingTitle": "社群致謝副標題",
+    "githubRewardGreetingDesc": "在「我的」頁取代預設標語，展示同行紀念語",
+    "githubRewardPosterChopTitle": "分享海報紙面落款印",
+    "githubRewardPosterChopDesc": "在分享卡片與年度報告右下角加蓋對應身分方印",
+    "githubRewardPosterChopPreview": "匯出分享卡片時落款示意",
+    "githubCurrentTokenLabel": "目前權杖（僅本機）",
+    "githubUnbindAction": "解除連結",
+    "githubUnbindTitle": "解除 GitHub 連結",
+    "githubUnbindMessage": "解除後將清除本機儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。",
+    "githubUnbindConfirm": "確認解除",
+    "githubUnboundToast": "已清除 GitHub Token",
+    "githubSkinLockedHintIOS": "社群共創榮譽限定",
+    "githubSkinUnlockAction": "前往社群頁解鎖",
+    "githubTierCoCreator": "蜂巢共創者",
+    "githubTierCoreContributor": "核心工蜂",
+    "githubTierBuilder": "築巢者",
+    "githubTierHiveGuardian": "蜂巢守護者",
+    "githubTierGoldPatron": "黃金蜜友",
+    "githubTierSupporter": "暖心贊助者",
+    "githubTierStargazer": "社群星友",
+    "githubGreetingMaintainer": "BeeCount 建立者 · @{login}",
+    "githubGreetingCoCreator": "與蜜蜂記帳共創同行 · {commits} 次提交 · 已支持 ¥{amount}",
+    "githubGreetingContributor": "感謝你的開源貢獻 · {commits} 次提交 · {prs} 個 PR",
+    "githubGreetingSupporter": "感謝你的溫暖支持 · {tier}",
+    "githubGreetingStargazer": "感謝點亮 Star · 與蜜蜂記帳同行",
+    "mineProfileBindGitHub": "綁定 GitHub",
+    "mineProfileBindGitHubSubtitle": "關聯開源貢獻、榮譽光環與典藏皮膚",
+    "githubHonorTiersAction": "榮譽等級體系",
+    "githubHonorTiersTitle": "社群榮譽等級體系",
+    "githubHonorTiersSubtitle": "依程式碼貢獻與專案支持雙軌累計；達成後自動解鎖對應頭像光環、徽章、落款印與典藏皮膚。",
+    "githubHonorTierCurrentHighest": "目前 · 最高等級",
+    "githubHonorTierCurrent": "目前等級",
+    "githubHonorTierUnlocked": "已達成",
+    "githubHonorRuleStargazer": "Star 主倉庫 TNT-Likely/BeeCount",
+    "githubHonorRuleBuilder": "生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）",
+    "githubHonorRuleCoreContributor": "≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個生態倉庫",
+    "githubHonorRuleSupporter": "累計支持 > ¥0（比對支持者名單）",
+    "githubHonorRuleGoldPatron": "累計支持 ≥ ¥50",
+    "githubHonorRuleHiveGuardian": "累計支持 ≥ ¥150",
+    "githubHonorRuleCoCreator": "同時達成程式碼貢獻 + 專案支持，或專案維護者（最高榮譽）",
+    "githubHonorRewardStargazer": "星點虛線環 · 社群星友徽章",
+    "githubHonorRewardCode": "青瓷/靛青環 · 解鎖「青燈刻木」皮膚 · 築巢落款印",
+    "githubHonorRewardDonation": "琥珀金環 · 解鎖「松間採蜜」皮膚 · 暖蜜落款印",
+    "githubHonorRewardCoCreator": "雙層金青皇冠環 · 解鎖全部 3 套典藏皮膚 · 共創硃砂落款印",
+    "v4InsightsCustomRangeTitle": "自訂時間",
+    "v4InsightsCustomPresets": "快捷區間",
+    "v4InsightsCustomDates": "起止日期",
+    "v4InsightsCustomStartDate": "開始日期",
+    "v4InsightsCustomEndDate": "結束日期",
+    "v4InsightsCustomApply": "套用",
+    "v4InsightsPresetLast7Days": "近 7 天",
+    "v4InsightsPresetLast30Days": "近 30 天",
+    "v4InsightsPresetThisQuarter": "本季度",
+    "v4InsightsPresetLastQuarter": "上季度",
+    "v4InsightsPresetLast6Months": "近半年",
+    "v4InsightsPresetLastYear": "近一年",
+    "v4InsightsCustomSpanDays": "共 {count} 天",
+    "@v4InsightsCustomSpanDays": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "v4InsightsCustomHintDay": "已選 {count} 天 · 趨勢圖將按天顯示",
+    "@v4InsightsCustomHintDay": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "v4InsightsCustomHintMonth": "已選 {count} 天 · 趨勢圖將自動按月彙總",
+    "@v4InsightsCustomHintMonth": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "v4InsightsCustomHintYear": "已選 {count} 天 · 趨勢圖將自動按年彙總",
+    "@v4InsightsCustomHintYear": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "v4InsightsCustomInvalidOrder": "開始日期不能晚於結束日期",
+    "v4InsightsCustomFutureDate": "結束日期不能晚於今天",
+    "v4InsightsBucketDay": "按天",
+    "v4InsightsBucketMonth": "按月",
+    "v4InsightsBucketYear": "按年",
+    "v4InsightsAverageCustomDays": "按自訂區間內截至今天已發生的天數計算，沒有記帳的日期也計入；不包含未來日期。",
+    "v4InsightsCustomPosterSubtitle": "自訂區間收支總結",
+    "pollEntryTitle": "產品投票",
+    "pollEntryPendingMulti": "有 {count} 份調研進行中 · 期待你的聲音",
+    "@pollEntryPendingMulti": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "pollEntryAllCompleted": "已完成全部調研 · 可隨時查看",
+    "pollBadgeOngoing": "進行中",
+    "pollBadgePendingCount": "{count} 項待參與",
+    "@pollBadgePendingCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "pollBadgePending": "待參與",
+    "pollBadgeVoted": "已參與",
+    "pollBannerAction": "去投票",
+    "pollBannerMetaMulti": "官方投票 · 共 {count} 份進行中",
+    "@pollBannerMetaMulti": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "pollBannerMetaLongTerm": "官方投票 · 長期開放",
+    "pollBannerMetaDeadline": "官方投票 · {date} 截止",
+    "@pollBannerMetaDeadline": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "pollSheetTitle": "進行中的投票 ({count})",
+    "@pollSheetTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "pollMetaLongTerm": "長期開放",
+    "pollMetaDeadline": "{date} 截止",
+    "@pollMetaDeadline": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
+    "creditStatementDueTitle": "本期應還",
+    "creditStatementBilledRange": "{range} · 已出帳",
+    "@creditStatementBilledRange": {
+        "placeholders": {
+            "range": {
+                "type": "String"
+            }
+        }
+    },
+    "creditStatementDatesShort": "結帳日 {billingDate} · 繳款日 {dueDate}",
+    "@creditStatementDatesShort": {
+        "placeholders": {
+            "billingDate": {
+                "type": "String"
+            },
+            "dueDate": {
+                "type": "String"
+            }
+        }
+    },
+    "creditStatementBillDateOnly": "結帳日 {billingDate}",
+    "@creditStatementBillDateOnly": {
+        "placeholders": {
+            "billingDate": {
+                "type": "String"
+            }
+        }
+    },
+    "creditStatementDatesMonthly": "結帳日 每月{billingDay}日 · 繳款日 每月{dueDay}日",
+    "@creditStatementDatesMonthly": {
+        "placeholders": {
+            "billingDay": {
+                "type": "int"
+            },
+            "dueDay": {
+                "type": "int"
+            }
+        }
+    },
+    "creditStatementBillingDayOnly": "結帳日 每月{billingDay}日",
+    "@creditStatementBillingDayOnly": {
+        "placeholders": {
+            "billingDay": {
+                "type": "int"
+            }
+        }
+    },
+    "creditStatementDaysLeft": "剩 {days} 天",
+    "@creditStatementDaysLeft": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "creditStatementDueTodayShort": "今日繳款",
+    "creditStatementPaidOff": "已繳清",
+    "creditStatementDetailsShort": "明細",
+    "creditStatementUnbilledHint": "未出帳消費 {amount}（計入下期）",
+    "@creditStatementUnbilledHint": {
+        "placeholders": {
+            "amount": {
+                "type": "String"
+            }
+        }
+    },
+    "creditStatementNoUnbilledHint": "結帳日後暫無新增未出帳消費",
+    "creditStatementRuleButton": "口徑",
+    "creditStatementExpandBreakdown": "查看本期明細",
+    "creditStatementCollapseBreakdown": "收起本期明細",
+    "creditStatementCarryover": "上期結轉",
+    "creditStatementOpeningOverpayment": "期初溢繳款",
+    "creditStatementCycleExpense": "本期消費",
+    "creditStatementCashOutSublabel": "其中含預借現金 / 轉出",
+    "creditStatementCashOutBadge": "單獨標註",
+    "creditStatementCycleRefund": "本期退款",
+    "creditStatementCycleRepayment": "週期內還款",
+    "creditStatementTotalDue": "本期應還合計",
+    "creditStatementRuleSummaryPrefix": "歸屬規則：",
+    "creditStatementRuleModify": "修改",
+    "creditStatementDisclaimer": "依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。",
+    "creditStatementLoadFailed": "本期帳單載入失敗",
+    "creditStatementLoadFailedDetail": "總欠款不受影響，可重試讀取本地帳期統計。",
+    "creditBillingDayRuleTitle": "結帳日當天消費歸屬",
+    "creditBillingDayRuleNextCycle": "計入下期（預設）",
+    "creditBillingDayRuleCurrentCycle": "計入本期",
+    "creditBillingDayRuleNextCycleShort": "結帳日當天計入下期",
+    "creditBillingDayRuleCurrentCycleShort": "結帳日當天計入本期",
+    "creditBillingDayRuleNeedDay": "請先選擇結帳日後再設定當天消費歸屬。",
+    "creditBillingDayRuleNextCycleDesc": "結帳日（每月{day}日）當天消費計入下一帳期，符合多數銀行規則。",
+    "@creditBillingDayRuleNextCycleDesc": {
+        "placeholders": {
+            "day": {
+                "type": "int"
+            }
+        }
+    },
+    "creditBillingDayRuleCurrentCycleDesc": "結帳日（每月{day}日）當天消費計入當期帳單。",
+    "@creditBillingDayRuleCurrentCycleDesc": {
+        "placeholders": {
+            "day": {
+                "type": "int"
+            }
+        }
+    },
+    "creditDetailLimitAndAccount": "額度與帳戶",
+    "creditDetailAccountInfo": "帳戶資訊",
+    "creditDetailUsedPercent": "已用 {percent}",
+    "@creditDetailUsedPercent": {
+        "placeholders": {
+            "percent": {
+                "type": "String"
+            }
+        }
+    },
+    "creditDetailTotalDebtNetWorth": "目前總欠款（計入淨資產）",
+    "creditDetailOverpaymentNetWorth": "目前溢繳款（計入淨資產）",
+    "creditDetailUnbilledNextCycle": "未出帳消費（計入下期）",
+    "creditDetailUnbilledLabel": "未出帳消費",
+    "creditDetailUnbilledNone": "暫無",
+    "creditDetailTotalDebtLabel": "目前總欠款",
+    "creditDetailCardNoteLabel": "卡片備註",
+    "creditDetailPaymentDueLabel": "繳款日",
+    "creditDetailSetBillingDayPrompt": "設定結帳日後可自動計算本期應還",
+    "creditDetailSetBillingDayAction": "去設定",
+    "creditDetailEstimateFootnote": "估算可用與本期應還均依已記流水計算，實際以銀行為準。",
+    "creditDetailStatementFootnote": "依已記流水估算，實際應還以銀行為準。",
+    "creditDetailStatementFallbackError": "本期帳單計算失敗，已回退顯示總欠款",
+    "creditDetailDatesCompact": "每月{billingDay}日結帳 · {dueDay}日繳款",
+    "@creditDetailDatesCompact": {
+        "placeholders": {
+            "billingDay": {
+                "type": "int"
+            },
+            "dueDay": {
+                "type": "int"
+            }
+        }
+    },
+    "creditDetailBillingDayCompact": "每月{billingDay}日結帳",
+    "@creditDetailBillingDayCompact": {
+        "placeholders": {
+            "billingDay": {
+                "type": "int"
+            }
+        }
+    },
+    "creditDetailRuleCurrentPill": "結帳日計入本期",
+    "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
+    "@creditDetailPaymentDayCountdown": {
+        "placeholders": {
+            "day": {
+                "type": "int"
+            },
+            "countdown": {
+                "type": "String"
+            }
+        }
+    },
+    "creditCardBillingDayRequired": "請選擇帳單日",
+    "creditCardPaymentDueDayRequired": "請選擇還款日",
+    "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒",
+    "creditDetailBillingDayMissingTitle": "未設定結帳日，本期帳單未啟用",
+    "creditDetailBillingDayMissingBody": "目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。",
+    "creditDetailPaymentDueMissingTitle": "未設定還款日，還款提醒未啟用",
+    "creditDetailPaymentDueMissingBody": "補充還款日後，可顯示還款倒數並開啟到期還款提醒。",
+    "creditListBillingDayMissingTag": "未設結帳日 ›",
+    "creditListPaymentDueMissingTag": "未設還款日 ›",
+    "categoryPickerUseParent": "使用「{name}」",
+    "@categoryPickerUseParent": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "analyticsCategoryUnspecified": "未細分",
+    "categoryDetailBackToFamily": "檢視全部",
+    "categoryDetailDirectOnlyHint": "僅一級直屬交易",
+    "updateBannerAction": "去更新",
+    "updateAvailablePill": "新版本 {version}",
+    "@updateAvailablePill": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "aiCloudConsentRequired": "請在 AI 設定中選擇雲端服務商並同意資料共享。",
+    "aiOnDeviceProvider": "本機",
+    "aiOnDeviceModelSize": "文字模型 · 約 {size}",
+    "aiOnDeviceBaseSize": "基礎模型 · 約 {size}",
+    "aiOnDeviceBaseRemoveConfirm": "移除基礎模型後，本機文字對話和圖片理解會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceVisionTitle": "視覺擴充",
+    "aiOnDeviceVisionSize": "約 {size} · 與基礎模型搭配使用",
+    "aiOnDeviceVisionNeedsBase": "請先下載基礎模型",
+    "aiOnDeviceVisionDownload": "下載視覺擴充",
+    "aiOnDeviceVisionTest": "測試圖片理解",
+    "aiOnDeviceVisionTestPassed": "測試通過，本機模型已辨識示例圖片。",
+    "aiOnDeviceVisionRemove": "移除視覺擴充",
+    "aiOnDeviceVisionRemoveConfirm": "移除視覺擴充後，本機圖片理解會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceVisionChooseHint": "在「能力綁定 → 圖片理解」選擇本機後，可離線辨識照片中的帳單。",
+    "aiOnDeviceVisionRecovery": "本機圖片理解暫時無法使用。請在 AI 設定中檢查基礎模型和視覺擴充，或選擇其他圖片服務商。",
+    "aiOnDeviceInvalidImage": "無法讀取這張圖片，請換一張重試。",
+    "aiOnDeviceSpeechSize": "語音模型 · 約 {size}",
+    "aiOnDeviceSpeechDownload": "下載語音模型",
+    "aiOnDeviceSpeechTest": "測試語音轉文字",
+    "aiOnDeviceSpeechTestPassed": "範例轉寫：{transcript}",
+    "aiOnDeviceSpeechRemove": "移除語音模型",
+    "aiOnDeviceSpeechRemoveConfirm": "移除後，本機語音轉文字會暫停使用。重新下載後可繼續使用。",
+    "aiOnDeviceSpeechChooseHint": "在「能力綁定 → 語音轉文字」選擇本機。將「文字對話」也選為本機，即可離線完成語音記帳。",
+    "aiOnDeviceSpeechRecovery": "本機語音轉文字暫時無法使用。請在 AI 設定中檢查語音模型，或選擇其他語音服務商。",
+    "aiOnDeviceInvalidAudio": "無法讀取這段錄音，請重新錄製。",
+    "aiOnDevicePending": "待下載",
+    "aiOnDeviceDownloading": "正在下載模型",
+    "aiOnDevicePaused": "下載已暫停",
+    "aiOnDeviceVerifying": "正在驗證模型檔案",
+    "aiOnDeviceReady": "可使用",
+    "aiOnDeviceDownloadFailed": "下載中斷，請檢查網路後繼續。",
+    "aiOnDeviceIntegrityFailed": "模型檔案驗證失敗，請重新下載。",
+    "aiOnDeviceStorageFailed": "無法存取模型，請檢查裝置空間後重試。",
+    "aiOnDeviceDownload": "下載模型",
+    "aiOnDeviceResume": "繼續下載",
+    "aiOnDevicePause": "暫停",
+    "aiOnDeviceRemove": "移除模型",
+    "aiOnDeviceRemoveConfirm": "移除模型會釋放儲存空間。若已選用本機，重新下載後可繼續使用，也可以手動切換服務商。",
+    "aiOnDeviceTest": "測試模型",
+    "aiOnDeviceTestPassed": "測試通過，本機模型已完成範例工具呼叫。",
+    "aiOnDeviceDownloadHint": "安裝模型後，文字對話可在離線時執行。",
+    "aiOnDeviceChooseHint": "在「能力綁定 → 文字對話」選擇本機後，AI 助手會使用此模型。",
+    "aiOnDeviceUnsupported": "目前裝置或 App 版本無法執行本機模型。",
+    "aiOnDeviceRecovery": "本機模型無法使用。請在 AI 設定中檢查模型，或選擇其他文字服務商。",
+    "aiOnDeviceContextTooLong": "這次對話超出本機模型的處理長度。請縮短問題或開啟新對話。",
+    "aiOnDeviceTimedOut": "本機模型處理逾時，請重試。",
+    "aiOnDeviceFailed": "本機模型未能完成這次請求，請重試。",
+    "agentRecordNotSaved": "這筆帳未寫入帳本，請重試。",
+    "smartBillingGroupAiAndTasks": "AI 與任務",
+    "smartBillingGroupExecution": "辨識與入帳方式",
+    "smartBillingGroupAutomation": "系統自動化觸發",
+    "smartBillingGroupPreferences": "記帳偏好",
+    "smartBillingGroupGuide": "使用指南",
+    "smartBillingGuideAccordionTitle": "觸發方式說明",
+    "smartBillingGuideAccordionSubtitle": "長按底部「記帳」可使用拍照、相簿、語音記帳",
+    "smartBillingBackgroundModeTitle": "背景靜默執行",
+    "smartBillingBackgroundModeDesc": "選圖、拍照或語音後立即返回，辨識完成後通知結果",
+    "smartBillingReviewModeTitle": "辨識結果先進入待確認區",
+    "smartBillingReviewModeDesc": "預設自動辨識並自動記帳；開啟後先在任務中心核對再入帳",
+    "smartBillingModeSummaryDefault": "目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。",
+    "smartBillingModeSummaryBgAuto": "目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。",
+    "smartBillingModeSummaryFgReview": "目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫帳本，單筆開啟完整記帳頁核對儲存，多筆進任務中心處理。",
+    "smartBillingModeSummaryBgReview": "目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。",
+    "smartBillingAiStatusEnabled": "已啟用",
+    "smartBillingAiStatusDisabled": "未啟用",
+    "smartBillingAutoStatusOn": "已開啟",
+    "smartBillingAutoStatusOff": "未開啟",
+    "aiTaskCenterTitle": "AI 任務中心",
+    "aiTaskCenterSubtitle": "檢視背景進度、待確認帳單與近 7 天紀錄",
+    "aiTaskBadgePending": "{count} 筆待確認",
+    "@aiTaskBadgePending": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskBadgeRunning": "{count} 項辨識中",
+    "@aiTaskBadgeRunning": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskBadgeFailed": "{count} 項未完成",
+    "@aiTaskBadgeFailed": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskBadgeHistory": "近 7 天紀錄",
+    "aiTaskTabPending": "待確認",
+    "aiTaskTabRunning": "進行中",
+    "aiTaskTabAnomaly": "異常",
+    "aiTaskTabDone": "已處理",
+    "aiTaskHomeBannerPendingTitle": "{count} 筆 AI 帳單待確認",
+    "@aiTaskHomeBannerPendingTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskHomeBannerPendingDetail": "點擊核對原圖、語音原文與分類後入帳",
+    "aiTaskHomeBannerPendingWithRunning": "另有 {runningCount} 項正在背景辨識 · 核對後入帳",
+    "@aiTaskHomeBannerPendingWithRunning": {
+        "placeholders": {
+            "runningCount": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskHomeBannerRunningTitle": "AI 正在背景辨識（{count}）",
+    "@aiTaskHomeBannerRunningTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskHomeBannerRunningDetail": "{source} · 可繼續瀏覽或記其他帳",
+    "@aiTaskHomeBannerRunningDetail": {
+        "placeholders": {
+            "source": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskHomeBannerFailedTitle": "{count} 項 AI 辨識未完成",
+    "@aiTaskHomeBannerFailedTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskHomeBannerFailedDetail": "可一鍵重新辨識或帶原圖手動補記",
+    "aiTaskHomeBannerGoReview": "去確認",
+    "aiTaskHomeBannerView": "檢視",
+    "aiTaskSourceImage": "相簿圖片",
+    "aiTaskSourceCamera": "拍照記帳",
+    "aiTaskSourceVoice": "語音記帳",
+    "aiTaskSourceScreenshot": "自動截圖",
+    "aiTaskSourceShare": "分享圖片",
+    "aiTaskSourceShortcut": "捷徑指令",
+    "aiTaskStageQueued": "排隊等待中（前方還有 {ahead} 項）",
+    "@aiTaskStageQueued": {
+        "placeholders": {
+            "ahead": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskStagePreparing": "正在準備辨識資料…",
+    "aiTaskStageTranscribing": "正在將語音轉為文字…",
+    "aiTaskStageInferring": "AI 正在解析帳單內容…",
+    "aiTaskStageMatching": "正在配對分類與帳戶…",
+    "aiTaskRunningHintReview": "完成後將放入待確認區，可安全離開目前頁面",
+    "aiTaskRunningHintAuto": "完成後將自動入帳並通知，可安全離開目前頁面",
+    "aiTaskQueueSerialHint": "串行執行，保護本機記憶體穩定",
+    "aiTaskEvidenceImageTitle": "已暫存原始憑證圖片",
+    "aiTaskEvidenceImageSubtitle": "點擊放大核對原圖 · 入帳自動附為附件",
+    "aiTaskEvidenceImageNoAttach": "點擊放大核對原圖",
+    "aiTaskEvidenceVoiceSubtitle": "語音轉寫原文 · 核對後可直接入帳",
+    "aiTaskEvidenceTextSubtitle": "捷徑傳入原文",
+    "aiTaskWarningFallbackCategory": "預設分類",
+    "aiTaskWarningMissingAccount": "未配對帳戶",
+    "aiTaskWarningMissingRate": "外幣暫缺匯率（1:1 暫記）",
+    "aiTaskWarningPossibleDuplicate": "疑似重複帳單",
+    "aiTaskWarningLedgerMissing": "目標帳本已失效，請修改",
+    "aiTaskActionConfirm": "確認入帳",
+    "aiTaskActionConfirmSelected": "確認勾選（{count}筆）",
+    "@aiTaskActionConfirmSelected": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskActionConfirmAll": "全部確認入帳",
+    "aiTaskActionEdit": "修改",
+    "aiTaskActionDiscard": "忽略",
+    "aiTaskActionDiscardGroup": "忽略整組",
+    "aiTaskActionCancel": "取消任務",
+    "aiTaskActionRetry": "重新辨識",
+    "aiTaskActionManualBook": "手動補記",
+    "aiTaskActionDelete": "刪除",
+    "aiTaskActionClearDone": "清空紀錄",
+    "aiTaskActionMoveToBackground": "轉入背景",
+    "aiTaskActionViewOriginal": "看原圖",
+    "aiTaskBatchSummary": "已選 {count} 筆待確認",
+    "@aiTaskBatchSummary": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskBatchSub": "確認後寫入帳本並同步",
+    "aiTaskConfirmAllDialogTitle": "全部確認入帳？",
+    "aiTaskConfirmAllDialogBody": "將把目前 {count} 筆待確認草稿寫入對應帳本並觸發同步。",
+    "@aiTaskConfirmAllDialogBody": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskStatusFailedBadge": "辨識失敗",
+    "aiTaskStatusNoBillBadge": "未偵測到帳單",
+    "aiTaskStatusConfirmedBadge": "已確認入帳",
+    "aiTaskStatusAutoBookedBadge": "自動入帳",
+    "aiTaskStatusDiscardedBadge": "已忽略",
+    "aiTaskStatusCancelledBadge": "已取消",
+    "aiTaskNoBillReason": "未偵測到有效支付帳單（可能是非帳單截圖或錄音不清）",
+    "aiTaskDoneRetentionHint": "本機保留 7 天，過期自動清理暫存檔案",
+    "aiTaskEmptyPendingTitle": "暫無待確認帳單",
+    "aiTaskEmptyPendingDescReview": "新的 AI 辨識完成後會出現在這裡，核對後可一鍵入帳或進完整記帳頁修改。",
+    "aiTaskEmptyPendingDescAuto": "目前為預設自動記帳模式；如需先核對再入帳，可在智慧記帳設定中開啟待確認區。",
+    "aiTaskEmptyRunningTitle": "目前沒有進行中的辨識任務",
+    "aiTaskEmptyRunningDesc": "開啟「背景靜默執行」後，選圖或語音會在這裡依序執行，不阻塞前景操作。",
+    "aiTaskEmptyAnomalyTitle": "暫無異常或未辨識任務",
+    "aiTaskEmptyAnomalyDesc": "背景逾時、失敗或未辨識出帳單的項目會暫存於此，方便重跑或帶原圖補記。",
+    "aiTaskEmptyDoneTitle": "近 7 天暫無已處理紀錄",
+    "aiTaskEmptyDoneDesc": "已確認入帳、背景自動入帳及已忽略的任務會在這裡保留 7 天。",
+    "aiTaskToastQueuedReview": "已轉入背景辨識，完成後將放入待確認區",
+    "aiTaskToastQueuedAuto": "已轉入背景辨識，完成後將自動記帳並通知",
+    "aiTaskToastConfirmedCount": "已確認入帳 {count} 筆",
+    "@aiTaskToastConfirmedCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskToastConfirmedPartial": "已確認 {confirmed} 筆，跳過 {skipped} 筆異常項",
+    "@aiTaskToastConfirmedPartial": {
+        "placeholders": {
+            "confirmed": {
+                "type": "int"
+            },
+            "skipped": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskToastDiscarded": "已忽略並清理暫存檔案",
+    "aiTaskToastRetried": "已重新加入背景辨識佇列",
+    "aiTaskToastRetryMediaMissing": "原始憑證檔案已失效，請手動補記",
+    "aiTaskToastCancelled": "已取消該辨識任務",
+    "aiTaskToastDoneCleared": "已清空歷史紀錄",
+    "aiTaskToastPendingReady": "AI 辨識完成，有 {count} 筆帳單待確認",
+    "@aiTaskToastPendingReady": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskToastAutoBooked": "背景自動記帳成功：{amount}",
+    "@aiTaskToastAutoBooked": {
+        "placeholders": {
+            "amount": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskToastFailed": "背景辨識未完成，可在任務中心重試",
+    "aiTaskEditorBannerVoice": "語音原文：{text}",
+    "@aiTaskEditorBannerVoice": {
+        "placeholders": {
+            "text": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskEditorBannerImage": "已關聯{source}原始憑證，儲存後自動作為附件",
+    "@aiTaskEditorBannerImage": {
+        "placeholders": {
+            "source": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskEditorBannerText": "辨識原文：{text}",
+    "@aiTaskEditorBannerText": {
+        "placeholders": {
+            "text": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskNotifyChannelName": "AI 辨識任務通知",
+    "aiTaskNotifyChannelDesc": "背景 AI 辨識進度、待確認提醒與自動記帳結果",
+    "aiTaskBgServiceTitle": "蜜蜂記帳正在辨識帳單",
+    "aiTaskBgServiceBody": "背景佇列剩餘 {count} 項任務，完成後將自動停止",
+    "@aiTaskBgServiceBody": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskNotifyPendingTitle": "{count} 筆 AI 帳單待確認",
+    "@aiTaskNotifyPendingTitle": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskNotifyPendingBody": "金額 {amount} · {note}，點擊進入任務中心核對",
+    "@aiTaskNotifyPendingBody": {
+        "placeholders": {
+            "amount": {
+                "type": "String"
+            },
+            "note": {
+                "type": "String"
+            }
+        }
+    },
+    "aiTaskNotifyTapToReview": "點擊開啟 AI 任務中心核對並入帳",
+    "aiTaskNotifyIosPausedTitle": "背景辨識已暫存",
+    "aiTaskNotifyIosPausedBody": "受系統背景時長限制，下次開啟蜜蜂記帳將自動繼續辨識",
+    "aiTaskErrorInterrupted": "應用程式在辨識途中被系統關閉，可點擊重新辨識",
+    "aiTaskErrorMediaMissing": "原始圖片或錄音檔案已不存在",
+    "aiTaskAccountUnmatched": "未指定帳戶",
+    "storageAiTaskCache": "AI 任務暫存檔案",
+    "storageClearAiTaskCacheMessage": "將清理已完成或過期的 AI 任務暫存檔案（{size}），不會影響進行中或待確認的任務。",
+    "@storageClearAiTaskCacheMessage": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
     }
-  },
-  "v4InsightsCustomHintDay": "已選 {count} 天 · 趨勢圖將按天顯示",
-  "@v4InsightsCustomHintDay": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "v4InsightsCustomHintMonth": "已選 {count} 天 · 趨勢圖將自動按月彙總",
-  "@v4InsightsCustomHintMonth": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "v4InsightsCustomHintYear": "已選 {count} 天 · 趨勢圖將自動按年彙總",
-  "@v4InsightsCustomHintYear": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "v4InsightsCustomInvalidOrder": "開始日期不能晚於結束日期",
-  "v4InsightsCustomFutureDate": "結束日期不能晚於今天",
-  "v4InsightsBucketDay": "按天",
-  "v4InsightsBucketMonth": "按月",
-  "v4InsightsBucketYear": "按年",
-  "v4InsightsAverageCustomDays": "按自訂區間內截至今天已發生的天數計算，沒有記帳的日期也計入；不包含未來日期。",
-  "v4InsightsCustomPosterSubtitle": "自訂區間收支總結",
-  "pollEntryTitle": "產品投票",
-  "pollEntryPendingMulti": "有 {count} 份調研進行中 · 期待你的聲音",
-  "@pollEntryPendingMulti": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pollEntryAllCompleted": "已完成全部調研 · 可隨時查看",
-  "pollBadgeOngoing": "進行中",
-  "pollBadgePendingCount": "{count} 項待參與",
-  "@pollBadgePendingCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pollBadgePending": "待參與",
-  "pollBadgeVoted": "已參與",
-  "pollBannerAction": "去投票",
-  "pollBannerMetaMulti": "官方投票 · 共 {count} 份進行中",
-  "@pollBannerMetaMulti": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pollBannerMetaLongTerm": "官方投票 · 長期開放",
-  "pollBannerMetaDeadline": "官方投票 · {date} 截止",
-  "@pollBannerMetaDeadline": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "pollSheetTitle": "進行中的投票 ({count})",
-  "@pollSheetTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pollMetaLongTerm": "長期開放",
-  "pollMetaDeadline": "{date} 截止",
-  "@pollMetaDeadline": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "pollLoadFailed": "無法載入投票頁，請檢查網路或使用瀏覽器開啟",
-  "creditStatementDueTitle": "本期應還",
-  "creditStatementBilledRange": "{range} · 已出帳",
-  "@creditStatementBilledRange": {
-    "placeholders": {
-      "range": {
-        "type": "String"
-      }
-    }
-  },
-  "creditStatementDatesShort": "結帳日 {billingDate} · 繳款日 {dueDate}",
-  "@creditStatementDatesShort": {
-    "placeholders": {
-      "billingDate": {
-        "type": "String"
-      },
-      "dueDate": {
-        "type": "String"
-      }
-    }
-  },
-  "creditStatementBillDateOnly": "結帳日 {billingDate}",
-  "@creditStatementBillDateOnly": {
-    "placeholders": {
-      "billingDate": {
-        "type": "String"
-      }
-    }
-  },
-  "creditStatementDatesMonthly": "結帳日 每月{billingDay}日 · 繳款日 每月{dueDay}日",
-  "@creditStatementDatesMonthly": {
-    "placeholders": {
-      "billingDay": {
-        "type": "int"
-      },
-      "dueDay": {
-        "type": "int"
-      }
-    }
-  },
-  "creditStatementBillingDayOnly": "結帳日 每月{billingDay}日",
-  "@creditStatementBillingDayOnly": {
-    "placeholders": {
-      "billingDay": {
-        "type": "int"
-      }
-    }
-  },
-  "creditStatementDaysLeft": "剩 {days} 天",
-  "@creditStatementDaysLeft": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "creditStatementDueTodayShort": "今日繳款",
-  "creditStatementPaidOff": "已繳清",
-  "creditStatementDetailsShort": "明細",
-  "creditStatementUnbilledHint": "未出帳消費 {amount}（計入下期）",
-  "@creditStatementUnbilledHint": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "creditStatementNoUnbilledHint": "結帳日後暫無新增未出帳消費",
-  "creditStatementRuleButton": "口徑",
-  "creditStatementExpandBreakdown": "查看本期明細",
-  "creditStatementCollapseBreakdown": "收起本期明細",
-  "creditStatementCarryover": "上期結轉",
-  "creditStatementOpeningOverpayment": "期初溢繳款",
-  "creditStatementCycleExpense": "本期消費",
-  "creditStatementCashOutSublabel": "其中含預借現金 / 轉出",
-  "creditStatementCashOutBadge": "單獨標註",
-  "creditStatementCycleRefund": "本期退款",
-  "creditStatementCycleRepayment": "週期內還款",
-  "creditStatementTotalDue": "本期應還合計",
-  "creditStatementRuleSummaryPrefix": "歸屬規則：",
-  "creditStatementRuleModify": "修改",
-  "creditStatementDisclaimer": "依已記流水與設定結帳日估算，結帳日後的消費與還款計入下期，實際應還以銀行為準。",
-  "creditStatementLoadFailed": "本期帳單載入失敗",
-  "creditStatementLoadFailedDetail": "總欠款不受影響，可重試讀取本地帳期統計。",
-  "creditBillingDayRuleTitle": "結帳日當天消費歸屬",
-  "creditBillingDayRuleNextCycle": "計入下期（預設）",
-  "creditBillingDayRuleCurrentCycle": "計入本期",
-  "creditBillingDayRuleNextCycleShort": "結帳日當天計入下期",
-  "creditBillingDayRuleCurrentCycleShort": "結帳日當天計入本期",
-  "creditBillingDayRuleNeedDay": "請先選擇結帳日後再設定當天消費歸屬。",
-  "creditBillingDayRuleNextCycleDesc": "結帳日（每月{day}日）當天消費計入下一帳期，符合多數銀行規則。",
-  "@creditBillingDayRuleNextCycleDesc": {
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "creditBillingDayRuleCurrentCycleDesc": "結帳日（每月{day}日）當天消費計入當期帳單。",
-  "@creditBillingDayRuleCurrentCycleDesc": {
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "creditDetailLimitAndAccount": "額度與帳戶",
-  "creditDetailAccountInfo": "帳戶資訊",
-  "creditDetailUsedPercent": "已用 {percent}",
-  "@creditDetailUsedPercent": {
-    "placeholders": {
-      "percent": {
-        "type": "String"
-      }
-    }
-  },
-  "creditDetailTotalDebtNetWorth": "目前總欠款（計入淨資產）",
-  "creditDetailOverpaymentNetWorth": "目前溢繳款（計入淨資產）",
-  "creditDetailUnbilledNextCycle": "未出帳消費（計入下期）",
-  "creditDetailUnbilledLabel": "未出帳消費",
-  "creditDetailUnbilledNone": "暫無",
-  "creditDetailTotalDebtLabel": "目前總欠款",
-  "creditDetailCardNoteLabel": "卡片備註",
-  "creditDetailPaymentDueLabel": "繳款日",
-  "creditDetailSetBillingDayPrompt": "設定結帳日後可自動計算本期應還",
-  "creditDetailSetBillingDayAction": "去設定",
-  "creditDetailEstimateFootnote": "估算可用與本期應還均依已記流水計算，實際以銀行為準。",
-  "creditDetailStatementFootnote": "依已記流水估算，實際應還以銀行為準。",
-  "creditDetailStatementFallbackError": "本期帳單計算失敗，已回退顯示總欠款",
-  "creditDetailDatesCompact": "每月{billingDay}日結帳 · {dueDay}日繳款",
-  "@creditDetailDatesCompact": {
-    "placeholders": {
-      "billingDay": {
-        "type": "int"
-      },
-      "dueDay": {
-        "type": "int"
-      }
-    }
-  },
-  "creditDetailBillingDayCompact": "每月{billingDay}日結帳",
-  "@creditDetailBillingDayCompact": {
-    "placeholders": {
-      "billingDay": {
-        "type": "int"
-      }
-    }
-  },
-  "creditDetailRuleCurrentPill": "結帳日計入本期",
-  "creditDetailPaymentDayCountdown": "每月{day}日 · {countdown}",
-  "@creditDetailPaymentDayCountdown": {
-    "placeholders": {
-      "day": {
-        "type": "int"
-      },
-      "countdown": {
-        "type": "String"
-      }
-    }
-  },
-  "creditCardBillingDayRequired": "請選擇帳單日",
-  "creditCardPaymentDueDayRequired": "請選擇還款日",
-  "creditCardDaysSoftHint": "補充帳單日與還款日，以啟用本期帳單與還款提醒",
-  "creditDetailBillingDayMissingTitle": "未設定結帳日，本期帳單未啟用",
-  "creditDetailBillingDayMissingBody": "目前僅顯示總欠款；補充結帳日與還款日後，即可自動計算本期應還並開啟還款提醒。",
-  "creditDetailPaymentDueMissingTitle": "未設定還款日，還款提醒未啟用",
-  "creditDetailPaymentDueMissingBody": "補充還款日後，可顯示還款倒數並開啟到期還款提醒。",
-  "creditListBillingDayMissingTag": "未設結帳日 ›",
-  "creditListPaymentDueMissingTag": "未設還款日 ›",
-  "categoryPickerUseParent": "使用「{name}」",
-  "@categoryPickerUseParent": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "analyticsCategoryUnspecified": "未細分",
-  "categoryDetailBackToFamily": "檢視全部",
-  "categoryDetailDirectOnlyHint": "僅一級直屬交易",
-  "updateBannerAction": "去更新",
-  "updateAvailablePill": "新版本 {version}",
-  "@updateAvailablePill": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      }
-    }
-  }
 }

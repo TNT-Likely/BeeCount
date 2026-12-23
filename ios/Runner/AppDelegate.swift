@@ -4,6 +4,9 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var aiBgTaskId: UIBackgroundTaskIdentifier = .invalid
+  private var aiBgChannel: FlutterMethodChannel?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -31,6 +34,29 @@ import UserNotifications
       binaryMessenger: controller.binaryMessenger
     )
     LoggerPlugin.setup(channel: loggerChannel)
+
+    // AI 任务后台宽限期桥接（约 25-30 秒，到期前通知 Dart 保留队列回前台续跑）
+    let bgChannel = FlutterMethodChannel(
+      name: "com.tntlikely.beecount/ai_task_bg",
+      binaryMessenger: controller.binaryMessenger
+    )
+    self.aiBgChannel = bgChannel
+    bgChannel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "startOrUpdate":
+        self.beginAiBackgroundTask()
+        result(nil)
+      case "stop":
+        self.endAiBackgroundTask()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
 
     FlutterMethodChannel(
       name: "com.beecount.device_time_zone",
@@ -63,6 +89,22 @@ import UserNotifications
   override func applicationDidBecomeActive(_ application: UIApplication) {
     super.applicationDidBecomeActive(application)
     clearNotificationBadge()
+  }
+
+  private func beginAiBackgroundTask() {
+    if aiBgTaskId != .invalid { return }
+    aiBgTaskId = UIApplication.shared.beginBackgroundTask(withName: "BeeCountAiTask") { [weak self] in
+      guard let self = self else { return }
+      self.aiBgChannel?.invokeMethod("onBackgroundExpiring", arguments: nil)
+      self.endAiBackgroundTask()
+    }
+  }
+
+  private func endAiBackgroundTask() {
+    if aiBgTaskId != .invalid {
+      UIApplication.shared.endBackgroundTask(aiBgTaskId)
+      aiBgTaskId = .invalid
+    }
   }
 
   private func clearNotificationBadge() {

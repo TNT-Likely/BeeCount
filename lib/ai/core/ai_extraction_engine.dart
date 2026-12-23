@@ -6,6 +6,7 @@ import 'ai_extraction_context.dart';
 import 'bill_info.dart';
 import 'json_response_parser.dart';
 import 'prompt_builder.dart';
+import 'spoken_amounts.dart';
 
 /// AI 多模态记账底座 · 提取引擎。
 ///
@@ -121,9 +122,16 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       logger.debug(_tag, '图片 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');
 
+      final hasCustomPrompt = context.customPromptTemplate != null &&
+          context.customPromptTemplate!.trim().isNotEmpty;
+      final onDevicePrompt = hasCustomPrompt
+          ? null
+          : _promptBuilder.buildCompactForOnDeviceVision(context: context);
+
       final response = await AIProviderFactory.vision(
         image,
         prompt,
+        onDevicePrompt: onDevicePrompt,
         logTag: _tag,
       );
       return _parser.parse(response);
@@ -147,20 +155,39 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
     }
     try {
       logger.info(_tag, '步骤1: 语音转文字');
-      final recognizedText = await AIProviderFactory.speechToText(
+      final recognition = await AIProviderFactory.recognizeSpeech(
         audio,
         logTag: _tag,
       );
+      final recognizedText = recognition.text;
       logger.info(_tag, '识别结果: $recognizedText');
       if (recognizedText.trim().isEmpty) {
         logger.warning(_tag, '语音识别结果为空');
         return const AudioExtractionResult();
       }
 
+      final amounts = recognition.onDevice
+          ? SpokenAmounts.fromTranscript(recognizedText)
+          : null;
+      if (amounts?.isEmpty == true) {
+        logger.warning(_tag, '本机转写没有明确金额，跳过记账');
+        return AudioExtractionResult(recognizedText: recognizedText);
+      }
       logger.info(_tag, '步骤2: 提取账单信息');
-      final bills = await extractFromText(recognizedText, context);
+      final bills = await extractFromText(
+        recognizedText,
+        context,
+        billGuard:
+            recognition.onDevice ? PromptBuilder.billGuardForLocalSpeech : '',
+      );
+      final matched = amounts?.matchingBills(bills) ?? bills;
+      if (matched.length != bills.length) {
+        logger.warning(_tag, '提取金额与本机转写不符，跳过无依据的账单', {
+          'rejected': bills.length - matched.length,
+        });
+      }
       return AudioExtractionResult(
-        bills: bills,
+        bills: matched,
         recognizedText: recognizedText,
       );
     } on AIException catch (e) {

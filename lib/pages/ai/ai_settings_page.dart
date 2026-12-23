@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/ai_config_providers.dart';
+import '../../providers/ui_state_providers.dart';
 import '../../ai/privacy/ai_privacy_consent.dart';
+import '../../ai/providers/ai_provider_manager.dart';
 import 'bindings/ai_privacy_consent_dialog.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'settings/bindings/ai_settings_controls.dart';
@@ -23,11 +25,13 @@ class _AISettingsPageState extends ConsumerState<AISettingsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (!ref.read(aiConfigProvider).enabled) return;
+      if (await AIProviderManager.hasOnDeviceBinding()) return;
       if (await AiPrivacyConsentStore.isConsented()) return;
       if (!mounted) return;
       final agreed = await ensureAiPrivacyConsent(context, ref);
       if (!agreed && mounted) {
         await ref.read(aiConfigProvider.notifier).setEnabled(false);
+        ref.invalidate(aiAssistantEnabledProvider);
       }
     });
   }

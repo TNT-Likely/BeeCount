@@ -1,0 +1,1392 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:beecount_ui/beecount_ui.dart';
+import 'package:beecount_ui/status_pill.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../data/db.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers.dart';
+import '../../../services/ai/task_center/ai_task_models.dart';
+import '../../../services/ai/task_center/ai_task_providers.dart';
+import '../../../services/ai/task_center/ai_task_queue_service.dart';
+import '../../../styles/tokens.dart';
+import '../../../utils/currencies.dart';
+import '../../../utils/format_money.dart';
+import '../../../utils/format_utils.dart';
+import '../../settings/smart_billing_page.dart';
+import '../../shared/scaffold/widgets/page_scaffold.dart';
+import '../../transaction/transaction_detail_page.dart';
+import 'ai_task_editor_launcher.dart';
+
+enum AiTaskCenterTab { pending, running, anomaly, done }
+
+class AiTaskCenterPage extends ConsumerStatefulWidget {
+  const AiTaskCenterPage({
+    super.key,
+    this.initialTab,
+    this.focusTaskId,
+  });
+
+  final AiTaskCenterTab? initialTab;
+  final String? focusTaskId;
+
+  @override
+  ConsumerState<AiTaskCenterPage> createState() => _AiTaskCenterPageState();
+}
+
+class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
+  AiTaskCenterTab _tab = AiTaskCenterTab.pending;
+  bool _initialTabResolved = false;
+  bool _busy = false;
+  final Set<String> _excludedDraftIds = {};
+  Timer? _elapsedTicker;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialTab != null) {
+      _tab = widget.initialTab!;
+      _initialTabResolved = true;
+    }
+    _elapsedTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final summary = ref.read(aiTaskSummaryProvider);
+      if (summary.runningCount > 0 && _tab == AiTaskCenterTab.running) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _elapsedTicker?.cancel();
+    super.dispose();
+  }
+
+  void _resolveInitialTabIfNeeded(List<AiTaskWithDrafts> items) {
+    if (_initialTabResolved) return;
+    _initialTabResolved = true;
+    final focusId = widget.focusTaskId;
+    if (focusId != null) {
+      for (final item in items) {
+        if (item.task.id == focusId) {
+          _tab = _tabForStatus(item.task.status);
+          return;
+        }
+      }
+    }
+    final summary = AiTaskQueueService.computeSummary(items);
+    if (summary.pendingDraftCount > 0) {
+      _tab = AiTaskCenterTab.pending;
+    } else if (summary.activeCount > 0) {
+      _tab = AiTaskCenterTab.running;
+    } else if (summary.anomalyCount > 0) {
+      _tab = AiTaskCenterTab.anomaly;
+    } else {
+      _tab = AiTaskCenterTab.pending;
+    }
+  }
+
+  static AiTaskCenterTab _tabForStatus(String status) {
+    if (status == AiTaskStatus.pendingReview) return AiTaskCenterTab.pending;
+    if (AiTaskStatus.isActive(status)) return AiTaskCenterTab.running;
+    if (AiTaskStatus.isAnomaly(status)) return AiTaskCenterTab.anomaly;
+    return AiTaskCenterTab.done;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final tasksAsync = ref.watch(aiTasksStreamProvider);
+
+    return V4PageScaffold(
+      body: Column(
+        children: [
+          BeePageHeader(
+            title: l.aiTaskCenterTitle,
+            leading: const BackButton(),
+            actions: [
+              BeeIconButton(
+                label: l.smartBillingPageTitle,
+                icon: const BeeLineIcon('SlidersHorizontal', size: 20),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SmartBillingPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Expanded(
+            child: tasksAsync.when(
+              skipLoadingOnReload: true,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(err.toString(), textAlign: TextAlign.center),
+                ),
+              ),
+              data: (items) {
+                _resolveInitialTabIfNeeded(items);
+                final summary = AiTaskQueueService.computeSummary(items);
+                final pendingItems = items
+                    .where((e) =>
+                        e.task.status == AiTaskStatus.pendingReview &&
+                        e.pendingDrafts.isNotEmpty)
+                    .toList();
+                final runningItems = items
+                    .where((e) => AiTaskStatus.isActive(e.task.status))
+                    .toList()
+                  ..sort((a, b) {
+                    // running 置顶，其余按入队时间正序
+                    if (a.task.status == AiTaskStatus.running &&
+                        b.task.status != AiTaskStatus.running) {
+                      return -1;
+                    }
+                    if (b.task.status == AiTaskStatus.running &&
+                        a.task.status != AiTaskStatus.running) {
+                      return 1;
+                    }
+                    return a.task.createdAt.compareTo(b.task.createdAt);
+                  });
+                final anomalyItems = items
+                    .where((e) => AiTaskStatus.isAnomaly(e.task.status))
+                    .toList();
+                final doneItems = items
+                    .where((e) => AiTaskStatus.isDone(e.task.status))
+                    .toList();
+
+                final selectedPendingDraftIds = <String>{
+                  for (final item in pendingItems)
+                    for (final d in item.pendingDrafts)
+                      if (!_excludedDraftIds.contains(d.id)) d.id,
+                };
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(17, 2, 17, 8),
+                      child: BeeCompactTabs<AiTaskCenterTab>(
+                        value: _tab,
+                        onChanged: (next) => setState(() => _tab = next),
+                        items: [
+                          BeeSegment(
+                            AiTaskCenterTab.pending,
+                            summary.pendingDraftCount > 0
+                                ? '${l.aiTaskTabPending} ${summary.pendingDraftCount}'
+                                : l.aiTaskTabPending,
+                          ),
+                          BeeSegment(
+                            AiTaskCenterTab.running,
+                            summary.activeCount > 0
+                                ? '${l.aiTaskTabRunning} ${summary.activeCount}'
+                                : l.aiTaskTabRunning,
+                          ),
+                          BeeSegment(
+                            AiTaskCenterTab.anomaly,
+                            summary.anomalyCount > 0
+                                ? '${l.aiTaskTabAnomaly} ${summary.anomalyCount}'
+                                : l.aiTaskTabAnomaly,
+                          ),
+                          BeeSegment(AiTaskCenterTab.done, l.aiTaskTabDone),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: switch (_tab) {
+                        AiTaskCenterTab.pending => _buildPendingList(
+                            context, pendingItems),
+                        AiTaskCenterTab.running => _buildRunningList(
+                            context, runningItems),
+                        AiTaskCenterTab.anomaly => _buildAnomalyList(
+                            context, anomalyItems),
+                        AiTaskCenterTab.done =>
+                          _buildDoneList(context, doneItems),
+                      },
+                    ),
+                    if (_tab == AiTaskCenterTab.pending &&
+                        selectedPendingDraftIds.length >= 2)
+                      _buildBatchConfirmBar(
+                        context,
+                        pendingItems: pendingItems,
+                        selectedDraftIds: selectedPendingDraftIds,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingList(
+    BuildContext context,
+    List<AiTaskWithDrafts> items,
+  ) {
+    final l = AppLocalizations.of(context);
+    if (items.isEmpty) {
+      final reviewOn = ref.watch(smartBillingReviewBeforeSaveProvider);
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: BeeEmptyState(
+            title: l.aiTaskEmptyPendingTitle,
+            message: reviewOn
+                ? l.aiTaskEmptyPendingDescReview
+                : l.aiTaskEmptyPendingDescAuto,
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 11),
+      itemBuilder: (ctx, i) => _buildPendingCard(ctx, items[i]),
+    );
+  }
+
+  Widget _buildPendingCard(BuildContext context, AiTaskWithDrafts item) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final task = item.task;
+    final drafts = item.pendingDrafts;
+    final isMulti = drafts.length > 1;
+    final selectedIds = drafts
+        .where((d) => !_excludedDraftIds.contains(d.id))
+        .map((d) => d.id)
+        .toSet();
+
+    return BeeSurface(
+      padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildCardHeader(
+            context,
+            sourceType: task.sourceType,
+            providerLabel: task.providerLabel,
+            trailing: _formatElapsedAndTime(task.elapsedMs, task.createdAt),
+          ),
+          if (_hasEvidence(task)) ...[
+            const SizedBox(height: 10),
+            _buildEvidenceStrip(context, task),
+          ],
+          const SizedBox(height: 10),
+          for (var i = 0; i < drafts.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 18,
+                thickness: 0.6,
+                color: theme.dividerColor,
+              ),
+            _buildDraftRow(
+              context,
+              item: item,
+              draft: drafts[i],
+              isMulti: isMulti,
+              selected: !_excludedDraftIds.contains(drafts[i].id),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Divider(height: 1, thickness: 0.6, color: theme.dividerColor),
+          const SizedBox(height: 10),
+          if (isMulti)
+            Row(
+              children: [
+                BeeButton(
+                  label: l.aiTaskActionDiscardGroup,
+                  kind: BeeButtonKind.quiet,
+                  compact: true,
+                  onPressed: _busy ? null : () => _discardTask(task.id),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: BeeButton(
+                    label: l.aiTaskActionConfirmSelected(selectedIds.length),
+                    icon: const BeeLineIcon('Check', size: 15),
+                    kind: BeeButtonKind.primary,
+                    compact: true,
+                    onPressed: _busy || selectedIds.isEmpty
+                        ? null
+                        : () => _confirmTask(task.id, onlyIds: selectedIds),
+                  ),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                BeeButton(
+                  label: l.aiTaskActionDiscard,
+                  kind: BeeButtonKind.quiet,
+                  compact: true,
+                  onPressed: _busy ? null : () => _discardTask(task.id),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: BeeButton(
+                    label: l.aiTaskActionEdit,
+                    icon: const BeeLineIcon('Pencil', size: 14),
+                    kind: BeeButtonKind.secondary,
+                    compact: true,
+                    onPressed: _busy
+                        ? null
+                        : () => AiTaskEditorLauncher.openDraftInEditor(
+                              context,
+                              ref,
+                              item: item,
+                              draft: drafts.first,
+                            ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: BeeButton(
+                    label: l.aiTaskActionConfirm,
+                    icon: const BeeLineIcon('Check', size: 15),
+                    kind: BeeButtonKind.primary,
+                    compact: true,
+                    onPressed: _busy
+                        ? null
+                        : () => _confirmSingleDraft(drafts.first.id),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDraftRow(
+    BuildContext context, {
+    required AiTaskWithDrafts item,
+    required AiRecognitionDraft draft,
+    required bool isMulti,
+    required bool selected,
+  }) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final amountColor = draft.type == 'income'
+        ? BeeTokens.incomeColor(context, ref)
+        : (draft.type == 'transfer'
+            ? theme.colorScheme.onSurface
+            : BeeTokens.expenseColor(context, ref));
+    final sign = draft.type == 'income'
+        ? '+'
+        : (draft.type == 'transfer' ? '' : '-');
+    final currency = (draft.currencyCode?.isNotEmpty == true)
+        ? draft.currencyCode!.toUpperCase()
+        : 'CNY';
+    final sym = currency == 'CNY' ? '' : getCurrencySymbol(currency);
+    final amountText =
+        '$sign$sym${formatMoneyCompact(draft.amount, trimZeros: false)}';
+
+    final categoryText = draft.categoryName?.isNotEmpty == true
+        ? draft.categoryName!
+        : (draft.type == 'transfer' ? l.transferTitle : l.aiTaskWarningFallbackCategory);
+    final noteText = draft.note?.trim() ?? '';
+    final accountText = draft.accountName?.isNotEmpty == true
+        ? draft.accountName!
+        : l.aiTaskAccountUnmatched;
+    final ledgerText = item.task.targetLedgerName.isNotEmpty
+        ? translateLedgerName(context, item.task.targetLedgerName)
+        : '';
+    final timeText = DateFormat('MM-dd HH:mm').format(draft.happenedAt);
+    final warnings = draft.warnings;
+
+    return Opacity(
+      opacity: selected ? 1.0 : 0.45,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (isMulti) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() {
+                    if (selected) {
+                      _excludedDraftIds.add(draft.id);
+                    } else {
+                      _excludedDraftIds.remove(draft.id);
+                    }
+                  }),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? theme.colorScheme.primary
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: selected
+                            ? theme.colorScheme.primary
+                            : theme.hintColor,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? Center(
+                            child: BeeLineIcon(
+                              'Check',
+                              size: 13,
+                              color: theme.colorScheme.onPrimary,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 9),
+              ],
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: cards.soft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Center(
+                  child: BeeLineIcon(
+                    draft.type == 'income'
+                        ? 'TrendingUp'
+                        : (draft.type == 'transfer'
+                            ? 'ArrowLeftRight'
+                            : 'ReceiptText'),
+                    size: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: categoryText,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        children: [
+                          if (noteText.isNotEmpty)
+                            TextSpan(
+                              text: '（$noteText）',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w400,
+                                color: theme.hintColor,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        accountText,
+                        if (ledgerText.isNotEmpty) ledgerText,
+                        timeText,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                amountText,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: amountColor,
+                ),
+              ),
+              if (isMulti) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: _busy
+                      ? null
+                      : () => AiTaskEditorLauncher.openDraftInEditor(
+                            context,
+                            ref,
+                            item: item,
+                            draft: draft,
+                          ),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: cards.soft,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Center(
+                      child: BeeLineIcon(
+                        'Pencil',
+                        size: 14,
+                        color: theme.hintColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (warnings.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Padding(
+              padding: EdgeInsets.only(left: isMulti ? 31 : 48),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 5,
+                children: [
+                  for (final w in warnings)
+                    BeeStatusPill(
+                      label: _warningLabel(l, w),
+                      tone: w == AiDraftWarning.ledgerMissing
+                          ? BeeTone.error
+                          : BeeTone.warning,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRunningList(
+    BuildContext context,
+    List<AiTaskWithDrafts> items,
+  ) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    if (items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: BeeEmptyState(
+            title: l.aiTaskEmptyRunningTitle,
+            message: l.aiTaskEmptyRunningDesc,
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 11),
+      itemBuilder: (ctx, i) {
+        final task = items[i].task;
+        final isRunning = task.status == AiTaskStatus.running;
+        final elapsedSec = isRunning && task.startedAt != null
+            ? DateTime.now().difference(task.startedAt!).inSeconds.clamp(0, 9999)
+            : 0;
+        final mins = (elapsedSec ~/ 60).toString().padLeft(2, '0');
+        final secs = (elapsedSec % 60).toString().padLeft(2, '0');
+        final stageLabel = isRunning
+            ? _stageLabel(l, task.stage)
+            : l.aiTaskStageQueued(i);
+        return BeeSurface(
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildCardHeader(
+                ctx,
+                sourceType: task.sourceType,
+                providerLabel: task.providerLabel,
+                trailing: DateFormat('HH:mm').format(task.createdAt),
+              ),
+              const SizedBox(height: 11),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      stageLabel,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (isRunning)
+                    Text(
+                      '$mins:$secs',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.hintColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                ],
+              ),
+              if (isRunning) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  minHeight: 3,
+                  borderRadius: BorderRadius.circular(3),
+                  backgroundColor: cards.soft,
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                isRunning
+                    ? (task.landingMode == AiTaskLandingMode.review
+                        ? l.aiTaskRunningHintReview
+                        : l.aiTaskRunningHintAuto)
+                    : l.aiTaskQueueSerialHint,
+                style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, thickness: 0.6, color: theme.dividerColor),
+              const SizedBox(height: 10),
+              BeeButton(
+                label: l.aiTaskActionCancel,
+                kind: BeeButtonKind.secondary,
+                compact: true,
+                onPressed: _busy ? null : () => _cancelTask(task.id),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAnomalyList(
+    BuildContext context,
+    List<AiTaskWithDrafts> items,
+  ) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    if (items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: BeeEmptyState(
+            title: l.aiTaskEmptyAnomalyTitle,
+            message: l.aiTaskEmptyAnomalyDesc,
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 11),
+      itemBuilder: (ctx, i) {
+        final item = items[i];
+        final task = item.task;
+        final isFailed = task.status == AiTaskStatus.failed;
+        final reason = isFailed
+            ? (task.errorMessage?.isNotEmpty == true
+                ? task.errorMessage!
+                : l.autoBillingNotifyRecognizeFailedBody)
+            : l.aiTaskNoBillReason;
+        return BeeSurface(
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _sourceTag(ctx, task.sourceType),
+                  const SizedBox(width: 6),
+                  BeeStatusPill(
+                    label: isFailed
+                        ? l.aiTaskStatusFailedBadge
+                        : l.aiTaskStatusNoBillBadge,
+                    tone: isFailed ? BeeTone.error : BeeTone.neutral,
+                  ),
+                  const Spacer(),
+                  Text(
+                    DateFormat('MM-dd HH:mm').format(task.createdAt),
+                    style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _buildAnomalyBody(ctx, task, reason),
+              const SizedBox(height: 10),
+              Divider(height: 1, thickness: 0.6, color: theme.dividerColor),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  BeeButton(
+                    label: l.aiTaskActionDelete,
+                    kind: BeeButtonKind.quiet,
+                    compact: true,
+                    onPressed: _busy ? null : () => _deleteTask(task.id),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: BeeButton(
+                      label: l.aiTaskActionManualBook,
+                      icon: const BeeLineIcon('Pencil', size: 14),
+                      kind: BeeButtonKind.secondary,
+                      compact: true,
+                      onPressed: _busy
+                          ? null
+                          : () => AiTaskEditorLauncher.openManualBookInEditor(
+                                ctx,
+                                ref,
+                                item: item,
+                              ),
+                    ),
+                  ),
+                  if (isFailed) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: BeeButton(
+                        label: l.aiTaskActionRetry,
+                        icon: const BeeLineIcon('RefreshCw', size: 14),
+                        kind: BeeButtonKind.primary,
+                        compact: true,
+                        onPressed: _busy ? null : () => _retryTask(task.id),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDoneList(BuildContext context, List<AiTaskWithDrafts> items) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    if (items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: BeeEmptyState(
+            title: l.aiTaskEmptyDoneTitle,
+            message: l.aiTaskEmptyDoneDesc,
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      itemCount: items.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (ctx, i) {
+        if (i == 0) {
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.aiTaskDoneRetentionHint,
+                  style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                ),
+              ),
+              TextButton(
+                onPressed: _busy ? null : _clearDoneHistory,
+                child: Text(
+                  l.aiTaskActionClearDone,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          );
+        }
+        final item = items[i - 1];
+        final task = item.task;
+        final confirmedDrafts = item.drafts
+            .where((d) => d.confirmedTransactionId != null)
+            .toList();
+        final firstTxId = confirmedDrafts.isNotEmpty
+            ? confirmedDrafts.first.confirmedTransactionId
+            : null;
+        final badgeText = switch (task.status) {
+          AiTaskStatus.autoBooked => l.aiTaskStatusAutoBookedBadge,
+          AiTaskStatus.confirmed => l.aiTaskStatusConfirmedBadge,
+          AiTaskStatus.discarded => l.aiTaskStatusDiscardedBadge,
+          _ => l.aiTaskStatusCancelledBadge,
+        };
+        final badgeTone = (task.status == AiTaskStatus.confirmed ||
+                task.status == AiTaskStatus.autoBooked)
+            ? BeeTone.success
+            : BeeTone.neutral;
+        final summaryText = confirmedDrafts.isNotEmpty
+            ? confirmedDrafts.map((d) {
+                final cat = d.categoryName?.isNotEmpty == true
+                    ? d.categoryName!
+                    : l.aiTaskCenterTitle;
+                final note =
+                    d.note?.isNotEmpty == true ? '（${d.note!}）' : '';
+                return '$cat$note · ${formatMoneyCompact(d.amount, trimZeros: false)}';
+              }).join(' / ')
+            : badgeText;
+
+        return InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: firstTxId == null
+              ? null
+              : () => Navigator.of(ctx).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TransactionDetailPage(
+                        transactionId: firstTxId,
+                        ledgerId: task.targetLedgerId,
+                      ),
+                    ),
+                  ),
+          child: BeeSurface(
+            padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _sourceTag(ctx, task.sourceType),
+                    const SizedBox(width: 6),
+                    BeeStatusPill(label: badgeText, tone: badgeTone),
+                    const Spacer(),
+                    Text(
+                      DateFormat('MM-dd HH:mm').format(task.updatedAt),
+                      style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        summaryText,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (firstTxId != null)
+                      BeeLineIcon('ChevronRight',
+                          size: 16, color: theme.hintColor),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBatchConfirmBar(
+    BuildContext context, {
+    required List<AiTaskWithDrafts> pendingItems,
+    required Set<String> selectedDraftIds,
+  }) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(17, 8, 17, 12),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: theme.dividerColor, width: 0.6)),
+        ),
+        child: BeeSurface(
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l.aiTaskBatchSummary(selectedDraftIds.length),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      l.aiTaskBatchSub,
+                      style: TextStyle(fontSize: 11, color: theme.hintColor),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              BeeButton(
+                label: l.aiTaskActionConfirmAll,
+                icon: const BeeLineIcon('Check', size: 15),
+                kind: BeeButtonKind.primary,
+                compact: true,
+                onPressed: _busy
+                    ? null
+                    : () => _confirmSelectedAcrossAll(
+                          pendingItems,
+                          selectedDraftIds,
+                        ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardHeader(
+    BuildContext context, {
+    required String sourceType,
+    String? providerLabel,
+    required String trailing,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        _sourceTag(context, sourceType),
+        if (providerLabel != null && providerLabel.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              providerLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+            ),
+          ),
+        ] else
+          const Spacer(),
+        const SizedBox(width: 8),
+        Text(
+          trailing,
+          style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+        ),
+      ],
+    );
+  }
+
+  Widget _sourceTag(BuildContext context, String sourceType) {
+    final l = AppLocalizations.of(context);
+    final cards = BeeCardTheme.of(context);
+    final theme = Theme.of(context);
+    final icon = switch (sourceType) {
+      AiTaskSourceType.camera => 'Camera',
+      AiTaskSourceType.voice => 'Mic',
+      AiTaskSourceType.screenshot => 'ScanLine',
+      AiTaskSourceType.share => 'Share2',
+      AiTaskSourceType.shortcutText => 'Command',
+      _ => 'Image',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: cards.soft,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          BeeLineIcon(icon, size: 12, color: theme.hintColor),
+          const SizedBox(width: 4),
+          Text(
+            AiTaskEditorLauncher.sourceLabel(l, sourceType),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _hasEvidence(AiRecognitionTask task) {
+    if (AiTaskSourceType.isImageLike(task.sourceType) &&
+        task.stagedMediaPath != null &&
+        File(task.stagedMediaPath!).existsSync()) {
+      return true;
+    }
+    return task.rawText?.trim().isNotEmpty == true;
+  }
+
+  Widget _buildEvidenceStrip(BuildContext context, AiRecognitionTask task) {
+    final l = AppLocalizations.of(context);
+    final cards = BeeCardTheme.of(context);
+    final theme = Theme.of(context);
+    final hasImage = AiTaskSourceType.isImageLike(task.sourceType) &&
+        task.stagedMediaPath != null &&
+        File(task.stagedMediaPath!).existsSync();
+
+    if (hasImage) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => AiTaskEditorLauncher.showOriginalImagePreview(
+          context,
+          imagePath: task.stagedMediaPath!,
+          caption: AiTaskEditorLauncher.sourceLabel(l, task.sourceType),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: cards.soft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.file(
+                  File(task.stagedMediaPath!),
+                  width: 44,
+                  height: 54,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.aiTaskEvidenceImageTitle,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      task.autoAddAttachment
+                          ? l.aiTaskEvidenceImageSubtitle
+                          : l.aiTaskEvidenceImageNoAttach,
+                      style: TextStyle(fontSize: 11, color: theme.hintColor),
+                    ),
+                  ],
+                ),
+              ),
+              BeeLineIcon('ChevronRight', size: 15, color: theme.hintColor),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final text = task.rawText?.trim() ?? '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: cards.soft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '「$text」',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            AiTaskSourceType.isAudio(task.sourceType)
+                ? l.aiTaskEvidenceVoiceSubtitle
+                : l.aiTaskEvidenceTextSubtitle,
+            style: TextStyle(fontSize: 11, color: theme.hintColor),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnomalyBody(
+    BuildContext context,
+    AiRecognitionTask task,
+    String reason,
+  ) {
+    final l = AppLocalizations.of(context);
+    final cards = BeeCardTheme.of(context);
+    final theme = Theme.of(context);
+    final hasImage = AiTaskSourceType.isImageLike(task.sourceType) &&
+        task.stagedMediaPath != null &&
+        File(task.stagedMediaPath!).existsSync();
+
+    if (hasImage) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => AiTaskEditorLauncher.showOriginalImagePreview(
+          context,
+          imagePath: task.stagedMediaPath!,
+          caption: reason,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: cards.soft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.file(
+                  File(task.stagedMediaPath!),
+                  width: 44,
+                  height: 54,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reason,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l.aiTaskEvidenceImageNoAttach,
+                      style: TextStyle(fontSize: 11, color: theme.hintColor),
+                    ),
+                  ],
+                ),
+              ),
+              BeeLineIcon('ChevronRight', size: 15, color: theme.hintColor),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (task.rawText?.trim().isNotEmpty == true) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: cards.soft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '「${task.rawText!.trim()}」',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        Text(
+          reason,
+          style: TextStyle(fontSize: 12.5, color: theme.hintColor),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmSingleDraft(String draftId) async {
+    setState(() => _busy = true);
+    try {
+      final l = AppLocalizations.of(context);
+      final txId =
+          await ref.read(aiTaskQueueServiceProvider).confirmDraft(draftId);
+      if (!mounted) return;
+      if (txId != null) {
+        showBeeToast(context, l.aiTaskToastConfirmedCount(1),
+            tone: BeeTone.success);
+      } else {
+        showBeeToast(context, l.aiTaskWarningLedgerMissing,
+            tone: BeeTone.warning);
+      }
+    } catch (e) {
+      if (mounted) {
+        showBeeToast(context, e.toString(), tone: BeeTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmTask(String taskId, {Set<String>? onlyIds}) async {
+    setState(() => _busy = true);
+    try {
+      final l = AppLocalizations.of(context);
+      final res = await ref
+          .read(aiTaskQueueServiceProvider)
+          .confirmTask(taskId, onlyDraftIds: onlyIds);
+      if (!mounted) return;
+      if (res.skipped > 0) {
+        showBeeToast(
+            context, l.aiTaskToastConfirmedPartial(res.confirmed, res.skipped),
+            tone: BeeTone.warning);
+      } else if (res.confirmed > 0) {
+        showBeeToast(context, l.aiTaskToastConfirmedCount(res.confirmed),
+            tone: BeeTone.success);
+      }
+    } catch (e) {
+      if (mounted) showBeeToast(context, e.toString(), tone: BeeTone.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmSelectedAcrossAll(
+    List<AiTaskWithDrafts> pendingItems,
+    Set<String> selectedDraftIds,
+  ) async {
+    final l = AppLocalizations.of(context);
+    final ok = await showBeeConfirm(
+      context,
+      title: l.aiTaskConfirmAllDialogTitle,
+      message: l.aiTaskConfirmAllDialogBody(selectedDraftIds.length),
+      confirmLabel: l.aiTaskActionConfirmAll,
+      cancelLabel: l.commonCancel,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final service = ref.read(aiTaskQueueServiceProvider);
+      var confirmed = 0;
+      var skipped = 0;
+      for (final item in pendingItems) {
+        final taskSelected = item.pendingDrafts
+            .where((d) => selectedDraftIds.contains(d.id))
+            .map((d) => d.id)
+            .toSet();
+        if (taskSelected.isEmpty) continue;
+        final res =
+            await service.confirmTask(item.task.id, onlyDraftIds: taskSelected);
+        confirmed += res.confirmed;
+        skipped += res.skipped;
+      }
+      if (!mounted) return;
+      if (skipped > 0) {
+        showBeeToast(
+            context, l.aiTaskToastConfirmedPartial(confirmed, skipped),
+            tone: BeeTone.warning);
+      } else if (confirmed > 0) {
+        showBeeToast(context, l.aiTaskToastConfirmedCount(confirmed),
+            tone: BeeTone.success);
+      }
+    } catch (e) {
+      if (mounted) showBeeToast(context, e.toString(), tone: BeeTone.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _discardTask(String taskId) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(aiTaskQueueServiceProvider).discardTask(taskId);
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).aiTaskToastDiscarded);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancelTask(String taskId) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(aiTaskQueueServiceProvider).cancelTask(taskId);
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).aiTaskToastCancelled);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _retryTask(String taskId) async {
+    setState(() => _busy = true);
+    try {
+      final l = AppLocalizations.of(context);
+      final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
+      final ok = await ref
+          .read(aiTaskQueueServiceProvider)
+          .retryTask(taskId, reviewBeforeSave: reviewMode);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _tab = AiTaskCenterTab.running);
+        showBeeToast(context, l.aiTaskToastRetried, tone: BeeTone.success);
+      } else {
+        showBeeToast(context, l.aiTaskToastRetryMediaMissing,
+            tone: BeeTone.warning);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteTask(String taskId) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(aiTaskQueueServiceProvider).deleteTask(taskId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _clearDoneHistory() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(aiTaskQueueServiceProvider).clearHistory();
+      if (mounted) {
+        showBeeToast(
+            context, AppLocalizations.of(context).aiTaskToastDoneCleared);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _formatElapsedAndTime(int? elapsedMs, DateTime createdAt) {
+    final time = DateFormat('MM-dd HH:mm').format(createdAt);
+    if (elapsedMs == null || elapsedMs <= 0) return time;
+    final sec = (elapsedMs / 1000).toStringAsFixed(1);
+    return '${sec}s · $time';
+  }
+
+  static String _stageLabel(AppLocalizations l, String? stage) =>
+      switch (stage) {
+        AiTaskStage.preparing => l.aiTaskStagePreparing,
+        AiTaskStage.transcribing => l.aiTaskStageTranscribing,
+        AiTaskStage.matching => l.aiTaskStageMatching,
+        _ => l.aiTaskStageInferring,
+      };
+
+  static String _warningLabel(AppLocalizations l, String code) =>
+      switch (code) {
+        AiDraftWarning.fallbackCategory => l.aiTaskWarningFallbackCategory,
+        AiDraftWarning.missingAccount => l.aiTaskWarningMissingAccount,
+        AiDraftWarning.missingRate => l.aiTaskWarningMissingRate,
+        AiDraftWarning.possibleDuplicate => l.aiTaskWarningPossibleDuplicate,
+        AiDraftWarning.ledgerMissing => l.aiTaskWarningLedgerMissing,
+        _ => code,
+      };
+}

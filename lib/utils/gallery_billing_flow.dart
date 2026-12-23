@@ -24,6 +24,7 @@ Future<void> runGalleryBillingFlow(
   required bool keepOriginal,
   required int ledgerId,
   required String ledgerName,
+  int? concurrency,
 }) async {
   final l = AppLocalizations.of(context),
       nav = Navigator.of(context, rootNavigator: true);
@@ -71,47 +72,62 @@ Future<void> runGalleryBillingFlow(
     );
     nav.push(progress);
     try {
-      final pass = await runGalleryBatch<List<BillInfo>, BookkeepingResult>(
-          indices: pending,
-          recognize: (i) async {
-            status.value = (done: status.value.done, saving: false);
-            final prepared =
-                await service.prepare(files[i], keepOriginal: keepOriginal);
-            try {
-              return await books.extractImageBills(
-                  image: prepared.recognition,
-                  ledgerId: ledgerId,
-                  billGuard: PromptBuilder.billGuardForImage);
-            } finally {
-              await prepared.dispose();
-            }
-          },
-          save: (i, bills) {
-            status.value = (done: status.value.done, saving: true);
-            return books.persistBills(
-                bills: bills,
-                ledgerId: ledgerId,
-                billingTypes: [
-                  TagSeedService.billingTypeImage,
-                  TagSeedService.billingTypeAi
-                ],
-                l10n: l,
-                onSaved: attach
-                    ? (tx, _) async {
-                        try {
-                          final file = await attachments.saveAttachment(
-                              transactionId: tx,
-                              sourceFile: files[i],
-                              index: 0);
-                          if (file == null) attachmentFailures.add(i);
-                        } catch (_) {
-                          attachmentFailures.add(i);
-                        }
-                      }
-                    : null);
-          },
-          onProgress: (n) =>
-              status.value = (done: n, saving: status.value.saving));
+      Future<List<BillInfo>> recognizeImage(int i) async {
+        status.value = (done: status.value.done, saving: false);
+        final prepared =
+            await service.prepare(files[i], keepOriginal: keepOriginal);
+        try {
+          return await books.extractImageBills(
+              image: prepared.recognition,
+              ledgerId: ledgerId,
+              billGuard: PromptBuilder.billGuardForImage);
+        } finally {
+          await prepared.dispose();
+        }
+      }
+
+      Future<BookkeepingResult> saveImageBills(int i, List<BillInfo> bills) {
+        status.value = (done: status.value.done, saving: true);
+        return books.persistBills(
+            bills: bills,
+            ledgerId: ledgerId,
+            billingTypes: [
+              TagSeedService.billingTypeImage,
+              TagSeedService.billingTypeAi
+            ],
+            l10n: l,
+            onSaved: attach
+                ? (tx, _) async {
+                    try {
+                      final file = await attachments.saveAttachment(
+                          transactionId: tx,
+                          sourceFile: files[i],
+                          index: 0);
+                      if (file == null) attachmentFailures.add(i);
+                    } catch (_) {
+                      attachmentFailures.add(i);
+                    }
+                  }
+                : null);
+      }
+
+      void updateProgress(int n) =>
+          status.value = (done: n, saving: status.value.saving);
+
+      final pass = concurrency == null
+          ? await runGalleryBatch<List<BillInfo>, BookkeepingResult>(
+              indices: pending,
+              recognize: recognizeImage,
+              save: saveImageBills,
+              onProgress: updateProgress,
+            )
+          : await runGalleryBatch<List<BillInfo>, BookkeepingResult>(
+              indices: pending,
+              recognize: recognizeImage,
+              save: saveImageBills,
+              onProgress: updateProgress,
+              concurrency: concurrency,
+            );
       for (final item in pass) {
         outcomes[item.index] = item;
       }

@@ -47,6 +47,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       // This suite tests chat lifecycle, not legacy provider migration (which
       // schedules persistence/log timers independently of the disposed page).
+      'ai_privacy_consent_version': 1,
       'ai_capability_binding_v2': '{"textProviderId":"zhipu_glm"}',
       'ai_providers_v2': jsonEncode([
         {

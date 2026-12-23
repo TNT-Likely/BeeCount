@@ -57,6 +57,28 @@ enum LogPlatform {
   }
 }
 
+/// Fixed diagnostics that may be exported for private on-device AI requests.
+enum OnDeviceAiLogEvent {
+  inferenceStarted('开始本机推理'),
+  inferenceText('推理返回文本'),
+  inferenceTools('推理返回工具请求'),
+  inferenceCancelled('本机推理已停止'),
+  inferenceUnavailable('本机模型不可用', LogLevel.warning),
+  inferenceContextTooLong('本机推理上下文过长', LogLevel.warning),
+  inferenceTimedOut('本机推理超时', LogLevel.warning),
+  inferenceFailed('本机推理失败', LogLevel.warning),
+  awaitingRecordConfirmation('记账工具等待确认'),
+  recordDenied('记账工具未获准执行'),
+  recordSaved('记账工具返回已保存回执'),
+  recordIncomplete('记账工具未保存账单', LogLevel.warning),
+  unverifiedRecordReply('已拦截缺少回执的记账成功答复', LogLevel.warning);
+
+  const OnDeviceAiLogEvent(this.message, [this.level = LogLevel.info]);
+
+  final String message;
+  final LogLevel level;
+}
+
 /// 日志条目
 class LogEntry {
   final DateTime timestamp;
@@ -141,8 +163,7 @@ class LogEntry {
 class LoggerService {
   static final LoggerService _instance = LoggerService._internal();
   factory LoggerService() => _instance;
-  LoggerService._internal()
-      : _getPreferences = SharedPreferences.getInstance {
+  LoggerService._internal() : _getPreferences = SharedPreferences.getInstance {
     _setupNativeBridge();
   }
 
@@ -232,13 +253,29 @@ class LoggerService {
     _saveLogs();
   }
 
+  /// Accept only predefined events and timing from a stopwatch.
+  void onDeviceAi(OnDeviceAiLogEvent event, {Duration? elapsed}) {
+    _addLog(
+      LogEntry(
+        timestamp: DateTime.now(),
+        level: event.level,
+        platform: LogPlatform.flutter,
+        tag: 'OnDeviceAI',
+        message: elapsed == null
+            ? event.message
+            : '${event.message} (${elapsed.inMilliseconds} ms)',
+      ),
+    );
+  }
+
   /// 加载持久化的日志
   void _loadLogs({bool retryAfterFailure = false}) {
     if (_isLoaded && !(retryAfterFailure && _loadFailed)) return;
     _isLoaded = true;
     _loadFailed = false;
     final generation = _clearGeneration;
-    _loadPending = Future<SharedPreferences>.sync(_getPreferences).then((prefs) {
+    _loadPending =
+        Future<SharedPreferences>.sync(_getPreferences).then((prefs) {
       // A clear may happen while preferences are still loading. The old snapshot
       // must never be appended after the user has removed it.
       if (generation != _clearGeneration) return true;
@@ -259,7 +296,8 @@ class LoggerService {
       // New logs may already have arrived during I/O. Keep the newest records
       // across both sources. Stable sorting puts history first on equal times.
       restored.addAll(_logs);
-      mergeSort(restored, compare: (a, b) => a.timestamp.compareTo(b.timestamp));
+      mergeSort(restored,
+          compare: (a, b) => a.timestamp.compareTo(b.timestamp));
       final start = restored.length > _maxLogs ? restored.length - _maxLogs : 0;
       _logs
         ..clear()
@@ -359,7 +397,8 @@ class LoggerService {
   }
 
   /// Error 日志
-  void error(String tag, String message, [dynamic error, StackTrace? stackTrace]) {
+  void error(String tag, String message,
+      [dynamic error, StackTrace? stackTrace]) {
     _addLog(LogEntry(
       timestamp: DateTime.now(),
       level: LogLevel.error,

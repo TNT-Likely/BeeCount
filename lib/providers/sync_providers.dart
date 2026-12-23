@@ -621,6 +621,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
                       .state++;
                   ref.read(aiProviderListRefreshProvider.notifier).state++;
                   ref.invalidate(aiConfigProvider);
+                  ref.invalidate(aiAssistantEnabledProvider);
                   // 用 reload() 重读本地 prefs 而非 invalidate：后者会重建 notifier,
                   // 期间设置页会短暂闪回默认值；reload 原地刷新更平滑。
                   ref.read(voiceBillingSettingsProvider.notifier).reload();

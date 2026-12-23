@@ -4,7 +4,7 @@
 
 <p><strong>你的数据，你做主的开源记账应用</strong></p>
 
-<p>支持 BeeCount Cloud 自建云端 · iCloud · Supabase · WebDAV · S3 五种同步方案</p>
+<p>支持<strong>本机离线 AI（零 API Key）</strong>与 BeeCount Cloud 自建云端 · iCloud · Supabase · WebDAV · S3 五种同步方案</p>
 
 <p>简体中文 · <a href="README_EN.md">English</a></p>
 
@@ -42,7 +42,9 @@
 
 <br/>
 
-> 🤖 **新：[MCP](https://count.beejz.com/docs/mcp) 支持** — 搭配 [BeeCount Cloud](https://github.com/TNT-Likely/BeeCount-Cloud)，用 LLM 直接管账本。
+> 🧠 **新：本机离线 AI + 后台任务中心** — 在手机本地运行多模态模型（Qwen3.5 2B + SenseVoice Small），无需 API Key、账单与小票数据不出本机，支持离线文字对话、票据识图、语音转文字，以及后台静默识别与待确认核对。
+>
+> 🤖 **[MCP](https://count.beejz.com/docs/mcp) 支持** — 搭配 [BeeCount Cloud](https://github.com/TNT-Likely/BeeCount-Cloud)，用 LLM 直接管账本。
 
 ## ❤️ 赞助商
 
@@ -178,9 +180,11 @@
 
 ### 🤖 AI 智能记账
 
-- **AI 小助手** — 自然语言对话记账与意图理解，支持智谱 GLM 及 OpenAI 兼容主流模型
-- **OCR 拍照记账** — 双引擎（本地 TFLite + 云端多模态模型），识别支付宝 / 微信 / 云闪付截图
-- **语音记账** — 按住说话，AI 理解口语化表达（“今天买菜花了 50 块”）
+- **本机离线 AI（特色）** — 手机端直接运行本地多模态模型（Qwen3.5 2B 文本/视觉 + SenseVoice Small 语音转文字），无需 API Key、零额外费用、账单与票据不出设备，也支持按文本 / 图片 / 语音三项能力自由混搭本机与云端服务商
+- **后台静默 & AI 任务中心** — 选图、拍照、语音支持后台静默串行识别（秒返不阻塞），可选先落入待确认区核对原图与风险提示后一键或进完整记账页入账
+- **AI 小助手** — 自然语言对话记账与意图理解，同时支持智谱 GLM 及 OpenAI 兼容主流云端模型
+- **票据拍照 / 相册识图记账** — 支持本机视觉模型与云端多模态模型（含相册多选批次识别），精准识别支付宝 / 微信 / 云闪付截图与纸质小票
+- **语音记账** — 自动检测停顿或按住说话，AI 理解口语化表达（“今天买菜花了 50 块”）
 - **截图自动记账** — Android 无障碍服务监听 / iOS 快捷指令双击背部触发
 - **MCP 支持** — 搭配 BeeCount Cloud，支持在任意 MCP 客户端中用 LLM 查询与管理账本
 

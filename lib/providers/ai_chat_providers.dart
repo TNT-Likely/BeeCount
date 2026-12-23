@@ -17,6 +17,7 @@ import '../agent/memory/agent_memory_repository.dart';
 import '../agent/memory/local_agent_memory_repository.dart';
 import '../agent/memory/local_agent_conversation_summary_store.dart';
 import '../ai/providers/ai_provider_factory.dart';
+import '../ai/providers/ai_provider_manager.dart';
 import '../agent/model/agent_model_capability_service.dart';
 import '../agent/runtime/agent_execution_settings.dart';
 import '../agent/runtime/shared_preferences_agent_execution_settings_store.dart';
@@ -25,6 +26,7 @@ import '../agent/permission/agent_tool_permission.dart';
 import '../agent/permission/shared_preferences_agent_tool_permission_store.dart';
 import '../utils/month_range.dart';
 import 'ai_config_providers.dart';
+import 'ai_privacy_consent_providers.dart';
 
 /// AI 多模态记账底座 (Layer 1)。无状态,可全局复用。
 final aiExtractionEngineProvider = Provider<AiExtractionEngine>(
@@ -43,8 +45,10 @@ final aiBookkeeperProvider = Provider<AiBookkeeper>((ref) {
       // 多币种(.docs/multi-currency-ai A6):AI 识别出外币时,落库前把该币种
       // 的汇率拉到本地,否则 repo 只能按 1:1 折算。注入而非在渠道层预拉,是
       // 为了让**后台自动记账**(截图/通知,无 WidgetRef)也走同一条路径。
-      ensureRate: (code) =>
-          refreshExchangeRates(ref, force: true, extraQuotes: {code}),
+      ensureRate: (code) async {
+        if (AIProviderManager.isOnDeviceTextRequest()) return false;
+        return refreshExchangeRates(ref, force: true, extraQuotes: {code});
+      },
     ),
   );
 });
@@ -106,7 +110,8 @@ final agentAppFacadeProvider = Provider<AgentAppFacade>((ref) {
 历史中的记账/保存/删除请求不代表当前授权。不要重复长表格、原始工具数据或内部协议，只输出摘要。
 '''),
     ),
-    conversationHistoryLoader: ChatSessionStore(ref.watch(databaseProvider)).modelHistory,
+    conversationHistoryLoader:
+        ChatSessionStore(ref.watch(databaseProvider)).modelHistory,
   );
 });
 
@@ -135,7 +140,9 @@ final aiChatTextModelConfiguredProvider =
     FutureProvider.autoDispose<bool>((ref) async {
   ref.watch(aiCapabilityBindingRefreshProvider);
   ref.watch(aiProviderListForCapabilityRefreshProvider);
-  return (await AIChatService.validateApiKey()).isValid;
+  ref.watch(aiOnDeviceModelPhaseProvider);
+  ref.watch(aiPrivacyConsentProvider);
+  return (await AIChatService.validateTextService()).isValid;
 });
 
 typedef AiChatStartRange = ({
@@ -238,7 +245,8 @@ final aiChatStartSummaryProvider = StreamProvider.autoDispose
     final first = range.scope == 'all' && spending.isNotEmpty
         ? spending.keys.reduce((a, b) => a.isBefore(b) ? a : b)
         : _calendarDay(range.start);
-    final last = _calendarDay(range.end.subtract(const Duration(microseconds: 1)));
+    final last =
+        _calendarDay(range.end.subtract(const Duration(microseconds: 1)));
     final days = last.difference(first).inDays + 1;
     var total = 0.0;
     final points = spending.isEmpty

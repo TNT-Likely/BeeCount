@@ -85,7 +85,11 @@ final class AgentModelCapabilityService {
 
   Future<AgentModelCapabilities?> resolve({bool forceRefresh = false}) async {
     final config = await _loadConfig();
-    if (config == null || !config.isValid || !config.supportsText) return null;
+    if (config == null || !config.supportsText) return null;
+    if (config.isOnDevice) {
+      return AIProviderFactory.probeAgentCapabilities(config);
+    }
+    if (!config.isValid) return null;
     return _resolver.resolve(
       fingerprint: fingerprint(config),
       forceRefresh: forceRefresh,

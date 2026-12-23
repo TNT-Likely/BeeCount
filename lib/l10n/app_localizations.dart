@@ -619,19 +619,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiConsentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Before enabling AI features'**
+  /// **'Before using cloud AI'**
   String get aiConsentTitle;
 
   /// No description provided for @aiConsentBody.
   ///
   /// In en, this message translates to:
-  /// **'AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. Enabling means you consent to the data sharing above.'**
+  /// **'Cloud AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. By agreeing, you consent to the data sharing above.'**
   String get aiConsentBody;
 
   /// No description provided for @aiConsentAgree.
   ///
   /// In en, this message translates to:
-  /// **'Agree & enable'**
+  /// **'Agree'**
   String get aiConsentAgree;
 
   /// No description provided for @aboutPrivacyPolicy.
@@ -9097,7 +9097,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSettingsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Configure AI models and recognition strategy'**
+  /// **'Manage AI providers and capability bindings'**
   String get aiSettingsSubtitle;
 
   /// No description provided for @aiEnableTitle.
@@ -11839,7 +11839,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAdvancedSettingsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Model selection, strategy, local model, prompt'**
+  /// **'Customize the bill recognition prompt'**
   String get aiAdvancedSettingsDesc;
 
   /// No description provided for @aiPromptEditEntry.
@@ -20781,6 +20781,1044 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New {version}'**
   String updateAvailablePill(String version);
+
+  /// No description provided for @agentRecordNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction was not saved. Please try again.'**
+  String get agentRecordNotSaved;
+
+  /// No description provided for @aiCloudConsentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cloud provider in AI Settings and consent to data sharing.'**
+  String get aiCloudConsentRequired;
+
+  /// No description provided for @aiOnDeviceProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device'**
+  String get aiOnDeviceProvider;
+
+  /// No description provided for @aiOnDeviceModelSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text model · about {size}'**
+  String aiOnDeviceModelSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Base model · about {size}'**
+  String aiOnDeviceBaseSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the base model pauses on-device text and image understanding. Download it again to resume.'**
+  String get aiOnDeviceBaseRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision extension'**
+  String get aiOnDeviceVisionTitle;
+
+  /// No description provided for @aiOnDeviceVisionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} · requires the base model'**
+  String aiOnDeviceVisionSize(String size);
+
+  /// No description provided for @aiOnDeviceVisionNeedsBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the base model first.'**
+  String get aiOnDeviceVisionNeedsBase;
+
+  /// No description provided for @aiOnDeviceVisionDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download vision extension'**
+  String get aiOnDeviceVisionDownload;
+
+  /// No description provided for @aiOnDeviceVisionTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test image understanding'**
+  String get aiOnDeviceVisionTest;
+
+  /// No description provided for @aiOnDeviceVisionTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model recognized the sample image.'**
+  String get aiOnDeviceVisionTestPassed;
+
+  /// No description provided for @aiOnDeviceVisionRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove vision extension'**
+  String get aiOnDeviceVisionRemove;
+
+  /// No description provided for @aiOnDeviceVisionRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the vision extension pauses on-device image understanding. Download it again to resume.'**
+  String get aiOnDeviceVisionRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose On device under Image understanding to recognize bills offline.'**
+  String get aiOnDeviceVisionChooseHint;
+
+  /// No description provided for @aiOnDeviceVisionRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.'**
+  String get aiOnDeviceVisionRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this image. Choose another image and try again.'**
+  String get aiOnDeviceInvalidImage;
+
+  /// No description provided for @aiOnDeviceSpeechSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model · about {size}'**
+  String aiOnDeviceSpeechSize(String size);
+
+  /// No description provided for @aiOnDeviceSpeechDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download speech model'**
+  String get aiOnDeviceSpeechDownload;
+
+  /// No description provided for @aiOnDeviceSpeechTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test speech to text'**
+  String get aiOnDeviceSpeechTest;
+
+  /// No description provided for @aiOnDeviceSpeechTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample transcript: {transcript}'**
+  String aiOnDeviceSpeechTestPassed(String transcript);
+
+  /// No description provided for @aiOnDeviceSpeechRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove speech model'**
+  String get aiOnDeviceSpeechRemove;
+
+  /// No description provided for @aiOnDeviceSpeechRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the speech model pauses on-device transcription. Download it again to resume.'**
+  String get aiOnDeviceSpeechRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceSpeechChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.'**
+  String get aiOnDeviceSpeechChooseHint;
+
+  /// No description provided for @aiOnDeviceSpeechRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.'**
+  String get aiOnDeviceSpeechRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the recording. Please record a new clip.'**
+  String get aiOnDeviceInvalidAudio;
+
+  /// No description provided for @aiOnDevicePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Download required'**
+  String get aiOnDevicePending;
+
+  /// No description provided for @aiOnDeviceDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading model'**
+  String get aiOnDeviceDownloading;
+
+  /// No description provided for @aiOnDevicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Download paused'**
+  String get aiOnDevicePaused;
+
+  /// No description provided for @aiOnDeviceVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying model file'**
+  String get aiOnDeviceVerifying;
+
+  /// No description provided for @aiOnDeviceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get aiOnDeviceReady;
+
+  /// No description provided for @aiOnDeviceDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download interrupted. Check your connection and try again.'**
+  String get aiOnDeviceDownloadFailed;
+
+  /// No description provided for @aiOnDeviceIntegrityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model verification failed. Download the model again.'**
+  String get aiOnDeviceIntegrityFailed;
+
+  /// No description provided for @aiOnDeviceStorageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t access the model. Check available storage and try again.'**
+  String get aiOnDeviceStorageFailed;
+
+  /// No description provided for @aiOnDeviceDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model'**
+  String get aiOnDeviceDownload;
+
+  /// No description provided for @aiOnDeviceResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get aiOnDeviceResume;
+
+  /// No description provided for @aiOnDevicePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get aiOnDevicePause;
+
+  /// No description provided for @aiOnDeviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove model'**
+  String get aiOnDeviceRemove;
+
+  /// No description provided for @aiOnDeviceRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.'**
+  String get aiOnDeviceRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test model'**
+  String get aiOnDeviceTest;
+
+  /// No description provided for @aiOnDeviceTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model completed the sample tool call.'**
+  String get aiOnDeviceTestPassed;
+
+  /// No description provided for @aiOnDeviceDownloadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once installed, the model can run text chat offline.'**
+  String get aiOnDeviceDownloadHint;
+
+  /// No description provided for @aiOnDeviceChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.'**
+  String get aiOnDeviceChooseHint;
+
+  /// No description provided for @aiOnDeviceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device models are unavailable on this device or app build.'**
+  String get aiOnDeviceUnsupported;
+
+  /// No description provided for @aiOnDeviceRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model is unavailable. Check the model in AI Settings or select another text provider.'**
+  String get aiOnDeviceRecovery;
+
+  /// No description provided for @aiOnDeviceContextTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is too long for the on-device model. Shorten your request or start a new chat.'**
+  String get aiOnDeviceContextTooLong;
+
+  /// No description provided for @aiOnDeviceTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model timed out. Try again.'**
+  String get aiOnDeviceTimedOut;
+
+  /// No description provided for @aiOnDeviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model couldn\'t complete the request. Try again.'**
+  String get aiOnDeviceFailed;
+
+  /// No description provided for @smartBillingGroupAiAndTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'AI & Tasks'**
+  String get smartBillingGroupAiAndTasks;
+
+  /// No description provided for @smartBillingGroupExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition & Saving'**
+  String get smartBillingGroupExecution;
+
+  /// No description provided for @smartBillingGroupAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'System Automation'**
+  String get smartBillingGroupAutomation;
+
+  /// No description provided for @smartBillingGroupPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping Preferences'**
+  String get smartBillingGroupPreferences;
+
+  /// No description provided for @smartBillingGroupGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage Guide'**
+  String get smartBillingGroupGuide;
+
+  /// No description provided for @smartBillingGuideAccordionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Trigger'**
+  String get smartBillingGuideAccordionTitle;
+
+  /// No description provided for @smartBillingGuideAccordionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press the bottom \"Add\" button for camera, gallery, or voice'**
+  String get smartBillingGuideAccordionSubtitle;
+
+  /// No description provided for @smartBillingBackgroundModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run silently in background'**
+  String get smartBillingBackgroundModeTitle;
+
+  /// No description provided for @smartBillingBackgroundModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Return immediately after picking media or speaking; get notified when done'**
+  String get smartBillingBackgroundModeDesc;
+
+  /// No description provided for @smartBillingReviewModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review before saving'**
+  String get smartBillingReviewModeTitle;
+
+  /// No description provided for @smartBillingReviewModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-save is on by default; enable to hold AI results in the Task Center for review'**
+  String get smartBillingReviewModeDesc;
+
+  /// No description provided for @smartBillingModeSummaryDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.'**
+  String get smartBillingModeSummaryDefault;
+
+  /// No description provided for @smartBillingModeSummaryBgAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.'**
+  String get smartBillingModeSummaryBgAuto;
+
+  /// No description provided for @smartBillingModeSummaryFgReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Foreground · Review before saving\nOpens the full editor for single bills or Task Center for multiple bills before writing to the ledger.'**
+  String get smartBillingModeSummaryFgReview;
+
+  /// No description provided for @smartBillingModeSummaryBgReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.'**
+  String get smartBillingModeSummaryBgReview;
+
+  /// No description provided for @smartBillingAiStatusEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get smartBillingAiStatusEnabled;
+
+  /// No description provided for @smartBillingAiStatusDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get smartBillingAiStatusDisabled;
+
+  /// No description provided for @smartBillingAutoStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get smartBillingAutoStatusOn;
+
+  /// No description provided for @smartBillingAutoStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get smartBillingAutoStatusOff;
+
+  /// No description provided for @aiTaskCenterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Task Center'**
+  String get aiTaskCenterTitle;
+
+  /// No description provided for @aiTaskCenterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background progress, pending confirmations, and 7-day history'**
+  String get aiTaskCenterSubtitle;
+
+  /// No description provided for @aiTaskBadgePending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to review'**
+  String aiTaskBadgePending(int count);
+
+  /// No description provided for @aiTaskBadgeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} running'**
+  String aiTaskBadgeRunning(int count);
+
+  /// No description provided for @aiTaskBadgeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String aiTaskBadgeFailed(int count);
+
+  /// No description provided for @aiTaskBadgeHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'7-day history'**
+  String get aiTaskBadgeHistory;
+
+  /// No description provided for @aiTaskTabPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiTaskTabPending;
+
+  /// No description provided for @aiTaskTabRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get aiTaskTabRunning;
+
+  /// No description provided for @aiTaskTabAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get aiTaskTabAnomaly;
+
+  /// No description provided for @aiTaskTabDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get aiTaskTabDone;
+
+  /// No description provided for @aiTaskHomeBannerPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI bill(s) to confirm'**
+  String aiTaskHomeBannerPendingTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerPendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to check receipt or transcript and save'**
+  String get aiTaskHomeBannerPendingDetail;
+
+  /// No description provided for @aiTaskHomeBannerPendingWithRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{runningCount} more running in background'**
+  String aiTaskHomeBannerPendingWithRunning(int runningCount);
+
+  /// No description provided for @aiTaskHomeBannerRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI recognizing in background ({count})'**
+  String aiTaskHomeBannerRunningTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerRunningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · You can keep using the app'**
+  String aiTaskHomeBannerRunningDetail(String source);
+
+  /// No description provided for @aiTaskHomeBannerFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI task(s) need attention'**
+  String aiTaskHomeBannerFailedTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry or record manually with the original receipt'**
+  String get aiTaskHomeBannerFailedDetail;
+
+  /// No description provided for @aiTaskHomeBannerGoReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiTaskHomeBannerGoReview;
+
+  /// No description provided for @aiTaskHomeBannerView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get aiTaskHomeBannerView;
+
+  /// No description provided for @aiTaskSourceImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get aiTaskSourceImage;
+
+  /// No description provided for @aiTaskSourceCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get aiTaskSourceCamera;
+
+  /// No description provided for @aiTaskSourceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get aiTaskSourceVoice;
+
+  /// No description provided for @aiTaskSourceScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot'**
+  String get aiTaskSourceScreenshot;
+
+  /// No description provided for @aiTaskSourceShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Image'**
+  String get aiTaskSourceShare;
+
+  /// No description provided for @aiTaskSourceShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut'**
+  String get aiTaskSourceShortcut;
+
+  /// No description provided for @aiTaskStageQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued ({ahead} ahead)'**
+  String aiTaskStageQueued(int ahead);
+
+  /// No description provided for @aiTaskStagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing input…'**
+  String get aiTaskStagePreparing;
+
+  /// No description provided for @aiTaskStageTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing audio…'**
+  String get aiTaskStageTranscribing;
+
+  /// No description provided for @aiTaskStageInferring.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting bill details…'**
+  String get aiTaskStageInferring;
+
+  /// No description provided for @aiTaskStageMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching category & account…'**
+  String get aiTaskStageMatching;
+
+  /// No description provided for @aiTaskRunningHintReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Results will wait in Review; you can leave this page'**
+  String get aiTaskRunningHintReview;
+
+  /// No description provided for @aiTaskRunningHintAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Will auto-save and notify you; you can leave this page'**
+  String get aiTaskRunningHintAuto;
+
+  /// No description provided for @aiTaskQueueSerialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs serially to keep device memory safe'**
+  String get aiTaskQueueSerialHint;
+
+  /// No description provided for @aiTaskEvidenceImageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original receipt saved locally'**
+  String get aiTaskEvidenceImageTitle;
+
+  /// No description provided for @aiTaskEvidenceImageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to inspect · Attached automatically on save'**
+  String get aiTaskEvidenceImageSubtitle;
+
+  /// No description provided for @aiTaskEvidenceImageNoAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to inspect original image'**
+  String get aiTaskEvidenceImageNoAttach;
+
+  /// No description provided for @aiTaskEvidenceVoiceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice transcript · Verify before saving'**
+  String get aiTaskEvidenceVoiceSubtitle;
+
+  /// No description provided for @aiTaskEvidenceTextSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original shortcut text'**
+  String get aiTaskEvidenceTextSubtitle;
+
+  /// No description provided for @aiTaskWarningFallbackCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback category'**
+  String get aiTaskWarningFallbackCategory;
+
+  /// No description provided for @aiTaskWarningMissingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'No account matched'**
+  String get aiTaskWarningMissingAccount;
+
+  /// No description provided for @aiTaskWarningMissingRate.
+  ///
+  /// In en, this message translates to:
+  /// **'No local FX rate (1:1)'**
+  String get aiTaskWarningMissingRate;
+
+  /// No description provided for @aiTaskWarningPossibleDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicate'**
+  String get aiTaskWarningPossibleDuplicate;
+
+  /// No description provided for @aiTaskWarningLedgerMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Target ledger removed — please edit'**
+  String get aiTaskWarningLedgerMissing;
+
+  /// No description provided for @aiTaskActionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get aiTaskActionConfirm;
+
+  /// No description provided for @aiTaskActionConfirmSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm ({count})'**
+  String aiTaskActionConfirmSelected(int count);
+
+  /// No description provided for @aiTaskActionConfirmAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm All'**
+  String get aiTaskActionConfirmAll;
+
+  /// No description provided for @aiTaskActionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get aiTaskActionEdit;
+
+  /// No description provided for @aiTaskActionDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get aiTaskActionDiscard;
+
+  /// No description provided for @aiTaskActionDiscardGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore All'**
+  String get aiTaskActionDiscardGroup;
+
+  /// No description provided for @aiTaskActionCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get aiTaskActionCancel;
+
+  /// No description provided for @aiTaskActionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get aiTaskActionRetry;
+
+  /// No description provided for @aiTaskActionManualBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Manually'**
+  String get aiTaskActionManualBook;
+
+  /// No description provided for @aiTaskActionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get aiTaskActionDelete;
+
+  /// No description provided for @aiTaskActionClearDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get aiTaskActionClearDone;
+
+  /// No description provided for @aiTaskActionMoveToBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in Background'**
+  String get aiTaskActionMoveToBackground;
+
+  /// No description provided for @aiTaskActionViewOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'View Image'**
+  String get aiTaskActionViewOriginal;
+
+  /// No description provided for @aiTaskBatchSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected to confirm'**
+  String aiTaskBatchSummary(int count);
+
+  /// No description provided for @aiTaskBatchSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves to ledger and syncs immediately'**
+  String get aiTaskBatchSub;
+
+  /// No description provided for @aiTaskConfirmAllDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm all pending bills?'**
+  String get aiTaskConfirmAllDialogTitle;
+
+  /// No description provided for @aiTaskConfirmAllDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending draft(s) will be written to your ledger and synced.'**
+  String aiTaskConfirmAllDialogBody(int count);
+
+  /// No description provided for @aiTaskStatusFailedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiTaskStatusFailedBadge;
+
+  /// No description provided for @aiTaskStatusNoBillBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'No bill detected'**
+  String get aiTaskStatusNoBillBadge;
+
+  /// No description provided for @aiTaskStatusConfirmedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get aiTaskStatusConfirmedBadge;
+
+  /// No description provided for @aiTaskStatusAutoBookedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-saved'**
+  String get aiTaskStatusAutoBookedBadge;
+
+  /// No description provided for @aiTaskStatusDiscardedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored'**
+  String get aiTaskStatusDiscardedBadge;
+
+  /// No description provided for @aiTaskStatusCancelledBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get aiTaskStatusCancelledBadge;
+
+  /// No description provided for @aiTaskNoBillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid payment bill was detected in this input'**
+  String get aiTaskNoBillReason;
+
+  /// No description provided for @aiTaskDoneRetentionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept locally for 7 days, then cleaned automatically'**
+  String get aiTaskDoneRetentionHint;
+
+  /// No description provided for @aiTaskEmptyPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to review'**
+  String get aiTaskEmptyPendingTitle;
+
+  /// No description provided for @aiTaskEmptyPendingDescReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized AI drafts will appear here for quick confirmation or editing.'**
+  String get aiTaskEmptyPendingDescReview;
+
+  /// No description provided for @aiTaskEmptyPendingDescAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.'**
+  String get aiTaskEmptyPendingDescAuto;
+
+  /// No description provided for @aiTaskEmptyRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No active recognition tasks'**
+  String get aiTaskEmptyRunningTitle;
+
+  /// No description provided for @aiTaskEmptyRunningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.'**
+  String get aiTaskEmptyRunningDesc;
+
+  /// No description provided for @aiTaskEmptyAnomalyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No issues'**
+  String get aiTaskEmptyAnomalyTitle;
+
+  /// No description provided for @aiTaskEmptyAnomalyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed-out, failed, or unrecognized items stay here so you can retry or record manually.'**
+  String get aiTaskEmptyAnomalyDesc;
+
+  /// No description provided for @aiTaskEmptyDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No history in the last 7 days'**
+  String get aiTaskEmptyDoneTitle;
+
+  /// No description provided for @aiTaskEmptyDoneDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed, auto-saved, and ignored tasks are kept locally for 7 days.'**
+  String get aiTaskEmptyDoneDesc;
+
+  /// No description provided for @aiTaskToastQueuedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued in background; results will wait for review'**
+  String get aiTaskToastQueuedReview;
+
+  /// No description provided for @aiTaskToastQueuedAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued in background; will auto-save and notify you'**
+  String get aiTaskToastQueuedAuto;
+
+  /// No description provided for @aiTaskToastConfirmedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} bill(s)'**
+  String aiTaskToastConfirmedCount(int count);
+
+  /// No description provided for @aiTaskToastConfirmedPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {confirmed}, skipped {skipped} needing attention'**
+  String aiTaskToastConfirmedPartial(int confirmed, int skipped);
+
+  /// No description provided for @aiTaskToastDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored and cleaned staged media'**
+  String get aiTaskToastDiscarded;
+
+  /// No description provided for @aiTaskToastRetried.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-queued for recognition'**
+  String get aiTaskToastRetried;
+
+  /// No description provided for @aiTaskToastRetryMediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original media is no longer available'**
+  String get aiTaskToastRetryMediaMissing;
+
+  /// No description provided for @aiTaskToastCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition task cancelled'**
+  String get aiTaskToastCancelled;
+
+  /// No description provided for @aiTaskToastDoneCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'History cleared'**
+  String get aiTaskToastDoneCleared;
+
+  /// No description provided for @aiTaskToastPendingReady.
+  ///
+  /// In en, this message translates to:
+  /// **'AI finished: {count} bill(s) ready to review'**
+  String aiTaskToastPendingReady(int count);
+
+  /// No description provided for @aiTaskToastAutoBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-saved in background: {amount}'**
+  String aiTaskToastAutoBooked(String amount);
+
+  /// No description provided for @aiTaskToastFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Background recognition failed; retry in Task Center'**
+  String get aiTaskToastFailed;
+
+  /// No description provided for @aiTaskEditorBannerVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript: {text}'**
+  String aiTaskEditorBannerVoice(String text);
+
+  /// No description provided for @aiTaskEditorBannerImage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} receipt attached automatically on save'**
+  String aiTaskEditorBannerImage(String source);
+
+  /// No description provided for @aiTaskEditorBannerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Source text: {text}'**
+  String aiTaskEditorBannerText(String text);
+
+  /// No description provided for @aiTaskNotifyChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Recognition Tasks'**
+  String get aiTaskNotifyChannelName;
+
+  /// No description provided for @aiTaskNotifyChannelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Background AI progress, pending reviews, and auto-book results'**
+  String get aiTaskNotifyChannelDesc;
+
+  /// No description provided for @aiTaskBgServiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BeeCount is recognizing bills'**
+  String get aiTaskBgServiceTitle;
+
+  /// No description provided for @aiTaskBgServiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} task(s) remaining in background queue'**
+  String aiTaskBgServiceBody(int count);
+
+  /// No description provided for @aiTaskNotifyPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI bill(s) to confirm'**
+  String aiTaskNotifyPendingTitle(int count);
+
+  /// No description provided for @aiTaskNotifyPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} · {note}. Tap to review in Task Center'**
+  String aiTaskNotifyPendingBody(String amount, String note);
+
+  /// No description provided for @aiTaskNotifyTapToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to review in AI Task Center'**
+  String get aiTaskNotifyTapToReview;
+
+  /// No description provided for @aiTaskNotifyIosPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background recognition paused'**
+  String get aiTaskNotifyIosPausedTitle;
+
+  /// No description provided for @aiTaskNotifyIosPausedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open BeeCount to automatically resume remaining AI tasks'**
+  String get aiTaskNotifyIosPausedBody;
+
+  /// No description provided for @aiTaskErrorInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted while the app was closed. Tap Retry to run again.'**
+  String get aiTaskErrorInterrupted;
+
+  /// No description provided for @aiTaskErrorMediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original image or audio file is missing'**
+  String get aiTaskErrorMediaMissing;
+
+  /// No description provided for @aiTaskAccountUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'No account'**
+  String get aiTaskAccountUnmatched;
+
+  /// No description provided for @storageAiTaskCache.
+  ///
+  /// In en, this message translates to:
+  /// **'AI task cache'**
+  String get storageAiTaskCache;
+
+  /// No description provided for @storageClearAiTaskCacheMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears finished or expired AI task files ({size}). Active and pending tasks are kept safe.'**
+  String storageClearAiTaskCacheMessage(String size);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../ai/task_center/ai_task_models.dart';
 import '../automation/auto_billing_service.dart';
 import '../system/logger_service.dart';
 
@@ -49,10 +50,11 @@ class ImageShareHandlerService {
         return;
       }
 
-      // 调用AutoBillingService处理图片
+      // 调用AutoBillingService处理图片（标记为分享来源）
       await _autoBillingService.processScreenshot(
         path,
         showNotification: true,
+        sourceType: AiTaskSourceType.share,
       );
       logger.info('ImageShare', '图片处理完成');
     } catch (e, stackTrace) {
