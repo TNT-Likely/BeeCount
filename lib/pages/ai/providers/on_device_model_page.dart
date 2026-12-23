@@ -238,6 +238,10 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
                 leading: BeeLineIcon(
                     source == _sources.choice ? 'CircleCheck' : 'Circle',
                     size: 20),
+                // 菜单行默认带箭头，这里只在当前项上打勾。
+                trailing: source == _sources.choice
+                    ? const BeeLineIcon('Check', size: 18)
+                    : const SizedBox.shrink(),
                 onTap: () {
                   Navigator.pop(dialog);
                   unawaited(_sources.select(source));

@@ -10,6 +10,8 @@
 
 SenseVoice Small 由 FunAudioLLM 开发，权重适用 FunASR Model License。App 从固定发布版本下载 ONNX 权重、词表和自检音频，安装前分别校验 SHA-256。转写使用 sherpa-onnx 2.0.4 C API，原生桥接产物附带运行库许可。 [原始模型](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) · [模型许可](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) · [量化权重与示例](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)
 
+权重先从 Hugging Face 下载，连不上时改用魔搭上的同一份文件，国内网络可以直连。每个文件的站点和提交号固定在 `lib/ai/local/on_device_model.dart`，两处内容逐字节相同，下载后按同一个 SHA-256 校验；某个位置连不上、返回错误或文件对不上时换下一个，全部失败才提示下载中断。「本机」页底部的「下载源」可以改为优先使用魔搭或 Hugging Face。 [2B 魔搭副本](https://modelscope.cn/models/unsloth/Qwen3.5-2B-GGUF) · [0.8B 魔搭副本](https://modelscope.cn/models/unsloth/Qwen3.5-0.8B-GGUF) · [语音魔搭副本](https://modelscope.cn/models/WEAAEW/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)
+
 ## iOS
 
 从 App 仓库根目录运行，使用现有 Flutter SDK 和 Xcode。需要 CMake 3.20 或更新版本。
