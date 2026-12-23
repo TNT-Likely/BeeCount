@@ -4,7 +4,7 @@
 
 <p><strong>Your Data, Your Control — Open Source Accounting App</strong></p>
 
-<p>Sync via BeeCount Cloud (self-hosted) · iCloud · Supabase · WebDAV · S3</p>
+<p><strong>On-device offline AI (no API key)</strong> · Sync via BeeCount Cloud (self-hosted) · iCloud · Supabase · WebDAV · S3</p>
 
 <p><a href="README.md">简体中文</a> · English</p>
 
@@ -42,7 +42,9 @@
 
 <br/>
 
-> 🤖 **New: [MCP](https://count.beejz.com/en/docs/mcp) support** — pair with [BeeCount Cloud](https://github.com/TNT-Likely/BeeCount-Cloud) to drive your ledger from any MCP client.
+> 🧠 **New: On-Device Offline AI + Background Task Center** — Run multimodal models right on your phone (Qwen3.5 2B + SenseVoice Small) with no API keys and zero data leaving your device: offline chat, receipt vision recognition, speech-to-text, plus background silent execution and a pending-review queue.
+>
+> 🤖 **[MCP](https://count.beejz.com/en/docs/mcp) Support** — Pair with [BeeCount Cloud](https://github.com/TNT-Likely/BeeCount-Cloud) to drive your ledger from any MCP client.
 
 ## ❤️ Sponsor
 
@@ -178,9 +180,11 @@ A lightweight, open-source, privacy-first **personal finance** and **expense tra
 
 ### 🤖 AI-Powered Bookkeeping
 
-- **AI Assistant** — Natural language bookkeeping and intent recognition, supporting Zhipu GLM and OpenAI-compatible leading models
-- **OCR Photo Capture** — Dual engines (local TFLite + cloud multimodal models) for recognizing Alipay / WeChat / UnionPay screenshots and receipts
-- **Voice Input** — Hold to speak; AI understands natural colloquial expressions
+- **On-Device Offline AI (Featured)** — Run local multimodal models directly on your phone (Qwen3.5 2B for text/vision + SenseVoice Small for speech-to-text) with no API keys, zero ongoing cost, and full privacy; mix and match on-device and cloud providers independently across text, vision, and speech
+- **Background Execution & AI Task Center** — Run photo, camera, and voice recognition silently in a serial background queue without blocking the UI, with an optional pending-review inbox to inspect original receipts and risk flags before booking
+- **AI Assistant** — Natural language bookkeeping and intent recognition, also supporting Zhipu GLM and OpenAI-compatible cloud models
+- **Receipt Photo & Multi-Image Capture** — Powered by on-device vision or cloud multimodal models (with multi-photo gallery batch capture) for Alipay / WeChat / UnionPay screenshots and paper receipts
+- **Voice Input** — Auto-pause detection or hold-to-speak; AI understands natural colloquial expressions
 - **Auto Capture from Screenshots** — Android accessibility service / iOS Shortcuts back-tap
 - **MCP Support** — Pair with BeeCount Cloud to query and manage your ledger from any MCP client
 
