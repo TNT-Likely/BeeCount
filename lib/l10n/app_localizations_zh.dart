@@ -11314,6 +11314,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOnDeviceFailed => '本机模型未能完成这次请求，请重试。';
 
   @override
+  String get aiOnDeviceSourceTitle => '下载源';
+
+  @override
+  String aiOnDeviceSourceRow(String source) {
+    return '$source · 连不上时换下一个站点';
+  }
+
+  @override
+  String get aiOnDeviceSourceAutomatic => '自动';
+
+  @override
+  String get aiOnDeviceSourceAutomaticHint => '优先使用上次连通的站点';
+
+  @override
+  String get aiOnDeviceSourceModelScope => '魔搭 ModelScope';
+
+  @override
+  String get aiOnDeviceSourceModelScopeHint => '国内网络可以直接连接';
+
+  @override
+  String get aiOnDeviceSourceHuggingFace => 'Hugging Face';
+
+  @override
+  String get aiOnDeviceSourceHuggingFaceHint => '模型原作者发布的站点';
+
+  @override
+  String aiOnDeviceConnectingSource(String source) {
+    return '正在连接 $source…';
+  }
+
+  @override
+  String aiOnDeviceDownloadSource(String source) {
+    return '下载源: $source';
+  }
+
+  @override
   String get smartBillingGroupAiAndTasks => 'AI 与任务';
 
   @override
@@ -22875,6 +22911,42 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aiOnDeviceFailed => '本機模型未能完成這次請求，請重試。';
+
+  @override
+  String get aiOnDeviceSourceTitle => '下載源';
+
+  @override
+  String aiOnDeviceSourceRow(String source) {
+    return '$source · 連不上時換下一個站點';
+  }
+
+  @override
+  String get aiOnDeviceSourceAutomatic => '自動';
+
+  @override
+  String get aiOnDeviceSourceAutomaticHint => '優先使用上次連通的站點';
+
+  @override
+  String get aiOnDeviceSourceModelScope => '魔搭 ModelScope';
+
+  @override
+  String get aiOnDeviceSourceModelScopeHint => '國內網路可以直接連線';
+
+  @override
+  String get aiOnDeviceSourceHuggingFace => 'Hugging Face';
+
+  @override
+  String get aiOnDeviceSourceHuggingFaceHint => '模型原作者發布的站點';
+
+  @override
+  String aiOnDeviceConnectingSource(String source) {
+    return '正在連接 $source…';
+  }
+
+  @override
+  String aiOnDeviceDownloadSource(String source) {
+    return '下載源: $source';
+  }
 
   @override
   String get smartBillingGroupAiAndTasks => 'AI 與任務';
