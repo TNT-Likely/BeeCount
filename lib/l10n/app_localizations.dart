@@ -21070,6 +21070,66 @@ abstract class AppLocalizations {
   /// **'The on-device model couldn\'t complete the request. Try again.'**
   String get aiOnDeviceFailed;
 
+  /// No description provided for @aiOnDeviceSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Source'**
+  String get aiOnDeviceSourceTitle;
+
+  /// No description provided for @aiOnDeviceSourceRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · switches to the next site if one is unreachable'**
+  String aiOnDeviceSourceRow(String source);
+
+  /// No description provided for @aiOnDeviceSourceAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get aiOnDeviceSourceAutomatic;
+
+  /// No description provided for @aiOnDeviceSourceAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the site that worked last time'**
+  String get aiOnDeviceSourceAutomaticHint;
+
+  /// No description provided for @aiOnDeviceSourceModelScope.
+  ///
+  /// In en, this message translates to:
+  /// **'ModelScope'**
+  String get aiOnDeviceSourceModelScope;
+
+  /// No description provided for @aiOnDeviceSourceModelScopeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reachable from mainland China without a proxy'**
+  String get aiOnDeviceSourceModelScopeHint;
+
+  /// No description provided for @aiOnDeviceSourceHuggingFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Hugging Face'**
+  String get aiOnDeviceSourceHuggingFace;
+
+  /// No description provided for @aiOnDeviceSourceHuggingFaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the model authors publish the files'**
+  String get aiOnDeviceSourceHuggingFaceHint;
+
+  /// No description provided for @aiOnDeviceConnectingSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {source}…'**
+  String aiOnDeviceConnectingSource(String source);
+
+  /// No description provided for @aiOnDeviceDownloadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String aiOnDeviceDownloadSource(String source);
+
   /// No description provided for @smartBillingGroupAiAndTasks.
   ///
   /// In en, this message translates to:

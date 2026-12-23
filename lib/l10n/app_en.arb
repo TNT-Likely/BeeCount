@@ -6207,6 +6207,37 @@
   "aiOnDeviceContextTooLong": "This conversation is too long for the on-device model. Shorten your request or start a new chat.",
   "aiOnDeviceTimedOut": "The on-device model timed out. Try again.",
   "aiOnDeviceFailed": "The on-device model couldn't complete the request. Try again.",
+  "aiOnDeviceSourceTitle": "Download Source",
+  "aiOnDeviceSourceRow": "{source} · switches to the next site if one is unreachable",
+  "@aiOnDeviceSourceRow": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSourceAutomatic": "Automatic",
+  "aiOnDeviceSourceAutomaticHint": "Uses the site that worked last time",
+  "aiOnDeviceSourceModelScope": "ModelScope",
+  "aiOnDeviceSourceModelScopeHint": "Reachable from mainland China without a proxy",
+  "aiOnDeviceSourceHuggingFace": "Hugging Face",
+  "aiOnDeviceSourceHuggingFaceHint": "Where the model authors publish the files",
+  "aiOnDeviceConnectingSource": "Connecting to {source}…",
+  "@aiOnDeviceConnectingSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceDownloadSource": "Source: {source}",
+  "@aiOnDeviceDownloadSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "smartBillingGroupAiAndTasks": "AI & Tasks",
   "smartBillingGroupExecution": "Recognition & Saving",
   "smartBillingGroupAutomation": "System Automation",

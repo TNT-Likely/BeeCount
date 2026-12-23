@@ -9,25 +9,33 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../services/system/logger_service.dart';
+import 'model_download_source.dart';
 import 'native_local_model.dart';
 import 'native_local_speech.dart';
 
+export 'model_download_source.dart'
+    show ModelDownloadFamily, ModelDownloadSource, ModelDownloadSourceStore;
 export 'native_local_model.dart' show LocalInferenceError, LocalTextGeneration;
 
-typedef _ModelFile = ({
+typedef ModelFile = ({
   String sourceName,
   String cacheName,
   int size,
   String hash,
 });
 
-typedef _ModelArtifact = ({
+/// 同一份文件在某个站点的位置，[revision] 是该站点上固定的提交号。
+typedef ModelOrigin = ({String repository, String revision});
+
+typedef ModelArtifact = ({
   String name,
-  String repository,
   String sizeLabel,
-  String revision,
-  List<_ModelFile> files,
+  ModelOrigin huggingFace,
+  List<ModelOrigin> modelScope,
+  List<ModelFile> files,
 });
+
+typedef _Candidate = ({ModelDownloadFamily family, String origin, String url});
 
 enum OnDeviceModelPhase {
   unavailable,
@@ -44,27 +52,52 @@ enum OnDeviceModelPhase {
 Future<String> _digest(String path) => Isolate.run(
     () async => (await sha256.bind(File(path).openRead()).first).toString());
 
+final _contentRange =
+    RegExp(r'^bytes (\d+)-(\d+)/(\d+)$', caseSensitive: false);
+
 class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
-  OnDeviceModel(
-      {required this.runtime,
-      required Future<Directory> Function() cacheDirectory})
-      : _cacheDirectory = cacheDirectory,
+  OnDeviceModel({
+    required this.runtime,
+    required Future<Directory> Function() cacheDirectory,
+    ModelDownloadSourceStore? sources,
+  })  : _cacheDirectory = cacheDirectory,
         _recognizer = null,
-        _artifact = _candidate;
+        _artifact = _candidate,
+        _sources = sources ?? downloadSources,
+        _client = Dio.new;
+
+  /// 仅供测试：使用给定的文件清单、下载源和 HTTP 客户端。
+  @visibleForTesting
+  OnDeviceModel.forTesting({
+    required this.runtime,
+    required ModelArtifact artifact,
+    required Future<Directory> Function() cacheDirectory,
+    required ModelDownloadSourceStore sources,
+    required Dio Function(BaseOptions options) client,
+  })  : _cacheDirectory = cacheDirectory,
+        _recognizer = null,
+        _artifact = artifact,
+        _sources = sources,
+        _client = client;
 
   OnDeviceModel._projector(this.runtime)
       : _cacheDirectory = getApplicationCacheDirectory,
         _recognizer = null,
-        _artifact = _visionArtifact;
+        _artifact = _visionArtifact,
+        _sources = downloadSources,
+        _client = Dio.new;
 
   OnDeviceModel._speech(this._recognizer)
       : runtime = null,
         _cacheDirectory = getApplicationCacheDirectory,
-        _artifact = _speechArtifact;
+        _artifact = _speechArtifact,
+        _sources = downloadSources,
+        _client = Dio.new;
 
   static final shared = _createMobileModel();
   static final visionProjector = _createProjector();
   static final speechModel = _createSpeechModel();
+  static final downloadSources = ModelDownloadSourceStore();
 
   static OnDeviceModel _createSpeechModel() {
     final model = OnDeviceModel._speech(
@@ -101,11 +134,21 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     return model;
   }
 
-  static const _ModelArtifact _base2b = (
-    name: 'Qwen3.5 2B',
+  // 每个模型先从 Hugging Face 下载，连不上时改用魔搭上的同一份文件。
+  // 两边内容逐字节相同，下载后按同一个 SHA-256 校验。
+  static const ModelOrigin _qwen2bHuggingFace = (
     repository: 'unsloth/Qwen3.5-2B-GGUF',
-    sizeLabel: '1.28 GB',
     revision: 'f6d5376be1edb4d416d56da11e5397a961aca8ae',
+  );
+  static const ModelOrigin _qwen2bModelScope = (
+    repository: 'unsloth/Qwen3.5-2B-GGUF',
+    revision: '90057e31161eb95cc0bc1413c4f53b44de9b49c8',
+  );
+  static const ModelArtifact _base2b = (
+    name: 'Qwen3.5 2B',
+    sizeLabel: '1.28 GB',
+    huggingFace: _qwen2bHuggingFace,
+    modelScope: [_qwen2bModelScope],
     files: [
       (
         sourceName: 'Qwen3.5-2B-Q4_K_M.gguf',
@@ -116,11 +159,11 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
       ),
     ],
   );
-  static final _ModelArtifact _visionArtifact = (
+  static final ModelArtifact _visionArtifact = (
     name: _base2b.name,
-    repository: _base2b.repository,
     sizeLabel: '668 MB',
-    revision: _base2b.revision,
+    huggingFace: _base2b.huggingFace,
+    modelScope: _base2b.modelScope,
     files: [
       (
         sourceName: 'mmproj-F16.gguf',
@@ -132,45 +175,68 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     ],
   );
   static const _speechPrefix = 'SenseVoiceSmall-int8-2365bae';
-  static const _ModelFile _speechWeights = (
+  static const ModelFile _speechWeights = (
     sourceName: 'model.int8.onnx',
     cacheName: '$_speechPrefix.onnx',
     size: 239233841,
     hash: 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
   );
-  static const _ModelFile _speechTokens = (
+  static const ModelFile _speechTokens = (
     sourceName: 'tokens.txt',
     cacheName: '$_speechPrefix.tokens.txt',
     size: 315894,
     hash: 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc',
   );
-  static const _ModelFile _speechSample = (
+  static const ModelFile _speechSample = (
     sourceName: 'test_wavs/zh.wav',
     cacheName: '$_speechPrefix.sample.wav',
     size: 178988,
     hash: 'b77f1794fe374a0ba1ee1dc458bfaf9349496cbbfc32780c50ba3c5a7ad8e373',
   );
-  static const _ModelArtifact _speechArtifact = (
+  static const ModelArtifact _speechArtifact = (
     name: 'SenseVoice Small',
-    repository: 'csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',
-    revision: '2365baeacb507f821a0c8120fcee3d484dba7a07',
     sizeLabel: '240 MB',
+    huggingFace: (
+      repository:
+          'csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',
+      revision: '2365baeacb507f821a0c8120fcee3d484dba7a07',
+    ),
+    // 作者仓库没有镜像到魔搭，用的是魔搭上内容相同的两份副本。
+    modelScope: [
+      (
+        repository: 'WEAAEW/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',
+        revision: '59ee0bceb05d61d4148341323e509db2899bd9a2',
+      ),
+      (
+        repository:
+            'mariolux/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',
+        revision: '99b4224019087e0856cff3f5debbe5a8bb9bc3aa',
+      ),
+    ],
     files: [_speechWeights, _speechTokens, _speechSample],
   );
-  static const _ModelArtifact _candidate =
+  static const ModelArtifact _candidate =
       String.fromEnvironment('BEECOUNT_LOCAL_AI_MODEL') == '0.8b'
           ? (
               name: 'Qwen3.5 0.8B',
-              repository: 'unsloth/Qwen3.5-0.8B-GGUF',
               sizeLabel: '533 MB',
-              revision: '5aea8824cba95d22990acc6ea66c2c1909530650',
+              huggingFace: (
+                repository: 'unsloth/Qwen3.5-0.8B-GGUF',
+                revision: '5aea8824cba95d22990acc6ea66c2c1909530650',
+              ),
+              modelScope: [
+                (
+                  repository: 'unsloth/Qwen3.5-0.8B-GGUF',
+                  revision: '88467eb7c8e3b6e7894c794f373050d4dbc6ae8a',
+                ),
+              ],
               files: [
                 (
                   sourceName: 'Qwen3.5-0.8B-Q4_K_M.gguf',
                   cacheName: 'Qwen3.5-0.8B-5aea882.gguf',
                   size: 532517120,
                   hash:
-                      'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517',
+                      'bd258782e35f7f458f8aced1adc035e6e92e89bc735ba3be3d8d38a06121dc517',
                 ),
               ],
             )
@@ -182,14 +248,12 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
   static String get speechDisplayName => _speechArtifact.name;
   static String get speechDisplaySize => _speechArtifact.sizeLabel;
 
-  String _urlFor(_ModelFile file) =>
-      'https://huggingface.co/${_artifact.repository}/resolve/'
-      '${_artifact.revision}/${file.sourceName}';
-
   final NativeLocalModel? runtime;
   final NativeLocalSpeech? _recognizer;
-  final _ModelArtifact _artifact;
+  final ModelArtifact _artifact;
   final Future<Directory> Function() _cacheDirectory;
+  final ModelDownloadSourceStore _sources;
+  final Dio Function(BaseOptions options) _client;
   Future<Directory>? _directory;
   Future<void>? _download;
   CancelToken? _cancel;
@@ -197,6 +261,8 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
   static bool _clearingStorage = false;
   OnDeviceModelPhase _phase = OnDeviceModelPhase.missing;
   int _downloaded = 0;
+  ModelDownloadFamily? _activeSource;
+  bool _connecting = false;
 
   bool get supported => runtime != null || _recognizer != null;
   OnDeviceModelPhase get phase =>
@@ -205,6 +271,12 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
       _artifact.files.fold(0, (sum, file) => sum + file.size);
   double get progress => _downloaded / _totalSize;
   bool get _blocked => _removing || _clearingStorage;
+
+  /// 正在连接或下载时使用的站点，其余时间为 null。
+  ModelDownloadFamily? get activeSource => _activeSource;
+
+  /// 已发出请求、还没收到响应。
+  bool get connecting => _connecting;
 
   Future<Directory> get _modelDirectory =>
       _directory ??= _openDirectory().catchError(
@@ -230,12 +302,12 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     return models;
   }
 
-  Future<File> _fileFor(_ModelFile spec) async =>
+  Future<File> _fileFor(ModelFile spec) async =>
       File(p.join((await _modelDirectory).path, spec.cacheName));
 
   Future<File> get _file => _fileFor(_artifact.files.first);
 
-  static Future<bool> _isInstalled(File file, _ModelFile spec) async {
+  static Future<bool> _isInstalled(File file, ModelFile spec) async {
     final stat = await file.stat();
     return stat.type == FileSystemEntityType.file && stat.size == spec.size;
   }
@@ -292,13 +364,15 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _install() async {
     final cancel = CancelToken();
     _cancel = cancel;
-    final dio = Dio(BaseOptions(
+    final dio = _client(BaseOptions(
       connectTimeout: const Duration(seconds: 12),
       receiveTimeout: const Duration(seconds: 25),
       maxRedirects: 6,
       headers: {HttpHeaders.acceptEncodingHeader: 'identity'},
     ));
     try {
+      await _sources.load();
+      final unusable = <String>{};
       _downloaded = 0;
       for (final spec in _artifact.files) {
         final file = await _fileFor(spec);
@@ -306,7 +380,7 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
           _downloaded += spec.size;
           continue;
         }
-        final failure = await _downloadFile(dio, cancel, file, spec);
+        final failure = await _downloadFile(dio, cancel, file, spec, unusable);
         if (failure != null) return _setPhase(failure);
       }
       _setPhase(OnDeviceModelPhase.ready);
@@ -321,76 +395,163 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
           : OnDeviceModelPhase.networkError);
     } on FileSystemException {
       _setPhase(OnDeviceModelPhase.storageError);
-    } on HttpException {
-      logger.debug('OnDeviceModel', '模型下载连接结束');
+    } on IOException catch (error) {
+      logger.debug('OnDeviceModel', '模型下载连接结束', {
+        'cause': error.runtimeType.toString(),
+      });
       _setPhase(cancel.isCancelled
           ? OnDeviceModelPhase.paused
           : OnDeviceModelPhase.networkError);
     } finally {
       dio.close(force: true);
+      if (_activeSource != null || _connecting) {
+        _activeSource = null;
+        _connecting = false;
+        notifyListeners();
+      }
     }
   }
 
+  Iterable<_Candidate> _candidates(ModelFile spec, Set<String> unusable) sync* {
+    for (final family in _sources.order) {
+      final origins = switch (family) {
+        ModelDownloadFamily.huggingFace => [_artifact.huggingFace],
+        ModelDownloadFamily.modelScope => _artifact.modelScope,
+      };
+      for (final origin in origins) {
+        final key = '${family.name}:${origin.repository}@${origin.revision}';
+        if (unusable.contains(key)) continue;
+        final site = switch (family) {
+          ModelDownloadFamily.huggingFace => 'https://huggingface.co',
+          ModelDownloadFamily.modelScope => 'https://modelscope.cn/models',
+        };
+        yield (
+          family: family,
+          origin: key,
+          url: '$site/${origin.repository}/resolve/'
+              '${origin.revision}/${spec.sourceName}',
+        );
+      }
+    }
+  }
+
+  /// 响应体从文件的哪个字节开始；不是这份文件的预期内容时返回 null。
+  int? _bodyStart(Response<ResponseBody> response, ModelFile spec, int offset) {
+    final status = response.statusCode;
+    if (status != 200 && status != 206) return null;
+    final headers = response.headers;
+    final match =
+        _contentRange.firstMatch(headers.value('content-range') ?? '');
+    // 魔搭上的小文件带 Range 请求时返回 200 加 Content-Range，状态码不能说明是否续传。
+    final start = match == null ? 0 : int.parse(match[1]!);
+    final end = match == null ? spec.size - 1 : int.parse(match[2]!);
+    final total = match == null ? spec.size : int.parse(match[3]!);
+    final length = int.tryParse(headers.value('content-length') ?? '');
+    final consistent = total == spec.size &&
+        end == spec.size - 1 &&
+        (length == null || length == spec.size - start);
+    return consistent && (start == 0 || start == offset) ? start : null;
+  }
+
+  /// 依次尝试各个下载位置：连不上或拿到的文件对不上就换下一个，
+  /// 下到一半断开则照旧停在中断处，等待继续下载。
   Future<OnDeviceModelPhase?> _downloadFile(
-      Dio dio, CancelToken cancel, File file, _ModelFile spec) async {
+    Dio dio,
+    CancelToken cancel,
+    File file,
+    ModelFile spec,
+    Set<String> unusable,
+  ) async {
     final before = _downloaded;
     final partial = File('${file.path}.part');
-    final storedSize = (await partial.stat()).size;
-    final offset = storedSize >= 0 && storedSize <= spec.size ? storedSize : 0;
-    _downloaded = before + offset;
-    if (offset != spec.size) {
-      _setPhase(OnDeviceModelPhase.downloading);
-      final response = await dio.get<ResponseBody>(
-        _urlFor(spec),
-        cancelToken: cancel,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: {if (offset > 0) 'Range': 'bytes=$offset-'},
-        ),
-      );
-      final resumed = response.statusCode == 206 && offset > 0;
-      final range = response.headers.value('content-range');
-      if ((resumed && range != 'bytes $offset-${spec.size - 1}/${spec.size}') ||
-          (!resumed && response.statusCode != 200)) {
-        return _discardPartial(partial, before);
-      }
-      _downloaded = before + (resumed ? offset : 0);
-      final sink = await partial.open(
-        mode: resumed ? FileMode.writeOnlyAppend : FileMode.writeOnly,
-      );
-      final clock = Stopwatch()..start();
-      var invalidLength = false;
-      try {
-        await for (final chunk in response.data!.stream) {
-          if (cancel.isCancelled) throw cancel.cancelError!;
-          if (_downloaded - before + chunk.length > spec.size) {
-            invalidLength = true;
-            break;
-          }
-          await sink.writeFrom(chunk);
-          _downloaded += chunk.length;
-          if (clock.elapsedMilliseconds >= 150) {
-            clock.reset();
-            notifyListeners();
-          }
+    final candidates = _candidates(spec, unusable).toList();
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      // 最后一个位置失败时不再换源，结果与只有一个下载位置时相同。
+      final last = i == candidates.length - 1;
+      final stored = (await partial.stat()).size;
+      final offset = stored >= 0 && stored <= spec.size ? stored : 0;
+      _downloaded = before + offset;
+      var overflow = false;
+      if (offset != spec.size) {
+        _activeSource = candidate.family;
+        _connecting = true;
+        _setPhase(OnDeviceModelPhase.downloading);
+        final Response<ResponseBody> response;
+        try {
+          response = await dio.get<ResponseBody>(
+            candidate.url,
+            cancelToken: cancel,
+            options: Options(
+              responseType: ResponseType.stream,
+              headers: {if (offset > 0) 'Range': 'bytes=$offset-'},
+            ),
+          );
+        } on DioException catch (error) {
+          if (last || error.type == DioExceptionType.cancel) rethrow;
+          logger.debug('OnDeviceModel', '下载位置不可用，换下一个', {
+            'source': candidate.family.name,
+            'status': error.response?.statusCode,
+            'type': error.type.name,
+          });
+          continue;
         }
-        await sink.flush();
-      } finally {
-        await sink.close();
+        final start = _bodyStart(response, spec, offset);
+        _connecting = false;
+        notifyListeners();
+        if (start == null) {
+          response.data!.stream.listen(null).cancel();
+          if (last) return _discardPartial(partial, before);
+          unusable.add(candidate.origin);
+          continue;
+        }
+        _sources.reached(candidate.family);
+        _downloaded = before + start;
+        final sink = await partial.open(
+          mode: start > 0 ? FileMode.writeOnlyAppend : FileMode.writeOnly,
+        );
+        final clock = Stopwatch()..start();
+        try {
+          await for (final chunk in response.data!.stream) {
+            if (cancel.isCancelled) throw cancel.cancelError!;
+            if (_downloaded - before + chunk.length > spec.size) {
+              overflow = true;
+              break;
+            }
+            await sink.writeFrom(chunk);
+            _downloaded += chunk.length;
+            if (clock.elapsedMilliseconds >= 150) {
+              clock.reset();
+              notifyListeners();
+            }
+          }
+          await sink.flush();
+        } finally {
+          await sink.close();
+        }
+        if (overflow) {
+          await _discardPartial(partial, before);
+          if (last) return OnDeviceModelPhase.integrityError;
+          unusable.add(candidate.origin);
+          continue;
+        }
       }
-      if (invalidLength) return _discardPartial(partial, before);
+      if (cancel.isCancelled) return OnDeviceModelPhase.paused;
+      _setPhase(OnDeviceModelPhase.verifying);
+      if (await partial.length() != spec.size) {
+        return OnDeviceModelPhase.networkError;
+      }
+      if (await _digest(partial.path) != spec.hash) {
+        await _discardPartial(partial, before);
+        if (last) return OnDeviceModelPhase.integrityError;
+        unusable.add(candidate.origin);
+        continue;
+      }
+      if (cancel.isCancelled) return OnDeviceModelPhase.paused;
+      await partial.rename(file.path);
+      return null;
     }
-    if (cancel.isCancelled) return OnDeviceModelPhase.paused;
-    _setPhase(OnDeviceModelPhase.verifying);
-    if (await partial.length() != spec.size) {
-      return OnDeviceModelPhase.networkError;
-    }
-    if (await _digest(partial.path) != spec.hash) {
-      return _discardPartial(partial, before);
-    }
-    if (cancel.isCancelled) return OnDeviceModelPhase.paused;
-    await partial.rename(file.path);
-    return null;
+    return OnDeviceModelPhase.integrityError;
   }
 
   Future<OnDeviceModelPhase> _discardPartial(File partial, int before) async {

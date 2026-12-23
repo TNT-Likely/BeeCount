@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
@@ -23,18 +25,58 @@ extension OnDeviceModelPhaseLabel on OnDeviceModelPhase {
       };
 }
 
+extension on ModelDownloadFamily {
+  String label(AppLocalizations l) => switch (this) {
+        ModelDownloadFamily.huggingFace => l.aiOnDeviceSourceHuggingFace,
+        ModelDownloadFamily.modelScope => l.aiOnDeviceSourceModelScope,
+      };
+}
+
+extension on ModelDownloadSource {
+  String label(AppLocalizations l) => switch (this) {
+        ModelDownloadSource.automatic => l.aiOnDeviceSourceAutomatic,
+        ModelDownloadSource.modelScope => l.aiOnDeviceSourceModelScope,
+        ModelDownloadSource.huggingFace => l.aiOnDeviceSourceHuggingFace,
+      };
+
+  String hint(AppLocalizations l) => switch (this) {
+        ModelDownloadSource.automatic => l.aiOnDeviceSourceAutomaticHint,
+        ModelDownloadSource.modelScope => l.aiOnDeviceSourceModelScopeHint,
+        ModelDownloadSource.huggingFace => l.aiOnDeviceSourceHuggingFaceHint,
+      };
+}
+
 class OnDeviceModelPage extends StatefulWidget {
-  const OnDeviceModelPage({super.key});
+  const OnDeviceModelPage({super.key})
+      : base = null,
+        projector = null,
+        speech = null,
+        sources = null;
+
+  /// 仅供测试：换入可控的模型包和下载源存储。
+  @visibleForTesting
+  const OnDeviceModelPage.forTesting({
+    super.key,
+    required this.base,
+    required this.projector,
+    required this.speech,
+    required this.sources,
+  });
+
+  final OnDeviceModel? base, projector, speech;
+  final ModelDownloadSourceStore? sources;
 
   @override
   State<OnDeviceModelPage> createState() => _OnDeviceModelPageState();
 }
 
 class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
-  final _base = OnDeviceModel.shared;
-  final _projector = OnDeviceModel.visionProjector;
-  final _speech = OnDeviceModel.speechModel;
-  late final _packages = Listenable.merge([_base, _projector, _speech]);
+  late final _base = widget.base ?? OnDeviceModel.shared;
+  late final _projector = widget.projector ?? OnDeviceModel.visionProjector;
+  late final _speech = widget.speech ?? OnDeviceModel.speechModel;
+  late final _sources = widget.sources ?? OnDeviceModel.downloadSources;
+  late final _packages =
+      Listenable.merge([_base, _projector, _speech, _sources]);
   OnDeviceModel? _testing;
   OnDeviceModel? _removing;
   final _testResults = <OnDeviceModel, String>{};
@@ -44,6 +86,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_sources.load());
     _base.refresh();
     _projector.refresh();
     _speech.refresh();
@@ -156,10 +199,56 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
                   _packageCard(context, _speech, AICapabilityType.speech),
                   Text(l.aiOnDeviceSpeechChooseHint, style: hintStyle),
                 ],
+                if (_base.supported) _sourceRow(context),
               ]),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sourceRow(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return BeeSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: BeeMenuRow(
+        title: l.aiOnDeviceSourceTitle,
+        subtitle: l.aiOnDeviceSourceRow(_sources.choice.label(l)),
+        leading: const BeeLineIcon('Globe'),
+        onTap: () => _chooseSource(context),
+      ),
+    );
+  }
+
+  void _chooseSource(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => BeeDialog(
+        title: Text(l.aiOnDeviceSourceTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final source in ModelDownloadSource.values)
+              BeeMenuRow(
+                title: source.label(l),
+                subtitle: source.hint(l),
+                selected: source == _sources.choice,
+                leading: BeeLineIcon(
+                    source == _sources.choice ? 'CircleCheck' : 'Circle',
+                    size: 20),
+                // 菜单行默认带箭头，这里只在当前项上打勾。
+                trailing: source == _sources.choice
+                    ? const BeeLineIcon('Check', size: 18)
+                    : const SizedBox.shrink(),
+                onTap: () {
+                  Navigator.pop(dialog);
+                  unawaited(_sources.select(source));
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -203,6 +292,8 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
     final ready = phase == OnDeviceModelPhase.ready;
     final downloading = phase == OnDeviceModelPhase.downloading;
     final verifying = phase == OnDeviceModelPhase.verifying;
+    // 只在下载时说明连的是哪个站点，连上之前先说正在连接。
+    final site = downloading ? model.activeSource : null;
     return BeeSurface(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -233,6 +324,15 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
             LinearProgressIndicator(
               value: verifying ? null : model.progress,
               semanticsLabel: phase.label(l),
+            ),
+          ],
+          if (site != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              model.connecting
+                  ? l.aiOnDeviceConnectingSource(site.label(l))
+                  : l.aiOnDeviceDownloadSource(site.label(l)),
+              style: theme.textTheme.bodySmall,
             ),
           ],
           if (model.supported) ...[

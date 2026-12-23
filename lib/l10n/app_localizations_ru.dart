@@ -11848,6 +11848,42 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiOnDeviceFailed => 'The on-device model couldn\'t complete the request. Try again.';
 
   @override
+  String get aiOnDeviceSourceTitle => 'Download Source';
+
+  @override
+  String aiOnDeviceSourceRow(String source) {
+    return '$source · switches to the next site if one is unreachable';
+  }
+
+  @override
+  String get aiOnDeviceSourceAutomatic => 'Automatic';
+
+  @override
+  String get aiOnDeviceSourceAutomaticHint => 'Uses the site that worked last time';
+
+  @override
+  String get aiOnDeviceSourceModelScope => 'ModelScope';
+
+  @override
+  String get aiOnDeviceSourceModelScopeHint => 'Reachable from mainland China without a proxy';
+
+  @override
+  String get aiOnDeviceSourceHuggingFace => 'Hugging Face';
+
+  @override
+  String get aiOnDeviceSourceHuggingFaceHint => 'Where the model authors publish the files';
+
+  @override
+  String aiOnDeviceConnectingSource(String source) {
+    return 'Connecting to $source…';
+  }
+
+  @override
+  String aiOnDeviceDownloadSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
   String get smartBillingGroupAiAndTasks => 'AI & Tasks';
 
   @override
