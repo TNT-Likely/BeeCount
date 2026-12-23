@@ -349,6 +349,10 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 
 </details>
 
+### 隐私政策
+
+隐私政策与数据说明详见官网：[隐私政策](https://count.beejz.com/privacy)。
+
 ## 📦 相关生态
 
 ### 官方项目

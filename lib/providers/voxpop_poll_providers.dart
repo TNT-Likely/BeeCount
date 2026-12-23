@@ -1,8 +1,6 @@
-import 'dart:io' show Platform;
 import 'dart:ui' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/polls/voxpop_activity_store.dart';
 import '../services/polls/voxpop_poll_service.dart';
 import '../services/system/logger_service.dart';
 import '../utils/app_channel.dart';
@@ -75,8 +73,6 @@ final voxPopPollStateProvider =
   (ref) => VoxPopPollNotifier(
     client: ref.read(voxPopPollClientProvider),
     channel: ref.read(voxPopAppChannelProvider),
-    activityEnabled: AppChannelConfig.voxPopActivityEnabled &&
-        (Platform.isIOS || Platform.isAndroid),
   ),
 );
 
@@ -84,27 +80,19 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
   VoxPopPollNotifier({
     required this.client,
     required this.channel,
-    this.activityEnabled = false,
     DateTime Function()? clock,
   })  : _clock = clock ?? DateTime.now,
         super(const VoxPopPollState());
 
+  static const String _legacyActivityKeyPrefix = 'voxpop_activity_';
+
   final VoxPopPollClient client;
   final String channel;
-  final bool activityEnabled;
   final DateTime Function() _clock;
   bool _fetching = false;
 
   Future<VoxPopPollStore> _store() async =>
       VoxPopPollStore(await SharedPreferences.getInstance());
-
-  VoxPopActivityStore _activityStore(SharedPreferences prefs) =>
-      VoxPopActivityStore(
-        prefs,
-        baseUrl: client.baseUrl,
-        app: client.appSlug,
-        channel: channel,
-      );
 
   /// 立即从本地缓存恢复投票状态，不发起网络请求。
   Future<void> loadCached() async {
@@ -118,24 +106,27 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
         bannerCooldownAt: store.readBannerCooldownAt(),
         loaded: true,
       );
+      await _cleanupLegacyActivityKeys(store.prefs);
     } catch (e) {
       logger.warning('VoxPop', '加载本地投票状态失败: $e');
     }
   }
 
-  /// 本地记录一次 App 打开（离线也会计入，等下次拉取投票时顺路匿名汇总）。
-  Future<void> recordAppOpen({required bool isColdStart}) async {
-    if (!activityEnabled) return;
+  Future<void> _cleanupLegacyActivityKeys(SharedPreferences prefs) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await _activityStore(prefs)
-          .recordOpen(_clock(), isColdStart: isColdStart);
-    } catch (e) {
-      logger.warning('VoxPop', '记录本地打开次数失败: $e');
+      final legacyKeys = prefs
+          .getKeys()
+          .where((key) => key.startsWith(_legacyActivityKeyPrefix))
+          .toList();
+      for (final key in legacyKeys) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // 静默忽略旧版本遗留键清理异常，不影响缓存恢复
     }
   }
 
-  /// 按节流策略向 VoxPop 拉取进行中投票；顺路携带方案 B 零 ID 周期与打开计数，断网静默。
+  /// 按 3 小时节流策略向 VoxPop 拉取进行中投票，断网静默。
   Future<void> refreshIfNeeded({
     required Locale locale,
     bool force = false,
@@ -156,27 +147,10 @@ class VoxPopPollNotifier extends StateNotifier<VoxPopPollState> {
       final now = _clock();
       if (!store.shouldFetch(now, force: force)) return;
       final lang = locale.languageCode == 'en' ? 'en' : 'zh';
-      final activityStore =
-          activityEnabled ? _activityStore(store.prefs) : null;
-      VoxPopActivityBatch? activity;
-      try {
-        activity = await activityStore?.prepare(now);
-      } catch (e) {
-        logger.warning('VoxPop', '准备活动批次失败: $e');
-      }
       final feed = await client.fetchActivePolls(
         channel: channel,
         lang: lang,
-        activity: activity,
       );
-      final ack = feed.activityAck;
-      if (ack != null && ack == activity?.id) {
-        try {
-          await activityStore?.acknowledge(ack);
-        } catch (e) {
-          logger.warning('VoxPop', '保存活动批次确认失败: $e');
-        }
-      }
       final polls = feed.polls;
       await store.writeCachedPolls(polls, now);
       if (!mounted) return;

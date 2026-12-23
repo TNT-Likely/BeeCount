@@ -349,6 +349,10 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 
 </details>
 
+### Privacy Policy
+
+For details on how your data is handled, see our [Privacy Policy](https://count.beejz.com/en/privacy).
+
 ## 📦 Ecosystem
 
 ### Official Projects

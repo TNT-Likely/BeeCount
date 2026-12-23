@@ -134,6 +134,66 @@ class PollWebViewPage extends ConsumerStatefulWidget {
 
   final VoxPopPoll poll;
 
+  static bool _isLocalTestHost(String host) =>
+      host == 'localhost' || host == '127.0.0.1';
+
+  /// 校验内嵌投票 WebView 的导航目标是否在允许的白名单内。
+  ///
+  /// - 放行 `about:` 无 host 内部跳转（如 `about:blank`，供内嵌页/Turnstile iframe 使用）；
+  /// - 若 `initialUri` 本身是本地调试/QA 地址（`http://localhost` / `http://127.0.0.1`），
+  ///   允许同 scheme+host 导航；
+  /// - 其余导航必须使用 `https`，且 host 为 `initialHost`、`beejz.com`、
+  ///   `*.beejz.com` 或 `challenges.cloudflare.com`（Cloudflare Turnstile 人机校验）。
+  @visibleForTesting
+  static bool isAllowedNavigation(Uri? target, Uri? initialUri) {
+    if (target == null) return false;
+    final scheme = target.scheme.toLowerCase();
+    final host = target.host.toLowerCase();
+    if (scheme == 'about' && host.isEmpty) return true;
+    if (host.isEmpty) return false;
+
+    final initialScheme = initialUri?.scheme.toLowerCase() ?? '';
+    final initialHost = initialUri?.host.toLowerCase() ?? '';
+
+    // 兼容本地调试 / 隔离 QA 使用 http://localhost 或 http://127.0.0.1
+    if (scheme == 'http' &&
+        initialScheme == 'http' &&
+        _isLocalTestHost(initialHost) &&
+        host == initialHost) {
+      return true;
+    }
+
+    if (scheme != 'https') return false;
+    if (initialScheme == 'https' &&
+        initialHost.isNotEmpty &&
+        host == initialHost) {
+      return true;
+    }
+    if (host == 'beejz.com' ||
+        (host.endsWith('.beejz.com') &&
+            host.length > '.beejz.com'.length &&
+            !host.startsWith('.'))) {
+      return true;
+    }
+    // 允许 Cloudflare Turnstile 人机校验域在内嵌页正常加载
+    if (host == 'challenges.cloudflare.com') return true;
+    return false;
+  }
+
+  /// 外链转交系统浏览器前校验协议，仅放行安全的外部 URI（`https`/`http`/`mailto`）。
+  @visibleForTesting
+  static bool isSafeExternalUri(Uri? uri) {
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'http') {
+      return uri.host.isNotEmpty;
+    }
+    if (scheme == 'mailto') {
+      return uri.path.isNotEmpty;
+    }
+    return false;
+  }
+
   @override
   ConsumerState<PollWebViewPage> createState() => _PollWebViewPageState();
 }
@@ -147,17 +207,6 @@ class _PollWebViewPageState extends ConsumerState<PollWebViewPage> {
   static String _hex(Color c) => [c.r, c.g, c.b]
       .map((v) => ((v * 255).round() & 0xff).toRadixString(16).padLeft(2, '0'))
       .join();
-
-  bool _isAllowedHost(String host) {
-    if (host.isEmpty) return true;
-    final lower = host.toLowerCase();
-    final initialHost = _embedUri?.host.toLowerCase() ?? '';
-    if (initialHost.isNotEmpty && lower == initialHost) return true;
-    if (lower == 'beejz.com' || lower.endsWith('.beejz.com')) return true;
-    // 允许 Cloudflare Turnstile 人机校验域在内嵌页正常加载
-    if (lower == 'challenges.cloudflare.com') return true;
-    return false;
-  }
 
   void _handleBridgeMessage(JavaScriptMessage message) {
     try {
@@ -216,12 +265,11 @@ class _PollWebViewPageState extends ConsumerState<PollWebViewPage> {
         },
         onNavigationRequest: (request) {
           final target = Uri.tryParse(request.url);
-          final host = target?.host ?? '';
-          if (_isAllowedHost(host)) {
+          if (PollWebViewPage.isAllowedNavigation(target, _embedUri)) {
             return NavigationDecision.navigate;
           }
-          if (target != null) {
-            unawaited(launchUrl(target, mode: LaunchMode.externalApplication));
+          if (PollWebViewPage.isSafeExternalUri(target)) {
+            unawaited(launchUrl(target!, mode: LaunchMode.externalApplication));
           }
           return NavigationDecision.prevent;
         },
@@ -236,10 +284,13 @@ class _PollWebViewPageState extends ConsumerState<PollWebViewPage> {
   }
 
   Future<void> _openInBrowser() async {
-    await launchUrl(
-      widget.poll.buildBrowserUri(),
-      mode: LaunchMode.externalApplication,
-    );
+    final uri = widget.poll.buildBrowserUri();
+    if (PollWebViewPage.isSafeExternalUri(uri)) {
+      await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+    }
   }
 
   @override

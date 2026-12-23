@@ -412,7 +412,7 @@ final aiAssistantEnabledProvider =
   final prefs = await SharedPreferences.getInstance();
   final link = ref.keepAlive();
   ref.onDispose(() => link.close());
-  return prefs.getBool(AIConstants.keyAiBillExtractionEnabled) ?? true; // 默认开启
+  return prefs.getBool(AIConstants.keyAiBillExtractionEnabled) ?? false; // 默认关闭，与 AIConfigNotifier 一致
 });
 
 class AIAssistantSetter {
