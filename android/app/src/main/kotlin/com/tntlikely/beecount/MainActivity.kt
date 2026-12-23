@@ -184,6 +184,14 @@ class MainActivity: FlutterFragmentActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.beecount.device_time_zone")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "identifier" -> result.success(java.util.TimeZone.getDefault().id)
+                    else -> result.notImplemented()
+                }
+            }
+
         // 截图监听的MethodChannel
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SCREENSHOT_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

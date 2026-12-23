@@ -105,7 +105,7 @@ class HomeHeaderBinding extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final style = ref.watch(homeSummaryStyleProvider);
     ref.watch(headerStyleProvider);
-    final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? true;
+    final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
         ref.watch(aiTaskSummaryProvider).totalCount > 0;

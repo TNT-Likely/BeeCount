@@ -28,6 +28,7 @@
 <p>
   <a href="https://count.beejz.com/en/">🌐 Website</a> ·
   <a href="https://count.beejz.com/en/docs/intro">📖 Docs</a> ·
+  <a href="https://count.beejz.com/en/privacy">🔒 Privacy</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a> ·
   <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
   <a href="https://t.me/beecount">💬 Telegram</a> ·
@@ -314,6 +315,7 @@ Address: `TKBV69B2AoU67p3vDhnJUbMJtZ1DxuUF5C`
   <table align="left"><tr><td align="center"><a href="https://github.com/SeanHuang413"><img src="https://github.com/SeanHuang413.png" width="44" height="44" alt="Chunfengting" /></a><br/>¥9.99</td></tr></table>
   <table align="left"><tr><td align="center"><img src="assets/avatars/ge.svg" width="44" height="44" alt="*Ge" /><br/>¥6</td></tr></table>
   <table align="left"><tr><td align="center"><a href="https://github.com/zifengfanzhuo"><img src="https://github.com/zifengfanzhuo.png" width="44" height="44" alt="Zifeng" /></a><br/>¥5</td></tr></table>
+  <table align="left"><tr><td align="center"><a href="https://github.com/Cangwu1937"><img src="https://github.com/Cangwu1937.png" width="44" height="44" alt="BingtangHuluBuyaoBing" /></a><br/>¥5</td></tr></table>
   <br clear="all"/>
 </div>
 

@@ -18,11 +18,6 @@ class AppChannelConfig {
     defaultValue: 'beecount',
   );
 
-  static const bool voxPopActivityEnabled = bool.fromEnvironment(
-    'VOXPOP_ACTIVITY_ENABLED',
-    defaultValue: true,
-  );
-
   static const String _definedChannel = String.fromEnvironment('APP_CHANNEL');
   static const bool _isGooglePlay =
       bool.fromEnvironment('GOOGLE_PLAY', defaultValue: false);

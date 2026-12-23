@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/ai_config_providers.dart';
+import '../../providers/ui_state_providers.dart';
 import '../../ai/privacy/ai_privacy_consent.dart';
 import '../../ai/providers/ai_provider_manager.dart';
 import 'bindings/ai_privacy_consent_dialog.dart';
@@ -30,6 +31,7 @@ class _AISettingsPageState extends ConsumerState<AISettingsPage> {
       final agreed = await ensureAiPrivacyConsent(context, ref);
       if (!agreed && mounted) {
         await ref.read(aiConfigProvider.notifier).setEnabled(false);
+        ref.invalidate(aiAssistantEnabledProvider);
       }
     });
   }

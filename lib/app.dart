@@ -110,11 +110,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
     // 后台刷新账本同步状态
     _refreshLedgersStatusInBackground();
-    // 先恢复本地投票缓存并记录冷启动打开（纯本地无 ID），首屏渲染后延迟 2 秒再静默检查 VoxPop
+    // 先恢复本地投票缓存，首屏渲染后延迟 2 秒再静默检查 VoxPop
     unawaited(ref.read(voxPopPollStateProvider.notifier).loadCached());
-    unawaited(ref
-        .read(voxPopPollStateProvider.notifier)
-        .recordAppOpen(isColdStart: true));
     // 延迟监听 AppLink，确保 context 可用
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupAppLinkListener();
@@ -799,12 +796,10 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _drainPendingDeepLink(trigger: 'resumed');
       // 回到前台自动续跑可能被 iOS 挂起的 AI 识别队列
       ref.read(aiTaskQueueServiceProvider).resumeQueue();
-      // 回到前台记录本地打开（5 分钟防抖），并按 30 分钟节流检查进行中投票（断网静默）
-      final pollNotifier = ref.read(voxPopPollStateProvider.notifier);
-      final currentLocale = Localizations.localeOf(context);
-      unawaited(pollNotifier
-          .recordAppOpen(isColdStart: false)
-          .then((_) => pollNotifier.refreshIfNeeded(locale: currentLocale)));
+      // 按 3 小时节流检查进行中投票（断网静默）
+      unawaited(ref
+          .read(voxPopPollStateProvider.notifier)
+          .refreshIfNeeded(locale: Localizations.localeOf(context)));
       // 回前台同样静默检查一次新版本（6 小时内只请求一次）
       unawaited(ref.read(appUpdateStateProvider.notifier).refreshIfEligible());
     }

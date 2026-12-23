@@ -1,3 +1,4 @@
+import '../../utils/month_range.dart';
 import '../db.dart';
 
 /// 预算使用情况
@@ -22,18 +23,28 @@ class BudgetUsage {
   }
 }
 
+typedef BudgetPeriodScope = ({
+  int ledgerId,
+  String currency,
+  DateRange period,
+});
+
 /// 预算概览
 class BudgetOverview {
   final BudgetUsage? totalBudget;
   final List<CategoryBudgetUsage> categoryBudgets;
   final int daysRemaining;
   final double dailyAvailable;
+  final BudgetPeriodScope? scope;
+  final String? totalBudgetSyncId;
 
   const BudgetOverview({
     this.totalBudget,
     this.categoryBudgets = const [],
     required this.daysRemaining,
     required this.dailyAvailable,
+    this.scope,
+    this.totalBudgetSyncId,
   });
 }
 

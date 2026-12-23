@@ -9,6 +9,7 @@ import '../../utils/app_localizations_resolver.dart';
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../system/logger_service.dart';
+import '../../ai/privacy/ai_privacy_consent.dart';
 import '../../ai/providers/ai_constants.dart';
 import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_manager.dart';
@@ -2384,7 +2385,19 @@ class ConfigExportService {
         await prefs.setString(AIConstants.keyAiStrategy, config.ai!.strategy!);
       }
       if (config.ai!.enabled != null) {
-        await prefs.setBool(AIConstants.keyAiBillExtractionEnabled, config.ai!.enabled!);
+        final desiredEnabled = config.ai!.enabled!;
+        final effectiveEnabled =
+            desiredEnabled && await AiPrivacyConsentStore.isConsented();
+        if (desiredEnabled && !effectiveEnabled) {
+          logger.info(
+            'ConfigImport',
+            'AI隐私声明尚未同意，导入配置时保持 AI 开关为关闭状态',
+          );
+        }
+        await prefs.setBool(
+          AIConstants.keyAiBillExtractionEnabled,
+          effectiveEnabled,
+        );
       }
       if (config.ai!.useVision != null) {
         await prefs.setBool(AIConstants.keyAiUseVision, config.ai!.useVision!);

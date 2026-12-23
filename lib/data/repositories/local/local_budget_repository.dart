@@ -18,15 +18,13 @@ class LocalBudgetRepository implements BudgetRepository {
 
   LocalBudgetRepository(this.db);
 
-  /// 读取账本的自定义每月起始日(1-28);账本缺失或查询异常时按 1(自然月)降级。
-  Future<int> _monthStartDayOf(int ledgerId) async {
+  Future<Ledger?> _budgetLedger(int ledgerId) async {
     try {
-      final row = await (db.select(db.ledgers)
+      return await (db.select(db.ledgers)
             ..where((l) => l.id.equals(ledgerId)))
           .getSingleOrNull();
-      return (row?.monthStartDay ?? 1).clamp(1, 28);
     } catch (_) {
-      return 1;
+      return null;
     }
   }
 
@@ -162,8 +160,12 @@ class LocalBudgetRepository implements BudgetRepository {
     // 预算周期跟随账本 monthStartDay(设计 D5:budget.startDay 弃用,列保留
     // 兼容历史同步数据)。month 参数语义 = 「包含该日期的周期」,调用方传 now
     // (见 budget_providers.dart)。
-    final sd = await _monthStartDayOf(budget.ledgerId);
-    final range = periodContaining(month, sd);
+    final ledger = await _budgetLedger(budget.ledgerId);
+    return _getBudgetUsage(
+        budget, periodContaining(month, ledger?.monthStartDay ?? 1));
+  }
+
+  Future<BudgetUsage> _getBudgetUsage(Budget budget, DateRange range) async {
     final startDate = range.start;
     final endDate = range.end;
 
@@ -220,21 +222,18 @@ class LocalBudgetRepository implements BudgetRepository {
 
   @override
   Future<BudgetOverview> getBudgetOverview(int ledgerId, DateTime month) async {
-    // 获取总预算
+    final ledger = await _budgetLedger(ledgerId);
+    final startDay = ledger?.monthStartDay ?? 1;
+    final period = periodContaining(month, startDay);
     final totalBudget = await getTotalBudget(ledgerId);
-    BudgetUsage? totalUsage;
-
-    if (totalBudget != null) {
-      totalUsage = await getBudgetUsage(totalBudget.id, month);
-    }
-
-    // 获取分类预算使用情况
-    final categoryUsages = await getCategoryBudgetUsages(ledgerId, month);
+    final totalUsage = totalBudget == null
+        ? null
+        : await _getBudgetUsage(totalBudget, period);
+    final categoryUsages = await _getCategoryBudgetUsages(ledgerId, period);
 
     // 计算剩余天数(周期跟随账本 monthStartDay,与 getBudgetUsage 同口径)
     final now = DateTime.now();
-    final sd = await _monthStartDayOf(ledgerId);
-    final endDate = periodContaining(now, sd).end;
+    final endDate = periodContaining(now, startDay).end;
     final daysRemaining = endDate.difference(now).inDays;
 
     // 计算日均可用
@@ -246,6 +245,10 @@ class LocalBudgetRepository implements BudgetRepository {
       categoryBudgets: categoryUsages,
       daysRemaining: daysRemaining > 0 ? daysRemaining : 0,
       dailyAvailable: dailyAvailable > 0 ? dailyAvailable : 0,
+      scope: ledger == null
+          ? null
+          : (ledgerId: ledgerId, currency: ledger.currency, period: period),
+      totalBudgetSyncId: totalBudget?.syncId,
     );
   }
 
@@ -253,6 +256,15 @@ class LocalBudgetRepository implements BudgetRepository {
   Future<List<CategoryBudgetUsage>> getCategoryBudgetUsages(
     int ledgerId,
     DateTime month,
+  ) async {
+    final ledger = await _budgetLedger(ledgerId);
+    return _getCategoryBudgetUsages(
+        ledgerId, periodContaining(month, ledger?.monthStartDay ?? 1));
+  }
+
+  Future<List<CategoryBudgetUsage>> _getCategoryBudgetUsages(
+    int ledgerId,
+    DateRange period,
   ) async {
     final budgets = await getCategoryBudgets(ledgerId);
     final result = <CategoryBudgetUsage>[];
@@ -268,7 +280,7 @@ class LocalBudgetRepository implements BudgetRepository {
       if (category == null) continue;
 
       // 获取使用情况
-      final usage = await getBudgetUsage(budget.id, month);
+      final usage = await _getBudgetUsage(budget, period);
 
       result.add(CategoryBudgetUsage(
         budgetId: budget.id,

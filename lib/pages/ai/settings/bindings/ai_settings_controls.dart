@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/ai_config_providers.dart';
+import '../../../../providers/ui_state_providers.dart';
 import '../../../../ai/providers/ai_provider_manager.dart';
 import '../../ai_provider_manage_page.dart';
 import '../../ai_prompt_edit_page.dart';
@@ -30,6 +31,7 @@ class AISettingsEnableCard extends ConsumerWidget {
             }
             if (!context.mounted) return;
             await ref.read(aiConfigProvider.notifier).setEnabled(value);
+            ref.invalidate(aiAssistantEnabledProvider);
             if (context.mounted) {
               showBeeToast(
                   context, value ? l.aiEnableToastOn : l.aiEnableToastOff);

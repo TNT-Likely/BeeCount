@@ -6,7 +6,6 @@ import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/budget_providers.dart';
 import 'package:beecount/providers/github_star_provider.dart';
-import 'package:beecount/services/polls/voxpop_activity_store.dart';
 import 'package:beecount/services/polls/voxpop_poll_service.dart';
 import 'package:beecount/services/update/app_update_manifest.dart';
 import 'package:beecount/services/update/app_update_service.dart';
@@ -74,7 +73,6 @@ class _FakePollClient extends VoxPopPollClient {
   Future<VoxPopPollFeed> fetchActivePolls({
     required String channel,
     required String lang,
-    VoxPopActivityBatch? activity,
   }) async =>
       VoxPopPollFeed(polls);
 }

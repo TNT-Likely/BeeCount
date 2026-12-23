@@ -165,7 +165,61 @@ def check_prs(record, comparisons):
             check_comparison(url, body, attachments, before, after)
 
 
-def check_app(manifest):
+def _resolve_expected_ios_payload(manifest, record=None):
+    """Return (payload_relpath, expected_sha256) from live build and/or protected build record.
+
+    First delivery with build present verifies against the physical build output and
+    cross-checks any recorded build digest. After prune-build, verifies against the
+    protected normal_build_record persisted before pruning.
+    """
+    built = Path(manifest['root']) / 'app-source/build/ios/iphonesimulator/Runner.app'
+    framework = Path('Frameworks/App.framework')
+    kernel = framework / 'flutter_assets/kernel_blob.bin'
+
+    recorded_rel = manifest.get('normal_flutter_payload_relpath')
+    recorded_hash = manifest.get('normal_flutter_payload_hash')
+    build_rec = manifest.get('normal_build_record')
+    if isinstance(build_rec, dict):
+        if build_rec.get('runner_sha256') and build_rec['runner_sha256'] != manifest.get('normal_artifact_hash'):
+            raise ValueError('Normal build record Runner hash differs from manifest normal_artifact_hash')
+        recorded_rel = recorded_rel or build_rec.get('payload_relpath')
+        recorded_hash = recorded_hash or build_rec.get('payload_sha256')
+
+    # Cross-check against the external round registry's protected normal_build_record if available.
+    if record is not None:
+        run_id = manifest.get('run_id')
+        reg_run = next(
+            (item for item in record.get('runs', []) if item.get('id', item.get('run_id')) == run_id),
+            None,
+        )
+        reg_rec = (reg_run or {}).get('normal_build_record')
+        if isinstance(reg_rec, dict):
+            if reg_rec.get('runner_sha256') and reg_rec['runner_sha256'] != manifest.get('normal_artifact_hash'):
+                raise ValueError('External normal build record Runner hash differs from manifest')
+            if recorded_hash and reg_rec.get('payload_sha256') and recorded_hash != reg_rec['payload_sha256']:
+                raise ValueError('Manifest Flutter payload hash differs from the protected round build record')
+            recorded_rel = recorded_rel or reg_rec.get('payload_relpath')
+            recorded_hash = recorded_hash or reg_rec.get('payload_sha256')
+
+    if built.is_dir():
+        payload = kernel if (built / kernel).is_file() else framework / 'App'
+        if not (built / payload).is_file():
+            raise ValueError('Built iOS QA App is missing its Flutter payload')
+        live_hash = digest(built / payload)
+        if recorded_hash and live_hash != recorded_hash:
+            raise ValueError('Built Flutter payload differs from the recorded normal-entry build record')
+        return payload, live_hash
+
+    if recorded_rel and recorded_hash:
+        return Path(recorded_rel), recorded_hash
+
+    raise ValueError(
+        'Cannot verify iOS Flutter payload: built Runner.app is absent and no protected '
+        'normal_flutter_payload_hash was recorded'
+    )
+
+
+def check_app(manifest, record=None):
     if manifest.get('android_app_id'):
         from android_notification_badge import ADB, APP_ID, device
         device(manifest)
@@ -187,11 +241,9 @@ def check_app(manifest):
     runner = bundle / 'Runner'
     if digest(runner) != manifest['normal_artifact_hash']:
         raise ValueError('The installed iOS QA App differs from the verified normal-entry artifact')
-    built = Path(manifest['root']) / 'app-source/build/ios/iphonesimulator/Runner.app'
-    framework = Path('Frameworks/App.framework')
-    kernel = framework / 'flutter_assets/kernel_blob.bin'
-    payload = kernel if (built / kernel).is_file() else framework / 'App'
-    if digest(bundle / payload) != digest(built / payload):
+    payload, expected_payload_hash = _resolve_expected_ios_payload(manifest, record=record)
+    installed_payload = bundle / payload
+    if not installed_payload.is_file() or digest(installed_payload) != expected_payload_hash:
         raise ValueError('The installed iOS QA App differs from the built Flutter payload')
     processes = {path.strip() for path in command('ps', '-axo', 'comm=').splitlines()}
     if str(runner) not in processes:
@@ -227,6 +279,13 @@ def check_run(record, run_id):
     if APP_REPO in tested:
         if manifest.get('app_sha') != tested[APP_REPO]:
             raise ValueError('QA App source differs from the tested commit')
+        reg_rec = run.get('normal_build_record')
+        if isinstance(reg_rec, dict) and not manifest.get('android_app_id'):
+            if reg_rec.get('runner_sha256') and reg_rec['runner_sha256'] != manifest.get('normal_artifact_hash'):
+                raise ValueError('External normal build record Runner hash differs from manifest')
+            if (manifest.get('normal_flutter_payload_hash') and reg_rec.get('payload_sha256')
+                    and manifest['normal_flutter_payload_hash'] != reg_rec['payload_sha256']):
+                raise ValueError('Manifest Flutter payload hash differs from the protected round build record')
         check_app(manifest)
     if CLOUD_REPO in tested:
         if manifest.get('cloud_sha') != tested[CLOUD_REPO]:

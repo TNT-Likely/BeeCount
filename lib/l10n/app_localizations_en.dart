@@ -9,6 +9,57 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get galleryBatchTitle => 'Multi-image billing';
+
+  @override
+  String gallerySelected(int total) {
+    return 'Selected $total images';
+  }
+
+  @override
+  String get galleryComplete => 'Bills saved';
+
+  @override
+  String get galleryResult => 'Batch results';
+
+  @override
+  String galleryRetryOne(int index) {
+    return 'Retry image $index';
+  }
+
+  @override
+  String get galleryRetrying => 'Retrying recognition';
+
+  @override
+  String galleryRetryDetail(int index) {
+    return 'Image $index · Saved bills will not be duplicated';
+  }
+
+  @override
+  String galleryProgress(int done, int total) {
+    return 'Processed $done of $total images';
+  }
+
+  @override
+  String gallerySummary(int success, int total, int bills) {
+    return 'Recorded bills from $success of $total images. Saved $bills bills.';
+  }
+
+  @override
+  String galleryImageIssue(int index, String issue) {
+    return 'Image $index: $issue';
+  }
+
+  @override
+  String get galleryRecognitionFailed => 'Recognition failed.';
+
+  @override
+  String get galleryAttachmentFailed => 'Bill saved, but the attachment could not be saved.';
+
+  @override
+  String get galleryRetry => 'Retry failed recognition';
+
+  @override
   String agentQueryFlowCount(int count, String flow) {
     return '$flow · $count transactions';
   }
@@ -6576,6 +6627,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetRemaining => 'Remaining';
 
   @override
+  String get budgetReserveToggle => 'Reserve recurring expenses for this period';
+
+  @override
+  String get budgetReserved => 'Reserved for recurring expenses';
+
+  @override
+  String get budgetDisposable => 'Available to spend';
+
+  @override
+  String get budgetReserveUnavailable => 'Recurring expenses cannot be estimated right now';
+
+  @override
+  String get budgetReserveDetails => 'Details';
+
+  @override
+  String get budgetReserveTitle => 'Reserved expenses';
+
+  @override
+  String get budgetReservePending => 'Not yet posted';
+
+  @override
+  String budgetReserveCount(int count) {
+    return '$count scheduled · Total';
+  }
+
+  @override
+  String get budgetReserveTotal => 'Total';
+
+  @override
+  String get budgetReserveEmpty => 'No pending recurring expenses this period';
+
+  @override
+  String get budgetReserveNoItems => 'Only the reserved total is available from this server.';
+
+  @override
+  String budgetReserveDays(int days) {
+    return '$days days left, including today';
+  }
+
+  @override
   String budgetDaysRemaining(int days) {
     return '$days days remaining';
   }
@@ -9254,7 +9345,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeAttachmentRestoreTitle => 'Bring your memories back, too.';
 
   @override
-  String get welcomeAttachmentRestoreDescription => 'Restore receipts and their transaction links, or import them later.';
+  String get welcomeAttachmentRestoreDescription => 'Restore the attachment files. Import your ledger CSV or sync from the cloud to link them to their transactions.';
 
   @override
   String get welcomeAttachmentBackupDescription => 'TAR.GZ · Receipts, screenshots and attachments';

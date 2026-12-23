@@ -56,6 +56,7 @@ class BeeBudgetOverview extends StatelessWidget {
       required this.tone,
       required this.editLabel,
       this.onEdit,
+      this.footer,
       this.negativeRemaining = false});
   final String title,
       amount,
@@ -70,6 +71,7 @@ class BeeBudgetOverview extends StatelessWidget {
       progressLabel;
   final double progress;
   final bool negativeRemaining;
+  final Widget? footer;
   final BeeBudgetTone tone;
   final VoidCallback? onEdit;
   @override
@@ -183,7 +185,11 @@ class BeeBudgetOverview extends StatelessWidget {
                           height: 1.4,
                           fontWeight: FontWeight.w500))
                 ]))
-          ])
+          ]),
+          if (footer != null) ...[
+            const Divider(height: 28),
+            footer!,
+          ]
         ]));
   }
 }

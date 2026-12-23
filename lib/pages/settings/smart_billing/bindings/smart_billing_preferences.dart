@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/attachment_settings_providers.dart';
+import '../../../../providers/gallery_billing_preferences.dart';
 import '../../../../providers/smart_billing_providers.dart';
 import '../../../../providers/voice_billing_providers.dart';
 import 'smart_billing_dialogs.dart';
 import 'smart_billing_entries.dart';
 
-/// 分组 4：记账偏好（合并入账标签、附件、保存原图与语音触发参数为一张卡）。
+/// 分组 4：记账偏好（合并入账标签、附件、保存原图、相册多选与语音触发参数为一张卡）。
 class SmartBillingPreferences extends ConsumerStatefulWidget {
   const SmartBillingPreferences({super.key});
   @override
@@ -23,6 +24,7 @@ class _SmartBillingPreferencesState
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
+        gallery = ref.watch(galleryBillingPreferencesProvider),
         original = ref.watch(attachmentKeepOriginalProvider),
         settings = ref.watch(voiceBillingSettingsProvider),
         auto = settings.triggerMode == VoiceTriggerMode.auto,
@@ -64,6 +66,13 @@ class _SmartBillingPreferencesState
                       }
                     }
                   }),
+        BeeToggleRow(
+            title: l.galleryBatchTitle,
+            leading: const BeeLineIcon('Images', size: 20),
+            value: gallery.valueOrNull ?? false,
+            onChanged: gallery.hasValue
+                ? ref.read(galleryBillingPreferencesProvider.notifier).setEnabled
+                : null),
         BeeMenuRow(
             title: l.smartBillingVoiceTrigger,
             subtitle: auto ? l.voiceTriggerModeAuto : l.voiceTriggerModeHold,
