@@ -10,6 +10,7 @@ import 'package:beecount/providers/theme_providers.dart';
 import 'package:beecount/services/github/github_community_models.dart';
 import 'package:beecount/services/github/github_community_service.dart';
 import 'package:beecount/services/github/github_token_store.dart';
+import 'package:beecount/services/update/github_mirror_service.dart';
 import 'package:beecount/services/update/update_checker.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/share_posters.dart';
@@ -461,6 +462,81 @@ void main() {
       expect(result.message, '__UPDATE_CHECK_RATE_LIMITED__');
       expect(adapter.requests.length, 1);
     });
+
+    const apk =
+        'https://github.com/TNT-Likely/BeeCount/releases/download/v9.9.9/beecount-9.9.9.apk';
+    Map<String, dynamic> release() => {
+          'tag_name': 'v9.9.9',
+          'body': 'Release',
+          'assets': [
+            {'name': 'beecount-9.9.9.apk', 'browser_download_url': apk}
+          ],
+        };
+
+    test('GitHub 直连时不请求镜像', () async {
+      final adapter = _FakeHttpAdapter((_) => _jsonBody(release()));
+      final result = await UpdateChecker.checkUpdate(
+          dio: Dio()..httpClientAdapter = adapter,
+          tokenOverride: 'test',
+          currentVersionOverride: () async => '4.1.1');
+      expect(adapter.requests.map((r) => r.uri.toString()),
+          [UpdateChecker.latestReleaseApiUrl]);
+      expect(result.downloadUrl, apk);
+    });
+
+    test('选了镜像时先经镜像取，镜像请求不带 Token 与 Cookie', () async {
+      await GitHubMirrorService.setSelectedMirrorId('gh_proxy');
+      final adapter = _FakeHttpAdapter((_) => _jsonBody(release()));
+      final client = Dio(BaseOptions(
+          headers: {'Authorization': 'sentinel', 'Cookie': 'secret'}))
+        ..httpClientAdapter = adapter;
+      final result = await UpdateChecker.checkUpdate(
+          dio: client,
+          tokenOverride: 'test-token',
+          currentVersionOverride: () async => '4.1.1');
+      expect(result.downloadUrl, apk);
+      final request = adapter.requests.single;
+      expect(request.uri.toString(),
+          'https://gh-proxy.com/${UpdateChecker.latestReleaseApiUrl}');
+      final headerNames =
+          request.headers.keys.map((name) => name.toLowerCase());
+      expect(headerNames, isNot(contains('authorization')));
+      expect(headerNames, isNot(contains('cookie')));
+    });
+
+    for (final problem in ['超时', 'HTTP 错误', '返回 HTML', '发布信息残缺']) {
+      test('镜像$problem时回退到带 Token 的 GitHub API', () async {
+        await GitHubMirrorService.setSelectedMirrorId('gh_ddlc');
+        final adapter = _FakeHttpAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return _jsonBody(release());
+          }
+          switch (problem) {
+            case '超时':
+              throw DioException.connectionTimeout(
+                  timeout: const Duration(seconds: 1),
+                  requestOptions: options);
+            case 'HTTP 错误':
+              return _jsonBody({}, statusCode: 403);
+            case '返回 HTML':
+              return ResponseBody.fromString('<html/>', 200, headers: {
+                Headers.contentTypeHeader: ['text/html'],
+              });
+            default:
+              return _jsonBody(
+                  {'tag_name': 'v9.9.9', 'assets': 'not a list'});
+          }
+        });
+        final result = await UpdateChecker.checkUpdate(
+            dio: Dio()..httpClientAdapter = adapter,
+            tokenOverride: 'test',
+            currentVersionOverride: () async => '4.1.1');
+        expect(adapter.requests.map((r) => r.uri.host),
+            ['gh.ddlc.top', 'api.github.com']);
+        expect(adapter.requests.last.headers['Authorization'], 'Bearer test');
+        expect(result.downloadUrl, apk);
+      });
+    }
   });
 
   group('UI widgets & state cleanup', () {
