@@ -9,7 +9,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 1. App 在启动完成、切换账本及外观偏好变化时预热全部 14 种规格。记账、恢复前台时优先更新已安装的组件。每批共用一份账本查询结果。
 2. `WidgetManager` 按 App 的语言和明暗偏好生成 PNG。跟随系统时支持英文、简中、繁中、韩语、俄语和两种明暗外观；指定语言或明暗时只补需要的组合。账本数据、配色和卡片版式版本相同的已有图片会复用。独立修改版式时，在 `widget_render_content.dart` 递增版式版本，以便已放置的组件在首次同步时换图。
 3. 每种规格在共享存储用 `<imageKey>.appearance.v1` 保存偏好、语言和明暗对应的文件路径，以及同一批数据的后备图。新数据写到另一组文件再发布清单，旧 `imageKey`（含 `widgetImage`）继续指向当前后备图。
-4. WidgetKit 根据 SwiftUI 的 `locale` 和 `colorScheme` 选图。Android 在系统语言广播后更新 RemoteViews，Android 12 起由桌面选用浅色或深色图，早期版本通过夜间布局资源在桌面重新加载布局时选图。系统切换无需启动 Flutter。添加页使用内置示例。
+4. WidgetKit 根据 SwiftUI 的 `locale` 和 `colorScheme` 选图。Android 在系统语言广播后更新 RemoteViews：固定主题时仅展示主位图视图；跟随系统主题时，Android 12 起由桌面在应用或重用 RemoteViews 时按当前主题切换两张位图的可见性，早期版本通过夜间资源在桌面重新加载布局时选图。系统切换无需启动 Flutter。添加页使用内置示例。
 5. 验收时同时检查生成的 PNG 和已放置的桌面组件。将 App 语言和主题设为跟随系统，准备真实数据后退出 App，分别切换系统语言与明暗，核对桌面文案、金额和图片哈希。固定 App 偏好后再重复切换，验证固定项优先。
 
 ## 2. 新增组件的必改清单
@@ -35,6 +35,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 
 - 添加 `AppWidgetProvider`、Manifest receiver、RemoteViews layout 和 `appwidget-provider` XML。
 - XML 必须声明 `initialLayout`、`previewImage`、`resizeMode`、`widgetCategory`、`description` 和正确的最小尺寸。
+- 最小高度统一引用 `@dimen/widget_{small,medium,large}_min_height`（手机 110/110/250dp，`sw600dp` 平板保留 155/169/382dp）；小号与中号不声明 `targetCell` 以兼容 5 列桌面，大号通过 `@integer/widget_large_target_cell_{width,height}` 声明手机 4×4、平板回退 dp。
 - 添加页预览提供简中、繁中和英文资源，各有亮色和暗色两套。
 - Provider 读取的共享存储 key 必须与 `WidgetSpec.imageKey` 完全一致。
 
