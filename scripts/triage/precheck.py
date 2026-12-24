@@ -253,6 +253,10 @@ def fetch_item_payload(
         ["api", f"repos/{cfg.github}/issues/{number}"],
         parse_json=True,
     )
+    if item_type == "issue" and "pull_request" in issue_data:
+        raise ValueError(
+            f"{cfg.github}#{number} is a Pull Request, not an Issue; re-run with --type pr"
+        )
     comments = run_gh(
         ["api", "--paginate", f"repos/{cfg.github}/issues/{number}/comments"],
         parse_json=True,
@@ -469,6 +473,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         payload = fetch_item_payload(repo_key, args.item_type, args.number)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
     except GhCommandError as exc:
         print(f"Error fetching item metadata: {exc}", file=sys.stderr)
         return 1
