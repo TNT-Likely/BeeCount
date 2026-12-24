@@ -1,0 +1,68 @@
+---
+name: beecount-issue-triage
+description: 处理 BeeCount 家族三仓（App/Cloud/Web）社区 Issue 分流、查重、有效性核验、P0-P3 × S1-S4 自动分级与标准上下文打包，支持自动化值守与维护者交互巡检。
+---
+
+# BeeCount 社区 Issue 分流与分级
+
+适用仓库：`app`（`TNT-Likely/BeeCount`）、`cloud`（`TNT-Likely/BeeCount-Cloud`）、`web`（`TNT-Likely/BeeCount-Website`）。支持自动值守单条处理与维护者交互式收件箱巡检（`python3 scripts/triage/precheck.py --scan-inbox --repo app|cloud|web --json`）。初始化或对齐三仓标签运行 `python3 scripts/triage/sync_labels.py --repos app,cloud,web --apply`。
+
+> 所有公开动作必须经 `verify_draft.py` 校验并通过 `publish.py` 发布，**严禁**依赖线程 stdout 裸输出（防止内部过程泄漏到 GitHub）。
+
+## Step 0：确定性前置预检（0 Token 过滤）
+
+```sh
+python3 scripts/triage/precheck.py --repo <app|cloud|web> --type issue --number <N> --event <opened|comment> --json
+```
+
+- 退出码 `10`（`skip`：维护者/协作者/机器人自建、私有接手名单、非关键评论）直接结束；退出码 `0`（`proceed`）继续后续步骤。
+- `needs-info` 等待中且作者回复仍缺必填项：保留标签，仅原指引过时时经 `publish.py comment --marker "<!-- beecount-issue-lint-bot -->"` 更新；已补齐达标则摘除 `needs-info` 并 `--delete-marker` 清理旧评论，继续 Step 1。
+- 新 Issue 首次未过基础信息门槛（标题过短/空词、正文去模板占位后过短）：打 `needs-info` 并经 `publish.py comment --marker "<!-- beecount-issue-lint-bot -->"` 发纯中文缺项指引（末行 `🤖 自动分析，未人工复核`），结束本轮、不打扰维护者。
+
+## Step 1：确定性上下文收集
+
+```sh
+python3 scripts/triage/collect_context.py --repo <app|cloud|web> --type issue --number <N> --output <context_path>
+```
+
+一次性读取完整 Issue、三仓相似 Issue/PR 召回，以及 [设计守门与先例](references/design-guards.md)（若本机存在私有决策文件亦自动合并命中线索）。
+
+- **已关闭 Issue 的后续评论**：按重复或「功能已存在」关闭后，仅道谢/追问静默忽略；若作者补充了**与原诉求不同的新需求**，不重复关评，就地按新诉求进入 Step 3 评估或升级维护者 1 次。
+
+## Step 2：快速闭环通道
+
+1. **`[Donation]` 捐赠登记**：直接转交 [捐赠处理](../beecount-donation/SKILL.md)——核验截图无误即同步三处触点自动开 PR（不用 `Closes`、不发机器人评论）；仅截图金额/收款方/重复登记存疑时升级维护者 1 次。
+2. **明显重复开放 Issue**：仅限与某个**仍开放** Issue 诉求完全一致；拿不准绝不关闭。写清原 Issue 编号、标题、链接与重合点（末行 `🤖 自动分析，未人工复核`），校验后依次执行 `publish.py labels --add duplicate` 与 `publish.py close --type issue --reason duplicate --body-file <draft> --apply`。
+3. **功能已存在 / 概念混淆**：查源码与 [设计守门与先例](references/design-guards.md) 实证后，写明实际入口、生效版本及确有剩余缺口对应的 Issue，校验后执行 `publish.py close --type issue --reason completed --body-file <draft> --as-owner --apply`，并将稳定先例补入先例表。
+4. **旧版缺陷已在新版修复**：查证修复 PR 与版本后，经 `publish.py comment --as-owner` 引导升级最新版复测，**保持 Issue 开放**等待反馈。
+
+## Step 3：有效性、守门行为与轻重验证
+
+必读 [设计守门与先例](references/design-guards.md) 与 [Local-First 原则](../../../docs/architecture/local-first-principles.md)。
+
+- **严分「有意设计守门」与「真实缺陷」**：代码注释、文档或测试断言锁定的守门行为（如交易分类非空、500 条整页原子回滚）绝不写成 Bug 根因，也不建议绕过或改为单条跳过。
+- **命中已公开 `wontfix` 决策且无新论据**：礼貌引用原结论与设计边界，校验后 `publish.py close --type issue --reason wontfix --body-file <draft> --apply`；若涉及未拍板的新产品冲突，打 `needs-discussion` 并升级维护者 1 次。
+- **验证轻重分级**：默认用静态读码、`git log --follow` 历史检索、隔离单测或 `fvm dart` 脚本定位；仅当原生渲染、平台通道或布局必须实机观察时，才使用独立隔离模拟器复现（严禁触碰用户本机已装 App 数据）。对「全仓为 0 / 从未存在」等否定性结论必须二次核实。
+- **无法复现的 Bug**：打 `needs-repro`（`publish.py labels --add needs-repro`），发简明缺项追问（日志、精确版本、复现步骤）。
+
+## Step 4：双轴自动分级（`P0-P3` × `S1-S4`）与分轨处置
+
+按 [分级矩阵与模板](references/grading-matrix.md) 判定优先级 `P0-P3`、复杂度/影响面 `S1-S4` 与状态标签，并通过脚本统一落标：
+
+```sh
+python3 scripts/triage/publish.py labels --repo <r> --number <N> --set-grade <P?,S?> --add <labels> --apply
+```
+
+| 轨道 | 命中条件 | 标签与公开动作 | 内部交付与升级 |
+|---|---|---|---|
+| **自治轨道** | `S1` 或 `S2`，且 `P2` 或 `P3` | 标 `reproduced`/`accepted` + `good first issue`（`S1`）或 `help wanted`（`S2`）；发布欢迎确认与贡献指路（若作者愿提 PR，附目标文件、中文标题、`app_zh_TW.arb` 与 Local-First 要点） | 归档标准 `开工上下文包`，**全自动闭环，不打扰维护者** |
+| **升级轨道** | `P0`/`P1`，或 `S3`/`S4` | 落标并按模板发布得体确认：`S3` 提醒**方案拍板前暂勿直接提 PR**；`S4` 说明需三端契约对齐；**`P0` 安全/漏洞严禁公开任何利用细节、复现数据或内部排查**，静默登记 | 产出 `开工上下文包`（`S3` 附 2–3 套方案权衡卡，`S4` 附三端影响矩阵），**每件 Issue 最多升级维护者 1 次** |
+
+## Step 5：安全发布纪律（硬红线）
+
+1. 所有公开草稿一律纯中文，发送前必须运行校验并通过：
+   ```sh
+   python3 scripts/triage/verify_draft.py --draft <draft_path> --mode public_comment --repo <r> [--as-owner] --json
+   ```
+2. 校验通过后先 `--dry-run` 再 `--apply` 调用 `publish.py`（`comment` / `labels` / `close`）。
+3. **信息边界红线**：公开评论严禁出现内部术语（如内部条目、worker、值守、私有笔记）；未公开安全漏洞、内部排查备忘与私人接手名单只存本机私有决策文件，绝不提交进 Git 仓库。
