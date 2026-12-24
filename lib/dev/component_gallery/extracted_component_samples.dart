@@ -90,6 +90,7 @@ class _PromotionComponentsState extends State<PromotionComponentsSample> {
       subtitle: '本地素材 · 受控交互',
       introBody: '卡片、紧凑卡、介绍弹窗与图片浏览复用同一展示数据；链接操作由应用接入。',
       brandColor: Color(0xff3387d4),
+      badge: '开源',
       contactEmail: 'qa@example.invalid',
       screenshotAssets: [
         'assets/images/beeassets_dashboard.png',

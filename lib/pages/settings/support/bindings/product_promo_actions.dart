@@ -30,6 +30,9 @@ class ProductPromo {
   /// 品牌主色
   final Color brandColor;
 
+  /// 可选角标(如「开源」),展示在卡片、弹窗与菜单入口标题旁。
+  final String? badge;
+
   /// App Store id(纯数字,如 `6757992815`)。
   /// **null = iOS 还没上架**,iOS 设备点击走「内测弹窗」。
   final String? appStoreId;
@@ -61,6 +64,7 @@ class ProductPromo {
     required this.subtitle,
     required this.introBody,
     required this.brandColor,
+    this.badge,
     this.appStoreId,
     this.testFlightUrl,
     this.googlePlayUrl,
@@ -278,6 +282,7 @@ BeePromotionData _promotionData(ProductPromo value) => BeePromotionData(
     subtitle: value.subtitle,
     introBody: value.introBody,
     brandColor: value.brandColor,
+    badge: value.badge,
     contactEmail: value.contactEmail,
     screenshotAssets: value.screenshotAssets,
     visual: value.visual);

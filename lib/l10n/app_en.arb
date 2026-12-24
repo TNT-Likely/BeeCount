@@ -2444,7 +2444,7 @@
   "aboutRelatedProducts": "More Products",
   "aboutBeeAssets": "BeeAssets",
   "aboutBeeAssetsSubtitle": "Visualize your full asset portfolio",
-  "aboutBeeAssetsIntro": "BeeCount focuses on daily cash flow; BeeAssets is its sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown.",
+  "aboutBeeAssetsIntro": "BeeCount focuses on daily cash flow; BeeAssets is its open-source sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown. Free and open source, encrypted on your device, with no personal data uploaded.",
   "aboutBeeDNS": "BeeDNS",
   "aboutBeeDNSSubtitle": "Simple and efficient DNS management tool",
   "aboutBeeDNSIntro": "Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.",

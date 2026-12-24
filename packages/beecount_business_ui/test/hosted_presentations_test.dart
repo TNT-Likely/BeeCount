@@ -141,6 +141,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('推广卡片、紧凑卡与介绍弹窗按数据展示可选开源角标', (tester) async {
+    const openSourcePromo = BeePromotionData(
+        logoAsset: 'missing-synthetic-logo.png',
+        title: '蜜蜂家当 BeeAssets',
+        subtitle: '资产配置可视化',
+        introBody: '开源姐妹产品',
+        brandColor: Color(0xFFD4A017),
+        badge: '开源',
+        contactEmail: 'qa@example.invalid');
+    await showView(
+        tester,
+        Column(children: [
+          BeePromotionCard(info: openSourcePromo, onOpen: () {}),
+          BeePromotionCompact(info: openSourcePromo, onOpen: () {}),
+          BeePromotionCard(info: promo, onOpen: () {}),
+        ]));
+    expect(find.text('开源'), findsNWidgets(2));
+    await showView(
+        tester,
+        BeePromotionDialog(
+            info: openSourcePromo,
+            texts: promoTexts,
+            hasStore: true,
+            dualStore: false,
+            onWebsite: () {},
+            onEmail: () {},
+            onCopyEmail: () {},
+            onScreenshot: (_) {},
+            onStore: () {}));
+    expect(find.text('开源'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('年度海报保留章节、隐私值、空态与成就状态', (tester) async {
     await showView(
         tester,

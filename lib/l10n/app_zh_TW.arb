@@ -52,7 +52,7 @@
     "aboutDesc": "版本資訊、說明與回饋",
     "aboutBeeAssets": "蜜蜂家當 BeeAssets",
     "aboutBeeAssetsSubtitle": "視覺化你的全部資產配置",
-    "aboutBeeAssetsIntro": "蜜蜂記帳側重日常流水,蜜蜂家當是它的姐妹產品,專注資產配置視覺化:跨帳戶淨資產趨勢、房產 / 投資 / 加密資產分類、收益率與持倉時長、配置占比一目了然。",
+    "aboutBeeAssetsIntro": "蜜蜂記帳側重日常流水,蜜蜂家當是它的開源姐妹產品,專注資產配置視覺化:跨帳戶淨資產趨勢、房產 / 投資 / 加密資產分類、收益率與持倉時長、配置占比一目了然。完全開源免費,資料本機加密,不上傳任何個人資訊。",
     "aboutBeeDNS": "蜜蜂域名 BeeDNS",
     "aboutBeeDNSSubtitle": "簡潔高效的 DNS 管理工具",
     "aboutBeeDNSIntro": "如果你的域名分散在 Cloudflare 和阿里雲,蜜蜂域名把它們聚合在一處管理:批次改記錄、A/AAAA 切換、解析遷移、子網域批次管理 — 不用在兩家控制台來回切。",
