@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../utils/currencies.dart' show getCurrencySymbol;
@@ -86,6 +88,18 @@ class DashboardView extends StatelessWidget {
       if (periodLabel?.isNotEmpty == true) periodLabel!,
       defaultCurrency
     ].join(' · ');
+    final expenseColor = widgetExpenseColor(redForIncome, dark: dark);
+    final incomeColor = widgetIncomeColor(redForIncome, dark: dark);
+    final expenseBg = Color.lerp(
+      widgetCardSoft(dark),
+      widgetExpenseSoft(redForIncome, dark: dark),
+      0.65,
+    )!;
+    final incomeBg = Color.lerp(
+      widgetCardSoft(dark),
+      widgetIncomeSoft(redForIncome, dark: dark),
+      0.65,
+    )!;
     return WidgetCardSurface(
       width: width,
       height: height,
@@ -94,64 +108,50 @@ class DashboardView extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 5),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   WidgetCardHeading(
-                      icon: Icons.insights_outlined,
-                      title: titleLabel,
-                      meta: meta,
-                      dark: dark),
-                  const SizedBox(height: 10),
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    icon: Icons.insights_outlined,
+                    title: titleLabel,
+                    meta: meta,
+                    dark: dark,
+                    accent: themeColor,
+                  ),
+                  const SizedBox(height: 9),
+                  Row(children: [
                     Expanded(
-                        child: _metric(monthExpenseLabel,
-                            data.glance.monthExpenseTotal, 31)),
-                    const SizedBox(width: 12),
+                      child: _metricCard(
+                        monthExpenseLabel,
+                        data.glance.monthExpenseTotal,
+                        22,
+                        expenseBg,
+                        expenseColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
-                        child: _metric(monthIncomeLabel,
-                            data.glance.monthIncomeTotal, 18)),
+                      child: _metricCard(
+                        monthIncomeLabel,
+                        data.glance.monthIncomeTotal,
+                        20,
+                        incomeBg,
+                        incomeColor,
+                      ),
+                    ),
                   ]),
                   if (hasTrend) ...[
-                    const SizedBox(height: 10),
-                    Row(children: [
-                      Expanded(
-                          child: Text(trendLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: widgetTextSecondary(dark),
-                                  fontSize: 10))),
-                      const SizedBox(width: 8),
-                      Flexible(
-                          child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(trendRangeLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      color: widgetTextSecondary(dark),
-                                      fontSize: 10)))),
-                    ]),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                        height: 33,
-                        child: WidgetSparkline(
-                          values: [for (final point in trend) point.net],
-                          color: themeColor,
-                          filled: true,
-                        )),
+                    const SizedBox(height: 8),
+                    _trendTray(trend),
                   ],
-                  const SizedBox(height: 10),
-                  Container(height: 1, color: widgetDivider(dark)),
                   const SizedBox(height: 8),
                   Text(recentLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 12,
-                          height: 1.1,
+                          fontSize: 11.5,
+                          height: 1.15,
                           fontWeight: FontWeight.w600,
                           color: widgetTextPrimary(dark))),
                   const SizedBox(height: 2),
@@ -169,46 +169,166 @@ class DashboardView extends StatelessWidget {
                 ]),
           ),
         ),
-        Container(
+        SizedBox(
           key: const ValueKey('dashboard-add-expense'),
-          height: height * .18,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-              color: themeColor,
-              borderRadius:
-                  const BorderRadius.vertical(bottom: Radius.circular(22))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.add_rounded,
-                size: 18, color: widgetOnAccent(themeColor)),
-            const SizedBox(width: 6),
-            Flexible(
-                child: Text(quickAddLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: widgetOnAccent(themeColor),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600))),
-          ]),
+          height: math.max(0.0, height * .18 - 1),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 8, 15, 13),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: themeColor,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.add_rounded,
+                    size: 17, color: widgetOnAccent(themeColor)),
+                const SizedBox(width: 5),
+                Flexible(
+                    child: Text(quickAddLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: widgetOnAccent(themeColor),
+                            fontSize: 13.5,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700))),
+              ]),
+            ),
+          ),
         ),
       ]),
     );
   }
 
-  Widget _metric(String label, double value, double fontSize) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label,
+  Widget _metricCard(
+    String label,
+    double value,
+    double fontSize,
+    Color background,
+    Color ink,
+  ) =>
+      Container(
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 11,
-                  height: 1.15,
-                  color: widgetTextSecondary(dark))),
-          const SizedBox(height: 4),
-          WidgetCardMoney(
-              amount: _money(value), dark: dark, fontSize: fontSize),
-        ],
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                height: 1.15,
+                color: widgetTextSecondary(dark),
+              ),
+            ),
+            const SizedBox(height: 3),
+            SizedBox(
+              height: 26,
+              child: WidgetCardMoney(
+                amount: _money(value),
+                dark: dark,
+                fontSize: fontSize,
+                color: ink,
+              ),
+            ),
+          ],
+        ),
       );
+
+  Widget _trendTray(
+    List<({DateTime date, double assets, double liabilities, double net})>
+        trend,
+  ) {
+    final firstNet = trend.first.net;
+    final double? pct = firstNet.abs() >= 0.01
+        ? (trend.last.net - firstNet) / firstNet.abs() * 100
+        : null;
+    final hasDelta = pct != null && pct.isFinite;
+    return Container(
+      decoration: BoxDecoration(
+        color: widgetCardSoft(dark),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      padding: const EdgeInsets.fromLTRB(11, 7, 11, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  trendLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: widgetTextSecondary(dark),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (hasDelta) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 90),
+                  child: WidgetCardPill(
+                    label: '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
+                    dark: dark,
+                    background: pct >= 0
+                        ? widgetIncomeSoft(redForIncome, dark: dark)
+                        : widgetExpenseSoft(redForIncome, dark: dark),
+                    foreground: pct >= 0
+                        ? widgetIncomeColor(redForIncome, dark: dark)
+                        : widgetExpenseColor(redForIncome, dark: dark),
+                    icon: pct >= 0
+                        ? Icons.trending_up_rounded
+                        : Icons.trending_down_rounded,
+                    fontSize: 9.5,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 96),
+                child: Text(
+                  trendRangeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: widgetTextSecondary(dark),
+                    fontSize: 10,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 32,
+            child: WidgetSparkline(
+              values: [for (final point in trend) point.net],
+              color: themeColor,
+              filled: true,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -229,6 +229,9 @@ void main() {
         dark = await _topColor(medium['en.dark']!);
     expect(light.computeLuminance(), greaterThan(.8));
     expect(dark.computeLuminance(), lessThan(.15));
+    // Verify the 1dp card outline is painted so cards stay visible on white pickers.
+    final lightBorder = await _topColor(medium['en.light']!, row: 1);
+    expect(lightBorder.computeLuminance(), lessThan(light.computeLuminance()));
     expect(storage['widgetImage'], medium['en.light']);
     final notifyCount = notified.length;
     expect(notifyCount, greaterThan(0));
@@ -314,13 +317,14 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
-/// Sample the solid card background at the top centre, clear of rounded corners.
-Future<Color> _topColor(String path) async {
+/// Sample the card top centre at [row] pixels (default row 6 clears the 1dp
+/// border at 3x scale while staying clear of rounded corners and header ink).
+Future<Color> _topColor(String path, {int row = 6}) async {
   final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
   final image = (await codec.getNextFrame()).image;
   try {
     final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-    final offset = (image.width + image.width ~/ 2) * 4;
+    final offset = (row * image.width + image.width ~/ 2) * 4;
     return Color.fromARGB(data.getUint8(offset + 3), data.getUint8(offset),
         data.getUint8(offset + 1), data.getUint8(offset + 2));
   } finally {

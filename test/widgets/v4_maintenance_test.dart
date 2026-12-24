@@ -1065,16 +1065,103 @@ void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
     scenario('组件${platform.name}全部 14 张真实预览、平台画布和添加引导', (t) async {
       await show(t, const WidgetManagementPage(), platform: platform);
+      final isIOS = platform == TargetPlatform.iOS;
+      final step4 = isIOS ? l.iosWidgetStep4 : l.androidWidgetStep4;
+      expect(find.byKey(const ValueKey('widget-add-guide')), findsOneWidget);
+      expect(find.text(step4), findsOneWidget);
+      expect(
+        find.text(l.widgetAndroidRomTip),
+        isIOS ? findsNothing : findsOneWidget,
+      );
+
+      // 折叠与重新展开顶部添加指引
+      final guideToggle = find.byKey(const ValueKey('widget-guide-toggle'));
+      await t.tap(guideToggle);
+      await flush(t, cycles: 3);
+      expect(find.text(step4), findsNothing);
+      expect(find.text(l.widgetGuideExpand), findsOneWidget);
+      await t.tap(guideToggle);
+      await flush(t, cycles: 3);
+      expect(find.text(step4), findsOneWidget);
+      expect(
+        find.text(l.widgetAndroidRomTip),
+        isIOS ? findsNothing : findsOneWidget,
+      );
+
+      // 舞台底色切换（壁纸底 <-> 纯白底）
+      await reveal(t, find.byKey(const ValueKey('widget-stage-toggle')));
+      await t.tap(find.byKey(const ValueKey('widget-stage-white')));
+      await flush(t, cycles: 2);
+      expect(
+        t
+            .widget<BeeMaintenanceWidgetCard>(
+                find.byKey(const ValueKey('widget-card-glance')))
+            .whiteStage,
+        isTrue,
+      );
+      await t.tap(find.byKey(const ValueKey('widget-stage-wallpaper')));
+      await flush(t, cycles: 2);
+      expect(
+        t
+            .widget<BeeMaintenanceWidgetCard>(
+                find.byKey(const ValueKey('widget-card-glance')))
+            .whiteStage,
+        isFalse,
+      );
+
+      // 分类筛选（收支明细 / 资产预算 / 快捷与习惯 -> 全部）
+      await reveal(t, find.byKey(const ValueKey('widget-filter-asset')));
+      await t.tap(find.byKey(const ValueKey('widget-filter-asset')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-netWorth')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsNothing);
+      expect(find.byKey(const ValueKey('widget-card-quickAdd')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-flow')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-netWorth')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-habit')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-quickAdd')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-all')));
+      await flush(t, cycles: 3);
+
+      // 遍历 8 类聚合卡片并逐一切换每个尺寸选项，验证全部 14 个规格与 8 种视图
+      const orderedTypes = [
+        HWType.glance,
+        HWType.quickAdd,
+        HWType.dashboard,
+        HWType.netWorth,
+        HWType.budget,
+        HWType.recent,
+        HWType.consumptionRhythm,
+        HWType.beeTrail,
+      ];
       final cards = <String, Size>{};
       final viewTypes = <String>{};
-      for (var step = 0; step < 32; step++) {
-        for (final card in t.widgetList<BeeMaintenanceWidgetCard>(
-            find.byType(BeeMaintenanceWidgetCard))) {
+      for (final type in orderedTypes) {
+        final cardFinder = find.byKey(ValueKey('widget-card-${type.name}'));
+        await reveal(t, cardFinder);
+        var card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+        final optionCount = card.sizeOptions?.length ?? 1;
+        for (var idx = 0; idx < optionCount; idx++) {
+          if (optionCount > 1) {
+            final optionFinder = find.descendant(
+              of: cardFinder,
+              matching: find.byKey(ValueKey('widget-size-option-$idx')),
+            );
+            await reveal(t, optionFinder);
+            await t.tap(optionFinder);
+            await flush(t, cycles: 2);
+            card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+          }
           cards['${card.title}|${card.sizeLabel}'] = card.previewSize;
           viewTypes.add(card.preview.runtimeType.toString());
         }
-        await t.drag(find.byType(ListView), const Offset(0, -500));
-        await flush(t, cycles: 2);
       }
       final canvases = WidgetSpec.catalog.map((spec) =>
           spec.canvasSize(android: platform == TargetPlatform.android));
@@ -1091,12 +1178,9 @@ void main() {
             'ConsumptionRhythmView',
             'BeeTrailView'
           ]));
-      expect(
-          find.text(platform == TargetPlatform.iOS
-              ? l.iosWidgetStep4
-              : l.androidWidgetStep4),
-          findsOneWidget);
+      await reveal(t, find.text(l.widgetQuickEntryDesc));
       expect(find.text(l.widgetQuickEntryDesc), findsOneWidget);
+      await reveal(t, find.text(l.widgetDescription));
       expect(find.text(l.widgetDescription), findsOneWidget);
       expect(await db.select(db.transactions).get(), hasLength(3));
     });

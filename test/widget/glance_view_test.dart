@@ -38,9 +38,16 @@ void main() {
     }
     expect(tester.getRect(money('¥100.25')).bottom,
         closeTo(tester.getRect(money('¥50.00')).bottom, 0.01));
+    expect(tester.widget<WidgetCardMoney>(money('¥24.85')).color,
+        widgetExpenseColor(false, dark: false));
+    expect(tester.widget<WidgetCardMoney>(money('¥100.25')).color,
+        widgetExpenseColor(false, dark: false));
+    expect(tester.widget<WidgetCardMoney>(money('¥50.00')).color,
+        widgetIncomeColor(false, dark: false));
   });
   for (final dark in [false, true]) {
-    testWidgets('中号按系统画布居中，收支分栏、实际币种与语义色 ($dark)', (tester) async {
+    testWidgets('中号按系统画布居中，软卡网格、描边、语义色与快速记账徽标 ($dark)',
+        (tester) async {
       final height = dark ? 182.0 : 169.0;
       await tester.pumpWidget(card(GlanceView.medium(
         todayExpense: largeExpense,
@@ -56,8 +63,8 @@ void main() {
         currencyCode: 'HKD',
         todayExpenseLabel: "Today's expense",
         todayIncomeLabel: "Today's income",
-        monthExpenseLabel: 'Monthly expense',
-        monthIncomeLabel: 'Monthly income',
+        monthExpenseLabel: "Month's Expense",
+        monthIncomeLabel: "Month's Income",
         width: 364,
         height: height,
       )));
@@ -65,29 +72,58 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Overview'), findsOneWidget);
       expect(find.text('Nov · HKD'), findsOneWidget);
+      expect(
+          tester.widget<WidgetCardHeading>(find.byType(WidgetCardHeading)).accent,
+          Colors.indigo);
       final surface = tester.getRect(find.byType(WidgetCardSurface));
       expect(surface.size, const Size(364, 169));
       expect(surface.center, tester.getRect(find.byType(GlanceView)).center);
+      final surfaceContainer = tester.widget<Container>(find
+          .descendant(
+            of: find.byType(WidgetCardSurface),
+            matching: find.byType(Container),
+          )
+          .first);
+      final border =
+          (surfaceContainer.decoration! as BoxDecoration).border! as Border;
+      expect(border.top.width, 1);
+      expect(border.top.color, widgetCardBorder(dark));
       expect(tester.getCenter(money(largeExpense)).dx,
           lessThan(surface.center.dx));
       expect(tester.getCenter(money('HK\$0.00')).dx,
           greaterThan(surface.center.dx));
       expect(tester.getTopLeft(money('HK\$32,456.78')).dy,
           greaterThan(tester.getTopLeft(money(largeExpense)).dy));
-      final colors = tester
-          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+
+      final expenseColor = widgetExpenseColor(!dark, dark: dark);
+      final incomeColor = widgetIncomeColor(!dark, dark: dark);
+      final plusIcons = tester
+          .widgetList<Icon>(find.byIcon(Icons.add_rounded))
+          .map((icon) => icon.color)
+          .toList();
+      expect(plusIcons, [expenseColor, incomeColor]);
+      final circleBadges = tester
+          .widgetList<Container>(find.byType(Container))
           .map((w) => w.decoration)
           .whereType<BoxDecoration>()
           .where((d) => d.shape == BoxShape.circle)
-          .map((d) => d.color);
-      expect(colors, [
-        widgetExpenseColor(!dark, dark: dark),
-        widgetIncomeColor(!dark, dark: dark)
+          .map((d) => d.color)
+          .toList();
+      expect(circleBadges, [
+        expenseColor.withValues(alpha: 0.14),
+        incomeColor.withValues(alpha: 0.14),
       ]);
-      expect(tester.widget<WidgetCardMoney>(money(largeExpense)).color, isNull);
+      expect(tester.widget<WidgetCardMoney>(money(largeExpense)).color,
+          expenseColor);
+      expect(tester.widget<WidgetCardMoney>(money('HK\$0.00')).color,
+          incomeColor);
+      expect(tester.widget<WidgetCardMoney>(money('HK\$32,456.78')).color,
+          expenseColor);
+      expect(tester.widget<WidgetCardMoney>(money('HK\$100,000.00')).color,
+          incomeColor);
     });
 
-    testWidgets('小号突出今日支出并保留长金额和两个月度字段 ($dark)', (tester) async {
+    testWidgets('小号突出今日支出并保留长金额、语义色和两个月度字段 ($dark)', (tester) async {
       await tester.pumpWidget(card(GlanceView.small(
         todayExpense: largeExpense,
         monthExpense: 'HK\$100,000.00',
@@ -107,11 +143,74 @@ void main() {
       expect(find.text(dark ? 'Overview' : 'Today'), findsOneWidget);
       final primary = tester.widget<WidgetCardMoney>(money(largeExpense));
       final monthly = tester.widget<WidgetCardMoney>(money('HK\$100,000.00'));
+      final monthlyIncome = tester.widget<WidgetCardMoney>(money('HK\$0.00'));
       expect(primary.fontSize, greaterThan(monthly.fontSize));
+      expect(primary.color, widgetExpenseColor(true, dark: dark));
+      expect(monthly.color, widgetExpenseColor(true, dark: dark));
+      expect(monthlyIncome.color, widgetIncomeColor(true, dark: dark));
       expect(tester.getRect(money(largeExpense)).bottom,
           lessThan(tester.getRect(money('HK\$100,000.00')).top));
       expect(tester.getCenter(money('HK\$100,000.00')).dx,
           lessThan(tester.getCenter(money('HK\$0.00')).dx));
     });
   }
+
+  testWidgets('简中/繁中/英文与 1.4x 字号缩放下中/小号零溢出', (tester) async {
+    final locales = [
+      ('收支速览', '今日支出', '今日收入', '本月支出', '本月收入', '11月', 'CNY'),
+      ('收支速覽', '今日支出', '今日收入', '本月支出', '本月收入', '11月', 'TWD'),
+      (
+        'Overview',
+        "Today's Expense",
+        "Today's Income",
+        "Month's Expense",
+        "Month's Income",
+        'Nov',
+        'HKD'
+      ),
+    ];
+    for (final (title, te, ti, me, mi, period, code) in locales) {
+      for (final small in [false, true]) {
+        await tester.pumpWidget(MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+          child: card(small
+              ? GlanceView.small(
+                  todayExpense: largeExpense,
+                  monthExpense: largeExpense,
+                  monthIncome: largeExpense,
+                  themeColor: Colors.amber,
+                  redForIncome: false,
+                  dark: false,
+                  todayLabel: title,
+                  titleLabel: title,
+                  todayExpenseLabel: te,
+                  monthExpenseLabel: me,
+                  monthIncomeLabel: mi,
+                  width: 155,
+                  height: 155,
+                )
+              : GlanceView.medium(
+                  todayExpense: largeExpense,
+                  todayIncome: largeExpense,
+                  monthExpense: largeExpense,
+                  monthIncome: largeExpense,
+                  themeColor: Colors.amber,
+                  redForIncome: false,
+                  dark: false,
+                  titleLabel: title,
+                  periodLabel: period,
+                  currencyCode: code,
+                  todayExpenseLabel: te,
+                  todayIncomeLabel: ti,
+                  monthExpenseLabel: me,
+                  monthIncomeLabel: mi,
+                  width: 364,
+                  height: 169,
+                )),
+        ));
+        expect(tester.takeException(), isNull,
+            reason: 'locale=$title small=$small');
+      }
+    }
+  });
 }

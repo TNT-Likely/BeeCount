@@ -1,6 +1,6 @@
 /// 净资产([NetWorthView])headless 冒烟测试:小/中/大三档 × 明暗,以及
-/// 空趋势/空账户明细等边界数据下都不应抛异常(尤其 RenderFlex 溢出——大号
-/// 卡片的账户列表用 `SingleChildScrollView` 兜底,这里验证兜底确实生效)。
+/// 空趋势/空账户明细/多语言等边界数据下都不应抛异常(尤其 RenderFlex 溢出与
+/// 禁用 Scrollable 的离屏渲染约束)。
 library;
 
 import 'package:flutter/material.dart';
@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:beecount/data/db.dart' show Account;
 import 'package:beecount/widget/views/net_worth_view.dart';
+import 'package:beecount/widget/views/widget_view_style.dart'
+    show WidgetProgressBar, WidgetSparkline;
 import 'package:beecount/widget/widget_data_service.dart'
     show NetWorthAccountItem;
 import 'package:beecount/widget/widget_spec.dart' show HWSize;
@@ -35,12 +37,17 @@ void main() {
     });
   }
 
-  Account sampleAccount(int id, String name, {String currency = 'CNY'}) {
+  Account sampleAccount(
+    int id,
+    String name, {
+    String currency = 'CNY',
+    String type = 'bank',
+  }) {
     return Account(
       id: id,
       ledgerId: 1,
       name: name,
-      type: 'bank',
+      type: type,
       currency: currency,
       initialBalance: 0,
       sortOrder: id,
@@ -79,6 +86,11 @@ void main() {
         expect(find.text('CNY'), findsOneWidget);
         expect(find.text('+6.8%'), findsOneWidget);
         expect(find.textContaining('近 30 天'), findsOneWidget);
+        expect(
+          tester.widget<WidgetSparkline>(find.byType(WidgetSparkline)).filled,
+          isTrue,
+        );
+        expect(find.byType(Scrollable), findsNothing);
       });
 
       testWidgets('空趋势(新账本无历史)不抛异常,环比 chip 不渲染', (tester) async {
@@ -138,6 +150,11 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('总资产'), findsOneWidget);
       expect(find.text('总负债'), findsOneWidget);
+      expect(find.byType(WidgetProgressBar), findsNWidgets(2));
+      expect(
+        tester.widget<WidgetSparkline>(find.byType(WidgetSparkline)).filled,
+        isTrue,
+      );
     });
 
     testWidgets('负净资产(负债>资产)暗色下不抛异常', (tester) async {
@@ -283,6 +300,85 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('暂无账户'), findsOneWidget);
+    });
+
+    testWidgets('英文长文案 + 下行趋势 + 负债账户在三档尺寸与明暗下零溢出', (tester) async {
+      final base = DateTime(2026, 6, 1);
+      final declining = List.generate(8, (i) {
+        final assets = 100000.0 - i * 1200;
+        final liabilities = 20000.0 + i * 400;
+        return (
+          date: base.add(Duration(days: i)),
+          assets: assets,
+          liabilities: liabilities,
+          net: assets - liabilities,
+        );
+      });
+      final accounts = [
+        NetWorthAccountItem(
+          account: sampleAccount(1, 'Checking Account', type: 'bank_card'),
+          balance: 68420.5,
+          convertedBalance: 68420.5,
+        ),
+        NetWorthAccountItem(
+          account: sampleAccount(2, 'Visa Credit Card', type: 'credit_card'),
+          balance: -12450.25,
+          convertedBalance: -12450.25,
+        ),
+        NetWorthAccountItem(
+          account: sampleAccount(3, 'Investment Portfolio', type: 'investment'),
+          balance: 23179.5,
+          convertedBalance: 23179.5,
+        ),
+        NetWorthAccountItem(
+          account: sampleAccount(4, 'Emergency Cash', type: 'cash'),
+          balance: 4800,
+          convertedBalance: 4800,
+        ),
+      ];
+      for (final dark in [false, true]) {
+        for (final (hwSize, canvas) in [
+          (HWSize.small, const Size(155, 155)),
+          (HWSize.medium, const Size(364, 169)),
+          (HWSize.large, const Size(364, 382)),
+        ]) {
+          await tester.pumpWidget(Center(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  NetWorthView(
+                    size: hwSize,
+                    netWorth: 68800,
+                    totalAssets: 91600,
+                    totalLiabilities: 22800,
+                    baseCurrency: 'USD',
+                    trend: declining,
+                    topAccounts: accounts,
+                    rangeLabel: 'Last 30 days',
+                    accountsLabel: 'Account balances',
+                    noAccountsLabel: 'No Accounts',
+                    themeColor: const Color(0xFFF8C91C),
+                    redForIncome: false,
+                    dark: dark,
+                    netWorthLabel: 'Net Assets',
+                    totalAssetsLabel: 'Total Assets',
+                    totalLiabilitiesLabel: 'Total Liabilities',
+                    width: canvas.width,
+                    height: canvas.height,
+                  ),
+                ],
+              ),
+            ),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull,
+              reason: 'NetWorthView($hwSize, dark=$dark) EN overflow/error');
+          expect(find.byIcon(Icons.trending_down), findsOneWidget);
+          expect(find.byType(Scrollable), findsNothing);
+        }
+      }
     });
   });
 }

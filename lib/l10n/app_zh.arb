@@ -5438,5 +5438,49 @@
         "type": "String"
       }
     }
+  },
+  "widgetGuideExpand": "展开步骤",
+  "widgetGuideCollapse": "收起",
+  "widgetAndroidRomTip": "小米澎湃 OS / MIUI 提示：若首页未见「蜜蜂记账」，请点击右上角「全部」→ 底部「安卓小部件」查找。",
+  "widgetCategoryAll": "全部",
+  "widgetCategoryFlow": "收支明细",
+  "widgetCategoryAsset": "资产预算",
+  "widgetCategoryHabit": "快捷与习惯",
+  "widgetHotzoneGlance": "点击左半记支出 · 右半记收入",
+  "widgetHotzoneQuickAdd": "轻点卡片直接记一笔支出",
+  "widgetHotzoneDashboard": "上方看明细 · 底部按钮记一笔",
+  "widgetHotzoneNetWorth": "轻点打开资产账户总览",
+  "widgetHotzoneBudget": "轻点打开预算管理详情",
+  "widgetHotzoneRecent": "轻点回到账单流水页",
+  "widgetHotzoneRhythm": "轻点查看统计洞察图表",
+  "widgetHotzoneBeeTrail": "轻点记一笔点亮今日蜂巢",
+  "widgetStageWallpaper": "桌面壁纸",
+  "widgetStageWhite": "纯白底",
+  "widgetGridLabel": "桌面网格 {grid}",
+  "@widgetGridLabel": {
+    "placeholders": {
+      "grid": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetRhythmLess": "少",
+  "widgetRhythmMore": "多",
+  "widgetBeeTrailActive": "连记中",
+  "widgetRecentCount": "近 {count} 笔",
+  "@widgetRecentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "widgetBudgetDaysLeft": "剩 {days} 天",
+  "@widgetBudgetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
   }
 }
