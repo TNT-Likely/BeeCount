@@ -12004,4 +12004,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v4AssetsHiddenPartialIncluded => 'Hidden accounts not marked as excluded remain included in net worth.';
+
+  @override
+  String get widgetGuideExpand => 'Show steps';
+
+  @override
+  String get widgetGuideCollapse => 'Hide';
+
+  @override
+  String get widgetAndroidRomTip => 'Xiaomi HyperOS / MIUI tip: if BeeCount is not on the first tab, tap \"All\" at top-right and scroll to \"Android widgets\".';
+
+  @override
+  String get widgetCategoryAll => 'All';
+
+  @override
+  String get widgetCategoryFlow => 'Cash Flow';
+
+  @override
+  String get widgetCategoryAsset => 'Assets & Budget';
+
+  @override
+  String get widgetCategoryHabit => 'Quick & Habits';
+
+  @override
+  String get widgetHotzoneGlance => 'Tap left for expense · right for income';
+
+  @override
+  String get widgetHotzoneQuickAdd => 'Tap card to add an expense';
+
+  @override
+  String get widgetHotzoneDashboard => 'Tap top for details · bottom button to add';
+
+  @override
+  String get widgetHotzoneNetWorth => 'Tap to open assets overview';
+
+  @override
+  String get widgetHotzoneBudget => 'Tap to open budget details';
+
+  @override
+  String get widgetHotzoneRecent => 'Tap to view transactions';
+
+  @override
+  String get widgetHotzoneRhythm => 'Tap to view insights';
+
+  @override
+  String get widgetHotzoneBeeTrail => 'Tap to record and light today\'s hex';
+
+  @override
+  String get widgetStageWallpaper => 'Wallpaper';
+
+  @override
+  String get widgetStageWhite => 'White';
+
+  @override
+  String widgetGridLabel(String grid) {
+    return 'Grid $grid';
+  }
+
+  @override
+  String get widgetRhythmLess => 'Less';
+
+  @override
+  String get widgetRhythmMore => 'More';
+
+  @override
+  String get widgetBeeTrailActive => 'Active';
+
+  @override
+  String widgetRecentCount(int count) {
+    return 'Last $count';
+  }
+
+  @override
+  String widgetBudgetDaysLeft(int days) {
+    return '${days}d left';
+  }
 }

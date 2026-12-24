@@ -22137,6 +22137,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hidden accounts not marked as excluded remain included in net worth.'**
   String get v4AssetsHiddenPartialIncluded;
+
+  /// No description provided for @widgetGuideExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show steps'**
+  String get widgetGuideExpand;
+
+  /// No description provided for @widgetGuideCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get widgetGuideCollapse;
+
+  /// No description provided for @widgetAndroidRomTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi HyperOS / MIUI tip: if BeeCount is not on the first tab, tap \"All\" at top-right and scroll to \"Android widgets\".'**
+  String get widgetAndroidRomTip;
+
+  /// No description provided for @widgetCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get widgetCategoryAll;
+
+  /// No description provided for @widgetCategoryFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Flow'**
+  String get widgetCategoryFlow;
+
+  /// No description provided for @widgetCategoryAsset.
+  ///
+  /// In en, this message translates to:
+  /// **'Assets & Budget'**
+  String get widgetCategoryAsset;
+
+  /// No description provided for @widgetCategoryHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick & Habits'**
+  String get widgetCategoryHabit;
+
+  /// No description provided for @widgetHotzoneGlance.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap left for expense · right for income'**
+  String get widgetHotzoneGlance;
+
+  /// No description provided for @widgetHotzoneQuickAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap card to add an expense'**
+  String get widgetHotzoneQuickAdd;
+
+  /// No description provided for @widgetHotzoneDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap top for details · bottom button to add'**
+  String get widgetHotzoneDashboard;
+
+  /// No description provided for @widgetHotzoneNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open assets overview'**
+  String get widgetHotzoneNetWorth;
+
+  /// No description provided for @widgetHotzoneBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open budget details'**
+  String get widgetHotzoneBudget;
+
+  /// No description provided for @widgetHotzoneRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view transactions'**
+  String get widgetHotzoneRecent;
+
+  /// No description provided for @widgetHotzoneRhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view insights'**
+  String get widgetHotzoneRhythm;
+
+  /// No description provided for @widgetHotzoneBeeTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record and light today\'s hex'**
+  String get widgetHotzoneBeeTrail;
+
+  /// No description provided for @widgetStageWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get widgetStageWallpaper;
+
+  /// No description provided for @widgetStageWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get widgetStageWhite;
+
+  /// No description provided for @widgetGridLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid {grid}'**
+  String widgetGridLabel(String grid);
+
+  /// No description provided for @widgetRhythmLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get widgetRhythmLess;
+
+  /// No description provided for @widgetRhythmMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get widgetRhythmMore;
+
+  /// No description provided for @widgetBeeTrailActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get widgetBeeTrailActive;
+
+  /// No description provided for @widgetRecentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count}'**
+  String widgetRecentCount(int count);
+
+  /// No description provided for @widgetBudgetDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String widgetBudgetDaysLeft(int days);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

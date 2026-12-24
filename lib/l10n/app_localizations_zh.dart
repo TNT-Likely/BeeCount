@@ -11924,6 +11924,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v4AssetsHiddenPartialIncluded => '未设为不计入的隐藏账户仍计入净资产';
+
+  @override
+  String get widgetGuideExpand => '展开步骤';
+
+  @override
+  String get widgetGuideCollapse => '收起';
+
+  @override
+  String get widgetAndroidRomTip => '小米澎湃 OS / MIUI 提示：若首页未见「蜜蜂记账」，请点击右上角「全部」→ 底部「安卓小部件」查找。';
+
+  @override
+  String get widgetCategoryAll => '全部';
+
+  @override
+  String get widgetCategoryFlow => '收支明细';
+
+  @override
+  String get widgetCategoryAsset => '资产预算';
+
+  @override
+  String get widgetCategoryHabit => '快捷与习惯';
+
+  @override
+  String get widgetHotzoneGlance => '点击左半记支出 · 右半记收入';
+
+  @override
+  String get widgetHotzoneQuickAdd => '轻点卡片直接记一笔支出';
+
+  @override
+  String get widgetHotzoneDashboard => '上方看明细 · 底部按钮记一笔';
+
+  @override
+  String get widgetHotzoneNetWorth => '轻点打开资产账户总览';
+
+  @override
+  String get widgetHotzoneBudget => '轻点打开预算管理详情';
+
+  @override
+  String get widgetHotzoneRecent => '轻点回到账单流水页';
+
+  @override
+  String get widgetHotzoneRhythm => '轻点查看统计洞察图表';
+
+  @override
+  String get widgetHotzoneBeeTrail => '轻点记一笔点亮今日蜂巢';
+
+  @override
+  String get widgetStageWallpaper => '桌面壁纸';
+
+  @override
+  String get widgetStageWhite => '纯白底';
+
+  @override
+  String widgetGridLabel(String grid) {
+    return '桌面网格 $grid';
+  }
+
+  @override
+  String get widgetRhythmLess => '少';
+
+  @override
+  String get widgetRhythmMore => '多';
+
+  @override
+  String get widgetBeeTrailActive => '连记中';
+
+  @override
+  String widgetRecentCount(int count) {
+    return '近 $count 笔';
+  }
+
+  @override
+  String widgetBudgetDaysLeft(int days) {
+    return '剩 $days 天';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -23678,4 +23753,79 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4AssetsHiddenPartialIncluded => '未設為不計入的隱藏帳戶仍計入淨資產';
+
+  @override
+  String get widgetGuideExpand => '展開步驟';
+
+  @override
+  String get widgetGuideCollapse => '收起';
+
+  @override
+  String get widgetAndroidRomTip => '小米澎湃 OS / MIUI 提示：若首頁未見「蜜蜂記帳」，請點擊右上角「全部」→ 底部「Android 小工具」尋找。';
+
+  @override
+  String get widgetCategoryAll => '全部';
+
+  @override
+  String get widgetCategoryFlow => '收支明細';
+
+  @override
+  String get widgetCategoryAsset => '資產預算';
+
+  @override
+  String get widgetCategoryHabit => '快捷與習慣';
+
+  @override
+  String get widgetHotzoneGlance => '點擊左半記支出 · 右半記收入';
+
+  @override
+  String get widgetHotzoneQuickAdd => '輕點卡片直接記一筆支出';
+
+  @override
+  String get widgetHotzoneDashboard => '上方看明細 · 底部按鈕記一筆';
+
+  @override
+  String get widgetHotzoneNetWorth => '輕點開啟資產帳戶總覽';
+
+  @override
+  String get widgetHotzoneBudget => '輕點開啟預算管理詳情';
+
+  @override
+  String get widgetHotzoneRecent => '輕點回到帳單明細頁';
+
+  @override
+  String get widgetHotzoneRhythm => '輕點查看統計洞察圖表';
+
+  @override
+  String get widgetHotzoneBeeTrail => '輕點記一筆點亮今日蜂巢';
+
+  @override
+  String get widgetStageWallpaper => '桌面桌布';
+
+  @override
+  String get widgetStageWhite => '純白底';
+
+  @override
+  String widgetGridLabel(String grid) {
+    return '桌面網格 $grid';
+  }
+
+  @override
+  String get widgetRhythmLess => '少';
+
+  @override
+  String get widgetRhythmMore => '多';
+
+  @override
+  String get widgetBeeTrailActive => '連記中';
+
+  @override
+  String widgetRecentCount(int count) {
+    return '近 $count 筆';
+  }
+
+  @override
+  String widgetBudgetDaysLeft(int days) {
+    return '剩 $days 天';
+  }
 }

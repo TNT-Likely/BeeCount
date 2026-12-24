@@ -12,6 +12,7 @@ class MaintenanceSample extends StatefulWidget {
 
 class _SampleState extends State<MaintenanceSample> {
   final selected = <String>{'INFO', 'WARN'};
+  int widgetSizeIndex = 0;
   String event = '受控维护示例，不清理实际日志、数据库或文件';
   @override
   Widget build(BuildContext context) {
@@ -69,8 +70,17 @@ class _SampleState extends State<MaintenanceSample> {
       BeeMaintenanceWidgetCard(
           title: l.widgetGalleryGlanceTitle,
           subtitle: l.widgetGalleryGlanceDesc,
-          sizeLabel: l.widgetSizeSmall,
-          previewSize: const Size(155, 155),
+          sizeLabel: widgetSizeIndex == 0
+              ? '${l.widgetSizeSmall} · 155×155'
+              : '${l.widgetSizeMedium} · 364×169',
+          sizeOptions: [l.widgetSizeSmall, l.widgetSizeMedium],
+          selectedSizeIndex: widgetSizeIndex,
+          onSizeSelected: (index) => setState(() => widgetSizeIndex = index),
+          hotzoneHint: l.widgetHotzoneGlance,
+          gridLabel: l.widgetGridLabel(widgetSizeIndex == 0 ? '2×2' : '4×2'),
+          previewSize: widgetSizeIndex == 0
+              ? const Size(155, 155)
+              : const Size(364, 169),
           preview: ColoredBox(
               color: BeeCardTheme.of(context).soft,
               child: Center(
