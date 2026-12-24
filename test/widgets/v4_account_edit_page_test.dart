@@ -25,6 +25,9 @@ class _FailingAdjustmentRepository extends LocalRepository {
     required int accountId,
     required double targetBalance,
     required bool createBalanceAdjustment,
+    int? categoryId,
+    bool excludeFromStats = false,
+    bool excludeFromBudget = false,
     DateTime? happenedAt,
     String? note,
   }) async {
@@ -33,6 +36,9 @@ class _FailingAdjustmentRepository extends LocalRepository {
         accountId: accountId,
         targetBalance: targetBalance,
         createBalanceAdjustment: createBalanceAdjustment,
+        categoryId: categoryId,
+        excludeFromStats: excludeFromStats,
+        excludeFromBudget: excludeFromBudget,
         happenedAt: happenedAt,
         note: note);
     if (fail) throw StateError('Synthetic adjustment rollback');
@@ -61,6 +67,7 @@ class _RuleSyncInspectRepository extends LocalRepository {
     String? note,
     bool clearMetadataFields = false,
     bool? hidden,
+    bool? excludeFromTotal,
   }) async {
     ruleObservedDuringUpdate = await CreditCardBillingRuleStore.loadStored(id);
     if (failUpdate) throw StateError('Synthetic updateAccount failure');
@@ -79,6 +86,7 @@ class _RuleSyncInspectRepository extends LocalRepository {
       note: note,
       clearMetadataFields: clearMetadataFields,
       hidden: hidden,
+      excludeFromTotal: excludeFromTotal,
     );
   }
 }
@@ -258,13 +266,25 @@ void main() {
     expect(find.byType(AccountEditPage), findsNothing);
     await close(tester);
   });
+  Future<void> selectGroupAndType(
+      WidgetTester tester, String groupLabel, String typeLabel) async {
+    final groupFinder = find.text(groupLabel);
+    await tester.ensureVisible(groupFinder);
+    await tester.tap(groupFinder);
+    await tester.pumpAndSettle();
+    final typeFinder = find.text(typeLabel);
+    await tester.ensureVisible(typeFinder);
+    await tester.tap(typeFinder);
+    await tester.pumpAndSettle();
+  }
+
   for (final overpayment in [false, true]) {
     testWidgets('信用卡欠款与溢缴款符号正确，并保存全部资料 $overpayment', (tester) async {
       await open(tester);
       final l =
           AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-      await tester.tap(find.text(l.accountTypeCreditCard));
-      await tester.pumpAndSettle();
+      await selectGroupAndType(
+          tester, l.accountGroupLiability, l.accountTypeCreditCard);
       await tester.enterText(
           find.byKey(const ValueKey('account-name')), '信用卡测试');
       await tester.enterText(
@@ -311,8 +331,8 @@ void main() {
     await open(tester,
         size: const Size(320, 568), scale: 1.4, brightness: Brightness.dark);
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-    await tester.tap(find.text(l.accountTypeCreditCard));
-    await tester.pumpAndSettle();
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
     await tester.ensureVisible(find.text(l.billingDay));
     await tester.tap(find.text(l.billingDay));
     await modal(tester);
@@ -339,7 +359,7 @@ void main() {
         ledgerId: 1, name: '提醒待配置', type: 'credit_card');
     await open(tester, account: await repo.getAccount(id));
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-    final toggle = find.byType(BeeToggleRow);
+    final toggle = find.widgetWithText(BeeToggleRow, l.creditCardReminderTitle);
     await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -356,8 +376,8 @@ void main() {
   testWidgets('新建信用卡未填账单日与还款日时拦截并提示，补全后保存成功', (tester) async {
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-    await tester.tap(find.text(l.accountTypeCreditCard));
-    await tester.pumpAndSettle();
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('account-billing-day')),
@@ -466,8 +486,8 @@ void main() {
       await open(tester, locale: entry.key);
       final l =
           AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
-      await tester.tap(find.text(l.accountTypeCreditCard));
-      await tester.pumpAndSettle();
+      await selectGroupAndType(
+          tester, l.accountGroupLiability, l.accountTypeCreditCard);
       await tester.enterText(
           find.byKey(const ValueKey('account-name')), 'Locale Card');
       await save(tester);
@@ -546,7 +566,7 @@ void main() {
     expect(await repo.getAccountBalance(id), 100);
     await close(tester);
   });
-  testWidgets('备注可以实际清空，估值账户的元信息保存保留原价值', (tester) async {
+  testWidgets('备注可以实际清空，原估值账户展示可编辑余额且仅改元信息保留原价值', (tester) async {
     final id = await repo.createAccount(
         ledgerId: 1,
         name: '合成投资',
@@ -554,7 +574,7 @@ void main() {
         initialBalance: -100,
         note: '需要清除');
     await open(tester, account: await repo.getAccount(id));
-    expect(find.byKey(const ValueKey('account-balance-amount')), findsNothing);
+    expect(find.byKey(const ValueKey('account-balance-amount')), findsOneWidget);
     final note = find.byKey(const ValueKey('account-note'));
     await tester.ensureVisible(note);
     await tester.enterText(note, '');
@@ -562,6 +582,74 @@ void main() {
     final saved = (await repo.getAccount(id))!;
     expect(saved.initialBalance, -100);
     expect(saved.note, isEmpty);
+    await close(tester);
+  });
+  testWidgets('开启不计入总资产后保存账户带该标记，编辑可关闭', (tester) async {
+    await open(tester);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '个税账户');
+    final toggle = find.byKey(const ValueKey('account-exclude-from-total'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await save(tester);
+    final created = (await repo.getAllAccounts()).single;
+    expect(created.excludeFromTotal, isTrue);
+
+    await open(tester, account: created);
+    final editToggle = find.byKey(const ValueKey('account-exclude-from-total'));
+    await tester.ensureVisible(editToggle);
+    await tester.tap(editToggle);
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect((await repo.getAccount(created.id))!.excludeFromTotal, isFalse);
+    await close(tester);
+  });
+  testWidgets('编辑资产账户可在12种资产类自由切换（如其他→定期存款），禁止跨切负债类', (tester) async {
+    final id = await repo.createAccount(
+        ledgerId: 1, name: '三年存单', type: 'other', initialBalance: 50000);
+    await open(tester, account: await repo.getAccount(id));
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    expect(find.text(l.accountTypeSwitchAssetOnlyHint), findsOneWidget);
+
+    // 尝试切到负债类：被禁用
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeLoan);
+    // 再切到投资与储蓄下的「定期存款」：允许
+    await selectGroupAndType(
+        tester, l.accountGroupInvestment, l.accountTypeDeposit);
+    await save(tester);
+    final saved = (await repo.getAccount(id))!;
+    expect(saved.type, 'deposit');
+    expect(saved.initialBalance, 50000);
+    await close(tester);
+  });
+  testWidgets('新建贷款正数欠款存为负值，溢缴贷款编辑备注不意外翻转符号', (tester) async {
+    await open(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeLoan);
+    expect(find.byKey(const ValueKey('account-loan-input-hint')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('account-name')), '杭州房贷');
+    await tester.enterText(
+        find.byKey(const ValueKey('account-balance-amount')), '485000');
+    await save(tester);
+    final loan = (await repo.getAllAccounts()).single;
+    expect(loan.type, 'loan');
+    expect(loan.initialBalance, -485000);
+
+    // 溢缴贷款（balance > 0）编辑备注不翻转正号
+    final overpaidId = await repo.createAccount(
+        ledgerId: 1, name: '溢缴贷款', type: 'loan', initialBalance: 500);
+    await open(tester, account: await repo.getAccount(overpaidId));
+    expect(find.byKey(const ValueKey('account-loan-balance-kind')),
+        findsOneWidget);
+    final note = find.byKey(const ValueKey('account-note'));
+    await tester.ensureVisible(note);
+    await tester.enterText(note, '超额还本备注');
+    await save(tester);
+    final updated = (await repo.getAccount(overpaidId))!;
+    expect(updated.initialBalance, 500);
+    expect(updated.note, '超额还本备注');
     await close(tester);
   });
   testWidgets('有交易的账户保持原币种锁，并使用规范提示弹窗', (tester) async {

@@ -132,6 +132,8 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
             'type': a.type,
             'currency': a.currency,
             'initialBalance': a.initialBalance,
+            'hidden': a.hidden,
+            'excludeFromTotal': a.excludeFromTotal,
           })
       .toList();
 
@@ -428,6 +430,39 @@ Future<({int inserted})> importTransactionsJson(
 }) async {
   // 1. 解析 JSON 为统一格式
   final importData = parseJsonToImportData(jsonStr);
+  final raw = jsonDecode(jsonStr) as Map<String, dynamic>;
+  final rawAccounts = raw['accounts'] as List?;
+  final defaultCurrency = importData.currency ?? 'CNY';
+
+  // 1.5 预创建缺失账户以完整还原 hidden 与 excludeFromTotal（旧 JSON 缺键默认 false）。
+  // dataImportService.importAccounts 按 name 去重，随后会自动复用已建好的账户。
+  if (rawAccounts != null && rawAccounts.isNotEmpty) {
+    final existingNames =
+        (await repo.getAllAccounts()).map((a) => a.name).toSet();
+    for (final rawAcc in rawAccounts.cast<Map<String, dynamic>>()) {
+      final name = rawAcc['name'] as String?;
+      if (name == null || name.isEmpty || existingNames.contains(name)) {
+        continue;
+      }
+      final excludeFromTotal = (rawAcc['excludeFromTotal'] as bool?) ??
+          (rawAcc['exclude_from_total'] as bool?) ??
+          false;
+      final hidden = (rawAcc['hidden'] as bool?) ?? false;
+      final id = await repo.createAccount(
+        ledgerId: 0,
+        name: name,
+        type: (rawAcc['type'] as String?) ?? 'cash',
+        currency: (rawAcc['currency'] as String?) ?? defaultCurrency,
+        initialBalance:
+            (rawAcc['initialBalance'] as num?)?.toDouble() ?? 0.0,
+        excludeFromTotal: excludeFromTotal,
+      );
+      if (hidden) {
+        await repo.setAccountHidden(id, true);
+      }
+      existingNames.add(name);
+    }
+  }
 
   // 2. 使用统一导入服务
   // [recordChanges] 默认 true 兼容 CSV 导入路径(`data_import_service` 会
@@ -437,7 +472,7 @@ Future<({int inserted})> importTransactionsJson(
     repo,
     ledgerId,
     importData,
-    defaultCurrency: importData.currency ?? 'CNY',
+    defaultCurrency: defaultCurrency,
     onProgress: onProgress,
     recordChanges: recordChanges,
   );

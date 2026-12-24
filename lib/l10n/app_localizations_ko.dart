@@ -11849,4 +11849,124 @@ class AppLocalizationsKo extends AppLocalizations {
   String storageClearAiTaskCacheMessage(String size) {
     return 'Clears finished or expired AI task files ($size). Active and pending tasks are kept safe.';
   }
+
+  @override
+  String get accountTypeDeposit => 'Fixed Deposit';
+
+  @override
+  String get loanOverpayment => 'Loan Overpayment';
+
+  @override
+  String get accountGroupDaily => 'Daily Funds';
+
+  @override
+  String get accountGroupLiability => 'Credit & Debt';
+
+  @override
+  String get accountGroupInvestment => 'Investments & Savings';
+
+  @override
+  String get accountGroupFixedReceivable => 'Fixed & Receivable';
+
+  @override
+  String get accountExcludeFromTotal => 'Exclude from total assets';
+
+  @override
+  String get accountExcludeFromTotalDesc => 'Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.';
+
+  @override
+  String get accountExcludedTag => 'Excluded';
+
+  @override
+  String accountExcludedSummaryCount(int count) {
+    return '$count account(s) excluded from net worth';
+  }
+
+  @override
+  String get accountGroupHasExcluded => 'Contains excluded';
+
+  @override
+  String accountMoreAccountsCount(int count) {
+    return 'More +$count';
+  }
+
+  @override
+  String get accountGroupCollapsedHint => 'Collapsed by default';
+
+  @override
+  String get accountReconcileUpdateMarketValue => 'Update Value';
+
+  @override
+  String get accountReconcileUpdateValuation => 'Update Valuation';
+
+  @override
+  String get accountReconcileUpdateDebt => 'Update Debt';
+
+  @override
+  String get accountReconcileAdjustBalance => 'Reconcile';
+
+  @override
+  String get accountReconcileActionRepay => 'Repay / Transfer';
+
+  @override
+  String get accountReconcileActionCollect => 'Collect / Lend';
+
+  @override
+  String accountReconcileTargetLedger(String name) {
+    return 'Ledger: $name';
+  }
+
+  @override
+  String get accountReconcileSelectLedger => 'Record adjustment in ledger';
+
+  @override
+  String accountReconcileCategoryChip(String name) {
+    return 'Category: $name';
+  }
+
+  @override
+  String get accountReconcileExcludeStats => 'Exclude from income/expense';
+
+  @override
+  String get accountReconcileExcludeBudget => 'Exclude from budget';
+
+  @override
+  String get accountReconcileLoanInputHint => 'Enter remaining debt as a positive amount (stored internally as a liability).';
+
+  @override
+  String accountReconcileLoanOverpayNotice(String amount) {
+    return 'This loan now has a positive balance ($amount), counted as an asset without offsetting other liabilities.';
+  }
+
+  @override
+  String accountBalanceAdjustmentNote(String oldBalance, String newBalance) {
+    return 'Balance adjustment: $oldBalance → $newBalance';
+  }
+
+  @override
+  String get accountTypeSwitchAssetOnlyHint => 'Asset types can be freely switched; cross-switching with liability types is disabled.';
+
+  @override
+  String get accountTypeSwitchLiabilityOnlyHint => 'Liability types cannot switch directly to asset types.';
+
+  @override
+  String accountLegacyFlowBannerTitle(int count, String delta) {
+    return 'Upgrade check: $count historical transaction(s) detected ($delta)';
+  }
+
+  @override
+  String get accountLegacyFlowBannerBody => 'Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:';
+
+  @override
+  String accountLegacyFlowKeepOld(String amount) {
+    return 'Keep $amount';
+  }
+
+  @override
+  String accountLegacyFlowRecalc(String amount) {
+    return 'Use flows ($amount)';
+  }
+
+  @override
+  String get accountSharedBalanceHidden => 'Shared account';
 }

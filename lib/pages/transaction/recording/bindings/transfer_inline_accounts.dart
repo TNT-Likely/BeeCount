@@ -4,7 +4,6 @@ import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../providers.dart';
 import '../../../../providers/shared_ledger_providers.dart';
-import '../../../../utils/account_type_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 
 typedef TransferInlineAccountQuery = ({int ledgerId, int? fromPin, int? toPin});
@@ -39,9 +38,7 @@ Future<Account?> lookupTransferInlineAccount(
 
 bool isTransferInlineAccountEligible(Account account,
         {required Set<int> pinnedIds, required bool editing}) =>
-    isTradableType(account.type) ||
-    (account.hidden && pinnedIds.contains(account.id)) ||
-    (editing && pinnedIds.contains(account.id));
+    !account.hidden || pinnedIds.contains(account.id);
 
 /// Final write guard uses current production account filtering, rather than a
 /// stale picker list. Only an unchanged historical pair may stay cross-currency.

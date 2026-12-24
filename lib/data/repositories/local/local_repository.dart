@@ -12,6 +12,7 @@ import '../../../services/currency/rate_math.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../../../utils/credit_card_statement.dart';
+import '../../../utils/format_money.dart';
 import '../../../services/system/logger_service.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
@@ -1880,33 +1881,37 @@ class LocalRepository extends BaseRepository {
     String? cardLastFour,
     String? note,
     String? syncId,
+    bool excludeFromTotal = false,
   }) async {
-    final id = await _accountRepo.createAccount(
-      ledgerId: ledgerId,
-      name: name,
-      type: type,
-      currency: currency,
-      initialBalance: initialBalance,
-      creditLimit: creditLimit,
-      billingDay: billingDay,
-      paymentDueDay: paymentDueDay,
-      bankName: bankName,
-      cardLastFour: cardLastFour,
-      note: note,
-      syncId: syncId,
-    );
-    if (changeTracker != null) {
-      final account = await _accountRepo.getAccount(id);
-      if (account?.syncId != null) {
-        await changeTracker!.recordUserGlobalChange(
-          entityType: 'account',
-          entityId: id,
-          entitySyncId: account!.syncId!,
-          action: 'create',
-        );
+    return db.transaction(() async {
+      final id = await _accountRepo.createAccount(
+        ledgerId: ledgerId,
+        name: name,
+        type: type,
+        currency: currency,
+        initialBalance: initialBalance,
+        creditLimit: creditLimit,
+        billingDay: billingDay,
+        paymentDueDay: paymentDueDay,
+        bankName: bankName,
+        cardLastFour: cardLastFour,
+        note: note,
+        syncId: syncId,
+        excludeFromTotal: excludeFromTotal,
+      );
+      if (changeTracker != null) {
+        final account = await _accountRepo.getAccount(id);
+        if (account?.syncId != null) {
+          await changeTracker!.recordUserGlobalChange(
+            entityType: 'account',
+            entityId: id,
+            entitySyncId: account!.syncId!,
+            action: 'create',
+          );
+        }
       }
-    }
-    return id;
+      return id;
+    });
   }
 
   @override
@@ -1947,33 +1952,48 @@ class LocalRepository extends BaseRepository {
     String? note,
     bool clearMetadataFields = false,
     bool? hidden,
+    bool? excludeFromTotal,
   }) async {
-    final account =
-        changeTracker != null ? await _accountRepo.getAccount(id) : null;
-    await _accountRepo.updateAccount(
-      id,
-      name: name,
-      type: type,
-      currency: currency,
-      initialBalance: initialBalance,
-      creditLimit: creditLimit,
-      billingDay: billingDay,
-      paymentDueDay: paymentDueDay,
-      clearCreditCardFields: clearCreditCardFields,
-      bankName: bankName,
-      cardLastFour: cardLastFour,
-      note: note,
-      clearMetadataFields: clearMetadataFields,
-      hidden: hidden,
-    );
-    if (account?.syncId != null) {
-      await changeTracker!.recordUserGlobalChange(
-        entityType: 'account',
-        entityId: id,
-        entitySyncId: account!.syncId!,
-        action: 'update',
+    await db.transaction(() async {
+      final account =
+          changeTracker != null ? await _accountRepo.getAccount(id) : null;
+      await _accountRepo.updateAccount(
+        id,
+        name: name,
+        type: type,
+        currency: currency,
+        initialBalance: initialBalance,
+        creditLimit: creditLimit,
+        billingDay: billingDay,
+        paymentDueDay: paymentDueDay,
+        clearCreditCardFields: clearCreditCardFields,
+        bankName: bankName,
+        cardLastFour: cardLastFour,
+        note: note,
+        clearMetadataFields: clearMetadataFields,
+        hidden: hidden,
+        excludeFromTotal: excludeFromTotal,
       );
-    }
+      if (changeTracker != null && account != null) {
+        var syncId = account.syncId;
+        if (syncId == null || syncId.isEmpty) {
+          syncId = _uuid.v4();
+          await (db.update(db.accounts)..where((row) => row.id.equals(id)))
+              .write(AccountsCompanion(syncId: d.Value(syncId)));
+        }
+        await changeTracker!.recordUserGlobalChange(
+          entityType: 'account',
+          entityId: id,
+          entitySyncId: syncId,
+          action: 'update',
+        );
+      }
+    });
+  }
+
+  String _formatAdjustmentAmount(double value) {
+    final normalized = value.abs() < 0.005 ? 0.0 : value;
+    return formatMoneyCompact(normalized, maxDecimals: 2);
   }
 
   @override
@@ -1982,64 +2002,127 @@ class LocalRepository extends BaseRepository {
     required int accountId,
     required double targetBalance,
     required bool createBalanceAdjustment,
+    int? categoryId,
+    bool excludeFromStats = false,
+    bool excludeFromBudget = false,
     DateTime? happenedAt,
     String? note,
   }) async {
-    final ledger = await getLedgerById(ledgerId);
-    if (ledger == null) {
-      throw StateError(resolveAppLocalizations(null).ledgerMissing);
-    }
-    if (ledger.isShared && ledger.myRole != 'owner') {
-      throw StateError(
-          resolveAppLocalizations(null).sharedLedgerBalanceRestricted);
-    }
+    // 纯本地原子事务：严禁在锁内发起任何网络/汇率 HTTP 请求。
+    return db.transaction(() async {
+      final ledger = await getLedgerById(ledgerId);
+      if (ledger == null) {
+        throw StateError(resolveAppLocalizations(null).ledgerMissing);
+      }
+      if (ledger.isShared && ledger.myRole != 'owner') {
+        throw StateError(
+            resolveAppLocalizations(null).sharedLedgerBalanceRestricted);
+      }
 
-    final account = await getAccount(accountId);
-    if (account == null) {
-      throw StateError(resolveAppLocalizations(null).accountMissing);
-    }
-    final oldBalance = await getAccountBalance(accountId);
-    final difference = targetBalance - oldBalance;
-    if (difference.abs() < 0.0000001) {
-      return AccountBalanceUpdateResult(
-        oldBalance: oldBalance,
-        newBalance: oldBalance,
-        difference: 0,
-      );
-    }
+      final account = await getAccount(accountId);
+      if (account == null) {
+        throw StateError(resolveAppLocalizations(null).accountMissing);
+      }
+      final oldBalance = await getAccountBalance(accountId);
+      final difference = targetBalance - oldBalance;
+      if (difference.abs() < 0.0000001) {
+        return AccountBalanceUpdateResult(
+          oldBalance: oldBalance,
+          newBalance: oldBalance,
+          difference: 0,
+        );
+      }
 
-    if (createBalanceAdjustment) {
-      final transactionType = difference > 0 ? 'income' : 'expense';
-      final categoryId = await _ensureBalanceSettlementCategory(
-        transactionType,
-      );
-      final transactionId = await addTransaction(
-        ledgerId: ledgerId,
-        type: transactionType,
-        accountId: accountId,
-        amount: difference.abs(),
-        categoryId: categoryId,
-        happenedAt: happenedAt ?? DateTime.now(),
-        note: note ?? '平账：$oldBalance → $targetBalance',
-      );
+      if (createBalanceAdjustment) {
+        final transactionType = difference > 0 ? 'income' : 'expense';
+        final resolvedCategoryId = categoryId ??
+            await _ensureBalanceSettlementCategory(transactionType);
+        final resolvedNote = note ??
+            resolveAppLocalizations(null).accountBalanceAdjustmentNote(
+              _formatAdjustmentAmount(oldBalance),
+              _formatAdjustmentAmount(targetBalance),
+            );
+        final transactionId = await addTransaction(
+          ledgerId: ledgerId,
+          type: transactionType,
+          accountId: accountId,
+          amount: difference.abs(),
+          categoryId: resolvedCategoryId,
+          currencyCode: account.currency.toUpperCase(),
+          excludeFromStats: excludeFromStats,
+          excludeFromBudget: excludeFromBudget,
+          happenedAt: happenedAt ?? DateTime.now(),
+          note: resolvedNote,
+        );
+        return AccountBalanceUpdateResult(
+          oldBalance: oldBalance,
+          newBalance: targetBalance,
+          difference: difference,
+          transactionId: transactionId,
+        );
+      }
+
+      // 余额由 initialBalance + 交易净变动计算。仅修改余额时调整基线，
+      // 不产生任何交易，也不影响收入/支出统计。
+      final newInitialBalance =
+          targetBalance - (oldBalance - account.initialBalance);
+      await updateAccount(accountId, initialBalance: newInitialBalance);
       return AccountBalanceUpdateResult(
         oldBalance: oldBalance,
         newBalance: targetBalance,
         difference: difference,
-        transactionId: transactionId,
       );
+    });
+  }
+
+  @override
+  Future<int?> resolveDefaultReconcileLedgerId({
+    required int accountId,
+    required int preferredLedgerId,
+  }) async {
+    final ledgers = await getAllLedgers();
+    if (ledgers.isEmpty) return null;
+
+    bool isPersonalOwned(Ledger l) => !l.isShared && l.myRole == 'owner';
+    bool isOwnedWritable(Ledger l) => !l.isShared || l.myRole == 'owner';
+
+    // 1. 当前账本若是本人非共享个人账本，直接选用
+    for (final l in ledgers) {
+      if (l.id == preferredLedgerId && isPersonalOwned(l)) {
+        return l.id;
+      }
     }
 
-    // 余额由 initialBalance + 交易净变动计算。仅修改余额时调整基线，
-    // 不产生任何交易，也不影响收入/支出统计。
-    final newInitialBalance =
-        targetBalance - (oldBalance - account.initialBalance);
-    await updateAccount(accountId, initialBalance: newInitialBalance);
-    return AccountBalanceUpdateResult(
-      oldBalance: oldBalance,
-      newBalance: targetBalance,
-      difference: difference,
-    );
+    final personalLedgers = ledgers.where(isPersonalOwned).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+
+    if (personalLedgers.isNotEmpty) {
+      // 2. 该账户最近产生过流水的本人个人账本
+      final recentRow = await db.customSelect(
+        '''
+        SELECT t.ledger_id
+        FROM transactions t
+        INNER JOIN ledgers l ON l.id = t.ledger_id
+        WHERE (t.account_id = ?1 OR t.to_account_id = ?1)
+          AND l.is_shared = 0
+          AND l.my_role = 'owner'
+        ORDER BY t.happened_at DESC, t.id DESC
+        LIMIT 1
+        ''',
+        variables: [d.Variable.withInt(accountId)],
+        readsFrom: {db.transactions, db.ledgers},
+      ).getSingleOrNull();
+      if (recentRow != null) {
+        return (recentRow.data['ledger_id'] as num).toInt();
+      }
+      // 3. 首个本人非共享个人账本（按 id ASC）
+      return personalLedgers.first.id;
+    }
+
+    // 4. 兜底：若用户仅有自己创建的共享账本，返回首个可写账本；绝不返回他人共享账本
+    final ownedWritable = ledgers.where(isOwnedWritable).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return ownedWritable.isEmpty ? null : ownedWritable.first.id;
   }
 
   Future<int> _ensureBalanceSettlementCategory(String kind) async {
@@ -2053,6 +2136,7 @@ class LocalRepository extends BaseRepository {
     return createCategory(
       name: _balanceSettlementCategoryName,
       kind: kind,
+      icon: 'balance',
     );
   }
 
@@ -2064,6 +2148,10 @@ class LocalRepository extends BaseRepository {
   @override
   Future<void> setAccountHidden(int id, bool hidden) =>
       updateAccount(id, hidden: hidden);
+
+  @override
+  Future<void> setAccountExcludeFromTotal(int id, bool excludeFromTotal) =>
+      updateAccount(id, excludeFromTotal: excludeFromTotal);
 
   @override
   Future<List<Account>> getCreditCardAccounts() =>
@@ -2097,18 +2185,21 @@ class LocalRepository extends BaseRepository {
 
   @override
   Future<void> deleteAccount(int id) async {
-    if (changeTracker != null) {
-      final account = await _accountRepo.getAccount(id);
-      if (account?.syncId != null) {
-        await changeTracker!.recordUserGlobalChange(
-          entityType: 'account',
-          entityId: id,
-          entitySyncId: account!.syncId!,
-          action: 'delete',
-        );
+    await db.transaction(() async {
+      if (changeTracker != null) {
+        final account = await _accountRepo.getAccount(id);
+        if (account?.syncId != null) {
+          await changeTracker!.recordUserGlobalChange(
+            entityType: 'account',
+            entityId: id,
+            entitySyncId: account!.syncId!,
+            action: 'delete',
+          );
+        }
       }
-    }
-    await _accountRepo.deleteAccount(id);
+      await _accountRepo.dismissLegacyValuationNotice(id);
+      await _accountRepo.deleteAccount(id);
+    });
   }
 
   @override
@@ -2126,6 +2217,20 @@ class LocalRepository extends BaseRepository {
   @override
   Future<Map<int, double>> getAllAccountBalances(int ledgerId) =>
       _accountRepo.getAllAccountBalances(ledgerId);
+
+  @override
+  Future<Map<int, double>> getAccountBalancesBatch({
+    Iterable<int>? accountIds,
+  }) =>
+      _accountRepo.getAccountBalancesBatch(accountIds: accountIds);
+
+  @override
+  Future<LegacyValuationNotice?> getLegacyValuationNotice(int accountId) =>
+      _accountRepo.getLegacyValuationNotice(accountId);
+
+  @override
+  Future<void> dismissLegacyValuationNotice(int accountId) =>
+      _accountRepo.dismissLegacyValuationNotice(accountId);
 
   @override
   Future<int> getTransactionCountByAccount(int accountId) =>
@@ -2328,28 +2433,8 @@ class LocalRepository extends BaseRepository {
           _accountRepo.getAssetCompositionByTypeAndCurrency();
 
   @override
-  Future<void> updateAccountValuation(int accountId, double newValue) async {
-    final tracker = changeTracker;
-    if (tracker == null)
-      return _accountRepo.updateAccountValuation(accountId, newValue);
-    await db.transaction(() async {
-      final account = await _accountRepo.getAccount(accountId);
-      if (account == null) return;
-      await _accountRepo.updateAccountValuation(accountId, newValue);
-      var syncId = account.syncId;
-      if (syncId == null || syncId.isEmpty) {
-        syncId = _uuid.v4();
-        await (db.update(db.accounts)..where((row) => row.id.equals(accountId)))
-            .write(AccountsCompanion(syncId: d.Value(syncId)));
-      }
-      await tracker.recordUserGlobalChange(
-        entityType: 'account',
-        entityId: accountId,
-        entitySyncId: syncId,
-        action: 'update',
-      );
-    });
-  }
+  Future<void> updateAccountValuation(int accountId, double newValue) =>
+      updateAccount(accountId, initialBalance: newValue);
 
   @override
   Future<SharedLedgerAccount?> getSharedAccountBySyncId(String syncId) =>

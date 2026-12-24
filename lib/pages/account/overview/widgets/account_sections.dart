@@ -124,6 +124,262 @@ class AccountCardDisplayData {
   final int? defaultExpense, defaultIncome;
 }
 
+/// 统一账户体系 4 大分组的折叠分组卡（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）。
+/// 分组头展示彩色圆点、分组名与账户数、组内「含不计入」角标，以及仅统计
+/// `!excludeFromTotal` 账户的分组小计。
+class AccountGroupSectionBinding extends ConsumerStatefulWidget {
+  final AccountGroup group;
+  final List<db.Account> accounts;
+  final Color primaryColor;
+  final Map<int, ({double balance, double expense, double income})>? allStats;
+  final Map<int, CreditCardStatement>? allStatements;
+  final AccountCardDisplayData? display;
+  final bool originalCurrency;
+  final VoidCallback? onSubtotalTap;
+  final void Function(db.Account account) onTap;
+  final void Function(db.Account account)? onStatementTap;
+  final void Function(db.Account account) onEdit;
+
+  const AccountGroupSectionBinding({
+    super.key,
+    required this.group,
+    required this.accounts,
+    required this.primaryColor,
+    this.allStats,
+    this.allStatements,
+    this.display,
+    this.originalCurrency = false,
+    this.onSubtotalTap,
+    required this.onTap,
+    this.onStatementTap,
+    required this.onEdit,
+  });
+
+  @override
+  ConsumerState<AccountGroupSectionBinding> createState() =>
+      _AccountGroupSectionState();
+}
+
+class _AccountGroupSectionState
+    extends ConsumerState<AccountGroupSectionBinding> {
+  bool _expanded = true;
+
+  String _formatSubtotal(
+    BuildContext context,
+    AccountCardDisplayData display,
+    Map<String, double> subtotalByCurrency,
+  ) {
+    if (display.hidden) return '••••';
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final base = display.base;
+    if (subtotalByCurrency.isEmpty) {
+      return formatDisplayAmount(
+        0,
+        currencyCode: base,
+        showCurrency: true,
+        useCompactFormat: display.compactMoney,
+        isChineseLocale: isZh,
+        signed: false,
+      );
+    }
+    if (subtotalByCurrency.length == 1) {
+      final entry = subtotalByCurrency.entries.single;
+      return formatDisplayAmount(
+        entry.value,
+        currencyCode: entry.key,
+        showCurrency: true,
+        useCompactFormat: display.compactMoney,
+        isChineseLocale: isZh,
+        signed: false,
+      );
+    }
+    if (display.multiCurrencyActive &&
+        display.rates != null &&
+        !widget.originalCurrency) {
+      final converted = convertAmountsToBase(
+        amounts: subtotalByCurrency,
+        rates: display.rates!,
+        base: base,
+      );
+      final formatted = formatDisplayAmount(
+        converted.total,
+        currencyCode: base,
+        showCurrency: true,
+        useCompactFormat: display.compactMoney,
+        isChineseLocale: isZh,
+        signed: false,
+      );
+      return '≈ $formatted';
+    }
+    final primaryCode = subtotalByCurrency.containsKey(base)
+        ? base
+        : subtotalByCurrency.keys.first;
+    final formatted = formatDisplayAmount(
+      subtotalByCurrency[primaryCode]!,
+      currencyCode: primaryCode,
+      showCurrency: true,
+      useCompactFormat: display.compactMoney,
+      isChineseLocale: isZh,
+      signed: false,
+    );
+    return '$formatted +${subtotalByCurrency.length - 1}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = BeeCardTheme.of(context);
+    final isDark = BeeTokens.isDark(context);
+    final display = widget.display ?? AccountCardDisplayData.watch(ref);
+
+    final subtotalByCurrency = <String, double>{};
+    var hasExcluded = false;
+    for (final account in widget.accounts) {
+      if (account.excludeFromTotal) {
+        hasExcluded = true;
+        continue;
+      }
+      final balance = widget.allStats?[account.id]?.balance ?? 0.0;
+      subtotalByCurrency.update(
+        account.currency.toUpperCase(),
+        (v) => v + balance,
+        ifAbsent: () => balance,
+      );
+    }
+    final subtotalText = _formatSubtotal(context, display, subtotalByCurrency);
+    final dotColor = getAccountGroupColor(widget.group);
+    final warnColor = isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: BeeSurface(
+        padding: EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              key: ValueKey('account-group-header-${widget.group.name}'),
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(21),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(15, 10, 15, 7),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${getAccountGroupLabel(context, widget.group)} (${widget.accounts.length})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: theme.hintColor,
+                            ),
+                          ),
+                          if (hasExcluded)
+                            Container(
+                              key: ValueKey(
+                                  'group-has-excluded-${widget.group.name}'),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: warnColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                l.accountGroupHasExcluded,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: warnColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onSubtotalTap,
+                        child: Text(
+                          subtotalText,
+                          key: ValueKey(
+                              'account-group-subtotal-${widget.group.name}'),
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: widget.group == AccountGroup.liability &&
+                                    !display.hidden &&
+                                    subtotalByCurrency.values
+                                        .any((v) => v < 0)
+                                ? BeeTokens.error(context)
+                                : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    BeeLineIcon(
+                      _expanded ? 'ChevronUp' : 'ChevronDown',
+                      size: 13,
+                      color: theme.hintColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_expanded)
+              for (var i = 0; i < widget.accounts.length; i++) ...[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 60, right: 15),
+                    child: Divider(height: 1, color: colors.divider),
+                  ),
+                AccountCardBinding(
+                  key: ValueKey(widget.accounts[i].id),
+                  account: widget.accounts[i],
+                  compact: true,
+                  primaryColor: widget.primaryColor,
+                  typeColor: getColorForAccountType(
+                      widget.accounts[i].type, widget.primaryColor),
+                  stats: widget.allStats?[widget.accounts[i].id],
+                  statement: widget.allStatements?[widget.accounts[i].id],
+                  display: display,
+                  onTap: () => widget.onTap(widget.accounts[i]),
+                  onStatementTap: widget.onStatementTap == null
+                      ? null
+                      : () => widget.onStatementTap!(widget.accounts[i]),
+                  onEdit: () => widget.onEdit(widget.accounts[i]),
+                ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AccountTypeGroupBinding extends ConsumerStatefulWidget {
   final String type;
   final List<db.Account> accounts;
@@ -272,9 +528,10 @@ class _HiddenAccountsSectionState
     // (0xFF48484A 沿用 tokens.dart 里同款暗黑中性灰,见 surfaceCategoryIcon)。
     final mutedColor = isDark ? const Color(0xFF48484A) : Colors.grey.shade400;
 
-    // 按币种分组计算小计,口径同 _buildClassificationSection(仅隐藏账户)。
+    // 按币种分组计算小计,跳过不计入总资产账户(#651),保证与净资产汇总卡口径一致。
     final Map<String, double> subtotalByCurrency = {};
     for (final account in widget.accounts) {
+      if (account.excludeFromTotal) continue;
       final balance = widget.allStats?[account.id]?.balance ?? 0;
       subtotalByCurrency.update(
         account.currency,
@@ -450,7 +707,15 @@ class AccountCardBinding extends ConsumerWidget {
                   onEdit();
                 }
               },
-              excludedLabel: account.hidden ? l10n.accountHiddenTag : null,
+              excludedLabel: [
+                if (account.hidden) l10n.accountHiddenTag,
+                if (account.excludeFromTotal) l10n.accountExcludedTag,
+              ].join(' · ').isEmpty
+                  ? null
+                  : [
+                      if (account.hidden) l10n.accountHiddenTag,
+                      if (account.excludeFromTotal) l10n.accountExcludedTag,
+                    ].join(' · '),
               footer: stats == null
                   ? const SizedBox(
                       height: 18,
@@ -458,28 +723,24 @@ class AccountCardBinding extends ConsumerWidget {
                           child: CircularProgressIndicator(strokeWidth: 2)))
                   : account.type == 'credit_card'
                       ? _buildCreditCardStats(context, ref, l10n, isDark)
-                      : isValuationOnlyType(account.type)
-                          ? _buildValuationStats(context, ref, l10n, isDark)
-                          : Row(children: [
-                              Expanded(
-                                  child: CardStatBinding(
-                                      label: l10n.homeIncome,
-                                      value: stats!.income,
-                                      textColor: BeeTokens.textPrimary(context),
-                                      labelColor:
-                                          BeeTokens.textSecondary(context),
-                                      ref: ref,
-                                      currencyCode: account.currency)),
-                              Expanded(
-                                  child: CardStatBinding(
-                                      label: l10n.homeExpense,
-                                      value: stats!.expense,
-                                      textColor: BeeTokens.textPrimary(context),
-                                      labelColor:
-                                          BeeTokens.textSecondary(context),
-                                      ref: ref,
-                                      currencyCode: account.currency)),
-                            ]),
+                      : Row(children: [
+                          Expanded(
+                              child: CardStatBinding(
+                                  label: l10n.homeIncome,
+                                  value: stats!.income,
+                                  textColor: BeeTokens.textPrimary(context),
+                                  labelColor: BeeTokens.textSecondary(context),
+                                  ref: ref,
+                                  currencyCode: account.currency)),
+                          Expanded(
+                              child: CardStatBinding(
+                                  label: l10n.homeExpense,
+                                  value: stats!.expense,
+                                  textColor: BeeTokens.textPrimary(context),
+                                  labelColor: BeeTokens.textSecondary(context),
+                                  ref: ref,
+                                  currencyCode: account.currency)),
+                        ]),
             )));
   }
 
@@ -507,11 +768,17 @@ class AccountCardBinding extends ConsumerWidget {
             rates: rates);
     final expense = display.defaultExpense;
     final income = display.defaultIncome;
-    final badge = account.id == expense
-        ? l.v4AssetsDefaultExpense
-        : account.id == income
-            ? l.v4AssetsDefaultIncome
-            : null;
+    final typeLabel = getAccountTypeLabel(context, account.type);
+    final badgeParts = [
+      if (account.id == expense)
+        l.v4AssetsDefaultExpense
+      else if (account.id == income)
+        l.v4AssetsDefaultIncome,
+      if (account.excludeFromTotal) l.accountExcludedTag,
+    ];
+    final badge = badgeParts.isEmpty
+        ? null
+        : '$typeLabel · ${badgeParts.join(' · ')}';
     final credit = account.type == 'credit_card' && balance != null
         ? CreditCardAmounts(balance, limit: account.creditLimit)
         : null;
@@ -571,14 +838,20 @@ class AccountCardBinding extends ConsumerWidget {
       );
     }
     final metadata = [
+      if (badge == null) typeLabel,
       if (account.cardLastFour?.isNotEmpty == true)
         '•• ${account.cardLastFour}',
-      if (isValuationOnlyType(account.type) && account.updatedAt != null)
-        '${account.updatedAt!.month.toString().padLeft(2, '0')}-${account.updatedAt!.day.toString().padLeft(2, '0')}',
       if (account.cardLastFour?.isNotEmpty != true &&
           account.note?.isNotEmpty == true)
         account.note!
     ].join(' · ');
+    final status = credit != null
+        ? (credit.overpayment > 0
+            ? l.creditCardOverpayment
+            : l.creditCardOwed)
+        : account.type == 'loan' && balance != null
+            ? (balance > 0 ? l.loanOverpayment : l.valuationCurrentDebt)
+            : null;
     return BeeCompactAccountRow(
         name: account.name,
         subtitle: metadata,
@@ -593,15 +866,7 @@ class AccountCardBinding extends ConsumerWidget {
                 ? l.unconvertedBadge
                 : '≈ ${formatDisplayAmount(converted, currencyCode: base, showCurrency: true, signed: false, useCompactFormat: compactMoney)}')
             : null,
-        status: isValuationOnlyType(account.type)
-            ? (isLiabilityType(account.type)
-                ? l.valuationCurrentDebt
-                : l.valuationCurrentValue)
-            : credit != null
-                ? (credit.overpayment > 0
-                    ? l.creditCardOverpayment
-                    : l.creditCardOwed)
-                : null,
+        status: status,
         progress: credit != null && (account.creditLimit ?? 0) > 0
             ? (credit.debt / account.creditLimit!).clamp(0.0, 1.0)
             : null,
@@ -614,69 +879,9 @@ class AccountCardBinding extends ConsumerWidget {
             creditMissingBillingDay || creditMissingPaymentDueDay,
         onRestore: onRestore,
         restoreLabel: l.accountRestore,
-        includedLabel: l.v4AssetsHiddenIncluded);
-  }
-
-  Widget _buildValuationStats(
-      BuildContext context, WidgetRef ref, AppLocalizations l10n, bool isDark) {
-    final textColor = BeeTokens.textPrimary(context);
-    final labelColor = BeeTokens.textSecondary(context);
-    final isLiability = isLiabilityType(account.type);
-    final displayValue = isLiability ? stats!.balance.abs() : stats!.balance;
-    final label =
-        isLiability ? l10n.valuationCurrentDebt : l10n.valuationCurrentValue;
-
-    return Row(
-      children: [
-        Expanded(
-          flex: 2,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: labelColor,
-                ),
-              ),
-              SizedBox(height: 2.0.scaled(context, ref)),
-              AmountText(
-                value: displayValue,
-                signed: false,
-                showCurrency: false,
-                useCompactFormat: ref.watch(compactAmountProvider),
-                currencyCode: account.currency,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (account.updatedAt != null)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Icon(
-                Icons.update,
-                size: 14.0.scaled(context, ref),
-                color: labelColor,
-              ),
-              SizedBox(height: 2.0.scaled(context, ref)),
-              Text(
-                '${account.updatedAt!.month.toString().padLeft(2, '0')}-${account.updatedAt!.day.toString().padLeft(2, '0')}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: labelColor,
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
+        includedLabel: account.excludeFromTotal
+            ? l.accountExcludedTag
+            : l.v4AssetsHiddenIncluded);
   }
 
   Widget _buildCreditCardStats(

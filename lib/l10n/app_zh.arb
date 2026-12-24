@@ -5438,5 +5438,108 @@
         "type": "String"
       }
     }
-  }
+  },
+  "accountTypeDeposit": "定期存款",
+  "loanOverpayment": "贷款溢缴",
+  "accountGroupDaily": "日常资金",
+  "accountGroupLiability": "信用与负债",
+  "accountGroupInvestment": "投资与储蓄",
+  "accountGroupFixedReceivable": "固定与应收",
+  "accountExcludeFromTotal": "不计入总资产",
+  "accountExcludeFromTotalDesc": "开启后该账户余额不计入净资产、总资产/总负债、资产构成与净值趋势，仍可正常记账和转账",
+  "accountExcludedTag": "不计入",
+  "accountExcludedSummaryCount": "{count} 个账户不计入总资产",
+  "@accountExcludedSummaryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupHasExcluded": "含不计入",
+  "accountMoreAccountsCount": "更多账户 +{count}",
+  "@accountMoreAccountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupCollapsedHint": "默认折叠",
+  "accountReconcileUpdateMarketValue": "更新市值",
+  "accountReconcileUpdateValuation": "更新估值",
+  "accountReconcileUpdateDebt": "更新欠款",
+  "accountReconcileAdjustBalance": "校准余额",
+  "accountReconcileActionRepay": "还本/转账",
+  "accountReconcileActionCollect": "收款/借出",
+  "accountReconcileTargetLedger": "账本: {name}",
+  "@accountReconcileTargetLedger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileSelectLedger": "选择平账流水记入的账本",
+  "accountReconcileCategoryChip": "分类: {name}",
+  "@accountReconcileCategoryChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileExcludeStats": "不计入收支",
+  "accountReconcileExcludeBudget": "不计入预算",
+  "accountReconcileLoanInputHint": "直接输入当前剩余欠款正数，系统内部自动按负债记录。",
+  "accountReconcileLoanOverpayNotice": "当前贷款账户余额已转正（{amount}），将作为正资产统计，不会冲抵其他负债。",
+  "@accountReconcileLoanOverpayNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBalanceAdjustmentNote": "平账：{oldBalance} → {newBalance}",
+  "@accountBalanceAdjustmentNote": {
+    "placeholders": {
+      "oldBalance": {
+        "type": "String"
+      },
+      "newBalance": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeSwitchAssetOnlyHint": "资产类可自由切换，禁止与负债跨向互改",
+  "accountTypeSwitchLiabilityOnlyHint": "负债类禁止直接改为资产类账户",
+  "accountLegacyFlowBannerTitle": "升级核对：检测到 {count} 笔历史遗留流水（{delta}）",
+  "@accountLegacyFlowBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowBannerBody": "已开启云同步，为防止多设备重复扣减未自动改写初始基线，请一键确认：",
+  "accountLegacyFlowKeepOld": "保持原估值 {amount}",
+  "@accountLegacyFlowKeepOld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowRecalc": "按流水重算 {amount}",
+  "@accountLegacyFlowRecalc": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSharedBalanceHidden": "共享可用"
 }

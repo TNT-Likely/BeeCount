@@ -48,8 +48,19 @@ abstract class BaseRepository
     required int accountId,
     required double targetBalance,
     required bool createBalanceAdjustment,
+    int? categoryId,
+    bool excludeFromStats = false,
+    bool excludeFromBudget = false,
     DateTime? happenedAt,
     String? note,
+  });
+
+  /// 为「更新市值 / 校准余额」选择安全的默认记账账本：
+  /// 优先当前账本（仅限本人非共享个人账本）→ 该账户最近使用过的个人账本 → 首个个人账本。
+  /// 若用户仅有自己创建的共享账本，则兜底返回首个可写账本；绝不返回他人共享账本（Editor）。
+  Future<int?> resolveDefaultReconcileLedgerId({
+    required int accountId,
+    required int preferredLedgerId,
   });
 
   // -------------------------------------------------------------------

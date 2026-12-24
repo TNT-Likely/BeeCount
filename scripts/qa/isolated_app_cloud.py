@@ -59,6 +59,7 @@ OVERLAY_FILES = {
 SCENARIOS = {
     'transaction-receipt': 'integration_test/transaction_receipt_live_test.dart',
     'account-balance-trust': 'integration_test/account_balance_trust_live_test.dart',
+    'unified-accounts-overhaul': 'integration_test/unified_accounts_overhaul_live_test.dart',
     'transaction-copy': 'integration_test/transaction_copy_live_test.dart',
     'transaction-move': 'integration_test/transaction_ledger_move_live_test.dart',
     'category-parent': 'integration_test/category_parent_live_test.dart',
@@ -1294,6 +1295,23 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                 actual = next((a for a in accounts if a['sync_id'] == expected['sync_id']), None)
                 if actual is None or any(actual[k] != expected[k] for k in ('name', 'type', 'currency', 'initial_balance')):
                     raise ValueError('Normal restart lost synchronized account identity or fields')
+        rows = dict(transactions=rows, accounts=accounts)
+    elif manifest.get('scenario') == 'unified-accounts-overhaul':
+        with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
+            db.row_factory = sqlite3.Row
+            accounts = [dict(r) for r in db.execute(
+                'SELECT sync_id, name, type, currency, initial_balance, exclude_from_total '
+                'FROM accounts ORDER BY sync_id'
+            )]
+            for expected in report['final_accounts']:
+                actual = next((a for a in accounts if a['sync_id'] == expected['sync_id']), None)
+                if actual is None or any(
+                    actual[k] != expected[k]
+                    for k in ('name', 'type', 'currency', 'initial_balance', 'exclude_from_total')
+                ):
+                    raise ValueError(
+                        f'Normal restart lost synchronized unified account identity or fields: {expected}'
+                    )
         rows = dict(transactions=rows, accounts=accounts)
     elif manifest.get('scenario') == 'category-delete':
         with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:

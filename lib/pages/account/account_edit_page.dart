@@ -9,12 +9,12 @@ import '../../data/repositories/local/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/billing/post_processor.dart';
 import '../../utils/currencies.dart';
-import '../../styles/tokens.dart';
 import '../../utils/account_type_utils.dart';
 import '../../utils/credit_card_statement.dart';
 import '../shared/selectors/currency_picker_sheet.dart';
 import '../../providers/credit_card_reminder_providers.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'detail/widgets/account_reconcile_sheet.dart';
 
 part 'edit/bindings/account_edit_actions.dart';
 
@@ -34,33 +34,12 @@ class AccountEditPage extends ConsumerStatefulWidget {
 
 class _AccountEditPageState extends ConsumerState<AccountEditPage>
     with _AccountEditActions {
-  // 日常账户类型（走流水）
-  static const List<String> tradableAccountTypes = [
-    'cash',
-    'bank_card',
-    'credit_card',
-    'alipay',
-    'wechat',
-    'other',
-  ];
-
-  // 估值账户类型（只记当前价值 / 欠款，不走流水）
-  static const List<String> valuationAccountTypes = [
-    'real_estate',
-    'vehicle',
-    'investment',
-    'insurance',
-    'social_fund',
-    'loan',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final credit = _selectedType == 'credit_card';
+    final loan = _selectedType == 'loan';
     final bank = _selectedType == 'bank_card';
-    final editableBalance =
-        !isEditing || !isValuationOnlyType(widget.account!.type);
     Widget section(String id, List<Widget> children) => BeeSurface(
         key: ValueKey('account-section-$id'),
         child: Column(
@@ -83,17 +62,12 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                               BeeAccountTypePicker(
                                   key: const ValueKey('account-type-group'),
                                   groups: [
-                                    for (final group in [0, 1])
+                                    for (final group in AccountGroup.values)
                                       BeeAccountTypeGroup(
-                                          id: group == 0
-                                              ? 'daily'
-                                              : 'valuation',
-                                          label: group == 0
-                                              ? l.accountGroupTradable
-                                              : l.accountTabValuation,
-                                          choices: (group == 0
-                                                  ? tradableAccountTypes
-                                                  : valuationAccountTypes)
+                                          id: group.name,
+                                          label: getAccountGroupLabel(
+                                              context, group),
+                                          choices: getAccountTypesInGroup(group)
                                               .map((type) => BeeIconChoice(
                                                   value: type,
                                                   label: getAccountTypeLabel(
@@ -101,17 +75,21 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                                   icon: AccountTypeIcon(
                                                       type: type, size: 24),
                                                   enabled: !isEditing ||
-                                                      isValuationOnlyType(
-                                                              type) ==
-                                                          isValuationOnlyType(
-                                                              widget.account!
-                                                                  .type)))
+                                                      canSwitchAccountType(
+                                                          widget.account!.type,
+                                                          type)))
                                               .toList())
                                   ],
-                                  group: _typeTab == 0 ? 'daily' : 'valuation',
+                                  group: _typeGroup.name,
                                   value: _selectedType,
+                                  hint: isEditing
+                                      ? (isLiabilityType(widget.account!.type)
+                                          ? l.accountTypeSwitchLiabilityOnlyHint
+                                          : l.accountTypeSwitchAssetOnlyHint)
+                                      : null,
                                   onGroupChanged: (value) => setState(() =>
-                                      _typeTab = value == 'daily' ? 0 : 1),
+                                      _typeGroup = AccountGroup.values
+                                          .firstWhere((g) => g.name == value)),
                                   onChanged: _selectType)
                             ]),
                             section('basic', [
@@ -133,43 +111,62 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                       _selectedCurrency, context),
                                   leading: const BeeLineIcon('Globe', size: 20),
                                   onTap: _pickCurrency),
-                              if (editableBalance) ...[
-                                const SizedBox(height: 10),
-                                BeeField(
+                              const SizedBox(height: 10),
+                              BeeField(
+                                  key: const ValueKey('account-balance-amount'),
+                                  label: _getInitialBalanceLabel(l),
+                                  hint: _getInitialBalanceHint(l),
+                                  controller: _initialBalanceController,
+                                  prefixIcon: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Text(getCurrencySymbol(
+                                          _selectedCurrency))),
+                                  readOnly:
+                                      !_balanceLoaded || _balanceLoadFailed,
+                                  suffixIcon: _balanceLoadFailed
+                                      ? IconButton(
+                                          tooltip: l.helpCenterRetry,
+                                          onPressed:
+                                              _retryEditableCurrentBalance,
+                                          icon: const BeeLineIcon('RefreshCw',
+                                              size: 18))
+                                      : !_balanceLoaded
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(14),
+                                              child: SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2)))
+                                          : null,
+                                  keyboardType: TextInputType.numberWithOptions(
+                                      decimal: true, signed: !credit && !loan),
+                                  validator: _validateBalance),
+                              if (loan && !_loanOverpayment) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  l.accountReconcileLoanInputHint,
+                                  key: const ValueKey('account-loan-input-hint'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.45,
+                                    color: Theme.of(context).hintColor,
+                                  ),
+                                ),
+                              ],
+                              if (loan && _loanOverpayment) ...[
+                                const SizedBox(height: 12),
+                                BeeSegmented<bool>(
                                     key: const ValueKey(
-                                        'account-balance-amount'),
-                                    label: isEditing && !credit
-                                        ? l.accountBalance
-                                        : _getInitialBalanceLabel(l),
-                                    hint: _getInitialBalanceHint(l),
-                                    controller: _initialBalanceController,
-                                    prefixIcon: Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: Text(getCurrencySymbol(
-                                            _selectedCurrency))),
-                                    readOnly:
-                                        !_balanceLoaded || _balanceLoadFailed,
-                                    suffixIcon: _balanceLoadFailed
-                                        ? IconButton(
-                                            tooltip: l.helpCenterRetry,
-                                            onPressed:
-                                                _retryEditableCurrentBalance,
-                                            icon: const BeeLineIcon('RefreshCw',
-                                                size: 18))
-                                        : !_balanceLoaded
-                                            ? const Padding(
-                                                padding: EdgeInsets.all(14),
-                                                child: SizedBox(
-                                                    width: 16,
-                                                    height: 16,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                            strokeWidth: 2)))
-                                            : null,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                            decimal: true, signed: true),
-                                    validator: _validateBalance),
+                                        'account-loan-balance-kind'),
+                                    items: [
+                                      BeeSegment(false, l.valuationCurrentDebt),
+                                      BeeSegment(true, l.loanOverpayment)
+                                    ],
+                                    value: _loanOverpayment,
+                                    onChanged: (v) =>
+                                        setState(() => _loanOverpayment = v)),
                               ],
                               if (credit) ...[
                                 const SizedBox(height: 12),
@@ -184,6 +181,15 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                     onChanged: (v) =>
                                         setState(() => _creditOverpayment = v)),
                               ],
+                              const SizedBox(height: 8),
+                              BeeToggleRow(
+                                  key: const ValueKey(
+                                      'account-exclude-from-total'),
+                                  title: l.accountExcludeFromTotal,
+                                  subtitle: l.accountExcludeFromTotalDesc,
+                                  value: _excludeFromTotal,
+                                  onChanged: (v) =>
+                                      setState(() => _excludeFromTotal = v)),
                             ]),
                             if (credit)
                               section('credit', [

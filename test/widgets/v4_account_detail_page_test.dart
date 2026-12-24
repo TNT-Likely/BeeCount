@@ -292,27 +292,67 @@ void main() {
     }
   });
 
-  testWidgets('贷款更新保留弹窗，拒绝非有限数，取消无写入，保存为负值且不生成交易', (tester) async {
+  testWidgets('贷款详情展示完整流水能力，统一校准弹窗校验非法数、取消不写、基线模式存为负值且不生成交易',
+      (tester) async {
     final id = await repo.createAccount(
         ledgerId: 1, name: '住房贷款', type: 'loan', initialBalance: -120000);
     await open(tester, id);
-    expect(find.byType(BeeSegmented<String>), findsNothing);
-    await tester.tap(find.text('更新欠款'));
+    final l =
+        AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    // 统一流水模型：贷款账户同样展示周期切页与收支流向区
+    expect(find.byType(BeeCompactTabs<String>), findsOneWidget);
+    expect(find.text(l.accountReconcileActionRepay), findsOneWidget);
+    await tester.tap(find.text(l.accountReconcileUpdateDebt));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'NaN');
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+
+    // 默认选中「生成平账交易」+ 双勾「不计收支」「不计预算」
+    expect(
+        tester
+            .widget<BeeAccountBalanceAdjustment>(
+                find.byType(BeeAccountBalanceAdjustment))
+            .createTransaction,
+        isTrue);
+    expect(
+        tester
+            .widget<BeeChoiceChip>(
+                find.byKey(const ValueKey('reconcile-exclude-stats-chip')))
+            .selected,
+        isTrue);
+    expect(
+        tester
+            .widget<BeeChoiceChip>(
+                find.byKey(const ValueKey('reconcile-exclude-budget-chip')))
+            .selected,
+        isTrue);
+
+    // 非有限数拦截
+    final input = find.byKey(const ValueKey('reconcile-target-input'));
+    await tester.enterText(input, 'NaN');
+    final confirmCreate = find.text(l.accountBalanceAdjustmentConfirmCreate);
+    await tester.ensureVisible(confirmCreate);
+    await tester.tap(confirmCreate);
     await tester.pumpAndSettle();
-    expect(find.text('请输入有效金额'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    expect(find.text(l.v4AmountInvalid), findsOneWidget);
+
+    // 取消无写入
+    await tester.tap(find.byType(CloseButton).last);
     await tester.pumpAndSettle();
     expect((await repo.getAccount(id))!.initialBalance, -120000);
-    await tester.tap(find.text('更新欠款'));
+
+    // 切到「仅修改余额」输入正数 119000 -> 内部存为 -119000 且不生成交易
+    await tester.tap(find.text(l.accountReconcileUpdateDebt));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '119000');
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.enterText(
+        find.byKey(const ValueKey('reconcile-target-input')), '119000');
+    await tester.tap(find.text(l.accountBalanceAdjustmentOnly));
     await tester.pumpAndSettle();
+    final confirmOnly = find.text(l.accountBalanceAdjustmentConfirmOnly);
+    await tester.ensureVisible(confirmOnly);
+    await tester.tap(confirmOnly);
+    await tester.pumpAndSettle();
+    await waitLoaded(tester);
     expect((await repo.getAccount(id))!.initialBalance, -119000);
-    expect(find.text('打开真实账户'), findsOneWidget);
+    expect(await repo.getAccountBalance(id), -119000);
     expect(await repo.getTransactionsByLedger(1), isEmpty);
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -568,7 +608,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('估值弹窗保存返回真实资产页时立即刷新全局余额缓存', (tester) async {
+  testWidgets('统一校准弹窗保存后立即刷新详情页与全局余额缓存', (tester) async {
     final loan = await repo.createAccount(
         ledgerId: 1, name: '住房贷款', type: 'loan', initialBalance: -200);
     await repo.upsertAutoRates(
@@ -600,17 +640,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('住房贷款'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('更新欠款'));
+    await waitLoaded(tester);
+    final l =
+        AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.accountReconcileUpdateDebt));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '190');
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.enterText(
+        find.byKey(const ValueKey('reconcile-target-input')), '190');
+    final confirm = find.text(l.accountBalanceAdjustmentConfirmCreate);
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
-    expect(find.byType(AccountsPage), findsOneWidget);
+    await waitLoaded(tester);
     final global = await tester
         .runAsync(() => container.read(allAccountStatsProvider.future));
     expect(global![loan]!.balance, -190);
-    expect((await repo.getAccount(loan))!.initialBalance, -190);
-    expect(await repo.getTransactionsByLedger(1), isEmpty);
+    final txs = await repo.getTransactionsByLedger(1);
+    expect(txs, hasLength(1));
+    expect(txs.single.type, 'income');
+    expect(txs.single.amount, 10);
+    expect(txs.single.excludeFromStats, isTrue);
+    expect(txs.single.excludeFromBudget, isTrue);
     expect(tester.takeException(), isNull);
     await close(tester);
   });

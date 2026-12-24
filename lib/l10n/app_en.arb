@@ -6529,5 +6529,108 @@
         "type": "String"
       }
     }
-  }
+  },
+  "accountTypeDeposit": "Fixed Deposit",
+  "loanOverpayment": "Loan Overpayment",
+  "accountGroupDaily": "Daily Funds",
+  "accountGroupLiability": "Credit & Debt",
+  "accountGroupInvestment": "Investments & Savings",
+  "accountGroupFixedReceivable": "Fixed & Receivable",
+  "accountExcludeFromTotal": "Exclude from total assets",
+  "accountExcludeFromTotalDesc": "Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.",
+  "accountExcludedTag": "Excluded",
+  "accountExcludedSummaryCount": "{count} account(s) excluded from net worth",
+  "@accountExcludedSummaryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupHasExcluded": "Contains excluded",
+  "accountMoreAccountsCount": "More +{count}",
+  "@accountMoreAccountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupCollapsedHint": "Collapsed by default",
+  "accountReconcileUpdateMarketValue": "Update Value",
+  "accountReconcileUpdateValuation": "Update Valuation",
+  "accountReconcileUpdateDebt": "Update Debt",
+  "accountReconcileAdjustBalance": "Reconcile",
+  "accountReconcileActionRepay": "Repay / Transfer",
+  "accountReconcileActionCollect": "Collect / Lend",
+  "accountReconcileTargetLedger": "Ledger: {name}",
+  "@accountReconcileTargetLedger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileSelectLedger": "Record adjustment in ledger",
+  "accountReconcileCategoryChip": "Category: {name}",
+  "@accountReconcileCategoryChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileExcludeStats": "Exclude from income/expense",
+  "accountReconcileExcludeBudget": "Exclude from budget",
+  "accountReconcileLoanInputHint": "Enter remaining debt as a positive amount (stored internally as a liability).",
+  "accountReconcileLoanOverpayNotice": "This loan now has a positive balance ({amount}), counted as an asset without offsetting other liabilities.",
+  "@accountReconcileLoanOverpayNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBalanceAdjustmentNote": "Balance adjustment: {oldBalance} → {newBalance}",
+  "@accountBalanceAdjustmentNote": {
+    "placeholders": {
+      "oldBalance": {
+        "type": "String"
+      },
+      "newBalance": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeSwitchAssetOnlyHint": "Asset types can be freely switched; cross-switching with liability types is disabled.",
+  "accountTypeSwitchLiabilityOnlyHint": "Liability types cannot switch directly to asset types.",
+  "accountLegacyFlowBannerTitle": "Upgrade check: {count} historical transaction(s) detected ({delta})",
+  "@accountLegacyFlowBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowBannerBody": "Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:",
+  "accountLegacyFlowKeepOld": "Keep {amount}",
+  "@accountLegacyFlowKeepOld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowRecalc": "Use flows ({amount})",
+  "@accountLegacyFlowRecalc": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSharedBalanceHidden": "Shared account"
 }

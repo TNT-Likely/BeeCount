@@ -1,9 +1,11 @@
 import 'package:beecount_business_ui/beecount_business_ui.dart';
+import 'package:beecount_ui/beecount_ui.dart';
 import '../../../utils/currencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:collection/collection.dart';
 import '../../../data/db.dart';
+import '../../../data/repositories/base_repository.dart';
 import '../../../data/repositories/local/local_repository.dart';
 import '../../../utils/lru_cache.dart';
 import '../../../utils/account_type_utils.dart';
@@ -14,7 +16,7 @@ import '../../../services/system/logger_service.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// 账户选择器组件
-/// 横滑标签形式，支持 LRU 排序
+/// 横滑标签形式（支持日常高频置顶 + 「更多账户 +N」分组折叠）与完整分组选择器
 class AccountSelector extends ConsumerStatefulWidget {
   final int? selectedAccountId;
   final ValueChanged<int?> onAccountSelected;
@@ -27,9 +29,8 @@ class AccountSelector extends ConsumerStatefulWidget {
   /// 账户)。null = 账本本位币(旧行为)。变更时列表自动重载。
   final String? filterCurrency;
 
-  /// 账户隐藏(#240)E1 钉住:编辑历史交易时传入该交易当前挂的账户 id。若该
-  /// 账户已被隐藏(因而被下方过滤排除),补回候选并打「已隐藏」灰标,让用户
-  /// 能原样保存;其余隐藏账户仍不出现。null = 不钉住(新建交易场景)。
+  /// 钉住账户 id:编辑历史交易(含已隐藏账户 #240 E1)或从 #757 AI 任务中心
+  /// 待确认草稿预选非日常账户(deposit/investment/loan 等)时无条件补回并钉入候选。
   final int? pinnedAccountId;
 
   const AccountSelector({
@@ -47,6 +48,8 @@ class AccountSelector extends ConsumerStatefulWidget {
 }
 
 class _AccountSelectorState extends ConsumerState<AccountSelector> {
+  static const _unsetSentinel = '__unset__';
+
   List<Account> _accounts = [];
   List<int> _lruOrder = [];
   final Map<int, double> _balances = {};
@@ -67,10 +70,25 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   @override
   void didUpdateWidget(covariant AccountSelector oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // v30:记账切换币种 → 账户列表按新币种重载
-    if (oldWidget.filterCurrency != widget.filterCurrency) {
+    final needsReload = oldWidget.filterCurrency != widget.filterCurrency ||
+        oldWidget.ledgerId != widget.ledgerId ||
+        oldWidget.pinnedAccountId != widget.pinnedAccountId ||
+        (oldWidget.selectedAccountId != widget.selectedAccountId &&
+            widget.selectedAccountId != null &&
+            !_accounts.any((a) => a.id == widget.selectedAccountId));
+    if (needsReload) {
+      if (oldWidget.ledgerId != widget.ledgerId) {
+        _lruCache = LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
+      }
       _loadAccounts();
     }
+  }
+
+  Future<Account?> _lookupAccountById(BaseRepository repo, int id) async {
+    if (id < 0 && repo is LocalRepository) {
+      return repo.db.findAccountBySyntheticId(id);
+    }
+    return repo.getAccount(id);
   }
 
   Future<void> _loadAccounts() async {
@@ -88,7 +106,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
         return;
       }
 
-      // 获取所有账户,然后按当前账本币种 + 可交易类型筛选
+      // 获取所有账户（全 14 类统一开放，不再按 isTradableType 拦截）
       var allAccounts = await repo.getAllAccounts();
 
       // §7 共享账本 picker 过滤:Editor + 共享账本 → 只看 Owner mirror 账户;
@@ -101,28 +119,35 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       // v30:过滤币种 = 显式传入(记账所选币种)?? 账本本位币(旧行为)
       final wanted = (widget.filterCurrency ?? ledger.currency).toUpperCase();
       var accounts = allAccounts
-          .where((a) =>
-              a.currency.toUpperCase() == wanted && isTradableType(a.type))
+          .where((a) => a.currency.toUpperCase() == wanted)
           .toList();
 
-      // 账户隐藏(#240)E1 钉住:above 的 filterAccountsForLedger 已排除隐藏
-      // 账户;若调用方传了 pinnedAccountId 且它因隐藏被排除,补回候选(带
-      // hidden=true,chip 渲染时打灰标)。账户不存在或本就未隐藏则不处理。
-      final pinnedId = widget.pinnedAccountId;
-      if (pinnedId != null && !accounts.any((a) => a.id == pinnedId)) {
-        final pinned = await repo.getAccount(pinnedId);
-        if (pinned != null && pinned.hidden) {
+      // 无条件钉住:同时覆盖编辑历史交易(含已隐藏账户 #240 E1)、共享历史账单
+      // 以及 #757 AI 任务中心待确认草稿预选的任意账户。
+      // 仅对「已隐藏」或「匹配当前币种」的缺失账户补回,避免切换币种后把旧币种
+      // 非隐藏账户误塞回新币种列表。
+      final pinCandidates = <int>{
+        if (widget.pinnedAccountId != null) widget.pinnedAccountId!,
+        if (widget.selectedAccountId != null) widget.selectedAccountId!,
+        if (_initialSelectedAccountId != null) _initialSelectedAccountId!,
+      };
+      for (final pinId in pinCandidates) {
+        if (accounts.any((a) => a.id == pinId)) continue;
+        final pinned = await _lookupAccountById(repo, pinId);
+        if (pinned != null &&
+            (pinned.hidden || pinned.currency.toUpperCase() == wanted)) {
           accounts = [...accounts, pinned];
         }
       }
 
-      if (widget.expandedPicker) {
-        _balances.clear();
-        for (final account in accounts.where((a) => a.id >= 0)) {
-          _balances[account.id] =
-              (await repo.getAccountStats(account.id)).balance;
-        }
-      }
+      // 单次 SQL GROUP BY 批量算余额（零 N+1）；共享账本 synthetic 账户(id < 0)
+      // 不查不展示余额，保护 Owner 资产隐私。
+      final localIds =
+          accounts.where((a) => a.id >= 0).map((a) => a.id).toList();
+      final batchBalances = localIds.isEmpty
+          ? const <int, double>{}
+          : await repo.getAccountBalancesBatch(accountIds: localIds);
+
       // 获取 LRU 排序
       final lruOrder = await _lruCache.getOrderedIds();
 
@@ -132,6 +157,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       if (mounted) {
         setState(() {
           _accounts = accounts;
+          _balances
+            ..clear()
+            ..addAll(batchBalances);
           _lruOrder = lruOrder;
           _isLoading = false;
         });
@@ -192,6 +220,114 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     }
   }
 
+  String _formatBalance(Account account) {
+    if (account.id < 0) return '';
+    final bal = _balances[account.id];
+    if (bal == null) return '';
+    final sign = bal < 0 ? '-' : '';
+    return '$sign${getCurrencySymbol(account.currency)}${bal.abs().toStringAsFixed(2)}';
+  }
+
+  String _formatDetail(BuildContext context, Account account) {
+    final l10n = AppLocalizations.of(context);
+    final parts = <String>[
+      getAccountTypeLabel(context, account.type),
+      if (account.excludeFromTotal) l10n.accountExcludedTag,
+      if (account.hidden) l10n.accountHiddenTag,
+      if (account.id < 0) l10n.accountSharedBalanceHidden,
+    ];
+    return parts.join(' · ');
+  }
+
+  List<BeeAccountChoice> _buildGroupedChoices(
+      BuildContext context, List<Account> sortedAccounts) {
+    final l10n = AppLocalizations.of(context);
+    final byGroup = <AccountGroup, List<Account>>{
+      for (final g in AccountGroup.values) g: <Account>[],
+    };
+    for (final a in sortedAccounts) {
+      byGroup[getAccountGroup(a.type)]!.add(a);
+    }
+
+    final choices = <BeeAccountChoice>[];
+    for (final group in AccountGroup.values) {
+      final groupAccounts = byGroup[group]!;
+      if (groupAccounts.isEmpty) continue;
+      // 记支出/收入分层：日常资金默认展开；信用与负债含信用卡时默认展开（仅贷款时折叠）；
+      // 投资与储蓄、固定与应收默认折叠（命中已选账户或搜索时由 BeeAccountPicker 自动展开）。
+      final initiallyExpanded = switch (group) {
+        AccountGroup.daily => true,
+        AccountGroup.liability =>
+          groupAccounts.any((a) => isPrimaryRecordingType(a.type)),
+        AccountGroup.investment => false,
+        AccountGroup.fixedReceivable => false,
+      };
+      final groupTitle = getAccountGroupLabel(context, group);
+      final groupColor = getAccountGroupColor(group);
+      final collapsedHint =
+          initiallyExpanded ? null : l10n.accountGroupCollapsedHint;
+
+      for (final a in groupAccounts) {
+        choices.add(BeeAccountChoice(
+          id: '${a.id}',
+          name: a.name,
+          currency: a.currency,
+          balance: _formatBalance(a),
+          detail: _formatDetail(context, a),
+          icon: AccountTypeIcon(type: a.type, size: 24),
+          groupId: group.name,
+          groupTitle: groupTitle,
+          groupColor: groupColor,
+          groupInitiallyExpanded: initiallyExpanded,
+          groupCollapsedHint: collapsedHint,
+        ));
+      }
+    }
+    return choices;
+  }
+
+  Widget _buildGroupedPicker(
+    BuildContext context,
+    List<Account> sortedAccounts, {
+    required ValueChanged<String?> onSelected,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return BeeAccountPicker(
+      accounts: _buildGroupedChoices(context, sortedAccounts),
+      currency: widget.filterCurrency ?? '',
+      // All filtering and historical/AI draft pinning has already happened above.
+      filterByCurrency: false,
+      selected: widget.selectedAccountId?.toString(),
+      searchLabel: l10n.commonSearch,
+      emptyLabel: l10n.accountsEmptyMessage,
+      unsetLabel: l10n.accountNone,
+      onSelected: onSelected,
+    );
+  }
+
+  Future<void> _openMoreAccountsSheet(List<Account> sortedAccounts) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final l10n = AppLocalizations.of(context);
+    final result = await showBeeSheet<String?>(
+      context,
+      title: l10n.accountSelectTitle,
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .55,
+        child: _buildGroupedPicker(
+          context,
+          sortedAccounts,
+          onSelected: (id) => Navigator.pop(context, id ?? _unsetSentinel),
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result == _unsetSentinel) {
+      _onAccountTap(null);
+    } else {
+      _onAccountTap(int.parse(result));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // §7 共享账本:WS shared_resource_change 推送后 tick bump,触发 _loadAccounts
@@ -214,33 +350,42 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
 
     final sortedAccounts = _getSortedAccounts();
     if (widget.expandedPicker) {
-      final l10n = AppLocalizations.of(context);
-      return BeeAccountPicker(
-          accounts: sortedAccounts
-              .map((a) => BeeAccountChoice(
-                  id: '${a.id}',
-                  name: a.name,
-                  currency: a.currency,
-                  balance: _balances.containsKey(a.id)
-                      ? '${getCurrencySymbol(a.currency)}${_balances[a.id]!.toStringAsFixed(2)}'
-                      : '',
-                  detail: a.hidden
-                      ? l10n.accountHiddenTag
-                      : getAccountTypeLabel(context, a.type),
-                  icon: AccountTypeIcon(type: a.type, size: 24)))
-              .toList(),
-          currency: widget.filterCurrency ?? '',
-          // All filtering and historical pinning has already happened above.
-          filterByCurrency: false,
-          selected: widget.selectedAccountId?.toString(),
-          searchLabel: l10n.commonSearch,
-          emptyLabel: l10n.accountsEmptyMessage,
-          unsetLabel: l10n.accountNone,
-          onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)));
+      return _buildGroupedPicker(
+        context,
+        sortedAccounts,
+        onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
+      );
     }
+
     final l10n = AppLocalizations.of(context);
+    // 横滑条分层：
+    // 1. 当前选中 / 初始预选 / 历史钉住的非日常账户无条件置顶（覆盖 #757 AI 草稿与编辑态）
+    // 2. 所有高频日常账户（daily + credit_card）保持 LRU 稳定顺序
+    // 3. 其余未露出非日常账户折叠到末尾「更多账户 +N」胶囊
+    final pinnedNonPrimaryIds = <int>[
+      if (widget.selectedAccountId != null) widget.selectedAccountId!,
+      if (_initialSelectedAccountId != null) _initialSelectedAccountId!,
+      if (widget.pinnedAccountId != null) widget.pinnedAccountId!,
+    ];
+    final stripAccounts = <Account>[];
+    final stripIdSet = <int>{};
+    for (final pinId in pinnedNonPrimaryIds) {
+      if (stripIdSet.contains(pinId)) continue;
+      final acc = sortedAccounts.where((a) => a.id == pinId).firstOrNull;
+      if (acc != null && !isPrimaryRecordingType(acc.type)) {
+        stripAccounts.add(acc);
+        stripIdSet.add(acc.id);
+      }
+    }
+    for (final a in sortedAccounts) {
+      if (isPrimaryRecordingType(a.type) && stripIdSet.add(a.id)) {
+        stripAccounts.add(a);
+      }
+    }
+    final foldedCount = sortedAccounts.length - stripAccounts.length;
+
     return BeeAccountStrip(
-      items: sortedAccounts
+      items: stripAccounts
           .map((a) => BeeAccountStripItem(
               id: '${a.id}',
               label: a.name,
@@ -251,6 +396,10 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       unsetLabel: l10n.accountNone,
       emptyLabel: l10n.accountsEmptyMessage,
       hiddenLabel: l10n.accountHiddenTag,
+      moreLabel:
+          foldedCount > 0 ? l10n.accountMoreAccountsCount(foldedCount) : null,
+      onMorePressed:
+          foldedCount > 0 ? () => _openMoreAccountsSheet(sortedAccounts) : null,
       onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
     );
   }

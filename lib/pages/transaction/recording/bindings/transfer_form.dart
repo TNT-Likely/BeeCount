@@ -13,6 +13,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../account/account_edit_page.dart';
 import 'amount_editor_sheet.dart';
 import '../../../../utils/account_type_utils.dart';
+import '../../../../utils/currencies.dart';
 
 /// Account selection and the existing recording editor share one page. New
 /// transfers require a same-currency pair, independent of the ledger currency.
@@ -140,6 +141,57 @@ class TransferFormState extends ConsumerState<TransferForm> {
                           (_originalPair &&
                               item.id == widget.initialToAccountId)))
                   .toList();
+          final localIds = candidates
+              .where((item) => item.id >= 0)
+              .map((item) => item.id)
+              .toList();
+          final balances = localIds.isEmpty
+              ? const <int, double>{}
+              : await ref
+                  .read(repositoryProvider)
+                  .getAccountBalancesBatch(accountIds: localIds);
+          if (!mounted || !context.mounted) return;
+
+          final byGroup = <AccountGroup, List<Account>>{
+            for (final g in AccountGroup.values) g: <Account>[],
+          };
+          for (final item in candidates) {
+            byGroup[getAccountGroup(item.type)]!.add(item);
+          }
+          final choices = <BeeAccountChoice>[];
+          for (final group in AccountGroup.values) {
+            final groupAccounts = byGroup[group]!;
+            if (groupAccounts.isEmpty) continue;
+            final groupTitle = getAccountGroupLabel(context, group);
+            final groupColor = getAccountGroupColor(group);
+            for (final item in groupAccounts) {
+              final isSharedSynthetic = item.id < 0;
+              final bal = balances[item.id];
+              final balanceText = isSharedSynthetic || bal == null
+                  ? ''
+                  : '${bal < 0 ? '-' : ''}${getCurrencySymbol(item.currency)}${bal.abs().toStringAsFixed(2)}';
+              final detail = item.hidden
+                  ? l.accountHiddenTag
+                  : [
+                      getAccountTypeLabel(context, item.type),
+                      if (item.excludeFromTotal) l.accountExcludedTag,
+                      if (isSharedSynthetic) l.accountSharedBalanceHidden,
+                    ].join(' · ');
+              choices.add(BeeAccountChoice(
+                id: '${item.id}',
+                name: item.name,
+                currency: item.currency,
+                balance: balanceText,
+                detail: detail,
+                icon: AccountTypeIcon(type: item.type, size: 24),
+                groupId: group.name,
+                groupTitle: groupTitle,
+                groupColor: groupColor,
+                groupInitiallyExpanded: true,
+              ));
+            }
+          }
+
           final selected = await showBeeSheet<String>(context,
               title: isFrom ? l.transferFromAccount : l.transferToAccount,
               child: BeeAccountPicker(
@@ -147,15 +199,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
                   filterByCurrency: false,
                   allowUnset: false,
                   unsetLabel: l.transferSelectAccount,
-                  accounts: candidates
-                      .map((item) => BeeAccountChoice(
-                          id: '${item.id}',
-                          name: item.name,
-                          currency: item.currency,
-                          balance: '',
-                          detail: item.hidden ? l.accountHiddenTag : null,
-                          icon: AccountTypeIcon(type: item.type, size: 24)))
-                      .toList(),
+                  accounts: choices,
                   selected: '${isFrom ? _fromAccountId : _toAccountId}',
                   searchLabel: l.transferSelectAccount,
                   emptyLabel: l.widgetNoAccounts,

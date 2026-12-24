@@ -48,7 +48,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     final candidates = (await ref
             .read(repositoryProvider)
             .getAccountsByCurrency(a.currency))
-        .where((x) => x.id != a.id && !x.hidden && !isValuationOnlyType(x.type))
+        .where((x) => x.id != a.id && !x.hidden)
         .toList();
     if (!mounted) return;
     if (candidates.isEmpty) {
@@ -72,13 +72,14 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
       }
       return;
     }
+    final isLiability = isLiabilityType(a.type);
     await Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => TransactionEditorPage(
                 initialKind: 'transfer',
-                initialAccountId: a.type == 'credit_card' ? null : a.id,
-                initialToAccountId: a.type == 'credit_card' ? a.id : null,
+                initialAccountId: isLiability ? null : a.id,
+                initialToAccountId: isLiability ? a.id : null,
                 initialCurrencyCode: a.currency,
                 quickAdd: true)));
     if (mounted) _refresh();
@@ -96,23 +97,71 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     if (mounted) _refresh();
   }
 
-  Future<void> _value() async {
-    final value = await showAccountValuationDialog(context, c.account);
-    if (value == null || !mounted) return;
-    try {
-      await ref.read(repositoryProvider).updateAccountValuation(
-          c.account.id, isLiabilityType(c.account.type) ? -value.abs() : value);
+  Future<void> _reconcile() async {
+    if (c.account.id < 0) return;
+    final repo = ref.read(repositoryProvider);
+    final currentBalance = c.stats.balance;
+    final decision = await showAccountReconcileSheet(
+      context,
+      repo: repo,
+      account: c.account,
+      currentBalance: currentBalance,
+      preferredLedgerId: ref.read(currentLedgerIdProvider),
+    );
+    if (decision == null || !mounted) return;
+    final l = AppLocalizations.of(context);
+    await repo.setAccountBalance(
+      ledgerId: decision.ledgerId,
+      accountId: c.account.id,
+      targetBalance: decision.targetBalance,
+      createBalanceAdjustment: decision.createTransaction,
+      categoryId: decision.categoryId,
+      excludeFromStats: decision.excludeFromStats,
+      excludeFromBudget: decision.excludeFromBudget,
+      note: decision.createTransaction
+          ? l.accountBalanceAdjustmentNote(
+              formatReconcileAmount(currentBalance, c.account.currency),
+              formatReconcileAmount(decision.targetBalance, c.account.currency),
+            )
+          : null,
+    );
+    ref.invalidate(accountStatsProvider(c.account.id));
+    ref.read(statsRefreshProvider.notifier).state++;
+    ref.read(tagListRefreshProvider.notifier).state++;
+    unawaited(PostProcessor.sync(ref, ledgerId: decision.ledgerId));
+    if (mounted) {
+      _refresh();
+      showBeeToast(context, l.commonSave, tone: BeeTone.success);
+    }
+  }
+
+  Future<void> _resolveLegacyNotice({required bool keepOld}) async {
+    final notice = c.legacyNotice;
+    if (notice == null || c.account.id < 0) return;
+    final repo = ref.read(repositoryProvider);
+    final preferredLedgerId = ref.read(currentLedgerIdProvider);
+    if (keepOld) {
+      final ledgerId = await repo.resolveDefaultReconcileLedgerId(
+            accountId: c.account.id,
+            preferredLedgerId: preferredLedgerId,
+          ) ??
+          preferredLedgerId;
+      await repo.setAccountBalance(
+        ledgerId: ledgerId,
+        accountId: c.account.id,
+        targetBalance: notice.preUpgradeInitialBalance,
+        createBalanceAdjustment: false,
+      );
+      await repo.dismissLegacyValuationNotice(c.account.id);
+      ref.invalidate(accountStatsProvider(c.account.id));
       ref.read(statsRefreshProvider.notifier).state++;
-      if (mounted) {
-        showBeeToast(context, AppLocalizations.of(context).commonSave,
-            tone: BeeTone.success);
-        Navigator.pop(context, true);
-      }
-    } catch (e) {
-      if (mounted) {
-        showBeeToast(context, '${AppLocalizations.of(context).commonError}: $e',
-            tone: BeeTone.error);
-      }
+      unawaited(PostProcessor.sync(ref, ledgerId: ledgerId));
+    } else {
+      await repo.dismissLegacyValuationNotice(c.account.id);
+      ref.read(statsRefreshProvider.notifier).state++;
+    }
+    if (mounted) {
+      _refresh();
     }
   }
 
@@ -195,7 +244,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     await showBeeSheet<void>(context,
         title: l.accountMetaInfo,
         child: Text(
-            '${c.account.name}\n${getAccountTypeLabel(context, c.account.type)} · ${c.account.currency}\n${l.v4AssetsHiddenIncluded}'));
+            '${c.account.name}\n${getAccountTypeLabel(context, c.account.type)} · ${c.account.currency}\n${c.account.excludeFromTotal ? l.accountExcludeFromTotalDesc : l.v4AssetsHiddenIncluded}'));
   }
 
   Future<void> _distribution() async {
@@ -273,6 +322,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
 
   Future<void> _menu() async {
     final l = AppLocalizations.of(context);
+    final valuationStyle = isValuationStyleAccountType(c.account.type);
     final action = await showBeeSheet<String>(context,
         title: l.v4AccountActions,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -281,11 +331,20 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
                 title: l.accountEditTitle,
                 leading: const BeeLineIcon('PencilLine'),
                 onTap: () => Navigator.pop(context, 'edit')),
-          if (!isValuationOnlyType(c.account.type))
+          if (c.account.id >= 0 && valuationStyle && !c.account.hidden)
             BeeMenuRow(
-                title: l.searchTitle,
-                leading: const BeeLineIcon('Search'),
-                onTap: () => Navigator.pop(context, 'search')),
+                title: l.widgetQuickAddLabel,
+                leading: const BeeLineIcon('Plus'),
+                onTap: () => Navigator.pop(context, 'record')),
+          if (c.account.id >= 0 && !valuationStyle)
+            BeeMenuRow(
+                title: l.accountReconcileAdjustBalance,
+                leading: const BeeLineIcon('SlidersHorizontal'),
+                onTap: () => Navigator.pop(context, 'reconcile')),
+          BeeMenuRow(
+              title: l.searchTitle,
+              leading: const BeeLineIcon('Search'),
+              onTap: () => Navigator.pop(context, 'search')),
           BeeMenuRow(
               title: l.v4AccountLinkedBooks,
               leading: const BeeLineIcon('BookOpen'),
@@ -305,6 +364,10 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     switch (action) {
       case 'edit':
         await _edit();
+      case 'record':
+        await _record();
+      case 'reconcile':
+        await _reconcile();
       case 'search':
         await _search();
       case 'ledgers':

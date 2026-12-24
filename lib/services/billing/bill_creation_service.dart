@@ -6,6 +6,7 @@ import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/category_node.dart';
 import '../../l10n/app_localizations.dart';
+import '../../utils/account_type_utils.dart';
 import '../data/tag_seed_service.dart';
 import '../system/logger_service.dart';
 import 'category_matcher.dart';
@@ -453,7 +454,11 @@ class BillCreationService {
           transactionType, prefs, requestedCurrency ?? ledgerBase);
     }
 
-    final matched = await _matchAccountByName(aiAccountName, requestedCurrency);
+    final matched = await _matchAccountByName(
+      aiAccountName,
+      requestedCurrency,
+      preferPrimaryTypes: true,
+    );
     if (matched != null) return matched;
 
     logger.debug(_tag, '[账户匹配] "$aiAccountName" 未匹配,尝试默认账户');
@@ -461,12 +466,29 @@ class BillCreationService {
         transactionType, prefs, requestedCurrency ?? ledgerBase);
   }
 
+  /// 模糊匹配与类型映射的账户分层优先级（仅在日常收支模式下启用）：
+  /// 0 = 日常资金 & 信用卡；1 = 投资与储蓄；2 = 固定与应收 & 贷款。
+  static int _accountFuzzyPriority(String type) {
+    if (isPrimaryRecordingType(type)) return 0;
+    if (investmentAccountTypes.contains(type)) return 1;
+    return 2;
+  }
+
   /// 按名称匹配账户。完全 → 模糊 → 类型映射。
   ///
   /// [currency] 非空时只在该币种的账户里找(AI 明确说了外币,就不该匹配到本位
   /// 币账户 —— 45 美元记成 45 元是比「没匹配到账户」严重得多的错);为空则全
   /// 币种可选,命中的账户反过来决定这笔的币种(L7)。
-  Future<int?> _matchAccountByName(String accountName, String? currency) async {
+  ///
+  /// [preferPrimaryTypes] 为 true（收入/支出场景）时，完全匹配仍优先全账户，
+  /// 进入子串模糊匹配与类型映射时按「日常资金 & 信用卡 > 投资与储蓄 >
+  /// 固定与应收 & 贷款」排序，防止刷“招行”消费误配到“招行房贷/招行定期”。
+  /// 转账场景传 false，全账户等权匹配。
+  Future<int?> _matchAccountByName(
+    String accountName,
+    String? currency, {
+    bool preferPrimaryTypes = false,
+  }) async {
     final allAccounts = await repo.getAllAccounts();
     // 账户隐藏(#240):AI 自动记账不匹配隐藏账户(隐藏 = 不再作为新交易记账
     // 目标,与手动选择器 / Web AI 候选一致);未匹配则回落默认账户。
@@ -478,7 +500,7 @@ class BillCreationService {
         .toList();
     final target = accountName.toLowerCase().trim();
 
-    // 完全匹配
+    // 完全匹配（全账户池最高优）
     for (final a in pool) {
       if (a.name.toLowerCase().trim() == target) {
         logger.debug(_tag,
@@ -486,8 +508,18 @@ class BillCreationService {
         return a.id;
       }
     }
+
+    // 分层候选池（保留各层内原始顺序）
+    final fuzzyPool = preferPrimaryTypes
+        ? [
+            ...pool.where((a) => _accountFuzzyPriority(a.type) == 0),
+            ...pool.where((a) => _accountFuzzyPriority(a.type) == 1),
+            ...pool.where((a) => _accountFuzzyPriority(a.type) == 2),
+          ]
+        : pool;
+
     // 模糊匹配
-    for (final a in pool) {
+    for (final a in fuzzyPool) {
       final n = a.name.toLowerCase().trim();
       if (n.contains(target) || target.contains(n)) {
         logger.debug(_tag,
@@ -495,7 +527,7 @@ class BillCreationService {
         return a.id;
       }
     }
-    // 类型映射(余额宝 → 支付宝 等)
+    // 类型映射(余额宝 → 支付宝, 定期/公积金/房贷/车贷 等)
     const typeMap = {
       '余额宝': ['支付宝', 'alipay'],
       '花呗': ['支付宝', 'alipay'],
@@ -503,12 +535,18 @@ class BillCreationService {
       '微信钱包': ['微信', 'wechat'],
       '零钱': ['微信', 'wechat'],
       '零钱通': ['微信', 'wechat'],
+      '定期': ['定期', '存单', 'deposit'],
+      '公积金': ['公积金', '社保'],
+      '房贷': ['房贷', '贷款'],
+      '车贷': ['车贷', '贷款'],
     };
     final related = typeMap[target] ?? const [];
-    for (final a in pool) {
+    for (final a in fuzzyPool) {
       final n = a.name.toLowerCase().trim();
+      final t = a.type.toLowerCase();
       for (final r in related) {
-        if (n.contains(r.toLowerCase())) {
+        final lower = r.toLowerCase();
+        if (n.contains(lower) || t == lower) {
           logger.debug(_tag,
               '[账户匹配-类型] "$accountName" → ${a.name}(ID:${a.id})');
           return a.id;

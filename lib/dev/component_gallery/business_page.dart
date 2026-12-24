@@ -1931,14 +1931,16 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
         38 => BeeSurface(
               child: BeeAccountTypePicker(
                   groups: [
-                for (final group in ['daily', 'valuation'])
+                for (final group in AccountGroup.values)
                   BeeAccountTypeGroup(
-                      id: group,
-                      label: group == 'daily' ? '日常账户' : '估值账户',
-                      choices: accountTypeOrder
-                          .where((type) =>
-                              isValuationOnlyType(type) ==
-                              (group == 'valuation'))
+                      id: group.name,
+                      label: switch (group) {
+                        AccountGroup.daily => '日常资金',
+                        AccountGroup.liability => '信用与负债',
+                        AccountGroup.investment => '投资与储蓄',
+                        AccountGroup.fixedReceivable => '固定与应收',
+                      },
+                      choices: getAccountTypesInGroup(group)
                           .map((type) => BeeIconChoice(
                               value: type,
                               label: const {
@@ -1950,10 +1952,12 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                                 'other': '其他',
                                 'real_estate': '房产',
                                 'vehicle': '车辆',
-                                'investment': '投资',
+                                'investment': '投资理财',
+                                'deposit': '定期存款',
                                 'insurance': '保险',
-                                'social_fund': '社保公积金',
+                                'social_fund': '公积金/社保',
                                 'loan': '贷款',
+                                'receivable': '应收款',
                               }[type]!,
                               icon: AccountTypeIcon(type: type, size: 24)))
                           .toList())

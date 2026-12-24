@@ -97,66 +97,19 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                           .any((a) => !a.hidden && isLiabilityType(a.type))))
                 BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
 
-              // 2. 资产账户分组
-              if (_assetAccountFilter != 'liabilities')
-                ..._buildClassificationSection(
-                  context: context,
-                  l10n: l10n,
-                  title: l10n.assetAccounts,
-                  icon: Icons.trending_up,
-                  iconColor: BeeTokens.incomeColor(context, ref),
-                  typeOrder: assetTypeOrder,
-                  groups: groups,
-                  allStats: allStatsAsync.valueOrNull,
-                  allStatements: allStatementsAsync.valueOrNull,
-                  primaryColor: primaryColor,
-                  ledgerId: ledgerId,
-                  accountDisplay: accountDisplay,
-                ),
+              // 2. 统一 4 大分组（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
+              ..._buildAccountGroupSections(
+                context: context,
+                l10n: l10n,
+                groupsByType: groups,
+                allStats: allStatsAsync.valueOrNull,
+                allStatements: allStatementsAsync.valueOrNull,
+                primaryColor: primaryColor,
+                ledgerId: ledgerId,
+                accountDisplay: accountDisplay,
+              ),
 
-              // 3. 负债账户分组
-              if (_assetAccountFilter != 'assets')
-                ..._buildClassificationSection(
-                  context: context,
-                  l10n: l10n,
-                  title: l10n.liabilityAccounts,
-                  icon: Icons.trending_down,
-                  iconColor: BeeTokens.expenseColor(context, ref),
-                  typeOrder: liabilityTypeOrder,
-                  groups: groups,
-                  allStats: allStatsAsync.valueOrNull,
-                  allStatements: allStatementsAsync.valueOrNull,
-                  primaryColor: primaryColor,
-                  ledgerId: ledgerId,
-                  accountDisplay: accountDisplay,
-                ),
-
-              // 4. 其他未知类型(排除隐藏账户,账户隐藏 #240)
-              ...groups.keys
-                  .where((type) =>
-                      _assetAccountFilter != 'liabilities' &&
-                      !accountTypeOrder.contains(type) &&
-                      groups[type]!.any((a) => !a.hidden))
-                  .map((type) {
-                final groupList =
-                    groups[type]!.where((a) => !a.hidden).toList();
-                return AccountTypeGroupBinding(
-                  key: ValueKey('account-type-$type'),
-                  compact: true,
-                  type: type,
-                  accounts: groupList,
-                  primaryColor: primaryColor,
-                  allStats: allStatsAsync.valueOrNull,
-                  display: accountDisplay,
-                  onReorder: (oldIndex, newIndex) =>
-                      _onReorder(type, groupList, oldIndex, newIndex),
-                  onTap: (account) => _viewAccountDetail(context, ref, account),
-                  onEdit: (account) =>
-                      _editAccount(context, ref, account, ledgerId),
-                );
-              }),
-
-              // 5. 已隐藏账户分区(账户隐藏 #240,D2:主列表退场,
+              // 3. 已隐藏账户分区(账户隐藏 #240,D2:主列表退场,
               // 分区头小计与净资产卡差额对账)
               HiddenAccountsSectionBinding(
                 key: _assetHiddenKey,
@@ -419,11 +372,12 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
         isConverted ? converted.totalLiabilities : original.totalLiabilities;
     final net = isConverted ? converted.netWorth : original.netWorth;
     final displayCode = isConverted ? base : code;
-    final hiddenAccounts = (ref.watch(allAccountsStreamProvider).valueOrNull ??
-            const <db.Account>[])
-        .where((a) => a.hidden)
-        .length;
-    return BeeAssetSummary(
+    final allAccounts =
+        ref.watch(allAccountsStreamProvider).valueOrNull ??
+            const <db.Account>[];
+    final hiddenAccounts = allAccounts.where((a) => a.hidden).length;
+    final excludedCount = allAccounts.where((a) => a.excludeFromTotal).length;
+    final summary = BeeAssetSummary(
         compact: true,
         title: l.accountTotalBalance,
         balances: [
@@ -461,7 +415,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
         onCurrency: (value) => setState(() => _assetCurrency = value),
         footnote: hiddenAccounts > 0
             ? l.v4AssetsIncludesHidden(hiddenAccounts)
-            : l.v4AssetsAllAccounts,
+            : excludedCount > 0
+                ? l.accountExcludedSummaryCount(excludedCount)
+                : l.v4AssetsAllAccounts,
         onFootnote: hiddenAccounts > 0 ? _scrollToAssetHidden : null,
         detailLabel: isConverted && converted.missingCurrencies.isNotEmpty
             ? l.unconvertedBadge
@@ -483,6 +439,44 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 ],
                 baseSymbol: getCurrencySymbol(base),
                 useCompact: useCompact));
+    if (hiddenAccounts > 0 && excludedCount > 0) {
+      final isDark = BeeTokens.isDark(context);
+      final warnColor =
+          isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          summary,
+          const SizedBox(height: 8),
+          Container(
+            key: const ValueKey('assets-excluded-summary-hint'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: warnColor.withValues(alpha: isDark ? 0.14 : 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                BeeLineIcon('Info', size: 13, color: warnColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.accountExcludedSummaryCount(excludedCount),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: warnColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return summary;
   }
 
   /// 资产卡内嵌净值走势图（完整版：带网格 + 月份标签，非缩略 sparkline），点击进全屏
@@ -625,15 +619,11 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     );
   }
 
-  /// 构建资产/负债分类区域
-  List<Widget> _buildClassificationSection({
+  /// 构建统一 4 大分组区域（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
+  List<Widget> _buildAccountGroupSections({
     required BuildContext context,
     required AppLocalizations l10n,
-    required String title,
-    required IconData icon,
-    required Color iconColor,
-    required List<String> typeOrder,
-    required Map<String, List<db.Account>> groups,
+    required Map<String, List<db.Account>> groupsByType,
     required Map<int, ({double balance, double expense, double income})>?
         allStats,
     Map<int, CreditCardStatement>? allStatements,
@@ -641,41 +631,82 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     required int ledgerId,
     required AccountCardDisplayData accountDisplay,
   }) {
-    // 检查此分类下是否有在用(非隐藏)账户 —— 账户隐藏 #240:隐藏账户移入
-    // 底部「已隐藏」分区(HiddenAccountsSectionBinding),此处只看在用账户。
-    final hasAccounts = typeOrder.any((type) =>
-        groups.containsKey(type) && groups[type]!.any((a) => !a.hidden));
-    if (!hasAccounts) return [];
+    final unknownTypes = groupsByType.keys
+        .where((type) => !accountTypeOrder.contains(type))
+        .toList();
+    final sections = <Widget>[];
+    for (final group in AccountGroup.values) {
+      final isLiabilityGroup = group == AccountGroup.liability;
+      if (_assetAccountFilter == 'assets' && isLiabilityGroup) continue;
+      if (_assetAccountFilter == 'liabilities' && !isLiabilityGroup) continue;
 
-    return [
-      // 类型分组(排除隐藏账户,账户隐藏 #240)
-      ...typeOrder
-          .where((type) =>
-              groups.containsKey(type) && groups[type]!.any((a) => !a.hidden))
-          .map((type) {
-        final groupList = groups[type]!.where((a) => !a.hidden).toList();
-        return AccountTypeGroupBinding(
-          key: ValueKey('account-type-$type'),
-          compact: true,
-          type: type,
-          accounts: groupList,
-          primaryColor: primaryColor,
-          allStats: allStats,
-          allStatements: allStatements,
-          display: accountDisplay,
-          onReorder: (oldIndex, newIndex) =>
-              _onReorder(type, groupList, oldIndex, newIndex),
-          onTap: (account) => _viewAccountDetail(context, ref, account),
-          onStatementTap: (account) => _viewAccountDetail(
-            context,
-            ref,
-            account,
-            expandStatement: true,
-          ),
-          onEdit: (account) => _editAccount(context, ref, account, ledgerId),
-        );
-      }),
-    ];
+      final typeKeys = [
+        ...getAccountTypesInGroup(group),
+        if (group == AccountGroup.daily) ...unknownTypes,
+      ];
+      final visibleAccounts = <db.Account>[
+        for (final type in typeKeys)
+          if (groupsByType.containsKey(type))
+            ...groupsByType[type]!.where((a) => !a.hidden),
+      ];
+      if (visibleAccounts.isEmpty) continue;
+
+      final includedCurrencies = visibleAccounts
+          .where((a) => !a.excludeFromTotal)
+          .map((a) => a.currency.toUpperCase())
+          .toSet();
+      final VoidCallback? onSubtotalTap = includedCurrencies.length > 1
+          ? () {
+              final subtotalByCurrency = <String, double>{};
+              for (final a in visibleAccounts) {
+                if (a.excludeFromTotal) continue;
+                final bal = allStats?[a.id]?.balance ?? 0.0;
+                subtotalByCurrency.update(
+                  a.currency.toUpperCase(),
+                  (v) => v + bal,
+                  ifAbsent: () => bal,
+                );
+              }
+              final base = accountDisplay.base;
+              final result = convertAmountsToBase(
+                amounts: subtotalByCurrency,
+                rates: accountDisplay.rates ?? const {},
+                base: base,
+              );
+              _showGroupConversionDetail(
+                context,
+                ref,
+                groupTitle: getAccountGroupLabel(context, group),
+                subtotalByCurrency: subtotalByCurrency,
+                result: result,
+                baseSymbol: getCurrencySymbol(base),
+                base: base,
+                useCompact: accountDisplay.compactMoney,
+              );
+            }
+          : null;
+
+      sections.add(AccountGroupSectionBinding(
+        key: ValueKey('account-group-${group.name}'),
+        group: group,
+        accounts: visibleAccounts,
+        primaryColor: primaryColor,
+        allStats: allStats,
+        allStatements: allStatements,
+        display: accountDisplay,
+        originalCurrency: _assetOriginalCurrency,
+        onSubtotalTap: onSubtotalTap,
+        onTap: (account) => _viewAccountDetail(context, ref, account),
+        onStatementTap: (account) => _viewAccountDetail(
+          context,
+          ref,
+          account,
+          expandStatement: true,
+        ),
+        onEdit: (account) => _editAccount(context, ref, account, ledgerId),
+      ));
+    }
+    return sections;
   }
 
   Future<void> _showSettingsSheet() async {
