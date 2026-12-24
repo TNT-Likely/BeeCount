@@ -11,6 +11,7 @@ import 'package:beecount/data/db.dart' show Account, Category, Transaction;
 import 'package:beecount/widget/views/dashboard_view.dart';
 import 'package:beecount/widget/views/recent_view.dart'
     show RecentTransactionRow;
+import 'package:beecount/widget/views/widget_view_style.dart';
 import 'package:beecount/widget/widget_data_service.dart'
     show
         DashboardWidgetData,
@@ -157,15 +158,32 @@ void main() {
         expect(find.text('最近交易'), findsOneWidget);
         // recent 只取前 2 笔,即便传入了 3 笔。
         expect(find.byType(RecentTransactionRow), findsNWidgets(2));
+        expect(
+          tester.widget<WidgetCardHeading>(find.byType(WidgetCardHeading)).accent,
+          const Color(0xFFF5A623),
+        );
+        final moneyWidgets = tester
+            .widgetList<WidgetCardMoney>(find.byType(WidgetCardMoney))
+            .toList();
+        expect(moneyWidgets, hasLength(2));
+        expect(moneyWidgets[0].color, widgetExpenseColor(true, dark: dark));
+        expect(moneyWidgets[1].color, widgetIncomeColor(true, dark: dark));
         final card = tester.getRect(find.byType(DashboardView));
         final action =
             tester.getRect(find.byKey(const ValueKey('dashboard-add-expense')));
-        expect(action.left, closeTo(card.left, .01));
-        expect(action.width, closeTo(card.width, .01));
+        // WidgetCardSurface carries a 1px semantic border on all four edges;
+        // the bottom 18% native hit zone starts at the exact 82% line.
+        expect(action.left, closeTo(card.left + 1, .01));
+        expect(action.width, closeTo(card.width - 2, .01));
         expect(action.top, closeTo(card.top + card.height * .82, .01));
-        expect(action.bottom, closeTo(card.bottom, .01));
+        expect(action.bottom, closeTo(card.bottom - 1, .01));
+        final ctaRect = tester.getRect(find.text('记一笔'));
+        expect(ctaRect.top, greaterThanOrEqualTo(card.top + card.height * .82));
+        expect(ctaRect.bottom, lessThanOrEqualTo(card.bottom));
         expect(find.textContaining('分类0'), findsNothing);
         expect(find.text('净资产趋势'), findsOneWidget);
+        expect(find.text('+12.7%'), findsOneWidget);
+        expect(find.byIcon(Icons.trending_up_rounded), findsOneWidget);
         expect(find.text('近 30 天'), findsOneWidget);
         expect(find.text('记一笔'), findsOneWidget);
       });
@@ -295,5 +313,60 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.trending_down_rounded), findsOneWidget);
+  });
+
+  testWidgets('简中/繁中/英文与 1.4x 字号缩放下大金额零溢出', (tester) async {
+    final locales = [
+      ('本月概览', '本月支出', '本月收入', '净资产趋势', '近 30 天', '最近交易', '记一笔'),
+      ('本月概覽', '本月支出', '本月收入', '淨資產趨勢', '近 30 天', '最近交易', '記一筆'),
+      (
+        'Monthly Overview',
+        "Month's Expense",
+        "Month's Income",
+        'Net worth trend',
+        'Last 30 days',
+        'Recent transactions',
+        'Add expense'
+      ),
+    ];
+    final heavyData = DashboardWidgetData(
+      glance: const GlanceWidgetData(
+        todayExpenseTotal: 9999999.99,
+        todayIncomeTotal: 9999999.99,
+        monthExpenseTotal: 9999999.99,
+        monthIncomeTotal: 9999999.99,
+      ),
+      netWorthTrend: sampleTrend(30),
+      recent: sampleData().recent,
+      quickAdd: const [],
+    );
+    for (final (title, me, mi, trend, range, recent, add) in locales) {
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+        child: wrap(
+          DashboardView(
+            data: heavyData,
+            defaultCurrency: 'HKD',
+            themeColor: const Color(0xFFF8C91C),
+            redForIncome: false,
+            dark: false,
+            titleLabel: title,
+            periodLabel: 'Nov',
+            monthExpenseLabel: me,
+            monthIncomeLabel: mi,
+            trendLabel: trend,
+            trendRangeLabel: range,
+            recentLabel: recent,
+            quickAddLabel: add,
+            width: size.width,
+            height: size.height,
+          ),
+          size,
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'locale=$title');
+    }
   });
 }

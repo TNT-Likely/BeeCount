@@ -6,14 +6,24 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:beecount/data/db.dart' show Account, Category, Transaction;
+import 'package:beecount/data/repositories/budget_repository.dart'
+    show BudgetOverview, BudgetUsage;
+import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/widget/views/budget_view.dart';
 import 'package:beecount/widget/views/recent_view.dart';
+import 'package:beecount/widget/views/widget_view_style.dart';
+import 'package:beecount/widget/widget_card_builder.dart';
 import 'package:beecount/widget/widget_data_service.dart'
     show RecentTransactionItem;
-import 'package:beecount/widget/widget_spec.dart' show HWSize;
+import 'package:beecount/widget/widget_spec.dart' show HWSize, WidgetSpec;
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting();
+  });
   Widget wrap(Widget child, Size size) {
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -513,6 +523,241 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('🧋'), findsOneWidget);
+    });
+
+    testWidgets('支出/收入/转账图标容器与前景色按语义配色区分', (tester) async {
+      const accent = Color(0xFFF5A623);
+      for (final dark in [false, true]) {
+        for (final redForIncome in [false, true]) {
+          await tester.pumpWidget(wrap(
+            Column(
+              children: [
+                Expanded(
+                  child: RecentTransactionRow(
+                    item: RecentTransactionItem(
+                      transaction: sampleTransaction(
+                        id: 1,
+                        type: 'expense',
+                        amount: 32,
+                        categoryId: 1,
+                        happenedAt: oldDate,
+                      ),
+                      category: sampleCategory(1, '餐饮', icon: 'restaurant'),
+                    ),
+                    defaultCurrency: 'CNY',
+                    uncategorizedLabel: '未分类',
+                    themeColor: accent,
+                    redForIncome: redForIncome,
+                    dark: dark,
+                    compact: true,
+                  ),
+                ),
+                Expanded(
+                  child: RecentTransactionRow(
+                    item: RecentTransactionItem(
+                      transaction: sampleTransaction(
+                        id: 2,
+                        type: 'income',
+                        amount: 8000,
+                        categoryId: 2,
+                        happenedAt: oldDate,
+                      ),
+                      category: sampleCategory(2, '工资', icon: 'work'),
+                    ),
+                    defaultCurrency: 'CNY',
+                    uncategorizedLabel: '未分类',
+                    themeColor: accent,
+                    redForIncome: redForIncome,
+                    dark: dark,
+                    compact: false,
+                  ),
+                ),
+                Expanded(
+                  child: RecentTransactionRow(
+                    item: RecentTransactionItem(
+                      transaction: sampleTransaction(
+                        id: 3,
+                        type: 'transfer',
+                        amount: 500,
+                        happenedAt: oldDate,
+                      ),
+                    ),
+                    defaultCurrency: 'CNY',
+                    uncategorizedLabel: '未分类',
+                    themeColor: accent,
+                    redForIncome: redForIncome,
+                    dark: dark,
+                    compact: true,
+                  ),
+                ),
+              ],
+            ),
+            const Size(364, 150),
+          ));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          final rows = find.byType(RecentTransactionRow);
+          final expBox = tester.widget<Container>(find
+              .descendant(of: rows.at(0), matching: find.byType(Container))
+              .first);
+          final expIcon = tester.widget<Icon>(
+              find.descendant(of: rows.at(0), matching: find.byType(Icon)));
+          expect((expBox.decoration! as BoxDecoration).color,
+              widgetAccentSoft(accent, dark));
+          expect(expIcon.color, widgetAccentInk(accent, dark));
+          expect(tester.getSize(find.descendant(of: rows.at(0), matching: find.byType(Container)).first),
+              const Size(28, 28));
+
+          final incBox = tester.widget<Container>(find
+              .descendant(of: rows.at(1), matching: find.byType(Container))
+              .first);
+          final incIcon = tester.widget<Icon>(
+              find.descendant(of: rows.at(1), matching: find.byType(Icon)));
+          expect((incBox.decoration! as BoxDecoration).color,
+              widgetIncomeSoft(redForIncome, dark: dark));
+          expect(incIcon.color, widgetIncomeColor(redForIncome, dark: dark));
+          expect(tester.getSize(find.descendant(of: rows.at(1), matching: find.byType(Container)).first),
+              const Size(30, 30));
+
+          final trBox = tester.widget<Container>(find
+              .descendant(of: rows.at(2), matching: find.byType(Container))
+              .first);
+          final trIcon = tester.widget<Icon>(
+              find.descendant(of: rows.at(2), matching: find.byType(Icon)));
+          expect((trBox.decoration! as BoxDecoration).color,
+              widgetCardSoft(dark));
+          expect(trIcon.color, widgetTextPrimary(dark));
+        }
+      }
+    });
+  });
+
+  group('RecentView v4.1 计数胶囊与 WidgetCardBuilder 接入', () {
+    testWidgets('有数据时展示 countLabel 胶囊，空数据时隐藏且无 Scrollable', (tester) async {
+      const size = Size(364, 169);
+      await tester.pumpWidget(wrap(
+        RecentView(
+          size: HWSize.medium,
+          items: [
+            RecentTransactionItem(
+              transaction: sampleTransaction(
+                id: 1,
+                type: 'expense',
+                amount: 18,
+                happenedAt: oldDate,
+              ),
+            ),
+          ],
+          defaultCurrency: 'CNY',
+          themeColor: const Color(0xFFF5A623),
+          redForIncome: false,
+          dark: false,
+          countLabel: '近 1 笔',
+          width: size.width,
+          height: size.height,
+        ),
+        size,
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(WidgetCardPill), findsNothing);
+      expect(find.text('近 1 笔'), findsOneWidget);
+      expect(find.byType(Scrollable), findsNothing);
+
+      await tester.pumpWidget(wrap(
+        RecentView(
+          size: HWSize.medium,
+          items: const [],
+          defaultCurrency: 'CNY',
+          themeColor: const Color(0xFFF5A623),
+          redForIncome: false,
+          dark: false,
+          countLabel: '近 0 笔',
+          width: size.width,
+          height: size.height,
+        ),
+        size,
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(WidgetCardPill), findsNothing);
+      expect(find.text('近 0 笔'), findsNothing);
+    });
+
+    testWidgets('WidgetCardBuilder 为 recent 传递三语 countLabel，为 budget 中号拼接剩余天数',
+        (tester) async {
+      final rows = List.generate(
+        5,
+        (i) => RecentTransactionItem(
+          transaction: sampleTransaction(
+            id: i + 1,
+            type: 'expense',
+            amount: 20.0 + i,
+            happenedAt: oldDate,
+          ),
+        ),
+      );
+      for (final locale in [
+        const Locale('zh'),
+        const Locale('zh', 'TW'),
+        const Locale('en'),
+      ]) {
+        final l = lookupAppLocalizations(locale);
+        final mediumBuilder = WidgetCardBuilder(
+          spec: WidgetSpec.recentMedium,
+          canvas: const Size(364, 169),
+          l: l,
+          dark: false,
+          color: const Color(0xFFF5A623),
+          redForIncome: false,
+          today: DateTime(2026, 7, 20),
+        );
+        await tester.pumpWidget(wrap(
+          mediumBuilder.recent(rows, 'CNY'),
+          const Size(364, 169),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text(l.widgetRecentCount(3)), findsOneWidget);
+
+        final emptyRecent = mediumBuilder.recent(const [], 'CNY') as RecentView;
+        expect(emptyRecent.countLabel, isNull);
+
+        final budgetBuilder = WidgetCardBuilder(
+          spec: WidgetSpec.budgetMedium,
+          canvas: const Size(364, 169),
+          l: l,
+          dark: false,
+          color: const Color(0xFFF5A623),
+          redForIncome: false,
+          today: DateTime(2026, 7, 20),
+        );
+        final withDays = budgetBuilder.budget(
+          BudgetOverview(
+            totalBudget: BudgetUsage(used: 100, budget: 500),
+            categoryBudgets: const [],
+            daysRemaining: 11,
+            dailyAvailable: 36,
+          ),
+          'CNY',
+          const [],
+        ) as BudgetView;
+        expect(withDays.monthLabel,
+            '${budgetBuilder.month} · ${l.widgetBudgetDaysLeft(11)}');
+
+        final noDays = budgetBuilder.budget(
+          BudgetOverview(
+            totalBudget: BudgetUsage(used: 100, budget: 500),
+            categoryBudgets: const [],
+            daysRemaining: 0,
+            dailyAvailable: 0,
+          ),
+          'CNY',
+          const [],
+        ) as BudgetView;
+        expect(noDays.monthLabel, budgetBuilder.month);
+      }
     });
   });
 }

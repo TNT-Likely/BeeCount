@@ -161,7 +161,7 @@ void main() {
         expect(columns, everyElement(closeTo(columns.first, .01)));
         final card = tester.getRect(find.byType(BudgetView));
         expect(textRect('${cases[count - 1].$2.round()}%').right,
-            closeTo(card.right - 17, .01));
+            closeTo(card.right - 16, .01));
         final tracks = find.byType(FractionallySizedBox);
         expect(tracks, findsNWidgets(count));
         expect(tester.getTopLeft(tracks.first).dy,
@@ -414,6 +414,64 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('医疗'), findsNothing);
+    });
+
+    testWidgets('warning 状态使用清亮琥珀色且英文文案在明暗两态与离屏 harness 下零溢出', (tester) async {
+      for (final dark in [false, true]) {
+        for (final (hwSize, size) in [
+          (HWSize.small, const Size(155, 155)),
+          (HWSize.medium, const Size(364, 169)),
+        ]) {
+          await tester.pumpWidget(Center(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  BudgetView(
+                    size: hwSize,
+                    overview: BudgetOverview(
+                      totalBudget: BudgetUsage(used: 4100, budget: 5000),
+                      categoryBudgets: [
+                        category('Dining', 780, 1000),
+                        category('Transport', 300, 1000),
+                        category('Shopping', 950, 1000),
+                      ],
+                      daysRemaining: 8,
+                      dailyAvailable: 112.5,
+                    ),
+                    currencyCode: 'USD',
+                    themeColor: const Color(0xFFF8C91C),
+                    redForIncome: false,
+                    dark: dark,
+                    budgetLabel: 'Monthly Budget',
+                    monthLabel: 'Dec',
+                    usedLabel: 'Used',
+                    totalLabel: 'Total',
+                    remainingLabel: 'Remaining',
+                    noBudgetLabel: 'No Budget',
+                    categoryUsageLabel: 'Category Budgets',
+                    spendingShareLabel: 'Share of spending',
+                    width: size.width,
+                    height: size.height,
+                  ),
+                ],
+              ),
+            ),
+          ));
+          await tester.pump();
+
+          expect(tester.takeException(), isNull,
+              reason: 'BudgetView($hwSize, dark=$dark) EN overflow/error');
+          expect(find.byType(Scrollable), findsNothing);
+          if (hwSize == HWSize.medium) {
+            expect(
+              tester.widget<Text>(find.text('78%')).style?.color,
+              dark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B),
+            );
+          }
+        }
+      }
     });
   });
 }

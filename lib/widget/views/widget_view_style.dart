@@ -4,38 +4,69 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:beecount_ui/beecount_ui.dart' show BeeCardTheme;
 import 'package:flutter/material.dart';
 
 import '../../services/data/category_service.dart' show CategoryService;
 import '../../theme.dart' show BeeTheme;
 
 const Color kWidgetHoney = BeeTheme.honeyGold;
-const Color kWidgetExpenseRed = Color(0xFFA44036);
-const Color kWidgetIncomeGreen = Color(0xFF1A7351);
+const Color kWidgetExpenseRed = Color(0xFFC94035);
+const Color kWidgetIncomeGreen = Color(0xFF167C55);
 const kWidgetTabularFeature = FontFeature.tabularFigures();
 
 Color widgetExpenseColor(bool redForIncome, {bool dark = false}) =>
     widgetIncomeColor(!redForIncome, dark: dark);
 
 Color widgetIncomeColor(bool redForIncome, {bool dark = false}) {
-  if (redForIncome) return dark ? const Color(0xFFFFABA4) : kWidgetExpenseRed;
-  return dark ? const Color(0xFF80D9B1) : kWidgetIncomeGreen;
+  if (redForIncome) return dark ? const Color(0xFFFF9C93) : kWidgetExpenseRed;
+  return dark ? const Color(0xFF6EE2B3) : kWidgetIncomeGreen;
 }
 
-BeeCardTheme _cardTheme(bool dark) =>
-    BeeCardTheme.fromBrightness(dark ? Brightness.dark : Brightness.light);
+Color widgetExpenseSoft(bool redForIncome, {bool dark = false}) =>
+    widgetIncomeSoft(!redForIncome, dark: dark);
 
-Color widgetCardBackground(bool dark) => _cardTheme(dark).surface;
-Color widgetCardSoft(bool dark) => _cardTheme(dark).soft;
-Color widgetDivider(bool dark) => _cardTheme(dark).divider;
+Color widgetIncomeSoft(bool redForIncome, {bool dark = false}) {
+  if (redForIncome) {
+    return dark ? const Color(0xFF382829) : const Color(0xFFFDF2F1);
+  }
+  return dark ? const Color(0xFF213630) : const Color(0xFFEDF8F3);
+}
+
+Color widgetCardBackground(bool dark) =>
+    dark ? const Color(0xFF20252B) : Colors.white;
+Color widgetCardBorder(bool dark) =>
+    dark ? const Color(0xFF363E47) : const Color(0xFFE1E5EB);
+Color widgetCardSoft(bool dark) =>
+    dark ? const Color(0xFF293038) : const Color(0xFFF5F7FA);
+Color widgetCardSoftStrong(bool dark) =>
+    dark ? const Color(0xFF323A44) : const Color(0xFFEEF1F6);
+Color widgetDivider(bool dark) =>
+    dark ? const Color(0xFF313842) : const Color(0xFFEBEEF2);
 Color widgetTextPrimary(bool dark) =>
-    dark ? const Color(0xFFF4F5F4) : const Color(0xFF19201E);
+    dark ? const Color(0xFFF3F5F7) : const Color(0xFF171D22);
 Color widgetTextSecondary(bool dark) =>
-    dark ? const Color(0xFFB2BABD) : const Color(0xFF626A65);
+    dark ? const Color(0xFF9FA8B2) : const Color(0xFF646D75);
 Color widgetTextTertiary(bool dark) => widgetTextSecondary(dark);
 Color widgetOnAccent(Color accent) =>
-    accent.computeLuminance() > .179 ? const Color(0xFF151713) : Colors.white;
+    accent.computeLuminance() > .179 ? const Color(0xFF1F1A06) : Colors.white;
+
+/// Soft accent-tinted tile surface that adapts cleanly to any user skin color.
+Color widgetAccentSoft(Color accent, bool dark) {
+  final base = widgetCardBackground(dark);
+  return Color.lerp(base, accent, dark ? 0.15 : 0.11)!;
+}
+
+/// Readable icon/label ink paired with [widgetAccentSoft].
+Color widgetAccentInk(Color accent, bool dark) {
+  if (dark) {
+    return accent.computeLuminance() < 0.25
+        ? Color.lerp(accent, Colors.white, 0.55)!
+        : accent;
+  }
+  final hsl = HSLColor.fromColor(accent);
+  final targetLightness = math.min(hsl.lightness, 0.30);
+  return hsl.withLightness(targetLightness).toColor();
+}
 
 /// The same logical canvas is painted in the app gallery and the headless
 /// engine. Retain the host font family while using the card’s own line metrics.
@@ -57,10 +88,10 @@ class WidgetCardSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inset = width < 200
-        ? const EdgeInsets.all(13)
+        ? const EdgeInsets.all(12)
         : height > 250
-            ? const EdgeInsets.all(18)
-            : const EdgeInsets.symmetric(horizontal: 17, vertical: 15);
+            ? const EdgeInsets.symmetric(horizontal: 17, vertical: 16)
+            : const EdgeInsets.symmetric(horizontal: 15, vertical: 13);
     return Container(
       width: width,
       height: height,
@@ -68,6 +99,7 @@ class WidgetCardSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: widgetCardBackground(dark),
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: widgetCardBorder(dark), width: 1),
       ),
       padding: padding ?? inset,
       child: DefaultTextStyle(
@@ -83,6 +115,100 @@ class WidgetCardSurface extends StatelessWidget {
   }
 }
 
+/// Compact rounded pill badge used for header metadata and semantic deltas.
+class WidgetCardPill extends StatelessWidget {
+  const WidgetCardPill({
+    super.key,
+    required this.label,
+    required this.dark,
+    this.background,
+    this.foreground,
+    this.icon,
+    this.fontSize = 10,
+    this.padding = const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+  });
+
+  final String label;
+  final bool dark;
+  final Color? background, foreground;
+  final IconData? icon;
+  final double fontSize;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = foreground ?? widgetTextSecondary(dark);
+    final bg = background ?? widgetCardSoft(dark);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: fontSize + 1.5, color: fg),
+            const SizedBox(width: 2.5),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+                height: 1.15,
+                color: fg,
+                fontFeatures: const [kWidgetTabularFeature],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Offscreen-safe rounded progress bar with explicit height and track fill.
+class WidgetProgressBar extends StatelessWidget {
+  const WidgetProgressBar({
+    super.key,
+    required this.fraction,
+    required this.fillColor,
+    required this.dark,
+    this.height = 4,
+    this.trackColor,
+  });
+
+  final double fraction;
+  final Color fillColor;
+  final bool dark;
+  final double height;
+  final Color? trackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: ColoredBox(
+          color: trackColor ?? widgetCardSoftStrong(dark),
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: fraction.clamp(0.0, 1.0),
+            heightFactor: 1,
+            child: ColoredBox(color: fillColor),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class WidgetCardHeading extends StatelessWidget {
   const WidgetCardHeading({
     super.key,
@@ -91,20 +217,36 @@ class WidgetCardHeading extends StatelessWidget {
     required this.dark,
     this.meta,
     this.compact = false,
+    this.accent = kWidgetHoney,
   });
 
   final IconData icon;
   final String title;
   final bool dark, compact;
   final String? meta;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     final foreground = widgetTextPrimary(dark);
+    final badgeSize = compact ? 17.0 : 20.0;
     return Row(
       children: [
-        Icon(icon, color: foreground, size: compact ? 14 : 17),
-        SizedBox(width: compact ? 4 : 6),
+        Container(
+          width: badgeSize,
+          height: badgeSize,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: widgetAccentSoft(accent, dark),
+            borderRadius: BorderRadius.circular(compact ? 5.5 : 6.5),
+          ),
+          child: Icon(
+            icon,
+            color: widgetAccentInk(accent, dark),
+            size: compact ? 11.0 : 13.0,
+          ),
+        ),
+        SizedBox(width: compact ? 5 : 6),
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -112,18 +254,29 @@ class WidgetCardHeading extends StatelessWidget {
             child: Text(title,
                 maxLines: 1,
                 style: TextStyle(
-                    fontSize: compact ? 11 : 13,
+                    fontSize: compact ? 11.5 : 13,
                     fontWeight: FontWeight.w600,
                     color: foreground)),
           ),
         ),
         if (meta?.isNotEmpty == true) ...[
-          const SizedBox(width: 5),
-          Text(meta!,
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: compact ? 52 : 128),
+            child: Text(
+              meta!,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
               style: TextStyle(
-                  fontSize: compact ? 9 : 11,
-                  color: widgetTextSecondary(dark))),
+                fontSize: compact ? 9 : 10.5,
+                fontWeight: FontWeight.w500,
+                height: 1.15,
+                color: widgetTextSecondary(dark),
+                fontFeatures: const [kWidgetTabularFeature],
+              ),
+            ),
+          ),
         ],
       ],
     );

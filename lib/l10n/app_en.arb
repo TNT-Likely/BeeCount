@@ -1,20 +1,68 @@
 {
   "galleryBatchTitle": "Multi-image billing",
   "gallerySelected": "Selected {total} images",
-  "@gallerySelected": {"placeholders":{"total":{"type":"int"}}},
+  "@gallerySelected": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "galleryComplete": "Bills saved",
   "galleryResult": "Batch results",
   "galleryRetryOne": "Retry image {index}",
-  "@galleryRetryOne": {"placeholders":{"index":{"type":"int"}}},
+  "@galleryRetryOne": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "galleryRetrying": "Retrying recognition",
   "galleryRetryDetail": "Image {index} · Saved bills will not be duplicated",
-  "@galleryRetryDetail": {"placeholders":{"index":{"type":"int"}}},
+  "@galleryRetryDetail": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "galleryProgress": "Processed {done} of {total} images",
-  "@galleryProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gallerySummary": "Recorded bills from {success} of {total} images. Saved {bills} bills.",
-  "@gallerySummary": {"placeholders":{"success":{"type":"int"},"total":{"type":"int"},"bills":{"type":"int"}}},
+  "@gallerySummary": {
+    "placeholders": {
+      "success": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "bills": {
+        "type": "int"
+      }
+    }
+  },
   "galleryImageIssue": "Image {index}: {issue}",
-  "@galleryImageIssue": {"placeholders":{"index":{"type":"int"},"issue":{"type":"String"}}},
+  "@galleryImageIssue": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "issue": {
+        "type": "String"
+      }
+    }
+  },
   "galleryRecognitionFailed": "Recognition failed.",
   "galleryAttachmentFailed": "Bill saved, but the attachment could not be saved.",
   "galleryRetry": "Retry failed recognition",
@@ -3099,7 +3147,13 @@
   "budgetReserveTotal": "Total",
   "budgetReserveEmpty": "No pending recurring expenses this period",
   "budgetReserveNoItems": "Only the reserved total is available from this server.",
-  "@budgetReserveCount": {"placeholders": {"count": {"type": "int"}}},
+  "@budgetReserveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "budgetReserveDays": "{days} days left, including today",
   "@budgetReserveDays": {
     "placeholders": {
@@ -6670,6 +6724,50 @@
   "accountIncludedInNetWorth": "Included in net worth, total assets/liabilities, composition, and net worth trends.",
   "v4AssetsHiddenAllExcluded": "All hidden accounts below are excluded from net worth.",
   "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth.",
+  "widgetGuideExpand": "Show steps",
+  "widgetGuideCollapse": "Hide",
+  "widgetAndroidRomTip": "Xiaomi HyperOS / MIUI tip: if BeeCount is not on the first tab, tap \"All\" at top-right and scroll to \"Android widgets\".",
+  "widgetCategoryAll": "All",
+  "widgetCategoryFlow": "Cash Flow",
+  "widgetCategoryAsset": "Assets & Budget",
+  "widgetCategoryHabit": "Quick & Habits",
+  "widgetHotzoneGlance": "Tap left for expense · right for income",
+  "widgetHotzoneQuickAdd": "Tap card to add an expense",
+  "widgetHotzoneDashboard": "Tap top for details · bottom button to add",
+  "widgetHotzoneNetWorth": "Tap to open assets overview",
+  "widgetHotzoneBudget": "Tap to open budget details",
+  "widgetHotzoneRecent": "Tap to view transactions",
+  "widgetHotzoneRhythm": "Tap to view insights",
+  "widgetHotzoneBeeTrail": "Tap to record and light today's hex",
+  "widgetStageWallpaper": "Wallpaper",
+  "widgetStageWhite": "White",
+  "widgetGridLabel": "Grid {grid}",
+  "@widgetGridLabel": {
+    "placeholders": {
+      "grid": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetRhythmLess": "Less",
+  "widgetRhythmMore": "More",
+  "widgetBeeTrailActive": "Active",
+  "widgetRecentCount": "Last {count}",
+  "@widgetRecentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "widgetBudgetDaysLeft": "{days}d left",
+  "@widgetBudgetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "assetCompositionByType": "By type",
   "assetCompositionByGroup": "By group",
   "assetCompositionOtherCount": "Other ({count})",
