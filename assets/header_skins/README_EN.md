@@ -2,6 +2,11 @@
 
 > The "theme color + skin" decoration layer behind BeeCount's `PrimaryHeader`. This is the full authoring spec; the two main READMEs only carry a folded summary.
 
+> [!IMPORTANT]
+> **Before investing design or integration time, please confirm two things first:**
+> 1. **Pre-approval for official built-in skins**: Built-in skins are curated by the maintainer to keep visual style consistent and bundle size lean. Please open an [Issue](https://github.com/TNT-Likely/BeeCount/issues) with a concept sketch or preview to confirm inclusion before writing full integration code.
+> 2. **Dual-license & Contributor License Terms**: BeeCount is dual-licensed (free for non-commercial use, paid for commercial use). Submitting a skin PR means you agree to the [Contributor License Terms](../../CONTRIBUTING.md#contributor-license-terms) — you retain copyright of your work while granting the maintainer a worldwide right to sublicense it, including under commercial license terms. If you do not agree to these terms, please do not invest time preparing a built-in skin PR.
+
 "Theme color + skin = the header banner": a skin is a decoration layer drawn on top of the header's theme-color base. Two kinds:
 
 | Kind | How | Follows theme color | Good for |
@@ -54,4 +59,4 @@ Template: [`example_skin.svg`](example_skin.svg).
 - `flutter analyze` passes with no errors.
 - Switch to the skin on a device/simulator: **no black block** (a black block = `<style>` was used), the crop composition looks right, it looks good across different theme colors, and it's readable in both light and dark modes.
 
-Open a PR when done 🎨
+Once inclusion is confirmed via an Issue and you have read and agreed to the [Contributor License Terms](../../CONTRIBUTING.md#contributor-license-terms), you're ready to open a PR 🎨 (please attach light/dark mode and multi-theme-color preview screenshots and check the Contributor License Terms box in the PR template).

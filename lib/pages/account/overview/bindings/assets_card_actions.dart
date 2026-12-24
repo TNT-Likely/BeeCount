@@ -172,8 +172,11 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                             id: '${a.id}',
                             name: a.name,
                             currency: a.currency,
-                            detail:
-                                '${getAccountTypeLabel(context, a.type)}${a.hidden ? ' · ${l.accountHiddenTag}' : ''}',
+                            detail: [
+                              getAccountTypeLabel(context, a.type),
+                              if (a.hidden) l.accountHiddenTag,
+                              if (a.excludeFromTotal) l.accountExcludedTag,
+                            ].join(' · '),
                             icon: AccountTypeIcon(type: a.type, size: 21))
                     ],
                     currency: ref.read(baseCurrencyProvider),
@@ -270,12 +273,14 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
     final accounts =
         ref.read(allAccountsStreamProvider).valueOrNull ?? const <db.Account>[];
     final stats = ref.read(allAccountStatsProvider).valueOrNull;
-    final included = liability ? liabilityTypeOrder : assetTypeOrder;
     final amounts = <String, double>{};
-    for (final a
-        in accounts.where((a) => !a.hidden && included.contains(a.type))) {
-      amounts.update(a.currency, (v) => v + (stats?[a.id]?.balance ?? 0),
-          ifAbsent: () => stats?[a.id]?.balance ?? 0);
+    for (final a in accounts.where((a) => !a.hidden && !a.excludeFromTotal)) {
+      final balance = stats?[a.id]?.balance ?? 0;
+      final matchesSide = liability
+          ? (isLiabilityType(a.type) && balance <= 0)
+          : isAssetBalance(a.type, balance);
+      if (!matchesSide) continue;
+      amounts.update(a.currency, (v) => v + balance, ifAbsent: () => balance);
     }
     final result = convertAmountsToBase(
         amounts: amounts,

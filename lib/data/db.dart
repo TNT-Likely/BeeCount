@@ -10,6 +10,7 @@ import '../services/system/logger_service.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 part 'db.g.dart';
 
@@ -63,6 +64,10 @@ class Accounts extends Table {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+  /// 不计入总资产:true 时该账户余额不进净资产、总资产/总负债、资产构成、
+  /// 净值趋势(#651)。账户本身照常可记账/转账、显示余额,与 [hidden] 相互独立。
+  BoolColumn get excludeFromTotal =>
+      boolean().withDefault(const Constant(false))();
 }
 
 /// 自动汇率本地缓存。日期键 append-only;可随时整表重建 → **不进同步**(README D2)。
@@ -486,6 +491,9 @@ class SharedLedgerAccounts extends Table {
   IntColumn get paymentDueDay => integer().nullable()();
   TextColumn get bankName => text().nullable()();
   TextColumn get cardLastFour => text().nullable()();
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+  BoolColumn get excludeFromTotal =>
+      boolean().withDefault(const Constant(false))();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
@@ -570,6 +578,21 @@ class AiRecognitionDrafts extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 纯本地升级核对提醒（v40，绝不参与云同步）：
+/// 当已绑定 Cloud 多设备同步的账号从旧版本升级到 v40（放开原估值账户流水）时，
+/// 若极少数旧估值账户在升级前就存在历史遗留流水（#693），记录升级时刻快照供用户
+/// 一键确认，避免多设备先后升级在本地 `onUpgrade` 中静默二次扣减 `initialBalance`。
+class LegacyValuationNotices extends Table {
+  IntColumn get accountId => integer()();
+  RealColumn get preUpgradeInitialBalance => real()();
+  RealColumn get legacyFlowDelta => real()();
+  IntColumn get legacyTxCount => integer()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {accountId};
+}
+
 @DriftDatabase(tables: [
   Ledgers,
   Accounts,
@@ -599,6 +622,7 @@ class AiRecognitionDrafts extends Table {
   ExchangeRateOverrides,
   AiRecognitionTasks,
   AiRecognitionDrafts,
+  LegacyValuationNotices,
 ])
 class BeeDatabase extends _$BeeDatabase {
   BeeDatabase() : super(_openConnection());
@@ -609,7 +633,7 @@ class BeeDatabase extends _$BeeDatabase {
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 39;
+  int get schemaVersion => 40;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1398,6 +1422,31 @@ class BeeDatabase extends _$BeeDatabase {
                 migrator, 'ai_recognition_drafts', aiRecognitionDrafts);
             logger.info('DBMigration', 'v39 迁移完成');
           }
+          if (from < 40) {
+            logger.info('DBMigration', '开始迁移到 v40: 统一账户体系与不计入总资产');
+            await _addColumnIfMissing(
+              'accounts',
+              'exclude_from_total',
+              'ALTER TABLE accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
+            );
+            await _addColumnIfMissing(
+              'shared_ledger_accounts',
+              'hidden',
+              'ALTER TABLE shared_ledger_accounts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;',
+            );
+            await _addColumnIfMissing(
+              'shared_ledger_accounts',
+              'exclude_from_total',
+              'ALTER TABLE shared_ledger_accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
+            );
+            await _createTableIfMissing(
+              migrator,
+              'legacy_valuation_notices',
+              legacyValuationNotices,
+            );
+            await _reconcileLegacyValuationAccountsOnV40Upgrade();
+            logger.info('DBMigration', 'v40 迁移完成');
+          }
         },
         onCreate: (m) async {
           await m.createAll();
@@ -1443,6 +1492,10 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(account_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_id '
           'ON transactions(to_account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_happened_at '
+          'ON transactions(account_id, happened_at)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_happened_at '
+          'ON transactions(to_account_id, happened_at)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_recurring_id '
           'ON transactions(recurring_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_sync_override '
@@ -1507,6 +1560,113 @@ class BeeDatabase extends _$BeeDatabase {
       return;
     }
     await m.createTable(table);
+  }
+
+  /// v40 存量旧估值账户升级平滑策略（防止 #693 历史遗留流水造成余额突变，同时
+  /// 避免 Cloud 多设备同步用户先后升级时发生二次扣减）：
+  /// - 未绑定 Cloud 同步的纯本地设备：一次性反推校准 `initial_balance = old - flowDelta`；
+  /// - 已绑定 Cloud 同步的多设备账号：不静默修改 `initial_balance`，仅记录纯本地
+  ///   [LegacyValuationNotices] 供用户在账户详情页一键确认。
+  Future<void> _reconcileLegacyValuationAccountsOnV40Upgrade() async {
+    final syncRow = await customSelect('''
+      SELECT
+        EXISTS (SELECT 1 FROM local_changes LIMIT 1)
+        OR EXISTS (
+          SELECT 1 FROM ledgers
+          WHERE is_shared = 1 OR owner_user_id IS NOT NULL
+          LIMIT 1
+        )
+        OR EXISTS (
+          SELECT 1 FROM sync_state
+          WHERE server_cursor > 0
+             OR last_push_at IS NOT NULL
+             OR last_pull_at IS NOT NULL
+          LIMIT 1
+        ) AS has_cloud
+    ''').getSingleOrNull();
+    var hasCloudSync = ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
+    if (!hasCloudSync) {
+      try {
+        final sp = await SharedPreferences.getInstance();
+        hasCloudSync = sp.getString('cloud_active_type') == 'beecount_cloud' ||
+            sp.getBool('cloud_queue_beecount_changes_while_local') == true ||
+            sp.getKeys().any(
+                  (k) =>
+                      k.startsWith('app_pull_cursor_') ||
+                      k.startsWith('beecount_cloud_pull_cursor_'),
+                );
+      } catch (_) {
+        // Pure NativeDatabase unit tests without Flutter bindings skip SharedPreferences.
+      }
+    }
+
+    final rows = await customSelect('''
+      SELECT a.id AS account_id,
+             a.initial_balance AS initial_balance,
+             COALESCE(out_q.cnt, 0) + COALESCE(in_q.cnt, 0) AS tx_count,
+             COALESCE(out_q.delta, 0.0) + COALESCE(in_q.delta, 0.0) AS flow_delta
+      FROM accounts a
+      LEFT JOIN (
+        SELECT account_id AS aid,
+               COUNT(*) AS cnt,
+               SUM(CASE
+                     WHEN type = 'income' THEN amount
+                     WHEN type IN ('expense', 'transfer') THEN -amount
+                     ELSE 0.0
+                   END) AS delta
+        FROM transactions
+        WHERE account_id IS NOT NULL
+          AND ledger_id NOT IN (
+            SELECT id FROM ledgers WHERE is_shared = 1 AND my_role != 'owner'
+          )
+        GROUP BY account_id
+      ) out_q ON out_q.aid = a.id
+      LEFT JOIN (
+        SELECT to_account_id AS aid,
+               COUNT(*) AS cnt,
+               SUM(amount) AS delta
+        FROM transactions
+        WHERE type = 'transfer'
+          AND to_account_id IS NOT NULL
+          AND ledger_id NOT IN (
+            SELECT id FROM ledgers WHERE is_shared = 1 AND my_role != 'owner'
+          )
+        GROUP BY to_account_id
+      ) in_q ON in_q.aid = a.id
+      WHERE a.type IN ('real_estate', 'vehicle', 'investment', 'insurance', 'social_fund', 'loan')
+    ''').get();
+
+    final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final row in rows) {
+      final accountId = (row.data['account_id'] as num).toInt();
+      final initialBalance = (row.data['initial_balance'] as num).toDouble();
+      final txCount = (row.data['tx_count'] as num).toInt();
+      final flowDelta = (row.data['flow_delta'] as num).toDouble();
+      if (txCount <= 0 || flowDelta.abs() < 0.0000001) continue;
+
+      if (!hasCloudSync) {
+        final adjusted = initialBalance - flowDelta;
+        await customStatement(
+          'UPDATE accounts SET initial_balance = ? WHERE id = ?',
+          [adjusted, accountId],
+        );
+        logger.info(
+          'DBMigration',
+          'v40 纯本地旧估值账户 #$accountId 存在 $txCount 笔历史流水(净额 $flowDelta)，已校准期初余额 $initialBalance -> $adjusted',
+        );
+      } else {
+        await customStatement(
+          'INSERT OR IGNORE INTO legacy_valuation_notices '
+          '(account_id, pre_upgrade_initial_balance, legacy_flow_delta, legacy_tx_count, created_at) '
+          'VALUES (?, ?, ?, ?, ?)',
+          [accountId, initialBalance, flowDelta, txCount, nowSeconds],
+        );
+        logger.info(
+          'DBMigration',
+          'v40 云同步旧估值账户 #$accountId 检测到 $txCount 笔历史流水(净额 $flowDelta)，已写入待确认核对条',
+        );
+      }
+    }
   }
 
   // Seed minimal data

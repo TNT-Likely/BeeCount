@@ -25,13 +25,22 @@ class BeeAccountBalanceAdjustment extends StatelessWidget {
       required this.options,
       required this.createTransaction,
       required this.onModeChanged,
-      required this.onConfirm});
+      required this.onConfirm,
+      this.extraOptions,
+      this.confirmEnabled = true});
   final String currentLabel, currentAmount, targetLabel, targetAmount;
   final String differenceLabel, differenceAmount;
   final Color differenceColor;
   final List<BeeBalanceAdjustmentOption> options;
   final bool createTransaction;
   final ValueChanged<bool> onModeChanged, onConfirm;
+
+  /// Optional controls rendered below the description when [createTransaction]
+  /// is selected (e.g., target ledger, category, and stats/budget exclusions).
+  final Widget? extraOptions;
+
+  /// Whether the primary confirm button is enabled.
+  final bool confirmEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -101,11 +110,15 @@ class BeeAccountBalanceAdjustment extends StatelessWidget {
                   fontSize: 12,
                   height: 1.6,
                   color: Theme.of(context).hintColor))),
+      if (createTransaction && extraOptions != null) ...[
+        const SizedBox(height: 12),
+        Align(alignment: Alignment.centerLeft, child: extraOptions!),
+      ],
       const SizedBox(height: 20),
       BeeButton(
           label: option.confirmLabel,
           icon: const BeeLineIcon('Check', size: 18),
-          onPressed: () => onConfirm(createTransaction))
+          onPressed: confirmEnabled ? () => onConfirm(createTransaction) : null)
     ]);
   }
 }

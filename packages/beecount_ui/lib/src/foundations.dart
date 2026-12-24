@@ -254,8 +254,13 @@ class BeeSegmented<T> extends StatelessWidget {
           if (painter.width > widest) widest = painter.width;
           painter.dispose();
         }
+        final compactEqual = items.length >= 4 &&
+            bounds.hasBoundedWidth &&
+            (widest + 24) * items.length + 8 > bounds.maxWidth &&
+            (widest + 12) * items.length + 8 <= bounds.maxWidth;
+        final horizontalPad = compactEqual ? 6.0 : 12.0;
         final equal = bounds.hasBoundedWidth &&
-            (widest + 24) * items.length + 8 <= bounds.maxWidth;
+            (widest + horizontalPad * 2) * items.length + 8 <= bounds.maxWidth;
         Widget segment(BeeSegment<T> item) {
           final enabled = onChanged != null && item.enabled;
           return Semantics(
@@ -282,7 +287,7 @@ class BeeSegmented<T> extends StatelessWidget {
                               child: Center(
                                   child: Padding(
                                       padding: EdgeInsets.symmetric(
-                                          horizontal: 12,
+                                          horizontal: horizontalPad,
                                           vertical: dense ? 0 : 8),
                                       child: Text(item.label,
                                           style: dense

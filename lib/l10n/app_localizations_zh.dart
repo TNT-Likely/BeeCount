@@ -11771,6 +11771,161 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get accountTypeDeposit => '定期存款';
+
+  @override
+  String get loanOverpayment => '贷款溢缴';
+
+  @override
+  String get accountGroupDaily => '日常资金';
+
+  @override
+  String get accountGroupLiability => '信用与负债';
+
+  @override
+  String get accountGroupInvestment => '投资与储蓄';
+
+  @override
+  String get accountGroupFixedReceivable => '固定与应收';
+
+  @override
+  String get accountExcludeFromTotal => '不计入总资产';
+
+  @override
+  String get accountExcludeFromTotalDesc => '开启后该账户余额不计入净资产、总资产/总负债、资产构成与净值趋势，仍可正常记账和转账';
+
+  @override
+  String get accountExcludedTag => '不计入';
+
+  @override
+  String accountExcludedSummaryCount(int count) {
+    return '$count 个账户不计入总资产';
+  }
+
+  @override
+  String get accountGroupHasExcluded => '含不计入';
+
+  @override
+  String accountMoreAccountsCount(int count) {
+    return '更多账户 +$count';
+  }
+
+  @override
+  String get accountGroupCollapsedHint => '默认折叠';
+
+  @override
+  String get accountReconcileUpdateMarketValue => '更新市值';
+
+  @override
+  String get accountReconcileUpdateValuation => '更新估值';
+
+  @override
+  String get accountReconcileUpdateDebt => '更新欠款';
+
+  @override
+  String get accountReconcileAdjustBalance => '校准余额';
+
+  @override
+  String get accountReconcileActionRepay => '还本/转账';
+
+  @override
+  String get accountReconcileActionCollect => '收款/借出';
+
+  @override
+  String accountReconcileTargetLedger(String name) {
+    return '账本: $name';
+  }
+
+  @override
+  String get accountReconcileSelectLedger => '选择平账流水记入的账本';
+
+  @override
+  String accountReconcileCategoryChip(String name) {
+    return '分类: $name';
+  }
+
+  @override
+  String get accountReconcileExcludeStats => '不计入收支';
+
+  @override
+  String get accountReconcileExcludeBudget => '不计入预算';
+
+  @override
+  String get accountReconcileLoanInputHint => '直接输入当前剩余欠款正数，系统内部自动按负债记录。';
+
+  @override
+  String accountReconcileLoanOverpayNotice(String amount) {
+    return '当前贷款账户余额已转正（$amount），将作为正资产统计，不会冲抵其他负债。';
+  }
+
+  @override
+  String accountBalanceAdjustmentNote(String oldBalance, String newBalance) {
+    return '平账：$oldBalance → $newBalance';
+  }
+
+  @override
+  String get accountTypeSwitchAssetOnlyHint => '资产类可自由切换，禁止与负债跨向互改';
+
+  @override
+  String get accountTypeSwitchLiabilityOnlyHint => '负债类禁止直接改为资产类账户';
+
+  @override
+  String accountLegacyFlowBannerTitle(int count, String delta) {
+    return '升级核对：检测到 $count 笔历史遗留流水（$delta）';
+  }
+
+  @override
+  String get accountLegacyFlowBannerBody => '已开启云同步，为防止多设备重复扣减未自动改写初始基线，请一键确认：';
+
+  @override
+  String accountLegacyFlowKeepOld(String amount) {
+    return '保持原估值 $amount';
+  }
+
+  @override
+  String accountLegacyFlowRecalc(String amount) {
+    return '按流水重算 $amount';
+  }
+
+  @override
+  String get accountSharedBalanceHidden => '共享可用';
+
+  @override
+  String accountReconcileCreateDescExcludeBoth(String category) {
+    return '同时新增一笔「$category」流水留痕，不计入收支与预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeStats(String category) {
+    return '同时新增一笔「$category」流水，不计入收支统计，计入预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeBudget(String category) {
+    return '同时新增一笔「$category」流水，计入收支统计，不计入预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescIncludeBoth(String category) {
+    return '同时新增一笔「$category」流水，计入收支和预算统计。';
+  }
+
+  @override
+  String get accountReconcileNoWritableLedgerHint => '当前无自有可写账本，暂仅支持「仅修改余额」；创建个人账本后可生成平账流水。';
+
+  @override
+  String get accountDetailNoOwnedLedgerHint => '当前无自有可写账本，请先创建个人账本后再记录该账户流水。';
+
+  @override
+  String get accountIncludedInNetWorth => '该账户余额计入净资产、总资产/总负债、资产构成与净值趋势';
+
+  @override
+  String get v4AssetsHiddenAllExcluded => '以下隐藏账户均不计入净资产';
+
+  @override
+  String get v4AssetsHiddenPartialIncluded => '未设为不计入的隐藏账户仍计入净资产';
+
+  @override
   String get widgetGuideExpand => '展开步骤';
 
   @override
@@ -23443,6 +23598,161 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String storageClearAiTaskCacheMessage(String size) {
     return '將清理已完成或過期的 AI 任務暫存檔案（$size），不會影響進行中或待確認的任務。';
   }
+
+  @override
+  String get accountTypeDeposit => '定期存款';
+
+  @override
+  String get loanOverpayment => '貸款溢繳';
+
+  @override
+  String get accountGroupDaily => '日常資金';
+
+  @override
+  String get accountGroupLiability => '信用與負債';
+
+  @override
+  String get accountGroupInvestment => '投資與儲蓄';
+
+  @override
+  String get accountGroupFixedReceivable => '固定與應收';
+
+  @override
+  String get accountExcludeFromTotal => '不計入總資產';
+
+  @override
+  String get accountExcludeFromTotalDesc => '開啟後該帳戶餘額不計入淨資產、總資產/總負債、資產構成與淨值趨勢，仍可正常記帳和轉帳';
+
+  @override
+  String get accountExcludedTag => '不計入';
+
+  @override
+  String accountExcludedSummaryCount(int count) {
+    return '$count 個帳戶不計入總資產';
+  }
+
+  @override
+  String get accountGroupHasExcluded => '含不計入';
+
+  @override
+  String accountMoreAccountsCount(int count) {
+    return '更多帳戶 +$count';
+  }
+
+  @override
+  String get accountGroupCollapsedHint => '預設摺疊';
+
+  @override
+  String get accountReconcileUpdateMarketValue => '更新市值';
+
+  @override
+  String get accountReconcileUpdateValuation => '更新估值';
+
+  @override
+  String get accountReconcileUpdateDebt => '更新欠款';
+
+  @override
+  String get accountReconcileAdjustBalance => '校準餘額';
+
+  @override
+  String get accountReconcileActionRepay => '還本/轉帳';
+
+  @override
+  String get accountReconcileActionCollect => '收款/借出';
+
+  @override
+  String accountReconcileTargetLedger(String name) {
+    return '帳本: $name';
+  }
+
+  @override
+  String get accountReconcileSelectLedger => '選擇平帳流水記入的帳本';
+
+  @override
+  String accountReconcileCategoryChip(String name) {
+    return '分類: $name';
+  }
+
+  @override
+  String get accountReconcileExcludeStats => '不計入收支';
+
+  @override
+  String get accountReconcileExcludeBudget => '不計入預算';
+
+  @override
+  String get accountReconcileLoanInputHint => '直接輸入目前剩餘欠款正數，系統內部自動按負債記錄。';
+
+  @override
+  String accountReconcileLoanOverpayNotice(String amount) {
+    return '目前貸款帳戶餘額已轉正（$amount），將作為正資產統計，不會沖抵其他負債。';
+  }
+
+  @override
+  String accountBalanceAdjustmentNote(String oldBalance, String newBalance) {
+    return '平帳：$oldBalance → $newBalance';
+  }
+
+  @override
+  String get accountTypeSwitchAssetOnlyHint => '資產類可自由切換，禁止與負債跨向互改';
+
+  @override
+  String get accountTypeSwitchLiabilityOnlyHint => '負債類禁止直接改為資產類帳戶';
+
+  @override
+  String accountLegacyFlowBannerTitle(int count, String delta) {
+    return '升級核對：偵測到 $count 筆歷史遺留流水（$delta）';
+  }
+
+  @override
+  String get accountLegacyFlowBannerBody => '已開啟雲端同步，為防止多裝置重複扣減未自動改寫初始基準，請一鍵確認：';
+
+  @override
+  String accountLegacyFlowKeepOld(String amount) {
+    return '保持原估值 $amount';
+  }
+
+  @override
+  String accountLegacyFlowRecalc(String amount) {
+    return '按流水重算 $amount';
+  }
+
+  @override
+  String get accountSharedBalanceHidden => '共享可用';
+
+  @override
+  String accountReconcileCreateDescExcludeBoth(String category) {
+    return '同時新增一筆「$category」流水留痕，不計入收支與預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeStats(String category) {
+    return '同時新增一筆「$category」流水，不計入收支統計，計入預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeBudget(String category) {
+    return '同時新增一筆「$category」流水，計入收支統計，不計入預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescIncludeBoth(String category) {
+    return '同時新增一筆「$category」流水，計入收支和預算統計。';
+  }
+
+  @override
+  String get accountReconcileNoWritableLedgerHint => '目前無自有可寫帳本，暫僅支援「僅修改餘額」；建立個人帳本後可產生平帳流水。';
+
+  @override
+  String get accountDetailNoOwnedLedgerHint => '目前無自有可寫帳本，請先建立個人帳本後再記錄該帳戶流水。';
+
+  @override
+  String get accountIncludedInNetWorth => '該帳戶餘額計入淨資產、總資產/總負債、資產構成與淨值趨勢';
+
+  @override
+  String get v4AssetsHiddenAllExcluded => '以下隱藏帳戶均不計入淨資產';
+
+  @override
+  String get v4AssetsHiddenPartialIncluded => '未設為不計入的隱藏帳戶仍計入淨資產';
 
   @override
   String get widgetGuideExpand => '展開步驟';

@@ -22,6 +22,7 @@ class AccountDetailController extends ChangeNotifier {
       (count: 0, income: 0, expense: 0, firstDate: null);
   ({double balance, double income, double expense}) stats =
       (balance: 0, income: 0, expense: 0);
+  LegacyValuationNotice? legacyNotice;
   bool loading = true, loadingMore = false, hasMore = true, _disposed = false;
   bool hasLoaded = false;
   Object? error;
@@ -47,6 +48,9 @@ class AccountDetailController extends ChangeNotifier {
       final loaded = await repository.getAccount(account.id);
       if (loaded == null) throw StateError('Account no longer exists');
       final nextStats = await repository.getAccountStats(account.id);
+      final nextLegacyNotice = account.id >= 0
+          ? await repository.getLegacyValuationNotice(account.id)
+          : null;
       final nextUsage = await repository.getAccountUsageInLedgers(account.id);
       final nextLedgers = await repository.getAllLedgers();
       final nextTotals = await repository.getAccountPeriodTotals(account.id,
@@ -68,6 +72,7 @@ class AccountDetailController extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
       account = loaded;
       stats = nextStats;
+      legacyNotice = nextLegacyNotice;
       usage = nextUsage;
       ledgers = nextLedgers;
       totals = nextTotals;

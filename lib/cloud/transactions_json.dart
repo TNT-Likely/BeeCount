@@ -132,6 +132,8 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
             'type': a.type,
             'currency': a.currency,
             'initialBalance': a.initialBalance,
+            'hidden': a.hidden,
+            'excludeFromTotal': a.excludeFromTotal,
           })
       .toList();
 
@@ -300,6 +302,8 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
 
 // --- 导入 ---
 
+bool _readJsonBool(dynamic value) => value == true || value == 1;
+
 /// 将 JSON 数据转换为统一的 ImportData 格式
 ImportData parseJsonToImportData(String jsonStr) {
   final data = jsonDecode(jsonStr) as Map<String, dynamic>;
@@ -314,6 +318,12 @@ ImportData parseJsonToImportData(String jsonStr) {
         type: acc['type'] as String?,
         currency: acc['currency'] as String?,
         initialBalance: (acc['initialBalance'] as num?)?.toDouble(),
+        hidden: _readJsonBool(acc['hidden']),
+        excludeFromTotal: _readJsonBool(
+          acc.containsKey('excludeFromTotal')
+              ? acc['excludeFromTotal']
+              : acc['exclude_from_total'],
+        ),
       ));
     }
   }
@@ -428,16 +438,18 @@ Future<({int inserted})> importTransactionsJson(
 }) async {
   // 1. 解析 JSON 为统一格式
   final importData = parseJsonToImportData(jsonStr);
+  final defaultCurrency = importData.currency ?? 'CNY';
 
   // 2. 使用统一导入服务
   // [recordChanges] 默认 true 兼容 CSV 导入路径(`data_import_service` 会
   // 通过 LocalRepository 写 local_changes 让本地变更能推到云端)。
-  // SyncEngine.runFullPull 走"从云端拉数据"路径,显式传 false 避免反向回流。
+  // SyncEngine.runFullPull / hydrateLedgerFromServer 走"从云端拉数据"路径,
+  // 显式传 false 避免反向回流。
   final result = await dataImportService.importData(
     repo,
     ledgerId,
     importData,
-    defaultCurrency: importData.currency ?? 'CNY',
+    defaultCurrency: defaultCurrency,
     onProgress: onProgress,
     recordChanges: recordChanges,
   );

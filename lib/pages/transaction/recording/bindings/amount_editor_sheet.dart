@@ -954,8 +954,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                         ledgerId: widget.ledgerId,
                         // 币种优先联动:账户列表只显示当前所选币种的账户
                         filterCurrency: _txCurrency(),
-                        // 账户隐藏(#240)E1 钉住:该笔交易本来挂的账户(编辑
-                        // 态)若已被隐藏,选择器补回并打灰标,可原样保存。
+                        // 无条件钉住预填账户:同时覆盖历史隐藏账户(#240 E1)与 #757 AI 任务中心
+                        // 待确认草稿预选的非日常账户(deposit/investment/loan 等,即使新建态)。
                         pinnedAccountId: widget.initialAccountId,
                         onAccountSelected: (accountId) {
                           setState(() {
@@ -1089,6 +1089,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               selectedAccountId: _selectedAccountId,
               ledgerId: widget.ledgerId,
               filterCurrency: _txCurrency(),
+              // 无条件钉住预填账户:同时覆盖编辑态与 #757 AI 待确认草稿。
               pinnedAccountId: widget.initialAccountId,
               onAccountSelected: (id) {
                 setState(() {
