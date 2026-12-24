@@ -502,54 +502,72 @@ git commit -m "perf(home): 优化首页列表渲染性能"
 
 ## Pull Request 流程
 
+### 先讨论再开发较大功能
+
+- **可直接提 PR**：修复明确 Bug、修正文档或翻译，或处理已标注 `good first issue` / `help wanted` 的 Issue，可以直接基于对应 Issue 开发并提 PR。
+- **请先开 Issue 对齐方案**：未立项的大型新功能或较大交互/架构改动（S3/S4）、官方内置皮肤收录（另见 [皮肤创作指引](../../assets/header_skins/README.md)），以及涉及本地 SQLite 数据库结构迁移或云同步协议的改动，请先开 Issue 说明思路与维护者对齐方向再开发，避免投入精力后因产品定位或架构不匹配而返工。
+
 ### PR 标题
 
-必须与 commitlint 兼容，并遵循与提交信息相同的完整格式；Squash merge 后会以该标题作为合并提交标题。例如：
+必须符合中文 Conventional Commits 格式并与 commitlint 兼容（与[提交信息规范](#提交信息规范)一致）；Squash merge 后会直接以该标题作为 `main` 分支的提交标题。例如：
 - `feat(currency): 添加多币种支持`
 - `fix(sync): 修复 WebDAV 同步失败`
 
-不要使用 `更新代码`、`修复问题`、`AI助手体验升级` 这类缺少 type 的标题。
+不要使用 `更新代码`、`修复问题`、`AI助手体验升级`、`fix bug` 这类缺少 `type` 或缺少中文描述的标题。
+
+### 外部贡献者分级要求与检查项
+
+为了让不同大小的贡献都有合理门槛，外部 PR 按改动范围分三级自测：
+
+| 分级 | 适用范围 | 自测与证据要求 |
+|---|---|---|
+| **Tier S** | 纯文档、翻译（`.arb`）、说明或静态配置 | 可跳过构建/设备自测勾选与界面截图；若修改用户可见文案，需同步更新简体与繁体 `.arb` |
+| **Tier A** | 纯逻辑、后台处理、脚本、单元测试（不改变 UI 外观） | 建议运行 `flutter analyze` 与相关 `flutter test` 并如实勾选；无需界面前后截图 |
+| **Tier B** | UI 界面、交互流程、内置皮肤或其他用户可见行为改动 | 需运行 `flutter analyze` / `flutter test` 并在真机、模拟器或 Widget 测试中验证，附上同条件前后对照截图（或短录屏/GIF），标注合成数据与设备环境 |
+
+提交前请一并核对以下三项（`PR Lint` 会自动检查）：
+- **如实勾选自测项**：环境受限（如缺少 iOS/Android 设备）时，保持对应复选框为 `[ ]` 并在括号/冒号后写明原因即可，**切勿勾选 `[x]` 的同时写“未执行”或“不适用”**。
+- **简体/繁体 `.arb` 同步**：新增或修改源文案时，请在同一个 PR 中同步更新 `lib/l10n/app_zh.arb`、`lib/l10n/app_en.arb` 和 `lib/l10n/app_zh_TW.arb`（`app_ko.arb` / `app_ru.arb` 无需强制同步），并运行 `flutter gen-l10n`。
+- **贡献者许可条款（CLA）确认**：阅读 [贡献者许可条款](../../CONTRIBUTING.md#贡献者许可条款contributor-license-terms) 后，务必将 PR 正文末尾的许可条款复选框勾选为 `[x]`。
 
 ### PR 描述模板
 
+创建 PR 时，GitHub 会自动载入 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md) 的 4 段式模板，请保持章节结构完整并按实际情况填写：
+
 ```markdown
-## 变更类型
-- [ ] 新功能
-- [ ] Bug 修复
-- [ ] 文档更新
-- [ ] 代码重构
-- [ ] 性能优化
-- [ ] 其他
+## 变更说明 / What & Why
 
-## 变更说明
-简要描述这个 PR 做了什么。
+<!-- 这个 PR 做了什么、为什么这么做（建议从用户可见结果写起；多问题按场景列明触发条件、旧行为、原因与修复） -->
 
-## 相关 Issue
-Closes #123
+## 关联 Issue / Related Issue
 
-## 测试情况
-- [ ] 已在 Android 上测试
-- [ ] 已在 iOS 上测试
-- [ ] 添加了单元测试
-- [ ] 添加了集成测试
+<!-- 完整解决默认分支问题用 Closes #123；部分覆盖或前置依赖请用普通引用并说明范围；没有可删除本节 -->
 
-## 截图（如适用）
-[附上截图或 GIF]
+## 自测情况 / Self-tested
 
-## 检查清单
-- [ ] 代码遵循项目规范
-- [ ] 已运行 `dart format` 格式化代码
-- [ ] 已运行 `flutter analyze` 无警告
-- [ ] 已更新相关文档
-- [ ] 提交信息符合规范
+- **实测基线与候选提交 / Baseline & Candidate**：<!-- 填写基线与候选 SHA/版本，或注明不适用原因 -->
+- [ ] `flutter analyze` 无新增告警（不适用 / 未执行：） / no new warnings (N/A / not run: )
+- [ ] `flutter test` 通过（不适用 / 未执行：） / tests pass (N/A / not run: )
+- 验证类型 / Verification type:
+  - [ ] 真机 / Real device（设备与系统版本 / device & OS: ）
+  - [ ] iOS 模拟器 / iOS Simulator（设备与系统版本 / device & OS: ）
+  - [ ] Android 模拟器 / Android Emulator（设备与系统版本 / device & OS: ）
+  - [ ] Flutter 控件测试 / Flutter widget test（覆盖范围 / scope: ）
+  - [ ] 不适用或未执行（说明原因）/ N/A or not run (reason: )
+- [ ] UI 或可见行为变更：已附同条件前后对照截图，并标注合成数据与设备环境（不适用：）
+- [ ] 涉及文案变更：已更新 `lib/l10n/*.arb` 并用 Flutter 3.27.3 运行 `flutter gen-l10n`（不适用：）
+
+## 贡献者许可条款 / Contributor License Terms
+
+- [ ] 我已阅读并同意贡献者许可条款 / I have read and agree to the [Contributor License Terms](../CONTRIBUTING.md#贡献者许可条款contributor-license-terms)
 ```
 
 ### 审核流程
 
 1. **自动检查**
+   - `PR Lint` 检查通过（中文 Conventional Commits 标题、正文与自测如实填写、`.arb` 同步、CLA 勾选）
    - CI/CD 构建通过
-   - 代码格式检查通过
-   - 静态分析无错误
+   - 代码格式检查与静态分析无错误
 
 2. **代码审查**
    - 维护者会审查你的代码
