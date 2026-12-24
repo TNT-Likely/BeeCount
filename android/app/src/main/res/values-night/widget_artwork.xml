@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="WidgetArtworkLightImage">
+    <style name="WidgetArtworkLightImage" parent="WidgetArtworkImageBase">
         <item name="android:visibility">gone</item>
     </style>
-    <style name="WidgetArtworkDarkImage">
+    <style name="WidgetArtworkDarkImage" parent="WidgetArtworkImageBase">
         <item name="android:visibility">visible</item>
     </style>
 </resources>

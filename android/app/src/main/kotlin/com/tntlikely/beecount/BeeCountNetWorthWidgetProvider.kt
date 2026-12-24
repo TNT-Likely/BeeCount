@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * 净资产小组件(小/中/大三档)。
@@ -27,7 +28,7 @@ import android.widget.RemoteViews
  * `AppWidgetManager.getAppWidgetOptions` 读到的真实尺寸选取对应 key,任意
  * 缩放档位都有现成图可显。
  */
-open class BeeCountNetWorthWidgetProvider : BeeCountBaseWidgetProvider() {
+open class BeeCountNetWorthWidgetProvider : HomeWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountNetWorthWidget"
     }
@@ -80,10 +81,11 @@ open class BeeCountNetWorthWidgetProvider : BeeCountBaseWidgetProvider() {
 
     private fun resolveImageKey(context: Context, manager: AppWidgetManager, widgetId: Int): String {
         val options = manager.getAppWidgetOptions(widgetId)
+        val largeBreakpointDp = context.resources.getInteger(R.integer.widget_large_artwork_breakpoint_dp)
         return netWorthArtworkKey(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
-            largeArtworkBreakpointDp(context, manager, widgetId),
+            minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            largeBreakpointDp = largeBreakpointDp,
             largeByDefault = this is BeeCountNetWorthLargeWidgetProvider
         )
     }
@@ -98,4 +100,16 @@ open class BeeCountNetWorthWidgetProvider : BeeCountBaseWidgetProvider() {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return intent
     }
+}
+
+internal fun netWorthArtworkKey(
+    minWidth: Int,
+    minHeight: Int,
+    largeBreakpointDp: Int,
+    largeByDefault: Boolean
+): String = when {
+    minWidth in 1 until 260 -> "widget_netWorth_small"
+    minHeight <= 0 -> if (largeByDefault) "widget_netWorth_large" else "widget_netWorth_medium"
+    minHeight >= largeBreakpointDp -> "widget_netWorth_large"
+    else -> "widget_netWorth_medium"
 }

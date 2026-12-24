@@ -10,6 +10,7 @@ import android.os.Bundle
 import kotlin.math.roundToInt
 import android.util.Log
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * 综合仪表盘小组件(仅大)。
@@ -18,7 +19,7 @@ import android.widget.RemoteViews
  * 写入固定 key `widget_dashboard_large`——只有一档尺寸,`onUpdate` 无需像
  * [BeeCountNetWorthWidgetProvider] 那样按 `getAppWidgetOptions` 分档。
  */
-class BeeCountDashboardWidgetProvider : BeeCountBaseWidgetProvider() {
+class BeeCountDashboardWidgetProvider : HomeWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountDashboardWidget"
         private const val IMAGE_KEY = "widget_dashboard_large"

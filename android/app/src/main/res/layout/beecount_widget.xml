@@ -13,7 +13,18 @@
         曾经用过 fitXY(变形拉伸) 和 centerCrop(裁减),前者难看后者切内容,
         都不如 fitCenter 直观。
     -->
-    <include layout="@layout/widget_artwork_images" />
+    <ImageView
+        android:id="@id/widget_image"
+        style="@style/WidgetArtworkLightImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Widget content" />
+    <ImageView
+        android:id="@id/widget_image_dark"
+        style="@style/WidgetArtworkDarkImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Widget content" />
 
     <!-- 透明点击层：左右各半，左侧支出，右侧收入 -->
     <LinearLayout

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
  * 最近交易小组件(中/大两档)。
@@ -21,7 +22,7 @@ import android.widget.RemoteViews
  * Dart 侧 `matchInstalledAll` 为命中类名渲染该类型全部尺寸的图,任意缩放
  * 档位都有现成图可显。
  */
-open class BeeCountRecentWidgetProvider : BeeCountBaseWidgetProvider() {
+open class BeeCountRecentWidgetProvider : HomeWidgetProvider() {
     companion object {
         private const val TAG = "BeeCountRecentWidget"
     }
@@ -75,9 +76,10 @@ open class BeeCountRecentWidgetProvider : BeeCountBaseWidgetProvider() {
 
     private fun resolveImageKey(context: Context, manager: AppWidgetManager, widgetId: Int): String {
         val options = manager.getAppWidgetOptions(widgetId)
+        val largeBreakpointDp = context.resources.getInteger(R.integer.widget_large_artwork_breakpoint_dp)
         return recentArtworkKey(
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
-            largeArtworkBreakpointDp(context, manager, widgetId),
+            minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            largeBreakpointDp = largeBreakpointDp,
             largeByDefault = this is BeeCountRecentLargeWidgetProvider
         )
     }
@@ -92,4 +94,14 @@ open class BeeCountRecentWidgetProvider : BeeCountBaseWidgetProvider() {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return intent
     }
+}
+
+internal fun recentArtworkKey(
+    minHeight: Int,
+    largeBreakpointDp: Int,
+    largeByDefault: Boolean
+): String = when {
+    minHeight <= 0 -> if (largeByDefault) "widget_recent_large" else "widget_recent_medium"
+    minHeight >= largeBreakpointDp -> "widget_recent_large"
+    else -> "widget_recent_medium"
 }

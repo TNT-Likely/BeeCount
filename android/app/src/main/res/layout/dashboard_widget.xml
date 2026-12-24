@@ -4,7 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <include layout="@layout/widget_artwork_images" />
+    <ImageView
+        android:id="@id/widget_image"
+        style="@style/WidgetArtworkLightImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Widget content" />
+    <ImageView
+        android:id="@id/widget_image_dark"
+        style="@style/WidgetArtworkDarkImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Widget content" />
 
     <FrameLayout
         android:id="@+id/dashboard_action_container"
