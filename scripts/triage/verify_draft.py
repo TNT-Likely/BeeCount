@@ -57,7 +57,8 @@ _BILINGUAL_DIVIDER_RE = re.compile(
 
 _FILE_LINE_REF_RE = re.compile(
     r"(?<![A-Za-z0-9_./:-])"
-    r"((?:lib|packages|test|android|ios|src|frontend|scripts|docs|\.github|\.agents|assets)"
+    r"((?:lib|packages|test|tests|integration_test|android|ios|src|frontend|alembic|"
+    r"scripts|docs|i18n|static|data|planning|tool|\.github|\.agents|assets)"
     r"/[A-Za-z0-9_./-]+?)"
     r":L?(\d+)(?:-L?(\d+))?"
     r"(?![A-Za-z0-9_])"
@@ -123,6 +124,21 @@ def extract_file_line_refs(text: str) -> List[Dict[str, Any]]:
     return refs
 
 
+def _resolve_default_ref(repo_path: Path) -> Optional[str]:
+    """Resolve a sensible default git ref (origin/main, else HEAD) for grounding checks."""
+    for candidate in ("origin/main", "HEAD"):
+        proc = subprocess.run(
+            ["git", "-C", str(repo_path), "rev-parse", "--verify", candidate],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return candidate
+    return None
+
+
 def _git_file_line_count(repo_path: Path, ref: str, rel_path: str) -> Optional[int]:
     """Return line count of `ref:rel_path` in git repo, or None if missing."""
     proc = subprocess.run(
@@ -173,24 +189,29 @@ def verify_draft_text(
             }
         )
 
-    # 2. File:line grounding check
+    # 2. File:line grounding check (when repo_path is given without ref, default to origin/main / HEAD)
     file_line_refs = extract_file_line_refs(content)
     grounded_refs: List[Dict[str, Any]] = []
-    if repo_path is not None and ref:
+    effective_ref = ref
+    if repo_path is not None and not effective_ref:
+        repo_dir_check = Path(repo_path)
+        if repo_dir_check.exists():
+            effective_ref = _resolve_default_ref(repo_dir_check)
+    if repo_path is not None and effective_ref:
         cache: Dict[str, Optional[int]] = {}
         repo_dir = Path(repo_path)
         if not repo_dir.exists():
             errors.append(
                 {
                     "check": "file_line_grounding",
-                    "message": f"本地仓库路径不存在，无法校验 `{ref}` 文件行号：{repo_dir}",
+                    "message": f"本地仓库路径不存在，无法校验 `{effective_ref}` 文件行号：{repo_dir}",
                 }
             )
         else:
             for item in file_line_refs:
                 rel_path = item["path"]
                 if rel_path not in cache:
-                    cache[rel_path] = _git_file_line_count(repo_dir, ref, rel_path)
+                    cache[rel_path] = _git_file_line_count(repo_dir, effective_ref, rel_path)
                 line_count = cache[rel_path]
                 checked = dict(item)
                 checked["line_count"] = line_count
@@ -203,7 +224,7 @@ def verify_draft_text(
                             "path": rel_path,
                             "draft_line": item["draft_line"],
                             "message": (
-                                f"第 {item['draft_line']} 行引用的文件在 `{ref}` 中不存在：`{item['raw']}`"
+                                f"第 {item['draft_line']} 行引用的文件在 `{effective_ref}` 中不存在：`{item['raw']}`"
                             ),
                         }
                     )
@@ -221,7 +242,7 @@ def verify_draft_text(
                             "line_count": line_count,
                             "message": (
                                 f"第 {item['draft_line']} 行引用的行号越界：`{item['raw']}`"
-                                f"（`{ref}:{rel_path}` 共 {line_count} 行）"
+                                f"（`{effective_ref}:{rel_path}` 共 {line_count} 行）"
                             ),
                         }
                     )
@@ -234,11 +255,13 @@ def verify_draft_text(
             checked["valid"] = None
             grounded_refs.append(checked)
 
+    # Visible prose outside HTML comments and fenced code blocks
+    visible_prose = _CODE_FENCE_RE.sub("", _HTML_COMMENT_RE.sub("", content))
+
     # 3. Pure-Chinese check (exclude auto/AI footers when checking body language)
     if not allow_english:
-        prose = _CODE_FENCE_RE.sub("", _HTML_COMMENT_RE.sub("", content))
         prose_without_sig = (
-            prose.replace(AUTO_COMMENT_SIGNATURE, "")
+            visible_prose.replace(AUTO_COMMENT_SIGNATURE, "")
             .replace(AI_REVIEW_SIGNATURE, "")
             .strip()
         )
@@ -249,7 +272,7 @@ def verify_draft_text(
                     "message": "草稿正文中未检测到中文内容（如需发布英文回复请显式传入 --allow-english）",
                 }
             )
-        bilingual = _BILINGUAL_DIVIDER_RE.search(prose)
+        bilingual = _BILINGUAL_DIVIDER_RE.search(visible_prose)
         if bilingual:
             errors.append(
                 {
@@ -261,13 +284,13 @@ def verify_draft_text(
                 }
             )
 
-    # 4. Signature check
+    # 4. Signature check (must appear in visible prose, not hidden inside comments/code blocks)
     if norm_mode == "pr_review":
-        if AI_REVIEW_SIGNATURE not in content:
+        if AI_REVIEW_SIGNATURE not in visible_prose:
             errors.append(
                 {
                     "check": "signature",
-                    "message": f"PR 评审草稿必须包含固定落款「{AI_REVIEW_SIGNATURE}」",
+                    "message": f"PR 评审草稿必须在可见正文中包含固定落款「{AI_REVIEW_SIGNATURE}」",
                 }
             )
     else:
@@ -282,11 +305,11 @@ def verify_draft_text(
                     }
                 )
         else:
-            if AUTO_COMMENT_SIGNATURE not in content:
+            if AUTO_COMMENT_SIGNATURE not in visible_prose:
                 errors.append(
                     {
                         "check": "signature",
-                        "message": f"自动公开评论必须包含固定落款「{AUTO_COMMENT_SIGNATURE}」",
+                        "message": f"自动公开评论必须在可见正文中包含固定落款「{AUTO_COMMENT_SIGNATURE}」",
                     }
                 )
 
@@ -295,7 +318,7 @@ def verify_draft_text(
         "mode": norm_mode,
         "as_owner": as_owner,
         "allow_english": allow_english,
-        "ref": ref,
+        "ref": effective_ref,
         "repo_path": str(repo_path) if repo_path is not None else None,
         "errors": errors,
         "warnings": warnings,

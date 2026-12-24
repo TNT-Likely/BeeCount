@@ -12,6 +12,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from triage import verify_draft
     from triage.common import (
+        LABEL_SPEC,
         PRIORITY_LABELS,
         PR_LINT_MARKER,
         TRACK_LABELS,
@@ -26,6 +27,7 @@ if __package__ in (None, ""):
 else:
     from . import verify_draft
     from .common import (
+        LABEL_SPEC,
         PRIORITY_LABELS,
         PR_LINT_MARKER,
         TRACK_LABELS,
@@ -60,10 +62,20 @@ def compute_label_plan(
     add: Sequence[str] = (),
     remove: Sequence[str] = (),
     set_grade: Sequence[str] = (),
+    *,
+    allow_unknown_labels: bool = False,
 ) -> Tuple[List[str], List[str]]:
     """Compute final sorted (add_labels, remove_labels) applying P*/S* mutual exclusion."""
     add_set: Set[str] = {x.strip() for x in add if x.strip()}
     remove_set: Set[str] = {x.strip() for x in remove if x.strip()}
+
+    if not allow_unknown_labels:
+        unknown = sorted(lb for lb in add_set if lb not in LABEL_SPEC)
+        if unknown:
+            raise ValueError(
+                f"Unknown label(s) not in unified LABEL_SPEC: {', '.join(unknown)} "
+                "(pass --allow-unknown-labels to override)"
+            )
 
     for grade in set_grade:
         token = grade.strip().upper()
@@ -97,7 +109,7 @@ def _read_and_verify_body(
     allow_english: bool = False,
 ) -> Tuple[str, Dict[str, Any]]:
     text = body_file.read_text(encoding="utf-8")
-    resolved_repo_path = repo_path or (resolve_repo_path(repo_key) if ref else None)
+    resolved_repo_path = repo_path or resolve_repo_path(repo_key)
     verification = verify_draft.verify_draft_text(
         text,
         mode,
@@ -369,6 +381,7 @@ def _handle_labels(args: argparse.Namespace) -> int:
             add=_split_csv(args.add),
             remove=_split_csv(args.remove),
             set_grade=_split_csv(args.set_grade),
+            allow_unknown_labels=bool(args.allow_unknown_labels),
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -612,6 +625,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_labels.add_argument(
         "--set-grade",
         help="Comma-separated grade labels (e.g. P1,S2); mutually excludes sibling P*/S* labels.",
+    )
+    p_labels.add_argument(
+        "--allow-unknown-labels",
+        action="store_true",
+        help="Allow adding label names outside common.LABEL_SPEC.",
     )
     _add_common_exec_flags(p_labels)
     p_labels.set_defaults(handler=_handle_labels)

@@ -575,6 +575,10 @@ def collect_context(
         ["api", f"repos/{cfg.github}/issues/{number}"],
         parse_json=True,
     )
+    if norm_type == "issue" and "pull_request" in issue_data:
+        raise ValueError(
+            f"{cfg.github}#{number} is a Pull Request, not an Issue; re-run with --type pr"
+        )
     comments_raw = run_gh(
         ["api", "--paginate", f"repos/{cfg.github}/issues/{number}/comments"],
         parse_json=True,
@@ -779,6 +783,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.number,
             probe_media=not args.no_network_probe,
         )
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
     except GhCommandError as exc:
         print(f"Error collecting context: {exc}", file=sys.stderr)
         return 1

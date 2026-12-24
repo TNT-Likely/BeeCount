@@ -615,6 +615,37 @@ class VerifyDraftTests(unittest.TestCase):
         self.assertFalse(res_missing["passed"])
         self.assertTrue(any("不存在" in e["message"] for e in res_missing["errors"]))
 
+        # Default ref resolves automatically when repo_path is given without ref
+        res_default_ref = verify_draft.verify_draft_text(
+            bad_line_draft,
+            "pr_review",
+            repo_path=WORKTREE_ROOT,
+            ref=None,
+        )
+        self.assertFalse(res_default_ref["passed"])
+        self.assertIsNotNone(res_default_ref["ref"])
+        self.assertTrue(any(e["check"] == "file_line_grounding" for e in res_default_ref["errors"]))
+
+    def test_cloud_and_web_path_roots_extracted_and_hidden_signature_blocked(self) -> None:
+        refs = verify_draft.extract_file_line_refs(
+            "检查 `tests/conftest.py:12`、`alembic/env.py:8`、`i18n/en/code.json:3`、`static/img/a.png:1`。"
+        )
+        paths = [r["path"] for r in refs]
+        self.assertIn("tests/conftest.py", paths)
+        self.assertIn("alembic/env.py", paths)
+        self.assertIn("i18n/en/code.json", paths)
+        self.assertIn("static/img/a.png", paths)
+
+        hidden_comment = "感谢反馈，问题已核实。\n<!-- 🤖 自动分析，未人工复核 -->"
+        r_hidden_comment = verify_draft.verify_draft_text(hidden_comment, "public_comment")
+        self.assertFalse(r_hidden_comment["passed"])
+        self.assertTrue(any(e["check"] == "signature" for e in r_hidden_comment["errors"]))
+
+        hidden_fence = "感谢反馈，问题已核实。\n```\n🤖 AI 辅助评审\n```"
+        r_hidden_fence = verify_draft.verify_draft_text(hidden_fence, "pr_review")
+        self.assertFalse(r_hidden_fence["passed"])
+        self.assertTrue(any(e["check"] == "signature" for e in r_hidden_fence["errors"]))
+
     def test_signature_and_language_rules(self) -> None:
         # public_comment requires auto footer
         r_missing_sig = verify_draft.verify_draft_text("感谢反馈，问题已记录。", "public_comment")
@@ -826,6 +857,33 @@ class PublishDryRunTests(unittest.TestCase):
             cl_data = json.loads(out_cl.getvalue())
             self.assertEqual(cl_data["mode"], "dry-run")
             self.assertEqual(cl_data["gh_reason"], "not planned")
+
+            # 6. Unknown label rejected by default, allowed with --allow-unknown-labels
+            err_unk = io.StringIO()
+            with contextlib.redirect_stderr(err_unk):
+                rc_unk = publish.main(
+                    ["labels", "--repo", "app", "--number", "776", "--add", "typo-label-xyz"]
+                )
+            self.assertEqual(rc_unk, 2)
+            self.assertIn("Unknown label", err_unk.getvalue())
+
+            out_unk_ok = io.StringIO()
+            with contextlib.redirect_stdout(out_unk_ok):
+                rc_unk_ok = publish.main(
+                    [
+                        "labels",
+                        "--repo",
+                        "app",
+                        "--number",
+                        "776",
+                        "--add",
+                        "typo-label-xyz",
+                        "--allow-unknown-labels",
+                        "--json",
+                    ]
+                )
+            self.assertEqual(rc_unk_ok, 0)
+            self.assertEqual(json.loads(out_unk_ok.getvalue())["add"], ["typo-label-xyz"])
 
 
 class CollectContextHelpersTests(unittest.TestCase):
