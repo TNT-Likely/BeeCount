@@ -8,8 +8,7 @@ class CsvParser {
       text = text.substring(1);
     }
 
-    final lines = text
-        .split('\n')
+    final lines = _splitRecords(text)
         .where((l) => l.trim().isNotEmpty)
         .toList(growable: false);
     if (lines.isEmpty) return const [];
@@ -50,6 +49,28 @@ class CsvParser {
     }
 
     return parsed;
+  }
+
+  /// 只在引号外按换行切分记录，引号内的换行（如多行备注）留在字段里。
+  /// 引号不成对时（部分账单的说明行带孤立引号）退回逐行切分。
+  static List<String> _splitRecords(String text) {
+    final records = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      // "" 转义会切换两次，状态不变
+      if (ch == '"') inQuotes = !inQuotes;
+      if (ch == '\n' && !inQuotes) {
+        records.add(buf.toString());
+        buf.clear();
+        continue;
+      }
+      buf.write(ch);
+    }
+    if (inQuotes) return text.split('\n');
+    records.add(buf.toString());
+    return records;
   }
 
   /// 自动检测分隔符（不进入引号内部）

@@ -9,6 +9,7 @@ import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/data/export_page.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'package:beecount/services/export/transaction_csv_export.dart';
+import 'package:beecount/services/import/csv_parser.dart';
 import 'package:beecount/pages/data/export/bindings/export_platform.dart';
 import 'package:beecount/dev/component_gallery/bindings/export_preview.dart';
 import 'package:beecount/dev/component_gallery/export_sample.dart';
@@ -155,6 +156,38 @@ void main() {
     await t.tap(find.text(l.commonOk).last);
     await t.pumpAndSettle();
   }
+
+  test('备注、标签和附件含 \\r、\\n、\\r\\n 时，每笔交易仍是一条 12 列记录', () async {
+    await seed(note: '测试备注\r');
+    await seed(id: 2, note: 'line1\r\nline2');
+    await seed(id: 3, note: 'line1\nline2');
+    await db.customStatement(
+        "INSERT INTO tags(id,name) VALUES(1,'QA tag' || char(13) || 'one')");
+    await db.customStatement(
+        'INSERT INTO transaction_tags(transaction_id,tag_id) VALUES(1,1)');
+    await db.customStatement(
+        "INSERT INTO transaction_attachments(transaction_id,file_name,sort_order) VALUES(2,'qa' || char(13) || '.png',0)");
+    final csv = await buildTransactionExportCsv(repo: repo, ledgerId: 1, l10n: l);
+
+    // A bare \r ends the row in Excel, WPS and CsvParser [#776].
+    expect(csv.contains('\r'), isFalse);
+    final viaPackage =
+        const CsvToListConverter(eol: '\n', shouldParseNumbers: false)
+            .convert(csv);
+    final viaParser = CsvParser.parse(csv);
+    for (final rows in [viaPackage, viaParser]) {
+      expect(rows.length, 4);
+      expect(rows.every((row) => row.length == 12), isTrue);
+      expect(rows.skip(1).map((row) => row[1]).toSet(), {'QA parent'});
+    }
+    expect(viaPackage.skip(1).map((row) => row[8]),
+        ['测试备注\n', 'line1\nline2', 'line1\nline2']);
+    // CsvParser trims each field, so the trailing line break goes.
+    expect(viaParser.skip(1).map((row) => row[8]),
+        ['测试备注', 'line1\nline2', 'line1\nline2']);
+    expect(viaPackage[1][10], 'QA tag\none');
+    expect(viaPackage[2][11], 'qa\n.png');
+  });
 
   test('CSV保留12列顺序、当前账本、类型、分类层级、币种和转账账户', () async {
     await seed(note: 'Comma, quote " and\nnewline');
