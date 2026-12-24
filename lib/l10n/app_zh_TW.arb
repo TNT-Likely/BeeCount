@@ -4859,5 +4859,42 @@
             }
         }
     },
-    "accountSharedBalanceHidden": "共享可用"
+    "accountSharedBalanceHidden": "共享可用",
+    "accountReconcileCreateDescExcludeBoth": "同時新增一筆「{category}」流水留痕，不計入收支與預算統計。",
+    "@accountReconcileCreateDescExcludeBoth": {
+        "placeholders": {
+            "category": {
+                "type": "String"
+            }
+        }
+    },
+    "accountReconcileCreateDescExcludeStats": "同時新增一筆「{category}」流水，不計入收支統計，計入預算統計。",
+    "@accountReconcileCreateDescExcludeStats": {
+        "placeholders": {
+            "category": {
+                "type": "String"
+            }
+        }
+    },
+    "accountReconcileCreateDescExcludeBudget": "同時新增一筆「{category}」流水，計入收支統計，不計入預算統計。",
+    "@accountReconcileCreateDescExcludeBudget": {
+        "placeholders": {
+            "category": {
+                "type": "String"
+            }
+        }
+    },
+    "accountReconcileCreateDescIncludeBoth": "同時新增一筆「{category}」流水，計入收支和預算統計。",
+    "@accountReconcileCreateDescIncludeBoth": {
+        "placeholders": {
+            "category": {
+                "type": "String"
+            }
+        }
+    },
+    "accountReconcileNoWritableLedgerHint": "目前無自有可寫帳本，暫僅支援「僅修改餘額」；建立個人帳本後可產生平帳流水。",
+    "accountDetailNoOwnedLedgerHint": "目前無自有可寫帳本，請先建立個人帳本後再記錄該帳戶流水。",
+    "accountIncludedInNetWorth": "該帳戶餘額計入淨資產、總資產/總負債、資產構成與淨值趨勢",
+    "v4AssetsHiddenAllExcluded": "以下隱藏帳戶均不計入淨資產",
+    "v4AssetsHiddenPartialIncluded": "未設為不計入的隱藏帳戶仍計入淨資產"
 }

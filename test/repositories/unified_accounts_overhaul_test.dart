@@ -7,6 +7,7 @@
 // 5. v40 迁移平滑升级：纯本地自动校准 vs Cloud 多设备 LegacyValuationNotices & 跨端自动消散
 // 6. SharedLedgerPickerFilter 屏蔽 Owner hidden / excludeFromTotal 私人资产户，保留历史回显
 // 7. BillCreationService 日常消费分层模糊匹配 vs 转账全账户与关键词映射
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -15,9 +16,12 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync/sync_engine.dart';
+import 'package:beecount/cloud/sync_diff_service.dart';
+import 'package:beecount/cloud/transactions_json.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
@@ -919,6 +923,960 @@ void main() {
       expect(await repo.getAccountBalance(depositId), 15000.0);
       expect(await repo.getAccountBalance(socialId), 9200.0);
       expect(await repo.getAccountBalance(loanId), -297000.0);
+    });
+
+    test('typeMap 支持按规范 type(social_fund / loan) 匹配英文或自定义名称账户',
+        () async {
+      final bankId = await repo.createAccount(
+        ledgerId: lid,
+        name: 'Payroll',
+        type: 'bank_card',
+        initialBalance: 10000,
+      );
+      final socialId = await repo.createAccount(
+        ledgerId: lid,
+        name: 'Housing Fund',
+        type: 'social_fund',
+        initialBalance: 5000,
+      );
+      final loanId = await repo.createAccount(
+        ledgerId: lid,
+        name: 'Chase Mortgage',
+        type: 'loan',
+        initialBalance: -200000,
+      );
+
+      final txSocial = await service.createFromBill(
+        bill: BillInfo(
+          amount: 1000,
+          time: DateTime(2026, 6, 1),
+          type: BillType.transfer,
+          fromAccount: 'Payroll',
+          toAccount: '公积金',
+        ),
+        ledgerId: lid,
+      );
+      expect((await repo.getTransactionById(txSocial!))!.toAccountId, socialId);
+
+      final txMortgage = await service.createFromBill(
+        bill: BillInfo(
+          amount: 2500,
+          time: DateTime(2026, 6, 2),
+          type: BillType.transfer,
+          fromAccount: 'Payroll',
+          toAccount: '房贷',
+        ),
+        ledgerId: lid,
+      );
+      expect((await repo.getTransactionById(txMortgage!))!.toAccountId, loanId);
+
+      final txAutoLoan = await service.createFromBill(
+        bill: BillInfo(
+          amount: 800,
+          time: DateTime(2026, 6, 3),
+          type: BillType.transfer,
+          fromAccount: 'Payroll',
+          toAccount: '车贷',
+        ),
+        ledgerId: lid,
+      );
+      expect((await repo.getTransactionById(txAutoLoan!))!.toAccountId, loanId);
+      expect(await repo.getAccountBalance(bankId), 5700.0);
+    });
+  });
+
+  group('Review 修复回归测试', () {
+    Future<File> buildV39DbCustom({
+      bool withLocalChanges = false,
+      bool withSharedLedger = false,
+      bool withLedgerOwnerUserId = false,
+    }) async {
+      final dir = await Directory.systemTemp.createTemp('beecount-v40-cloud-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/v39.sqlite');
+
+      final setupDb = BeeDatabase.forTesting(NativeDatabase(file));
+      final setupRepo = LocalRepository(setupDb);
+      final lid = await setupDb.into(setupDb.ledgers).insert(
+            LedgersCompanion.insert(
+              name: '测试账本',
+              isShared: Value(withSharedLedger),
+              ownerUserId: Value(withLedgerOwnerUserId ? 'user-cloud-1' : null),
+            ),
+          );
+      final investId = await setupRepo.createAccount(
+        ledgerId: lid,
+        name: '股票旧估值',
+        type: 'investment',
+        initialBalance: 10000,
+        syncId: 'sync-invest-cloud-detect',
+      );
+      final bankId = await setupRepo.createAccount(
+        ledgerId: lid,
+        name: '银行卡',
+        type: 'bank_card',
+        initialBalance: 20000,
+      );
+      await setupRepo.addTransaction(
+        ledgerId: lid,
+        type: 'transfer',
+        amount: 2000,
+        accountId: bankId,
+        toAccountId: investId,
+        happenedAt: DateTime(2026, 5, 1),
+      );
+      if (withLocalChanges) {
+        await setupDb.into(setupDb.localChanges).insert(
+              LocalChangesCompanion.insert(
+                entityType: 'account',
+                entityId: investId,
+                entitySyncId: 'sync-invest-cloud-detect',
+                ledgerId: 0,
+                action: 'create',
+              ),
+            );
+      }
+
+      // 回退至 v39 结构，确保 sync_state 为空，触发真实 onUpgrade(39 -> 40)
+      await setupDb.customStatement('DROP TABLE legacy_valuation_notices;');
+      await setupDb
+          .customStatement('ALTER TABLE accounts DROP COLUMN exclude_from_total;');
+      await setupDb.customStatement(
+          'ALTER TABLE shared_ledger_accounts DROP COLUMN hidden;');
+      await setupDb.customStatement(
+          'ALTER TABLE shared_ledger_accounts DROP COLUMN exclude_from_total;');
+      await setupDb.customStatement('PRAGMA user_version = 39;');
+      await setupDb.close();
+      return file;
+    }
+
+    test('P0: v40 迁移按真实 Cloud 指标识别（local_changes / ledgers / SharedPreferences）',
+        () async {
+      // 1) local_changes 非空（sync_state 与 SharedPreferences 全空）→ 识别为 Cloud
+      SharedPreferences.setMockInitialValues({});
+      final f1 = await buildV39DbCustom(withLocalChanges: true);
+      final db1 = BeeDatabase.forTesting(NativeDatabase(f1));
+      addTearDown(db1.close);
+      final repo1 = LocalRepository(db1);
+      final invest1 = (await repo1.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest1.initialBalance, 10000.0);
+      expect(await repo1.getLegacyValuationNotice(invest1.id), isNotNull);
+
+      // 2) ledgers.owner_user_id 非空 → 识别为 Cloud
+      SharedPreferences.setMockInitialValues({});
+      final f2 = await buildV39DbCustom(withLedgerOwnerUserId: true);
+      final db2 = BeeDatabase.forTesting(NativeDatabase(f2));
+      addTearDown(db2.close);
+      final repo2 = LocalRepository(db2);
+      final invest2 = (await repo2.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest2.initialBalance, 10000.0);
+      expect(await repo2.getLegacyValuationNotice(invest2.id), isNotNull);
+
+      // 3) ledgers.is_shared = 1 → 识别为 Cloud
+      SharedPreferences.setMockInitialValues({});
+      final f3 = await buildV39DbCustom(withSharedLedger: true);
+      final db3 = BeeDatabase.forTesting(NativeDatabase(f3));
+      addTearDown(db3.close);
+      final repo3 = LocalRepository(db3);
+      final invest3 = (await repo3.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest3.initialBalance, 10000.0);
+      expect(await repo3.getLegacyValuationNotice(invest3.id), isNotNull);
+
+      // 4) SharedPreferences cloud_active_type = beecount_cloud → 识别为 Cloud
+      SharedPreferences.setMockInitialValues({
+        'cloud_active_type': 'beecount_cloud',
+      });
+      final f4 = await buildV39DbCustom();
+      final db4 = BeeDatabase.forTesting(NativeDatabase(f4));
+      addTearDown(db4.close);
+      final repo4 = LocalRepository(db4);
+      final invest4 = (await repo4.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest4.initialBalance, 10000.0);
+      expect(await repo4.getLegacyValuationNotice(invest4.id), isNotNull);
+
+      // 5) SharedPreferences cloud_queue_beecount_changes_while_local = true → 识别为 Cloud
+      SharedPreferences.setMockInitialValues({
+        'cloud_active_type': 'local',
+        'cloud_queue_beecount_changes_while_local': true,
+      });
+      final f5 = await buildV39DbCustom();
+      final db5 = BeeDatabase.forTesting(NativeDatabase(f5));
+      addTearDown(db5.close);
+      final repo5 = LocalRepository(db5);
+      final invest5 = (await repo5.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest5.initialBalance, 10000.0);
+      expect(await repo5.getLegacyValuationNotice(invest5.id), isNotNull);
+
+      // 6) SharedPreferences 存在 app_pull_cursor_* / beecount_cloud_pull_cursor_* → 识别为 Cloud
+      SharedPreferences.setMockInitialValues({
+        'beecount_cloud_pull_cursor_hash123': 18,
+      });
+      final f6 = await buildV39DbCustom();
+      final db6 = BeeDatabase.forTesting(NativeDatabase(f6));
+      addTearDown(db6.close);
+      final repo6 = LocalRepository(db6);
+      final invest6 = (await repo6.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest6.initialBalance, 10000.0);
+      expect(await repo6.getLegacyValuationNotice(invest6.id), isNotNull);
+
+      SharedPreferences.setMockInitialValues({
+        'app_pull_cursor_hash456': 5,
+      });
+      final f7 = await buildV39DbCustom();
+      final db7 = BeeDatabase.forTesting(NativeDatabase(f7));
+      addTearDown(db7.close);
+      final repo7 = LocalRepository(db7);
+      final invest7 = (await repo7.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(invest7.initialBalance, 10000.0);
+      expect(await repo7.getLegacyValuationNotice(invest7.id), isNotNull);
+
+      // 7) 纯本地（cloud_active_type=local 且无队列/游标/SQLite 指标）→ 自动反推校准
+      SharedPreferences.setMockInitialValues({
+        'cloud_active_type': 'local',
+        'cloud_queue_beecount_changes_while_local': false,
+      });
+      final fLocal = await buildV39DbCustom();
+      final dbLocal = BeeDatabase.forTesting(NativeDatabase(fLocal));
+      addTearDown(dbLocal.close);
+      final repoLocal = LocalRepository(dbLocal);
+      final investLocal = (await repoLocal.getAllAccounts())
+          .firstWhere((a) => a.name == '股票旧估值');
+      expect(investLocal.initialBalance, 8000.0);
+      expect(await repoLocal.getLegacyValuationNotice(investLocal.id), isNull);
+    });
+
+    test('P1: findAccountBySyntheticId 支持按 ledgerSyncId 作用域隔离多共享账本',
+        () async {
+      final now = DateTime(2026, 6, 1);
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: 'ledger-A',
+              syncId: 'sync-only-a',
+              name: 'A专属账户',
+              accountType: const Value('bank_card'),
+              currency: const Value('CNY'),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: 'ledger-A',
+              syncId: 'sync-common',
+              name: 'A账本视角卡',
+              accountType: const Value('bank_card'),
+              currency: const Value('CNY'),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: 'ledger-B',
+              syncId: 'sync-common',
+              name: 'B账本视角卡',
+              accountType: const Value('credit_card'),
+              currency: const Value('USD'),
+              updatedAt: now,
+            ),
+          );
+
+      final onlyAId = syntheticIdForSyncId('sync-only-a');
+      final commonId = syntheticIdForSyncId('sync-common');
+
+      // 作用域不匹配时不得跨账本误命中
+      expect(
+        await db.findAccountBySyntheticId(onlyAId, ledgerSyncId: 'ledger-B'),
+        isNull,
+      );
+      expect(
+        (await db.findAccountBySyntheticId(onlyAId, ledgerSyncId: 'ledger-A'))
+            ?.name,
+        'A专属账户',
+      );
+
+      // 同一 Owner 共享多个账本出现同 syncId 时按 ledgerSyncId 精确命中
+      final inA =
+          await db.findAccountBySyntheticId(commonId, ledgerSyncId: 'ledger-A');
+      final inB =
+          await db.findAccountBySyntheticId(commonId, ledgerSyncId: 'ledger-B');
+      expect(inA?.name, 'A账本视角卡');
+      expect(inA?.currency, 'CNY');
+      expect(inB?.name, 'B账本视角卡');
+      expect(inB?.currency, 'USD');
+
+      // 未传 ledgerSyncId 保持向后兼容
+      expect((await db.findAccountBySyntheticId(onlyAId))?.name, 'A专属账户');
+    });
+
+    test('P1: 加入共享账本下 AiExtractionContext 与 BillCreationService 彻底隔离个人账户并走 override',
+        () async {
+      final personalLid = await repo.createLedger(name: '我的个人账本', currency: 'CNY');
+      final editorPersonalCard = await repo.createAccount(
+        ledgerId: personalLid,
+        name: 'Editor个人招行',
+        type: 'bank_card',
+        currency: 'CNY',
+      );
+      await repo.createAccount(
+        ledgerId: personalLid,
+        name: 'Editor个人欧元卡',
+        type: 'bank_card',
+        currency: 'EUR',
+      );
+
+      SharedPreferences.setMockInitialValues({
+        'account_feature_enabled': true,
+        'default_expense_account_id': editorPersonalCard,
+      });
+
+      const sharedSyncId = 'shared-ledger-ai-isolation';
+      final sharedLid = await db.into(db.ledgers).insert(
+            LedgersCompanion.insert(
+              name: '夫妻共享账本',
+              currency: const Value('CNY'),
+              syncId: const Value(sharedSyncId),
+              isShared: const Value(true),
+              myRole: const Value('editor'),
+            ),
+          );
+      final now = DateTime(2026, 6, 1);
+      await db.into(db.sharedLedgerCategories).insert(
+            SharedLedgerCategoriesCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-cat-dining',
+              name: '餐饮',
+              kind: 'expense',
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-acc-public',
+              name: '家庭公共卡',
+              accountType: const Value('bank_card'),
+              currency: const Value('CNY'),
+              hidden: const Value(false),
+              excludeFromTotal: const Value(false),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-acc-wechat',
+              name: '家庭微信',
+              accountType: const Value('wechat'),
+              currency: const Value('CNY'),
+              hidden: const Value(false),
+              excludeFromTotal: const Value(false),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-acc-usd',
+              name: '家庭美元卡',
+              accountType: const Value('credit_card'),
+              currency: const Value('USD'),
+              hidden: const Value(false),
+              excludeFromTotal: const Value(false),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-acc-private',
+              name: 'Owner私房钱',
+              accountType: const Value('deposit'),
+              currency: const Value('CNY'),
+              hidden: const Value(false),
+              excludeFromTotal: const Value(true),
+              updatedAt: now,
+            ),
+          );
+      await db.into(db.sharedLedgerAccounts).insert(
+            SharedLedgerAccountsCompanion.insert(
+              ledgerSyncId: sharedSyncId,
+              syncId: 'owner-acc-hidden',
+              name: 'Owner隐藏卡',
+              accountType: const Value('bank_card'),
+              currency: const Value('CNY'),
+              hidden: const Value(true),
+              excludeFromTotal: const Value(false),
+              updatedAt: now,
+            ),
+          );
+
+      // 1) AiExtractionContext 仅暴露 Owner 公开镜像账户，绝不暴露 Editor 个人账户与 Owner 私密/隐藏账户
+      final aiCtx = await AiExtractionContext.forLedger(
+        repository: repo,
+        ledgerId: sharedLid,
+      );
+      expect(
+        aiCtx.accounts.map((a) => a.name).toSet(),
+        {'家庭公共卡', '家庭微信', '家庭美元卡'},
+      );
+      expect(aiCtx.availableCurrencies, containsAll(['CNY', 'USD']));
+      expect(aiCtx.availableCurrencies, isNot(contains('EUR')));
+
+      final service = BillCreationService(repo);
+
+      // 2) Bill 提及 Editor 个人账户名 + 已设个人默认账户 → 绝不写入 Editor accountId
+      final txPersonalName = await service.createFromBill(
+        bill: BillInfo(
+          amount: -68,
+          time: DateTime(2026, 6, 1),
+          category: '餐饮',
+          account: 'Editor个人招行',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      final rowPersonal = (await repo.getTransactionById(txPersonalName!))!;
+      expect(rowPersonal.accountId, isNull);
+      expect(rowPersonal.accountSyncIdOverride, isNull);
+      expect(rowPersonal.categoryId, isNull);
+      expect(rowPersonal.categorySyncIdOverride, 'owner-cat-dining');
+
+      // 3) Bill 未指定账户 + 已设个人默认账户 → 绝不回退到 Editor 默认账户
+      final txNoAccount = await service.createFromBill(
+        bill: BillInfo(
+          amount: -25,
+          time: DateTime(2026, 6, 1),
+          category: '餐饮',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      final rowNoAccount = (await repo.getTransactionById(txNoAccount!))!;
+      expect(rowNoAccount.accountId, isNull);
+      expect(rowNoAccount.accountSyncIdOverride, isNull);
+
+      // 4) Bill 提及 Owner 私密/隐藏账户 → 不可命中
+      final txPrivate = await service.createFromBill(
+        bill: BillInfo(
+          amount: -50,
+          time: DateTime(2026, 6, 1),
+          category: '餐饮',
+          account: 'Owner私房钱',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      expect((await repo.getTransactionById(txPrivate!))!.accountSyncIdOverride,
+          isNull);
+      expect((await repo.getTransactionById(txPrivate))!.accountId, isNull);
+
+      // 5) Bill 命中 Owner 共享账户 → 写 accountId=null + accountSyncIdOverride
+      final txOwnerPublic = await service.createFromBill(
+        bill: BillInfo(
+          amount: -120,
+          time: DateTime(2026, 6, 2),
+          category: '餐饮',
+          account: '家庭美元卡',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      final rowOwnerPublic = (await repo.getTransactionById(txOwnerPublic!))!;
+      expect(rowOwnerPublic.accountId, isNull);
+      expect(rowOwnerPublic.accountSyncIdOverride, 'owner-acc-usd');
+      expect(rowOwnerPublic.currencyCode, 'USD');
+
+      // 6) 共享账本转账命中两个 Owner 镜像账户 → 双方均写 override 且本地 id 为 null
+      final txTransfer = await service.createFromBill(
+        bill: BillInfo(
+          amount: 500,
+          time: DateTime(2026, 6, 3),
+          type: BillType.transfer,
+          fromAccount: '家庭公共卡',
+          toAccount: '家庭微信',
+        ),
+        ledgerId: sharedLid,
+      );
+      final rowTransfer = (await repo.getTransactionById(txTransfer!))!;
+      expect(rowTransfer.accountId, isNull);
+      expect(rowTransfer.accountSyncIdOverride, 'owner-acc-public');
+      expect(rowTransfer.toAccountId, isNull);
+      expect(rowTransfer.toAccountSyncIdOverride, 'owner-acc-wechat');
+
+      // 7) resolveDraftForReview 同样隔离 Editor 个人账户并正确解析共享镜像账户
+      final draftPersonal = await service.resolveDraftForReview(
+        bill: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 6, 4),
+          category: '餐饮',
+          account: 'Editor个人招行',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      expect(draftPersonal!.accountId, isNull);
+      expect(draftPersonal.accountName, isNull);
+      expect(draftPersonal.warnings, contains('missing_account'));
+
+      final draftShared = await service.resolveDraftForReview(
+        bill: BillInfo(
+          amount: -30,
+          time: DateTime(2026, 6, 4),
+          category: '餐饮',
+          account: '家庭公共卡',
+          type: BillType.expense,
+        ),
+        ledgerId: sharedLid,
+      );
+      expect(draftShared!.accountId, syntheticIdForSyncId('owner-acc-public'));
+      expect(draftShared.accountId, lessThan(0));
+      expect(draftShared.accountName, '家庭公共卡');
+    });
+
+    test('P1 & P2: setAccountBalance 仅修改余额在仅含加入共享账本时放行，且两种校准模式均清除 v40 核对条',
+        () async {
+      final editorSharedLid = await db.into(db.ledgers).insert(
+            LedgersCompanion.insert(
+              name: '他人共享账本',
+              isShared: const Value(true),
+              myRole: const Value('editor'),
+            ),
+          );
+      final investId = await repo.createAccount(
+        ledgerId: 0,
+        name: '股票账户',
+        type: 'investment',
+        initialBalance: 10000,
+      );
+      // 模拟存在一条待确认的 v40 核对条
+      Future<void> seedNotice() async {
+        await db.into(db.legacyValuationNotices).insertOnConflictUpdate(
+              LegacyValuationNoticesCompanion.insert(
+                accountId: Value(investId),
+                preUpgradeInitialBalance: 10000,
+                legacyFlowDelta: 2000,
+                legacyTxCount: 1,
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+
+      await seedNotice();
+
+      // 1) createBalanceAdjustment: true 在他人共享账本下仍必须拒绝，且不清除核对条
+      await expectLater(
+        repo.setAccountBalance(
+          ledgerId: editorSharedLid,
+          accountId: investId,
+          targetBalance: 12000,
+          createBalanceAdjustment: true,
+        ),
+        throwsStateError,
+      );
+      expect(await repo.getLegacyValuationNotice(investId), isNotNull);
+
+      // 2) createBalanceAdjustment: false（仅修改余额）即使传入他人共享账本也放行，并清除核对条
+      final resOnlyBalance = await repo.setAccountBalance(
+        ledgerId: editorSharedLid,
+        accountId: investId,
+        targetBalance: 12000,
+        createBalanceAdjustment: false,
+      );
+      expect(resOnlyBalance.transactionId, isNull);
+      expect(await repo.getAccountBalance(investId), 12000.0);
+      expect(await repo.getLegacyValuationNotice(investId), isNull);
+
+      // 3) createBalanceAdjustment: true（生成平账流水）校准后同样清除核对条
+      final personalLid = await repo.createLedger(name: '我的个人账本');
+      await db.into(db.legacyValuationNotices).insertOnConflictUpdate(
+            LegacyValuationNoticesCompanion.insert(
+              accountId: Value(investId),
+              preUpgradeInitialBalance: 12000,
+              legacyFlowDelta: 500,
+              legacyTxCount: 1,
+              createdAt: Value(DateTime.now()),
+            ),
+          );
+      final resAdjust = await repo.setAccountBalance(
+        ledgerId: personalLid,
+        accountId: investId,
+        targetBalance: 12500,
+        createBalanceAdjustment: true,
+        excludeFromStats: true,
+      );
+      expect(resAdjust.transactionId, isNotNull);
+      expect(await repo.getAccountBalance(investId), 12500.0);
+      expect(await repo.getLegacyValuationNotice(investId), isNull);
+    });
+
+    test('P1: transactions_json 与 DataImportService 保留 hidden/excludeFromTotal 且 recordChanges=false 零 outbox 写入',
+        () async {
+      final payload = jsonEncode({
+        'version': 6,
+        'ledgerName': '目标账本',
+        'currency': 'CNY',
+        'accounts': [
+          {
+            'name': '隐藏私房钱',
+            'type': 'deposit',
+            'currency': 'CNY',
+            'initialBalance': 5000.0,
+            'hidden': true,
+            'excludeFromTotal': true,
+          },
+          {
+            'name': '仅不计入总资产',
+            'type': 'investment',
+            'currency': 'USD',
+            'initialBalance': 1200.0,
+            'hidden': false,
+            'exclude_from_total': true,
+          },
+          {
+            'name': '旧格式普通账户',
+            'type': 'cash',
+            'currency': 'CNY',
+            'initialBalance': 300.0,
+          },
+        ],
+        'categories': const [],
+        'tags': const [],
+        'items': [
+          {
+            'type': 'expense',
+            'amount': 88.0,
+            'happenedAt': '2026-06-01T08:00:00Z',
+            'note': '水合测试',
+            'accountName': '隐藏私房钱',
+            'syncId': 'tx-hydrate-1',
+          },
+        ],
+      });
+
+      // 1) parseJsonToImportData 完整解析 hidden 与 excludeFromTotal
+      final parsed = parseJsonToImportData(payload);
+      expect(parsed.accounts.length, 3);
+      expect(parsed.accounts[0].hidden, isTrue);
+      expect(parsed.accounts[0].excludeFromTotal, isTrue);
+      expect(parsed.accounts[1].hidden, isFalse);
+      expect(parsed.accounts[1].excludeFromTotal, isTrue);
+      expect(parsed.accounts[2].hidden, isFalse);
+      expect(parsed.accounts[2].excludeFromTotal, isFalse);
+
+      // 2) recordChanges: false（模拟 hydrateLedgerFromServer）零 local_changes 写入
+      final lid = await repo.createLedger(name: '目标账本', currency: 'CNY');
+      await (db.delete(db.localChanges)).go();
+
+      final importRes = await importTransactionsJson(
+        repo,
+        lid,
+        payload,
+        recordChanges: false,
+      );
+      expect(importRes.inserted, 1);
+
+      final accountsByName = {
+        for (final a in await repo.getAllAccounts()) a.name: a,
+      };
+      expect(accountsByName['隐藏私房钱']!.hidden, isTrue);
+      expect(accountsByName['隐藏私房钱']!.excludeFromTotal, isTrue);
+      expect(accountsByName['仅不计入总资产']!.hidden, isFalse);
+      expect(accountsByName['仅不计入总资产']!.excludeFromTotal, isTrue);
+      expect(accountsByName['旧格式普通账户']!.hidden, isFalse);
+      expect(accountsByName['旧格式普通账户']!.excludeFromTotal, isFalse);
+
+      final outboxAfterSilent = await db.select(db.localChanges).get();
+      expect(
+        outboxAfterSilent,
+        isEmpty,
+        reason: 'recordChanges=false 时账户与交易导入不得产生任何 local_changes',
+      );
+
+      // 3) SyncDiffService（WebDAV/S3/Supabase/iCloud 差异预览下载）同样还原 hidden 与 excludeFromTotal
+      final db2 = BeeDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db2.close);
+      final tracker2 = ChangeTracker(db2);
+      final repo2 = LocalRepository(db2, changeTracker: tracker2);
+      final lid2 = await repo2.createLedger(name: '目标账本', currency: 'CNY');
+      final diffService = SyncDiffService();
+      final diff = await diffService.computeDiff(
+        repo: repo2,
+        ledgerId: lid2,
+        cloudTransactions: parsed.transactions,
+      );
+      expect(diff, isNotNull);
+      final applied = await diffService.applySyncChanges(
+        repo: repo2,
+        ledgerId: lid2,
+        selectedChanges: diff!.changes,
+        importData: parsed,
+      );
+      expect(applied.addedCount, 1);
+      final restored = {
+        for (final a in await repo2.getAllAccounts()) a.name: a,
+      };
+      expect(restored['隐藏私房钱']!.hidden, isTrue);
+      expect(restored['隐藏私房钱']!.excludeFromTotal, isTrue);
+      expect(restored['仅不计入总资产']!.excludeFromTotal, isTrue);
+    });
+
+    test('P2: 批量净值趋势聚合与复合索引（日期边界、排除户、多币种、负债溢缴、共享账本隔离）',
+        () async {
+      // 验证复合索引存在且被 SQLite 查询计划命中
+      Future<String> plan(String sql) async =>
+          (await db.customSelect('EXPLAIN QUERY PLAN $sql').get())
+              .map((r) => r.read<String>('detail'))
+              .join('\n');
+      expect(
+        await plan(
+          'SELECT account_id, type, amount, happened_at, ledger_id '
+          'FROM transactions WHERE account_id IN (1, 2) AND happened_at < 2000000000',
+        ),
+        contains('idx_transactions_account_happened_at'),
+      );
+      expect(
+        await plan(
+          'SELECT to_account_id, amount, happened_at, ledger_id '
+          "FROM transactions WHERE to_account_id IN (1, 2) AND happened_at < 2000000000 AND type = 'transfer'",
+        ),
+        contains('idx_transactions_to_account_happened_at'),
+      );
+
+      final personalLid = await repo.createLedger(name: '个人', currency: 'CNY');
+      final ownedSharedLid = await db.into(db.ledgers).insert(
+            LedgersCompanion.insert(
+              name: '我的共享',
+              isShared: const Value(true),
+              myRole: const Value('owner'),
+            ),
+          );
+      final joinedSharedLid = await db.into(db.ledgers).insert(
+            LedgersCompanion.insert(
+              name: '他人共享',
+              isShared: const Value(true),
+              myRole: const Value('editor'),
+            ),
+          );
+
+      final bankCny = await repo.createAccount(
+        ledgerId: personalLid,
+        name: '银行卡',
+        type: 'bank_card',
+        currency: 'CNY',
+        initialBalance: 10000,
+      );
+      final hiddenCash = await repo.createAccount(
+        ledgerId: personalLid,
+        name: '隐藏现金',
+        type: 'cash',
+        currency: 'CNY',
+        initialBalance: 500,
+      );
+      await repo.setAccountHidden(hiddenCash, true);
+      final excludedDeposit = await repo.createAccount(
+        ledgerId: personalLid,
+        name: '不计总资产定存',
+        type: 'deposit',
+        currency: 'CNY',
+        initialBalance: 99999,
+        excludeFromTotal: true,
+      );
+      final loanCny = await repo.createAccount(
+        ledgerId: personalLid,
+        name: '车贷',
+        type: 'loan',
+        currency: 'CNY',
+        initialBalance: -1000,
+      );
+      final usdStock = await repo.createAccount(
+        ledgerId: personalLid,
+        name: '美股',
+        type: 'investment',
+        currency: 'USD',
+        initialBalance: 100,
+      );
+      await repo.createAccount(
+        ledgerId: personalLid,
+        name: '欧元户无汇率',
+        type: 'bank_card',
+        currency: 'EUR',
+        initialBalance: 500,
+      );
+
+      // 窗口前（5/31）：银行卡 +1000 -> 11000；他人共享账本 +88888（必须忽略）
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'income',
+        amount: 1000,
+        accountId: bankCny,
+        happenedAt: DateTime(2026, 5, 31, 23, 59, 59),
+      );
+      await repo.addTransaction(
+        ledgerId: joinedSharedLid,
+        type: 'income',
+        amount: 88888,
+        accountId: bankCny,
+        happenedAt: DateTime(2026, 5, 31, 12, 0),
+      );
+
+      // Day 0（6/1）：向车贷超额还款 1300 -> bankCny 9700, loanCny +300（溢缴转正资产）
+      // 自转账 500 净变动 0；自己 Own 的共享账本给美股 +50 -> usdStock 150
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'transfer',
+        amount: 1300,
+        accountId: bankCny,
+        toAccountId: loanCny,
+        happenedAt: DateTime(2026, 6, 1, 0, 0, 0),
+      );
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'transfer',
+        amount: 500,
+        accountId: bankCny,
+        toAccountId: bankCny,
+        happenedAt: DateTime(2026, 6, 1, 9, 0),
+      );
+      await repo.addTransaction(
+        ledgerId: ownedSharedLid,
+        type: 'income',
+        amount: 50,
+        accountId: usdStock,
+        happenedAt: DateTime(2026, 6, 1, 15, 0),
+      );
+
+      // Day 1（6/2 23:59:59 边界）：车贷支出 800 -> loanCny 回到负债 -500；不计总资产账户变动不影响净值
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'expense',
+        amount: 800,
+        accountId: loanCny,
+        happenedAt: DateTime(2026, 6, 2, 23, 59, 59),
+      );
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'income',
+        amount: 7777,
+        accountId: excludedDeposit,
+        happenedAt: DateTime(2026, 6, 2, 12, 0),
+      );
+
+      // 窗口外（6/3 00:00:00）：不得计入 endDate=6/2
+      await repo.addTransaction(
+        ledgerId: personalLid,
+        type: 'expense',
+        amount: 4000,
+        accountId: bankCny,
+        happenedAt: DateTime(2026, 6, 3, 0, 0, 0),
+      );
+
+      final start = DateTime(2026, 6, 1);
+      final end = DateTime(2026, 6, 2);
+      const rates = {'CNY': 1.0, 'USD': 7.0}; // 故意不含 EUR
+
+      final trend = await repo.getNetWorthTrendSeries(
+        startDate: start,
+        endDate: end,
+        ratesToBase: rates,
+      );
+      expect(trend.length, 2);
+
+      // 6/1: assets = bank(9700) + hiddenCash(500) + loanOverpay(300) + usdStock(150*7=1050) = 11550
+      //      liabilities = 0, net = 11550
+      expect(trend[0].date, DateTime(2026, 6, 1));
+      expect(trend[0].assets, closeTo(11550.0, 1e-6));
+      expect(trend[0].liabilities, closeTo(0.0, 1e-6));
+      expect(trend[0].net, closeTo(11550.0, 1e-6));
+
+      // 6/2: assets = bank(9700) + hiddenCash(500) + usdStock(1050) = 11250
+      //      liabilities = loan(-500), net = 10750
+      expect(trend[1].date, DateTime(2026, 6, 2));
+      expect(trend[1].assets, closeTo(11250.0, 1e-6));
+      expect(trend[1].liabilities, closeTo(-500.0, 1e-6));
+      expect(trend[1].net, closeTo(10750.0, 1e-6));
+
+      // getNetWorthDailyBalances（裸加非排除账户余额）与逐账户汇总完全一致
+      final dailyNet = await repo.getNetWorthDailyBalances(
+        startDate: start,
+        endDate: end,
+      );
+      expect(dailyNet.length, 2);
+      // 6/1: 9700 + 500 + 300 + 150 + 500(EUR) = 11150
+      expect(dailyNet[0].balance, closeTo(11150.0, 1e-6));
+      // 6/2: 9700 + 500 - 500 + 150 + 500(EUR) = 10350
+      expect(dailyNet[1].balance, closeTo(10350.0, 1e-6));
+
+      // 边界：startDate > endDate 返回空；所有币种缺汇率仍按日返回 0 序列
+      expect(
+        await repo.getNetWorthTrendSeries(
+          startDate: DateTime(2026, 6, 5),
+          endDate: DateTime(2026, 6, 1),
+          ratesToBase: rates,
+        ),
+        isEmpty,
+      );
+      final missingRatesTrend = await repo.getNetWorthTrendSeries(
+        startDate: start,
+        endDate: end,
+        ratesToBase: const {'JPY': 0.05},
+      );
+      expect(missingRatesTrend.length, 2);
+      expect(missingRatesTrend[0].net, 0.0);
+      expect(missingRatesTrend[1].net, 0.0);
+    });
+
+    test('P3: updateAccount 仓储层拦截跨资产/负债极性切换，同极性切换正常放行', () async {
+      final lid = await repo.createLedger(name: 'L');
+      final assetId = await repo.createAccount(
+        ledgerId: lid,
+        name: '活期卡',
+        type: 'bank_card',
+      );
+      final liabilityId = await repo.createAccount(
+        ledgerId: lid,
+        name: '信用卡',
+        type: 'credit_card',
+      );
+
+      // 同极性互转放行
+      await repo.updateAccount(assetId, type: 'investment');
+      expect((await repo.getAccount(assetId))!.type, 'investment');
+      await repo.updateAccount(liabilityId, type: 'loan');
+      expect((await repo.getAccount(liabilityId))!.type, 'loan');
+
+      await (db.delete(db.localChanges)).go();
+
+      // 跨极性切换必须抛 ArgumentError，且不改库、不写 local_changes
+      await expectLater(
+        repo.updateAccount(assetId, type: 'credit_card'),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('investment -> credit_card'),
+          ),
+        ),
+      );
+      await expectLater(
+        repo.updateAccount(liabilityId, type: 'cash'),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('loan -> cash'),
+          ),
+        ),
+      );
+
+      expect((await repo.getAccount(assetId))!.type, 'investment');
+      expect((await repo.getAccount(liabilityId))!.type, 'loan');
+      expect(await db.select(db.localChanges).get(), isEmpty);
     });
   });
 }

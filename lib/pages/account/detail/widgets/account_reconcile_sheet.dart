@@ -95,24 +95,25 @@ Future<_ReconcilePreload> _preloadReconcileData({
   );
   final allLedgers = await repo.getAllLedgers();
   final writableLedgers = allLedgers
-      .where((ledger) => ledger.myRole == 'owner')
+      .where((ledger) => !ledger.isShared || ledger.myRole == 'owner')
       .toList()
     ..sort((a, b) {
       if (a.isShared != b.isShared) return a.isShared ? 1 : -1;
       return a.id.compareTo(b.id);
     });
-  final fallbackLedgerId = writableLedgers.firstOrNull?.id ??
-      allLedgers.firstOrNull?.id ??
-      preferredLedgerId;
   final defaultLedgerId = resolved != null &&
-          allLedgers.any((ledger) => ledger.id == resolved)
+          writableLedgers.any((ledger) => ledger.id == resolved)
       ? resolved
-      : fallbackLedgerId;
-  final incomeCategories = await repo.getUsableCategories('income');
-  final expenseCategories = await repo.getUsableCategories('expense');
+      : (writableLedgers.firstOrNull?.id ?? preferredLedgerId);
+  final incomeCategories = (await repo.getUsableCategories('income'))
+      .where((cat) => cat.name != '平账')
+      .toList();
+  final expenseCategories = (await repo.getUsableCategories('expense'))
+      .where((cat) => cat.name != '平账')
+      .toList();
   return _ReconcilePreload(
     defaultLedgerId: defaultLedgerId,
-    writableLedgers: writableLedgers.isEmpty ? allLedgers : writableLedgers,
+    writableLedgers: writableLedgers,
     incomeCategories: incomeCategories,
     expenseCategories: expenseCategories,
   );
@@ -208,25 +209,28 @@ class _AccountReconcileSheetBodyState
   late int _ledgerId;
   int? _categoryId;
   late bool _creditOverpayment;
+  late bool _loanOverpayment;
+  late bool _canToggleLoanOverpayment;
   String? _errorText;
 
   bool get _hasInput => widget.fixedTargetBalance == null;
   bool get _isLoan => widget.accountType == 'loan';
   bool get _isCreditCard => widget.accountType == 'credit_card';
+  bool get _hasWritableLedger => widget.preload.writableLedgers.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     final isValuationStyle = isValuationStyleAccountType(widget.accountType);
-    _createTransaction = isValuationStyle;
+    _createTransaction = isValuationStyle && _hasWritableLedger;
     _excludeFromStats = isValuationStyle;
     _excludeFromBudget = isValuationStyle;
     _ledgerId = widget.preload.defaultLedgerId;
     _creditOverpayment = widget.currentBalance > 0;
+    _canToggleLoanOverpayment = _isLoan && widget.currentBalance > 0;
+    _loanOverpayment = _canToggleLoanOverpayment;
     final initialText = _isLoan
-        ? (widget.currentBalance < 0
-            ? widget.currentBalance.abs().toStringAsFixed(2)
-            : '0.00')
+        ? widget.currentBalance.abs().toStringAsFixed(2)
         : _isCreditCard
             ? widget.currentBalance.abs().toStringAsFixed(2)
             : widget.currentBalance.toStringAsFixed(2);
@@ -245,7 +249,9 @@ class _AccountReconcileSheetBodyState
     if (parsed == null || !parsed.isFinite) return null;
     if (_isLoan) {
       if (parsed < 0) return null;
-      return parsed == 0 ? 0.0 : -parsed.abs();
+      return _loanOverpayment
+          ? parsed.abs()
+          : (parsed == 0 ? 0.0 : -parsed.abs());
     }
     if (_isCreditCard) {
       if (parsed < 0) return null;
@@ -354,15 +360,16 @@ class _AccountReconcileSheetBodyState
       setState(() => _errorText = l.accountBalanceUnchanged);
       return;
     }
+    final effectiveCreateTx = createTx && _hasWritableLedger;
     Navigator.pop(
       context,
       AccountReconcileDecision(
         targetBalance: target,
-        createTransaction: createTx,
+        createTransaction: effectiveCreateTx,
         ledgerId: _ledgerId,
-        categoryId: createTx ? _categoryId : null,
-        excludeFromStats: createTx ? _excludeFromStats : false,
-        excludeFromBudget: createTx ? _excludeFromBudget : false,
+        categoryId: effectiveCreateTx ? _categoryId : null,
+        excludeFromStats: effectiveCreateTx ? _excludeFromStats : false,
+        excludeFromBudget: effectiveCreateTx ? _excludeFromBudget : false,
       ),
     );
   }
@@ -388,7 +395,10 @@ class _AccountReconcileSheetBodyState
     final targetText = target == null
         ? '—'
         : (_isLoan
-            ? formatReconcileAmount(target.abs(), widget.currency)
+            ? (target > 0
+                ? formatReconcileAmount(target, widget.currency,
+                    includePlus: true)
+                : formatReconcileAmount(target.abs(), widget.currency))
             : formatReconcileAmount(target, widget.currency));
     final diffText = delta == null
         ? '—'
@@ -460,6 +470,14 @@ class _AccountReconcileSheetBodyState
       ],
     );
 
+    final createDescription = switch ((_excludeFromStats, _excludeFromBudget)) {
+      (true, true) => l.accountReconcileCreateDescExcludeBoth(categoryLabel),
+      (true, false) => l.accountReconcileCreateDescExcludeStats(categoryLabel),
+      (false, true) => l.accountReconcileCreateDescExcludeBudget(categoryLabel),
+      (false, false) =>
+        l.accountReconcileCreateDescIncludeBoth(categoryLabel),
+    };
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -481,10 +499,28 @@ class _AccountReconcileSheetBodyState
               ),
               const SizedBox(height: 10),
             ],
+            if (_isLoan && _canToggleLoanOverpayment) ...[
+              BeeSegmented<bool>(
+                key: const ValueKey('reconcile-loan-kind'),
+                items: [
+                  BeeSegment(false, l.valuationCurrentDebt),
+                  BeeSegment(true, l.loanOverpayment),
+                ],
+                value: _loanOverpayment,
+                onChanged: (v) => setState(() {
+                  _loanOverpayment = v;
+                  _errorText = null;
+                  _syncCategoryDirection(_parsedTargetBalance());
+                }),
+              ),
+              const SizedBox(height: 10),
+            ],
             BeeField(
               key: const ValueKey('reconcile-target-input'),
               label: _isLoan
-                  ? l.valuationCurrentDebt
+                  ? (_loanOverpayment
+                      ? l.loanOverpayment
+                      : l.valuationCurrentDebt)
                   : l.accountBalanceAfterAdjustment,
               hint: _isLoan
                   ? l.valuationDebtHint
@@ -504,7 +540,7 @@ class _AccountReconcileSheetBodyState
                 _syncCategoryDirection(_parsedTargetBalance());
               }),
             ),
-            if (_isLoan) ...[
+            if (_isLoan && !_canToggleLoanOverpayment) ...[
               const SizedBox(height: 6),
               Text(
                 l.accountReconcileLoanInputHint,
@@ -544,15 +580,30 @@ class _AccountReconcileSheetBodyState
               BeeBalanceAdjustmentOption(
                 createTransaction: true,
                 title: l.accountBalanceAdjustmentCreate,
-                description: l.accountBalanceAdjustmentCreateMessage,
+                description: createDescription,
                 confirmLabel: l.accountBalanceAdjustmentConfirmCreate,
               ),
             ],
-            createTransaction: _createTransaction,
-            onModeChanged: (v) => setState(() => _createTransaction = v),
-            extraOptions: extraOptions,
+            createTransaction: _hasWritableLedger ? _createTransaction : false,
+            onModeChanged: (v) {
+              if (v && !_hasWritableLedger) return;
+              setState(() => _createTransaction = v);
+            },
+            extraOptions: _hasWritableLedger ? extraOptions : null,
             onConfirm: _handleConfirm,
           ),
+          if (!_hasWritableLedger) ...[
+            const SizedBox(height: 10),
+            Text(
+              l.accountReconcileNoWritableLedgerHint,
+              key: const ValueKey('reconcile-no-writable-ledger-hint'),
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.45,
+                color: Theme.of(context).hintColor,
+              ),
+            ),
+          ],
         ],
       ),
     );

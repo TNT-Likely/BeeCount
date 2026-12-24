@@ -3,10 +3,14 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/shared/selectors/account_selector.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
+import 'package:beecount/pages/transaction/recording/bindings/recording_save.dart';
 import 'package:beecount/pages/transaction/recording/bindings/transfer_form.dart';
 import 'package:beecount/pages/transaction/recording/bindings/transfer_inline_accounts.dart';
+import 'package:beecount/pages/transaction/recurring/bindings/recurring_editor_controls.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
+import 'package:beecount_business_ui/recurring_editor.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -502,6 +506,450 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('招商储蓄卡'), findsOneWidget);
       expect(find.text('工行三年定存'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    _layeringTest('共享账本作用域隔离：Editor 绝不钉回个人账户或他本账户，个人账本绝不钉回 synthetic 账户',
+        (tester) async {
+      await db.customStatement(
+          "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
+          "(2, '共享账本A', 'CNY', 1, 'editor', 'shared-ledger-a'), "
+          "(3, '共享账本B', 'CNY', 1, 'editor', 'shared-ledger-b')");
+      await db.customStatement(
+          "INSERT INTO shared_ledger_accounts "
+          "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, hidden, exclude_from_total, updated_at) VALUES "
+          "('shared-ledger-a', 'acc-a-normal', 'A公用卡', 'bank_card', 'CNY', 1000.0, 0, 0, 1700000000), "
+          "('shared-ledger-a', 'acc-a-excl', 'A私密基金', 'investment', 'CNY', 9999.0, 0, 1, 1700000000), "
+          "('shared-ledger-b', 'acc-b-other', 'B共享卡', 'bank_card', 'CNY', 5000.0, 0, 0, 1700000000)");
+      final synthAExcl = syntheticIdForSyncId('acc-a-excl');
+      final synthBOther = syntheticIdForSyncId('acc-b-other');
+
+      // 1. Editor 在共享账本 A 中即使 pinnedAccountId 传入个人账户(1) 或 selectedAccountId 传入共享账本 B(synthBOther)，均不泄漏
+      await tester.pumpWidget(ProviderScope(
+        overrides: [repositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: AccountSelector(
+                expandedPicker: true,
+                selectedAccountId: synthBOther,
+                pinnedAccountId: 1,
+                ledgerId: 2,
+                filterCurrency: 'CNY',
+                onAccountSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('A公用卡'), findsOneWidget);
+      expect(find.text('招商储蓄卡'), findsNothing);
+      expect(find.text('B共享卡'), findsNothing);
+      expect(find.text('A私密基金'), findsNothing);
+
+      // 2. Editor 在共享账本 A 中钉住本账本 Owner 的 excludeFromTotal 账户（编辑历史交易），可正常回显
+      await tester.pumpWidget(ProviderScope(
+        overrides: [repositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: AccountSelector(
+                expandedPicker: true,
+                selectedAccountId: synthAExcl,
+                pinnedAccountId: synthAExcl,
+                ledgerId: 2,
+                filterCurrency: 'CNY',
+                onAccountSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('A私密基金'), findsOneWidget);
+
+      // 3. 个人账本(1) 即使传入 synthetic 账户也不得钉入
+      await tester.pumpWidget(ProviderScope(
+        overrides: [repositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: AccountSelector(
+                expandedPicker: true,
+                selectedAccountId: synthBOther,
+                pinnedAccountId: synthAExcl,
+                ledgerId: 1,
+                filterCurrency: 'CNY',
+                onAccountSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('招商储蓄卡'), findsOneWidget);
+      expect(find.text('A私密基金'), findsNothing);
+      expect(find.text('B共享卡'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    _layeringTest('共享账本 Editor：默认账户返回 null、写入守卫拦截个人账户，历史 excludeFromTotal 转账支持编辑/复制',
+        (tester) async {
+      await db.customStatement(
+          "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
+          "(2, '共享账本A', 'CNY', 1, 'editor', 'shared-ledger-a'), "
+          "(3, '共享账本B', 'CNY', 1, 'editor', 'shared-ledger-b')");
+      await db.customStatement(
+          "INSERT INTO shared_ledger_categories "
+          "(ledger_sync_id, sync_id, name, kind, icon, sort_order, level, icon_type, updated_at) VALUES "
+          "('shared-ledger-a', 'cat-a-food', '餐饮', 'expense', 'utensils', 0, 1, 'material', 1700000000)");
+      await db.customStatement(
+          "INSERT INTO shared_ledger_accounts "
+          "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, hidden, exclude_from_total, updated_at) VALUES "
+          "('shared-ledger-a', 'acc-a-normal', 'A公用卡', 'bank_card', 'CNY', 1000.0, 0, 0, 1700000000), "
+          "('shared-ledger-a', 'acc-a-excl', 'A私密基金', 'investment', 'CNY', 9999.0, 0, 1, 1700000000), "
+          "('shared-ledger-b', 'acc-b-other', 'B共享卡', 'bank_card', 'CNY', 5000.0, 0, 0, 1700000000)");
+
+      final synthANormal = syntheticIdForSyncId('acc-a-normal');
+      final synthAExcl = syntheticIdForSyncId('acc-a-excl');
+      final synthBOther = syntheticIdForSyncId('acc-b-other');
+      final synthCat = Category(
+        id: syntheticIdForSyncId('cat-a-food'),
+        name: '餐饮',
+        kind: 'expense',
+        icon: 'utensils',
+        sortOrder: 0,
+        parentId: null,
+        level: 1,
+        iconType: 'material',
+        customIconPath: null,
+        communityIconId: null,
+        syncId: 'cat-a-food',
+      );
+
+      late WidgetRef capturedRef;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(repo),
+          currentLedgerIdProvider.overrideWith((ref) => 2),
+          defaultExpenseAccountIdProvider.overrideWith((ref) async => 1),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(),
+          home: Consumer(builder: (context, ref, _) {
+            capturedRef = ref;
+            return const SizedBox.shrink();
+          }),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // 1. defaultRecordingAccount：个人账本返回 1，他人共享账本返回 null
+      expect(await defaultRecordingAccount(capturedRef, 'expense', 1), 1);
+      expect(await defaultRecordingAccount(capturedRef, 'expense', 2), isNull);
+
+      // 2. persistRecordingDraft：向 Editor 共享账本写入个人账户(id=1) 被写时守卫拦截
+      await expectLater(
+        () => persistRecordingDraft(
+          capturedRef,
+          ledgerId: 2,
+          category: synthCat,
+          kind: 'expense',
+          result: (
+            amount: 50.0,
+            continueAdding: false,
+            note: null,
+            date: DateTime(2026, 12, 24),
+            accountId: 1,
+            tagIds: const <int>[],
+            pendingAttachments: const [],
+            excludeFromStats: false,
+            excludeFromBudget: false,
+            currencyCode: 'CNY',
+            nativeAmount: 50.0,
+          ),
+          editingId: null,
+          onCreated: (_) {},
+        ),
+        throwsStateError,
+      );
+
+      // 3. transferInlineAccountsProvider：未钉住时不露出 Owner excludeFromTotal；钉住后允许编辑/复制
+      final unpinned = await capturedRef.read(transferInlineAccountsProvider((
+        ledgerId: 2,
+        fromPin: null,
+        toPin: null,
+      )).future);
+      expect(unpinned.map((a) => a.id), [synthANormal]);
+
+      final pinnedExcl = await capturedRef.read(transferInlineAccountsProvider((
+        ledgerId: 2,
+        fromPin: synthAExcl,
+        toPin: synthANormal,
+      )).future);
+      expect(pinnedExcl.map((a) => a.id).toSet(), {synthANormal, synthAExcl});
+
+      // 钉住个人账户(1) 或他本 synthetic(synthBOther) 均被作用域拦截
+      final badPins = await capturedRef.read(transferInlineAccountsProvider((
+        ledgerId: 2,
+        fromPin: 1,
+        toPin: synthBOther,
+      )).future);
+      expect(badPins.map((a) => a.id), [synthANormal]);
+
+      // 4. validateTransferInlineWrite：钉住本账本 excludeFromTotal 通过，跨作用域均拦截
+      await validateTransferInlineWrite(
+        capturedRef,
+        ledgerId: 2,
+        fromAccountId: synthAExcl,
+        toAccountId: synthANormal,
+        amount: 100,
+        currencyCode: 'CNY',
+        nativeAmount: 100,
+        editingId: null,
+        pinnedAccountIds: {synthAExcl},
+      );
+      await expectLater(
+        () => validateTransferInlineWrite(
+          capturedRef,
+          ledgerId: 2,
+          fromAccountId: 1,
+          toAccountId: synthANormal,
+          amount: 100,
+          currencyCode: 'CNY',
+          nativeAmount: 100,
+          editingId: null,
+          pinnedAccountIds: {1},
+        ),
+        throwsStateError,
+      );
+      await expectLater(
+        () => validateTransferInlineWrite(
+          capturedRef,
+          ledgerId: 2,
+          fromAccountId: synthBOther,
+          toAccountId: synthANormal,
+          amount: 100,
+          currencyCode: 'CNY',
+          nativeAmount: 100,
+          editingId: null,
+          pinnedAccountIds: {synthBOther},
+        ),
+        throwsStateError,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    _layeringTest('隐私模式 hideAmountsProvider 在 AccountSelector / TransferForm / 周期账单选择器掩码余额',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await db.customStatement(
+          "INSERT INTO ledgers (id, name, currency, is_shared, my_role, sync_id) VALUES "
+          "(2, '共享账本', 'CNY', 1, 'editor', 'shared-priv')");
+      await db.customStatement(
+          "INSERT INTO shared_ledger_accounts "
+          "(ledger_sync_id, sync_id, name, account_type, currency, initial_balance, updated_at) VALUES "
+          "('shared-priv', 'shared-priv-1', '共享卡', 'bank_card', 'CNY', 7777.0, 1700000000)");
+
+      // 1. AccountSelector（个人账户显示 ••••，隐藏真实金额）
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          repositoryProvider.overrideWithValue(repo),
+          hideAmountsProvider.overrideWith((ref) => true),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: AccountSelector(
+                expandedPicker: true,
+                selectedAccountId: 1,
+                ledgerId: 1,
+                filterCurrency: 'CNY',
+                onAccountSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('••••'), findsWidgets);
+      expect(find.textContaining('10000'), findsNothing);
+
+      // 2. AccountSelector（共享账本 synthetic 账户保持空余额，不展示 ••••）
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          repositoryProvider.overrideWithValue(repo),
+          hideAmountsProvider.overrideWith((ref) => true),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              height: 500,
+              child: AccountSelector(
+                expandedPicker: true,
+                selectedAccountId: null,
+                ledgerId: 2,
+                filterCurrency: 'CNY',
+                onAccountSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('共享卡'), findsOneWidget);
+      expect(find.text('••••'), findsNothing);
+      expect(find.textContaining('7777'), findsNothing);
+
+      // 3. TransferForm 选择器掩码余额
+      final cnyLedger = Ledger(
+        id: 1,
+        name: '主账本',
+        currency: 'CNY',
+        type: 'personal',
+        createdAt: DateTime(2026, 1, 1),
+        myRole: 'owner',
+        memberCount: 1,
+        isShared: false,
+        monthStartDay: 1,
+      );
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          repositoryProvider.overrideWithValue(repo),
+          hideAmountsProvider.overrideWith((ref) => true),
+          currentLedgerProvider
+              .overrideWith((ref) => Stream<Ledger?>.value(cnyLedger)),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: TransferForm(onTransferComplete: () {}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find
+          .descendant(
+            of: find.byType(BeeTransferAccountPair),
+            matching: find.byType(BeeMenuRow),
+          )
+          .first);
+      await tester.pumpAndSettle();
+      expect(find.text('••••'), findsWidgets);
+      expect(find.textContaining('10000'), findsNothing);
+
+      // 4. RecurringEditorControls 选择器掩码余额，关闭取消保留已选隐藏账户，转账不允许不选转出账户
+      await db.customStatement(
+          "INSERT INTO accounts (id, name, currency, hidden, type, initial_balance, exclude_from_total, ledger_id) "
+          "VALUES (9, '已隐藏卡', 'CNY', 1, 'bank_card', 2500.0, 0, 1)");
+      final ruleId = await repo.addRecurringTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 99,
+        accountId: 9,
+        frequency: 'monthly',
+        interval: 1,
+        dayOfMonth: 10,
+        startDate: DateTime(2026, 12, 1),
+      );
+      final rule = (await repo.getAllRecurringTransactions())
+          .singleWhere((r) => r.id == ruleId);
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          repositoryProvider.overrideWithValue(repo),
+          hideAmountsProvider.overrideWith((ref) => true),
+          currentLedgerIdProvider.overrideWith((ref) => 1),
+          currentLedgerCurrencyProvider.overrideWithValue('CNY'),
+        ],
+        child: MaterialApp(
+          theme: beeTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: RecurringEditorControls(recurring: rule),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+          tester.element(find.byType(RecurringEditorControls)));
+
+      // 打开账户选择并直接关闭（取消），应保留已选隐藏账户及隐藏标记
+      BeeRecurringEditorForm currentForm() => tester
+          .widget<BeeRecurringEditorForm>(find.byType(BeeRecurringEditorForm));
+      expect(
+          currentForm().values[BeeRecurringEditorField.account]!.value,
+          '已隐藏卡${l.v4RecurringAccountHiddenBadge}');
+      currentForm().values[BeeRecurringEditorField.account]!.onSelect!();
+      await tester.pumpAndSettle();
+      expect(find.text('••••'), findsWidgets);
+      expect(find.textContaining('10000'), findsNothing);
+      await tester.tap(find.byType(CloseButton).last);
+      await tester.pumpAndSettle();
+      expect(
+          currentForm().values[BeeRecurringEditorField.account]!.value,
+          '已隐藏卡${l.v4RecurringAccountHiddenBadge}');
+
+      // 显式点击「不选择账户」才清空
+      currentForm().values[BeeRecurringEditorField.account]!.onSelect!();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.accountNone));
+      await tester.pumpAndSettle();
+      expect(currentForm().values[BeeRecurringEditorField.account]!.value,
+          l.accountNone);
+
+      // 切到转账后，转出账户选择器禁止「不选择账户」(allowUnset: false)
+      await tester.tap(find.text(l.transferTitle));
+      await tester.pumpAndSettle();
+      currentForm().values[BeeRecurringEditorField.account]!.onSelect!();
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+            of: find.byType(BeeAccountPicker),
+            matching: find.text(l.accountNone),
+          ),
+          findsNothing);
+      await tester.tap(find.byType(CloseButton).last);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   });

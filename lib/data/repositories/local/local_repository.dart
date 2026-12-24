@@ -1914,6 +1914,33 @@ class LocalRepository extends BaseRepository {
     });
   }
 
+  /// 静默创建账户（供从云端水合 / 全量拉取导入时使用，不登记 local_changes，
+  /// 同事务写入 hidden 与 excludeFromTotal）。
+  Future<int> createAccountWithoutChangeTracking({
+    required int ledgerId,
+    required String name,
+    String type = 'cash',
+    String currency = 'CNY',
+    double initialBalance = 0.0,
+    bool hidden = false,
+    bool excludeFromTotal = false,
+  }) async {
+    return db.transaction(() async {
+      final id = await _accountRepo.createAccount(
+        ledgerId: ledgerId,
+        name: name,
+        type: type,
+        currency: currency,
+        initialBalance: initialBalance,
+        excludeFromTotal: excludeFromTotal,
+      );
+      if (hidden) {
+        await _accountRepo.setAccountHidden(id, true);
+      }
+      return id;
+    });
+  }
+
   @override
   Future<int> upsertAccount({
     required String name,
@@ -2010,13 +2037,15 @@ class LocalRepository extends BaseRepository {
   }) async {
     // 纯本地原子事务：严禁在锁内发起任何网络/汇率 HTTP 请求。
     return db.transaction(() async {
-      final ledger = await getLedgerById(ledgerId);
-      if (ledger == null) {
-        throw StateError(resolveAppLocalizations(null).ledgerMissing);
-      }
-      if (ledger.isShared && ledger.myRole != 'owner') {
-        throw StateError(
-            resolveAppLocalizations(null).sharedLedgerBalanceRestricted);
+      if (createBalanceAdjustment) {
+        final ledger = await getLedgerById(ledgerId);
+        if (ledger == null) {
+          throw StateError(resolveAppLocalizations(null).ledgerMissing);
+        }
+        if (ledger.isShared && ledger.myRole != 'owner') {
+          throw StateError(
+              resolveAppLocalizations(null).sharedLedgerBalanceRestricted);
+        }
       }
 
       final account = await getAccount(accountId);
@@ -2026,6 +2055,7 @@ class LocalRepository extends BaseRepository {
       final oldBalance = await getAccountBalance(accountId);
       final difference = targetBalance - oldBalance;
       if (difference.abs() < 0.0000001) {
+        await _accountRepo.dismissLegacyValuationNotice(accountId);
         return AccountBalanceUpdateResult(
           oldBalance: oldBalance,
           newBalance: oldBalance,
@@ -2054,6 +2084,7 @@ class LocalRepository extends BaseRepository {
           happenedAt: happenedAt ?? DateTime.now(),
           note: resolvedNote,
         );
+        await _accountRepo.dismissLegacyValuationNotice(accountId);
         return AccountBalanceUpdateResult(
           oldBalance: oldBalance,
           newBalance: targetBalance,
@@ -2067,6 +2098,7 @@ class LocalRepository extends BaseRepository {
       final newInitialBalance =
           targetBalance - (oldBalance - account.initialBalance);
       await updateAccount(accountId, initialBalance: newInitialBalance);
+      await _accountRepo.dismissLegacyValuationNotice(accountId);
       return AccountBalanceUpdateResult(
         oldBalance: oldBalance,
         newBalance: targetBalance,

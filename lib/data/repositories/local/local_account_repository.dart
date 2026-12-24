@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
@@ -188,6 +190,17 @@ class LocalAccountRepository implements AccountRepository {
     bool? hidden,
     bool? excludeFromTotal,
   }) async {
+    if (type != null) {
+      final existing = await getAccount(id);
+      if (existing != null &&
+          type != existing.type &&
+          !canSwitchAccountType(existing.type, type)) {
+        throw ArgumentError(
+          'Cannot switch account type across asset and liability polarity: '
+          '${existing.type} -> $type',
+        );
+      }
+    }
     await (db.update(db.accounts)..where((a) => a.id.equals(id))).write(
       AccountsCompanion(
         name: name != null ? d.Value(name) : const d.Value.absent(),
@@ -773,79 +786,165 @@ class LocalAccountRepository implements AccountRepository {
     );
   }
 
+  /// 批量计算一组账户在 [startDate, endDate]（闭区间，含当天全天流水）的每日收盘余额。
+  ///
+  /// - 仅查询一次 `_sharedLedgerIds()` 排除他人共享账本流水；
+  /// - 按 300 账户分片，仅执行 2 条命中 `(account_id, happened_at)` 与
+  ///   `(to_account_id, happened_at)` 复合索引的批量查询（彻底消除 3N+1 循环）；
+  /// - 在内存中以 O(T + A × D) 完成按日增量分桶与前缀和聚合。
+  Future<({List<DateTime> dates, List<Float64List> balancesByAccount})>
+      _computeAccountsDailyBalances(
+    List<Account> accounts, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final startDay = DateTime(startDate.year, startDate.month, startDate.day);
+    final endDay = DateTime(endDate.year, endDate.month, endDate.day);
+    if (startDay.isAfter(endDay)) {
+      return (dates: const <DateTime>[], balancesByAccount: const <Float64List>[]);
+    }
+
+    final startUtc = DateTime.utc(startDay.year, startDay.month, startDay.day);
+    final endUtc = DateTime.utc(endDay.year, endDay.month, endDay.day);
+    final dayCount = endUtc.difference(startUtc).inDays + 1;
+    final dates = List<DateTime>.generate(
+      dayCount,
+      (i) => DateTime(startDay.year, startDay.month, startDay.day + i),
+      growable: false,
+    );
+    if (accounts.isEmpty) {
+      return (dates: dates, balancesByAccount: const <Float64List>[]);
+    }
+
+    // endDate 语义为「含当天全天」：使用次日 00:00:00 作为严格上界。
+    final endExclusive = DateTime(endDay.year, endDay.month, endDay.day + 1);
+    final sharedIds = await _sharedLedgerIds();
+
+    final indexByAccountId = <int, int>{};
+    final opening = Float64List(accounts.length);
+    final dailyBuffers = List<Float64List>.generate(
+      accounts.length,
+      (_) => Float64List(dayCount),
+      growable: false,
+    );
+    for (var i = 0; i < accounts.length; i++) {
+      indexByAccountId[accounts[i].id] = i;
+      opening[i] = accounts[i].initialBalance;
+    }
+
+    void applyDelta(int accountId, DateTime happenedAt, double delta) {
+      final aIdx = indexByAccountId[accountId];
+      if (aIdx == null || delta == 0.0) return;
+      final localAt = happenedAt.isUtc ? happenedAt.toLocal() : happenedAt;
+      final dayIdx = DateTime.utc(localAt.year, localAt.month, localAt.day)
+          .difference(startUtc)
+          .inDays;
+      if (dayIdx < 0) {
+        opening[aIdx] += delta;
+      } else if (dayIdx < dayCount) {
+        dailyBuffers[aIdx][dayIdx] += delta;
+      }
+    }
+
+    final accountIds = accounts.map((a) => a.id).toList(growable: false);
+    const chunkSize = 300;
+    for (var start = 0; start < accountIds.length; start += chunkSize) {
+      final end = (start + chunkSize > accountIds.length)
+          ? accountIds.length
+          : start + chunkSize;
+      final chunk = accountIds.sublist(start, end);
+
+      // 查询 1：作为主账户（account_id IN (...)）的收入 / 支出 / 转出
+      final outRows = await (db.selectOnly(db.transactions)
+            ..addColumns([
+              db.transactions.accountId,
+              db.transactions.type,
+              db.transactions.amount,
+              db.transactions.happenedAt,
+              db.transactions.ledgerId,
+            ])
+            ..where(
+              db.transactions.accountId.isIn(chunk) &
+                  db.transactions.happenedAt.isSmallerThanValue(endExclusive),
+            ))
+          .get();
+      for (final row in outRows) {
+        final ledgerId = row.read(db.transactions.ledgerId)!;
+        if (sharedIds.contains(ledgerId)) continue;
+        final aid = row.read(db.transactions.accountId);
+        if (aid == null) continue;
+        final type = row.read(db.transactions.type)!;
+        final amount = row.read(db.transactions.amount)!;
+        final happenedAt = row.read(db.transactions.happenedAt)!;
+        final double delta;
+        if (type == 'income') {
+          delta = amount;
+        } else if (type == 'expense' || type == 'transfer') {
+          delta = -amount;
+        } else {
+          continue;
+        }
+        applyDelta(aid, happenedAt, delta);
+      }
+
+      // 查询 2：作为转入账户（to_account_id IN (...)）的转账转入
+      final inRows = await (db.selectOnly(db.transactions)
+            ..addColumns([
+              db.transactions.toAccountId,
+              db.transactions.amount,
+              db.transactions.happenedAt,
+              db.transactions.ledgerId,
+            ])
+            ..where(
+              db.transactions.toAccountId.isIn(chunk) &
+                  db.transactions.happenedAt.isSmallerThanValue(endExclusive) &
+                  db.transactions.type.equals('transfer'),
+            ))
+          .get();
+      for (final row in inRows) {
+        final ledgerId = row.read(db.transactions.ledgerId)!;
+        if (sharedIds.contains(ledgerId)) continue;
+        final toAid = row.read(db.transactions.toAccountId);
+        if (toAid == null) continue;
+        final amount = row.read(db.transactions.amount)!;
+        final happenedAt = row.read(db.transactions.happenedAt)!;
+        applyDelta(toAid, happenedAt, amount);
+      }
+    }
+
+    // 原地前缀和：将每日净变动缓冲转为每日收盘余额
+    for (var i = 0; i < accounts.length; i++) {
+      var running = opening[i];
+      final buffer = dailyBuffers[i];
+      for (var d = 0; d < dayCount; d++) {
+        running += buffer[d];
+        buffer[d] = running;
+      }
+    }
+
+    return (dates: dates, balancesByAccount: dailyBuffers);
+  }
+
   @override
   Future<List<({DateTime date, double balance})>> getAccountDailyBalances(
-    int accountId, {required DateTime startDate, required DateTime endDate}) async {
+    int accountId, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
     final account = await getAccount(accountId);
     if (account == null) return [];
 
-    // 获取 endDate **当天结束**之前的所有交易(按日期升序,排除共享账本)。
-    // endDate 语义是「含当天」:调用方(trendTodayAnchor)传当天 0 点,若用
-    // <= endDate 会把当天发生的交易全部截掉 —— 趋势终点永远停在"昨晚为止",
-    // 今天记的账不进趋势线。
-    final endExclusive = DateTime(endDate.year, endDate.month, endDate.day)
-        .add(const Duration(days: 1));
-    final sharedIds = await _sharedLedgerIds();
-    final allTxs = await (db.select(db.transactions)
-          ..where((t) => t.accountId.equals(accountId) | t.toAccountId.equals(accountId))
-          ..where((t) => t.happenedAt.isSmallerThanValue(endExclusive))
-          ..where((t) => t.ledgerId.isNotIn(sharedIds))
-          ..orderBy([(t) => d.OrderingTerm(expression: t.happenedAt)]))
-        .get();
-
-    // 计算 startDate 之前的余额
-    double runningBalance = account.initialBalance;
-    int txIndex = 0;
-
-    // 先累加 startDate 之前的交易
-    while (txIndex < allTxs.length && allTxs[txIndex].happenedAt.isBefore(startDate)) {
-      final tx = allTxs[txIndex];
-      if (tx.accountId == accountId) {
-        if (tx.type == 'income') {
-          runningBalance += tx.amount;
-        } else if (tx.type == 'expense') {
-          runningBalance -= tx.amount;
-        } else if (tx.type == 'transfer') {
-          runningBalance -= tx.amount;
-        }
-      }
-      if (tx.toAccountId == accountId && tx.type == 'transfer') {
-        runningBalance += tx.amount;
-      }
-      txIndex++;
-    }
-
-    // 按天填充
-    final result = <({DateTime date, double balance})>[];
-    var currentDate = DateTime(startDate.year, startDate.month, startDate.day);
-    final end = DateTime(endDate.year, endDate.month, endDate.day);
-
-    while (!currentDate.isAfter(end)) {
-      final nextDate = currentDate.add(const Duration(days: 1));
-
-      // 累加当天的交易
-      while (txIndex < allTxs.length && allTxs[txIndex].happenedAt.isBefore(nextDate)) {
-        final tx = allTxs[txIndex];
-        if (tx.accountId == accountId) {
-          if (tx.type == 'income') {
-            runningBalance += tx.amount;
-          } else if (tx.type == 'expense') {
-            runningBalance -= tx.amount;
-          } else if (tx.type == 'transfer') {
-            runningBalance -= tx.amount;
-          }
-        }
-        if (tx.toAccountId == accountId && tx.type == 'transfer') {
-          runningBalance += tx.amount;
-        }
-        txIndex++;
-      }
-
-      result.add((date: currentDate, balance: runningBalance));
-      currentDate = nextDate;
-    }
-
-    return result;
+    final computed = await _computeAccountsDailyBalances(
+      [account],
+      startDate: startDate,
+      endDate: endDate,
+    );
+    if (computed.dates.isEmpty) return [];
+    final balances = computed.balancesByAccount.first;
+    return [
+      for (var i = 0; i < computed.dates.length; i++)
+        (date: computed.dates[i], balance: balances[i]),
+    ];
   }
 
   @override
@@ -964,33 +1063,18 @@ class LocalAccountRepository implements AccountRepository {
     final accounts = await _accountsCountedInTotal();
     if (accounts.isEmpty) return [];
 
-    // 获取每个账户的每日余额
-    final allBalances = <int, List<({DateTime date, double balance})>>{};
-    for (final account in accounts) {
-      allBalances[account.id] = await getAccountDailyBalances(
-        account.id,
-        startDate: startDate,
-        endDate: endDate,
-      );
-    }
-
-    // 按日聚合
+    final computed = await _computeAccountsDailyBalances(
+      accounts,
+      startDate: startDate,
+      endDate: endDate,
+    );
     final result = <({DateTime date, double balance})>[];
-    var currentDate = DateTime(startDate.year, startDate.month, startDate.day);
-    final end = DateTime(endDate.year, endDate.month, endDate.day);
-    int dayIndex = 0;
-
-    while (!currentDate.isAfter(end)) {
+    for (var dayIndex = 0; dayIndex < computed.dates.length; dayIndex++) {
       double dayTotal = 0.0;
-      for (final account in accounts) {
-        final balances = allBalances[account.id]!;
-        if (dayIndex < balances.length) {
-          dayTotal += balances[dayIndex].balance;
-        }
+      for (var i = 0; i < accounts.length; i++) {
+        dayTotal += computed.balancesByAccount[i][dayIndex];
       }
-      result.add((date: currentDate, balance: dayTotal));
-      currentDate = currentDate.add(const Duration(days: 1));
-      dayIndex++;
+      result.add((date: computed.dates[dayIndex], balance: dayTotal));
     }
 
     return result;
@@ -1006,35 +1090,39 @@ class LocalAccountRepository implements AccountRepository {
     final accounts = await _accountsCountedInTotal();
     if (accounts.isEmpty) return [];
 
-    final allBalances = <int, List<({DateTime date, double balance})>>{};
+    // 折算到主币种:缺汇率的币种整条剔除(与净资产卡同口径,绝不按 1.0 裸加)。
+    final ratedAccounts = <Account>[];
+    final rates = <double>[];
     for (final account in accounts) {
-      allBalances[account.id] =
-          await getAccountDailyBalances(account.id, startDate: startDate, endDate: endDate);
+      final rate = ratesToBase[account.currency.toUpperCase()];
+      if (rate == null) continue;
+      ratedAccounts.add(account);
+      rates.add(rate);
     }
 
-    final result = <({DateTime date, double assets, double liabilities, double net})>[];
-    var currentDate = DateTime(startDate.year, startDate.month, startDate.day);
-    final end = DateTime(endDate.year, endDate.month, endDate.day);
-    int dayIndex = 0;
-    while (!currentDate.isAfter(end)) {
+    final computed = await _computeAccountsDailyBalances(
+      ratedAccounts,
+      startDate: startDate,
+      endDate: endDate,
+    );
+    final result =
+        <({DateTime date, double assets, double liabilities, double net})>[];
+    for (var dayIndex = 0; dayIndex < computed.dates.length; dayIndex++) {
       double assets = 0.0, liabilities = 0.0;
-      for (final account in accounts) {
-        final balances = allBalances[account.id]!;
-        if (dayIndex < balances.length) {
-          // 折算到主币种:缺汇率的币种整条剔除(与净资产卡同口径,绝不按 1.0 裸加)。
-          final rate = ratesToBase[account.currency.toUpperCase()];
-          if (rate == null) continue;
-          final bal = balances[dayIndex].balance * rate;
-          if (isAssetBalance(account.type, bal)) {
-            assets += bal;
-          } else {
-            liabilities += bal;
-          }
+      for (var i = 0; i < ratedAccounts.length; i++) {
+        final bal = computed.balancesByAccount[i][dayIndex] * rates[i];
+        if (isAssetBalance(ratedAccounts[i].type, bal)) {
+          assets += bal;
+        } else {
+          liabilities += bal;
         }
       }
-      result.add((date: currentDate, assets: assets, liabilities: liabilities, net: assets + liabilities));
-      currentDate = currentDate.add(const Duration(days: 1));
-      dayIndex++;
+      result.add((
+        date: computed.dates[dayIndex],
+        assets: assets,
+        liabilities: liabilities,
+        net: assets + liabilities,
+      ));
     }
     return result;
   }

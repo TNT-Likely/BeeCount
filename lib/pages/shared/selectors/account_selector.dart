@@ -84,10 +84,22 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     }
   }
 
-  Future<Account?> _lookupAccountById(BaseRepository repo, int id) async {
-    if (id < 0 && repo is LocalRepository) {
-      return repo.db.findAccountBySyntheticId(id);
+  Future<Account?> _lookupPinnedAccount(
+    BaseRepository repo,
+    int id, {
+    required bool isEditorInShared,
+    required String? ledgerSyncId,
+  }) async {
+    if (isEditorInShared) {
+      if (id >= 0) return null;
+      if (repo is! LocalRepository ||
+          ledgerSyncId == null ||
+          ledgerSyncId.isEmpty) {
+        return null;
+      }
+      return repo.db.findAccountBySyntheticId(id, ledgerSyncId: ledgerSyncId);
     }
+    if (id < 0) return null;
     return repo.getAccount(id);
   }
 
@@ -111,10 +123,14 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
 
       // §7 共享账本 picker 过滤:Editor + 共享账本 → 只看 Owner mirror 账户;
       // 单人账本 / Owner 视角 → 排除 mirror 账户(只看自己 user-global)
+      LedgerPickerContext? ctx;
       if (repo is LocalRepository) {
-        final ctx = await repo.db.loadLedgerPickerContext(widget.ledgerId);
+        ctx = await repo.db.loadLedgerPickerContext(widget.ledgerId);
         allAccounts = await repo.db.filterAccountsForLedger(allAccounts, ctx);
       }
+      final isEditorInShared =
+          ctx?.isEditorInShared ?? (ledger.isShared && ledger.myRole != 'owner');
+      final ledgerSyncId = ctx?.ledgerSyncId ?? ledger.syncId;
 
       // v30:过滤币种 = 显式传入(记账所选币种)?? 账本本位币(旧行为)
       final wanted = (widget.filterCurrency ?? ledger.currency).toUpperCase();
@@ -124,6 +140,8 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
 
       // 无条件钉住:同时覆盖编辑历史交易(含已隐藏账户 #240 E1)、共享历史账单
       // 以及 #757 AI 任务中心待确认草稿预选的任意账户。
+      // 严格隔离共享账本作用域：Editor 视角绝不钉回个人账户(id >= 0)或其他共享
+      // 账本的 synthetic 账户；非 Editor 视角绝不钉回 synthetic 账户(id < 0)。
       // 仅对「已隐藏」或「匹配当前币种」的缺失账户补回,避免切换币种后把旧币种
       // 非隐藏账户误塞回新币种列表。
       final pinCandidates = <int>{
@@ -133,7 +151,12 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       };
       for (final pinId in pinCandidates) {
         if (accounts.any((a) => a.id == pinId)) continue;
-        final pinned = await _lookupAccountById(repo, pinId);
+        final pinned = await _lookupPinnedAccount(
+          repo,
+          pinId,
+          isEditorInShared: isEditorInShared,
+          ledgerSyncId: ledgerSyncId,
+        );
         if (pinned != null &&
             (pinned.hidden || pinned.currency.toUpperCase() == wanted)) {
           accounts = [...accounts, pinned];
@@ -220,8 +243,9 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     }
   }
 
-  String _formatBalance(Account account) {
+  String _formatBalance(Account account, {required bool hideAmounts}) {
     if (account.id < 0) return '';
+    if (hideAmounts) return '••••';
     final bal = _balances[account.id];
     if (bal == null) return '';
     final sign = bal < 0 ? '-' : '';
@@ -240,7 +264,10 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   }
 
   List<BeeAccountChoice> _buildGroupedChoices(
-      BuildContext context, List<Account> sortedAccounts) {
+    BuildContext context,
+    List<Account> sortedAccounts, {
+    required bool hideAmounts,
+  }) {
     final l10n = AppLocalizations.of(context);
     final byGroup = <AccountGroup, List<Account>>{
       for (final g in AccountGroup.values) g: <Account>[],
@@ -272,7 +299,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
           id: '${a.id}',
           name: a.name,
           currency: a.currency,
-          balance: _formatBalance(a),
+          balance: _formatBalance(a, hideAmounts: hideAmounts),
           detail: _formatDetail(context, a),
           icon: AccountTypeIcon(type: a.type, size: 24),
           groupId: group.name,
@@ -289,11 +316,16 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   Widget _buildGroupedPicker(
     BuildContext context,
     List<Account> sortedAccounts, {
+    required bool hideAmounts,
     required ValueChanged<String?> onSelected,
   }) {
     final l10n = AppLocalizations.of(context);
     return BeeAccountPicker(
-      accounts: _buildGroupedChoices(context, sortedAccounts),
+      accounts: _buildGroupedChoices(
+        context,
+        sortedAccounts,
+        hideAmounts: hideAmounts,
+      ),
       currency: widget.filterCurrency ?? '',
       // All filtering and historical/AI draft pinning has already happened above.
       filterByCurrency: false,
@@ -308,6 +340,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   Future<void> _openMoreAccountsSheet(List<Account> sortedAccounts) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context);
+    final hideAmounts = ref.read(hideAmountsProvider);
     final result = await showBeeSheet<String?>(
       context,
       title: l10n.accountSelectTitle,
@@ -316,6 +349,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
         child: _buildGroupedPicker(
           context,
           sortedAccounts,
+          hideAmounts: hideAmounts,
           onSelected: (id) => Navigator.pop(context, id ?? _unsetSentinel),
         ),
       ),
@@ -336,6 +370,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     ref.listen<int>(sharedResourceRefreshProvider, (prev, next) {
       if (prev != next) _loadAccounts();
     });
+    final hideAmounts = ref.watch(hideAmountsProvider);
     if (_isLoading) {
       final l10n = AppLocalizations.of(context);
       return BeeAccountStrip(
@@ -353,6 +388,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       return _buildGroupedPicker(
         context,
         sortedAccounts,
+        hideAmounts: hideAmounts,
         onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
       );
     }

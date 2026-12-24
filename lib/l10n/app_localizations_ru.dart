@@ -12423,4 +12423,39 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountSharedBalanceHidden => 'Shared account';
+
+  @override
+  String accountReconcileCreateDescExcludeBoth(String category) {
+    return 'Also records a \"$category\" transaction for audit history, excluded from income/expense and budget statistics.';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeStats(String category) {
+    return 'Also records a \"$category\" transaction, excluded from income/expense statistics but included in budgets.';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeBudget(String category) {
+    return 'Also records a \"$category\" transaction, included in income/expense statistics but excluded from budgets.';
+  }
+
+  @override
+  String accountReconcileCreateDescIncludeBoth(String category) {
+    return 'Also records a \"$category\" transaction, included in income/expense and budget statistics.';
+  }
+
+  @override
+  String get accountReconcileNoWritableLedgerHint => 'No owned ledger available. Only balance-only updates are supported until you create a personal ledger.';
+
+  @override
+  String get accountDetailNoOwnedLedgerHint => 'No owned ledger available. Please create a personal ledger before recording transactions for this account.';
+
+  @override
+  String get accountIncludedInNetWorth => 'Included in net worth, total assets/liabilities, composition, and net worth trends.';
+
+  @override
+  String get v4AssetsHiddenAllExcluded => 'All hidden accounts below are excluded from net worth.';
+
+  @override
+  String get v4AssetsHiddenPartialIncluded => 'Hidden accounts not marked as excluded remain included in net worth.';
 }

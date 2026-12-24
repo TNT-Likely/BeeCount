@@ -375,6 +375,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     if (!mounted) return;
 
     final l = AppLocalizations.of(context);
+    final hideAmounts = ref.read(hideAmountsProvider);
     final title = isFromAccount
         ? (_type == 'transfer' ? l.transferFromAccount : l.accountSelectTitle)
         : l.transferToAccount;
@@ -397,9 +398,13 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       for (final a in groupAccounts) {
         final isSharedSynthetic = a.id < 0;
         final bal = balances[a.id];
-        final balanceText = isSharedSynthetic || bal == null
+        final balanceText = isSharedSynthetic
             ? ''
-            : '${bal < 0 ? '-' : ''}${getCurrencySymbol(a.currency)}${bal.abs().toStringAsFixed(2)}';
+            : hideAmounts
+                ? '••••'
+                : bal == null
+                    ? ''
+                    : '${bal < 0 ? '-' : ''}${getCurrencySymbol(a.currency)}${bal.abs().toStringAsFixed(2)}';
         final detailParts = <String>[
           getAccountTypeLabel(context, a.type),
           if (a.excludeFromTotal) l.accountExcludedTag,
@@ -420,6 +425,7 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       }
     }
 
+    const unsetSentinel = '__unset__';
     final selectedStr = await showBeeSheet<String?>(
       context,
       title: title,
@@ -427,17 +433,18 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
         accounts: choices,
         currency: currency,
         filterByCurrency: false,
-        allowUnset: _type != 'transfer' || isFromAccount,
+        allowUnset: _type != 'transfer',
         selected: currentSelectedId?.toString(),
         searchLabel: l.commonSearch,
         emptyLabel: l.commonEmpty,
         unsetLabel: l.accountNone,
-        onSelected: (id) => Navigator.of(context).pop(id),
+        onSelected: (id) => Navigator.of(context).pop(id ?? unsetSentinel),
       ),
     );
 
-    if (!mounted) return;
-    final selected = selectedStr == null ? null : int.tryParse(selectedStr);
+    if (!mounted || selectedStr == null) return;
+    final selected =
+        selectedStr == unsetSentinel ? null : int.tryParse(selectedStr);
     setState(() {
       if (isFromAccount) {
         _selectedAccountId = selected;

@@ -88,6 +88,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final base = ref.watch(currentLedgerCurrencyProvider);
+    ref.watch(hideAmountsProvider);
     final query = (
       ledgerId: _ledgerId,
       fromPin: _reset ? null : widget.initialFromAccountId,
@@ -151,6 +152,7 @@ class TransferFormState extends ConsumerState<TransferForm> {
                   .read(repositoryProvider)
                   .getAccountBalancesBatch(accountIds: localIds);
           if (!mounted || !context.mounted) return;
+          final hideAmounts = ref.read(hideAmountsProvider);
 
           final byGroup = <AccountGroup, List<Account>>{
             for (final g in AccountGroup.values) g: <Account>[],
@@ -167,11 +169,19 @@ class TransferFormState extends ConsumerState<TransferForm> {
             for (final item in groupAccounts) {
               final isSharedSynthetic = item.id < 0;
               final bal = balances[item.id];
-              final balanceText = isSharedSynthetic || bal == null
+              final balanceText = isSharedSynthetic
                   ? ''
-                  : '${bal < 0 ? '-' : ''}${getCurrencySymbol(item.currency)}${bal.abs().toStringAsFixed(2)}';
+                  : hideAmounts
+                      ? '••••'
+                      : bal == null
+                          ? ''
+                          : '${bal < 0 ? '-' : ''}${getCurrencySymbol(item.currency)}${bal.abs().toStringAsFixed(2)}';
               final detail = item.hidden
-                  ? l.accountHiddenTag
+                  ? [
+                      l.accountHiddenTag,
+                      if (item.excludeFromTotal) l.accountExcludedTag,
+                      if (isSharedSynthetic) l.accountSharedBalanceHidden,
+                    ].join(' · ')
                   : [
                       getAccountTypeLabel(context, item.type),
                       if (item.excludeFromTotal) l.accountExcludedTag,

@@ -143,7 +143,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                   keyboardType: TextInputType.numberWithOptions(
                                       decimal: true, signed: !credit && !loan),
                                   validator: _validateBalance),
-                              if (loan && !_loanOverpayment) ...[
+                              if (loan && !_canToggleLoanOverpayment) ...[
                                 const SizedBox(height: 6),
                                 Text(
                                   l.accountReconcileLoanInputHint,
@@ -155,7 +155,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                   ),
                                 ),
                               ],
-                              if (loan && _loanOverpayment) ...[
+                              if (loan && _canToggleLoanOverpayment) ...[
                                 const SizedBox(height: 12),
                                 BeeSegmented<bool>(
                                     key: const ValueKey(

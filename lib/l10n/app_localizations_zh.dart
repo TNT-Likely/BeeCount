@@ -11889,6 +11889,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountSharedBalanceHidden => '共享可用';
+
+  @override
+  String accountReconcileCreateDescExcludeBoth(String category) {
+    return '同时新增一笔「$category」流水留痕，不计入收支与预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeStats(String category) {
+    return '同时新增一笔「$category」流水，不计入收支统计，计入预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeBudget(String category) {
+    return '同时新增一笔「$category」流水，计入收支统计，不计入预算统计。';
+  }
+
+  @override
+  String accountReconcileCreateDescIncludeBoth(String category) {
+    return '同时新增一笔「$category」流水，计入收支和预算统计。';
+  }
+
+  @override
+  String get accountReconcileNoWritableLedgerHint => '当前无自有可写账本，暂仅支持「仅修改余额」；创建个人账本后可生成平账流水。';
+
+  @override
+  String get accountDetailNoOwnedLedgerHint => '当前无自有可写账本，请先创建个人账本后再记录该账户流水。';
+
+  @override
+  String get accountIncludedInNetWorth => '该账户余额计入净资产、总资产/总负债、资产构成与净值趋势';
+
+  @override
+  String get v4AssetsHiddenAllExcluded => '以下隐藏账户均不计入净资产';
+
+  @override
+  String get v4AssetsHiddenPartialIncluded => '未设为不计入的隐藏账户仍计入净资产';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -23608,4 +23643,39 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountSharedBalanceHidden => '共享可用';
+
+  @override
+  String accountReconcileCreateDescExcludeBoth(String category) {
+    return '同時新增一筆「$category」流水留痕，不計入收支與預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeStats(String category) {
+    return '同時新增一筆「$category」流水，不計入收支統計，計入預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescExcludeBudget(String category) {
+    return '同時新增一筆「$category」流水，計入收支統計，不計入預算統計。';
+  }
+
+  @override
+  String accountReconcileCreateDescIncludeBoth(String category) {
+    return '同時新增一筆「$category」流水，計入收支和預算統計。';
+  }
+
+  @override
+  String get accountReconcileNoWritableLedgerHint => '目前無自有可寫帳本，暫僅支援「僅修改餘額」；建立個人帳本後可產生平帳流水。';
+
+  @override
+  String get accountDetailNoOwnedLedgerHint => '目前無自有可寫帳本，請先建立個人帳本後再記錄該帳戶流水。';
+
+  @override
+  String get accountIncludedInNetWorth => '該帳戶餘額計入淨資產、總資產/總負債、資產構成與淨值趨勢';
+
+  @override
+  String get v4AssetsHiddenAllExcluded => '以下隱藏帳戶均不計入淨資產';
+
+  @override
+  String get v4AssetsHiddenPartialIncluded => '未設為不計入的隱藏帳戶仍計入淨資產';
 }

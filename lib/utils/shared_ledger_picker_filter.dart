@@ -299,12 +299,22 @@ extension SharedLedgerPickerFilter on BeeDatabase {
   }
 
   /// 按 synthetic id 反查 Account。
-  Future<Account?> findAccountBySyntheticId(int id) async {
+  ///
+  /// 传入非空 [ledgerSyncId] 时仅在对应共享账本镜像内查找，防止 Editor 同时加入
+  /// 多个共享账本时跨账本误命中。
+  Future<Account?> findAccountBySyntheticId(
+    int id, {
+    String? ledgerSyncId,
+  }) async {
     if (id >= 0) {
       return (select(accounts)..where((a) => a.id.equals(id)))
           .getSingleOrNull();
     }
-    final all = await select(sharedLedgerAccounts).get();
+    final query = select(sharedLedgerAccounts);
+    if (ledgerSyncId != null && ledgerSyncId.isNotEmpty) {
+      query.where((t) => t.ledgerSyncId.equals(ledgerSyncId));
+    }
+    final all = await query.get();
     for (final s in all) {
       if (syntheticIdForSyncId(s.syncId) == id) {
         return _sharedAccountAsMain(s);

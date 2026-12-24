@@ -876,4 +876,144 @@ void main() {
     expect(tester.takeException(), isNull);
     await close(tester);
   });
+
+  testWidgets('溢缴贷款在编辑页切到「当前欠款」后仍保留切换分段控件，可来回切换并保存', (tester) async {
+    final overpaidId = await repo.createAccount(
+        ledgerId: 1, name: '溢缴房贷', type: 'loan', initialBalance: 500);
+    await open(tester, account: await repo.getAccount(overpaidId));
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+
+    final seg = find.byKey(const ValueKey('account-loan-balance-kind'));
+    expect(seg, findsOneWidget);
+
+    // 切到「当前欠款」时分段控件保持挂载，不会消失
+    await tester.tap(find.descendant(
+        of: seg, matching: find.text(l.valuationCurrentDebt)));
+    await tester.pumpAndSettle();
+    expect(seg, findsOneWidget);
+
+    // 可再切回「贷款溢缴」
+    await tester.tap(
+        find.descendant(of: seg, matching: find.text(l.loanOverpayment)));
+    await tester.pumpAndSettle();
+    expect(seg, findsOneWidget);
+
+    // 再切回「当前欠款」并保存，确认余额符号翻转为 -500
+    await tester.tap(find.descendant(
+        of: seg, matching: find.text(l.valuationCurrentDebt)));
+    await tester.pumpAndSettle();
+    await save(tester, decision: true);
+    await tester.tap(find.text(l.accountBalanceAdjustmentOnly));
+    await tester.pump(const Duration(milliseconds: 300));
+    final confirmOnly = find.text(l.accountBalanceAdjustmentConfirmOnly);
+    await tester.ensureVisible(confirmOnly);
+    await tester.tap(confirmOnly);
+    await tester.pumpAndSettle();
+    expect(await repo.getAccountBalance(overpaidId), -500);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('编辑页临时切类型再切回信用卡时保留额度、账单日、银行卡号与提醒草稿', (tester) async {
+    await open(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
+    await tester.enterText(
+        find.byKey(const ValueKey('account-name')), '草稿保留信用卡');
+    final limitField = find.byKey(const ValueKey('account-credit-limit'));
+    await tester.ensureVisible(limitField);
+    await tester.enterText(limitField, '20000');
+    await pickCreditDay(tester, const ValueKey('account-billing-day'), 5);
+    await pickCreditDay(tester, const ValueKey('account-payment-due-day'), 25);
+    final bankField = find.byKey(const ValueKey('account-bank-name'));
+    await tester.ensureVisible(bankField);
+    await tester.enterText(bankField, '招行');
+    final lastFourField = find.byKey(const ValueKey('account-card-last-four'));
+    await tester.ensureVisible(lastFourField);
+    await tester.enterText(lastFourField, '8888');
+    final reminderToggle =
+        find.widgetWithText(BeeToggleRow, l.creditCardReminderTitle);
+    await tester.ensureVisible(reminderToggle);
+    await tester.tap(reminderToggle);
+    await tester.pumpAndSettle();
+
+    // 误点切到贷款，再切回信用卡
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeLoan);
+    await selectGroupAndType(
+        tester, l.accountGroupLiability, l.accountTypeCreditCard);
+
+    expect(find.text('20000'), findsOneWidget);
+    expect(find.text(l.dayOfMonth(5)), findsOneWidget);
+    expect(find.text(l.dayOfMonth(25)), findsOneWidget);
+    expect(find.text('招行'), findsOneWidget);
+    expect(find.text('8888'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-credit-reminder-days')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('编辑页删除账户递增 statsRefreshProvider、清理信用卡归属偏好并返回 deleted',
+      (tester) async {
+    final id = await repo.createAccount(
+      ledgerId: 1,
+      name: '待删信用卡',
+      type: 'credit_card',
+      billingDay: 5,
+      paymentDueDay: 25,
+    );
+    await CreditCardBillingRuleStore.save(id, CreditBillingDayRule.currentCycle);
+    final account = (await repo.getAccount(id))!;
+    final beforeTick = container.read(statsRefreshProvider);
+
+    Object? popResult;
+    tester.view.physicalSize = const Size(398, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: beeTheme(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                popResult = await Navigator.push<Object?>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        AccountEditPage(ledgerId: 1, account: account),
+                  ),
+                );
+              },
+              child: const Text('打开编辑'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('打开编辑'));
+    await tester.pumpAndSettle();
+
+    final l = AppLocalizations.of(tester.element(find.byType(AccountEditPage)));
+    await tester.ensureVisible(find.text(l.commonDelete));
+    await tester.tap(find.text(l.commonDelete));
+    await modal(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(BeeDialog), matching: find.text(l.commonDelete)));
+    await tester.pumpAndSettle();
+
+    expect(popResult, 'deleted');
+    expect(await repo.getAccount(id), isNull);
+    expect(await CreditCardBillingRuleStore.loadStored(id), isNull);
+    expect(container.read(statsRefreshProvider), greaterThan(beforeTick));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 }

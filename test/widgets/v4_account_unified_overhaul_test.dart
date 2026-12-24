@@ -3,10 +3,13 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/account/account_detail_page.dart';
+import 'package:beecount/pages/account/account_edit_page.dart';
 import 'package:beecount/pages/account/accounts_page.dart';
 import 'package:beecount/pages/account/detail/controllers/account_detail_controller.dart';
+import 'package:beecount/pages/account/detail/widgets/account_reconcile_sheet.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/utils/credit_card_statement.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -399,6 +402,408 @@ void main() {
     expect(await repo.getLegacyValuationNotice(recalcAcc), isNull);
     expect(await repo.getAccountBalance(recalcAcc), 52000);
     expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('个人账户详情在他人共享账本下发起记一笔/转账自动切入本人个人账本，无自有账本时温和拦截',
+      (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,my_role,is_shared) VALUES(3,'他人共享账本','CNY','editor',1)");
+    final bank = await repo.createAccount(
+        ledgerId: 1, name: '招行卡', type: 'bank_card', initialBalance: 5000);
+    await repo.createAccount(
+        ledgerId: 1, name: '微信零钱', type: 'wechat', initialBalance: 1000);
+
+    // 1. 当前活跃账本为他人共享账本(3)，点击「记一笔」自动切到个人账本(1)
+    container.read(currentLedgerIdProvider.notifier).state = 3;
+    await openDetail(tester, bank);
+    var l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.widgetQuickAddLabel));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionEditorPage), findsOneWidget);
+    expect(container.read(currentLedgerIdProvider), 1);
+    Navigator.of(tester.element(find.byType(TransactionEditorPage))).pop();
+    await tester.pumpAndSettle();
+    expect(container.read(currentLedgerIdProvider), 3);
+
+    // 2. 点击「转账」同样自动切到个人账本(1)，返回后恢复原活跃账本(3)
+    await tester.tap(find.text(l.transferTitle));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionEditorPage), findsOneWidget);
+    expect(container.read(currentLedgerIdProvider), 1);
+    Navigator.of(tester.element(find.byType(TransactionEditorPage))).pop();
+    await tester.pumpAndSettle();
+    expect(container.read(currentLedgerIdProvider), 3);
+    await close(tester);
+
+    // 3. 删除自有账本(1)，仅剩他人共享账本(3) 时拦截并不打开编辑器
+    await db.customStatement('DELETE FROM ledgers WHERE id = 1');
+    container.read(currentLedgerIdProvider.notifier).state = 3;
+    await openDetail(tester, bank);
+    l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.widgetQuickAddLabel));
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionEditorPage), findsNothing);
+    expect(find.text(l.accountDetailNoOwnedLedgerHint), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('溢缴贷款在统一校准弹窗支持保留与切换欠款，确认弹窗以 + 号区分正溢缴', (tester) async {
+    final loan = await repo.createAccount(
+        ledgerId: 1, name: '溢缴房贷', type: 'loan', initialBalance: 500);
+
+    await openDetail(tester, loan);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.accountReconcileUpdateDebt));
+    await tester.pumpAndSettle();
+
+    // 初始预填 500.00，展示 [当前欠款 | 贷款溢缴]，且目标额带 + 号
+    final seg = find.byKey(const ValueKey('reconcile-loan-kind'));
+    expect(seg, findsOneWidget);
+    expect(find.text('+¥500.00'), findsWidgets);
+
+    // 切到「当前欠款」后分段控件保持挂载，输入 300 确认 -> 余额变为 -300
+    await tester.tap(
+        find.descendant(of: seg, matching: find.text(l.valuationCurrentDebt)));
+    await tester.pumpAndSettle();
+    expect(seg, findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('reconcile-target-input')), '300');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.accountBalanceAdjustmentOnly));
+    await tester.pumpAndSettle();
+    final confirmOnly = find.text(l.accountBalanceAdjustmentConfirmOnly);
+    await tester.ensureVisible(confirmOnly);
+    await tester.tap(confirmOnly);
+    await tester.pumpAndSettle();
+    await waitDetailLoaded(tester);
+    expect(await repo.getAccountBalance(loan), -300);
+
+    // 确认弹窗（showAccountBalanceConfirmSheet）对贷款正目标值带 + 号
+    final confirmFuture = showAccountBalanceConfirmSheet(
+      tester.element(find.byType(AccountDetailPage)),
+      repo: repo,
+      accountId: loan,
+      accountType: 'loan',
+      currency: 'CNY',
+      currentBalance: -300,
+      targetBalance: 800,
+      preferredLedgerId: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('+¥800.00'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
+    expect(await confirmFuture, isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('v40 保持原估值只抵消旧遗留差额，保留升级后新增流水且不依赖自有活跃账本', (tester) async {
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,my_role,is_shared) VALUES(3,'他人共享账本','CNY','editor',1)");
+    final acc = await repo.createAccount(
+        ledgerId: 1, name: '升级后有新流水投资户', type: 'investment', initialBalance: 50000);
+    // 升级前遗留流水 +2000
+    await repo.addTransaction(
+      ledgerId: 1,
+      type: 'income',
+      amount: 2000,
+      accountId: acc,
+      happenedAt: DateTime(2026, 11, 1),
+    );
+    await db.customStatement(
+      'INSERT INTO legacy_valuation_notices(account_id, pre_upgrade_initial_balance, legacy_flow_delta, legacy_tx_count) '
+      'VALUES(?, 50000.0, 2000.0, 1)',
+      [acc],
+    );
+    // 升级后新增流水 +1000
+    await repo.addTransaction(
+      ledgerId: 1,
+      type: 'income',
+      amount: 1000,
+      accountId: acc,
+      happenedAt: DateTime(2026, 12, 20),
+    );
+    // 即使当前活跃账本切在他人共享账本(3)，也能安全执行
+    container.read(currentLedgerIdProvider.notifier).state = 3;
+
+    await openDetail(tester, acc);
+    await tester.tap(find.byKey(const ValueKey('legacy-notice-keep-old')));
+    await tester.pumpAndSettle();
+    await waitDetailLoaded(tester);
+
+    // 初始余额更新为 50000 - 2000 = 48000，总余额 = 48000 + 2000 + 1000 = 51000（未抹掉升级后 +1000）
+    expect((await repo.getAccount(acc))!.initialBalance, 48000);
+    expect(await repo.getAccountBalance(acc), 51000);
+    expect(await repo.getLegacyValuationNotice(acc), isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('校准弹窗动态说明跟随收支/预算开关、去重「平账」分类，且无自有账本时锁定仅修改余额', (tester) async {
+    final invest = await repo.createAccount(
+        ledgerId: 1, name: '基金账户', type: 'investment', initialBalance: 10000);
+    await repo.createCategory(name: '平账', kind: 'income');
+    await repo.createCategory(name: '投资收益', kind: 'income');
+
+    await openDetail(tester, invest);
+    var l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.accountReconcileUpdateMarketValue));
+    await tester.pumpAndSettle();
+
+    // 默认双不计：动态说明准确反映不计入收支与预算
+    expect(
+        find.text(l.accountReconcileCreateDescExcludeBoth('平账')), findsOneWidget);
+
+    // 取消「不计入收支」 -> 仅不计入预算
+    await tester.ensureVisible(
+        find.byKey(const ValueKey('reconcile-exclude-stats-chip')));
+    await tester.tap(find.byKey(const ValueKey('reconcile-exclude-stats-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.accountReconcileCreateDescExcludeBudget('平账')),
+        findsOneWidget);
+
+    // 再取消「不计入预算」 -> 计入收支和预算
+    await tester.tap(
+        find.byKey(const ValueKey('reconcile-exclude-budget-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.accountReconcileCreateDescIncludeBoth('平账')),
+        findsOneWidget);
+
+    // 打开分类选择：已有「平账」分类被去重，只剩默认项
+    await tester.tap(find.byKey(const ValueKey('reconcile-category-chip')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+          of: find.byType(BeeSheet).last,
+          matching: find.text('平账'),
+        ),
+        findsOneWidget);
+    expect(find.text('投资收益'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
+    await close(tester);
+
+    // 仅剩他人共享账本时：强制仅修改余额，禁止切到生成平账交易，展示温和提示且仍可保存余额
+    await db.customStatement(
+        "INSERT INTO ledgers(id,name,currency,my_role,is_shared) VALUES(3,'他人共享账本','CNY','editor',1)");
+    await db.customStatement('DELETE FROM ledgers WHERE id = 1');
+    container.read(currentLedgerIdProvider.notifier).state = 3;
+
+    await openDetail(tester, invest);
+    l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.accountReconcileUpdateMarketValue));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reconcile-no-writable-ledger-hint')),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<BeeAccountBalanceAdjustment>(
+                find.byType(BeeAccountBalanceAdjustment))
+            .createTransaction,
+        isFalse);
+    await tester.tap(find.text(l.accountBalanceAdjustmentCreate));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<BeeAccountBalanceAdjustment>(
+                find.byType(BeeAccountBalanceAdjustment))
+            .createTransaction,
+        isFalse);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('reconcile-target-input')), '12000');
+    final confirmOnly = find.text(l.accountBalanceAdjustmentConfirmOnly);
+    await tester.ensureVisible(confirmOnly);
+    await tester.tap(confirmOnly);
+    await tester.pumpAndSettle();
+    await waitDetailLoaded(tester);
+    expect(await repo.getAccountBalance(invest), 12000);
+    expect(await repo.getTransactionsByLedger(3), isEmpty);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('详情页进入编辑页删除后自动退出详情页且无崩溃，详情页直接删除亦清理偏好与刷新统计',
+      (tester) async {
+    final card = await repo.createAccount(
+        ledgerId: 1,
+        name: '可删信用卡',
+        type: 'credit_card',
+        billingDay: 5,
+        paymentDueDay: 25);
+    await CreditCardBillingRuleStore.save(
+        card, CreditBillingDayRule.currentCycle);
+    final acc = (await repo.getAccount(card))!;
+
+    tester.view.physicalSize = const Size(398, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: beeTheme(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => AccountDetailPage(account: acc)),
+              ),
+              child: const Text('进详情'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('进详情'));
+    await tester.pumpAndSettle();
+    await waitDetailLoaded(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+
+    // 详情页 -> 菜单 -> 编辑账户 -> 删除
+    await tester.tap(find.byTooltip(l.commonMore));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.accountEditTitle));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountEditPage), findsOneWidget);
+
+    await tester.ensureVisible(find.text(l.commonDelete));
+    await tester.tap(find.text(l.commonDelete));
+    for (var i = 0; i < 40 && find.byType(BeeDialog).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.descendant(
+        of: find.byType(BeeDialog), matching: find.text(l.commonDelete)));
+    await tester.pumpAndSettle();
+
+    // 回到宿主页，AccountDetailPage 已自动 pop 且无异常
+    expect(find.byType(AccountEditPage), findsNothing);
+    expect(find.byType(AccountDetailPage), findsNothing);
+    expect(find.text('进详情'), findsOneWidget);
+    expect(await repo.getAccount(card), isNull);
+    expect(await CreditCardBillingRuleStore.loadStored(card), isNull);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+
+    // 场景 2：详情页菜单直接删除亦递增 statsRefreshProvider 并清理信用卡归属偏好
+    final card2 = await repo.createAccount(
+        ledgerId: 1,
+        name: '详情直删信用卡',
+        type: 'credit_card',
+        billingDay: 6,
+        paymentDueDay: 26);
+    await CreditCardBillingRuleStore.save(
+        card2, CreditBillingDayRule.currentCycle);
+    final acc2 = (await repo.getAccount(card2))!;
+    final beforeTick = container.read(statsRefreshProvider);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: beeTheme(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => AccountDetailPage(account: acc2)),
+              ),
+              child: const Text('进详情2'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('进详情2'));
+    await tester.pumpAndSettle();
+    await waitDetailLoaded(tester);
+    final l2 =
+        AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.byTooltip(l2.commonMore));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l2.commonDelete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(BeeDialog), matching: find.text(l2.commonDelete)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountDetailPage), findsNothing);
+    expect(await repo.getAccount(card2), isNull);
+    expect(await CreditCardBillingRuleStore.loadStored(card2), isNull);
+    expect(container.read(statsRefreshProvider), greaterThan(beforeTick));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('隐藏且不计入总资产的脚注、隐藏区副标题及详情信息卡文案均准确不误导', (tester) async {
+    final visible = await repo.createAccount(
+        ledgerId: 1, name: '可见储蓄卡', type: 'bank_card', initialBalance: 10000);
+    final hiddenExcluded = await repo.createAccount(
+        ledgerId: 1,
+        name: '隐藏不计入账户',
+        type: 'social_fund',
+        currency: 'cny',
+        initialBalance: 8000,
+        excludeFromTotal: true);
+    await repo.setAccountHidden(hiddenExcluded, true);
+
+    await openOverview(tester);
+    var l = AppLocalizations.of(tester.element(find.byType(AccountsPage)));
+    // 仅有 hidden && excludeFromTotal 账户时，脚注不再误写「含 1 个隐藏账户」，但仍可点击滚至隐藏区
+    var summary = tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary));
+    expect(summary.footnote, l.accountExcludedSummaryCount(1));
+    expect(summary.onFootnote, isNotNull);
+    await tester.scrollUntilVisible(
+        find.text(l.v4AssetsHiddenAllExcluded), 200,
+        scrollable: find.byType(Scrollable).first, maxScrolls: 15);
+    expect(find.text(l.v4AssetsHiddenAllExcluded), findsOneWidget);
+    await close(tester);
+
+    // 再加一个 hidden && !excludeFromTotal（小写币种） -> 脚注写含 1 个隐藏账户，隐藏区副标题写部分计入
+    final hiddenIncluded = await repo.createAccount(
+        ledgerId: 1,
+        name: '隐藏计入账户',
+        type: 'cash',
+        currency: 'cny',
+        initialBalance: 500);
+    await repo.setAccountHidden(hiddenIncluded, true);
+    await openOverview(tester);
+    l = AppLocalizations.of(tester.element(find.byType(AccountsPage)));
+    summary = tester.widget<BeeAssetSummary>(find.byType(BeeAssetSummary));
+    expect(summary.footnote, l.v4AssetsIncludesHidden(1));
+    expect(find.byKey(const ValueKey('assets-excluded-summary-hint')),
+        findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.text(l.v4AssetsHiddenPartialIncluded), 200,
+        scrollable: find.byType(Scrollable).first, maxScrolls: 15);
+    expect(find.text(l.v4AssetsHiddenPartialIncluded), findsOneWidget);
+    await close(tester);
+
+    // 详情页 _info()：可见计入账户展示 accountIncludedInNetWorth，而非隐藏账户文案
+    await openDetail(tester, visible);
+    l = AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    final card = tester
+        .widget<BeeAccountSummaryCard>(find.byType(BeeAccountSummaryCard));
+    card.properties.first.onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.textContaining(l.accountIncludedInNetWorth), findsOneWidget);
+    expect(find.textContaining(l.v4AssetsHiddenIncluded), findsNothing);
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
     await close(tester);
   });
 }

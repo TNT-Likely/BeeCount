@@ -22083,6 +22083,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared account'**
   String get accountSharedBalanceHidden;
+
+  /// No description provided for @accountReconcileCreateDescExcludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.'**
+  String accountReconcileCreateDescExcludeBoth(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.'**
+  String accountReconcileCreateDescExcludeStats(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.'**
+  String accountReconcileCreateDescExcludeBudget(String category);
+
+  /// No description provided for @accountReconcileCreateDescIncludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense and budget statistics.'**
+  String accountReconcileCreateDescIncludeBoth(String category);
+
+  /// No description provided for @accountReconcileNoWritableLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Only balance-only updates are supported until you create a personal ledger.'**
+  String get accountReconcileNoWritableLedgerHint;
+
+  /// No description provided for @accountDetailNoOwnedLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Please create a personal ledger before recording transactions for this account.'**
+  String get accountDetailNoOwnedLedgerHint;
+
+  /// No description provided for @accountIncludedInNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in net worth, total assets/liabilities, composition, and net worth trends.'**
+  String get accountIncludedInNetWorth;
+
+  /// No description provided for @v4AssetsHiddenAllExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden accounts below are excluded from net worth.'**
+  String get v4AssetsHiddenAllExcluded;
+
+  /// No description provided for @v4AssetsHiddenPartialIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden accounts not marked as excluded remain included in net worth.'**
+  String get v4AssetsHiddenPartialIncluded;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

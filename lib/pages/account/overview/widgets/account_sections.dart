@@ -530,11 +530,15 @@ class _HiddenAccountsSectionState
 
     // 按币种分组计算小计,跳过不计入总资产账户(#651),保证与净资产汇总卡口径一致。
     final Map<String, double> subtotalByCurrency = {};
+    var excludedHiddenCount = 0;
     for (final account in widget.accounts) {
-      if (account.excludeFromTotal) continue;
+      if (account.excludeFromTotal) {
+        excludedHiddenCount++;
+        continue;
+      }
       final balance = widget.allStats?[account.id]?.balance ?? 0;
       subtotalByCurrency.update(
-        account.currency,
+        account.currency.toUpperCase(),
         (v) => v + balance,
         ifAbsent: () => balance,
       );
@@ -550,12 +554,17 @@ class _HiddenAccountsSectionState
         : _subtotalText(subtotalByCurrency, multiCurrencyActive, rates, base);
     final summary =
         l10n.accountHiddenSectionSummary(widget.accounts.length, totalText);
+    final hiddenSubtitle = excludedHiddenCount == 0
+        ? l10n.v4AssetsHiddenIncluded
+        : excludedHiddenCount == widget.accounts.length
+            ? l10n.v4AssetsHiddenAllExcluded
+            : l10n.v4AssetsHiddenPartialIncluded;
 
     if (widget.compact) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         BeeMenuRow(
             title: summary,
-            subtitle: l10n.v4AssetsHiddenIncluded,
+            subtitle: hiddenSubtitle,
             leading: const BeeLineIcon('EyeOff', size: 15),
             trailing:
                 BeeLineIcon(_expanded ? 'ChevronUp' : 'ChevronDown', size: 13),

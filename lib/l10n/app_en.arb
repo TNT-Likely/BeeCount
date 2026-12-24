@@ -6632,5 +6632,42 @@
       }
     }
   },
-  "accountSharedBalanceHidden": "Shared account"
+  "accountSharedBalanceHidden": "Shared account",
+  "accountReconcileCreateDescExcludeBoth": "Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.",
+  "@accountReconcileCreateDescExcludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeStats": "Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.",
+  "@accountReconcileCreateDescExcludeStats": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeBudget": "Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.",
+  "@accountReconcileCreateDescExcludeBudget": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescIncludeBoth": "Also records a \"{category}\" transaction, included in income/expense and budget statistics.",
+  "@accountReconcileCreateDescIncludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileNoWritableLedgerHint": "No owned ledger available. Only balance-only updates are supported until you create a personal ledger.",
+  "accountDetailNoOwnedLedgerHint": "No owned ledger available. Please create a personal ledger before recording transactions for this account.",
+  "accountIncludedInNetWorth": "Included in net worth, total assets/liabilities, composition, and net worth trends.",
+  "v4AssetsHiddenAllExcluded": "All hidden accounts below are excluded from net worth.",
+  "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth."
 }

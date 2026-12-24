@@ -10,6 +10,7 @@ import '../services/system/logger_service.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 part 'db.g.dart';
 
@@ -1491,6 +1492,10 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(account_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_id '
           'ON transactions(to_account_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_happened_at '
+          'ON transactions(account_id, happened_at)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_happened_at '
+          'ON transactions(to_account_id, happened_at)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_recurring_id '
           'ON transactions(recurring_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_sync_override '
@@ -1563,11 +1568,37 @@ class BeeDatabase extends _$BeeDatabase {
   /// - 已绑定 Cloud 同步的多设备账号：不静默修改 `initial_balance`，仅记录纯本地
   ///   [LegacyValuationNotices] 供用户在账户详情页一键确认。
   Future<void> _reconcileLegacyValuationAccountsOnV40Upgrade() async {
-    final syncRow = await customSelect(
-      'SELECT COUNT(*) AS cnt FROM sync_state '
-      'WHERE server_cursor > 0 OR last_push_at IS NOT NULL OR last_pull_at IS NOT NULL',
-    ).getSingleOrNull();
-    final hasCloudSync = ((syncRow?.data['cnt'] as num?)?.toInt() ?? 0) > 0;
+    final syncRow = await customSelect('''
+      SELECT
+        EXISTS (SELECT 1 FROM local_changes LIMIT 1)
+        OR EXISTS (
+          SELECT 1 FROM ledgers
+          WHERE is_shared = 1 OR owner_user_id IS NOT NULL
+          LIMIT 1
+        )
+        OR EXISTS (
+          SELECT 1 FROM sync_state
+          WHERE server_cursor > 0
+             OR last_push_at IS NOT NULL
+             OR last_pull_at IS NOT NULL
+          LIMIT 1
+        ) AS has_cloud
+    ''').getSingleOrNull();
+    var hasCloudSync = ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
+    if (!hasCloudSync) {
+      try {
+        final sp = await SharedPreferences.getInstance();
+        hasCloudSync = sp.getString('cloud_active_type') == 'beecount_cloud' ||
+            sp.getBool('cloud_queue_beecount_changes_while_local') == true ||
+            sp.getKeys().any(
+                  (k) =>
+                      k.startsWith('app_pull_cursor_') ||
+                      k.startsWith('beecount_cloud_pull_cursor_'),
+                );
+      } catch (_) {
+        // Pure NativeDatabase unit tests without Flutter bindings skip SharedPreferences.
+      }
+    }
 
     final rows = await customSelect('''
       SELECT a.id AS account_id,

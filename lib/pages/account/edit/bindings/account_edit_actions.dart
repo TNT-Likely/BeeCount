@@ -21,6 +21,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   bool _balanceLoadFailed = false;
   bool _creditOverpayment = false;
   bool _loanOverpayment = false;
+  bool _canToggleLoanOverpayment = false;
   bool _excludeFromTotal = false;
   double? _loadedCurrentBalance;
   bool _isNameDuplicate = false;
@@ -70,6 +71,7 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
         _loadedCurrentBalance = balance;
         _creditOverpayment = _selectedType == 'credit_card' && balance > 0;
         _loanOverpayment = _selectedType == 'loan' && balance > 0;
+        _canToggleLoanOverpayment = _selectedType == 'loan' && balance > 0;
         _initialBalanceController.text =
             (isLiabilityType(_selectedType) ? balance.abs() : balance)
                 .toStringAsFixed(2);
@@ -199,7 +201,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
     }
   }
 
-  /// 切换账户类型：复用旧逻辑——离开信用卡/银行卡时清空对应字段，同时保留有符号余额。
+  /// 切换账户类型：保留有符号余额与表单草稿字段，避免误触切类型清空信用卡/银行卡输入；
+  /// 保存时按最终类型决定是否持久化或清空对应字段。
   void _selectType(String type) {
     setState(() {
       final oldType = _selectedType;
@@ -219,6 +222,8 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
           } else if (type == 'loan') {
             _creditOverpayment = false;
             _loanOverpayment = isEditing && signed > 0;
+            _canToggleLoanOverpayment =
+                _canToggleLoanOverpayment || _loanOverpayment;
             _initialBalanceController.text = signed.abs().toStringAsFixed(2);
           } else {
             _creditOverpayment = false;
@@ -229,20 +234,6 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
       }
       _selectedType = type;
       _typeGroup = getAccountGroup(type);
-      if (oldType == 'credit_card' && type != 'credit_card') {
-        _creditLimitController.clear();
-        _billingDay = null;
-        _paymentDueDay = null;
-        _billingDayRule = CreditBillingDayRule.nextCycle;
-        _reminderEnabled = false;
-      }
-      final wasBankOrCredit =
-          oldType == 'bank_card' || oldType == 'credit_card';
-      final isBankOrCredit = type == 'bank_card' || type == 'credit_card';
-      if (wasBankOrCredit && !isBankOrCredit) {
-        _bankNameController.clear();
-        _cardLastFourController.clear();
-      }
     });
   }
 
@@ -526,8 +517,9 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
       await repo.deleteAccount(widget.account!.id);
       await CreditCardBillingRuleStore.clear(widget.account!.id);
       if (mounted) {
+        ref.read(statsRefreshProvider.notifier).state++;
         PostProcessor.sync(ref, ledgerId: widget.ledgerId);
-        Navigator.pop(context, true);
+        Navigator.pop(context, 'deleted');
       }
     } catch (error) {
       if (mounted) {
@@ -607,12 +599,13 @@ mixin _AccountEditActions on ConsumerState<AccountEditPage> {
   }
 
   Future<void> _saveReminderSettings(int accountId) async {
+    final enabled = _selectedType == 'credit_card' && _reminderEnabled;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('cc_reminder_enabled_$accountId', _reminderEnabled);
+    await prefs.setBool('cc_reminder_enabled_$accountId', enabled);
     await prefs.setInt('cc_reminder_days_$accountId', _reminderDaysBefore);
 
     // 调度或取消提醒
-    if (_reminderEnabled && _paymentDueDay != null) {
+    if (enabled && _paymentDueDay != null) {
       await CreditCardReminderService.scheduleReminder(
         accountId: accountId,
         accountName: _nameController.text.trim(),

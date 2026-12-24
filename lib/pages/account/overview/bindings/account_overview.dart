@@ -375,7 +375,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final allAccounts =
         ref.watch(allAccountsStreamProvider).valueOrNull ??
             const <db.Account>[];
-    final hiddenAccounts = allAccounts.where((a) => a.hidden).length;
+    final anyHidden = allAccounts.any((a) => a.hidden);
+    final includedHiddenCount =
+        allAccounts.where((a) => a.hidden && !a.excludeFromTotal).length;
     final excludedCount = allAccounts.where((a) => a.excludeFromTotal).length;
     final summary = BeeAssetSummary(
         compact: true,
@@ -413,12 +415,12 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
             : const [],
         currency: code,
         onCurrency: (value) => setState(() => _assetCurrency = value),
-        footnote: hiddenAccounts > 0
-            ? l.v4AssetsIncludesHidden(hiddenAccounts)
+        footnote: includedHiddenCount > 0
+            ? l.v4AssetsIncludesHidden(includedHiddenCount)
             : excludedCount > 0
                 ? l.accountExcludedSummaryCount(excludedCount)
                 : l.v4AssetsAllAccounts,
-        onFootnote: hiddenAccounts > 0 ? _scrollToAssetHidden : null,
+        onFootnote: anyHidden ? _scrollToAssetHidden : null,
         detailLabel: isConverted && converted.missingCurrencies.isNotEmpty
             ? l.unconvertedBadge
             : l.conversionDetailTitle,
@@ -439,7 +441,7 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                 ],
                 baseSymbol: getCurrencySymbol(base),
                 useCompact: useCompact));
-    if (hiddenAccounts > 0 && excludedCount > 0) {
+    if (includedHiddenCount > 0 && excludedCount > 0) {
       final isDark = BeeTokens.isDark(context);
       final warnColor =
           isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
