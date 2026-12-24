@@ -21879,6 +21879,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clears finished or expired AI task files ({size}). Active and pending tasks are kept safe.'**
   String storageClearAiTaskCacheMessage(String size);
+
+  /// No description provided for @accountTypeDeposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Deposit'**
+  String get accountTypeDeposit;
+
+  /// No description provided for @loanOverpayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Loan Overpayment'**
+  String get loanOverpayment;
+
+  /// No description provided for @accountGroupDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Funds'**
+  String get accountGroupDaily;
+
+  /// No description provided for @accountGroupLiability.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit & Debt'**
+  String get accountGroupLiability;
+
+  /// No description provided for @accountGroupInvestment.
+  ///
+  /// In en, this message translates to:
+  /// **'Investments & Savings'**
+  String get accountGroupInvestment;
+
+  /// No description provided for @accountGroupFixedReceivable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed & Receivable'**
+  String get accountGroupFixedReceivable;
+
+  /// No description provided for @accountExcludeFromTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from total assets'**
+  String get accountExcludeFromTotal;
+
+  /// No description provided for @accountExcludeFromTotalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.'**
+  String get accountExcludeFromTotalDesc;
+
+  /// No description provided for @accountExcludedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get accountExcludedTag;
+
+  /// No description provided for @accountExcludedSummaryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} account(s) excluded from net worth'**
+  String accountExcludedSummaryCount(int count);
+
+  /// No description provided for @accountGroupHasExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains excluded'**
+  String get accountGroupHasExcluded;
+
+  /// No description provided for @accountMoreAccountsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'More +{count}'**
+  String accountMoreAccountsCount(int count);
+
+  /// No description provided for @accountGroupCollapsedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapsed by default'**
+  String get accountGroupCollapsedHint;
+
+  /// No description provided for @accountReconcileUpdateMarketValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Value'**
+  String get accountReconcileUpdateMarketValue;
+
+  /// No description provided for @accountReconcileUpdateValuation.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Valuation'**
+  String get accountReconcileUpdateValuation;
+
+  /// No description provided for @accountReconcileUpdateDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Debt'**
+  String get accountReconcileUpdateDebt;
+
+  /// No description provided for @accountReconcileAdjustBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconcile'**
+  String get accountReconcileAdjustBalance;
+
+  /// No description provided for @accountReconcileActionRepay.
+  ///
+  /// In en, this message translates to:
+  /// **'Repay / Transfer'**
+  String get accountReconcileActionRepay;
+
+  /// No description provided for @accountReconcileActionCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect / Lend'**
+  String get accountReconcileActionCollect;
+
+  /// No description provided for @accountReconcileTargetLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger: {name}'**
+  String accountReconcileTargetLedger(String name);
+
+  /// No description provided for @accountReconcileSelectLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Record adjustment in ledger'**
+  String get accountReconcileSelectLedger;
+
+  /// No description provided for @accountReconcileCategoryChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {name}'**
+  String accountReconcileCategoryChip(String name);
+
+  /// No description provided for @accountReconcileExcludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from income/expense'**
+  String get accountReconcileExcludeStats;
+
+  /// No description provided for @accountReconcileExcludeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from budget'**
+  String get accountReconcileExcludeBudget;
+
+  /// No description provided for @accountReconcileLoanInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter remaining debt as a positive amount (stored internally as a liability).'**
+  String get accountReconcileLoanInputHint;
+
+  /// No description provided for @accountReconcileLoanOverpayNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This loan now has a positive balance ({amount}), counted as an asset without offsetting other liabilities.'**
+  String accountReconcileLoanOverpayNotice(String amount);
+
+  /// No description provided for @accountBalanceAdjustmentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance adjustment: {oldBalance} → {newBalance}'**
+  String accountBalanceAdjustmentNote(String oldBalance, String newBalance);
+
+  /// No description provided for @accountTypeSwitchAssetOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset types can be freely switched; cross-switching with liability types is disabled.'**
+  String get accountTypeSwitchAssetOnlyHint;
+
+  /// No description provided for @accountTypeSwitchLiabilityOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Liability types cannot switch directly to asset types.'**
+  String get accountTypeSwitchLiabilityOnlyHint;
+
+  /// No description provided for @accountLegacyFlowBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade check: {count} historical transaction(s) detected ({delta})'**
+  String accountLegacyFlowBannerTitle(int count, String delta);
+
+  /// No description provided for @accountLegacyFlowBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:'**
+  String get accountLegacyFlowBannerBody;
+
+  /// No description provided for @accountLegacyFlowKeepOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {amount}'**
+  String accountLegacyFlowKeepOld(String amount);
+
+  /// No description provided for @accountLegacyFlowRecalc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use flows ({amount})'**
+  String accountLegacyFlowRecalc(String amount);
+
+  /// No description provided for @accountSharedBalanceHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared account'**
+  String get accountSharedBalanceHidden;
+
+  /// No description provided for @accountReconcileCreateDescExcludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.'**
+  String accountReconcileCreateDescExcludeBoth(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.'**
+  String accountReconcileCreateDescExcludeStats(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.'**
+  String accountReconcileCreateDescExcludeBudget(String category);
+
+  /// No description provided for @accountReconcileCreateDescIncludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense and budget statistics.'**
+  String accountReconcileCreateDescIncludeBoth(String category);
+
+  /// No description provided for @accountReconcileNoWritableLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Only balance-only updates are supported until you create a personal ledger.'**
+  String get accountReconcileNoWritableLedgerHint;
+
+  /// No description provided for @accountDetailNoOwnedLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Please create a personal ledger before recording transactions for this account.'**
+  String get accountDetailNoOwnedLedgerHint;
+
+  /// No description provided for @accountIncludedInNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in net worth, total assets/liabilities, composition, and net worth trends.'**
+  String get accountIncludedInNetWorth;
+
+  /// No description provided for @v4AssetsHiddenAllExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden accounts below are excluded from net worth.'**
+  String get v4AssetsHiddenAllExcluded;
+
+  /// No description provided for @v4AssetsHiddenPartialIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden accounts not marked as excluded remain included in net worth.'**
+  String get v4AssetsHiddenPartialIncluded;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

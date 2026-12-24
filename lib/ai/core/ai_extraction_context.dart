@@ -1,8 +1,10 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/category_node.dart';
-import '../../data/db.dart' show Category;
+import '../../data/db.dart' show Account, Category;
 import '../../data/repositories/base_repository.dart';
+import '../../data/repositories/local/local_repository.dart';
+import '../../utils/shared_ledger_picker_filter.dart';
 import '../providers/ai_constants.dart';
 
 /// 喂给 AI 的账户候选:名称 + 币种。
@@ -74,14 +76,37 @@ class AiExtractionContext {
       if (ledger.currency.isNotEmpty) {
         ledgerCurrency = ledger.currency.toUpperCase();
       }
-      final allAccounts = await repository.getAllAccounts();
-      // 账户隐藏(#240):不把隐藏账户喂给 AI 作候选 —— 隐藏账户不再作为新交易
-      // 的记账目标,与手动选择器 / Web AI 候选一致。
+      final isEditorInShared = ledger.isShared && ledger.myRole != 'owner';
+      final List<Account> candidateAccounts;
+      if (repository is LocalRepository) {
+        final pickerCtx = LedgerPickerContext(
+          ledgerSyncId: ledger.syncId,
+          isShared: ledger.isShared,
+          myRole: ledger.myRole,
+        );
+        if (pickerCtx.isEditorInShared &&
+            (pickerCtx.ledgerSyncId == null ||
+                pickerCtx.ledgerSyncId!.isEmpty)) {
+          candidateAccounts = const [];
+        } else {
+          final allAccounts = await repository.getAllAccounts();
+          candidateAccounts = await repository.db
+              .filterAccountsForLedger(allAccounts, pickerCtx);
+        }
+      } else if (isEditorInShared) {
+        candidateAccounts = const [];
+      } else {
+        candidateAccounts = (await repository.getAllAccounts())
+            .where((a) => !a.hidden)
+            .toList();
+      }
+      // 账户隐藏(#240)与共享账本隔离:仅向 AI 暴露当前账本可见的非隐藏账户
+      // （加入的共享账本仅使用 Owner 的公开共享账户镜像，绝不泄漏 Editor 个人账户）。
       //
       // 多币种(A3):**不再**按 `a.currency == ledger.currency` 过滤。过滤掉外币
       // 账户会让 AI 永远看不见它们,「用我的美元卡付的」这类指令无解(#437);
       // 币种匹配下沉到 BillCreationService,按这笔交易的币种去筛。
-      for (final a in allAccounts) {
+      for (final a in candidateAccounts) {
         if (a.hidden) continue;
         final code =
             (a.currency.isNotEmpty ? a.currency : ledgerCurrency).toUpperCase();

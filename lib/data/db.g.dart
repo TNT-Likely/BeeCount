@@ -654,6 +654,16 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("hidden" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _excludeFromTotalMeta =
+      const VerificationMeta('excludeFromTotal');
+  @override
+  late final GeneratedColumn<bool> excludeFromTotal = GeneratedColumn<bool>(
+      'exclude_from_total', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("exclude_from_total" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -672,7 +682,8 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         cardLastFour,
         note,
         syncId,
-        hidden
+        hidden,
+        excludeFromTotal
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -765,6 +776,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       context.handle(_hiddenMeta,
           hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta));
     }
+    if (data.containsKey('exclude_from_total')) {
+      context.handle(
+          _excludeFromTotalMeta,
+          excludeFromTotal.isAcceptableOrUnknown(
+              data['exclude_from_total']!, _excludeFromTotalMeta));
+    }
     return context;
   }
 
@@ -808,6 +825,8 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
           .read(DriftSqlType.string, data['${effectivePrefix}sync_id']),
       hidden: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}hidden'])!,
+      excludeFromTotal: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}exclude_from_total'])!,
     );
   }
 
@@ -838,6 +857,10 @@ class Account extends DataClass implements Insertable<Account> {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   final bool hidden;
+
+  /// 不计入总资产:true 时该账户余额不进净资产、总资产/总负债、资产构成、
+  /// 净值趋势(#651)。账户本身照常可记账/转账、显示余额,与 [hidden] 相互独立。
+  final bool excludeFromTotal;
   const Account(
       {required this.id,
       required this.ledgerId,
@@ -855,7 +878,8 @@ class Account extends DataClass implements Insertable<Account> {
       this.cardLastFour,
       this.note,
       this.syncId,
-      required this.hidden});
+      required this.hidden,
+      required this.excludeFromTotal});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -894,6 +918,7 @@ class Account extends DataClass implements Insertable<Account> {
       map['sync_id'] = Variable<String>(syncId);
     }
     map['hidden'] = Variable<bool>(hidden);
+    map['exclude_from_total'] = Variable<bool>(excludeFromTotal);
     return map;
   }
 
@@ -931,6 +956,7 @@ class Account extends DataClass implements Insertable<Account> {
       syncId:
           syncId == null && nullToAbsent ? const Value.absent() : Value(syncId),
       hidden: Value(hidden),
+      excludeFromTotal: Value(excludeFromTotal),
     );
   }
 
@@ -955,6 +981,7 @@ class Account extends DataClass implements Insertable<Account> {
       note: serializer.fromJson<String?>(json['note']),
       syncId: serializer.fromJson<String?>(json['syncId']),
       hidden: serializer.fromJson<bool>(json['hidden']),
+      excludeFromTotal: serializer.fromJson<bool>(json['excludeFromTotal']),
     );
   }
   @override
@@ -978,6 +1005,7 @@ class Account extends DataClass implements Insertable<Account> {
       'note': serializer.toJson<String?>(note),
       'syncId': serializer.toJson<String?>(syncId),
       'hidden': serializer.toJson<bool>(hidden),
+      'excludeFromTotal': serializer.toJson<bool>(excludeFromTotal),
     };
   }
 
@@ -998,7 +1026,8 @@ class Account extends DataClass implements Insertable<Account> {
           Value<String?> cardLastFour = const Value.absent(),
           Value<String?> note = const Value.absent(),
           Value<String?> syncId = const Value.absent(),
-          bool? hidden}) =>
+          bool? hidden,
+          bool? excludeFromTotal}) =>
       Account(
         id: id ?? this.id,
         ledgerId: ledgerId ?? this.ledgerId,
@@ -1019,6 +1048,7 @@ class Account extends DataClass implements Insertable<Account> {
         note: note.present ? note.value : this.note,
         syncId: syncId.present ? syncId.value : this.syncId,
         hidden: hidden ?? this.hidden,
+        excludeFromTotal: excludeFromTotal ?? this.excludeFromTotal,
       );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -1047,6 +1077,9 @@ class Account extends DataClass implements Insertable<Account> {
       note: data.note.present ? data.note.value : this.note,
       syncId: data.syncId.present ? data.syncId.value : this.syncId,
       hidden: data.hidden.present ? data.hidden.value : this.hidden,
+      excludeFromTotal: data.excludeFromTotal.present
+          ? data.excludeFromTotal.value
+          : this.excludeFromTotal,
     );
   }
 
@@ -1069,7 +1102,8 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
-          ..write('hidden: $hidden')
+          ..write('hidden: $hidden, ')
+          ..write('excludeFromTotal: $excludeFromTotal')
           ..write(')'))
         .toString();
   }
@@ -1092,7 +1126,8 @@ class Account extends DataClass implements Insertable<Account> {
       cardLastFour,
       note,
       syncId,
-      hidden);
+      hidden,
+      excludeFromTotal);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1113,7 +1148,8 @@ class Account extends DataClass implements Insertable<Account> {
           other.cardLastFour == this.cardLastFour &&
           other.note == this.note &&
           other.syncId == this.syncId &&
-          other.hidden == this.hidden);
+          other.hidden == this.hidden &&
+          other.excludeFromTotal == this.excludeFromTotal);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -1134,6 +1170,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<String?> note;
   final Value<String?> syncId;
   final Value<bool> hidden;
+  final Value<bool> excludeFromTotal;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.ledgerId = const Value.absent(),
@@ -1152,6 +1189,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
     this.hidden = const Value.absent(),
+    this.excludeFromTotal = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -1171,6 +1209,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.note = const Value.absent(),
     this.syncId = const Value.absent(),
     this.hidden = const Value.absent(),
+    this.excludeFromTotal = const Value.absent(),
   })  : ledgerId = Value(ledgerId),
         name = Value(name);
   static Insertable<Account> custom({
@@ -1191,6 +1230,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? note,
     Expression<String>? syncId,
     Expression<bool>? hidden,
+    Expression<bool>? excludeFromTotal,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1210,6 +1250,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (note != null) 'note': note,
       if (syncId != null) 'sync_id': syncId,
       if (hidden != null) 'hidden': hidden,
+      if (excludeFromTotal != null) 'exclude_from_total': excludeFromTotal,
     });
   }
 
@@ -1230,7 +1271,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       Value<String?>? cardLastFour,
       Value<String?>? note,
       Value<String?>? syncId,
-      Value<bool>? hidden}) {
+      Value<bool>? hidden,
+      Value<bool>? excludeFromTotal}) {
     return AccountsCompanion(
       id: id ?? this.id,
       ledgerId: ledgerId ?? this.ledgerId,
@@ -1249,6 +1291,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       note: note ?? this.note,
       syncId: syncId ?? this.syncId,
       hidden: hidden ?? this.hidden,
+      excludeFromTotal: excludeFromTotal ?? this.excludeFromTotal,
     );
   }
 
@@ -1306,6 +1349,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (hidden.present) {
       map['hidden'] = Variable<bool>(hidden.value);
     }
+    if (excludeFromTotal.present) {
+      map['exclude_from_total'] = Variable<bool>(excludeFromTotal.value);
+    }
     return map;
   }
 
@@ -1328,7 +1374,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('cardLastFour: $cardLastFour, ')
           ..write('note: $note, ')
           ..write('syncId: $syncId, ')
-          ..write('hidden: $hidden')
+          ..write('hidden: $hidden, ')
+          ..write('excludeFromTotal: $excludeFromTotal')
           ..write(')'))
         .toString();
   }
@@ -10378,6 +10425,25 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
   late final GeneratedColumn<String> cardLastFour = GeneratedColumn<String>(
       'card_last_four', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _hiddenMeta = const VerificationMeta('hidden');
+  @override
+  late final GeneratedColumn<bool> hidden = GeneratedColumn<bool>(
+      'hidden', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("hidden" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _excludeFromTotalMeta =
+      const VerificationMeta('excludeFromTotal');
+  @override
+  late final GeneratedColumn<bool> excludeFromTotal = GeneratedColumn<bool>(
+      'exclude_from_total', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("exclude_from_total" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -10398,6 +10464,8 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
         paymentDueDay,
         bankName,
         cardLastFour,
+        hidden,
+        excludeFromTotal,
         updatedAt
       ];
   @override
@@ -10479,6 +10547,16 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
           cardLastFour.isAcceptableOrUnknown(
               data['card_last_four']!, _cardLastFourMeta));
     }
+    if (data.containsKey('hidden')) {
+      context.handle(_hiddenMeta,
+          hidden.isAcceptableOrUnknown(data['hidden']!, _hiddenMeta));
+    }
+    if (data.containsKey('exclude_from_total')) {
+      context.handle(
+          _excludeFromTotalMeta,
+          excludeFromTotal.isAcceptableOrUnknown(
+              data['exclude_from_total']!, _excludeFromTotalMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -10518,6 +10596,10 @@ class $SharedLedgerAccountsTable extends SharedLedgerAccounts
           .read(DriftSqlType.string, data['${effectivePrefix}bank_name']),
       cardLastFour: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}card_last_four']),
+      hidden: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}hidden'])!,
+      excludeFromTotal: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}exclude_from_total'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -10543,6 +10625,8 @@ class SharedLedgerAccount extends DataClass
   final int? paymentDueDay;
   final String? bankName;
   final String? cardLastFour;
+  final bool hidden;
+  final bool excludeFromTotal;
   final DateTime updatedAt;
   const SharedLedgerAccount(
       {required this.ledgerSyncId,
@@ -10557,6 +10641,8 @@ class SharedLedgerAccount extends DataClass
       this.paymentDueDay,
       this.bankName,
       this.cardLastFour,
+      required this.hidden,
+      required this.excludeFromTotal,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10587,6 +10673,8 @@ class SharedLedgerAccount extends DataClass
     if (!nullToAbsent || cardLastFour != null) {
       map['card_last_four'] = Variable<String>(cardLastFour);
     }
+    map['hidden'] = Variable<bool>(hidden);
+    map['exclude_from_total'] = Variable<bool>(excludeFromTotal);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -10617,6 +10705,8 @@ class SharedLedgerAccount extends DataClass
       cardLastFour: cardLastFour == null && nullToAbsent
           ? const Value.absent()
           : Value(cardLastFour),
+      hidden: Value(hidden),
+      excludeFromTotal: Value(excludeFromTotal),
       updatedAt: Value(updatedAt),
     );
   }
@@ -10637,6 +10727,8 @@ class SharedLedgerAccount extends DataClass
       paymentDueDay: serializer.fromJson<int?>(json['paymentDueDay']),
       bankName: serializer.fromJson<String?>(json['bankName']),
       cardLastFour: serializer.fromJson<String?>(json['cardLastFour']),
+      hidden: serializer.fromJson<bool>(json['hidden']),
+      excludeFromTotal: serializer.fromJson<bool>(json['excludeFromTotal']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -10656,6 +10748,8 @@ class SharedLedgerAccount extends DataClass
       'paymentDueDay': serializer.toJson<int?>(paymentDueDay),
       'bankName': serializer.toJson<String?>(bankName),
       'cardLastFour': serializer.toJson<String?>(cardLastFour),
+      'hidden': serializer.toJson<bool>(hidden),
+      'excludeFromTotal': serializer.toJson<bool>(excludeFromTotal),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -10673,6 +10767,8 @@ class SharedLedgerAccount extends DataClass
           Value<int?> paymentDueDay = const Value.absent(),
           Value<String?> bankName = const Value.absent(),
           Value<String?> cardLastFour = const Value.absent(),
+          bool? hidden,
+          bool? excludeFromTotal,
           DateTime? updatedAt}) =>
       SharedLedgerAccount(
         ledgerSyncId: ledgerSyncId ?? this.ledgerSyncId,
@@ -10690,6 +10786,8 @@ class SharedLedgerAccount extends DataClass
         bankName: bankName.present ? bankName.value : this.bankName,
         cardLastFour:
             cardLastFour.present ? cardLastFour.value : this.cardLastFour,
+        hidden: hidden ?? this.hidden,
+        excludeFromTotal: excludeFromTotal ?? this.excludeFromTotal,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   SharedLedgerAccount copyWithCompanion(SharedLedgerAccountsCompanion data) {
@@ -10717,6 +10815,10 @@ class SharedLedgerAccount extends DataClass
       cardLastFour: data.cardLastFour.present
           ? data.cardLastFour.value
           : this.cardLastFour,
+      hidden: data.hidden.present ? data.hidden.value : this.hidden,
+      excludeFromTotal: data.excludeFromTotal.present
+          ? data.excludeFromTotal.value
+          : this.excludeFromTotal,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -10736,6 +10838,8 @@ class SharedLedgerAccount extends DataClass
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
           ..write('cardLastFour: $cardLastFour, ')
+          ..write('hidden: $hidden, ')
+          ..write('excludeFromTotal: $excludeFromTotal, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -10755,6 +10859,8 @@ class SharedLedgerAccount extends DataClass
       paymentDueDay,
       bankName,
       cardLastFour,
+      hidden,
+      excludeFromTotal,
       updatedAt);
   @override
   bool operator ==(Object other) =>
@@ -10772,6 +10878,8 @@ class SharedLedgerAccount extends DataClass
           other.paymentDueDay == this.paymentDueDay &&
           other.bankName == this.bankName &&
           other.cardLastFour == this.cardLastFour &&
+          other.hidden == this.hidden &&
+          other.excludeFromTotal == this.excludeFromTotal &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -10789,6 +10897,8 @@ class SharedLedgerAccountsCompanion
   final Value<int?> paymentDueDay;
   final Value<String?> bankName;
   final Value<String?> cardLastFour;
+  final Value<bool> hidden;
+  final Value<bool> excludeFromTotal;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const SharedLedgerAccountsCompanion({
@@ -10804,6 +10914,8 @@ class SharedLedgerAccountsCompanion
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
     this.cardLastFour = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.excludeFromTotal = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -10820,6 +10932,8 @@ class SharedLedgerAccountsCompanion
     this.paymentDueDay = const Value.absent(),
     this.bankName = const Value.absent(),
     this.cardLastFour = const Value.absent(),
+    this.hidden = const Value.absent(),
+    this.excludeFromTotal = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
   })  : ledgerSyncId = Value(ledgerSyncId),
@@ -10839,6 +10953,8 @@ class SharedLedgerAccountsCompanion
     Expression<int>? paymentDueDay,
     Expression<String>? bankName,
     Expression<String>? cardLastFour,
+    Expression<bool>? hidden,
+    Expression<bool>? excludeFromTotal,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -10855,6 +10971,8 @@ class SharedLedgerAccountsCompanion
       if (paymentDueDay != null) 'payment_due_day': paymentDueDay,
       if (bankName != null) 'bank_name': bankName,
       if (cardLastFour != null) 'card_last_four': cardLastFour,
+      if (hidden != null) 'hidden': hidden,
+      if (excludeFromTotal != null) 'exclude_from_total': excludeFromTotal,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -10873,6 +10991,8 @@ class SharedLedgerAccountsCompanion
       Value<int?>? paymentDueDay,
       Value<String?>? bankName,
       Value<String?>? cardLastFour,
+      Value<bool>? hidden,
+      Value<bool>? excludeFromTotal,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
     return SharedLedgerAccountsCompanion(
@@ -10888,6 +11008,8 @@ class SharedLedgerAccountsCompanion
       paymentDueDay: paymentDueDay ?? this.paymentDueDay,
       bankName: bankName ?? this.bankName,
       cardLastFour: cardLastFour ?? this.cardLastFour,
+      hidden: hidden ?? this.hidden,
+      excludeFromTotal: excludeFromTotal ?? this.excludeFromTotal,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -10932,6 +11054,12 @@ class SharedLedgerAccountsCompanion
     if (cardLastFour.present) {
       map['card_last_four'] = Variable<String>(cardLastFour.value);
     }
+    if (hidden.present) {
+      map['hidden'] = Variable<bool>(hidden.value);
+    }
+    if (excludeFromTotal.present) {
+      map['exclude_from_total'] = Variable<bool>(excludeFromTotal.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -10956,6 +11084,8 @@ class SharedLedgerAccountsCompanion
           ..write('paymentDueDay: $paymentDueDay, ')
           ..write('bankName: $bankName, ')
           ..write('cardLastFour: $cardLastFour, ')
+          ..write('hidden: $hidden, ')
+          ..write('excludeFromTotal: $excludeFromTotal, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -15372,6 +15502,333 @@ class AiRecognitionDraftsCompanion extends UpdateCompanion<AiRecognitionDraft> {
   }
 }
 
+class $LegacyValuationNoticesTable extends LegacyValuationNotices
+    with TableInfo<$LegacyValuationNoticesTable, LegacyValuationNotice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LegacyValuationNoticesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountIdMeta =
+      const VerificationMeta('accountId');
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+      'account_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _preUpgradeInitialBalanceMeta =
+      const VerificationMeta('preUpgradeInitialBalance');
+  @override
+  late final GeneratedColumn<double> preUpgradeInitialBalance =
+      GeneratedColumn<double>('pre_upgrade_initial_balance', aliasedName, false,
+          type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _legacyFlowDeltaMeta =
+      const VerificationMeta('legacyFlowDelta');
+  @override
+  late final GeneratedColumn<double> legacyFlowDelta = GeneratedColumn<double>(
+      'legacy_flow_delta', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _legacyTxCountMeta =
+      const VerificationMeta('legacyTxCount');
+  @override
+  late final GeneratedColumn<int> legacyTxCount = GeneratedColumn<int>(
+      'legacy_tx_count', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        accountId,
+        preUpgradeInitialBalance,
+        legacyFlowDelta,
+        legacyTxCount,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'legacy_valuation_notices';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<LegacyValuationNotice> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_id')) {
+      context.handle(_accountIdMeta,
+          accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta));
+    }
+    if (data.containsKey('pre_upgrade_initial_balance')) {
+      context.handle(
+          _preUpgradeInitialBalanceMeta,
+          preUpgradeInitialBalance.isAcceptableOrUnknown(
+              data['pre_upgrade_initial_balance']!,
+              _preUpgradeInitialBalanceMeta));
+    } else if (isInserting) {
+      context.missing(_preUpgradeInitialBalanceMeta);
+    }
+    if (data.containsKey('legacy_flow_delta')) {
+      context.handle(
+          _legacyFlowDeltaMeta,
+          legacyFlowDelta.isAcceptableOrUnknown(
+              data['legacy_flow_delta']!, _legacyFlowDeltaMeta));
+    } else if (isInserting) {
+      context.missing(_legacyFlowDeltaMeta);
+    }
+    if (data.containsKey('legacy_tx_count')) {
+      context.handle(
+          _legacyTxCountMeta,
+          legacyTxCount.isAcceptableOrUnknown(
+              data['legacy_tx_count']!, _legacyTxCountMeta));
+    } else if (isInserting) {
+      context.missing(_legacyTxCountMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountId};
+  @override
+  LegacyValuationNotice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LegacyValuationNotice(
+      accountId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}account_id'])!,
+      preUpgradeInitialBalance: attachedDatabase.typeMapping.read(
+          DriftSqlType.double,
+          data['${effectivePrefix}pre_upgrade_initial_balance'])!,
+      legacyFlowDelta: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}legacy_flow_delta'])!,
+      legacyTxCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}legacy_tx_count'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $LegacyValuationNoticesTable createAlias(String alias) {
+    return $LegacyValuationNoticesTable(attachedDatabase, alias);
+  }
+}
+
+class LegacyValuationNotice extends DataClass
+    implements Insertable<LegacyValuationNotice> {
+  final int accountId;
+  final double preUpgradeInitialBalance;
+  final double legacyFlowDelta;
+  final int legacyTxCount;
+  final DateTime createdAt;
+  const LegacyValuationNotice(
+      {required this.accountId,
+      required this.preUpgradeInitialBalance,
+      required this.legacyFlowDelta,
+      required this.legacyTxCount,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_id'] = Variable<int>(accountId);
+    map['pre_upgrade_initial_balance'] =
+        Variable<double>(preUpgradeInitialBalance);
+    map['legacy_flow_delta'] = Variable<double>(legacyFlowDelta);
+    map['legacy_tx_count'] = Variable<int>(legacyTxCount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  LegacyValuationNoticesCompanion toCompanion(bool nullToAbsent) {
+    return LegacyValuationNoticesCompanion(
+      accountId: Value(accountId),
+      preUpgradeInitialBalance: Value(preUpgradeInitialBalance),
+      legacyFlowDelta: Value(legacyFlowDelta),
+      legacyTxCount: Value(legacyTxCount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory LegacyValuationNotice.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LegacyValuationNotice(
+      accountId: serializer.fromJson<int>(json['accountId']),
+      preUpgradeInitialBalance:
+          serializer.fromJson<double>(json['preUpgradeInitialBalance']),
+      legacyFlowDelta: serializer.fromJson<double>(json['legacyFlowDelta']),
+      legacyTxCount: serializer.fromJson<int>(json['legacyTxCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountId': serializer.toJson<int>(accountId),
+      'preUpgradeInitialBalance':
+          serializer.toJson<double>(preUpgradeInitialBalance),
+      'legacyFlowDelta': serializer.toJson<double>(legacyFlowDelta),
+      'legacyTxCount': serializer.toJson<int>(legacyTxCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  LegacyValuationNotice copyWith(
+          {int? accountId,
+          double? preUpgradeInitialBalance,
+          double? legacyFlowDelta,
+          int? legacyTxCount,
+          DateTime? createdAt}) =>
+      LegacyValuationNotice(
+        accountId: accountId ?? this.accountId,
+        preUpgradeInitialBalance:
+            preUpgradeInitialBalance ?? this.preUpgradeInitialBalance,
+        legacyFlowDelta: legacyFlowDelta ?? this.legacyFlowDelta,
+        legacyTxCount: legacyTxCount ?? this.legacyTxCount,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  LegacyValuationNotice copyWithCompanion(
+      LegacyValuationNoticesCompanion data) {
+    return LegacyValuationNotice(
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      preUpgradeInitialBalance: data.preUpgradeInitialBalance.present
+          ? data.preUpgradeInitialBalance.value
+          : this.preUpgradeInitialBalance,
+      legacyFlowDelta: data.legacyFlowDelta.present
+          ? data.legacyFlowDelta.value
+          : this.legacyFlowDelta,
+      legacyTxCount: data.legacyTxCount.present
+          ? data.legacyTxCount.value
+          : this.legacyTxCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LegacyValuationNotice(')
+          ..write('accountId: $accountId, ')
+          ..write('preUpgradeInitialBalance: $preUpgradeInitialBalance, ')
+          ..write('legacyFlowDelta: $legacyFlowDelta, ')
+          ..write('legacyTxCount: $legacyTxCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(accountId, preUpgradeInitialBalance,
+      legacyFlowDelta, legacyTxCount, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LegacyValuationNotice &&
+          other.accountId == this.accountId &&
+          other.preUpgradeInitialBalance == this.preUpgradeInitialBalance &&
+          other.legacyFlowDelta == this.legacyFlowDelta &&
+          other.legacyTxCount == this.legacyTxCount &&
+          other.createdAt == this.createdAt);
+}
+
+class LegacyValuationNoticesCompanion
+    extends UpdateCompanion<LegacyValuationNotice> {
+  final Value<int> accountId;
+  final Value<double> preUpgradeInitialBalance;
+  final Value<double> legacyFlowDelta;
+  final Value<int> legacyTxCount;
+  final Value<DateTime> createdAt;
+  const LegacyValuationNoticesCompanion({
+    this.accountId = const Value.absent(),
+    this.preUpgradeInitialBalance = const Value.absent(),
+    this.legacyFlowDelta = const Value.absent(),
+    this.legacyTxCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  LegacyValuationNoticesCompanion.insert({
+    this.accountId = const Value.absent(),
+    required double preUpgradeInitialBalance,
+    required double legacyFlowDelta,
+    required int legacyTxCount,
+    this.createdAt = const Value.absent(),
+  })  : preUpgradeInitialBalance = Value(preUpgradeInitialBalance),
+        legacyFlowDelta = Value(legacyFlowDelta),
+        legacyTxCount = Value(legacyTxCount);
+  static Insertable<LegacyValuationNotice> custom({
+    Expression<int>? accountId,
+    Expression<double>? preUpgradeInitialBalance,
+    Expression<double>? legacyFlowDelta,
+    Expression<int>? legacyTxCount,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (accountId != null) 'account_id': accountId,
+      if (preUpgradeInitialBalance != null)
+        'pre_upgrade_initial_balance': preUpgradeInitialBalance,
+      if (legacyFlowDelta != null) 'legacy_flow_delta': legacyFlowDelta,
+      if (legacyTxCount != null) 'legacy_tx_count': legacyTxCount,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  LegacyValuationNoticesCompanion copyWith(
+      {Value<int>? accountId,
+      Value<double>? preUpgradeInitialBalance,
+      Value<double>? legacyFlowDelta,
+      Value<int>? legacyTxCount,
+      Value<DateTime>? createdAt}) {
+    return LegacyValuationNoticesCompanion(
+      accountId: accountId ?? this.accountId,
+      preUpgradeInitialBalance:
+          preUpgradeInitialBalance ?? this.preUpgradeInitialBalance,
+      legacyFlowDelta: legacyFlowDelta ?? this.legacyFlowDelta,
+      legacyTxCount: legacyTxCount ?? this.legacyTxCount,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (preUpgradeInitialBalance.present) {
+      map['pre_upgrade_initial_balance'] =
+          Variable<double>(preUpgradeInitialBalance.value);
+    }
+    if (legacyFlowDelta.present) {
+      map['legacy_flow_delta'] = Variable<double>(legacyFlowDelta.value);
+    }
+    if (legacyTxCount.present) {
+      map['legacy_tx_count'] = Variable<int>(legacyTxCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LegacyValuationNoticesCompanion(')
+          ..write('accountId: $accountId, ')
+          ..write('preUpgradeInitialBalance: $preUpgradeInitialBalance, ')
+          ..write('legacyFlowDelta: $legacyFlowDelta, ')
+          ..write('legacyTxCount: $legacyTxCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$BeeDatabase extends GeneratedDatabase {
   _$BeeDatabase(QueryExecutor e) : super(e);
   $BeeDatabaseManager get managers => $BeeDatabaseManager(this);
@@ -15415,6 +15872,8 @@ abstract class _$BeeDatabase extends GeneratedDatabase {
       $AiRecognitionTasksTable(this);
   late final $AiRecognitionDraftsTable aiRecognitionDrafts =
       $AiRecognitionDraftsTable(this);
+  late final $LegacyValuationNoticesTable legacyValuationNotices =
+      $LegacyValuationNoticesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -15447,7 +15906,8 @@ abstract class _$BeeDatabase extends GeneratedDatabase {
         exchangeRates,
         exchangeRateOverrides,
         aiRecognitionTasks,
-        aiRecognitionDrafts
+        aiRecognitionDrafts,
+        legacyValuationNotices
       ];
 }
 
@@ -15719,6 +16179,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String?> note,
   Value<String?> syncId,
   Value<bool> hidden,
+  Value<bool> excludeFromTotal,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
@@ -15738,6 +16199,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String?> note,
   Value<String?> syncId,
   Value<bool> hidden,
+  Value<bool> excludeFromTotal,
 });
 
 class $$AccountsTableFilterComposer
@@ -15800,6 +16262,10 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<bool> get hidden => $composableBuilder(
       column: $table.hidden, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$AccountsTableOrderingComposer
@@ -15864,6 +16330,10 @@ class $$AccountsTableOrderingComposer
 
   ColumnOrderings<bool> get hidden => $composableBuilder(
       column: $table.hidden, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$AccountsTableAnnotationComposer
@@ -15925,6 +16395,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<bool> get hidden =>
       $composableBuilder(column: $table.hidden, builder: (column) => column);
+
+  GeneratedColumn<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal, builder: (column) => column);
 }
 
 class $$AccountsTableTableManager extends RootTableManager<
@@ -15967,6 +16440,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
+            Value<bool> excludeFromTotal = const Value.absent(),
           }) =>
               AccountsCompanion(
             id: id,
@@ -15986,6 +16460,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             note: note,
             syncId: syncId,
             hidden: hidden,
+            excludeFromTotal: excludeFromTotal,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -16005,6 +16480,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             Value<String?> note = const Value.absent(),
             Value<String?> syncId = const Value.absent(),
             Value<bool> hidden = const Value.absent(),
+            Value<bool> excludeFromTotal = const Value.absent(),
           }) =>
               AccountsCompanion.insert(
             id: id,
@@ -16024,6 +16500,7 @@ class $$AccountsTableTableManager extends RootTableManager<
             note: note,
             syncId: syncId,
             hidden: hidden,
+            excludeFromTotal: excludeFromTotal,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -20294,6 +20771,8 @@ typedef $$SharedLedgerAccountsTableCreateCompanionBuilder
   Value<int?> paymentDueDay,
   Value<String?> bankName,
   Value<String?> cardLastFour,
+  Value<bool> hidden,
+  Value<bool> excludeFromTotal,
   required DateTime updatedAt,
   Value<int> rowid,
 });
@@ -20311,6 +20790,8 @@ typedef $$SharedLedgerAccountsTableUpdateCompanionBuilder
   Value<int?> paymentDueDay,
   Value<String?> bankName,
   Value<String?> cardLastFour,
+  Value<bool> hidden,
+  Value<bool> excludeFromTotal,
   Value<DateTime> updatedAt,
   Value<int> rowid,
 });
@@ -20360,6 +20841,13 @@ class $$SharedLedgerAccountsTableFilterComposer
 
   ColumnFilters<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get hidden => $composableBuilder(
+      column: $table.hidden, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -20414,6 +20902,13 @@ class $$SharedLedgerAccountsTableOrderingComposer
       column: $table.cardLastFour,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get hidden => $composableBuilder(
+      column: $table.hidden, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -20463,6 +20958,12 @@ class $$SharedLedgerAccountsTableAnnotationComposer
   GeneratedColumn<String> get cardLastFour => $composableBuilder(
       column: $table.cardLastFour, builder: (column) => column);
 
+  GeneratedColumn<bool> get hidden =>
+      $composableBuilder(column: $table.hidden, builder: (column) => column);
+
+  GeneratedColumn<bool> get excludeFromTotal => $composableBuilder(
+      column: $table.excludeFromTotal, builder: (column) => column);
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -20509,6 +21010,8 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
+            Value<bool> hidden = const Value.absent(),
+            Value<bool> excludeFromTotal = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -20525,6 +21028,8 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             paymentDueDay: paymentDueDay,
             bankName: bankName,
             cardLastFour: cardLastFour,
+            hidden: hidden,
+            excludeFromTotal: excludeFromTotal,
             updatedAt: updatedAt,
             rowid: rowid,
           ),
@@ -20541,6 +21046,8 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             Value<int?> paymentDueDay = const Value.absent(),
             Value<String?> bankName = const Value.absent(),
             Value<String?> cardLastFour = const Value.absent(),
+            Value<bool> hidden = const Value.absent(),
+            Value<bool> excludeFromTotal = const Value.absent(),
             required DateTime updatedAt,
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -20557,6 +21064,8 @@ class $$SharedLedgerAccountsTableTableManager extends RootTableManager<
             paymentDueDay: paymentDueDay,
             bankName: bankName,
             cardLastFour: cardLastFour,
+            hidden: hidden,
+            excludeFromTotal: excludeFromTotal,
             updatedAt: updatedAt,
             rowid: rowid,
           ),
@@ -22674,6 +23183,185 @@ typedef $$AiRecognitionDraftsTableProcessedTableManager = ProcessedTableManager<
     ),
     AiRecognitionDraft,
     PrefetchHooks Function()>;
+typedef $$LegacyValuationNoticesTableCreateCompanionBuilder
+    = LegacyValuationNoticesCompanion Function({
+  Value<int> accountId,
+  required double preUpgradeInitialBalance,
+  required double legacyFlowDelta,
+  required int legacyTxCount,
+  Value<DateTime> createdAt,
+});
+typedef $$LegacyValuationNoticesTableUpdateCompanionBuilder
+    = LegacyValuationNoticesCompanion Function({
+  Value<int> accountId,
+  Value<double> preUpgradeInitialBalance,
+  Value<double> legacyFlowDelta,
+  Value<int> legacyTxCount,
+  Value<DateTime> createdAt,
+});
+
+class $$LegacyValuationNoticesTableFilterComposer
+    extends Composer<_$BeeDatabase, $LegacyValuationNoticesTable> {
+  $$LegacyValuationNoticesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get preUpgradeInitialBalance => $composableBuilder(
+      column: $table.preUpgradeInitialBalance,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get legacyFlowDelta => $composableBuilder(
+      column: $table.legacyFlowDelta,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get legacyTxCount => $composableBuilder(
+      column: $table.legacyTxCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$LegacyValuationNoticesTableOrderingComposer
+    extends Composer<_$BeeDatabase, $LegacyValuationNoticesTable> {
+  $$LegacyValuationNoticesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get preUpgradeInitialBalance => $composableBuilder(
+      column: $table.preUpgradeInitialBalance,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get legacyFlowDelta => $composableBuilder(
+      column: $table.legacyFlowDelta,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get legacyTxCount => $composableBuilder(
+      column: $table.legacyTxCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$LegacyValuationNoticesTableAnnotationComposer
+    extends Composer<_$BeeDatabase, $LegacyValuationNoticesTable> {
+  $$LegacyValuationNoticesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<double> get preUpgradeInitialBalance => $composableBuilder(
+      column: $table.preUpgradeInitialBalance, builder: (column) => column);
+
+  GeneratedColumn<double> get legacyFlowDelta => $composableBuilder(
+      column: $table.legacyFlowDelta, builder: (column) => column);
+
+  GeneratedColumn<int> get legacyTxCount => $composableBuilder(
+      column: $table.legacyTxCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$LegacyValuationNoticesTableTableManager extends RootTableManager<
+    _$BeeDatabase,
+    $LegacyValuationNoticesTable,
+    LegacyValuationNotice,
+    $$LegacyValuationNoticesTableFilterComposer,
+    $$LegacyValuationNoticesTableOrderingComposer,
+    $$LegacyValuationNoticesTableAnnotationComposer,
+    $$LegacyValuationNoticesTableCreateCompanionBuilder,
+    $$LegacyValuationNoticesTableUpdateCompanionBuilder,
+    (
+      LegacyValuationNotice,
+      BaseReferences<_$BeeDatabase, $LegacyValuationNoticesTable,
+          LegacyValuationNotice>
+    ),
+    LegacyValuationNotice,
+    PrefetchHooks Function()> {
+  $$LegacyValuationNoticesTableTableManager(
+      _$BeeDatabase db, $LegacyValuationNoticesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LegacyValuationNoticesTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LegacyValuationNoticesTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LegacyValuationNoticesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> accountId = const Value.absent(),
+            Value<double> preUpgradeInitialBalance = const Value.absent(),
+            Value<double> legacyFlowDelta = const Value.absent(),
+            Value<int> legacyTxCount = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+          }) =>
+              LegacyValuationNoticesCompanion(
+            accountId: accountId,
+            preUpgradeInitialBalance: preUpgradeInitialBalance,
+            legacyFlowDelta: legacyFlowDelta,
+            legacyTxCount: legacyTxCount,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> accountId = const Value.absent(),
+            required double preUpgradeInitialBalance,
+            required double legacyFlowDelta,
+            required int legacyTxCount,
+            Value<DateTime> createdAt = const Value.absent(),
+          }) =>
+              LegacyValuationNoticesCompanion.insert(
+            accountId: accountId,
+            preUpgradeInitialBalance: preUpgradeInitialBalance,
+            legacyFlowDelta: legacyFlowDelta,
+            legacyTxCount: legacyTxCount,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$LegacyValuationNoticesTableProcessedTableManager
+    = ProcessedTableManager<
+        _$BeeDatabase,
+        $LegacyValuationNoticesTable,
+        LegacyValuationNotice,
+        $$LegacyValuationNoticesTableFilterComposer,
+        $$LegacyValuationNoticesTableOrderingComposer,
+        $$LegacyValuationNoticesTableAnnotationComposer,
+        $$LegacyValuationNoticesTableCreateCompanionBuilder,
+        $$LegacyValuationNoticesTableUpdateCompanionBuilder,
+        (
+          LegacyValuationNotice,
+          BaseReferences<_$BeeDatabase, $LegacyValuationNoticesTable,
+              LegacyValuationNotice>
+        ),
+        LegacyValuationNotice,
+        PrefetchHooks Function()>;
 
 class $BeeDatabaseManager {
   final _$BeeDatabase _db;
@@ -22739,4 +23427,7 @@ class $BeeDatabaseManager {
       $$AiRecognitionTasksTableTableManager(_db, _db.aiRecognitionTasks);
   $$AiRecognitionDraftsTableTableManager get aiRecognitionDrafts =>
       $$AiRecognitionDraftsTableTableManager(_db, _db.aiRecognitionDrafts);
+  $$LegacyValuationNoticesTableTableManager get legacyValuationNotices =>
+      $$LegacyValuationNoticesTableTableManager(
+          _db, _db.legacyValuationNotices);
 }

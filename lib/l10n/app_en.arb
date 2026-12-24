@@ -6529,5 +6529,145 @@
         "type": "String"
       }
     }
-  }
+  },
+  "accountTypeDeposit": "Fixed Deposit",
+  "loanOverpayment": "Loan Overpayment",
+  "accountGroupDaily": "Daily Funds",
+  "accountGroupLiability": "Credit & Debt",
+  "accountGroupInvestment": "Investments & Savings",
+  "accountGroupFixedReceivable": "Fixed & Receivable",
+  "accountExcludeFromTotal": "Exclude from total assets",
+  "accountExcludeFromTotalDesc": "Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.",
+  "accountExcludedTag": "Excluded",
+  "accountExcludedSummaryCount": "{count} account(s) excluded from net worth",
+  "@accountExcludedSummaryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupHasExcluded": "Contains excluded",
+  "accountMoreAccountsCount": "More +{count}",
+  "@accountMoreAccountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupCollapsedHint": "Collapsed by default",
+  "accountReconcileUpdateMarketValue": "Update Value",
+  "accountReconcileUpdateValuation": "Update Valuation",
+  "accountReconcileUpdateDebt": "Update Debt",
+  "accountReconcileAdjustBalance": "Reconcile",
+  "accountReconcileActionRepay": "Repay / Transfer",
+  "accountReconcileActionCollect": "Collect / Lend",
+  "accountReconcileTargetLedger": "Ledger: {name}",
+  "@accountReconcileTargetLedger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileSelectLedger": "Record adjustment in ledger",
+  "accountReconcileCategoryChip": "Category: {name}",
+  "@accountReconcileCategoryChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileExcludeStats": "Exclude from income/expense",
+  "accountReconcileExcludeBudget": "Exclude from budget",
+  "accountReconcileLoanInputHint": "Enter remaining debt as a positive amount (stored internally as a liability).",
+  "accountReconcileLoanOverpayNotice": "This loan now has a positive balance ({amount}), counted as an asset without offsetting other liabilities.",
+  "@accountReconcileLoanOverpayNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBalanceAdjustmentNote": "Balance adjustment: {oldBalance} → {newBalance}",
+  "@accountBalanceAdjustmentNote": {
+    "placeholders": {
+      "oldBalance": {
+        "type": "String"
+      },
+      "newBalance": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeSwitchAssetOnlyHint": "Asset types can be freely switched; cross-switching with liability types is disabled.",
+  "accountTypeSwitchLiabilityOnlyHint": "Liability types cannot switch directly to asset types.",
+  "accountLegacyFlowBannerTitle": "Upgrade check: {count} historical transaction(s) detected ({delta})",
+  "@accountLegacyFlowBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowBannerBody": "Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:",
+  "accountLegacyFlowKeepOld": "Keep {amount}",
+  "@accountLegacyFlowKeepOld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowRecalc": "Use flows ({amount})",
+  "@accountLegacyFlowRecalc": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSharedBalanceHidden": "Shared account",
+  "accountReconcileCreateDescExcludeBoth": "Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.",
+  "@accountReconcileCreateDescExcludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeStats": "Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.",
+  "@accountReconcileCreateDescExcludeStats": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeBudget": "Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.",
+  "@accountReconcileCreateDescExcludeBudget": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescIncludeBoth": "Also records a \"{category}\" transaction, included in income/expense and budget statistics.",
+  "@accountReconcileCreateDescIncludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileNoWritableLedgerHint": "No owned ledger available. Only balance-only updates are supported until you create a personal ledger.",
+  "accountDetailNoOwnedLedgerHint": "No owned ledger available. Please create a personal ledger before recording transactions for this account.",
+  "accountIncludedInNetWorth": "Included in net worth, total assets/liabilities, composition, and net worth trends.",
+  "v4AssetsHiddenAllExcluded": "All hidden accounts below are excluded from net worth.",
+  "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth."
 }

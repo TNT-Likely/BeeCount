@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as d;
 import '../data/db.dart';
 import '../data/repositories/base_repository.dart';
+import '../data/repositories/local/local_repository.dart';
 import '../data/repositories/transaction_repository.dart' show BatchAttachmentData;
 import 'currency/rate_math.dart';
 import 'system/logger_service.dart';
@@ -17,12 +18,16 @@ class ImportAccount {
   final String? type;
   final String? currency;
   final double? initialBalance;
+  final bool hidden;
+  final bool excludeFromTotal;
 
   const ImportAccount({
     required this.name,
     this.type,
     this.currency,
     this.initialBalance,
+    this.hidden = false,
+    this.excludeFromTotal = false,
   });
 }
 
@@ -199,6 +204,7 @@ class DataImportService {
       repo,
       data.accounts,
       defaultCurrency: data.currency ?? defaultCurrency,
+      recordChanges: recordChanges,
     );
 
     // 3. 导入分类
@@ -225,9 +231,10 @@ class DataImportService {
   /// 导入账户(全局按名称去重)。public — sync_diff_service 也复用,避免维护两套。
   Future<Map<String, int>> importAccounts(
     BaseRepository repo,
-    List<ImportAccount> accounts,
-    {String defaultCurrency = 'CNY'}
-  ) async {
+    List<ImportAccount> accounts, {
+    String defaultCurrency = 'CNY',
+    bool recordChanges = true,
+  }) async {
     final accountNameToId = <String, int>{};
 
     if (accounts.isEmpty) return accountNameToId;
@@ -243,13 +250,30 @@ class DataImportService {
 
       for (final acc in accounts) {
         if (!accountNameToId.containsKey(acc.name)) {
-          final id = await repo.createAccount(
-            ledgerId: 0, // 账户独立,不绑定账本
-            name: acc.name,
-            type: acc.type ?? 'cash',
-            currency: acc.currency ?? defaultCurrency,
-            initialBalance: acc.initialBalance ?? 0.0,
-          );
+          final int id;
+          if (!recordChanges && repo is LocalRepository) {
+            id = await repo.createAccountWithoutChangeTracking(
+              ledgerId: 0, // 账户独立,不绑定账本
+              name: acc.name,
+              type: acc.type ?? 'cash',
+              currency: acc.currency ?? defaultCurrency,
+              initialBalance: acc.initialBalance ?? 0.0,
+              hidden: acc.hidden,
+              excludeFromTotal: acc.excludeFromTotal,
+            );
+          } else {
+            id = await repo.createAccount(
+              ledgerId: 0, // 账户独立,不绑定账本
+              name: acc.name,
+              type: acc.type ?? 'cash',
+              currency: acc.currency ?? defaultCurrency,
+              initialBalance: acc.initialBalance ?? 0.0,
+              excludeFromTotal: acc.excludeFromTotal,
+            );
+            if (acc.hidden) {
+              await repo.setAccountHidden(id, true);
+            }
+          }
           accountNameToId[acc.name] = id;
           created++;
         }

@@ -395,7 +395,7 @@ void main() {
     expect(after.toAccountId, 3);
   });
 
-  scenario('账户按有效币种过滤并排除hidden，保留原非tradable范围和取消清空', (t) async {
+  scenario('账户按有效币种过滤并排除hidden，关闭弹窗保留原账户，显式选择不选账户才清空', (t) async {
     final rule = await seed();
     await open(t, rule);
     await pick(t, BeeRecurringEditorField.account);
@@ -404,6 +404,10 @@ void main() {
     expect(find.text('QA hidden USD'), findsNothing);
     expect(find.text('QA CNY cash'), findsNothing);
     await t.tap(find.byType(CloseButton).last);
+    await t.pumpAndSettle();
+    expect(form(t).values[BeeRecurringEditorField.account]!.value, 'QA USD cash');
+    await pick(t, BeeRecurringEditorField.account);
+    await t.tap(find.text(l.accountNone).last);
     await t.pumpAndSettle();
     expect(
         form(t).values[BeeRecurringEditorField.account]!.value, l.accountNone);
