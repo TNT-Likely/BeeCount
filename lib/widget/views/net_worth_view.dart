@@ -80,41 +80,26 @@ class NetWorthView extends StatelessWidget {
     final deltaColor = positive
         ? widgetIncomeColor(redForIncome, dark: dark)
         : widgetExpenseColor(redForIncome, dark: dark);
-    final deltaSoft = positive
-        ? widgetIncomeSoft(redForIncome, dark: dark)
-        : widgetExpenseSoft(redForIncome, dark: dark);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: alignment,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: deltaSoft,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  positive ? Icons.trending_up : Icons.trending_down,
-                  size: 12,
-                  color: deltaColor,
-                ),
-                const SizedBox(width: 2.5),
-                Text(
-                  '${positive ? '+' : ''}${change.toStringAsFixed(1)}%',
-                  style: TextStyle(
-                    fontSize: small ? 10 : 10.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                    fontFeatures: const [kWidgetTabularFeature],
-                    color: deltaColor,
-                  ),
-                ),
-              ],
+          Icon(
+            positive ? Icons.trending_up : Icons.trending_down,
+            size: 13,
+            color: deltaColor,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '${positive ? '+' : ''}${change.toStringAsFixed(1)}%',
+            style: TextStyle(
+              fontSize: small ? 10 : 11,
+              fontWeight: FontWeight.w600,
+              height: 1.15,
+              fontFeatures: const [kWidgetTabularFeature],
+              color: deltaColor,
             ),
           ),
           if (rangeLabel.isNotEmpty) _caption(' · $rangeLabel', fontSize: 10),
@@ -190,58 +175,49 @@ class NetWorthView extends StatelessWidget {
     required bool medium,
   }) {
     return Expanded(
-      child: Container(
-        decoration: BoxDecoration(
-          color: widgetCardSoft(dark),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        padding: medium
-            ? const EdgeInsets.symmetric(horizontal: 9, vertical: 6)
-            : const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (medium)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: math.max(width * 0.21, 44),
-                    ),
-                    child: _caption(label, fontSize: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (medium)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: math.max(width * 0.21, 44),
                   ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: WidgetCardMoney(
-                      amount: _money(value),
-                      dark: dark,
-                      fontSize: 13.5,
-                      alignment: Alignment.centerRight,
-                    ),
+                  child: _caption(label, fontSize: 10),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: WidgetCardMoney(
+                    amount: _money(value),
+                    dark: dark,
+                    fontSize: 13.5,
+                    alignment: Alignment.centerRight,
                   ),
-                ],
-              )
-            else ...[
-              _caption(label, fontSize: 10.5),
-              const SizedBox(height: 2),
-              WidgetCardMoney(
-                amount: _money(value),
-                dark: dark,
-                fontSize: 16,
-              ),
-            ],
-            const SizedBox(height: 4),
-            WidgetProgressBar(
-              fraction: ratio,
-              fillColor: fillColor,
+                ),
+              ],
+            )
+          else ...[
+            _caption(label, fontSize: 10.5),
+            const SizedBox(height: 2),
+            WidgetCardMoney(
+              amount: _money(value),
               dark: dark,
-              height: 3.5,
+              fontSize: 16,
             ),
           ],
-        ),
+          const SizedBox(height: 5),
+          WidgetProgressBar(
+            fraction: ratio,
+            fillColor: fillColor,
+            dark: dark,
+            height: 3,
+          ),
+        ],
       ),
     );
   }
@@ -254,22 +230,30 @@ class NetWorthView extends StatelessWidget {
         assetsAbs == 0 ? 0.0 : (assetsAbs / denom).clamp(0.08, 1.0);
     final liabilitiesRatio =
         liabilitiesAbs == 0 ? 0.0 : (liabilitiesAbs / denom).clamp(0.08, 1.0);
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _metricTile(
-          label: totalAssetsLabel,
-          value: totalAssets,
-          ratio: assetsRatio,
-          fillColor: widgetIncomeColor(redForIncome, dark: dark),
-          medium: medium,
-        ),
-        const SizedBox(width: 8),
-        _metricTile(
-          label: totalLiabilitiesLabel,
-          value: totalLiabilities,
-          ratio: liabilitiesRatio,
-          fillColor: widgetExpenseColor(redForIncome, dark: dark),
-          medium: medium,
+        Container(height: 1, color: widgetDivider(dark)),
+        SizedBox(height: medium ? 7 : 8),
+        Row(
+          children: [
+            _metricTile(
+              label: totalAssetsLabel,
+              value: totalAssets,
+              ratio: assetsRatio,
+              fillColor: widgetIncomeColor(redForIncome, dark: dark),
+              medium: medium,
+            ),
+            const SizedBox(width: 14),
+            _metricTile(
+              label: totalLiabilitiesLabel,
+              value: totalLiabilities,
+              ratio: liabilitiesRatio,
+              fillColor: widgetExpenseColor(redForIncome, dark: dark),
+              medium: medium,
+            ),
+          ],
         ),
       ],
     );
@@ -287,8 +271,9 @@ class NetWorthView extends StatelessWidget {
           height: 24,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color:
-                asset ? widgetAccentSoft(themeColor, dark) : widgetCardSoft(dark),
+            color: asset
+                ? widgetAccentSoft(themeColor, dark)
+                : widgetExpenseSoft(redForIncome, dark: dark),
             borderRadius: BorderRadius.circular(7),
           ),
           child: Icon(
@@ -296,7 +281,7 @@ class NetWorthView extends StatelessWidget {
             size: 13.5,
             color: asset
                 ? widgetAccentInk(themeColor, dark)
-                : widgetTextSecondary(dark),
+                : widgetExpenseColor(redForIncome, dark: dark),
           ),
         ),
         const SizedBox(width: 8),
@@ -394,13 +379,8 @@ class NetWorthView extends StatelessWidget {
             if (showTrend) ...[
               const SizedBox(height: 8),
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: widgetCardSoft(dark),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: chart,
                 ),
               ),

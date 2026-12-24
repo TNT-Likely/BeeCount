@@ -101,18 +101,24 @@ void main() {
           .widgetList<Icon>(find.byIcon(Icons.add_rounded))
           .map((icon) => icon.color)
           .toList();
-      expect(plusIcons, [expenseColor, incomeColor]);
-      final circleBadges = tester
+      expect(plusIcons, [
+        expenseColor.withValues(alpha: 0.72),
+        incomeColor.withValues(alpha: 0.72),
+      ]);
+      final circleDots = tester
           .widgetList<Container>(find.byType(Container))
           .map((w) => w.decoration)
           .whereType<BoxDecoration>()
           .where((d) => d.shape == BoxShape.circle)
           .map((d) => d.color)
           .toList();
-      expect(circleBadges, [
-        expenseColor.withValues(alpha: 0.14),
-        incomeColor.withValues(alpha: 0.14),
-      ]);
+      expect(circleDots, [expenseColor, incomeColor]);
+      final grayBoxes = tester
+          .widgetList<Container>(find.byType(Container))
+          .map((w) => w.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.color == widgetCardSoft(dark));
+      expect(grayBoxes, isEmpty);
       expect(tester.widget<WidgetCardMoney>(money(largeExpense)).color,
           expenseColor);
       expect(tester.widget<WidgetCardMoney>(money('HK\$0.00')).color,

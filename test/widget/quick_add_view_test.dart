@@ -108,6 +108,21 @@ void main() {
     });
   }
 
+  testWidgets('中号 4 个常用分类时底部记账按钮自适应通栏铺满无空缺格', (tester) async {
+    await tester.pumpWidget(card(HWSize.medium, items.take(4).toList(), dark: false));
+    expect(tester.takeException(), isNull);
+    for (var i = 0; i < 4; i++) {
+      expect(find.text(items[i].name), findsOneWidget);
+    }
+    final ctaBox = find
+        .ancestor(
+          of: find.text('Add expense'),
+          matching: find.byType(Container),
+        )
+        .first;
+    expect(tester.getSize(ctaBox).width, greaterThan(364 * 0.8));
+  });
+
   testWidgets('简中/繁中/英文与 1.4x 字号缩放下中/小号零溢出', (tester) async {
     final locales = [
       ('快速记账', '常用分类', '暂无常用分类', '记一笔'),

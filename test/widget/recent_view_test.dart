@@ -660,7 +660,7 @@ void main() {
       ));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.byType(WidgetCardPill), findsOneWidget);
+      expect(find.byType(WidgetCardPill), findsNothing);
       expect(find.text('近 1 笔'), findsOneWidget);
       expect(find.byType(Scrollable), findsNothing);
 

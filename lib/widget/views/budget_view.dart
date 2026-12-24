@@ -141,47 +141,40 @@ class BudgetView extends StatelessWidget {
 
   Widget _categoryRate(
       String name, double fraction, Color textColor, Color fillColor) {
-    return Container(
-      decoration: BoxDecoration(
-        color: widgetCardSoft(dark),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(child: _caption(name)),
-              const SizedBox(width: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 46),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text('${(fraction * 100).round()}%',
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [kWidgetTabularFeature])),
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: _caption(name)),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 46),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text('${(fraction * 100).round()}%',
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: textColor,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [kWidgetTabularFeature])),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          WidgetProgressBar(
-            fraction: fraction,
-            fillColor: fillColor,
-            dark: dark,
-            height: 3.5,
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        WidgetProgressBar(
+          fraction: fraction,
+          fillColor: fillColor,
+          dark: dark,
+          height: 3.5,
+        ),
+      ],
     );
   }
 
@@ -211,6 +204,8 @@ class BudgetView extends StatelessWidget {
         ? (categoryUsageLabel ?? '分类预算')
         : (spendingShareLabel ?? '支出占比');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(height: 1, color: widgetDivider(dark)),
+      const SizedBox(height: 6),
       Text(title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -218,10 +213,10 @@ class BudgetView extends StatelessWidget {
               fontSize: 9.5,
               fontWeight: FontWeight.w600,
               color: widgetTextSecondary(dark))),
-      const SizedBox(height: 4),
+      const SizedBox(height: 5),
       Row(children: [
         for (final (index, entry) in entries.indexed) ...[
-          if (index > 0) const SizedBox(width: 6),
+          if (index > 0) const SizedBox(width: 10),
           Expanded(
               child: _categoryRate(entry.name, entry.fraction, entry.textColor,
                   entry.fillColor)),
@@ -246,57 +241,50 @@ class BudgetView extends StatelessWidget {
             color: widgetTextSecondary(dark),
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         for (final (index, entry) in items.indexed) ...[
-          if (index > 0) const SizedBox(height: 5),
+          if (index > 0) Container(height: 1, color: widgetDivider(dark)),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: widgetCardSoft(dark),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: Text(entry.categoryName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: widgetTextPrimary(dark))),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    flex: 3,
-                    child: WidgetCardMoney(
-                        amount:
-                            '${_money(entry.usage.used)} / ${_money(entry.usage.budget)}',
-                        dark: dark,
-                        fontSize: 12.5,
-                        alignment: Alignment.centerRight),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 40,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${(entry.usage.rate * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [kWidgetTabularFeature],
-                          color: _rateColor(entry.usage.status),
-                        ),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Text(entry.categoryName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: widgetTextPrimary(dark))),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 3,
+                  child: WidgetCardMoney(
+                      amount:
+                          '${_money(entry.usage.used)} / ${_money(entry.usage.budget)}',
+                      dark: dark,
+                      fontSize: 12.5,
+                      alignment: Alignment.centerRight),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 40,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${(entry.usage.rate * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [kWidgetTabularFeature],
+                        color: _rateColor(entry.usage.status),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -354,22 +342,13 @@ class BudgetView extends StatelessWidget {
             ]),
           ],
           Expanded(child: _summary(total, small: small)),
-          if (small)
-            Container(
-              decoration: BoxDecoration(
-                color: widgetCardSoft(dark),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _amountRow(usedLabel, total.used, small: true),
-                  const SizedBox(height: 2),
-                  _amountRow(totalLabel, total.budget, small: true),
-                ],
-              ),
-            ),
+          if (small) ...[
+            Container(height: 1, color: widgetDivider(dark)),
+            const SizedBox(height: 6),
+            _amountRow(usedLabel, total.used, small: true),
+            const SizedBox(height: 2),
+            _amountRow(totalLabel, total.budget, small: true),
+          ],
         ],
         if (hasCategories) ...[
           const SizedBox(height: 4),

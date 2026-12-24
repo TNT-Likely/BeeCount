@@ -91,7 +91,7 @@ void main() {
     }
     expect(tester.getRect(find.text('Used')).left,
         closeTo(tester.getRect(find.text('Total')).left, .01));
-    final right = tester.getRect(find.byType(BudgetView)).right - 21;
+    final right = tester.getRect(find.byType(BudgetView)).right - 13;
     expect(tester.getRect(find.text('¥6,842')).right, closeTo(right, .01));
     expect(tester.getRect(find.text('¥8,000')).right, closeTo(right, .01));
   });
@@ -161,7 +161,7 @@ void main() {
         expect(columns, everyElement(closeTo(columns.first, .01)));
         final card = tester.getRect(find.byType(BudgetView));
         expect(textRect('${cases[count - 1].$2.round()}%').right,
-            closeTo(card.right - 24, .01));
+            closeTo(card.right - 16, .01));
         final tracks = find.byType(FractionallySizedBox);
         expect(tracks, findsNWidgets(count));
         expect(tester.getTopLeft(tracks.first).dy,

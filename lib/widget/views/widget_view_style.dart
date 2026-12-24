@@ -53,7 +53,7 @@ Color widgetOnAccent(Color accent) =>
 /// Soft accent-tinted tile surface that adapts cleanly to any user skin color.
 Color widgetAccentSoft(Color accent, bool dark) {
   final base = widgetCardBackground(dark);
-  return Color.lerp(base, accent, dark ? 0.16 : 0.13)!;
+  return Color.lerp(base, accent, dark ? 0.15 : 0.11)!;
 }
 
 /// Readable icon/label ink paired with [widgetAccentSoft].
@@ -229,7 +229,7 @@ class WidgetCardHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = widgetTextPrimary(dark);
-    final badgeSize = compact ? 18.0 : 21.0;
+    final badgeSize = compact ? 17.0 : 20.0;
     return Row(
       children: [
         Container(
@@ -238,12 +238,12 @@ class WidgetCardHeading extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: widgetAccentSoft(accent, dark),
-            borderRadius: BorderRadius.circular(compact ? 6 : 7),
+            borderRadius: BorderRadius.circular(compact ? 5.5 : 6.5),
           ),
           child: Icon(
             icon,
             color: widgetAccentInk(accent, dark),
-            size: compact ? 11.5 : 13.5,
+            size: compact ? 11.0 : 13.0,
           ),
         ),
         SizedBox(width: compact ? 5 : 6),
@@ -260,16 +260,20 @@ class WidgetCardHeading extends StatelessWidget {
           ),
         ),
         if (meta?.isNotEmpty == true) ...[
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: compact ? 52 : 128),
-            child: WidgetCardPill(
-              label: meta!,
-              dark: dark,
-              fontSize: compact ? 8.5 : 10,
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 5 : 7,
-                vertical: compact ? 1.5 : 2.5,
+            child: Text(
+              meta!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: compact ? 9 : 10.5,
+                fontWeight: FontWeight.w500,
+                height: 1.15,
+                color: widgetTextSecondary(dark),
+                fontFeatures: const [kWidgetTabularFeature],
               ),
             ),
           ),

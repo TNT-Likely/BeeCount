@@ -58,30 +58,7 @@ class QuickAddView extends StatelessWidget {
           SizedBox(height: _small ? 6 : 8),
           if (visible.isNotEmpty)
             Expanded(
-              child: Column(
-                children: [
-                  for (var row = 0; row < 2; row++) ...[
-                    if (row > 0) SizedBox(height: gap),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var col = 0; col < columns; col++) ...[
-                            if (col > 0) SizedBox(width: gap),
-                            Expanded(
-                              child: _gridSlot(
-                                row * columns + col,
-                                visible,
-                                ctaIndex,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              child: _filledGrid(visible, columns, gap),
             )
           else ...[
             Expanded(
@@ -100,14 +77,84 @@ class QuickAddView extends StatelessWidget {
     );
   }
 
-  Widget _gridSlot(
-    int index,
+  Widget _filledGrid(
     List<QuickAddCategoryItem> visible,
-    int ctaIndex,
+    int columns,
+    double gap,
   ) {
-    if (index == ctaIndex) return _ctaTile();
-    if (index < visible.length) return _categoryTile(visible[index]);
-    return const SizedBox.shrink();
+    final row1 = visible.take(columns).toList();
+    final row2 = visible.length > columns
+        ? visible.sublist(columns)
+        : const <QuickAddCategoryItem>[];
+    final ctaFlex = columns - row2.length;
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var col = 0; col < columns; col++) ...[
+                if (col > 0) SizedBox(width: gap),
+                Expanded(
+                  child: col < row1.length
+                      ? _categoryTile(row1[col])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+        SizedBox(height: gap),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < row2.length; i++) ...[
+                if (i > 0) SizedBox(width: gap),
+                Expanded(child: _categoryTile(row2[i])),
+              ],
+              if (row2.isNotEmpty) SizedBox(width: gap),
+              Expanded(
+                flex: ctaFlex,
+                child: ctaFlex == 1 ? _ctaTile() : _wideCtaTile(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wideCtaTile() {
+    final onAccent = widgetOnAccent(themeColor);
+    return Container(
+      decoration: BoxDecoration(
+        color: themeColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add_rounded, size: _small ? 16 : 18, color: onAccent),
+            const SizedBox(width: 4),
+            Text(
+              addLabel,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: _small ? 11.5 : 13,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+                color: onAccent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _categoryTile(QuickAddCategoryItem item) {

@@ -126,41 +126,35 @@ class GlanceView extends StatelessWidget {
         ),
       );
 
+  Widget _semanticDot(Color color) => Container(
+        width: 5.5,
+        height: 5.5,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+
   Widget _compact() {
     final expenseColor = widgetExpenseColor(redForIncome, dark: dark);
     final incomeColor = widgetIncomeColor(redForIncome, dark: dark);
-    final heroBg = Color.lerp(
-      widgetCardSoft(dark),
-      widgetExpenseSoft(redForIncome, dark: dark),
-      0.70,
-    )!;
 
     Widget mini(String label, String value, Color color) => Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: widgetCardSoft(dark),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: WidgetOverflowClip(
-                    alignment: Alignment.topLeft,
-                    child: _label(label, 8.5, maxLines: null),
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: WidgetOverflowClip(
+                  alignment: Alignment.topLeft,
+                  child: _label(label, 9, maxLines: null),
                 ),
-                const SizedBox(height: 2),
-                WidgetCardMoney(
-                  amount: value,
-                  dark: dark,
-                  fontSize: 12.5,
-                  color: color,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 2),
+              WidgetCardMoney(
+                amount: value,
+                dark: dark,
+                fontSize: 13,
+                color: color,
+              ),
+            ],
           ),
         );
 
@@ -168,39 +162,42 @@ class GlanceView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          flex: 115,
-          child: Container(
-            decoration: BoxDecoration(
-              color: heroBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _label(todayExpenseLabel, 10),
-                const SizedBox(height: 2),
-                Flexible(
-                  child: WidgetCardMoney(
-                    amount: todayExpense,
-                    dark: dark,
-                    fontSize: 23,
-                    color: expenseColor,
-                  ),
+          flex: 112,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  _semanticDot(expenseColor),
+                  const SizedBox(width: 4),
+                  Expanded(child: _label(todayExpenseLabel, 10)),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Flexible(
+                child: WidgetCardMoney(
+                  amount: todayExpense,
+                  dark: dark,
+                  fontSize: 24,
+                  color: expenseColor,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 5),
+        Container(height: 1, color: widgetDivider(dark)),
+        const SizedBox(height: 6),
         Expanded(
-          flex: 95,
+          flex: 92,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               mini(monthExpenseLabel, monthExpense, expenseColor),
-              const SizedBox(width: 5),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Container(width: 1, color: widgetDivider(dark)),
+              ),
               mini(monthIncomeLabel, monthIncome, incomeColor),
             ],
           ),
@@ -212,127 +209,104 @@ class GlanceView extends StatelessWidget {
   Widget _grid() {
     final expenseColor = widgetExpenseColor(redForIncome, dark: dark);
     final incomeColor = widgetIncomeColor(redForIncome, dark: dark);
-    final expenseHeroBg = Color.lerp(
-      widgetCardSoft(dark),
-      widgetExpenseSoft(redForIncome, dark: dark),
-      0.65,
-    )!;
-    final incomeHeroBg = Color.lerp(
-      widgetCardSoft(dark),
-      widgetIncomeSoft(redForIncome, dark: dark),
-      0.65,
-    )!;
 
-    Widget heroTile(String label, String value, Color tintBg, Color ink) =>
+    Widget column({
+      required String todayLabel,
+      required String todayValue,
+      required String monthLabel,
+      required String monthValue,
+      required Color ink,
+    }) =>
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: tintBg,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 132,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Expanded(child: _label(label, 11)),
-                    const SizedBox(width: 4),
-                    Container(
-                      width: 17,
-                      height: 17,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: ink.withValues(alpha: 0.14),
+                    Row(
+                      children: [
+                        _semanticDot(ink),
+                        const SizedBox(width: 5),
+                        Expanded(child: _label(todayLabel, 11)),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.add_rounded,
+                          size: 13.5,
+                          color: ink.withValues(alpha: 0.72),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Flexible(
+                      child: WidgetCardMoney(
+                        amount: todayValue,
+                        dark: dark,
+                        fontSize: 24,
+                        color: ink,
                       ),
-                      child: Icon(Icons.add_rounded, size: 12, color: ink),
                     ),
                   ],
                 ),
-                Flexible(
-                  child: WidgetCardMoney(
-                    amount: value,
-                    dark: dark,
-                    fontSize: 23,
-                    color: ink,
+              ),
+              Container(height: 1, color: widgetDivider(dark)),
+              const SizedBox(height: 6),
+              Expanded(
+                flex: 68,
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _label(monthLabel, 10.5),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: box.maxWidth * 0.56),
+                        child: WidgetCardMoney(
+                          amount: monthValue,
+                          dark: dark,
+                          fontSize: 15.5,
+                          color: ink,
+                          alignment: Alignment.centerRight,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-        );
-
-    Widget monthTile(String label, String value, Color ink) => Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: widgetCardSoft(dark),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            child: LayoutBuilder(
-              builder: (context, box) => Row(
-                children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: _label(label, 10.5),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.52),
-                    child: WidgetCardMoney(
-                      amount: value,
-                      dark: dark,
-                      fontSize: 15.5,
-                      color: ink,
-                      alignment: Alignment.centerRight,
-                    ),
-                  ),
-                ],
               ),
-            ),
+            ],
           ),
         );
 
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 132,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              heroTile(
-                todayExpenseLabel,
-                todayExpense,
-                expenseHeroBg,
-                expenseColor,
-              ),
-              const SizedBox(width: 7),
-              heroTile(
-                todayIncomeLabel,
-                todayIncome,
-                incomeHeroBg,
-                incomeColor,
-              ),
-            ],
-          ),
+        column(
+          todayLabel: todayExpenseLabel,
+          todayValue: todayExpense,
+          monthLabel: monthExpenseLabel,
+          monthValue: monthExpense,
+          ink: expenseColor,
         ),
-        const SizedBox(height: 7),
-        Expanded(
-          flex: 88,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              monthTile(monthExpenseLabel, monthExpense, expenseColor),
-              const SizedBox(width: 7),
-              monthTile(monthIncomeLabel, monthIncome, incomeColor),
-            ],
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+          child: Container(width: 1, color: widgetDivider(dark)),
+        ),
+        column(
+          todayLabel: todayIncomeLabel,
+          todayValue: todayIncome,
+          monthLabel: monthIncomeLabel,
+          monthValue: monthIncome,
+          ink: incomeColor,
         ),
       ],
     );

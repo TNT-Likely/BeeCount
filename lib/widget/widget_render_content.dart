@@ -9,7 +9,7 @@ import 'widget_data_service.dart';
 import 'widget_spec.dart';
 
 // Bump when the drawing changes without a corresponding ledger or build change.
-const _widgetLayoutRevision = 'cards-4.1';
+const _widgetLayoutRevision = 'cards-4.2';
 const _budgetLayoutRevision = 4;
 
 /// The data and drawing inputs for one size, shared across its appearances.

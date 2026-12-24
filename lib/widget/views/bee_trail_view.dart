@@ -200,15 +200,8 @@ class _HivePainter extends CustomPainter {
     }
     hexagon.close();
     final recordedFill = Paint()..color = color;
-    final recordedStroke = Paint()
-      ..color = Color.lerp(color, Colors.black, 0.12)!
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    final emptyFill = Paint()..color = widgetCardSoft(dark);
-    final emptyStroke = Paint()
-      ..color = dark ? const Color(0xFF3A424D) : const Color(0xFFDFE4EC)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
+    final emptyFill = Paint()
+      ..color = dark ? const Color(0xFF2B323B) : const Color(0xFFF1F3F6);
     for (var row = 0; row < rows; row++) {
       for (var column = 0; column < columns; column++) {
         final center = Offset(cellWidth * (column + (row.isOdd ? 1 : .5)),
@@ -216,7 +209,6 @@ class _HivePainter extends CustomPainter {
         final path = hexagon.shift(center);
         final isRecorded = dots[row * columns + column];
         canvas.drawPath(path, isRecorded ? recordedFill : emptyFill);
-        canvas.drawPath(path, isRecorded ? recordedStroke : emptyStroke);
       }
     }
   }

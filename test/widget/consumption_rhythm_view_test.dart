@@ -176,8 +176,8 @@ void main() {
       expect(find.byIcon(icon), findsOneWidget);
       expect(find.text('少'), findsOneWidget);
       expect(find.text('多'), findsOneWidget);
-      // 标题 meta + 底部趋势胶囊共 2 个 WidgetCardPill
-      expect(find.byType(WidgetCardPill), findsNWidgets(2));
+      // 标题 meta 与底部趋势均使用无灰底清爽文字排布
+      expect(find.byType(WidgetCardPill), findsNothing);
 
       final grid = find.byKey(const ValueKey('widget-rhythm-grid'));
       final cells =

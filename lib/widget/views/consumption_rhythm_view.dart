@@ -75,28 +75,21 @@ class ConsumptionRhythmView extends StatelessWidget {
             )
           else ...[
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: widgetCardSoft(dark),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.all(6),
-                child: _HeatMap(
-                  days: days,
-                  maxExpense: maxExpense,
-                  color: themeColor,
-                  dark: dark,
-                ),
+              child: _HeatMap(
+                days: days,
+                maxExpense: maxExpense,
+                color: themeColor,
+                dark: dark,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: _trendPill(_trend(days)),
+                    child: _trendIndicator(_trend(days)),
                   ),
                 ),
                 _legend(),
@@ -123,42 +116,53 @@ class ConsumptionRhythmView extends StatelessWidget {
     return recent > previous ? _RhythmTrend.increase : _RhythmTrend.decrease;
   }
 
-  Widget _trendPill(_RhythmTrend trend) {
-    return switch (trend) {
-      _RhythmTrend.decrease => WidgetCardPill(
-          label: decreaseLabel,
-          dark: dark,
-          icon: Icons.south_east_rounded,
-          background: widgetIncomeSoft(false, dark: dark),
-          foreground: widgetIncomeColor(false, dark: dark),
-          fontSize: 10,
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+  Widget _trendIndicator(_RhythmTrend trend) {
+    final (icon, label, color) = switch (trend) {
+      _RhythmTrend.decrease => (
+          Icons.south_east_rounded,
+          decreaseLabel,
+          widgetIncomeColor(false, dark: dark),
         ),
-      _RhythmTrend.increase => WidgetCardPill(
-          label: increaseLabel,
-          dark: dark,
-          icon: Icons.north_east_rounded,
-          background: widgetExpenseSoft(false, dark: dark),
-          foreground: widgetExpenseColor(false, dark: dark),
-          fontSize: 10,
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      _RhythmTrend.increase => (
+          Icons.north_east_rounded,
+          increaseLabel,
+          widgetExpenseColor(false, dark: dark),
         ),
-      _RhythmTrend.stable => WidgetCardPill(
-          label: stableLabel,
-          dark: dark,
-          icon: Icons.horizontal_rule_rounded,
-          background: widgetCardSoft(dark),
-          foreground: widgetTextSecondary(dark),
-          fontSize: 10,
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      _RhythmTrend.stable => (
+          Icons.horizontal_rule_rounded,
+          stableLabel,
+          widgetTextSecondary(dark),
         ),
     };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              fontWeight:
+                  trend == _RhythmTrend.stable ? FontWeight.w500 : FontWeight.w600,
+              height: 1.15,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _legend() {
+    final emptyCell =
+        dark ? const Color(0xFF2B323B) : const Color(0xFFF1F3F6);
     final warmBase = dark ? const Color(0xFF2B313A) : const Color(0xFFFEF9E7);
     final swatches = [
-      widgetCardSoftStrong(dark),
+      emptyCell,
       Color.lerp(warmBase, themeColor, 0.30)!,
       Color.lerp(warmBase, themeColor, 0.65)!,
       themeColor,
@@ -243,18 +247,20 @@ class _HeatMap extends StatelessWidget {
   Widget _cell(DailyWidgetActivity? day, {required bool isLatest}) {
     final ratio =
         day == null || maxExpense == 0 ? 0.0 : day.expenseTotal / maxExpense;
+    final emptyCell =
+        dark ? const Color(0xFF2B323B) : const Color(0xFFF1F3F6);
     final warmBase = dark ? const Color(0xFF2B313A) : const Color(0xFFFEF9E7);
     final fill = ratio <= 0
-        ? widgetCardSoftStrong(dark)
+        ? emptyCell
         : Color.lerp(warmBase, color, 0.22 + 0.78 * ratio)!;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(5.5),
         border: isLatest && day != null
             ? Border.all(
-                color: widgetAccentInk(color, dark).withValues(alpha: 0.7),
-                width: 1.2,
+                color: widgetAccentInk(color, dark).withValues(alpha: 0.65),
+                width: 1.1,
               )
             : null,
       ),
