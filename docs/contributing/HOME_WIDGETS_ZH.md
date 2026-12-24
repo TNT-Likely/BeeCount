@@ -21,7 +21,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 - 在 `lib/widget/views/` 创建纯展示 View，不直接访问数据库、Provider、网络或插件。
 - 在 `lib/widget/widget_render_content.dart` 登记绘制所需的数据和指纹，在 `widget_card_builder.dart` 接入真实 View。桌面、App 组件库和两端添加页都使用这个构造入口。
 - 补齐 ARB 文案，并通过项目现有本地化生成流程更新生成文件。
-- 在 `lib/pages/settings/widget_management_page.dart` 补充组件说明。
+- 在 `lib/pages/settings/widgets/bindings/maintenance_widgets.dart`（挂载于 `lib/pages/settings/widget_management_page.dart`）补充组件分组、规格、点击热区与网格说明。
 
 ### iOS
 
@@ -74,6 +74,14 @@ GEN_WIDGET_PREVIEWS=1 flutter test \
 
 生成器会写入 Android 对应语言和夜间限定的 drawable 目录，以及 `ios/BeeCountWidget/Previews/`。目前每个平台各有 84 张预览图。提交前应人工打开新 PNG，确认文字、图形、圆角和尺寸完整。
 
+如果小组件外观或规格有变化，同步刷新 README 中英全家福拼图：
+
+```bash
+swift demo/widgets/generate_showcase.swift
+```
+
+该脚本会直接排版 `ios/BeeCountWidget/Previews/` 中的最新 PNG，更新 `demo/widgets/widgets-showcase-zh.png` 与 `demo/widgets/widgets-showcase-en.png`（由 `README.md` 与 `README_EN.md` 引用）。
+
 ## 5. 自动化测试
 
 每个新 View 至少覆盖：
@@ -111,7 +119,7 @@ PR 描述应附两端添加页预览和桌面实际展示截图。任何一端�
 
 - [ ] Flutter spec、iOS kind、Android provider、图片 key 一致。
 - [ ] 两端原生入口均已注册。
-- [ ] 简中、繁中和英文的深浅色预览图已生成并纳入资源。
+- [ ] 简中、繁中和英文的深浅色预览图已生成并纳入资源；若外观或规格有变化，已通过 `swift demo/widgets/generate_showcase.swift` 同步更新 README 展示图。
 - [ ] iOS preview 使用 bundle 资产，不读取 App Group。
 - [ ] Android XML 配置了 `previewImage`。
 - [ ] 离屏 harness 中所有关键绘制区域宽高大于 0。
