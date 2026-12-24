@@ -12458,4 +12458,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get v4AssetsHiddenPartialIncluded => 'Hidden accounts not marked as excluded remain included in net worth.';
+
+  @override
+  String get assetCompositionByType => 'By type';
+
+  @override
+  String get assetCompositionByGroup => 'By group';
+
+  @override
+  String assetCompositionOtherCount(int count) {
+    return 'Other ($count)';
+  }
+
+  @override
+  String assetCompositionGroupCount(int count) {
+    return '$count groups';
+  }
 }

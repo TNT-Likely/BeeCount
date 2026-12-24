@@ -749,4 +749,297 @@ void main() {
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
+
+  test('14类账户语义色板无碰撞且溢缴款归入信用与负债分组', () {
+    final typeColors = {
+      for (final type in accountTypeOrder)
+        type: getColorForAccountType(type, const Color(0xFF000000)),
+    };
+    expect(typeColors.values.toSet().length, accountTypeOrder.length);
+    expect(getAccountGroup('credit_card_overpayment'), AccountGroup.liability);
+    expect(getAccountGroup('loan_overpayment'), AccountGroup.liability);
+    expect(
+      AccountGroup.values.map(getAccountGroupColor).toSet().length,
+      AccountGroup.values.length,
+    );
+  });
+
+  testWidgets('资产构成展示彩色环图、按类型/按分组切换、图例联动中心读数且隐私遮罩金额',
+      (tester) async {
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '现金',
+        currency: 'CNY',
+        type: 'cash',
+        initialBalance: 100);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '银行卡',
+        currency: 'CNY',
+        type: 'bank_card',
+        initialBalance: 200);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '基金投资',
+        currency: 'CNY',
+        type: 'investment',
+        initialBalance: 500);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '房产估值',
+        currency: 'CNY',
+        type: 'real_estate',
+        initialBalance: 200);
+    final before = await repo.getAllAccounts();
+
+    await open(tester);
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+
+    // 趋势视图下不展示资产构成维度切换
+    expect(find.byKey(const ValueKey('asset-composition-dim-type')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('asset-composition-dim-group')),
+        findsNothing);
+
+    // 切到「构成」展示彩色环图与「按类型 / 按分组」切换
+    final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+    final compositionTab = find.descendant(
+        of: tabs, matching: find.text(l.v4AssetsComposition));
+    await tester.ensureVisible(compositionTab);
+    await tester.tap(compositionTab);
+    await tester.pumpAndSettle();
+
+    final compFinder = find.byType(BeeAssetComposition);
+    expect(compFinder, findsOneWidget);
+    expect(find.byKey(const ValueKey('asset-composition-dim-type')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('asset-composition-dim-group')),
+        findsOneWidget);
+    expect(find.text(l.assetCompositionByType), findsOneWidget);
+    expect(find.text(l.assetCompositionByGroup), findsOneWidget);
+
+    final initialComp = tester.widget<BeeAssetComposition>(compFinder);
+    expect(initialComp.groupMode, false);
+    expect(initialComp.totalLabel, l.positiveAssetBalance);
+    expect(initialComp.totalAmount, '¥1,000');
+    expect(initialComp.items.map((e) => e.color).toSet(), {
+      const Color(0xFFF97316),
+      const Color(0xFF3B82F6),
+      const Color(0xFFEC4899),
+      const Color(0xFF8B5CF6),
+    });
+    expect(
+      find.descendant(of: compFinder, matching: find.byType(CustomPaint)),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: compFinder, matching: find.text(l.positiveAssetBalance)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('1,000', findRichText: true)),
+      findsOneWidget,
+    );
+
+    // 点击「按分组」切换到分组视图（显示 3 大分组）
+    final groupBtn = find.byKey(const ValueKey('asset-composition-dim-group'));
+    await tester.ensureVisible(groupBtn);
+    await tester.tap(groupBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeAssetComposition>(compFinder).groupMode, true);
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.assetCompositionGroupCount(3))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountGroupDaily)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.accountGroupInvestment)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.accountGroupFixedReceivable)),
+      findsOneWidget,
+    );
+
+    // 点击「按类型」切回类型视图
+    final typeBtn = find.byKey(const ValueKey('asset-composition-dim-type'));
+    await tester.ensureVisible(typeBtn);
+    await tester.tap(typeBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeAssetComposition>(compFinder).groupMode, false);
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountTypeCash)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountTypeBankCard)),
+      findsOneWidget,
+    );
+
+    // 点击图例行更新中心读数
+    final investmentLegend = find.descendant(
+      of: compFinder,
+      matching: find.textContaining(l.accountTypeInvestment),
+    );
+    await tester.ensureVisible(investmentLegend.first);
+    await tester.tap(investmentLegend.first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.text(l.positiveAssetBalance)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('500', findRichText: true)),
+      findsWidgets,
+    );
+
+    // 开启隐私遮罩后隐藏所有金额读数
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.v4AmountsHide));
+    await tester.pumpAndSettle();
+    expect(container.read(hideAmountsProvider), true);
+    expect(tester.widget<BeeAssetComposition>(compFinder).hidden, true);
+    for (final masked in ['1,000', '500', '200', '100']) {
+      expect(
+        find.descendant(
+            of: compFinder,
+            matching: find.textContaining(masked, findRichText: true)),
+        findsNothing,
+      );
+    }
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('••••', findRichText: true)),
+      findsWidgets,
+    );
+
+    expect(await repo.getAllAccounts(), before);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('单外币与多币种折算资产构成均按对应币种符号格式化金额', (tester) async {
+    await repo.upsertAutoRates(
+        base: 'USD',
+        rateDate: '2026-10-24',
+        rates: {'CNY': '0.14'},
+        source: 'synthetic-local',
+        fetchedAt: DateTime.now().toUtc());
+    // 1. 单外币（主币种与账户均为 USD）
+    container.read(baseCurrencyProvider.notifier).state = 'USD';
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '美元储蓄',
+        currency: 'USD',
+        type: 'bank_card',
+        initialBalance: 1000);
+    await open(tester);
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+    final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+    final compositionTab = find.descendant(
+        of: tabs, matching: find.text(l.v4AssetsComposition));
+    await tester.ensureVisible(compositionTab);
+    await tester.tap(compositionTab);
+    await tester.pumpAndSettle();
+
+    var comp =
+        tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(comp.totalAmount, r'$1,000');
+    expect(comp.items.single.amount, r'$1,000');
+
+    // 2. 切回 CNY 主币种触发多币种折算（USD 1000 × 7.1 = ¥7,100）
+    container.read(baseCurrencyProvider.notifier).state = 'CNY';
+    await tester.pumpAndSettle();
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    comp = tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(comp.totalAmount, '¥7,100');
+    expect(comp.items.single.amount, '¥7,100');
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('资产构成在繁体中文与英文深色小屏下正常切换不溢出', (tester) async {
+    await repo.createAccount(
+        ledgerId: 1,
+        name: 'Cash',
+        currency: 'CNY',
+        type: 'cash',
+        initialBalance: 300);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: 'Stock',
+        currency: 'CNY',
+        type: 'investment',
+        initialBalance: 700);
+    for (final cfg in [
+      (
+        locale: const Locale('zh', 'TW'),
+        brightness: Brightness.light,
+        size: const Size(375, 667),
+        scale: 1.0,
+      ),
+      (
+        locale: const Locale('en'),
+        brightness: Brightness.dark,
+        size: const Size(320, 568),
+        scale: 1.4,
+      ),
+    ]) {
+      await open(
+        tester,
+        locale: cfg.locale,
+        brightness: cfg.brightness,
+        size: cfg.size,
+        scale: cfg.scale,
+      );
+      await ready(tester, find.byType(BeeAssetSummary));
+      final l = strings(tester);
+      final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+      final compositionTab = find.descendant(
+          of: tabs, matching: find.text(l.v4AssetsComposition));
+      await tester.ensureVisible(compositionTab);
+      await tester.tap(compositionTab);
+      await tester.pumpAndSettle();
+      expect(find.text(l.assetCompositionByType), findsOneWidget);
+      expect(find.text(l.assetCompositionByGroup), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('asset-composition-dim-group')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(BeeAssetComposition),
+          matching: find.textContaining(l.assetCompositionGroupCount(2)),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    }
+  });
 }

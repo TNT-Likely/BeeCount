@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import '../shared/money.dart';
@@ -456,87 +458,621 @@ class BeeCompactAccountRow extends StatelessWidget {
   }
 }
 
+const List<Color> _fallbackAssetCompositionPalette = [
+  Color(0xFF3B82F6),
+  Color(0xFFEC4899),
+  Color(0xFFF59E0B),
+  Color(0xFF14B8A6),
+  Color(0xFF8B5CF6),
+  Color(0xFF84CC16),
+  Color(0xFF06B6D4),
+  Color(0xFF64748B),
+];
+
+String _defaultMergedOthersLabel(int count) => 'Other ($count)';
+
 class BeeAssetAllocation {
-  const BeeAssetAllocation(
-      {required this.label, required this.value, required this.amount});
+  const BeeAssetAllocation({
+    required this.label,
+    required this.value,
+    required this.amount,
+    this.color,
+    this.groupKey,
+    this.groupLabel,
+    this.groupColor,
+  });
   final String label, amount;
   final double value;
+  final Color? color;
+  final String? groupKey;
+  final String? groupLabel;
+  final Color? groupColor;
 }
 
-/// Single-accent presentation of already-filtered positive asset positions.
+class _CompositionSlice {
+  const _CompositionSlice({
+    required this.label,
+    required this.value,
+    required this.amount,
+    required this.color,
+  });
+  final String label;
+  final double value;
+  final String amount;
+  final Color color;
+}
+
+class _GroupAccumulator {
+  _GroupAccumulator({
+    required this.fallbackLabel,
+    required this.firstAmount,
+    this.groupLabel,
+    this.groupColor,
+    this.fallbackColor,
+  });
+
+  final String fallbackLabel;
+  final String firstAmount;
+  String? groupLabel;
+  Color? groupColor;
+  Color? fallbackColor;
+  double value = 0;
+  int count = 0;
+}
+
+/// Colorful donut and ranked legend for positive asset positions.
 class BeeAssetComposition extends StatefulWidget {
-  const BeeAssetComposition(
-      {super.key, required this.items, required this.hidden, this.note});
+  const BeeAssetComposition({
+    super.key,
+    required this.items,
+    required this.hidden,
+    this.note,
+    this.totalLabel,
+    this.totalAmount,
+    this.formatAmount,
+    this.mergedOthersLabelBuilder,
+    this.mergedOthersColor = const Color(0xFF94A3B8),
+    this.maxDirectSlices = 6,
+    this.groupMode = false,
+    this.groupCountSubtitleBuilder,
+  });
   final List<BeeAssetAllocation> items;
   final bool hidden;
   final String? note;
+  final String? totalLabel;
+  final String? totalAmount;
+  final String Function(double value)? formatAmount;
+  final String Function(int count)? mergedOthersLabelBuilder;
+  final Color mergedOthersColor;
+  final int maxDirectSlices;
+  final bool groupMode;
+  final String Function(int count)? groupCountSubtitleBuilder;
+
   @override
   State<BeeAssetComposition> createState() => _BeeAssetCompositionState();
 }
 
 class _BeeAssetCompositionState extends State<BeeAssetComposition> {
   int? selected;
+
+  List<_CompositionSlice> _buildSlices() {
+    final positive = widget.items
+        .where((item) => item.value.isFinite && item.value > 0)
+        .toList(growable: false);
+    if (positive.isEmpty) return const [];
+
+    if (widget.groupMode) {
+      final groups = <String, _GroupAccumulator>{};
+      for (final item in positive) {
+        final key = item.groupKey ?? item.label;
+        final acc = groups.putIfAbsent(
+          key,
+          () => _GroupAccumulator(
+            fallbackLabel: item.label,
+            firstAmount: item.amount,
+            groupLabel: item.groupLabel,
+            groupColor: item.groupColor,
+            fallbackColor: item.color,
+          ),
+        );
+        acc.groupLabel ??= item.groupLabel;
+        acc.groupColor ??= item.groupColor;
+        acc.fallbackColor ??= item.color;
+        acc.value += item.value;
+        acc.count += 1;
+      }
+      final sortedGroups = groups.values.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      return [
+        for (var i = 0; i < sortedGroups.length; i++)
+          _CompositionSlice(
+            label: sortedGroups[i].groupLabel ?? sortedGroups[i].fallbackLabel,
+            value: sortedGroups[i].value,
+            amount: widget.formatAmount?.call(sortedGroups[i].value) ??
+                (sortedGroups[i].count == 1
+                    ? sortedGroups[i].firstAmount
+                    : sortedGroups[i].value.toStringAsFixed(2)),
+            color: sortedGroups[i].groupColor ??
+                sortedGroups[i].fallbackColor ??
+                _fallbackAssetCompositionPalette[
+                    i % _fallbackAssetCompositionPalette.length],
+          ),
+      ];
+    }
+
+    final sorted = List<BeeAssetAllocation>.of(positive)
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final limit = widget.maxDirectSlices < 1 ? 1 : widget.maxDirectSlices;
+
+    if (sorted.length <= limit + 1) {
+      return [
+        for (var i = 0; i < sorted.length; i++)
+          _CompositionSlice(
+            label: sorted[i].label,
+            value: sorted[i].value,
+            amount: sorted[i].amount,
+            color: sorted[i].color ??
+                _fallbackAssetCompositionPalette[
+                    i % _fallbackAssetCompositionPalette.length],
+          ),
+      ];
+    }
+
+    final top = sorted.take(limit).toList(growable: false);
+    final rest = sorted.skip(limit).toList(growable: false);
+    final restSum = rest.fold<double>(0.0, (sum, item) => sum + item.value);
+    final mergedLabel =
+        (widget.mergedOthersLabelBuilder ?? _defaultMergedOthersLabel)(
+      rest.length,
+    );
+    final mergedAmount =
+        widget.formatAmount?.call(restSum) ?? restSum.toStringAsFixed(2);
+
+    return [
+      for (var i = 0; i < top.length; i++)
+        _CompositionSlice(
+          label: top[i].label,
+          value: top[i].value,
+          amount: top[i].amount,
+          color: top[i].color ??
+              _fallbackAssetCompositionPalette[
+                  i % _fallbackAssetCompositionPalette.length],
+        ),
+      _CompositionSlice(
+        label: mergedLabel,
+        value: restSum,
+        amount: mergedAmount,
+        color: widget.mergedOthersColor,
+      ),
+    ];
+  }
+
+  @override
+  void didUpdateWidget(covariant BeeAssetComposition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.groupMode != widget.groupMode ||
+        oldWidget.maxDirectSlices != widget.maxDirectSlices) {
+      selected = null;
+    } else if (selected != null) {
+      final slices = _buildSlices();
+      if (slices.isEmpty || selected! < 0 || selected! >= slices.length) {
+        selected = null;
+      }
+    }
+  }
+
+  void _handleDonutTap(
+    Offset localPosition,
+    double donutSize,
+    List<_CompositionSlice> slices,
+    double total,
+    int? activeIndex,
+  ) {
+    final center = Offset(donutSize / 2, donutSize / 2);
+    final offset = localPosition - center;
+    final distance = offset.distance;
+    const selectedStroke = 20.0;
+    final radius = (donutSize - selectedStroke - 2) / 2;
+    final innerHitRadius = math.max(0.0, radius - 12);
+    final outerHitRadius = donutSize / 2;
+
+    if (distance < innerHitRadius || distance > outerHitRadius) {
+      if (selected != null) {
+        setState(() => selected = null);
+      }
+      return;
+    }
+
+    final angle =
+        (math.atan2(offset.dy, offset.dx) + math.pi / 2 + math.pi * 2) %
+            (math.pi * 2);
+    final fraction = angle / (math.pi * 2);
+    var acc = 0.0;
+    var hit = slices.length - 1;
+    for (var i = 0; i < slices.length; i++) {
+      acc += slices[i].value / total;
+      if (fraction < acc) {
+        hit = i;
+        break;
+      }
+    }
+    setState(() {
+      selected = activeIndex == hit ? null : hit;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = widget.items.where((item) => item.value > 0).toList();
-    final total = items.fold(0.0, (n, item) => n + item.value);
-    if (items.isEmpty || total <= 0) return const SizedBox.shrink();
-    final theme = Theme.of(context),
-        pick = selected != null && selected! < items.length
-            ? items[selected!]
+    final slices = _buildSlices();
+    final total = slices.fold<double>(0.0, (sum, item) => sum + item.value);
+    if (slices.isEmpty || !total.isFinite || total <= 0) {
+      return const SizedBox.shrink();
+    }
+
+    final activeIndex =
+        selected != null && selected! >= 0 && selected! < slices.length
+            ? selected
             : null;
-    return Column(
+    final pick = activeIndex != null ? slices[activeIndex] : null;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final trackColor = BeeCardTheme.of(context).soft;
+    final unselectedAmount = widget.hidden
+        ? '••••'
+        : (widget.totalAmount ??
+            widget.formatAmount?.call(total) ??
+            total.toStringAsFixed(2));
+    final centerCaption = pick?.label ?? widget.totalLabel;
+    final centerMainText =
+        pick != null ? (widget.hidden ? '••••' : pick.amount) : unselectedAmount;
+    final centerSubText = pick != null
+        ? '${(pick.value / total * 100).toStringAsFixed(1)}%'
+        : (widget.groupMode && widget.groupCountSubtitleBuilder != null
+            ? widget.groupCountSubtitleBuilder!(slices.length)
+            : null);
+
+    final donutSemanticLabel = [
+      if (pick != null)
+        '${pick.label} $centerMainText $centerSubText'
+      else ...[
+        if (widget.totalLabel != null) widget.totalLabel!,
+        centerMainText,
+        if (centerSubText != null) centerSubText,
+      ],
+      for (final s in slices)
+        '${s.label} ${(s.value / total * 100).toStringAsFixed(1)}%',
+    ].join(', ');
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final maxWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : 340.0;
+      final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+      final stacked = maxWidth < 260 || (textScale >= 1.5 && maxWidth < 320);
+      final donutSize = stacked
+          ? math.min(132.0, math.max(96.0, maxWidth))
+          : (maxWidth < 310 ? 116.0 : 132.0);
+      final holePadding = donutSize < 124 ? 22.0 : 23.0;
+      final holeWidth = math.max(36.0, donutSize - holePadding * 2);
+
+      final donut = Semantics(
+        key: const Key('asset-composition-donut'),
+        label: donutSemanticLabel,
+        image: true,
+        excludeSemantics: true,
+        child: SizedBox(
+          width: donutSize,
+          height: donutSize,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) => _handleDonutTap(
+                  details.localPosition,
+                  donutSize,
+                  slices,
+                  total,
+                  activeIndex,
+                ),
+                child: SizedBox.expand(
+                  child: CustomPaint(
+                    painter: _AssetCompositionDonutPainter(
+                      slices: slices,
+                      total: total,
+                      trackColor: trackColor,
+                      selected: activeIndex,
+                    ),
+                  ),
+                ),
+              ),
+              IgnorePointer(
+                child: Padding(
+                  padding: EdgeInsets.all(holePadding),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: holeWidth),
+                        child: Column(
+                          key: const Key('asset-composition-center'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (centerCaption != null &&
+                                centerCaption.isNotEmpty)
+                              Text(
+                                centerCaption,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                  color: theme.hintColor,
+                                  height: 1.2,
+                                ),
+                              ),
+                            if (centerCaption != null &&
+                                centerCaption.isNotEmpty)
+                              const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                centerMainText,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurface,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  letterSpacing: -0.2,
+                                  height: 1.2,
+                                ),
+                              ),
+                            ),
+                            if (centerSubText != null &&
+                                centerSubText.isNotEmpty) ...[
+                              const SizedBox(height: 1),
+                              Text(
+                                centerSubText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: pick != null ? 10 : 9.5,
+                                  fontWeight: pick != null
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: pick?.color ?? theme.hintColor,
+                                  fontFeatures: pick != null
+                                      ? const [FontFeature.tabularFigures()]
+                                      : null,
+                                  height: 1.2,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final legend = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < slices.length; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: i == slices.length - 1 ? 0 : 2),
+              child: Semantics(
+                key: Key('asset-composition-legend-$i'),
+                selected: activeIndex == i,
+                child: Material(
+                  color: activeIndex == i
+                      ? theme.colorScheme.primary
+                          .withValues(alpha: isDark ? 0.18 : 0.13)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(7),
+                    onTap: () => setState(() {
+                      selected = activeIndex == i ? null : i;
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3.5,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: slices[i].color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              slices[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: activeIndex == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${(slices[i].value / total * 100).toStringAsFixed(1)}%',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: activeIndex == i
+                                  ? theme.colorScheme.onSurface
+                                  : theme.hintColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 10),
-          ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                  height: 12,
-                  child: Row(children: [
-                    for (var i = 0; i < items.length; i++)
-                      Expanded(
-                          flex: (items[i].value / total * 10000)
-                              .round()
-                              .clamp(1, 10000),
-                          child: InkWell(
-                              onTap: () => setState(() => selected = i),
-                              child: Container(
-                                  margin:
-                                      const EdgeInsets.symmetric(horizontal: 1),
-                                  color: theme.colorScheme.primary.withValues(
-                                      alpha: (1 - i * .12).clamp(.25, 1)))))
-                  ]))),
-          const SizedBox(height: 10),
-          if (pick != null)
-            Text('${pick.label} · ${widget.hidden ? '••••' : pick.amount}',
-                style: const TextStyle(fontSize: 11)),
-          Wrap(spacing: 14, runSpacing: 4, children: [
-            for (var i = 0; i < items.length; i++)
-              InkWell(
-                  onTap: () => setState(() => selected = i),
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(
-                                    alpha: (1 - i * .12).clamp(.25, 1)),
-                                borderRadius: BorderRadius.circular(2))),
-                        const SizedBox(width: 5),
-                        Text(
-                            '${items[i].label}  ${(items[i].value / total * 100).toStringAsFixed(1)}%',
-                            style:
-                                TextStyle(fontSize: 10, color: theme.hintColor))
-                      ])))
-          ]),
-          if (widget.note != null)
-            Text(widget.note!,
-                style: TextStyle(fontSize: 10, color: theme.hintColor))
-        ]);
+          if (stacked)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: donut),
+                const SizedBox(height: 10),
+                legend,
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                donut,
+                SizedBox(width: maxWidth < 310 ? 8 : 12),
+                Expanded(child: legend),
+              ],
+            ),
+          if (widget.note != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              widget.note!,
+              style: TextStyle(fontSize: 10, color: theme.hintColor),
+            ),
+          ],
+        ],
+      );
+    });
+  }
+}
+
+class _AssetCompositionDonutPainter extends CustomPainter {
+  const _AssetCompositionDonutPainter({
+    required this.slices,
+    required this.total,
+    required this.trackColor,
+    required this.selected,
+  });
+
+  final List<_CompositionSlice> slices;
+  final double total;
+  final Color trackColor;
+  final int? selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    const baseStroke = 16.0;
+    const selectedStroke = 20.0;
+    final radius = (size.shortestSide - selectedStroke - 2) / 2;
+    if (radius <= 0) return;
+    final arcRect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.butt;
+
+    canvas.drawCircle(
+      center,
+      radius,
+      paint
+        ..color = trackColor
+        ..strokeWidth = baseStroke,
+    );
+
+    if (slices.isEmpty || !total.isFinite || total <= 0) return;
+
+    if (slices.length == 1) {
+      final isSelected = selected == 0;
+      canvas.drawCircle(
+        center,
+        radius,
+        paint
+          ..color = slices.first.color
+          ..strokeWidth = isSelected ? selectedStroke : baseStroke,
+      );
+      return;
+    }
+
+    const gap = 0.032;
+    final arcs = <({double start, double sweep, Color color, bool isSelected})>[];
+    var start = -math.pi / 2;
+    for (var i = 0; i < slices.length; i++) {
+      final slice = slices[i];
+      final fullSweep = (slice.value / total) * math.pi * 2;
+      final effectiveGap = math.min(gap, fullSweep * 0.45);
+      final drawStart = start + effectiveGap / 2;
+      final drawSweep = math.max(0.018, fullSweep - effectiveGap);
+      final isSelected = selected == i;
+      final isDimmed = selected != null && !isSelected;
+      arcs.add((
+        start: drawStart,
+        sweep: drawSweep,
+        color: isDimmed ? slice.color.withValues(alpha: 0.36) : slice.color,
+        isSelected: isSelected,
+      ));
+      start += fullSweep;
+    }
+
+    for (final arc in arcs) {
+      if (arc.isSelected) continue;
+      paint
+        ..color = arc.color
+        ..strokeWidth = baseStroke;
+      canvas.drawArc(arcRect, arc.start, arc.sweep, false, paint);
+    }
+    for (final arc in arcs) {
+      if (!arc.isSelected) continue;
+      paint
+        ..color = arc.color
+        ..strokeWidth = selectedStroke;
+      canvas.drawArc(arcRect, arc.start, arc.sweep, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AssetCompositionDonutPainter old) {
+    if (old.trackColor != trackColor ||
+        old.selected != selected ||
+        old.total != total ||
+        old.slices.length != slices.length) {
+      return true;
+    }
+    for (var i = 0; i < slices.length; i++) {
+      if (old.slices[i].value != slices[i].value ||
+          old.slices[i].color != slices[i].color) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

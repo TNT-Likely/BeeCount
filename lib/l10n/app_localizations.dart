@@ -22137,6 +22137,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hidden accounts not marked as excluded remain included in net worth.'**
   String get v4AssetsHiddenPartialIncluded;
+
+  /// No description provided for @assetCompositionByType.
+  ///
+  /// In en, this message translates to:
+  /// **'By type'**
+  String get assetCompositionByType;
+
+  /// No description provided for @assetCompositionByGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'By group'**
+  String get assetCompositionByGroup;
+
+  /// No description provided for @assetCompositionOtherCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Other ({count})'**
+  String assetCompositionOtherCount(int count);
+
+  /// No description provided for @assetCompositionGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} groups'**
+  String assetCompositionGroupCount(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

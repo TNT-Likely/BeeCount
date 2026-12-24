@@ -5578,5 +5578,23 @@
   "accountDetailNoOwnedLedgerHint": "当前无自有可写账本，请先创建个人账本后再记录该账户流水。",
   "accountIncludedInNetWorth": "该账户余额计入净资产、总资产/总负债、资产构成与净值趋势",
   "v4AssetsHiddenAllExcluded": "以下隐藏账户均不计入净资产",
-  "v4AssetsHiddenPartialIncluded": "未设为不计入的隐藏账户仍计入净资产"
+  "v4AssetsHiddenPartialIncluded": "未设为不计入的隐藏账户仍计入净资产",
+  "assetCompositionByType": "按类型",
+  "assetCompositionByGroup": "按分组",
+  "assetCompositionOtherCount": "其他 ({count}项)",
+  "@assetCompositionOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionGroupCount": "{count} 大分组",
+  "@assetCompositionGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

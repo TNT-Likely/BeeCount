@@ -6669,5 +6669,23 @@
   "accountDetailNoOwnedLedgerHint": "No owned ledger available. Please create a personal ledger before recording transactions for this account.",
   "accountIncludedInNetWorth": "Included in net worth, total assets/liabilities, composition, and net worth trends.",
   "v4AssetsHiddenAllExcluded": "All hidden accounts below are excluded from net worth.",
-  "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth."
+  "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth.",
+  "assetCompositionByType": "By type",
+  "assetCompositionByGroup": "By group",
+  "assetCompositionOtherCount": "Other ({count})",
+  "@assetCompositionOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionGroupCount": "{count} groups",
+  "@assetCompositionGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
