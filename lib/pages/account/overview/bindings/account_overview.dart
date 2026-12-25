@@ -3,6 +3,7 @@ part of '../../accounts_page.dart';
 mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   String _assetAccountFilter = 'all';
   bool _assetOriginalCurrency = false;
+  bool _assetCompositionByGroup = false;
   String? _assetCurrency;
   int? _assetTrendIndex;
   final _assetListController = ScrollController();
@@ -267,6 +268,11 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
       Color primaryColor) {
     final l = AppLocalizations.of(context);
     final multiCurrency = ref.watch(multiCurrencyActiveProvider);
+    final baseCurrency = ref.watch(baseCurrencyProvider).toUpperCase();
+    final singleActiveCurrency =
+        netWorthAsync.valueOrNull?.keys.firstOrNull?.toUpperCase();
+    final displayCurrencyCode =
+        multiCurrency ? baseCurrency : (singleActiveCurrency ?? baseCurrency);
     final showComposition = (netWorthAsync.valueOrNull?.length ?? 1) <= 1 ||
         (!_assetOriginalCurrency && multiCurrency);
     final composition = multiCurrency
@@ -297,6 +303,9 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
           title: view == AssetTrendView.trend
               ? l.netWorthTrendTitle
               : l.assetComposition,
+          titleAccessory: view == AssetTrendView.composition
+              ? _buildCompositionDimensionToggle(context, l)
+              : null,
           segments: [
             BeeSegment(AssetTrendView.trend, l.v4AssetsTrend),
             BeeSegment(AssetTrendView.composition, l.v4AssetsComposition,
@@ -309,21 +318,51 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
               ? _buildNetWorthChartInline(context, ref)
               : composition.when(
                   skipLoadingOnReload: true,
-                  data: (data) => BeeAssetComposition(
+                  data: (data) {
+                    final positiveItems =
+                        data.where((item) => item.totalBalance > 0).toList();
+                    final positiveTotal = positiveItems.fold<double>(
+                        0.0, (sum, item) => sum + item.totalBalance);
+                    final allocations = positiveItems.map((item) {
+                      final group = getAccountGroup(item.type);
+                      return BeeAssetAllocation(
+                        label: getAccountTypeLabel(context, item.type),
+                        value: item.totalBalance,
+                        amount: _overviewAmount(
+                          item.totalBalance,
+                          currency: displayCurrencyCode,
+                          showCurrency: true,
+                        ),
+                        color: getColorForAccountType(item.type, primaryColor),
+                        groupKey: group.name,
+                        groupLabel: getAccountGroupLabel(context, group),
+                        groupColor: getAccountGroupColor(group),
+                      );
+                    }).toList();
+                    return BeeAssetComposition(
                       hidden: ref.watch(hideAmountsProvider),
-                      items: [
-                        for (final item in data)
-                          if (item.totalBalance > 0)
-                            BeeAssetAllocation(
-                                label: getAccountTypeLabel(context, item.type),
-                                value: item.totalBalance,
-                                amount: _overviewAmount(item.totalBalance,
-                                    currency: ref.watch(baseCurrencyProvider),
-                                    showCurrency: true))
-                      ],
+                      totalLabel: l.positiveAssetBalance,
+                      totalAmount: _overviewAmount(
+                        positiveTotal,
+                        currency: displayCurrencyCode,
+                        showCurrency: true,
+                      ),
+                      formatAmount: (v) => _overviewAmount(
+                        v,
+                        currency: displayCurrencyCode,
+                        showCurrency: true,
+                      ),
+                      mergedOthersLabelBuilder: (count) =>
+                          l.assetCompositionOtherCount(count),
+                      groupCountSubtitleBuilder: (count) =>
+                          l.assetCompositionGroupCount(count),
+                      groupMode: _assetCompositionByGroup,
+                      items: allocations,
                       note: data.any((d) => d.totalBalance < 0)
                           ? l.negativeAssetBalanceHint
-                          : null),
+                          : null,
+                    );
+                  },
                   loading: () => const SizedBox(
                       height: 110,
                       child: Center(
@@ -331,6 +370,103 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   error: (_, __) =>
                       BeeStatus(label: l.commonError, tone: BeeTone.error)))
     ]);
+  }
+
+  Widget _buildCompositionDimensionToggle(
+    BuildContext context,
+    AppLocalizations l,
+  ) {
+    final theme = Theme.of(context);
+    final colors = BeeCardTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    Widget pill({
+      required Key key,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return Semantics(
+        button: true,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(7),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              decoration: BoxDecoration(
+                color: selected ? colors.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(7),
+                boxShadow: selected && !isDark
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x0F202A36),
+                          blurRadius: 3,
+                          offset: Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected
+                      ? theme.colorScheme.onSurface
+                      : theme.hintColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: colors.soft,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          pill(
+            key: const ValueKey('asset-composition-dim-type'),
+            label: l.assetCompositionByType,
+            selected: !_assetCompositionByGroup,
+            onTap: () {
+              if (_assetCompositionByGroup) {
+                setState(() => _assetCompositionByGroup = false);
+              }
+            },
+          ),
+          pill(
+            key: const ValueKey('asset-composition-dim-group'),
+            label: l.assetCompositionByGroup,
+            selected: _assetCompositionByGroup,
+            onTap: () {
+              if (!_assetCompositionByGroup) {
+                setState(() => _assetCompositionByGroup = true);
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   String _overviewAmount(double value,

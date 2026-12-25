@@ -5622,5 +5622,23 @@
         "type": "int"
       }
     }
+  },
+  "assetCompositionByType": "按类型",
+  "assetCompositionByGroup": "按分组",
+  "assetCompositionOtherCount": "其他 ({count}项)",
+  "@assetCompositionOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionGroupCount": "{count} 大分组",
+  "@assetCompositionGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -91,7 +91,11 @@ bool isValuationStyleAccountType(String type) =>
 
 /// 获取账户所属四大分组
 AccountGroup getAccountGroup(String type) {
-  if (isLiabilityType(type)) return AccountGroup.liability;
+  if (isLiabilityType(type) ||
+      type == 'credit_card_overpayment' ||
+      type == 'loan_overpayment') {
+    return AccountGroup.liability;
+  }
   if (investmentAccountTypes.contains(type)) return AccountGroup.investment;
   if (fixedReceivableAccountTypes.contains(type)) {
     return AccountGroup.fixedReceivable;
@@ -132,13 +136,13 @@ String getAccountGroupLabel(BuildContext context, AccountGroup group) {
 Color getAccountGroupColor(AccountGroup group) {
   switch (group) {
     case AccountGroup.daily:
-      return const Color(0xFF1890FF);
+      return const Color(0xFF3B82F6);
     case AccountGroup.liability:
       return const Color(0xFFEF4444);
     case AccountGroup.investment:
-      return const Color(0xFFF59E0B);
+      return const Color(0xFFEC4899);
     case AccountGroup.fixedReceivable:
-      return const Color(0xFF0D9488);
+      return const Color(0xFFF59E0B);
   }
 }
 
@@ -237,37 +241,39 @@ String getAccountTypeLabel(BuildContext context, String type) {
   }
 }
 
-/// 获取账户类型的品牌颜色
+/// 获取账户类型的语义色（14 类账户互不撞色，与 Cloud Web 资产构成环图色板对齐）
 Color getColorForAccountType(String type, Color primaryColor) {
   switch (type) {
-    case 'alipay':
-      return const Color(0xFF1677FF);
-    case 'wechat':
-      return const Color(0xFF07C160);
     case 'cash':
-      return Colors.orange;
+      return const Color(0xFFF97316);
     case 'bank_card':
-      return const Color(0xFF1890FF);
+      return const Color(0xFF3B82F6);
+    case 'alipay':
+      return const Color(0xFF06B6D4);
+    case 'wechat':
+      return const Color(0xFF22C55E);
+    case 'other':
+      return const Color(0xFF64748B);
     case 'credit_card':
     case 'credit_card_overpayment':
-      return Colors.purple;
-    case 'investment':
-      return const Color(0xFFFF9800);
-    case 'deposit':
-      return const Color(0xFF0EA5E9);
+      return const Color(0xFFEF4444);
     case 'loan':
     case 'loan_overpayment':
-      return const Color(0xFFE91E63);
-    case 'receivable':
-      return const Color(0xFF009688);
-    case 'real_estate':
-      return const Color(0xFF795548);
-    case 'vehicle':
-      return const Color(0xFF607D8B);
-    case 'insurance':
-      return const Color(0xFF4CAF50);
+      return const Color(0xFFDC2626);
+    case 'investment':
+      return const Color(0xFFEC4899);
+    case 'deposit':
+      return const Color(0xFF0EA5E9);
     case 'social_fund':
-      return const Color(0xFF3F51B5);
+      return const Color(0xFF84CC16);
+    case 'insurance':
+      return const Color(0xFF14B8A6);
+    case 'real_estate':
+      return const Color(0xFF8B5CF6);
+    case 'vehicle':
+      return const Color(0xFFF59E0B);
+    case 'receivable':
+      return const Color(0xFF0D9488);
     default:
       return primaryColor;
   }

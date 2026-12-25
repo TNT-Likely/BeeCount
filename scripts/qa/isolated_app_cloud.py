@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Isolated iOS + live Cloud acceptance. Only owned QA resources may be mutated."""
 import argparse
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 import hashlib
 import io
 import json
@@ -70,6 +70,7 @@ SCENARIOS = {
     'recurring-consolidation': 'integration_test/recurring_consolidation_live_test.dart',
     'recurring-cloud': 'integration_test/recurring_cloud_live_test.dart',
     'cloud-version-compatibility': 'integration_test/cloud_version_compatibility_live_test.dart',
+    'asset-composition-donut': 'integration_test/asset_composition_donut_live_test.dart',
 }
 
 
@@ -437,6 +438,7 @@ def prepare(args):
                             if args.app_only:
                                 if (manifest.get('mode') == 'app-only'
                                         and manifest.get('runtime') == args.runtime
+                                        and manifest.get('scenario') == args.scenario
                                         and manifest.get('udid')):
                                     device(manifest)
                                     manifest['app_repo'] = str(app_repo)
@@ -445,9 +447,10 @@ def prepare(args):
                                     print(f'Reusing QA round: {round_id}; run: {root}', flush=True)
                                     return
                             else:
+                                scenario = args.scenario or 'transaction-copy'
                                 if (manifest.get('mode') != 'app-only'
                                         and manifest.get('runtime') == args.runtime
-                                        and manifest.get('scenario') == args.scenario
+                                        and manifest.get('scenario') == scenario
                                         and manifest.get('udid')):
                                     device(manifest)
                                     if manifest.get('review_pending'):
@@ -516,6 +519,17 @@ def prepare_new(args, *, app_repo=None):
                 app_sha=command(['git', '-C', app_repo, 'rev-parse', 'HEAD']),
                 **skill_identity,
             )
+            if getattr(args, 'scenario', None):
+                seed['scenario'] = args.scenario
+            if getattr(args, 'flutter', None):
+                try:
+                    seed['tool_versions'] = dict(
+                        flutter=json.loads(command([args.flutter, '--version', '--machine']))['frameworkVersion'],
+                        xcode=command(['xcodebuild', '-version']),
+                        host_python=sys.version.split()[0],
+                    )
+                except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                    pass
             for name in ('evidence', 'raw-logs', 'private-backups'):
                 (root / name).mkdir(mode=0o700)
             _persist_manifest(root, seed, directory=directory, round_id=round_id)
@@ -561,7 +575,7 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity, *,
     )
     if reason:
         manifest['new_run_reason'] = reason
-    manifest['scenario'] = args.scenario
+    manifest['scenario'] = args.scenario or 'transaction-copy'
     manifest['tool_versions'] = dict(
         flutter=json.loads(command([args.flutter, '--version', '--machine']))['frameworkVersion'],
         xcode=command(['xcodebuild', '-version']),
@@ -805,8 +819,12 @@ def build(root, manifest, flutter, *, app_repo=None, clean_build=False,
     if manifest.get('scenario') == 'cloud-version-compatibility':
         build_args += ['--build-name=4.2.0', '--build-number=420']
     if manifest.get('mode') != 'app-only':
-        build_args += ['--target', SCENARIOS[manifest.get('scenario', 'transaction-copy')],
+        build_args += ['--target', SCENARIOS[manifest.get('scenario') or 'transaction-copy'],
                        f'--dart-define-from-file={root / "defines.json"}']
+    elif manifest.get('scenario') in SCENARIOS:
+        build_args += ['--target', SCENARIOS[manifest['scenario']],
+                       f'--dart-define=QA_RUN_ID={manifest["run_id"]}',
+                       f'--dart-define=QA_APP_ID={APP_ID}']
     commands = [build_args] if incremental else [[flutter, 'pub', 'get'], build_args]
 
     with _step_lease(
@@ -861,11 +879,17 @@ def backup_app(root, manifest):
 
 
 def run(root, manifest, flutter, *, directory=None, round_id=None):
+    is_app_only = manifest.get('mode') == 'app-only'
     if manifest.get('review_pending'):
-        raise ValueError('Human review data must not be overwritten by rerunning Cloud fixtures')
+        raise ValueError(
+            'Human review data must not be overwritten by rerunning QA fixtures'
+            if is_app_only else
+            'Human review data must not be overwritten by rerunning Cloud fixtures'
+        )
     owned_device = device(manifest)
     app = verify_artifact(root, manifest)
     attempt = str(time.time_ns())
+    scenario = manifest.get('scenario') or 'transaction-copy'
     with _step_lease(
         directory, 'device_automation',
         round_id=round_id, run_id=manifest['run_id'], label='ios-drive', disk_path=root,
@@ -881,8 +905,13 @@ def run(root, manifest, flutter, *, directory=None, round_id=None):
         env = dict(os.environ, QA_EVIDENCE_DIR=str(root / 'evidence'))
         args = [flutter, 'drive', '-d', manifest['udid'], '--use-application-binary', str(app),
                 '--driver', 'test_driver/transaction_copy_live_test.dart',
-                '--target', SCENARIOS[manifest.get('scenario', 'transaction-copy')], '--keep-app-running']
-        print('Running UI and live Cloud acceptance on the owned QA simulator', flush=True)
+                '--target', SCENARIOS[scenario], '--keep-app-running']
+        print(
+            'Running App-only UI acceptance on the owned QA simulator'
+            if is_app_only else
+            'Running UI and live Cloud acceptance on the owned QA simulator',
+            flush=True,
+        )
         with (root / f'raw-logs/drive-{attempt}.log').open('w') as log:
             result = subprocess.run(args, cwd=root / 'app-source', env=env, stdout=log, stderr=log)
         permission_exit = permission_process.wait(timeout=150)
@@ -902,23 +931,40 @@ def run(root, manifest, flutter, *, directory=None, round_id=None):
         backup_app(root, manifest)
         if result.returncode or permission_exit:
             raise RuntimeError(f'Acceptance failed; QA data and private logs preserved in {root}')
-    db_path = inside(root, root / 'cloud-data/beecount.db')
-    with sqlite3.connect(f'file:{db_path}?mode=ro', uri=True) as db:
-        db.row_factory = sqlite3.Row
-        rows = [dict(r) for r in db.execute('SELECT sync_id, tx_type, amount, note, category_sync_id, '
-                                           'account_sync_id, from_account_sync_id, to_account_sync_id, '
-                                           'exclude_from_stats, exclude_from_budget, currency_code, native_amount, '
-                                           'created_by_user_id, tag_sync_ids_json, attachments_json '
-                                           'FROM read_tx_projection ORDER BY sync_id')]
-        migration = db.execute('SELECT version_num FROM alembic_version').fetchone()[0]
-        accounts = [dict(r) for r in db.execute('SELECT sync_id, name, account_type, currency, initial_balance, credit_limit, billing_day, payment_due_day FROM user_account_projection ORDER BY sync_id')]
-        categories = [dict(r) for r in db.execute('SELECT sync_id, name, kind, level, parent_name, parent_sync_id '
-                                                'FROM user_category_projection ORDER BY sync_id')]
-    write_json(root / 'evidence/cloud-projection.json', dict(migration=migration, transactions=rows, categories=categories, accounts=accounts))
-    public = {k: manifest[k] for k in ('run_id', 'app_id', 'app_sha', 'cloud_sha', 'runtime', 'udid',
-                                      'cloud_origin', 'source_hash', 'artifact_hash', 'verified_bundles', 'drive_exit_code')}
-    public.update(tool_versions=manifest.get('tool_versions'), skill_sha=manifest.get('skill_sha'), resolved_lock_sha256=manifest.get('resolved_lock_sha256'))
-    public.update(skill_source_hash=manifest.get('skill_source_hash'), skill_version=manifest.get('skill_version'))
+    if not is_app_only:
+        db_path = inside(root, root / 'cloud-data/beecount.db')
+        with sqlite3.connect(f'file:{db_path}?mode=ro', uri=True) as db:
+            db.row_factory = sqlite3.Row
+            rows = [dict(r) for r in db.execute('SELECT sync_id, tx_type, amount, note, category_sync_id, '
+                                               'account_sync_id, from_account_sync_id, to_account_sync_id, '
+                                               'exclude_from_stats, exclude_from_budget, currency_code, native_amount, '
+                                               'created_by_user_id, tag_sync_ids_json, attachments_json '
+                                               'FROM read_tx_projection ORDER BY sync_id')]
+            migration = db.execute('SELECT version_num FROM alembic_version').fetchone()[0]
+            accounts = [dict(r) for r in db.execute('SELECT sync_id, name, account_type, currency, initial_balance, credit_limit, billing_day, payment_due_day FROM user_account_projection ORDER BY sync_id')]
+            categories = [dict(r) for r in db.execute('SELECT sync_id, name, kind, level, parent_name, parent_sync_id '
+                                                    'FROM user_category_projection ORDER BY sync_id')]
+        write_json(root / 'evidence/cloud-projection.json', dict(migration=migration, transactions=rows, categories=categories, accounts=accounts))
+    public = {
+        'run_id': manifest['run_id'],
+        'mode': manifest.get('mode', 'cloud'),
+        'scenario': scenario,
+        'app_id': manifest['app_id'],
+        'app_sha': manifest.get('app_sha'),
+        'cloud_sha': None if is_app_only else manifest.get('cloud_sha'),
+        'runtime': manifest.get('runtime'),
+        'udid': manifest.get('udid'),
+        'cloud_origin': None if is_app_only else manifest.get('cloud_origin'),
+        'source_hash': manifest.get('source_hash'),
+        'artifact_hash': manifest.get('artifact_hash'),
+        'verified_bundles': manifest.get('verified_bundles'),
+        'drive_exit_code': manifest.get('drive_exit_code'),
+        'tool_versions': manifest.get('tool_versions'),
+        'skill_sha': manifest.get('skill_sha'),
+        'resolved_lock_sha256': manifest.get('resolved_lock_sha256'),
+        'skill_source_hash': manifest.get('skill_source_hash'),
+        'skill_version': manifest.get('skill_version'),
+    }
     write_json(root / 'evidence/environment.json', public)
     print(f'Acceptance passed; evidence: {root / "evidence"}', flush=True)
 
@@ -1000,6 +1046,27 @@ def review(root, manifest, cloud_repo=None, *, directory=None, round_id=None):
     owned_device = device(manifest)
     if not manifest.get('normal_artifact_hash'):
         raise ValueError('Complete the normal-entry restart check before handing off')
+    if manifest.get('mode') == 'app-only':
+        if owned_device['state'] != 'Booted':
+            subprocess.run(['xcrun', 'simctl', 'boot', manifest['udid']], check=True)
+        subprocess.run(['xcrun', 'simctl', 'bootstatus', manifest['udid'], '-b'], check=True)
+        installed = Path(command(['xcrun', 'simctl', 'get_app_container', manifest['udid'], APP_ID, 'app']))
+        _verify_installed_ios_normal_bundle(installed, manifest)
+        launched = command(['xcrun', 'simctl', 'launch', manifest['udid'], APP_ID])
+        if not launched.startswith(APP_ID + ': '):
+            raise ValueError('Unexpected QA App launch identity')
+        app_pid = int(launched.rsplit(': ', 1)[1])
+        time.sleep(2)
+        if 'Runner.app/Runner' not in command(['ps', '-p', str(app_pid), '-o', 'comm=']):
+            raise ValueError('Normal QA App is no longer running')
+        manifest.update(normal_launch_pid=app_pid, stopped=False,
+                        review_pending=True, review_started_at=time.time())
+        _persist_manifest(root, manifest, directory=directory, round_id=round_id)
+        subprocess.run(['open', '-a', 'Simulator', '--args', '-CurrentDeviceUDID', manifest['udid']], check=True)
+        print(f'QA review ready: {manifest["device_name"]}', flush=True)
+        print('QA App remains running for review (app-only). Clean up after all related PRs merge or the user ends review.',
+              flush=True)
+        return
     runtime = inside(root, root / 'cloud-runtime')
     env = json.loads(inside(root, root / 'cloud-env.json').read_text())
     data = inside(root, root / 'cloud-data')
@@ -1096,22 +1163,26 @@ def review(root, manifest, cloud_repo=None, *, directory=None, round_id=None):
 
 
 def stop(root, manifest):
-    pid = manifest.get('cloud_pid')
-    if pid:
-        current = subprocess.run(['ps', '-p', str(pid), '-o', 'lstart='], capture_output=True, text=True)
-        if current.returncode == 0:
-            if current.stdout.strip() != manifest['cloud_process_start']:
-                raise ValueError('Cloud PID has been reused; refusing to signal')
-            args = command(['ps', '-p', str(pid), '-o', 'args='])
-            if 'uvicorn qa_server:app' not in args:
-                raise ValueError('Cloud process command no longer matches')
-            os.kill(pid, signal.SIGTERM)
+    if manifest.get('mode') != 'app-only':
+        pid = manifest.get('cloud_pid')
+        if pid:
+            current = subprocess.run(['ps', '-p', str(pid), '-o', 'lstart='], capture_output=True, text=True)
+            if current.returncode == 0:
+                if current.stdout.strip() != manifest['cloud_process_start']:
+                    raise ValueError('Cloud PID has been reused; refusing to signal')
+                args = command(['ps', '-p', str(pid), '-o', 'args='])
+                if 'uvicorn qa_server:app' not in args:
+                    raise ValueError('Cloud process command no longer matches')
+                os.kill(pid, signal.SIGTERM)
     if manifest.get('udid') and device(manifest)['state'] == 'Booted':
         subprocess.run(['xcrun', 'simctl', 'shutdown', manifest['udid']], check=True)
     manifest['stopped'] = True
     manifest['review_pending'] = False
     write_json(root / 'manifest.json', manifest)
-    print('Owned QA Cloud and simulator stopped; data and evidence retained', flush=True)
+    if manifest.get('mode') == 'app-only':
+        print('Owned QA simulator stopped; data and evidence retained', flush=True)
+    else:
+        print('Owned QA Cloud and simulator stopped; data and evidence retained', flush=True)
 
 
 def verify_smoke_bundles(native):
@@ -1262,7 +1333,7 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                         str(root / 'evidence/06-normal-app-restart.png')], check=True)
     container = Path(command(['xcrun', 'simctl', 'get_app_container', manifest['udid'], APP_ID, 'data']))
     app_db = container / 'Documents/beecount.sqlite'
-    with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
+    with closing(sqlite3.connect(f'file:{app_db}?mode=ro', uri=True)) as db:
         rows = [dict(sync_id=r[0], note=r[1], amount=r[2]) for r in db.execute(
             'SELECT sync_id, note, amount FROM transactions ORDER BY sync_id')]
     report = json.loads((root / 'evidence/acceptance.json').read_text())
@@ -1296,8 +1367,8 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                 if actual is None or any(actual[k] != expected[k] for k in ('name', 'type', 'currency', 'initial_balance')):
                     raise ValueError('Normal restart lost synchronized account identity or fields')
         rows = dict(transactions=rows, accounts=accounts)
-    elif manifest.get('scenario') == 'unified-accounts-overhaul':
-        with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
+    elif manifest.get('scenario') in ('unified-accounts-overhaul', 'asset-composition-donut'):
+        with closing(sqlite3.connect(f'file:{app_db}?mode=ro', uri=True)) as db:
             db.row_factory = sqlite3.Row
             accounts = [dict(r) for r in db.execute(
                 'SELECT sync_id, name, type, currency, initial_balance, exclude_from_total '
@@ -1310,7 +1381,7 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                     for k in ('name', 'type', 'currency', 'initial_balance', 'exclude_from_total')
                 ):
                     raise ValueError(
-                        f'Normal restart lost synchronized unified account identity or fields: {expected}'
+                        f'Normal restart lost persisted account identity or fields: {expected}'
                     )
         rows = dict(transactions=rows, accounts=accounts)
     elif manifest.get('scenario') == 'category-delete':
@@ -1410,7 +1481,12 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                 if row['cloud_file_id'] != ref['cloudFileId'] or row['cloud_sha256'] != ref['sha256'] or not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != ref['sha256']:
                     raise ValueError('Normal App restart attachment identity/bytes mismatch')
         rows = dict(transactions=rows, attachments=attachments)
-    report['cases'].append(dict(id='normal-restart', status='PASS', detail='Normal lib/main.dart entry preserves synchronized data and native UI verifies the scenario markers'))
+    restart_detail = (
+        'Normal lib/main.dart entry preserves local persisted data and native UI verifies the scenario markers'
+        if manifest.get('mode') == 'app-only'
+        else 'Normal lib/main.dart entry preserves synchronized data and native UI verifies the scenario markers'
+    )
+    report['cases'].append(dict(id='normal-restart', status='PASS', detail=restart_detail))
     write_json(root / 'evidence/acceptance.json', report)
     write_json(root / 'evidence/restart-persistence.json', rows)
     environment = json.loads((root / 'evidence/environment.json').read_text())
@@ -1479,7 +1555,7 @@ def main():
     parser.add_argument('--apply', action='store_true', help='Apply destructive build pruning (prune-build only)')
     parser.add_argument('--cloud-python', help='Read-only Python runtime override; defaults to the Cloud checkout .venv')
     parser.add_argument('--cloud-ref', default='origin/main')
-    parser.add_argument('--scenario', choices=tuple(SCENARIOS), default='transaction-copy')
+    parser.add_argument('--scenario', choices=tuple(SCENARIOS), default=None)
     parser.add_argument('--skill-dir', help='QA skill directory; defaults to the App project .agents/skills')
     parser.add_argument('--skill-repo', help='Legacy skill repository lookup; prefer the project default or --skill-dir')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-26-5')
@@ -1525,7 +1601,9 @@ def main():
                     except OSError:
                         pass
                 print(json.dumps(result, ensure_ascii=False, indent=2))
-            elif manifest.get('mode') == 'app-only' and args.action in ('run', 'review', 'restart-check'):
+            elif (manifest.get('mode') == 'app-only'
+                  and manifest.get('scenario') not in SCENARIOS
+                  and args.action in ('run', 'review', 'restart-check')):
                 if args.action == 'restart-check':
                     command(['xcrun', 'simctl', 'terminate', manifest['udid'], APP_ID])
                 install = args.action == 'run' and (

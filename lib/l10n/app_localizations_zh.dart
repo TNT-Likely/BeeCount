@@ -11999,6 +11999,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String widgetBudgetDaysLeft(int days) {
     return '剩 $days 天';
   }
+
+  @override
+  String get assetCompositionByType => '按类型';
+
+  @override
+  String get assetCompositionByGroup => '按分组';
+
+  @override
+  String assetCompositionOtherCount(int count) {
+    return '其他 ($count项)';
+  }
+
+  @override
+  String assetCompositionGroupCount(int count) {
+    return '$count 大分组';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -23827,5 +23843,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String widgetBudgetDaysLeft(int days) {
     return '剩 $days 天';
+  }
+
+  @override
+  String get assetCompositionByType => '按類型';
+
+  @override
+  String get assetCompositionByGroup => '按分組';
+
+  @override
+  String assetCompositionOtherCount(int count) {
+    return '其他 ($count項)';
+  }
+
+  @override
+  String assetCompositionGroupCount(int count) {
+    return '$count 大分組';
   }
 }

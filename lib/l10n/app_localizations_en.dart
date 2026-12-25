@@ -12079,4 +12079,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String widgetBudgetDaysLeft(int days) {
     return '${days}d left';
   }
+
+  @override
+  String get assetCompositionByType => 'By type';
+
+  @override
+  String get assetCompositionByGroup => 'By group';
+
+  @override
+  String assetCompositionOtherCount(int count) {
+    return 'Other ($count)';
+  }
+
+  @override
+  String assetCompositionGroupCount(int count) {
+    return '$count groups';
+  }
 }

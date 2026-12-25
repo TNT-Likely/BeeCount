@@ -4940,5 +4940,23 @@
                 "type": "int"
             }
         }
+    },
+    "assetCompositionByType": "按類型",
+    "assetCompositionByGroup": "按分組",
+    "assetCompositionOtherCount": "其他 ({count}項)",
+    "@assetCompositionOtherCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "assetCompositionGroupCount": "{count} 大分組",
+    "@assetCompositionGroupCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
     }
 }
