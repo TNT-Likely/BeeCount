@@ -52,20 +52,41 @@ class CsvParser {
   }
 
   /// 只在引号外按换行切分记录，引号内的换行（如多行备注）留在字段里。
-  /// 引号不成对时（部分账单的说明行带孤立引号）退回逐行切分。
+  /// 只有字段开头（行首或分隔符之后）的引号才开启引号字段，
+  /// 字段中间的引号（如备注里的英寸符号）不改变状态。
+  /// 到文件末尾引号仍未闭合时退回逐行切分。
   static List<String> _splitRecords(String text) {
     final records = <String>[];
     final buf = StringBuffer();
     var inQuotes = false;
+    var atFieldStart = true;
     for (var i = 0; i < text.length; i++) {
       final ch = text[i];
-      // "" 转义会切换两次，状态不变
-      if (ch == '"') inQuotes = !inQuotes;
-      if (ch == '\n' && !inQuotes) {
-        records.add(buf.toString());
-        buf.clear();
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            // 引号内的 "" 是转义
+            buf.write('""');
+            i++;
+            continue;
+          }
+          inQuotes = false;
+        }
+        buf.write(ch);
         continue;
       }
+      if (ch == '\n') {
+        records.add(buf.toString());
+        buf.clear();
+        atFieldStart = true;
+        continue;
+      }
+      if (ch == '"' && atFieldStart) inQuotes = true;
+      atFieldStart = ch == ',' ||
+          ch == '\t' ||
+          ch == ';' ||
+          ch == '|' ||
+          (atFieldStart && ch == ' ');
       buf.write(ch);
     }
     if (inQuotes) return text.split('\n');
