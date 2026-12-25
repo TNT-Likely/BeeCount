@@ -971,6 +971,29 @@ class PublishDryRunTests(unittest.TestCase):
             self.assertEqual(rc_unk_ok, 0)
             self.assertEqual(json.loads(out_unk_ok.getvalue())["add"], ["typo-label-xyz"])
 
+    def test_publish_close_reason_invalid_maps_to_not_planned(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = publish.main(
+                [
+                    "close",
+                    "--repo",
+                    "app",
+                    "--type",
+                    "issue",
+                    "--number",
+                    "793",
+                    "--reason",
+                    "invalid",
+                    "--dry-run",
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc, 0)
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["reason"], "invalid")
+        self.assertEqual(data["gh_reason"], "not planned")
+
 
 class CollectContextHelpersTests(unittest.TestCase):
     def test_keywords_media_and_precedent_scanning(self) -> None:
