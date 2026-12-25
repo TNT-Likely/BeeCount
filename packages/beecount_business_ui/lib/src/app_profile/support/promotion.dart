@@ -12,9 +12,11 @@ class BeePromotionData {
       required this.introBody,
       required this.brandColor,
       required this.contactEmail,
+      this.badge,
       this.screenshotAssets = const [],
       this.visual = BeePromotionVisual.bars});
   final String logoAsset, title, subtitle, introBody, contactEmail;
+  final String? badge;
   final Color brandColor;
   final List<String> screenshotAssets;
   final BeePromotionVisual visual;
@@ -73,9 +75,17 @@ class BeePromotionDialog extends StatelessWidget {
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(info.title,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(info.title,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700)),
+                if (info.badge != null)
+                  _PromotionBadge(label: info.badge!, color: info.brandColor),
+              ]),
           const SizedBox(height: 2),
           Text(info.subtitle,
               style: TextStyle(
@@ -467,9 +477,18 @@ class BeePromotionCard extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(info.title,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600)),
+                      Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(info.title,
+                                style: const TextStyle(
+                                    fontSize: 14, fontWeight: FontWeight.w600)),
+                            if (info.badge != null)
+                              _PromotionBadge(
+                                  label: info.badge!, color: info.brandColor),
+                          ]),
                       const SizedBox(height: 5),
                       Text(info.subtitle,
                           style: TextStyle(
@@ -602,19 +621,34 @@ class _BeePromotionCompactState extends State<BeePromotionCompact> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Text(
-                            widget.info.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  widget.info.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: color,
+                                      ),
+                                ),
+                              ),
+                              if (widget.info.badge != null) ...[
+                                const SizedBox(width: 6),
+                                _PromotionBadge(
+                                  label: widget.info.badge!,
                                   color: color,
                                 ),
+                              ],
+                            ],
                           ),
                         ),
+                        const SizedBox(width: 6),
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           color: color.withValues(alpha: 0.5),
@@ -637,6 +671,42 @@ class _BeePromotionCompactState extends State<BeePromotionCompact> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PromotionBadge extends StatelessWidget {
+  const _PromotionBadge({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = dark
+        ? Color.lerp(color, Colors.white, 0.35)!
+        : Color.lerp(color, Colors.black, 0.35)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: color.withValues(alpha: dark ? 0.34 : 0.28),
+          width: 0.75,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            height: 1.3,
+            color: fg,
           ),
         ),
       ),

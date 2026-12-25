@@ -5267,7 +5267,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutBeeAssetsSubtitle => '可视化你的全部资产配置';
 
   @override
-  String get aboutBeeAssetsIntro => '蜜蜂记账侧重日常流水,蜜蜂家当是它的姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。';
+  String get aboutBeeAssetsIntro => '蜜蜂记账侧重日常流水,蜜蜂家当是它的开源姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。完全开源免费,数据本地加密,不上传任何个人信息。';
 
   @override
   String get aboutBeeDNS => '蜜蜂域名 BeeDNS';
@@ -17280,7 +17280,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aboutBeeAssetsSubtitle => '視覺化你的全部資產配置';
 
   @override
-  String get aboutBeeAssetsIntro => '蜜蜂記帳側重日常流水,蜜蜂家當是它的姐妹產品,專注資產配置視覺化:跨帳戶淨資產趨勢、房產 / 投資 / 加密資產分類、收益率與持倉時長、配置占比一目了然。';
+  String get aboutBeeAssetsIntro => '蜜蜂記帳側重日常流水,蜜蜂家當是它的開源姐妹產品,專注資產配置視覺化:跨帳戶淨資產趨勢、房產 / 投資 / 加密資產分類、收益率與持倉時長、配置占比一目了然。完全開源免費,資料本機加密,不上傳任何個人資訊。';
 
   @override
   String get aboutBeeDNS => '蜜蜂域名 BeeDNS';

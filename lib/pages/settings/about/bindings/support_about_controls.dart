@@ -387,6 +387,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                     subtitle: product.$1.subtitle,
                     introBody: product.$1.introBody,
                     brandColor: product.$1.brandColor,
+                    badge: product.$1.badge,
                     contactEmail: product.$1.contactEmail,
                     screenshotAssets: product.$1.screenshotAssets,
                     visual: product.$1.visual),
