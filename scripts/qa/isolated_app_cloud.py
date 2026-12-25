@@ -601,7 +601,7 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity, *,
                REGISTRATION_ENABLED='true', ALLOW_APP_RW_SCOPES='true',
                BACKUP_SCHEDULER_ENABLED='false', RAG_INDEX_REFRESH_INTERVAL_SECONDS='0',
                EXCHANGE_RATE_PROXY_ENABLED='false', EMBEDDING_API_KEY='',
-               **({'APP_VERSION': '1.12.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
+               **({'APP_VERSION': '1.13.0'} if manifest.get('scenario') == 'cloud-version-compatibility' else {}),
                **paths)
     write_json(root / 'cloud-env.json', env)
     manifest['cloud_python'] = str(python)
@@ -817,7 +817,7 @@ def build(root, manifest, flutter, *, app_repo=None, clean_build=False,
     step_kind = 'incremental_build' if incremental else 'native_full_build'
     build_args = [flutter, 'build', 'ios', '--debug', '--simulator']
     if manifest.get('scenario') == 'cloud-version-compatibility':
-        build_args += ['--build-name=4.2.0', '--build-number=420']
+        build_args += ['--build-name=4.3.0', '--build-number=430']
     if manifest.get('mode') != 'app-only':
         build_args += ['--target', SCENARIOS[manifest.get('scenario') or 'transaction-copy'],
                        f'--dart-define-from-file={root / "defines.json"}']
@@ -1291,7 +1291,7 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
         with (root / f'raw-logs/normal-build-{attempt}.log').open('w') as log:
             normal_args = [flutter, 'build', 'ios', '--debug', '--simulator', '--target', 'lib/main.dart']
             if manifest.get('scenario') == 'cloud-version-compatibility':
-                normal_args += ['--build-name=4.2.0', '--build-number=420']
+                normal_args += ['--build-name=4.3.0', '--build-number=430']
             subprocess.run(normal_args, cwd=source, stdout=log, stderr=log, check=True)
         _register_xcode_derived_data(root, manifest, source, directory=directory, round_id=round_id)
         manifest['resolved_lock_sha256'] = sha256_file(source / 'pubspec.lock')
