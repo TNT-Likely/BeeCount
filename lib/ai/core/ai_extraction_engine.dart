@@ -55,6 +55,18 @@ class AudioExtractionResult {
   });
 }
 
+/// 语音账单提取失败异常：携带已完成转写的 [recognizedText]，
+/// 让调用方在展示真实失败原因的同时不丢失用户语音原文。
+class AudioExtractionException implements Exception {
+  final Object cause;
+  final String? recognizedText;
+
+  const AudioExtractionException(this.cause, {this.recognizedText});
+
+  @override
+  String toString() => cause.toString();
+}
+
 /// 默认实现:`PromptBuilder` + `AIProviderFactory` + `JsonResponseParser`。
 class DefaultAiExtractionEngine implements AiExtractionEngine {
   static const String _tag = 'AiExtraction';
@@ -96,10 +108,10 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       return _parser.parse(response);
     } on AIException catch (e) {
       logger.warning(_tag, '文本账单提取失败: ${e.message}');
-      return const [];
+      rethrow;
     } catch (e, st) {
       logger.error(_tag, '文本账单提取异常', e, st);
-      return const [];
+      rethrow;
     }
   }
 
@@ -153,13 +165,14 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       logger.warning(_tag, '音频文件不存在');
       return const AudioExtractionResult();
     }
+    String? recognizedText;
     try {
       logger.info(_tag, '步骤1: 语音转文字');
       final recognition = await AIProviderFactory.recognizeSpeech(
         audio,
         logTag: _tag,
       );
-      final recognizedText = recognition.text;
+      recognizedText = recognition.text;
       logger.info(_tag, '识别结果: $recognizedText');
       if (recognizedText.trim().isEmpty) {
         logger.warning(_tag, '语音识别结果为空');
@@ -192,10 +205,17 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       );
     } on AIException catch (e) {
       logger.warning(_tag, '语音账单提取失败: ${e.message}');
-      return const AudioExtractionResult();
+      if (recognizedText != null && recognizedText.trim().isNotEmpty) {
+        throw AudioExtractionException(e, recognizedText: recognizedText);
+      }
+      rethrow;
     } catch (e, st) {
       logger.error(_tag, '语音账单提取异常', e, st);
-      return const AudioExtractionResult();
+      if (e is AudioExtractionException) rethrow;
+      if (recognizedText != null && recognizedText.trim().isNotEmpty) {
+        throw AudioExtractionException(e, recognizedText: recognizedText);
+      }
+      rethrow;
     }
   }
 

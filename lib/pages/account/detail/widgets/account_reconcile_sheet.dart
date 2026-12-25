@@ -10,6 +10,8 @@ import '../../../../styles/tokens.dart';
 import '../../../../utils/account_type_utils.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../utils/currencies.dart';
+import '../../../shared/resources/bindings/recording_category_icon.dart';
+import '../../../shared/selectors/category_selector_dialog.dart';
 
 /// User-confirmed balance reconciliation / valuation / debt update decision.
 class AccountReconcileDecision {
@@ -208,6 +210,7 @@ class _AccountReconcileSheetBodyState
   late bool _excludeFromBudget;
   late int _ledgerId;
   int? _categoryId;
+  db.Category? _selectedCategory;
   late bool _creditOverpayment;
   late bool _loanOverpayment;
   late bool _canToggleLoanOverpayment;
@@ -267,9 +270,13 @@ class _AccountReconcileSheetBodyState
   void _syncCategoryDirection(double? target) {
     if (_categoryId == null || target == null) return;
     final delta = target - widget.currentBalance;
+    final expectedKind = delta >= 0 ? 'income' : 'expense';
+    final selected = _selectedCategory;
+    if (selected != null && selected.kind == expectedKind) return;
     final valid = _categoriesForDelta(delta);
     if (!valid.any((c) => c.id == _categoryId)) {
       _categoryId = null;
+      _selectedCategory = null;
     }
   }
 
@@ -308,45 +315,156 @@ class _AccountReconcileSheetBodyState
   Future<void> _pickCategory(double delta) async {
     final l = AppLocalizations.of(context);
     final kind = delta >= 0 ? 'income' : 'expense';
-    final categories = _categoriesForDelta(delta);
     final defaultLabel = _defaultBalanceCategoryLabel(context);
-    const defaultSentinel = -1;
-    final chosen = await showBeeSheet<int>(
+    var pickedDefault = false;
+    final chosen = await showCategorySelector(
       context,
-      title: l.accountReconcileCategoryChip(defaultLabel),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BeeMenuRow(
-              key: const ValueKey('reconcile-category-default'),
-              title: defaultLabel,
-              selected: _categoryId == null,
-              leading: const BeeLineIcon('Scale', size: 18),
-              trailing: _categoryId == null
-                  ? const BeeLineIcon('Check', size: 16)
-                  : null,
-              onTap: () => Navigator.pop(context, defaultSentinel),
-            ),
-            for (final cat in categories)
-              BeeMenuRow(
-                key: ValueKey('reconcile-category-option-${cat.id}'),
-                title: CategoryUtils.getDisplayName(cat.name, context,
-                    kind: kind),
-                selected: cat.id == _categoryId,
-                leading: const BeeLineIcon('Tag', size: 18),
-                trailing: cat.id == _categoryId
-                    ? const BeeLineIcon('Check', size: 16)
-                    : null,
-                onTap: () => Navigator.pop(context, cat.id),
+      type: kind,
+      currentCategoryId: _categoryId,
+      includeParentCategories: true,
+      excludeNames: const ['平账'],
+      ledgerId: _ledgerId,
+      title: l.accountReconcileSelectCategory,
+      defaultOptionLabel: defaultLabel,
+      defaultOptionIcon: const BeeLineIcon('Scale', size: 18),
+      isDefaultSelected: _categoryId == null,
+      onDefaultSelected: () => pickedDefault = true,
+    );
+    if (!mounted) return;
+    if (pickedDefault) {
+      setState(() {
+        _categoryId = null;
+        _selectedCategory = null;
+      });
+    } else if (chosen != null) {
+      setState(() {
+        _categoryId = chosen.id;
+        _selectedCategory = chosen;
+      });
+    }
+  }
+
+  Widget _buildPickerRow(
+    BuildContext context, {
+    required Key key,
+    required Widget icon,
+    required String label,
+    required String value,
+    required bool enabled,
+    VoidCallback? onTap,
+    bool isTop = false,
+    bool isBottom = false,
+  }) {
+    final theme = Theme.of(context);
+    final radius = BorderRadius.vertical(
+      top: isTop ? const Radius.circular(16) : Radius.zero,
+      bottom: isBottom ? const Radius.circular(16) : Radius.zero,
+    );
+    return InkWell(
+      key: key,
+      borderRadius: radius,
+      onTap: enabled ? onTap : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(width: 22, height: 22, child: Center(child: icon)),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.hintColor,
+                ),
               ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (enabled) ...[
+                const SizedBox(width: 4),
+                BeeLineIcon('ChevronRight', size: 15, color: theme.hintColor),
+              ],
+            ],
+          ),
         ),
       ),
     );
-    if (chosen != null && mounted) {
-      setState(() => _categoryId = chosen == defaultSentinel ? null : chosen);
-    }
+  }
+
+  Widget _buildExclusionToggle(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final accent = theme.colorScheme.primary;
+    final radius = BorderRadius.circular(13);
+    return Semantics(
+      checked: selected,
+      button: true,
+      child: Material(
+        color: selected ? accent.withValues(alpha: .12) : cards.soft,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: selected ? accent : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: InkWell(
+          key: key,
+          borderRadius: radius,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  BeeLineIcon(
+                    selected ? 'CircleCheck' : 'Circle',
+                    size: 15,
+                    color: selected ? accent : theme.hintColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w400,
+                        color: selected
+                            ? theme.colorScheme.onSurface
+                            : theme.hintColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _handleConfirm(bool createTx) {
@@ -418,7 +536,9 @@ class _AccountReconcileSheetBodyState
     final activeCategories = _categoriesForDelta(effectiveDelta);
     final selectedCategory = _categoryId == null
         ? null
-        : activeCategories.firstWhereOrNull((c) => c.id == _categoryId);
+        : (_selectedCategory?.id == _categoryId
+            ? _selectedCategory
+            : activeCategories.firstWhereOrNull((c) => c.id == _categoryId));
     final categoryLabel = selectedCategory != null
         ? CategoryUtils.getDisplayName(
             selectedCategory.name,
@@ -427,45 +547,79 @@ class _AccountReconcileSheetBodyState
           )
         : _defaultBalanceCategoryLabel(context);
 
-    final extraOptions = Wrap(
-      spacing: 6,
-      runSpacing: 4,
+    final cards = BeeCardTheme.of(context);
+    final theme = Theme.of(context);
+    final extraOptions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        BeeChoiceChip(
-          key: const ValueKey('reconcile-ledger-chip'),
-          compact: true,
-          selected: true,
-          label: l.accountReconcileTargetLedger(ledgerName),
-          leading: const BeeLineIcon('BookOpen', size: 12),
-          trailing: canSwitchLedger
-              ? const BeeLineIcon('ChevronDown', size: 12)
-              : null,
-          onSelected: (_) {
-            if (canSwitchLedger) _pickLedger();
-          },
+        Material(
+          color: cards.soft,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildPickerRow(
+                context,
+                key: const ValueKey('reconcile-ledger-chip'),
+                icon: BeeLineIcon('BookOpen',
+                    size: 17, color: theme.colorScheme.onSurface),
+                label: l.accountReconcileLedgerLabel,
+                value: ledgerName,
+                enabled: canSwitchLedger,
+                onTap: canSwitchLedger ? _pickLedger : null,
+                isTop: true,
+              ),
+              Divider(
+                height: 1,
+                indent: 14,
+                endIndent: 14,
+                color: theme.dividerColor,
+              ),
+              _buildPickerRow(
+                context,
+                key: const ValueKey('reconcile-category-chip'),
+                icon: selectedCategory != null
+                    ? RecordingCategoryIcon(
+                        category: selectedCategory,
+                        size: 18,
+                      )
+                    : BeeLineIcon('Scale',
+                        size: 17, color: theme.colorScheme.onSurface),
+                label: l.accountReconcileCategoryLabel,
+                value: categoryLabel,
+                enabled: true,
+                onTap: () => _pickCategory(effectiveDelta),
+                isBottom: true,
+              ),
+            ],
+          ),
         ),
-        BeeChoiceChip(
-          key: const ValueKey('reconcile-category-chip'),
-          compact: true,
-          selected: true,
-          label: l.accountReconcileCategoryChip(categoryLabel),
-          leading: const BeeLineIcon('Tag', size: 12),
-          trailing: const BeeLineIcon('ChevronDown', size: 12),
-          onSelected: (_) => _pickCategory(effectiveDelta),
-        ),
-        BeeChoiceChip(
-          key: const ValueKey('reconcile-exclude-stats-chip'),
-          compact: true,
-          selected: _excludeFromStats,
-          label: l.accountReconcileExcludeStats,
-          onSelected: (v) => setState(() => _excludeFromStats = v),
-        ),
-        BeeChoiceChip(
-          key: const ValueKey('reconcile-exclude-budget-chip'),
-          compact: true,
-          selected: _excludeFromBudget,
-          label: l.accountReconcileExcludeBudget,
-          onSelected: (v) => setState(() => _excludeFromBudget = v),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _buildExclusionToggle(
+                context,
+                key: const ValueKey('reconcile-exclude-stats-chip'),
+                label: l.accountReconcileExcludeStats,
+                selected: _excludeFromStats,
+                onTap: () =>
+                    setState(() => _excludeFromStats = !_excludeFromStats),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildExclusionToggle(
+                context,
+                key: const ValueKey('reconcile-exclude-budget-chip'),
+                label: l.accountReconcileExcludeBudget,
+                selected: _excludeFromBudget,
+                onTap: () =>
+                    setState(() => _excludeFromBudget = !_excludeFromBudget),
+              ),
+            ),
+          ],
         ),
       ],
     );

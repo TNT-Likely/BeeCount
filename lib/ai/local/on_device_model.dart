@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -47,6 +48,21 @@ enum OnDeviceModelPhase {
   networkError,
   integrityError,
   storageError,
+}
+
+/// 本机语音模型自检结果（包含测试音频样本信息与实际转写输出）。
+class OnDeviceSpeechTestResult {
+  const OnDeviceSpeechTestResult({
+    required this.sampleName,
+    required this.transcript,
+    required this.elapsedMs,
+    this.durationSeconds,
+  });
+
+  final String sampleName;
+  final String transcript;
+  final int elapsedMs;
+  final double? durationSeconds;
 }
 
 Future<String> _digest(String path) => Isolate.run(
@@ -651,10 +667,49 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  static const speechSampleDisplayName = 'zh.wav';
+
   static Future<String> testSpeech() async {
-    final result = await speechModel._transcribeSpeech();
+    final result = await testSpeechDetailed();
+    return result.transcript;
+  }
+
+  static Future<OnDeviceSpeechTestResult> testSpeechDetailed() async {
+    final sample = await speechModel._fileFor(_speechSample);
+    final duration = await _wavDurationSeconds(sample);
+    final clock = Stopwatch()..start();
+    final result = await speechModel._transcribeSpeech(sample);
     if (result.isEmpty) throw LocalInferenceError.generationFailed;
-    return result;
+    return OnDeviceSpeechTestResult(
+      sampleName: speechSampleDisplayName,
+      transcript: result,
+      elapsedMs: clock.elapsedMilliseconds,
+      durationSeconds: duration,
+    );
+  }
+
+  static Future<double?> _wavDurationSeconds(File file) async {
+    try {
+      if (!await file.exists()) return null;
+      final length = await file.length();
+      if (length < 44) return null;
+      final raf = await file.open();
+      try {
+        final header = await raf.read(44);
+        if (header.length < 44) return null;
+        final data = ByteData.sublistView(header);
+        final byteRate = data.getUint32(28, Endian.little);
+        if (byteRate <= 0) return null;
+        final dataSize = data.getUint32(40, Endian.little);
+        final audioBytes =
+            dataSize > 0 && dataSize <= length ? dataSize : (length - 44);
+        return audioBytes / byteRate;
+      } finally {
+        await raf.close();
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<LocalTextGeneration> generateVision({

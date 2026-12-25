@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../ai/core/ai_extraction_engine.dart';
 import '../../../ai/core/bill_info.dart';
 import '../../../ai/core/prompt_builder.dart';
 import '../../../ai/providers/ai_provider_config.dart';
@@ -385,9 +386,11 @@ class AiTaskQueueService {
           ..orderBy([(d) => OrderingTerm.asc(d.sortIndex)]))
         .watch();
 
-    final controller = StreamController<List<AiTaskWithDrafts>>.broadcast();
+    late final StreamController<List<AiTaskWithDrafts>> controller;
     List<AiRecognitionTask>? latestTasks;
     List<AiRecognitionDraft>? latestDrafts;
+    StreamSubscription<List<AiRecognitionTask>>? subTasks;
+    StreamSubscription<List<AiRecognitionDraft>>? subDrafts;
 
     void emit() {
       final tasks = latestTasks;
@@ -403,22 +406,28 @@ class AiTaskQueueService {
       ]);
     }
 
-    late final StreamSubscription<List<AiRecognitionTask>> subTasks;
-    late final StreamSubscription<List<AiRecognitionDraft>> subDrafts;
-    controller.onListen = () {
-      subTasks = taskStream.listen((v) {
-        latestTasks = v;
-        emit();
-      }, onError: controller.addError);
-      subDrafts = draftStream.listen((v) {
-        latestDrafts = v;
-        emit();
-      }, onError: controller.addError);
-    };
-    controller.onCancel = () async {
-      await subTasks.cancel();
-      await subDrafts.cancel();
-    };
+    controller = StreamController<List<AiTaskWithDrafts>>.broadcast(
+      onListen: () {
+        subTasks?.cancel();
+        subDrafts?.cancel();
+        subTasks = taskStream.listen((v) {
+          latestTasks = v;
+          emit();
+        }, onError: controller.addError);
+        subDrafts = draftStream.listen((v) {
+          latestDrafts = v;
+          emit();
+        }, onError: controller.addError);
+      },
+      onCancel: () {
+        final t = subTasks;
+        final d = subDrafts;
+        subTasks = null;
+        subDrafts = null;
+        if (t != null) unawaited(t.cancel());
+        if (d != null) unawaited(d.cancel());
+      },
+    );
     return controller.stream;
   }
 
@@ -542,6 +551,7 @@ class AiTaskQueueService {
       updatedAt: Value(startedAt),
     ));
 
+    String? recognizedText = task.rawText;
     try {
       if (AiTaskSourceType.isImageLike(task.sourceType) &&
           task.landingMode == AiTaskLandingMode.autoBook) {
@@ -550,7 +560,6 @@ class AiTaskQueueService {
       }
 
       List<BillInfo> bills;
-      String? recognizedText = task.rawText;
 
       if (AiTaskSourceType.isImageLike(task.sourceType)) {
         final imagePath = task.recognitionMediaPath ?? task.stagedMediaPath;
@@ -643,15 +652,24 @@ class AiTaskQueueService {
         await _finalizeCancelled(task.id);
         return;
       }
+      if (e is AudioExtractionException &&
+          e.recognizedText != null &&
+          e.recognizedText!.trim().isNotEmpty) {
+        recognizedText = e.recognizedText;
+      }
+      final cause = e is AudioExtractionException ? e.cause : e;
       final finishedAt = _now();
       await (_db.update(_db.aiRecognitionTasks)
             ..where((t) => t.id.equals(task.id)))
           .write(AiRecognitionTasksCompanion(
         status: const Value(AiTaskStatus.failed),
         stage: const Value(null),
+        rawText: recognizedText != null
+            ? Value(recognizedText)
+            : const Value.absent(),
         elapsedMs: Value(sw.elapsedMilliseconds),
-        errorCode: Value(e.runtimeType.toString()),
-        errorMessage: Value(_friendlyError(e)),
+        errorCode: Value(cause.runtimeType.toString()),
+        errorMessage: Value(_friendlyError(cause)),
         finishedAt: Value(finishedAt),
         updatedAt: Value(finishedAt),
       ));

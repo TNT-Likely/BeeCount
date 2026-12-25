@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
+import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
@@ -433,5 +434,27 @@ void main() {
     expect(event.taskId, id);
     expect(event.status, AiTaskStatus.pendingReview);
     expect(event.savedOrPendingCount, 1);
+  });
+
+  test('语音转写成功后若文本提取抛出异常，标记为 failed 且保留原文与错误原因', () async {
+    engine.onAudio = (_) async => throw AudioExtractionException(
+          AIException('未配置文本对话服务商'),
+          recognizedText: '中午吃饭花了10块钱。',
+        );
+
+    final wav = await makeTempFile('voice_fail.wav', 'RIFF');
+    final taskId = await service.enqueueAudio(
+      audioFile: wav,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['voice', 'ai'],
+      reviewBeforeSave: false,
+    );
+
+    final done = await service.waitForTask(taskId);
+    expect(done, isNotNull);
+    expect(done!.task.status, AiTaskStatus.failed);
+    expect(done.task.rawText, '中午吃饭花了10块钱。');
+    expect(done.task.errorMessage, '未配置文本对话服务商');
   });
 }

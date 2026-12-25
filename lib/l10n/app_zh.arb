@@ -5160,7 +5160,7 @@
   "smartBillingReviewModeDesc": "默认自动识别并自动记账；开启后先在任务中心核对再入账",
   "smartBillingModeSummaryDefault": "当前生效：前台识别 · 自动入账（默认）\n提交后弹窗等待并直接写入账本；耗时较久时可点「转入后台」。",
   "smartBillingModeSummaryBgAuto": "当前生效：后台静默执行 · 自动入账\n提交后立即返回原页，后台完成自动记账并通知；异常项留存任务中心可重试。",
-  "smartBillingModeSummaryFgReview": "当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，单笔打开完整记账页核对保存，多笔进任务中心处理。",
+  "smartBillingModeSummaryFgReview": "当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，统一进入任务中心待确认区核对后一键或编辑入账。",
   "smartBillingModeSummaryBgReview": "当前生效：后台静默执行 · 待确认区核对\n提交秒返不阻塞，后台完成后首页提醒；集中核对原图/原文后一键或编辑入账。",
   "smartBillingAiStatusEnabled": "已启用",
   "smartBillingAiStatusDisabled": "未启用",
@@ -5640,5 +5640,48 @@
         "type": "int"
       }
     }
-  }
+  },
+  "aiTaskHomeBannerPendingWithAnomaly": "另有 {anomalyCount} 项识别异常 · 点击核对",
+  "@aiTaskHomeBannerPendingWithAnomaly": {
+    "placeholders": {
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgePendingAndAnomaly": "{pendingCount} 待确认 · {anomalyCount} 异常",
+  "@aiTaskBadgePendingAndAnomaly": {
+    "placeholders": {
+      "pendingCount": {
+        "type": "int"
+      },
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiOnDeviceTestStatusPassed": "测试通过",
+  "aiOnDeviceTestStatusFailed": "测试失败",
+  "aiOnDeviceTestInputLabel": "测试输入",
+  "aiOnDeviceTestOutputLabel": "模型输出",
+  "aiOnDeviceTestExpectedHint": "预期：{expected}",
+  "@aiOnDeviceTestExpectedHint": {
+    "placeholders": {
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechTestInput": "内置中文示例音频（{sample}）",
+  "@aiOnDeviceSpeechTestInput": {
+    "placeholders": {
+      "sample": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionTestImageLabel": "224×224 纯色测试图",
+  "accountReconcileLedgerLabel": "记入账本",
+  "accountReconcileCategoryLabel": "平账分类",
+  "accountReconcileSelectCategory": "选择平账分类"
 }

@@ -65,60 +65,66 @@ class BeeAccountBalanceAdjustment extends StatelessWidget {
                               ? Theme.of(context).colorScheme.primary
                               : null)))
             ]);
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      DecoratedBox(
-          decoration: BoxDecoration(
-              color: BeeCardTheme.of(context).soft,
-              borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(children: [
-                Row(children: [
-                  Expanded(child: amount(currentLabel, currentAmount)),
-                  const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: BeeLineIcon('ArrowRight', size: 18)),
-                  Expanded(
-                      child: amount(targetLabel, targetAmount, target: true))
-                ]),
-                const Divider(height: 28),
-                Row(children: [
-                  Expanded(
-                      child: Text(differenceLabel,
-                          style: const TextStyle(fontSize: 12))),
-                  Flexible(
-                      child: Text(differenceAmount,
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: differenceColor)))
-                ])
-              ]))),
-      const SizedBox(height: 16),
-      BeeSegmented<bool>(
-          items: options
-              .map((item) =>
-                  BeeSegment<bool>(item.createTransaction, item.title))
-              .toList(),
-          value: createTransaction,
-          onChanged: onModeChanged),
-      const SizedBox(height: 12),
-      Align(
-          alignment: Alignment.centerLeft,
-          child: Text(option.description,
-              style: TextStyle(
-                  fontSize: 12,
-                  height: 1.6,
-                  color: Theme.of(context).hintColor))),
-      if (createTransaction && extraOptions != null) ...[
-        const SizedBox(height: 12),
-        Align(alignment: Alignment.centerLeft, child: extraOptions!),
-      ],
-      const SizedBox(height: 20),
-      BeeButton(
-          label: option.confirmLabel,
-          icon: const BeeLineIcon('Check', size: 18),
-          onPressed: confirmEnabled ? () => onConfirm(createTransaction) : null)
-    ]);
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+              decoration: BoxDecoration(
+                  color: BeeCardTheme.of(context).soft,
+                  borderRadius: BorderRadius.circular(18)),
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(children: [
+                    Row(children: [
+                      Expanded(child: amount(currentLabel, currentAmount)),
+                      const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: BeeLineIcon('ArrowRight', size: 18)),
+                      Expanded(
+                          child: amount(targetLabel, targetAmount, target: true))
+                    ]),
+                    const Divider(height: 28),
+                    Row(children: [
+                      Expanded(
+                          child: Text(differenceLabel,
+                              style: const TextStyle(fontSize: 12))),
+                      Flexible(
+                          child: Text(differenceAmount,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: differenceColor)))
+                    ])
+                  ]))),
+          const SizedBox(height: 16),
+          BeeSegmented<bool>(
+              items: options
+                  .map((item) =>
+                      BeeSegment<bool>(item.createTransaction, item.title))
+                  .toList(),
+              value: createTransaction,
+              onChanged: onModeChanged),
+          const SizedBox(height: 12),
+          Align(
+              alignment: Alignment.centerLeft,
+              child: Text(option.description,
+                  style: TextStyle(
+                      fontSize: 12,
+                      height: 1.6,
+                      color: Theme.of(context).hintColor))),
+          if (createTransaction && extraOptions != null) ...[
+            const SizedBox(height: 12),
+            extraOptions!,
+          ],
+          const SizedBox(height: 20),
+          SizedBox(
+              width: double.infinity,
+              child: BeeButton(
+                  label: option.confirmLabel,
+                  icon: const BeeLineIcon('Check', size: 18),
+                  onPressed:
+                      confirmEnabled ? () => onConfirm(createTransaction) : null))
+        ]);
   }
 }

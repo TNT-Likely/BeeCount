@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:beecount_ui/status_pill.dart';
 import 'package:flutter/material.dart';
 
 import '../../../ai/local/on_device_model.dart';
@@ -51,9 +53,12 @@ class OnDeviceModelPage extends StatefulWidget {
       : base = null,
         projector = null,
         speech = null,
-        sources = null;
+        sources = null,
+        testText = null,
+        testVision = null,
+        testSpeech = null;
 
-  /// 仅供测试：换入可控的模型包和下载源存储。
+  /// 仅供测试：换入可控的模型包、下载源存储与自检执行器。
   @visibleForTesting
   const OnDeviceModelPage.forTesting({
     super.key,
@@ -61,13 +66,44 @@ class OnDeviceModelPage extends StatefulWidget {
     required this.projector,
     required this.speech,
     required this.sources,
+    this.testText,
+    this.testVision,
+    this.testSpeech,
   });
 
   final OnDeviceModel? base, projector, speech;
   final ModelDownloadSourceStore? sources;
+  final Future<OnDeviceTextTestResult> Function()? testText;
+  final Future<OnDeviceVisionTestResult> Function({
+    void Function(Uint8List pngBytes, int colorValue, String expected)?
+        onSamplePrepared,
+  })? testVision;
+  final Future<OnDeviceSpeechTestResult> Function()? testSpeech;
 
   @override
   State<OnDeviceModelPage> createState() => _OnDeviceModelPageState();
+}
+
+class _ModelTestDisplay {
+  const _ModelTestDisplay({
+    required this.type,
+    required this.passed,
+    required this.inputLabel,
+    required this.outputText,
+    this.expectedHint,
+    this.imageBytes,
+    this.imageFallbackColor,
+    this.elapsedMs,
+  });
+
+  final AICapabilityType type;
+  final bool passed;
+  final String inputLabel;
+  final String outputText;
+  final String? expectedHint;
+  final Uint8List? imageBytes;
+  final int? imageFallbackColor;
+  final int? elapsedMs;
 }
 
 class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
@@ -79,7 +115,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
       Listenable.merge([_base, _projector, _speech, _sources]);
   OnDeviceModel? _testing;
   OnDeviceModel? _removing;
-  final _testResults = <OnDeviceModel, String>{};
+  final _testResults = <OnDeviceModel, _ModelTestDisplay>{};
 
   bool get _busy => _testing != null || _removing != null;
 
@@ -98,29 +134,91 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
       _testing = model;
       _testResults.remove(model);
     });
-    String message;
+    Uint8List? visionSampleBytes;
+    int? visionSampleColor;
+    String? visionExpected;
+    String defaultInputLabel() => switch (type) {
+          AICapabilityType.text => OnDeviceText.testPrompt,
+          AICapabilityType.vision => OnDeviceVision.testPrompt,
+          AICapabilityType.speech =>
+            l.aiOnDeviceSpeechTestInput(OnDeviceModel.speechSampleDisplayName),
+        };
+    _ModelTestDisplay display;
     try {
       switch (type) {
         case AICapabilityType.text:
-          await OnDeviceText.shared.test();
-          message = l.aiOnDeviceTestPassed;
+          final res = await (widget.testText?.call() ??
+              OnDeviceText.shared.test());
+          display = _ModelTestDisplay(
+            type: type,
+            passed: true,
+            inputLabel: res.prompt,
+            outputText: res.output,
+            elapsedMs: res.elapsedMs,
+          );
         case AICapabilityType.vision:
-          await OnDeviceVision.shared.test();
-          message = l.aiOnDeviceVisionTestPassed;
+          void onPrepared(Uint8List pngBytes, int colorValue, String expected) {
+            visionSampleBytes = pngBytes;
+            visionSampleColor = colorValue;
+            visionExpected = expected;
+          }
+          final res = await (widget.testVision != null
+              ? widget.testVision!(onSamplePrepared: onPrepared)
+              : OnDeviceVision.shared.test(onSamplePrepared: onPrepared));
+          display = _ModelTestDisplay(
+            type: type,
+            passed: true,
+            inputLabel: res.prompt,
+            outputText: res.output,
+            expectedHint: l.aiOnDeviceTestExpectedHint(res.expected),
+            imageBytes: res.imageBytes,
+            imageFallbackColor: res.colorValue,
+            elapsedMs: res.elapsedMs,
+          );
         case AICapabilityType.speech:
-          message =
-              l.aiOnDeviceSpeechTestPassed(await OnDeviceModel.testSpeech());
+          final res = await (widget.testSpeech?.call() ??
+              OnDeviceModel.testSpeechDetailed());
+          final sampleInfo = res.durationSeconds != null
+              ? '${res.sampleName} · ${res.durationSeconds!.toStringAsFixed(1)}s'
+              : res.sampleName;
+          display = _ModelTestDisplay(
+            type: type,
+            passed: true,
+            inputLabel: l.aiOnDeviceSpeechTestInput(sampleInfo),
+            outputText: res.transcript,
+            elapsedMs: res.elapsedMs,
+          );
       }
     } on LocalInferenceError catch (error) {
-      message =
-          AIProviderFactory.localInferenceMessage(l, error, capability: type);
+      display = _ModelTestDisplay(
+        type: type,
+        passed: false,
+        inputLabel: defaultInputLabel(),
+        outputText:
+            AIProviderFactory.localInferenceMessage(l, error, capability: type),
+        expectedHint: visionExpected != null
+            ? l.aiOnDeviceTestExpectedHint(visionExpected!)
+            : null,
+        imageBytes: visionSampleBytes,
+        imageFallbackColor: visionSampleColor,
+      );
     } catch (_) {
-      message = l.aiOnDeviceFailed;
+      display = _ModelTestDisplay(
+        type: type,
+        passed: false,
+        inputLabel: defaultInputLabel(),
+        outputText: l.aiOnDeviceFailed,
+        expectedHint: visionExpected != null
+            ? l.aiOnDeviceTestExpectedHint(visionExpected!)
+            : null,
+        imageBytes: visionSampleBytes,
+        imageFallbackColor: visionSampleColor,
+      );
     }
     if (!mounted) return;
     setState(() {
       _testing = null;
-      _testResults[model] = message;
+      _testResults[model] = display;
     });
   }
 
@@ -312,20 +410,23 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
           const SizedBox(height: 8),
           Text(size, style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: Text(phase.label(l), style: theme.textTheme.bodyMedium),
-            ),
-            if (!ready && !verifying && model.progress > 0)
-              Text('${(model.progress * 100).floor()}%'),
-          ]),
-          if (downloading || verifying) ...[
-            const SizedBox(height: 10),
-            LinearProgressIndicator(
+          if (downloading || verifying)
+            BeeProgress(
               value: verifying ? null : model.progress,
+              label: phase.label(l),
+              trailing: !verifying && model.progress > 0
+                  ? '${(model.progress * 100).floor()}%'
+                  : null,
               semanticsLabel: phase.label(l),
-            ),
-          ],
+            )
+          else
+            Row(children: [
+              Expanded(
+                child: Text(phase.label(l), style: theme.textTheme.bodyMedium),
+              ),
+              if (!ready && model.progress > 0)
+                Text('${(model.progress * 100).floor()}%'),
+            ]),
           if (site != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -376,12 +477,167 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
               ],
             ),
           ],
-          if (_testResults[model] case final String result
+          if (_testResults[model] case final _ModelTestDisplay result
               when ready && !baseNeeded) ...[
             const SizedBox(height: 12),
-            Semantics(liveRegion: true, child: Text(result)),
+            _buildTestResultCard(context, result),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildTestResultCard(
+      BuildContext context, _ModelTestDisplay result) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final sectionLabelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      color: theme.hintColor,
+    );
+    final elapsedText = result.elapsedMs == null
+        ? null
+        : result.elapsedMs! >= 1000
+            ? '${(result.elapsedMs! / 1000).toStringAsFixed(1)}s'
+            : '${result.elapsedMs}ms';
+
+    Widget inputContent;
+    if (result.type == AICapabilityType.vision) {
+      final hasPng = result.imageBytes != null && result.imageBytes!.isNotEmpty;
+      final preview = Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: result.imageFallbackColor != null
+              ? Color(result.imageFallbackColor!)
+              : cards.surface,
+          border: Border.all(color: theme.dividerColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: hasPng
+            ? Image.memory(
+                result.imageBytes!,
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
+              )
+            : null,
+      );
+      inputContent = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          preview,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.aiOnDeviceVisionTestImageLabel,
+                  style: TextStyle(fontSize: 11, color: theme.hintColor),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  result.inputLabel,
+                  style: const TextStyle(fontSize: 12.5, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    } else if (result.type == AICapabilityType.speech) {
+      inputContent = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: BeeLineIcon('Volume2', size: 15, color: theme.hintColor),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              result.inputLabel,
+              style: const TextStyle(fontSize: 12.5, height: 1.4),
+            ),
+          ),
+        ],
+      );
+    } else {
+      inputContent = Text(
+        result.inputLabel,
+        style: const TextStyle(fontSize: 12.5, height: 1.4),
+      );
+    }
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: ValueKey('on-device-test-result-${result.type.name}'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cards.soft,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                BeeStatusPill(
+                  label: result.passed
+                      ? l.aiOnDeviceTestStatusPassed
+                      : l.aiOnDeviceTestStatusFailed,
+                  tone: result.passed ? BeeTone.success : BeeTone.error,
+                ),
+                const Spacer(),
+                if (elapsedText != null)
+                  Text(
+                    elapsedText,
+                    style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(l.aiOnDeviceTestInputLabel, style: sectionLabelStyle),
+            const SizedBox(height: 4),
+            inputContent,
+            const SizedBox(height: 10),
+            Divider(height: 1, thickness: 0.6, color: theme.dividerColor),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l.aiOnDeviceTestOutputLabel, style: sectionLabelStyle),
+                if (result.expectedHint != null)
+                  Text(
+                    result.expectedHint!,
+                    style: TextStyle(fontSize: 11, color: theme.hintColor),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              result.outputText,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.45,
+                fontFamily: result.passed &&
+                        result.type == AICapabilityType.text
+                    ? 'monospace'
+                    : null,
+                color: result.passed
+                    ? theme.colorScheme.onSurface
+                    : beeToneColor(context, BeeTone.error),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

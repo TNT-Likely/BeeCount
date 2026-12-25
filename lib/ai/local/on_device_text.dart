@@ -11,6 +11,19 @@ typedef LocalGenerate = Future<LocalTextGeneration> Function({
   required int context,
 });
 
+/// 本机文本模型自检结果（包含测试输入与实际模型输出）。
+class OnDeviceTextTestResult {
+  const OnDeviceTextTestResult({
+    required this.prompt,
+    required this.output,
+    required this.elapsedMs,
+  });
+
+  final String prompt;
+  final String output;
+  final int elapsedMs;
+}
+
 /// Maps the existing Agent messages and tool schemas to Qwen's tool template
 /// and returns the same deltas the Agent consumes from cloud providers.
 class OnDeviceText {
@@ -33,12 +46,15 @@ class OnDeviceText {
     return generation.result;
   }
 
-  Future<void> test() async {
+  static const testPrompt = '请调用 beecount_test，参数 value 必须是 ok。';
+
+  Future<OnDeviceTextTestResult> test() async {
+    final clock = Stopwatch()..start();
     final reply = await stream(
       messages: const [
         {
           'role': 'user',
-          'content': '请调用 beecount_test，参数 value 必须是 ok。',
+          'content': testPrompt,
         },
       ],
       tools: const [
@@ -63,12 +79,20 @@ class OnDeviceText {
     ).single;
     final delta = (reply['choices'] as List).single['delta'] as Map;
     final calls = delta['tool_calls'] as List?;
-    if (calls == null ||
-        calls.length != 1 ||
-        jsonDecode(calls.single['function']['arguments'] as String)['value'] !=
-            'ok') {
+    if (calls == null || calls.length != 1) {
       throw LocalInferenceError.generationFailed;
     }
+    final fn = calls.single['function'] as Map;
+    final fnName = fn['name'] as String? ?? 'beecount_test';
+    final rawArgs = fn['arguments'] as String? ?? '{}';
+    if (jsonDecode(rawArgs)['value'] != 'ok') {
+      throw LocalInferenceError.generationFailed;
+    }
+    return OnDeviceTextTestResult(
+      prompt: testPrompt,
+      output: '$fnName($rawArgs)',
+      elapsedMs: clock.elapsedMilliseconds,
+    );
   }
 
   Stream<Map<String, dynamic>> stream({

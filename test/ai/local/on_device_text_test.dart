@@ -140,4 +140,27 @@ void main() {
     expect(jsonDecode(call['function']['arguments'] as String),
         {'answerMetric': 'overview'});
   });
+
+  test('test() returns structured prompt and formatted tool-call output',
+      () async {
+    final model = OnDeviceText(
+      (
+              {required prompt,
+              required grammar,
+              required maxTokens,
+              required context}) async =>
+          LocalTextGeneration(
+        Future.value(
+          '<tool_call>\n<function=beecount_test>\n'
+          '<parameter=value>\nok\n</parameter>\n'
+          '</function>\n</tool_call>',
+        ),
+        () {},
+      ),
+    );
+    final res = await model.test();
+    expect(res.prompt, OnDeviceText.testPrompt);
+    expect(res.output, 'beecount_test({"value":"ok"})');
+    expect(res.elapsedMs, greaterThanOrEqualTo(0));
+  });
 }

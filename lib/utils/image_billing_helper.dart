@@ -9,7 +9,6 @@ import '../ai/providers/ai_provider_config.dart';
 import '../ai/providers/ai_provider_manager.dart';
 import '../l10n/app_localizations.dart';
 import '../pages/ai/task_center/ai_task_center_page.dart';
-import '../pages/ai/task_center/ai_task_editor_launcher.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
 import '../providers.dart';
 import '../providers/gallery_billing_preferences.dart';
@@ -308,14 +307,7 @@ class ImageBillingHelper {
       // 6. 按结果展示反馈
       if (done.task.status == AiTaskStatus.pendingReview) {
         final pending = done.pendingDrafts;
-        if (pending.length == 1) {
-          await AiTaskEditorLauncher.openDraftInEditor(
-            context,
-            ref,
-            item: done,
-            draft: pending.first,
-          );
-        } else if (pending.isNotEmpty) {
+        if (pending.isNotEmpty) {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => AiTaskCenterPage(

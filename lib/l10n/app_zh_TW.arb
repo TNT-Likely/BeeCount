@@ -4478,7 +4478,7 @@
     "smartBillingReviewModeDesc": "預設自動辨識並自動記帳；開啟後先在任務中心核對再入帳",
     "smartBillingModeSummaryDefault": "目前生效：前景辨識 · 自動入帳（預設）\n提交後彈窗等待並直接寫入帳本；耗時較久時可點「轉入背景」。",
     "smartBillingModeSummaryBgAuto": "目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。",
-    "smartBillingModeSummaryFgReview": "目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫帳本，單筆開啟完整記帳頁核對儲存，多筆進任務中心處理。",
+    "smartBillingModeSummaryFgReview": "目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫入帳本，統一進入任務中心待確認區核對後一鍵或編輯入帳。",
     "smartBillingModeSummaryBgReview": "目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。",
     "smartBillingAiStatusEnabled": "已啟用",
     "smartBillingAiStatusDisabled": "未啟用",
@@ -5121,5 +5121,48 @@
     "fullDataExportShare": "儲存或分享 ZIP",
     "fullDataExportAgain": "重新產生",
     "fullDataExportError": "產生 ZIP 失敗。請檢查可用儲存空間後重試。",
-    "fullDataExportShareError": "無法開啟系統分享，請重試。"
+    "fullDataExportShareError": "無法開啟系統分享，請重試。",
+    "aiTaskHomeBannerPendingWithAnomaly": "另有 {anomalyCount} 項辨識異常 · 點擊核對",
+    "@aiTaskHomeBannerPendingWithAnomaly": {
+        "placeholders": {
+            "anomalyCount": {
+                "type": "int"
+            }
+        }
+    },
+    "aiTaskBadgePendingAndAnomaly": "{pendingCount} 待確認 · {anomalyCount} 異常",
+    "@aiTaskBadgePendingAndAnomaly": {
+        "placeholders": {
+            "pendingCount": {
+                "type": "int"
+            },
+            "anomalyCount": {
+                "type": "int"
+            }
+        }
+    },
+    "aiOnDeviceTestStatusPassed": "測試通過",
+    "aiOnDeviceTestStatusFailed": "測試失敗",
+    "aiOnDeviceTestInputLabel": "測試輸入",
+    "aiOnDeviceTestOutputLabel": "模型輸出",
+    "aiOnDeviceTestExpectedHint": "預期：{expected}",
+    "@aiOnDeviceTestExpectedHint": {
+        "placeholders": {
+            "expected": {
+                "type": "String"
+            }
+        }
+    },
+    "aiOnDeviceSpeechTestInput": "內建中文範例音訊（{sample}）",
+    "@aiOnDeviceSpeechTestInput": {
+        "placeholders": {
+            "sample": {
+                "type": "String"
+            }
+        }
+    },
+    "aiOnDeviceVisionTestImageLabel": "224×224 純色測試圖",
+    "accountReconcileLedgerLabel": "記入帳本",
+    "accountReconcileCategoryLabel": "平帳分類",
+    "accountReconcileSelectCategory": "選擇平帳分類"
 }

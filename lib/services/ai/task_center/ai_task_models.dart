@@ -176,12 +176,12 @@ class AiTaskSummaryCounts {
   int get activeCount => runningCount + queuedCount;
   int get anomalyCount => failedCount + noBillCount;
 
-  /// 首页状态条是否需要展示（平时无待确认、无进行中、无真实失败时彻底隐藏）。
+  /// 首页状态条是否需要展示（平时无待确认、无进行中、无异常项时彻底隐藏）。
   bool get hasHomeBanner =>
-      pendingDraftCount > 0 || activeCount > 0 || failedCount > 0;
+      pendingDraftCount > 0 || activeCount > 0 || anomalyCount > 0;
 
-  /// 是否应给「我的」导航角标轻提示（仅待确认或真实失败，不含误截聊天图的 noBill）。
-  bool get hasAttention => pendingDraftCount > 0 || failedCount > 0;
+  /// 是否应给「我的」导航/智能记账入口展示角标提醒（与任务中心待确认/异常计数保持一致）。
+  bool get hasAttention => pendingDraftCount > 0 || anomalyCount > 0;
 
   static const empty = AiTaskSummaryCounts();
 }
