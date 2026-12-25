@@ -15,9 +15,9 @@ description: 处理 BeeCount 家族三仓（App/Cloud/Web）社区 Issue 分流�
 python3 scripts/triage/precheck.py --repo <app|cloud|web> --type issue --number <N> --event <opened|comment> --json
 ```
 
-- 退出码 `10`（`skip`：维护者/协作者/机器人自建、私有接手名单、非关键评论）直接结束；退出码 `0`（`proceed`）继续后续步骤。
-- `needs-info` 等待中且作者回复仍缺必填项：保留标签，仅原指引过时时经 `publish.py comment --marker "<!-- beecount-issue-lint-bot -->"` 更新；已补齐达标则摘除 `needs-info` 并 `--delete-marker` 清理旧评论，继续 Step 1。
-- 新 Issue 首次未过基础信息门槛（标题过短/空词、正文去模板占位后过短）：打 `needs-info` 并经 `publish.py comment --marker "<!-- beecount-issue-lint-bot -->"` 发纯中文缺项指引（末行 `🤖 自动分析，未人工复核`），结束本轮、不打扰维护者。
+- 退出码 `10`（`skip`：维护者/协作者/机器人自建、私有接手名单、非关键评论、`needs-info` 等待中）直接结束；退出码 `0` 继续按 `action` 分流。
+- 若 `precheck.py` 返回 `action: "needs_info"`（`reason: "issue_lint_failed"`，携带确定性 `issue_lint_problems`，如标题仅有 `[Bug]` 前缀、标题过短或去占位后正文过短）：**立即拦截，不进入 Step 1–4 排查**！打 `needs-info` 并经 `publish.py comment --marker "<!-- beecount-issue-lint-bot -->"` 发/更新纯中文缺项指引（末行 `🤖 自动分析，未人工复核`），结束本轮、不打扰维护者。
+- 若 `precheck.py` 返回 `action: "proceed"` 且 `reason: "needs_info_resolved"`（作者在 `needs-info` 后已补齐标题与正文）：摘除 `needs-info` 并 `--delete-marker` 清理旧 `<!-- beecount-issue-lint-bot -->` 评论，然后进入 Step 1。
 
 ## Step 1：确定性上下文收集
 
