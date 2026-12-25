@@ -21714,6 +21714,32 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get v4HomeUseStandardSummary => '切換為完整彙總';
 
   @override
+  String get v4HomeSummaryStyle => '彙總樣式';
+
+  @override
+  String get v4HomeSummaryFull => '完整';
+
+  @override
+  String get v4HomeSummaryCompact => '精簡';
+
+  @override
+  String get v4HomeSummarySliding => '滑動';
+
+  @override
+  String v4HomeSummaryStyleOption(String style) {
+    return '$style彙總';
+  }
+
+  @override
+  String get v4HomeSummaryFullDescription => '突出支出，顯示收入、結餘和預算';
+
+  @override
+  String get v4HomeSummaryCompactDescription => '預算環與支出、收入、結餘同頁顯示';
+
+  @override
+  String get v4HomeSummarySlidingDescription => '固定預算環，橫滑檢視收支與結餘';
+
+  @override
   String get v4HomeBudgetExceeded => '超支';
 
   @override
@@ -21732,7 +21758,100 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get recordingProgressSlow => '這次處理時間稍長，仍在繼續處理。';
 
   @override
+  String get v4RecurringNotGeneratedYet => '尚未產生';
+
+  @override
+  String v4RecurringNextToday(String date) {
+    return '下次 $date · 今天';
+  }
+
+  @override
+  String v4RecurringNextTomorrow(String date) {
+    return '下次 $date · 明天';
+  }
+
+  @override
+  String v4RecurringNextInDays(String date, int days) {
+    return '下次 $date · $days天後';
+  }
+
+  @override
+  String get v4RecurringStatusPaused => '已暫停';
+
+  @override
+  String get v4RecurringStatusCompleted => '已完結';
+
+  @override
+  String get v4RecurringStatusBlocked => '等待帳戶恢復';
+
+  @override
+  String v4RecurringAccountHiddenWarning(String account) {
+    return '關聯帳戶「$account」已隱藏，暫停自動記帳';
+  }
+
+  @override
+  String v4RecurringToAccountHiddenWarning(String account) {
+    return '轉入帳戶「$account」已隱藏，暫停自動記帳';
+  }
+
+  @override
+  String get v4RecurringAccountMissingWarning => '關聯帳戶不存在，請重新選擇帳戶';
+
+  @override
+  String v4RecurringMonthlyOnDay(String freq, int day) {
+    return '$freq $day 日';
+  }
+
+  @override
+  String v4RecurringWithAnchor(String freq, String anchor) {
+    return '$freq · $anchor';
+  }
+
+  @override
   String get v4RecurringPreviewTitle => '接下來的記帳日期';
+
+  @override
+  String v4RecurringPreviewCount(int count) {
+    return '接下來 $count 次';
+  }
+
+  @override
+  String get v4RecurringPreviewEmptyEnded => '已超過結束日期，後續不再產生新的記帳排程。';
+
+  @override
+  String get v4RecurringPreviewPausedHint => '目前規則處於已暫停狀態，開啟後將按週期恢復自動記帳。';
+
+  @override
+  String get v4RecurringPreviewDueToday => '今天 · 儲存後立即產生';
+
+  @override
+  String get v4RecurringPreviewPendingCatchUp => '待補記 · 儲存後立即產生';
+
+  @override
+  String get v4RecurringPreviewTomorrow => '明天';
+
+  @override
+  String v4RecurringPreviewInDays(int days) {
+    return '$days天後';
+  }
+
+  @override
+  String v4RecurringPreviewMonthEndTag(String when) {
+    return '$when · 月末對齊';
+  }
+
+  @override
+  String v4RecurringPreviewPreservedNote(String date) {
+    return '已保留上次進度（$date），修改金額或備註不會重複產生當期帳單。';
+  }
+
+  @override
+  String v4RecurringPreviewMonthEndNote(int day) {
+    return '月末對齊：遇到天數不足的月份，自動在該月最後一天記帳，次月恢復 $day 日。';
+  }
+
+  @override
+  String get v4RecurringAccountHiddenBadge => '（已隱藏）';
 
   @override
   String get v4RecurringAmountExpense => '每次支出';
@@ -21753,6 +21872,55 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get v4RecurringUsageSummary => '開啟或回到 App 時，自動補記到期帳單。點擊卡片可編輯規則。';
+
+  @override
+  String get fullDataExportTitle => '匯出全部資料';
+
+  @override
+  String get fullDataExportSubtitle => '所有帳本、圖片附件和設定 · ZIP';
+
+  @override
+  String get fullDataExportDescription => '將此裝置上的所有帳本打包成一個 ZIP。解壓後可按帳本名稱瀏覽帳單 CSV 和圖片附件。';
+
+  @override
+  String get fullDataExportLedgers => '所有帳本與帳單';
+
+  @override
+  String get fullDataExportAttachments => '圖片附件';
+
+  @override
+  String get fullDataExportConfiguration => '帳戶、分類、標籤與其他設定';
+
+  @override
+  String get fullDataExportPrivacy => 'ZIP 包含個人記帳資料，請妥善保管。';
+
+  @override
+  String get fullDataExportGenerate => '產生 ZIP';
+
+  @override
+  String get fullDataExportGenerating => '正在產生 ZIP…';
+
+  @override
+  String fullDataExportReady(int ledgers, int attachments) {
+    return 'ZIP 已產生 · $ledgers 個帳本 · $attachments 個圖片檔案';
+  }
+
+  @override
+  String fullDataExportMissing(int count) {
+    return '$count 項檔案未能加入。缺失項見 missing_files.csv。';
+  }
+
+  @override
+  String get fullDataExportShare => '儲存或分享 ZIP';
+
+  @override
+  String get fullDataExportAgain => '重新產生';
+
+  @override
+  String get fullDataExportError => '產生 ZIP 失敗。請檢查可用儲存空間後重試。';
+
+  @override
+  String get fullDataExportShareError => '無法開啟系統分享，請重試。';
 
   @override
   String get transactionMoveAction => '移至帳本';

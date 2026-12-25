@@ -4958,5 +4958,168 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "v4HomeSummaryStyle": "彙總樣式",
+    "v4HomeSummaryFull": "完整",
+    "v4HomeSummaryCompact": "精簡",
+    "v4HomeSummarySliding": "滑動",
+    "v4HomeSummaryStyleOption": "{style}彙總",
+    "@v4HomeSummaryStyleOption": {
+        "placeholders": {
+            "style": {
+                "type": "String"
+            }
+        }
+    },
+    "v4HomeSummaryFullDescription": "突出支出，顯示收入、結餘和預算",
+    "v4HomeSummaryCompactDescription": "預算環與支出、收入、結餘同頁顯示",
+    "v4HomeSummarySlidingDescription": "固定預算環，橫滑檢視收支與結餘",
+    "v4RecurringNotGeneratedYet": "尚未產生",
+    "v4RecurringNextToday": "下次 {date} · 今天",
+    "@v4RecurringNextToday": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringNextTomorrow": "下次 {date} · 明天",
+    "@v4RecurringNextTomorrow": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringNextInDays": "下次 {date} · {days}天後",
+    "@v4RecurringNextInDays": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            },
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "v4RecurringStatusPaused": "已暫停",
+    "v4RecurringStatusCompleted": "已完結",
+    "v4RecurringStatusBlocked": "等待帳戶恢復",
+    "v4RecurringAccountHiddenWarning": "關聯帳戶「{account}」已隱藏，暫停自動記帳",
+    "@v4RecurringAccountHiddenWarning": {
+        "placeholders": {
+            "account": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringToAccountHiddenWarning": "轉入帳戶「{account}」已隱藏，暫停自動記帳",
+    "@v4RecurringToAccountHiddenWarning": {
+        "placeholders": {
+            "account": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringAccountMissingWarning": "關聯帳戶不存在，請重新選擇帳戶",
+    "v4RecurringMonthlyOnDay": "{freq} {day} 日",
+    "@v4RecurringMonthlyOnDay": {
+        "placeholders": {
+            "freq": {
+                "type": "String"
+            },
+            "day": {
+                "type": "int"
+            }
+        }
+    },
+    "v4RecurringWithAnchor": "{freq} · {anchor}",
+    "@v4RecurringWithAnchor": {
+        "placeholders": {
+            "freq": {
+                "type": "String"
+            },
+            "anchor": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringPreviewCount": "接下來 {count} 次",
+    "@v4RecurringPreviewCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "v4RecurringPreviewEmptyEnded": "已超過結束日期，後續不再產生新的記帳排程。",
+    "v4RecurringPreviewPausedHint": "目前規則處於已暫停狀態，開啟後將按週期恢復自動記帳。",
+    "v4RecurringPreviewDueToday": "今天 · 儲存後立即產生",
+    "v4RecurringPreviewPendingCatchUp": "待補記 · 儲存後立即產生",
+    "v4RecurringPreviewTomorrow": "明天",
+    "v4RecurringPreviewInDays": "{days}天後",
+    "@v4RecurringPreviewInDays": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "v4RecurringPreviewMonthEndTag": "{when} · 月末對齊",
+    "@v4RecurringPreviewMonthEndTag": {
+        "placeholders": {
+            "when": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringPreviewPreservedNote": "已保留上次進度（{date}），修改金額或備註不會重複產生當期帳單。",
+    "@v4RecurringPreviewPreservedNote": {
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "v4RecurringPreviewMonthEndNote": "月末對齊：遇到天數不足的月份，自動在該月最後一天記帳，次月恢復 {day} 日。",
+    "@v4RecurringPreviewMonthEndNote": {
+        "placeholders": {
+            "day": {
+                "type": "int"
+            }
+        }
+    },
+    "v4RecurringAccountHiddenBadge": "（已隱藏）",
+    "fullDataExportTitle": "匯出全部資料",
+    "fullDataExportSubtitle": "所有帳本、圖片附件和設定 · ZIP",
+    "fullDataExportDescription": "將此裝置上的所有帳本打包成一個 ZIP。解壓後可按帳本名稱瀏覽帳單 CSV 和圖片附件。",
+    "fullDataExportLedgers": "所有帳本與帳單",
+    "fullDataExportAttachments": "圖片附件",
+    "fullDataExportConfiguration": "帳戶、分類、標籤與其他設定",
+    "fullDataExportPrivacy": "ZIP 包含個人記帳資料，請妥善保管。",
+    "fullDataExportGenerate": "產生 ZIP",
+    "fullDataExportGenerating": "正在產生 ZIP…",
+    "fullDataExportReady": "ZIP 已產生 · {ledgers} 個帳本 · {attachments} 個圖片檔案",
+    "@fullDataExportReady": {
+        "placeholders": {
+            "ledgers": {
+                "type": "int"
+            },
+            "attachments": {
+                "type": "int"
+            }
+        }
+    },
+    "fullDataExportMissing": "{count} 項檔案未能加入。缺失項見 missing_files.csv。",
+    "@fullDataExportMissing": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "fullDataExportShare": "儲存或分享 ZIP",
+    "fullDataExportAgain": "重新產生",
+    "fullDataExportError": "產生 ZIP 失敗。請檢查可用儲存空間後重試。",
+    "fullDataExportShareError": "無法開啟系統分享，請重試。"
 }
