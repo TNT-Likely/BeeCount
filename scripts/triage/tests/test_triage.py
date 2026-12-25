@@ -568,6 +568,92 @@ class PrecheckTests(unittest.TestCase):
         res = precheck.evaluate_precheck(closed_dup, item_type="issue", event="comment", now=self.now)
         self.assertEqual(res["action"], "proceed")
 
+    def test_issue_lint_gate_catches_blank_prefix_and_exempts_donation_and_triaged(self) -> None:
+        # Blank prefix title like #787 ("[Bug]") must be intercepted deterministically
+        blank_title_issue = {
+            "repo": "app",
+            "number": 787,
+            "title": "[Bug]",
+            "body": (
+                "### 前置检查\n- [x] 我已查阅官方文档\n### 问题描述\n"
+                "1.我的页面选择绿支出红收入后支出的颜色还是红色。2.正方形小组件不是2x2而是2x3，截图见附件。\n"
+                "### BeeCount Cloud 服务端版本\n_No response_"
+            ),
+            "state": "open",
+            "user": {"login": "reporter", "type": "User"},
+            "author_association": "NONE",
+            "labels": ["bug"],
+        }
+        res_blank = precheck.evaluate_precheck(
+            blank_title_issue, item_type="issue", event="opened", now=self.now
+        )
+        self.assertEqual(res_blank["action"], "needs_info")
+        self.assertEqual(res_blank["reason"], "issue_lint_failed")
+        codes = {p["code"] for p in res_blank["issue_lint_problems"]}
+        self.assertEqual(codes, {"title_too_short", "title_vague"})
+
+        # Boilerplate-only body with _No response_ and preflight checkboxes fails body_too_short
+        empty_body_issue = {
+            "repo": "app",
+            "number": 799,
+            "title": "[Bug] 账单页面偶尔出现显示异常现象",
+            "body": (
+                "### 前置检查\n"
+                "- [x] 我已查阅官方文档，确认不是使用方式问题\n"
+                "- [x] 我已搜过已有 Issues，没有找到重复\n"
+                "### 问题描述\n闪退\n### 复现步骤\n1.\n2.\n### 日志\n```text\n```\n_No response_"
+            ),
+            "state": "open",
+            "user": {"login": "reporter", "type": "User"},
+            "author_association": "NONE",
+            "labels": ["bug"],
+        }
+        res_empty = precheck.evaluate_precheck(
+            empty_body_issue, item_type="issue", event="opened", now=self.now
+        )
+        self.assertEqual(res_empty["action"], "needs_info")
+        self.assertEqual([p["code"] for p in res_empty["issue_lint_problems"]], ["body_too_short"])
+
+        # [Donation] registration issues are exempt even with short title "[Donation]"
+        donation_issue = {
+            "repo": "app",
+            "number": 786,
+            "title": "[Donation]",
+            "body": "### 捐赠截图\n![img](https://example.com/a.png)",
+            "state": "open",
+            "user": {"login": "donor", "type": "User"},
+            "author_association": "NONE",
+            "labels": ["donation"],
+        }
+        res_don = precheck.evaluate_precheck(
+            donation_issue, item_type="issue", event="opened", now=self.now
+        )
+        self.assertEqual(res_don["action"], "proceed")
+
+        # Already triaged issue (e.g. has P3/S3/needs-discussion) is NOT retroactively lint-blocked on replies
+        triaged_issue = dict(
+            blank_title_issue,
+            labels=["bug", "P3", "S3", "needs-discussion"],
+            comments=[{"user": {"login": "reporter", "type": "User"}, "body": "补一张桌面截图"}],
+        )
+        res_triaged = precheck.evaluate_precheck(
+            triaged_issue, item_type="issue", event="comment", now=self.now
+        )
+        self.assertEqual(res_triaged["action"], "proceed")
+
+        # After author edits title/body to meet thresholds and replies, needs-info resolves cleanly
+        fixed_issue = dict(
+            blank_title_issue,
+            title="[Bug] 我的页负结余未跟随收支颜色且小组件占 3x2",
+            labels=["bug", "needs-info"],
+            comments=[{"user": {"login": "reporter", "type": "User"}, "body": "已按提示补充标题"}],
+        )
+        res_fixed = precheck.evaluate_precheck(
+            fixed_issue, item_type="issue", event="comment", now=self.now
+        )
+        self.assertEqual(res_fixed["action"], "proceed")
+        self.assertEqual(res_fixed["reason"], "needs_info_resolved")
+
 
 class VerifyDraftTests(unittest.TestCase):
     def test_forbidden_leak_words_blocked(self) -> None:

@@ -37,7 +37,7 @@ python3 scripts/triage/pr_lint.py --repo <r> --number <N> --json   # 需直接�
 按 [评审与收口规范](references/review-and-polish.md) 的 Tier S / A / B 分级标准核对，**严禁**拿内部重型 Agent 验收清单苛责外部人类作者。
 
 - 若该 PR 已有维护者正式 Review，不再挂或更新机器人缺项清单（保持一线声音），直接进 Stage 2。
-- 存在合理缺项：校验后 `publish.py comment --marker "<!-- beecount-pr-lint-bot -->" --apply`（原地幂等更新，末行 `🤖 自动分析，未人工复核`）。
+- 存在合理缺项：校验后 `publish.py comment --marker "<!-- beecount-pr-lint-bot -->" --apply`（原地幂等更新，末行 `🤖 自动分析，未人工复核`）。注：GitHub Actions `pr-lint.yml` 在 Stage 0 完成前仅输出 Check 红绿灯与 Job Summary、不抢先发评论；一旦 Stage 1 发出该标记评论，作者后续编辑 PR 标题/正文时 `pr-lint.yml` 会秒级原地刷新并在通过后自动清评摘标。
 - 作者写明了合理豁免（如纯新增页面无“旧界面”截图、单平台作者无法跑另一端模拟器）：尊重豁免并直接进入 Stage 2，将豁免前提记作深审待核项。
 - 合规通过：`publish.py comment --marker "<!-- beecount-pr-lint-bot -->" --delete-marker --apply` 清理旧清单（不发“合规通过”空评），无缝进入 Stage 2。
 

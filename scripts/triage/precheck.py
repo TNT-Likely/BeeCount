@@ -48,6 +48,90 @@ HUMAN_REQUEST_RE = re.compile(
     re.IGNORECASE,
 )
 
+TRIAGED_ISSUE_LABELS = frozenset(
+    {
+        "reproduced",
+        "accepted",
+        "needs-discussion",
+        "needs-design",
+        "needs-repro",
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "wontfix",
+        "duplicate",
+        "invalid",
+        "donation",
+    }
+)
+
+ISSUE_VAGUE_TITLE_PATTERNS = (
+    re.compile(r"^(?:\[[^\]]*\]\s*)+$"),
+    re.compile(
+        r"^\[[^\]]*\]\s*(?:bug|help|docs|问题|求助|疑问|issue|hi|hello)\s*\.?\??\s*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:bug|help|docs|问题|求助|疑问|求帮忙|有问题|hi|hello)\s*\.?\??\s*$",
+        re.IGNORECASE,
+    ),
+    re.compile(r"^\?+$"),
+    re.compile(r"^!+$"),
+)
+
+
+def evaluate_issue_lint(
+    title: str,
+    body: Optional[str] = None,
+    labels: Sequence[str] = (),
+) -> List[Dict[str, str]]:
+    """Deterministic issue quality gate matching GitHub Actions Issue Lint."""
+    labels_lower = {str(lb).strip().lower() for lb in labels}
+    clean_title = (title or "").strip()
+    if "donation" in labels_lower or re.match(r"^\[donation\]", clean_title, re.IGNORECASE):
+        return []
+
+    problems: List[Dict[str, str]] = []
+    if len(clean_title) < 14:
+        problems.append(
+            {
+                "code": "title_too_short",
+                "message": "标题太短（至少 14 个字符，含 [Bug]/[Feature] 前缀），请写清楚具体问题。",
+            }
+        )
+    if any(pat.search(clean_title) for pat in ISSUE_VAGUE_TITLE_PATTERNS):
+        problems.append(
+            {
+                "code": "title_vague",
+                "message": "标题仅有模板前缀或空词（如 [Bug] / 问题 / 求助），请补充一句话具体描述。",
+            }
+        )
+
+    if body is not None:
+        stripped = body
+        stripped = re.sub(r"<!--[\s\S]*?-->", "", stripped)
+        stripped = re.sub(r"```[a-z0-9_-]*\s*```", "", stripped, flags=re.IGNORECASE)
+        stripped = re.sub(r"_No response_", "", stripped, flags=re.IGNORECASE)
+        stripped = re.sub(r"^\s*#{1,6}\s+.*$", "", stripped, flags=re.MULTILINE)
+        stripped = re.sub(r"^\s*[-*+]\s*\[[ xX]\][^\n]*$", "", stripped, flags=re.MULTILINE)
+        stripped = re.sub(r"^\s*[0-9]+\.\s*$", "", stripped, flags=re.MULTILINE)
+        stripped = re.sub(r"^\s*[-*+]\s*$", "", stripped, flags=re.MULTILINE)
+        stripped = re.sub(r"\s+", "", stripped).strip()
+        if len(stripped) < 40:
+            problems.append(
+                {
+                    "code": "body_too_short",
+                    "message": "正文有效内容过少（去除模板占位后不足 40 字），请按模板补充复现步骤与预期/实际行为。",
+                }
+            )
+
+    return problems
+
 
 def _extract_actor(obj: Optional[Mapping[str, Any]]) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Return (login, author_association, user_type) from a GitHub issue/PR/comment object."""
@@ -199,12 +283,29 @@ def evaluate_precheck(
             if not allow_duplicate_objection:
                 return _res("skip", "issue_closed", EXIT_SKIP)
 
-    # 5. Issue waiting on needs-info
-    if norm_type == "issue" and "needs-info" in labels_lower:
-        if event == "opened":
-            return _res("skip", "waiting_needs_info", EXIT_SKIP)
-        if latest_comment is None or is_maintainer_or_bot(*_extract_actor(latest_comment)):
-            return _res("skip", "waiting_needs_info", EXIT_SKIP)
+    # 5. Issue waiting on needs-info & deterministic issue lint gate
+    if norm_type == "issue":
+        if "needs-info" in labels_lower:
+            if event == "opened":
+                return _res("skip", "waiting_needs_info", EXIT_SKIP)
+            if latest_comment is None or is_maintainer_or_bot(*_extract_actor(latest_comment)):
+                return _res("skip", "waiting_needs_info", EXIT_SKIP)
+
+        if state == "open" and "title" in payload and not (labels_lower & TRIAGED_ISSUE_LABELS):
+            lint_problems = evaluate_issue_lint(
+                str(payload.get("title") or ""),
+                str(payload.get("body") or "") if "body" in payload else None,
+                labels,
+            )
+            if lint_problems:
+                return _res(
+                    "needs_info",
+                    "issue_lint_failed",
+                    EXIT_PROCEED,
+                    issue_lint_problems=lint_problems,
+                )
+            if "needs-info" in labels_lower:
+                return _res("proceed", "needs_info_resolved", EXIT_PROCEED)
 
     # 6. PR-specific escalations and debounce
     if norm_type == "pr":
@@ -266,6 +367,7 @@ def fetch_item_payload(
         "repo": cfg.key,
         "number": number,
         "title": issue_data.get("title", ""),
+        "body": issue_data.get("body") or "",
         "html_url": issue_data.get("html_url", ""),
         "state": issue_data.get("state", "open"),
         "user": issue_data.get("user") or {},
@@ -329,7 +431,13 @@ def scan_inbox(
     ) or []
 
     results: List[Dict[str, Any]] = []
-    counts: Dict[str, int] = {"proceed": 0, "escalate_human": 0, "defer": 0, "skip": 0}
+    counts: Dict[str, int] = {
+        "proceed": 0,
+        "needs_info": 0,
+        "escalate_human": 0,
+        "defer": 0,
+        "skip": 0,
+    }
 
     for raw in items[:limit]:
         item_type = "pr" if "pull_request" in raw else "issue"
@@ -339,6 +447,8 @@ def scan_inbox(
         prelim_payload: Dict[str, Any] = {
             "repo": cfg.key,
             "number": number,
+            "title": raw.get("title", ""),
+            "body": raw.get("body") or "",
             "state": raw.get("state", "open"),
             "user": raw.get("user") or {},
             "author_association": raw.get("author_association"),
@@ -496,6 +606,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             extra = f" wait_seconds={result.get('wait_seconds')}"
         elif result["action"] == "escalate_human":
             extra = f" ai_review_rounds={result.get('ai_review_rounds')}"
+        elif result["action"] == "needs_info":
+            extra = f" problems={len(result.get('issue_lint_problems') or [])}"
         print(
             f"[{result['action']}] {result['repo']} {result['type']} "
             f"#{result['number']} reason={result['reason']}{extra}"

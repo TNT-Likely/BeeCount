@@ -5,9 +5,12 @@ name: PR Lint
 #   - 正文结构、自测勾选一致性（如实勾选，禁止 [x] 同时写“未执行”）、分级证据提示
 #   - 变更涉及 lib/l10n 源文案时简体/繁体 .arb 同步与 CLA 勾选
 #
-# 安全设计（pull_request_target）：
+# 安全与低噪声设计（pull_request_target + Actions Policy 精确白名单）：
+#   - 维护者（OWNER / MEMBER / COLLABORATOR）、Bot 与草稿 PR 在 Job 顶层直接跳过（0 Runner 消耗、0 失败邮件）
 #   - 仅检出受信任的 base 分支（github.event.pull_request.base.ref），绝不检出或执行不受信任的 PR head 代码
 #   - 通过 Node execFileSync 数组传参调用 scripts/triage/pr_lint.py，绝不在 shell 字符串中插值 PR 标题/正文
+#   - 失败时输出红灯 Check 与中文 Job Summary；不抢先在 Stage 0 合理性审查前发首条评论，
+#     若已存在 <!-- beecount-pr-lint-bot --> 评论则原地更新，校验通过时自动清理旧评论与 needs-info 标签
 on:
   pull_request_target:
     types: [opened, edited, reopened, synchronize, ready_for_review]
@@ -23,22 +26,23 @@ concurrency:
 
 jobs:
   lint:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.author_association != 'OWNER' &&
+      github.event.pull_request.author_association != 'MEMBER' &&
+      github.event.pull_request.author_association != 'COLLABORATOR' &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !endsWith(github.event.pull_request.user.login, '[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout trusted base branch
-        if: >-
-          !github.event.pull_request.draft &&
-          github.event.pull_request.author_association != 'OWNER' &&
-          github.event.pull_request.author_association != 'MEMBER' &&
-          github.event.pull_request.author_association != 'COLLABORATOR' &&
-          github.event.pull_request.user.type != 'Bot'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Run PR lint & sync review comment
+      - name: Run PR lint & publish check summary
         uses: actions/github-script@v7
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -51,6 +55,7 @@ jobs:
             if (!eventPr) return;
 
             const association = eventPr.author_association || '';
+            const eventLogin = (eventPr.user && eventPr.user.login) || '';
             if (eventPr.draft) {
               core.info('skip lint: draft PR');
               return;
@@ -59,8 +64,8 @@ jobs:
               core.info(`skip lint: author_association=${association}`);
               return;
             }
-            if (eventPr.user && eventPr.user.type === 'Bot') {
-              core.info(`skip lint: bot user (${eventPr.user.login})`);
+            if ((eventPr.user && eventPr.user.type === 'Bot') || /\[bot\]$/i.test(eventLogin)) {
+              core.info(`skip lint: bot user (${eventLogin})`);
               return;
             }
 
@@ -142,6 +147,7 @@ jobs:
             const errors = Array.isArray(result.errors) ? result.errors : [];
             const warnings = Array.isArray(result.warnings) ? result.warnings : [];
             const passed = typeof result.passed === 'boolean' ? result.passed : errors.length === 0;
+            const tierLabel = result.tier ? `（${result.tier}）` : '';
 
             if (warnings.length > 0) {
               core.info(`PR lint warnings (${warnings.length}): ${JSON.stringify(warnings)}`);
@@ -173,76 +179,71 @@ jobs:
               } catch (err) {
                 if (err.status !== 404) throw err;
               }
+              const summaryLines = [`### ✅ PR Lint 通过${tierLabel}`, '', '基础规范检查全部通过。'];
+              if (warnings.length > 0) {
+                summaryLines.push(
+                  '',
+                  '#### 💡 友好提示（不阻塞检查通过）',
+                  ...warnings.map(w => `- ${typeof w === 'string' ? w : (w.message || w.zh || JSON.stringify(w))}`),
+                );
+              }
+              await core.summary.addRaw(summaryLines.join('\n') + '\n').write();
               core.info(`PR lint passed${result.tier ? ` (tier=${result.tier})` : ''}.`);
               return;
             }
 
-            // 检查维护者 TNT-Likely 是否已提交正式的 CHANGES_REQUESTED Review：
-            // 若已人工正式要求修改，则不再重复发布/刷新 bot 评论以免刷屏，但仍如实汇报红灯检查结果。
-            const reviews = await github.paginate(
-              github.rest.pulls.listReviews,
-              { owner, repo, pull_number, per_page: 100 },
-            );
-            const maintainerFormalReviews = reviews.filter(
-              r => ((r.user && r.user.login) || '').toLowerCase() === 'tnt-likely' &&
-                ['CHANGES_REQUESTED', 'APPROVED', 'DISMISSED'].includes(r.state),
-            );
-            const latestMaintainerReview = maintainerFormalReviews[maintainerFormalReviews.length - 1];
-            const hasMaintainerChangesRequested = Boolean(
-              latestMaintainerReview && latestMaintainerReview.state === 'CHANGES_REQUESTED',
-            );
-
-            if (hasMaintainerChangesRequested) {
-              core.info('TNT-Likely already submitted a formal CHANGES_REQUESTED review; skipping bot comment.');
+            let markdown = '';
+            if (typeof result.markdown === 'string' && result.markdown.trim()) {
+              markdown = result.markdown.trim();
+            } else if (typeof result.comment_markdown === 'string' && result.comment_markdown.trim()) {
+              markdown = result.comment_markdown.trim();
             } else {
-              let markdown = '';
-              if (typeof result.markdown === 'string' && result.markdown.trim()) {
-                markdown = result.markdown.trim();
-              } else if (typeof result.comment_markdown === 'string' && result.comment_markdown.trim()) {
-                markdown = result.comment_markdown.trim();
+              markdown = runPrLint(['--markdown']).stdout.trim();
+            }
+
+            if (!markdown) {
+              const fallbackItems = errors.map(
+                e => `- ${typeof e === 'string' ? e : (e.message || e.zh || JSON.stringify(e))}`,
+              );
+              markdown = [
+                '👋 感谢提交 PR！自动检查发现以下需要补齐的项：',
+                '',
+                ...fallbackItems,
+              ].join('\n');
+            }
+
+            // 始终在 GitHub Actions Job Summary 中展示完整中文整改指引
+            await core.summary.addRaw(`### ❌ PR Lint 未通过${tierLabel}\n\n${markdown}\n`).write();
+
+            // 仅当已有 bot 缺项评论（由值守过完 Stage 0 后创建）且维护者未提交 CHANGES_REQUESTED 时，
+            // 原地刷新该评论，避免在 Stage 0 合理性审查前抢发评论导致与拒绝/暂挂结论冲突。
+            if (primaryBotComment) {
+              const reviews = await github.paginate(
+                github.rest.pulls.listReviews,
+                { owner, repo, pull_number, per_page: 100 },
+              );
+              const maintainerFormalReviews = reviews.filter(
+                r => ((r.user && r.user.login) || '').toLowerCase() === 'tnt-likely' &&
+                  ['CHANGES_REQUESTED', 'APPROVED', 'DISMISSED'].includes(r.state),
+              );
+              const latestMaintainerReview = maintainerFormalReviews[maintainerFormalReviews.length - 1];
+              const hasMaintainerChangesRequested = Boolean(
+                latestMaintainerReview && latestMaintainerReview.state === 'CHANGES_REQUESTED',
+              );
+
+              if (hasMaintainerChangesRequested) {
+                core.info('TNT-Likely already submitted a formal CHANGES_REQUESTED review; skipping bot comment update.');
               } else {
-                markdown = runPrLint(['--markdown']).stdout.trim();
-              }
-
-              if (!markdown) {
-                const fallbackItems = errors.map(
-                  e => `- ${typeof e === 'string' ? e : (e.message || e.zh || JSON.stringify(e))}`,
-                );
-                markdown = [
-                  '👋 感谢提交 PR！自动检查发现以下需要补齐的项 / Thanks for your PR! Please address:',
-                  '',
-                  ...fallbackItems,
-                ].join('\n');
-              }
-
-              const commentBody = markdown.includes(MARKER) ? markdown : `${MARKER}\n${markdown}`;
-
-              if (primaryBotComment) {
+                const commentBody = markdown.includes(MARKER) ? markdown : `${MARKER}\n${markdown}`;
                 await github.rest.issues.updateComment({
                   owner,
                   repo,
                   comment_id: primaryBotComment.id,
                   body: commentBody,
                 });
-              } else {
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: pull_number,
-                  body: commentBody,
-                });
               }
-
-              try {
-                await github.rest.issues.addLabels({
-                  owner,
-                  repo,
-                  issue_number: pull_number,
-                  labels: ['needs-info'],
-                });
-              } catch (err) {
-                core.warning(`Failed to add needs-info label: ${err.message}`);
-              }
+            } else {
+              core.info('No existing lint comment yet; reporting via Check + Job Summary so Stage 0 rationality review runs first.');
             }
 
             const errorCount = errors.length;
