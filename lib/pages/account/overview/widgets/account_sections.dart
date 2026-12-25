@@ -1054,9 +1054,49 @@ class BeeAssetsHeaderEntryBinding extends StatelessWidget {
     final texts = buildPromoTexts(context, l10n.aboutBeeAssets);
 
     if (asMenuRow) {
+      final badge = info.badge;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final badgeFg = dark
+          ? Color.lerp(info.brandColor, Colors.white, 0.35)!
+          : Color.lerp(info.brandColor, Colors.black, 0.35)!;
       return BeeMenuRow(
           title: info.title,
+          subtitle: info.subtitle,
           leading: const BeeLineIcon('Sparkles'),
+          trailing: badge == null
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: info.brandColor
+                            .withValues(alpha: dark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: info.brandColor
+                              .withValues(alpha: dark ? 0.34 : 0.28),
+                          width: 0.75,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        child: Text(
+                          badge,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                            color: badgeFg,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const BeeLineIcon('ChevronRight', size: 16),
+                  ],
+                ),
           onTap: () => ProductPromoLauncher.open(context, info, texts));
     }
     return BeeIconButton(

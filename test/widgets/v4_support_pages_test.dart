@@ -16,6 +16,8 @@ import 'package:beecount/providers.dart';
 import 'package:beecount/services/update/update_dialogs.dart';
 import 'package:beecount/services/platform/app_link_service.dart';
 import 'package:beecount/pages/settings/support/bindings/product_promo_actions.dart';
+import 'package:beecount/pages/account/overview/widgets/account_sections.dart'
+    show BeeAssetsHeaderEntryBinding;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -365,8 +367,16 @@ void main() {
     ]);
     await tap(t, const ValueKey('support-development'));
     expect(platform.opened.last.path.endsWith('README_EN.md'), isTrue);
+    final beeAssetsCard = find.byKey(const ValueKey('support-product-6763686675'));
+    final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
+    expect(
+        find.descendant(of: beeAssetsCard, matching: find.text('Open Source')),
+        findsOneWidget);
+    expect(find.descendant(of: beeDnsCard, matching: find.text('Open Source')),
+        findsNothing);
     await tap(t, const ValueKey('support-product-6763686675'));
     expect(find.byType(BeeDialog), findsOneWidget);
+    expect(platform.products.single.badge, 'Open Source');
     expect(platform.products.single.googlePlayUrl,
         contains('com.tntlikely.beeassets'));
     navigator.currentState!.pop();
@@ -379,12 +389,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('support-social-telegram')), findsNothing);
     expect(find.text('浙ICP备2025214907号-2A'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('support-product-6763686675')),
+            matching: find.text('开源')),
+        findsOneWidget);
     await tap(t, const ValueKey('support-development'));
     expect(platform.opened.single.path.endsWith('README_ZH.md'), isTrue);
     await host(t, const AboutPage(), locale: const Locale('zh', 'TW'));
     await t.pumpAndSettle();
     expect(
         find.byKey(const ValueKey('support-social-telegram')), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('support-product-6763686675')),
+            matching: find.text('開源')),
+        findsOneWidget);
+  });
+  check('assets menu entry shows open-source badge and opens intro dialog',
+      (t) async {
+    await host(
+        t,
+        const Scaffold(
+            body: Center(child: BeeAssetsHeaderEntryBinding(asMenuRow: true))),
+        locale: const Locale('zh'));
+    await t.pumpAndSettle();
+    expect(find.text('开源'), findsOneWidget);
+    await t.tap(find.byType(BeeMenuRow));
+    await t.pumpAndSettle();
+    expect(find.byType(BeeDialog), findsOneWidget);
+    expect(
+        find.descendant(of: find.byType(BeeDialog), matching: find.text('开源')),
+        findsOneWidget);
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
   });
   check('about update remains original confirmation dialog and cancellation',
       (t) async {

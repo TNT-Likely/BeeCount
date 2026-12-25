@@ -26,6 +26,7 @@ ProductPromo beeAssetsPromo(BuildContext context) {
     introBody: l10n.aboutBeeAssetsIntro,
     // 跟 logo 黑黄基调对齐:深金黄(蜂蜡 / 老金)
     brandColor: const Color(0xFFD4A017),
+    badge: l10n.appPromoTagOpenSource,
     appStoreId: '6763686675',
     // iOS 已正式上架 App Store,TestFlight 公测通道已关闭,故不再提供 testFlightUrl
     //(仅 App Store 单一入口)。

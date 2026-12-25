@@ -2171,7 +2171,7 @@
   "aboutRelatedProducts": "更多产品",
   "aboutBeeAssets": "蜜蜂家当 BeeAssets",
   "aboutBeeAssetsSubtitle": "可视化你的全部资产配置",
-  "aboutBeeAssetsIntro": "蜜蜂记账侧重日常流水,蜜蜂家当是它的姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。",
+  "aboutBeeAssetsIntro": "蜜蜂记账侧重日常流水,蜜蜂家当是它的开源姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。完全开源免费,数据本地加密,不上传任何个人信息。",
   "aboutBeeDNS": "蜜蜂域名 BeeDNS",
   "aboutBeeDNSSubtitle": "简洁高效的 DNS 管理工具",
   "aboutBeeDNSIntro": "如果你的域名分散在 Cloudflare 和阿里云,蜜蜂域名把它们聚合在一处管理:批量改记录、A/AAAA 切换、解析迁移、子域名批量管理 — 不用在两家控制台来回切。",
