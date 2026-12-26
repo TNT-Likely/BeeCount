@@ -13,6 +13,7 @@ import '../../../../services/polls/voxpop_poll_service.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
+import '../../../report/annual/annual_reminder.dart';
 import 'annual_invitation.dart';
 
 /// Monthly and budget reminders have independent dismissal preferences.
@@ -21,6 +22,8 @@ class HomeReminderPolicy {
   final DateTime now;
   final SharedPreferences preferences;
   static const monthlyKey = 'last_month_reminder_dismissed';
+  // Kept for callers that seed an existing pre-upgrade dismissal.
+  static const annualKey = AnnualReminder.legacyKey;
   static const budgetKey = 'budget_setup_hint_dismissed';
   String get monthKey => '${now.year}-${now.month}';
   bool get monthly =>
