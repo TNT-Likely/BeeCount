@@ -46,7 +46,7 @@ internal data class WidgetArtwork(val light: String?, val dark: String?, val fal
         private fun systemLocale(locales: List<Locale>): String {
             for (locale in locales) {
                 when (locale.language) {
-                    "en", "ko", "ru" -> return locale.language
+                    "en", "it", "ko", "ru" -> return locale.language
                     "zh" -> {
                         val traditional = locale.script == "Hant" ||
                             (locale.script != "Hans" && locale.country in setOf("TW", "HK", "MO"))

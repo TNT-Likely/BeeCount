@@ -21,6 +21,7 @@ mixin _WelcomeContent on ConsumerState<WelcomePage>, _WelcomeActions {
       Locale('en'),
       Locale('ko'),
       Locale('ru'),
+      Locale('it'),
     ];
     const details = [
       'System default',
@@ -29,6 +30,7 @@ mixin _WelcomeContent on ConsumerState<WelcomePage>, _WelcomeActions {
       'English',
       'Korean',
       'Russian',
+      'Italian',
     ];
     return _step(
         step: 0,

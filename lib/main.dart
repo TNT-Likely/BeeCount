@@ -556,6 +556,7 @@ class MainApp extends ConsumerWidget {
           Locale('zh', 'TW'),
           Locale('ko'),
           Locale('ru'),
+          Locale('it'),
         ],
         locale: selectedLanguage,
         builder: (context, child) {
