@@ -5285,10 +5285,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutSunkeptSubtitle => '倒数日与纪念日';
 
   @override
-  String get aboutSunkeptIntro => '用弧线呈现倒数，用年轮记录每个周年。支持农历、日期提醒和小组件，让重要的日子随时可见。';
+  String get aboutSunkeptIntro => '用桌面小组件看倒数和纪念日。iPhone 支持灵动岛和锁屏实时活动。';
 
   @override
-  String get aboutSunkeptAndroidBetaGuide => '1. 点「发送邮件」，填写你在 Google Play 使用的 Google 账号邮箱后发送。\n2. 收到开通通知后，用同一个账号打开测试页，选择「成为测试人员」。\n3. 从测试页打开 Google Play，安装曦纪。';
+  String get aboutSunkeptAndroidBetaGuide => '1. 点「发送邮件」，附上 Google Play 登录邮箱。\n2. 获批后用同一账号在测试页点「成为测试人员」。\n3. 前往 Google Play 安装曦纪。';
 
   @override
   String get aboutSunkeptJoinAndroidBeta => '打开 Google Play 测试页';
@@ -17357,10 +17357,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aboutSunkeptSubtitle => '倒數日與紀念日';
 
   @override
-  String get aboutSunkeptIntro => '用弧線呈現倒數，用年輪記錄每個週年。支援農曆、日期提醒和小工具，讓重要的日子隨時可見。';
+  String get aboutSunkeptIntro => '用主畫面小工具查看倒數和紀念日。iPhone 支援動態島和鎖定畫面的即時動態。';
 
   @override
-  String get aboutSunkeptAndroidBetaGuide => '1. 點選「寄送郵件」，填入你在 Google Play 使用的 Google 帳號信箱並寄出。\n2. 收到開通通知後，用同一個帳號開啟測試頁面，選擇「成為測試人員」。\n3. 從測試頁面開啟 Google Play，安裝曦紀。';
+  String get aboutSunkeptAndroidBetaGuide => '1. 點「寄送郵件」，附上 Google Play 登入信箱。\n2. 獲准後用同一帳號在測試頁點「成為測試人員」。\n3. 前往 Google Play 安裝曦紀。';
 
   @override
   String get aboutSunkeptJoinAndroidBeta => '開啟 Google Play 測試頁面';

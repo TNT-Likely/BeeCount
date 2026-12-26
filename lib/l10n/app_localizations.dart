@@ -10029,13 +10029,13 @@ abstract class AppLocalizations {
   /// No description provided for @aboutSunkeptIntro.
   ///
   /// In en, this message translates to:
-  /// **'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.'**
+  /// **'Add widgets to your Home Screen. On iPhone, you can also use Live Activities.'**
   String get aboutSunkeptIntro;
 
   /// No description provided for @aboutSunkeptAndroidBetaGuide.
   ///
   /// In en, this message translates to:
-  /// **'1. Tap Send Email, fill in the Google Account email you use on Google Play, and send the draft.\n2. Once your access is confirmed, open the test page with the same account and select Become a tester.\n3. Open Google Play from the test page and install Sunkept.'**
+  /// **'1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.'**
   String get aboutSunkeptAndroidBetaGuide;
 
   /// No description provided for @aboutSunkeptJoinAndroidBeta.

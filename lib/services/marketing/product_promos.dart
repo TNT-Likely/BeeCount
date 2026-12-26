@@ -79,6 +79,9 @@ ProductPromo sunkeptPromo(BuildContext context) {
     androidBetaUrl:
         'https://play.google.com/apps/testing/com.tntlikely.sunkept',
     screenshotAssets: [
+      'assets/images/sunkept_island$suffix.webp',
+      'assets/images/sunkept_widgets$suffix.webp',
+      'assets/images/sunkept_lock$suffix.webp',
       'assets/images/sunkept_home$suffix.webp',
       'assets/images/sunkept_ritual$suffix.webp',
       'assets/images/sunkept_rings$suffix.webp',

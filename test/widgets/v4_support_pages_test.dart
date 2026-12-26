@@ -444,9 +444,20 @@ void main() {
       await tap(t, card);
       expect(platform.products.last.appStoreId, '6849099530');
       final suffix = locale.languageCode == 'zh' ? '' : '_en';
-      final previews = t.widgetList<BeePromotionScreenshot>(
-          find.byType(BeePromotionScreenshot));
-      expect(previews.map((shot) => shot.asset), [
+      Iterable<String> visibleScreenshots() => t
+          .widgetList<BeePromotionScreenshot>(
+              find.byType(BeePromotionScreenshot))
+          .map((shot) => shot.asset);
+      expect(visibleScreenshots(), [
+        'assets/images/sunkept_island$suffix.webp',
+        'assets/images/sunkept_widgets$suffix.webp',
+        'assets/images/sunkept_lock$suffix.webp',
+      ]);
+      final pages = find.byType(TabBarView);
+      await t.ensureVisible(pages);
+      await t.fling(pages, const Offset(-250, 0), 800);
+      await t.pumpAndSettle();
+      expect(visibleScreenshots(), [
         'assets/images/sunkept_home$suffix.webp',
         'assets/images/sunkept_ritual$suffix.webp',
         'assets/images/sunkept_rings$suffix.webp',
@@ -480,23 +491,35 @@ void main() {
     }
     expect(launched, hasLength(9));
   });
-  check('Sunkept preview opens the tapped screenshot and swipes to the next',
+  check('Sunkept gallery keeps full-screen indices across preview pages',
       (tester) async {
     platform.useRealProductDialog = true;
-    await host(tester, const AboutPage());
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await host(tester, const AboutPage(), brightness: Brightness.dark);
     await tester.pumpAndSettle();
     await tap(tester, const ValueKey('support-product-6849099530'));
     final second = find.byType(BeePromotionScreenshot).at(1);
     await tester.ensureVisible(second);
     await tester.tap(second);
     await tester.pumpAndSettle();
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 / 6'), findsOneWidget);
     final gallery = find.byType(BeePromotionGallery);
-    await tester.fling(gallery, const Offset(-500, 0), 1000);
+    await tester.fling(gallery, const Offset(-230, 0), 800);
     await tester.pumpAndSettle();
-    expect(find.text('3 / 3'), findsOneWidget);
-    await tester
-        .tap(find.descendant(of: gallery, matching: find.byIcon(Icons.close)));
+    expect(find.text('3 / 6'), findsOneWidget);
+    final close =
+        find.descendant(of: gallery, matching: find.byIcon(Icons.close));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(TabBarView), const Offset(-180, 0), 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BeePromotionScreenshot).first);
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 6'), findsOneWidget);
+    await tester.tap(close);
     await tester.pumpAndSettle();
     expect(gallery, findsNothing);
     expect(find.text(l.productPromoEmailButton), findsOneWidget);

@@ -5297,10 +5297,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get aboutSunkeptSubtitle => 'Countdowns and anniversaries';
 
   @override
-  String get aboutSunkeptIntro => 'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.';
+  String get aboutSunkeptIntro => 'Add widgets to your Home Screen. On iPhone, you can also use Live Activities.';
 
   @override
-  String get aboutSunkeptAndroidBetaGuide => '1. Tap Send Email, fill in the Google Account email you use on Google Play, and send the draft.\n2. Once your access is confirmed, open the test page with the same account and select Become a tester.\n3. Open Google Play from the test page and install Sunkept.';
+  String get aboutSunkeptAndroidBetaGuide => '1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.';
 
   @override
   String get aboutSunkeptJoinAndroidBeta => 'Open Google Play test page';
