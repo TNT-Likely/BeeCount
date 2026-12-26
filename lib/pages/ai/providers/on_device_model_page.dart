@@ -555,7 +555,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: BeeLineIcon('Volume2', size: 15, color: theme.hintColor),
+            child: BeeLineIcon('Mic', size: 15, color: theme.hintColor),
           ),
           const SizedBox(width: 6),
           Expanded(
