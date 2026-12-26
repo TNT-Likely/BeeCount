@@ -65,7 +65,6 @@ class Accounts extends Table {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
-
   /// 不计入总资产:true 时该账户余额不进净资产、总资产/总负债、资产构成、
   /// 净值趋势(#651)。账户本身照常可记账/转账、显示余额,与 [hidden] 相互独立。
   BoolColumn get excludeFromTotal =>
@@ -215,7 +214,6 @@ extension RecurringTransactionTags on RecurringTransaction {
 // AI 对话表
 class Conversations extends Table {
   IntColumn get id => integer().autoIncrement()();
-
   /// Older global conversations are adopted on first access.
   IntColumn get ledgerId => integer().nullable()();
   TextColumn get title => text().withDefault(const Constant('AI对话'))();
@@ -1398,19 +1396,13 @@ class BeeDatabase extends _$BeeDatabase {
             }
           }
           if (from < 36) {
-            await _addColumnIfMissing(
-                'recurring_transactions',
-                'cloud_handoff_issue',
+            await _addColumnIfMissing('recurring_transactions', 'cloud_handoff_issue',
                 'ALTER TABLE recurring_transactions ADD COLUMN cloud_handoff_issue TEXT;');
           }
           if (from < 37) {
             for (final column in const {
-              'operation_id': 'TEXT',
-              'write_micros': 'INTEGER',
-              'wire_json': 'TEXT',
-              'deferred_json': 'TEXT',
-              'confirmed_change_id': 'INTEGER',
-              'receipt_scope': 'TEXT',
+              'operation_id': 'TEXT', 'write_micros': 'INTEGER', 'wire_json': 'TEXT',
+              'deferred_json': 'TEXT', 'confirmed_change_id': 'INTEGER', 'receipt_scope': 'TEXT',
             }.entries) {
               await _addColumnIfMissing('local_changes', column.key,
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
@@ -1593,8 +1585,7 @@ class BeeDatabase extends _$BeeDatabase {
           LIMIT 1
         ) AS has_cloud
     ''').getSingleOrNull();
-    var hasCloudSync =
-        ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
+    var hasCloudSync = ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
     if (!hasCloudSync) {
       try {
         final sp = await SharedPreferences.getInstance();
