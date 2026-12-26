@@ -26,6 +26,7 @@ class BeePromotionTexts {
   const BeePromotionTexts(
       {required this.betaDialogTitle,
       required this.betaDialogMessage,
+      this.joinBetaButton,
       required this.emailLabel,
       required this.emailButton,
       required this.websiteButton,
@@ -38,6 +39,7 @@ class BeePromotionTexts {
       websiteButton,
       openStoreButton,
       testFlightButton;
+  final String? joinBetaButton;
 }
 
 /// Controlled promotion modal. Actions and screenshot navigation are host-owned.
@@ -52,6 +54,7 @@ class BeePromotionDialog extends StatelessWidget {
       required this.onEmail,
       required this.onCopyEmail,
       required this.onScreenshot,
+      this.onJoinBeta,
       this.onStore,
       this.onTestFlight});
   final BeePromotionData info;
@@ -59,11 +62,12 @@ class BeePromotionDialog extends StatelessWidget {
   final bool hasStore, dualStore;
   final VoidCallback onWebsite, onEmail, onCopyEmail;
   final ValueChanged<int> onScreenshot;
-  final VoidCallback? onStore, onTestFlight;
+  final VoidCallback? onStore, onTestFlight, onJoinBeta;
   @override
   Widget build(BuildContext context) {
     final ctx = context;
     final themeColor = Theme.of(context).colorScheme.primary;
+    final joinBetaLabel = texts.joinBetaButton;
     return BeeDialog(
       title: Row(children: [
         _ProductLogo(
@@ -111,19 +115,8 @@ class BeePromotionDialog extends StatelessWidget {
             // 产品截图缩略图(横向 Row,9:16 手机比例),点击全屏预览。
             if (info.screenshotAssets.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (var i = 0; i < info.screenshotAssets.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 10),
-                    Expanded(
-                      child: BeePromotionScreenshot(
-                        asset: info.screenshotAssets[i],
-                        onPressed: () => onScreenshot(i),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              _PromotionPreviews(
+                  assets: info.screenshotAssets, onOpen: onScreenshot),
             ],
             // 未上架时:展开内测说明 + 邮箱卡
             if (!hasStore) ...[
@@ -158,6 +151,15 @@ class BeePromotionDialog extends StatelessWidget {
                         color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (joinBetaLabel != null && onJoinBeta != null)
+                      TextButton(
+                        onPressed: onJoinBeta,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(ctx).colorScheme.onSurface,
+                          backgroundColor: themeColor.withValues(alpha: 0.12),
+                        ),
+                        child: Text(joinBetaLabel),
+                      ),
                   ],
                 ),
               ),
@@ -234,6 +236,84 @@ class BeePromotionDialog extends StatelessWidget {
               child: Text(texts.emailButton),
             ),
       ],
+    );
+  }
+}
+
+class _PromotionPreviews extends StatelessWidget {
+  const _PromotionPreviews({required this.assets, required this.onOpen});
+
+  static const _perPage = 3;
+  final List<String> assets;
+  final ValueChanged<int> onOpen;
+
+  Widget _thumbnail(int index) => BeePromotionScreenshot(
+      asset: assets[index], onPressed: () => onOpen(index));
+
+  @override
+  Widget build(BuildContext context) {
+    if (assets.length <= _perPage) {
+      return Row(children: [
+        for (var index = 0; index < assets.length; index++) ...[
+          if (index > 0) const SizedBox(width: 10),
+          Expanded(child: _thumbnail(index)),
+        ],
+      ]);
+    }
+    final pageCount = (assets.length / _perPage).ceil();
+    final color = Theme.of(context).colorScheme.onSurface;
+    return DefaultTabController(
+      length: pageCount,
+      child: Column(children: [
+        AspectRatio(
+          aspectRatio: 1.6,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xff0b0e18),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: TabBarView(children: [
+              for (var page = 0; page < pageCount; page++)
+                _phoneRow(page * _perPage),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TabPageSelector(
+          indicatorSize: 7,
+          color: color.withValues(alpha: .18),
+          selectedColor: color,
+          borderStyle: BorderStyle.none,
+        ),
+      ]),
+    );
+  }
+
+  Widget _phoneRow(int start) {
+    final count = (assets.length - start).clamp(1, _perPage);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        for (var offset = 0; offset < count; offset++)
+          Padding(
+            padding: EdgeInsets.only(
+              top: 6.0 * offset,
+              bottom: 6.0 * (count - 1 - offset),
+            ),
+            child: AspectRatio(
+              aspectRatio: .48,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: Colors.white24, width: .5),
+                ),
+                child: _thumbnail(start + offset),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

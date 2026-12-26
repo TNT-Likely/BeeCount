@@ -18,6 +18,8 @@ import 'package:beecount/services/platform/app_link_service.dart';
 import 'package:beecount/pages/settings/support/bindings/product_promo_actions.dart';
 import 'package:beecount/pages/account/overview/widgets/account_sections.dart'
     show BeeAssetsHeaderEntryBinding;
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show BeePromotionGallery, BeePromotionScreenshot;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +43,7 @@ class _Platform extends SupportPlatform {
   final products = <ProductPromo>[];
   int updates = 0, shortcuts = 0;
   bool downloaded = false;
+  bool useRealProductDialog = false;
   @override
   bool get isIOS => ios;
   @override
@@ -85,6 +88,10 @@ class _Platform extends SupportPlatform {
   Future<void> product(
       BuildContext context, ProductPromo info, ProductPromoTexts texts) async {
     products.add(info);
+    if (useRealProductDialog) {
+      await super.product(context, info, texts);
+      return;
+    }
     await showBeeDialog(context,
         title: info.title, child: Text(info.introBody));
   }
@@ -367,8 +374,14 @@ void main() {
     ]);
     await tap(t, const ValueKey('support-development'));
     expect(platform.opened.last.path.endsWith('README_EN.md'), isTrue);
-    final beeAssetsCard = find.byKey(const ValueKey('support-product-6763686675'));
+    final sunkeptCard =
+        find.byKey(const ValueKey('support-product-6849099530'));
     final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
+    final beeAssetsCard =
+        find.byKey(const ValueKey('support-product-6763686675'));
+    expect(t.getTopLeft(sunkeptCard).dy, lessThan(t.getTopLeft(beeDnsCard).dy));
+    expect(
+        t.getTopLeft(beeDnsCard).dy, lessThan(t.getTopLeft(beeAssetsCard).dy));
     expect(
         find.descendant(of: beeAssetsCard, matching: find.text('Open Source')),
         findsOneWidget);
@@ -406,6 +419,129 @@ void main() {
             matching: find.text('開源')),
         findsOneWidget);
   });
+  check('Android Sunkept guide prepares a localized beta application email',
+      (t) async {
+    platform.useRealProductDialog = true;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        SystemChannels.platform, (_) async => null);
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    const card = ValueKey('support-product-6849099530');
+    const testUrl =
+        'https://play.google.com/apps/testing/com.tntlikely.sunkept';
+    const email = 'sunxiaoyes@outlook.com';
+    for (final (locale, title, url) in [
+      (const Locale('en'), 'Sunkept', 'https://sunkept.beejz.com'),
+      (const Locale('zh'), '曦纪 Sunkept', 'https://sunkept.beejz.com/zh'),
+      (const Locale('zh', 'TW'), '曦紀 Sunkept', 'https://sunkept.beejz.com/zh'),
+    ]) {
+      await host(t, const AboutPage(), locale: locale);
+      await t.pumpAndSettle();
+      final strings = AppLocalizations.of(t.element(find.byType(AboutPage)));
+      expect(find.descendant(of: find.byKey(card), matching: find.text(title)),
+          findsOneWidget);
+      await tap(t, card);
+      expect(platform.products.last.appStoreId, '6849099530');
+      final suffix = locale.languageCode == 'zh' ? '' : '_en';
+      Iterable<String> visibleScreenshots() => t
+          .widgetList<BeePromotionScreenshot>(
+              find.byType(BeePromotionScreenshot))
+          .map((shot) => shot.asset);
+      expect(visibleScreenshots(), [
+        'assets/images/sunkept_island$suffix.webp',
+        'assets/images/sunkept_widgets$suffix.webp',
+        'assets/images/sunkept_lock$suffix.webp',
+      ]);
+      final pages = find.byType(TabBarView);
+      await t.ensureVisible(pages);
+      await t.fling(pages, const Offset(-250, 0), 800);
+      await t.pumpAndSettle();
+      expect(visibleScreenshots(), [
+        'assets/images/sunkept_home$suffix.webp',
+        'assets/images/sunkept_ritual$suffix.webp',
+        'assets/images/sunkept_rings$suffix.webp',
+      ]);
+      expect(find.text(strings.aboutSunkeptIntro), findsOneWidget);
+      expect(find.text(strings.aboutSunkeptAndroidBetaGuide), findsOneWidget);
+      expect(find.text(strings.productPromoAndroidMessage), findsNothing);
+      expect(find.text(email), findsOneWidget);
+      final openTestPage =
+          find.widgetWithText(TextButton, strings.aboutSunkeptJoinAndroidBeta);
+      await t.ensureVisible(openTestPage);
+      await t.tap(openTestPage);
+      await t.pumpAndSettle();
+      expect(launched.last, testUrl);
+      await t.tap(
+          find.widgetWithText(FilledButton, strings.productPromoEmailButton));
+      await t.pumpAndSettle();
+      final draft = Uri.parse(launched.last);
+      expect(draft.scheme, 'mailto');
+      expect(draft.path, email);
+      expect(draft.queryParameters['subject'],
+          strings.productPromoEmailSubject(title));
+      expect(
+          draft.queryParameters['body'], strings.productPromoEmailBody(title));
+
+      await tap(t, card);
+      await t.tap(
+          find.widgetWithText(TextButton, strings.productPromoWebsiteButton));
+      await t.pumpAndSettle();
+      expect(launched.last, url);
+    }
+    expect(launched, hasLength(9));
+  });
+  check('Sunkept gallery keeps full-screen indices across preview pages',
+      (tester) async {
+    platform.useRealProductDialog = true;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await host(tester, const AboutPage(), brightness: Brightness.dark);
+    await tester.pumpAndSettle();
+    await tap(tester, const ValueKey('support-product-6849099530'));
+    final second = find.byType(BeePromotionScreenshot).at(1);
+    await tester.ensureVisible(second);
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 6'), findsOneWidget);
+    final gallery = find.byType(BeePromotionGallery);
+    await tester.fling(gallery, const Offset(-230, 0), 800);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 6'), findsOneWidget);
+    final close =
+        find.descendant(of: gallery, matching: find.byIcon(Icons.close));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(TabBarView), const Offset(-180, 0), 800);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BeePromotionScreenshot).first);
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 6'), findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(gallery, findsNothing);
+    expect(find.text(l.productPromoEmailButton), findsOneWidget);
+    expect(launched, isEmpty);
+  });
+  testWidgets('iOS Sunkept recommendation opens the App Store', (tester) async {
+    platform.ios = true;
+    platform.useRealProductDialog = true;
+    await host(tester, const AboutPage());
+    await tester.pumpAndSettle();
+    await tap(tester, const ValueKey('support-product-6849099530'));
+    expect(find.byType(BeePromotionScreenshot), findsNWidgets(3));
+    expect(find.text(l.aboutSunkeptIntro), findsOneWidget);
+    expect(find.text(l.aboutSunkeptAndroidBetaGuide), findsNothing);
+    expect(find.text(l.aboutSunkeptJoinAndroidBeta), findsNothing);
+    expect(find.text(l.productPromoEmailButton), findsNothing);
+    await tester
+        .tap(find.widgetWithText(FilledButton, l.productPromoOpenStore));
+    await tester.pumpAndSettle();
+    expect(launched.single, 'https://apps.apple.com/app/id6849099530');
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   check('assets menu entry shows open-source badge and opens intro dialog',
       (t) async {
     await host(

@@ -5279,6 +5279,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutBeeDNSIntro => '如果你的域名分散在 Cloudflare 和阿里云,蜜蜂域名把它们聚合在一处管理:批量改记录、A/AAAA 切换、解析迁移、子域名批量管理 — 不用在两家控制台来回切。';
 
   @override
+  String get aboutSunkept => '曦纪 Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => '倒数日与纪念日';
+
+  @override
+  String get aboutSunkeptIntro => '用桌面小组件看倒数和纪念日。iPhone 支持灵动岛和锁屏实时活动。';
+
+  @override
+  String get aboutSunkeptAndroidBetaGuide => '1. 点「发送邮件」，附上 Google Play 登录邮箱。\n2. 获批后用同一账号在测试页点「成为测试人员」。\n3. 前往 Google Play 安装曦纪。';
+
+  @override
+  String get aboutSunkeptJoinAndroidBeta => '打开 Google Play 测试页';
+
+  @override
   String get productPromoAndroidTitle => '申请加入内测';
 
   @override
@@ -17334,6 +17349,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aboutBeeDNSIntro => '如果你的域名分散在 Cloudflare 和阿里雲,蜜蜂域名把它們聚合在一處管理:批次改記錄、A/AAAA 切換、解析遷移、子網域批次管理 — 不用在兩家控制台來回切。';
+
+  @override
+  String get aboutSunkept => '曦紀 Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => '倒數日與紀念日';
+
+  @override
+  String get aboutSunkeptIntro => '用主畫面小工具查看倒數和紀念日。iPhone 支援動態島和鎖定畫面的即時動態。';
+
+  @override
+  String get aboutSunkeptAndroidBetaGuide => '1. 點「寄送郵件」，附上 Google Play 登入信箱。\n2. 獲准後用同一帳號在測試頁點「成為測試人員」。\n3. 前往 Google Play 安裝曦紀。';
+
+  @override
+  String get aboutSunkeptJoinAndroidBeta => '開啟 Google Play 測試頁面';
 
   @override
   String get productPromoAndroidTitle => '申請加入內測';

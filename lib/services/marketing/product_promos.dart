@@ -61,13 +61,47 @@ ProductPromo beeDnsPromo(BuildContext context) {
   );
 }
 
+ProductPromo sunkeptPromo(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  final isChinese = Localizations.localeOf(context).languageCode == 'zh';
+  final suffix = isChinese ? '' : '_en';
+  return ProductPromo(
+    logoAsset: 'assets/images/sunkept_logo.png',
+    title: l10n.aboutSunkept,
+    subtitle: l10n.aboutSunkeptSubtitle,
+    introBody: l10n.aboutSunkeptIntro,
+    brandColor: const Color(0xFFC95D1D),
+    appStoreId: '6849099530',
+    websiteUrl: isChinese
+        ? 'https://sunkept.beejz.com/zh'
+        : 'https://sunkept.beejz.com',
+    contactEmail: 'sunxiaoyes@outlook.com',
+    androidBetaUrl:
+        'https://play.google.com/apps/testing/com.tntlikely.sunkept',
+    screenshotAssets: [
+      'assets/images/sunkept_island$suffix.webp',
+      'assets/images/sunkept_widgets$suffix.webp',
+      'assets/images/sunkept_lock$suffix.webp',
+      'assets/images/sunkept_home$suffix.webp',
+      'assets/images/sunkept_ritual$suffix.webp',
+      'assets/images/sunkept_rings$suffix.webp',
+    ],
+  );
+}
+
 /// 标准介绍弹窗文案构造器(每个产品共用一套通用文案,产品自己的介绍文案
 /// 在 [ProductPromo.introBody] 里)。
-ProductPromoTexts buildPromoTexts(BuildContext context, String productName) {
+ProductPromoTexts buildPromoTexts(
+  BuildContext context,
+  String productName, {
+  String? betaGuide,
+  String? joinBetaButton,
+}) {
   final l10n = AppLocalizations.of(context);
   return ProductPromoTexts(
     betaDialogTitle: l10n.productPromoAndroidTitle,
-    betaDialogMessage: l10n.productPromoAndroidMessage,
+    betaDialogMessage: betaGuide ?? l10n.productPromoAndroidMessage,
+    joinBetaButton: joinBetaButton,
     emailLabel: l10n.productPromoEmailLabel,
     copiedToast: l10n.productPromoCopiedToast,
     mailUnavailableToast: l10n.productPromoMailUnavailable,

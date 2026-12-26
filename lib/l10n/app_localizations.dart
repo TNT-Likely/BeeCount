@@ -10014,6 +10014,36 @@ abstract class AppLocalizations {
   /// **'Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.'**
   String get aboutBeeDNSIntro;
 
+  /// No description provided for @aboutSunkept.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunkept'**
+  String get aboutSunkept;
+
+  /// No description provided for @aboutSunkeptSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdowns and anniversaries'**
+  String get aboutSunkeptSubtitle;
+
+  /// No description provided for @aboutSunkeptIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Add widgets to your Home Screen. On iPhone, you can also use Live Activities.'**
+  String get aboutSunkeptIntro;
+
+  /// No description provided for @aboutSunkeptAndroidBetaGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.'**
+  String get aboutSunkeptAndroidBetaGuide;
+
+  /// No description provided for @aboutSunkeptJoinAndroidBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Google Play test page'**
+  String get aboutSunkeptJoinAndroidBeta;
+
   /// No description provided for @productPromoAndroidTitle.
   ///
   /// In en, this message translates to:

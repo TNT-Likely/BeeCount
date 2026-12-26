@@ -5291,6 +5291,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutBeeDNSIntro => 'Cloudflare와 Aliyun에 도메인이 흩어져 있나요? BeeDNS는 이를 한곳에 모아줍니다: 레코드 일괄 편집, A/AAAA 전환, 리졸루션 이전, 서브도메인 일괄 관리까지 — 더 이상 여러 제공업체 콘솔을 오갈 필요가 없습니다.';
 
   @override
+  String get aboutSunkept => 'Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => 'Countdowns and anniversaries';
+
+  @override
+  String get aboutSunkeptIntro => 'Add widgets to your Home Screen. On iPhone, you can also use Live Activities.';
+
+  @override
+  String get aboutSunkeptAndroidBetaGuide => '1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.';
+
+  @override
+  String get aboutSunkeptJoinAndroidBeta => 'Open Google Play test page';
+
+  @override
   String get productPromoAndroidTitle => '베타 접근 요청';
 
   @override

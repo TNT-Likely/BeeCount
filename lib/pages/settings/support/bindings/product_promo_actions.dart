@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -47,6 +47,9 @@ class ProductPromo {
   /// **null = Android 还没上架**,Android 设备点击走「内测弹窗」。
   final String? googlePlayUrl;
 
+  /// Google Play 封闭测试的加入链接，供已获测试资格的用户使用。
+  final String? androidBetaUrl;
+
   /// 官网 URL(完整,含 https://)。任何状态下都需要(弹窗里的「前往官网」按钮要用)。
   final String websiteUrl;
 
@@ -68,6 +71,7 @@ class ProductPromo {
     this.appStoreId,
     this.testFlightUrl,
     this.googlePlayUrl,
+    this.androidBetaUrl,
     required this.websiteUrl,
     required this.contactEmail,
     this.screenshotAssets = const [],
@@ -85,6 +89,8 @@ class ProductPromoTexts {
 
   /// 内测申请的说明(用于未上架场景下展开的内测说明 + 申请条件)
   final String betaDialogMessage;
+
+  final String? joinBetaButton;
 
   /// 「申请邮箱」label
   final String emailLabel;
@@ -113,6 +119,7 @@ class ProductPromoTexts {
   const ProductPromoTexts({
     required this.betaDialogTitle,
     required this.betaDialogMessage,
+    this.joinBetaButton,
     required this.emailLabel,
     required this.copiedToast,
     required this.mailUnavailableToast,
@@ -166,6 +173,9 @@ class ProductPromoLauncher {
     // 当前平台是否已上架商店?
     final storeUri = _resolveStoreUri(info);
     final hasStore = storeUri != null;
+    final betaUrl = defaultTargetPlatform == TargetPlatform.android
+        ? info.androidBetaUrl
+        : null;
 
     await showDialog<void>(
         context: context,
@@ -190,6 +200,9 @@ class ProductPromoLauncher {
                 Navigator.of(ctx).pop();
                 await _tryOpenUrl(Uri.parse(info.websiteUrl));
               },
+              onJoinBeta: betaUrl == null
+                  ? null
+                  : () => _tryOpenUrl(Uri.parse(betaUrl)),
               onCopyEmail: () {
                 Clipboard.setData(ClipboardData(text: info.contactEmail));
                 if (ctx.mounted) {
@@ -227,15 +240,19 @@ class ProductPromoLauncher {
   /// 用 TestFlight + AppStore 两按钮并排的"双轨分发"布局?
   /// 仅 iOS + 有 TF URL + 已上架时为 true。其他场景退回常规布局。
   static bool _showTestFlightRow(ProductPromo info, bool hasStore) {
-    return Platform.isIOS && info.testFlightUrl != null && hasStore;
+    return defaultTargetPlatform == TargetPlatform.iOS &&
+        info.testFlightUrl != null &&
+        hasStore;
   }
 
   /// 当前平台已上架时返回商店 URI,否则返回 null。
   static Uri? _resolveStoreUri(ProductPromo info) {
-    if (Platform.isIOS && info.appStoreId != null) {
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        info.appStoreId != null) {
       return Uri.parse('https://apps.apple.com/app/id${info.appStoreId}');
     }
-    if (Platform.isAndroid && info.googlePlayUrl != null) {
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        info.googlePlayUrl != null) {
       return Uri.parse(info.googlePlayUrl!);
     }
     return null;
@@ -289,6 +306,7 @@ BeePromotionData _promotionData(ProductPromo value) => BeePromotionData(
 BeePromotionTexts _promotionTexts(ProductPromoTexts value) => BeePromotionTexts(
     betaDialogTitle: value.betaDialogTitle,
     betaDialogMessage: value.betaDialogMessage,
+    joinBetaButton: value.joinBetaButton,
     emailLabel: value.emailLabel,
     emailButton: value.emailButton,
     websiteButton: value.websiteButton,
