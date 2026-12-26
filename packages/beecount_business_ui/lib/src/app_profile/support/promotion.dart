@@ -11,12 +11,12 @@ class BeePromotionData {
       required this.subtitle,
       required this.introBody,
       required this.brandColor,
-      required this.contactEmail,
+      this.contactEmail,
       this.badge,
       this.screenshotAssets = const [],
       this.visual = BeePromotionVisual.bars});
-  final String logoAsset, title, subtitle, introBody, contactEmail;
-  final String? badge;
+  final String logoAsset, title, subtitle, introBody;
+  final String? badge, contactEmail;
   final Color brandColor;
   final List<String> screenshotAssets;
   final BeePromotionVisual visual;
@@ -49,21 +49,22 @@ class BeePromotionDialog extends StatelessWidget {
       required this.hasStore,
       required this.dualStore,
       required this.onWebsite,
-      required this.onEmail,
-      required this.onCopyEmail,
+      this.onEmail,
+      this.onCopyEmail,
       required this.onScreenshot,
       this.onStore,
       this.onTestFlight});
   final BeePromotionData info;
   final BeePromotionTexts texts;
   final bool hasStore, dualStore;
-  final VoidCallback onWebsite, onEmail, onCopyEmail;
+  final VoidCallback onWebsite;
   final ValueChanged<int> onScreenshot;
-  final VoidCallback? onStore, onTestFlight;
+  final VoidCallback? onStore, onTestFlight, onEmail, onCopyEmail;
   @override
   Widget build(BuildContext context) {
     final ctx = context;
     final themeColor = Theme.of(context).colorScheme.primary;
+    final betaEmail = hasStore ? null : info.contactEmail;
     return BeeDialog(
       title: Row(children: [
         _ProductLogo(
@@ -125,8 +126,7 @@ class BeePromotionDialog extends StatelessWidget {
                 ],
               ),
             ],
-            // 未上架时:展开内测说明 + 邮箱卡
-            if (!hasStore) ...[
+            if (betaEmail != null) ...[
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -163,7 +163,7 @@ class BeePromotionDialog extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _CopyableEmailRow(
-                email: info.contactEmail,
+                email: betaEmail,
                 label: texts.emailLabel,
                 accentColor: themeColor,
                 onCopied: onCopyEmail,
@@ -212,12 +212,17 @@ class BeePromotionDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        // 次要:前往官网 — 永远显示
-        TextButton(
-          onPressed: onWebsite,
-          style: TextButton.styleFrom(foregroundColor: themeColor),
-          child: Text(texts.websiteButton),
-        ),
+        if (hasStore || betaEmail != null)
+          TextButton(
+            onPressed: onWebsite,
+            style: TextButton.styleFrom(foregroundColor: themeColor),
+            child: Text(texts.websiteButton),
+          )
+        else
+          FilledButton(
+            onPressed: onWebsite,
+            child: Text(texts.websiteButton),
+          ),
         // 主行动:仅当上面没出 TF+商店并排行时,这里出商店或申请内测
         // (TF+商店已经在 content 第一排展示了,不再重复)
         if (!dualStore)
@@ -227,7 +232,7 @@ class BeePromotionDialog extends StatelessWidget {
               style: FilledButton.styleFrom(backgroundColor: themeColor),
               child: Text(texts.openStoreButton),
             )
-          else
+          else if (betaEmail != null)
             FilledButton(
               onPressed: onEmail,
               style: FilledButton.styleFrom(backgroundColor: themeColor),
@@ -384,7 +389,7 @@ class _CopyableEmailRow extends StatelessWidget {
   final String email;
   final String label;
   final Color accentColor;
-  final VoidCallback onCopied;
+  final VoidCallback? onCopied;
 
   const _CopyableEmailRow({
     required this.email,

@@ -5279,6 +5279,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutBeeDNSIntro => '如果你的域名分散在 Cloudflare 和阿里云,蜜蜂域名把它们聚合在一处管理:批量改记录、A/AAAA 切换、解析迁移、子域名批量管理 — 不用在两家控制台来回切。';
 
   @override
+  String get aboutSunkept => '曦纪 Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => '倒数日与纪念日';
+
+  @override
+  String get aboutSunkeptIntro => '用弧线呈现倒数，用年轮记录每个周年。支持农历、日期提醒和小组件，让重要的日子随时可见。';
+
+  @override
   String get productPromoAndroidTitle => '申请加入内测';
 
   @override
@@ -17334,6 +17343,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aboutBeeDNSIntro => '如果你的域名分散在 Cloudflare 和阿里雲,蜜蜂域名把它們聚合在一處管理:批次改記錄、A/AAAA 切換、解析遷移、子網域批次管理 — 不用在兩家控制台來回切。';
+
+  @override
+  String get aboutSunkept => '曦紀 Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => '倒數日與紀念日';
+
+  @override
+  String get aboutSunkeptIntro => '用弧線呈現倒數，用年輪記錄每個週年。支援農曆、日期提醒和小工具，讓重要的日子隨時可見。';
 
   @override
   String get productPromoAndroidTitle => '申請加入內測';

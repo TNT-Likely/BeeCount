@@ -41,6 +41,7 @@ class _Platform extends SupportPlatform {
   final products = <ProductPromo>[];
   int updates = 0, shortcuts = 0;
   bool downloaded = false;
+  bool useRealProductDialog = false;
   @override
   bool get isIOS => ios;
   @override
@@ -85,6 +86,10 @@ class _Platform extends SupportPlatform {
   Future<void> product(
       BuildContext context, ProductPromo info, ProductPromoTexts texts) async {
     products.add(info);
+    if (useRealProductDialog) {
+      await super.product(context, info, texts);
+      return;
+    }
     await showBeeDialog(context,
         title: info.title, child: Text(info.introBody));
   }
@@ -367,7 +372,8 @@ void main() {
     ]);
     await tap(t, const ValueKey('support-development'));
     expect(platform.opened.last.path.endsWith('README_EN.md'), isTrue);
-    final beeAssetsCard = find.byKey(const ValueKey('support-product-6763686675'));
+    final beeAssetsCard =
+        find.byKey(const ValueKey('support-product-6763686675'));
     final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
     expect(
         find.descendant(of: beeAssetsCard, matching: find.text('Open Source')),
@@ -405,6 +411,33 @@ void main() {
             of: find.byKey(const ValueKey('support-product-6763686675')),
             matching: find.text('開源')),
         findsOneWidget);
+  });
+  check(
+      'Sunkept recommendation opens the localized website without beta signup',
+      (t) async {
+    platform.useRealProductDialog = true;
+    const card = ValueKey('support-product-6849099530');
+    for (final (locale, title, url) in [
+      (const Locale('en'), 'Sunkept', 'https://sunkept.beejz.com'),
+      (const Locale('zh'), '曦纪 Sunkept', 'https://sunkept.beejz.com/zh'),
+      (const Locale('zh', 'TW'), '曦紀 Sunkept', 'https://sunkept.beejz.com/zh'),
+    ]) {
+      await host(t, const AboutPage(), locale: locale);
+      await t.pumpAndSettle();
+      final strings = AppLocalizations.of(t.element(find.byType(AboutPage)));
+      expect(find.descendant(of: find.byKey(card), matching: find.text(title)),
+          findsOneWidget);
+      await tap(t, card);
+      expect(platform.products.last.appStoreId, '6849099530');
+      expect(find.text(strings.aboutSunkeptIntro), findsOneWidget);
+      expect(find.text(strings.productPromoAndroidTitle), findsNothing);
+      expect(find.text(strings.productPromoEmailButton), findsNothing);
+      await t.tap(
+          find.widgetWithText(FilledButton, strings.productPromoWebsiteButton));
+      await t.pumpAndSettle();
+      expect(launched.last, url);
+    }
+    expect(launched, hasLength(3));
   });
   check('assets menu entry shows open-source badge and opens intro dialog',
       (t) async {

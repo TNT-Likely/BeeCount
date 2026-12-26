@@ -5291,6 +5291,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutBeeDNSIntro => 'Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.';
 
   @override
+  String get aboutSunkept => 'Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => 'Countdowns and anniversaries';
+
+  @override
+  String get aboutSunkeptIntro => 'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.';
+
+  @override
   String get productPromoAndroidTitle => 'Request Beta Access';
 
   @override

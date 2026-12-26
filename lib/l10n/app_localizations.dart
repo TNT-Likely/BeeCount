@@ -10014,6 +10014,24 @@ abstract class AppLocalizations {
   /// **'Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.'**
   String get aboutBeeDNSIntro;
 
+  /// No description provided for @aboutSunkept.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunkept'**
+  String get aboutSunkept;
+
+  /// No description provided for @aboutSunkeptSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdowns and anniversaries'**
+  String get aboutSunkeptSubtitle;
+
+  /// No description provided for @aboutSunkeptIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.'**
+  String get aboutSunkeptIntro;
+
   /// No description provided for @productPromoAndroidTitle.
   ///
   /// In en, this message translates to:

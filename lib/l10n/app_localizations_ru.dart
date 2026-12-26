@@ -5475,6 +5475,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aboutBeeDNSIntro => 'Ваши домены распределены между Cloudflare и Aliyun? В BeeDNS можно массово редактировать записи, переключать A/AAAA, переносить настройки DNS и управлять поддоменами — без переключения между панелями провайдеров.';
 
   @override
+  String get aboutSunkept => 'Sunkept';
+
+  @override
+  String get aboutSunkeptSubtitle => 'Countdowns and anniversaries';
+
+  @override
+  String get aboutSunkeptIntro => 'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.';
+
+  @override
   String get productPromoAndroidTitle => 'Запросить доступ к бете';
 
   @override

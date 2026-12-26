@@ -61,6 +61,22 @@ ProductPromo beeDnsPromo(BuildContext context) {
   );
 }
 
+ProductPromo sunkeptPromo(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  final isChinese = Localizations.localeOf(context).languageCode == 'zh';
+  return ProductPromo(
+    logoAsset: 'assets/images/sunkept_logo.png',
+    title: l10n.aboutSunkept,
+    subtitle: l10n.aboutSunkeptSubtitle,
+    introBody: l10n.aboutSunkeptIntro,
+    brandColor: const Color(0xFFC95D1D),
+    appStoreId: '6849099530',
+    websiteUrl: isChinese
+        ? 'https://sunkept.beejz.com/zh'
+        : 'https://sunkept.beejz.com',
+  );
+}
+
 /// 标准介绍弹窗文案构造器(每个产品共用一套通用文案,产品自己的介绍文案
 /// 在 [ProductPromo.introBody] 里)。
 ProductPromoTexts buildPromoTexts(BuildContext context, String productName) {

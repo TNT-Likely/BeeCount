@@ -172,7 +172,8 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
     final rate = profile?.rateLimit;
     final products = [
       (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
-      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS))
+      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS)),
+      (sunkeptPromo(context), buildPromoTexts(context, l.aboutSunkept)),
     ];
     String communitySubtitle() {
       if (community.loading) return l.githubTokenVerifying;
