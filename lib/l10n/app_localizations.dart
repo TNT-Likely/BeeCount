@@ -10032,6 +10032,18 @@ abstract class AppLocalizations {
   /// **'See countdowns as arcs and anniversaries as yearly rings. Keep important dates close with reminders, lunar calendar support, and widgets.'**
   String get aboutSunkeptIntro;
 
+  /// No description provided for @aboutSunkeptAndroidBetaGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Tap Send Email, fill in the Google Account email you use on Google Play, and send the draft.\n2. Once your access is confirmed, open the test page with the same account and select Become a tester.\n3. Open Google Play from the test page and install Sunkept.'**
+  String get aboutSunkeptAndroidBetaGuide;
+
+  /// No description provided for @aboutSunkeptJoinAndroidBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Google Play test page'**
+  String get aboutSunkeptJoinAndroidBeta;
+
   /// No description provided for @productPromoAndroidTitle.
   ///
   /// In en, this message translates to:

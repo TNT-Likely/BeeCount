@@ -59,6 +59,8 @@
     "aboutSunkept": "曦紀 Sunkept",
     "aboutSunkeptSubtitle": "倒數日與紀念日",
     "aboutSunkeptIntro": "用弧線呈現倒數，用年輪記錄每個週年。支援農曆、日期提醒和小工具，讓重要的日子隨時可見。",
+    "aboutSunkeptAndroidBetaGuide": "1. 點選「寄送郵件」，填入你在 Google Play 使用的 Google 帳號信箱並寄出。\n2. 收到開通通知後，用同一個帳號開啟測試頁面，選擇「成為測試人員」。\n3. 從測試頁面開啟 Google Play，安裝曦紀。",
+    "aboutSunkeptJoinAndroidBeta": "開啟 Google Play 測試頁面",
     "productPromoAndroidTitle": "申請加入內測",
     "productPromoAndroidMessage": "這款 App 還在 Google Play 內測階段,需要邀請才能下載。\n\n申請方式:寄信給我們,告訴我們你的 Google 帳號信箱(必填),以及簡單說明使用場景(選填)。我們會在 1-3 天內回覆並加你到內測白名單。",
     "productPromoOpenStore": "前往應用商店",

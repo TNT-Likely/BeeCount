@@ -74,16 +74,25 @@ ProductPromo sunkeptPromo(BuildContext context) {
     websiteUrl: isChinese
         ? 'https://sunkept.beejz.com/zh'
         : 'https://sunkept.beejz.com',
+    contactEmail: 'sunxiaoyes@outlook.com',
+    androidBetaUrl:
+        'https://play.google.com/apps/testing/com.tntlikely.sunkept',
   );
 }
 
 /// 标准介绍弹窗文案构造器(每个产品共用一套通用文案,产品自己的介绍文案
 /// 在 [ProductPromo.introBody] 里)。
-ProductPromoTexts buildPromoTexts(BuildContext context, String productName) {
+ProductPromoTexts buildPromoTexts(
+  BuildContext context,
+  String productName, {
+  String? betaGuide,
+  String? joinBetaButton,
+}) {
   final l10n = AppLocalizations.of(context);
   return ProductPromoTexts(
     betaDialogTitle: l10n.productPromoAndroidTitle,
-    betaDialogMessage: l10n.productPromoAndroidMessage,
+    betaDialogMessage: betaGuide ?? l10n.productPromoAndroidMessage,
+    joinBetaButton: joinBetaButton,
     emailLabel: l10n.productPromoEmailLabel,
     copiedToast: l10n.productPromoCopiedToast,
     mailUnavailableToast: l10n.productPromoMailUnavailable,

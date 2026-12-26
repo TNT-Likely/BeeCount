@@ -173,7 +173,12 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
     final products = [
       (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
       (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS)),
-      (sunkeptPromo(context), buildPromoTexts(context, l.aboutSunkept)),
+      (
+        sunkeptPromo(context),
+        buildPromoTexts(context, l.aboutSunkept,
+            betaGuide: l.aboutSunkeptAndroidBetaGuide,
+            joinBetaButton: l.aboutSunkeptJoinAndroidBeta),
+      ),
     ];
     String communitySubtitle() {
       if (community.loading) return l.githubTokenVerifying;

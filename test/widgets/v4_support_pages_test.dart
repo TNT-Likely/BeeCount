@@ -412,11 +412,18 @@ void main() {
             matching: find.text('開源')),
         findsOneWidget);
   });
-  check(
-      'Sunkept recommendation opens the localized website without beta signup',
+  check('Sunkept recommendation guides testers and prepares a localized email',
       (t) async {
     platform.useRealProductDialog = true;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+        SystemChannels.platform, (_) async => null);
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
     const card = ValueKey('support-product-6849099530');
+    const testUrl =
+        'https://play.google.com/apps/testing/com.tntlikely.sunkept';
+    const email = 'sunxiaoyes@outlook.com';
     for (final (locale, title, url) in [
       (const Locale('en'), 'Sunkept', 'https://sunkept.beejz.com'),
       (const Locale('zh'), '曦纪 Sunkept', 'https://sunkept.beejz.com/zh'),
@@ -430,14 +437,33 @@ void main() {
       await tap(t, card);
       expect(platform.products.last.appStoreId, '6849099530');
       expect(find.text(strings.aboutSunkeptIntro), findsOneWidget);
-      expect(find.text(strings.productPromoAndroidTitle), findsNothing);
-      expect(find.text(strings.productPromoEmailButton), findsNothing);
+      expect(find.text(strings.aboutSunkeptAndroidBetaGuide), findsOneWidget);
+      expect(find.text(strings.productPromoAndroidMessage), findsNothing);
+      expect(find.text(email), findsOneWidget);
+      final openTestPage =
+          find.widgetWithText(TextButton, strings.aboutSunkeptJoinAndroidBeta);
+      await t.ensureVisible(openTestPage);
+      await t.tap(openTestPage);
+      await t.pumpAndSettle();
+      expect(launched.last, testUrl);
       await t.tap(
-          find.widgetWithText(FilledButton, strings.productPromoWebsiteButton));
+          find.widgetWithText(FilledButton, strings.productPromoEmailButton));
+      await t.pumpAndSettle();
+      final draft = Uri.parse(launched.last);
+      expect(draft.scheme, 'mailto');
+      expect(draft.path, email);
+      expect(draft.queryParameters['subject'],
+          strings.productPromoEmailSubject(title));
+      expect(
+          draft.queryParameters['body'], strings.productPromoEmailBody(title));
+
+      await tap(t, card);
+      await t.tap(
+          find.widgetWithText(TextButton, strings.productPromoWebsiteButton));
       await t.pumpAndSettle();
       expect(launched.last, url);
     }
-    expect(launched, hasLength(3));
+    expect(launched, hasLength(9));
   });
   check('assets menu entry shows open-source badge and opens intro dialog',
       (t) async {

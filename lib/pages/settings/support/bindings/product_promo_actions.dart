@@ -34,7 +34,7 @@ class ProductPromo {
   final String? badge;
 
   /// App Store id(纯数字,如 `6757992815`)。
-  /// null 表示 iOS 无商店入口。
+  /// **null = iOS 还没上架**,iOS 设备点击走「内测弹窗」。
   final String? appStoreId;
 
   /// TestFlight 公开 join URL(`https://testflight.apple.com/join/XXXX`)。
@@ -44,14 +44,17 @@ class ProductPromo {
   final String? testFlightUrl;
 
   /// Google Play 完整 URL。
-  /// null 表示 Android 无商店入口。
+  /// **null = Android 还没上架**,Android 设备点击走「内测弹窗」。
   final String? googlePlayUrl;
+
+  /// Google Play 封闭测试的加入链接，供已获测试资格的用户使用。
+  final String? androidBetaUrl;
 
   /// 官网 URL(完整,含 https://)。任何状态下都需要(弹窗里的「前往官网」按钮要用)。
   final String websiteUrl;
 
-  /// 内测申请邮箱。没有商店入口且提供邮箱时，显示内测申请。
-  final String? contactEmail;
+  /// 内测申请邮箱地址(收件人)
+  final String contactEmail;
 
   /// 截图资产路径列表。介绍弹窗里横向排列展示缩略图,点击任意一张全屏预览。
   /// 空 list 时弹窗不显示截图区。
@@ -68,8 +71,9 @@ class ProductPromo {
     this.appStoreId,
     this.testFlightUrl,
     this.googlePlayUrl,
+    this.androidBetaUrl,
     required this.websiteUrl,
-    this.contactEmail,
+    required this.contactEmail,
     this.screenshotAssets = const [],
     this.visual = BeePromotionVisual.bars,
   });
@@ -85,6 +89,8 @@ class ProductPromoTexts {
 
   /// 内测申请的说明(用于未上架场景下展开的内测说明 + 申请条件)
   final String betaDialogMessage;
+
+  final String? joinBetaButton;
 
   /// 「申请邮箱」label
   final String emailLabel;
@@ -113,6 +119,7 @@ class ProductPromoTexts {
   const ProductPromoTexts({
     required this.betaDialogTitle,
     required this.betaDialogMessage,
+    this.joinBetaButton,
     required this.emailLabel,
     required this.copiedToast,
     required this.mailUnavailableToast,
@@ -132,8 +139,8 @@ class ProductPromoTexts {
 ///
 /// 弹窗按平台 + 是否已上架展示不同主行动:
 /// - iOS + appStoreId 非空 / Android + googlePlayUrl 非空 → 主按钮「前往应用商店」
-/// - 当前平台无商店入口且提供申请邮箱 → 主按钮「申请内测」
-/// - 只有官网入口时 → 主按钮「前往官网」
+/// - 当前平台未上架 → 主按钮「申请内测」(展开邮箱卡 + 内测说明)
+/// - 「前往官网」始终作为次要按钮显示
 ///
 /// `directLaunchIfAvailable: true`:已上架平台跳过介绍弹窗直接跳商店;未上架
 /// 平台仍走弹窗(因为没地方跳)。**预留给未来改回直跳的开关**,默认走弹窗。
@@ -166,7 +173,7 @@ class ProductPromoLauncher {
     // 当前平台是否已上架商店?
     final storeUri = _resolveStoreUri(info);
     final hasStore = storeUri != null;
-    final contactEmail = info.contactEmail;
+    final betaUrl = info.androidBetaUrl;
 
     await showDialog<void>(
         context: context,
@@ -191,35 +198,32 @@ class ProductPromoLauncher {
                 Navigator.of(ctx).pop();
                 await _tryOpenUrl(Uri.parse(info.websiteUrl));
               },
-              onCopyEmail: contactEmail == null
+              onJoinBeta: betaUrl == null
                   ? null
-                  : () {
-                      Clipboard.setData(ClipboardData(text: contactEmail));
-                      if (ctx.mounted) {
-                        showBeeToast(ctx, texts.copiedToast,
-                            tone: BeeTone.success);
-                      }
-                    },
-              onEmail: contactEmail == null
-                  ? null
-                  : () async {
-                      await Clipboard.setData(
-                          ClipboardData(text: contactEmail));
-                      final uri = Uri(
-                          scheme: 'mailto',
-                          path: contactEmail,
-                          query: _encodeMailtoQuery({
-                            'subject': texts.emailSubject,
-                            'body': texts.emailBody
-                          }));
-                      final ok = await _tryOpenUrl(uri);
-                      if (!ctx.mounted) return;
-                      Navigator.of(ctx).pop();
-                      if (!ok && context.mounted) {
-                        showBeeToast(context, texts.mailUnavailableToast,
-                            tone: BeeTone.warning);
-                      }
-                    },
+                  : () => _tryOpenUrl(Uri.parse(betaUrl)),
+              onCopyEmail: () {
+                Clipboard.setData(ClipboardData(text: info.contactEmail));
+                if (ctx.mounted) {
+                  showBeeToast(ctx, texts.copiedToast, tone: BeeTone.success);
+                }
+              },
+              onEmail: () async {
+                await Clipboard.setData(ClipboardData(text: info.contactEmail));
+                final uri = Uri(
+                    scheme: 'mailto',
+                    path: info.contactEmail,
+                    query: _encodeMailtoQuery({
+                      'subject': texts.emailSubject,
+                      'body': texts.emailBody
+                    }));
+                final ok = await _tryOpenUrl(uri);
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                if (!ok && context.mounted) {
+                  showBeeToast(context, texts.mailUnavailableToast,
+                      tone: BeeTone.warning);
+                }
+              },
               onScreenshot: (index) => Navigator.of(ctx).push(PageRouteBuilder(
                   opaque: false,
                   barrierColor: Colors.black87,
@@ -296,6 +300,7 @@ BeePromotionData _promotionData(ProductPromo value) => BeePromotionData(
 BeePromotionTexts _promotionTexts(ProductPromoTexts value) => BeePromotionTexts(
     betaDialogTitle: value.betaDialogTitle,
     betaDialogMessage: value.betaDialogMessage,
+    joinBetaButton: value.joinBetaButton,
     emailLabel: value.emailLabel,
     emailButton: value.emailButton,
     websiteButton: value.websiteButton,

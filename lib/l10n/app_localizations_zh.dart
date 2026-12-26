@@ -5288,6 +5288,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutSunkeptIntro => '用弧线呈现倒数，用年轮记录每个周年。支持农历、日期提醒和小组件，让重要的日子随时可见。';
 
   @override
+  String get aboutSunkeptAndroidBetaGuide => '1. 点「发送邮件」，填写你在 Google Play 使用的 Google 账号邮箱后发送。\n2. 收到开通通知后，用同一个账号打开测试页，选择「成为测试人员」。\n3. 从测试页打开 Google Play，安装曦纪。';
+
+  @override
+  String get aboutSunkeptJoinAndroidBeta => '打开 Google Play 测试页';
+
+  @override
   String get productPromoAndroidTitle => '申请加入内测';
 
   @override
@@ -17352,6 +17358,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aboutSunkeptIntro => '用弧線呈現倒數，用年輪記錄每個週年。支援農曆、日期提醒和小工具，讓重要的日子隨時可見。';
+
+  @override
+  String get aboutSunkeptAndroidBetaGuide => '1. 點選「寄送郵件」，填入你在 Google Play 使用的 Google 帳號信箱並寄出。\n2. 收到開通通知後，用同一個帳號開啟測試頁面，選擇「成為測試人員」。\n3. 從測試頁面開啟 Google Play，安裝曦紀。';
+
+  @override
+  String get aboutSunkeptJoinAndroidBeta => '開啟 Google Play 測試頁面';
 
   @override
   String get productPromoAndroidTitle => '申請加入內測';
