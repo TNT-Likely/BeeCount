@@ -8,6 +8,7 @@ import '../services/data/category_service.dart';
 import '../services/data/seed_service.dart';
 import '../services/system/logger_service.dart';
 import 'package:drift/native.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +65,7 @@ class Accounts extends Table {
   /// 隐藏:true 时该账户不再出现在记账/转账/周期选择器,账户管理页移入「已隐藏」分区。
   /// 仍计入账户余额、净资产、资产构成、净值趋势(.docs/account-archive/01 §二 D1)。
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+
   /// 不计入总资产:true 时该账户余额不进净资产、总资产/总负债、资产构成、
   /// 净值趋势(#651)。账户本身照常可记账/转账、显示余额,与 [hidden] 相互独立。
   BoolColumn get excludeFromTotal =>
@@ -213,6 +215,7 @@ extension RecurringTransactionTags on RecurringTransaction {
 // AI 对话表
 class Conversations extends Table {
   IntColumn get id => integer().autoIncrement()();
+
   /// Older global conversations are adopted on first access.
   IntColumn get ledgerId => integer().nullable()();
   TextColumn get title => text().withDefault(const Constant('AI对话'))();
@@ -1395,13 +1398,19 @@ class BeeDatabase extends _$BeeDatabase {
             }
           }
           if (from < 36) {
-            await _addColumnIfMissing('recurring_transactions', 'cloud_handoff_issue',
+            await _addColumnIfMissing(
+                'recurring_transactions',
+                'cloud_handoff_issue',
                 'ALTER TABLE recurring_transactions ADD COLUMN cloud_handoff_issue TEXT;');
           }
           if (from < 37) {
             for (final column in const {
-              'operation_id': 'TEXT', 'write_micros': 'INTEGER', 'wire_json': 'TEXT',
-              'deferred_json': 'TEXT', 'confirmed_change_id': 'INTEGER', 'receipt_scope': 'TEXT',
+              'operation_id': 'TEXT',
+              'write_micros': 'INTEGER',
+              'wire_json': 'TEXT',
+              'deferred_json': 'TEXT',
+              'confirmed_change_id': 'INTEGER',
+              'receipt_scope': 'TEXT',
             }.entries) {
               await _addColumnIfMissing('local_changes', column.key,
                   'ALTER TABLE local_changes ADD COLUMN ${column.key} ${column.value}');
@@ -1584,7 +1593,8 @@ class BeeDatabase extends _$BeeDatabase {
           LIMIT 1
         ) AS has_cloud
     ''').getSingleOrNull();
-    var hasCloudSync = ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
+    var hasCloudSync =
+        ((syncRow?.data['has_cloud'] as num?)?.toInt() ?? 0) != 0;
     if (!hasCloudSync) {
       try {
         final sp = await SharedPreferences.getInstance();
@@ -1705,6 +1715,18 @@ class BeeDatabase extends _$BeeDatabase {
   }
 }
 
+/// 本地 SQLite 连接初始化（所有读写连接共用同一套 PRAGMA）。
+///
+/// - `busy_timeout = 5000`：并发写入遇到锁时最多等 5 秒再报错，
+///   而不是立即抛 `SQLITE_BUSY`（database is locked）。
+/// - `journal_mode = WAL`：预写日志，读写互不阻塞，降低前后台同时
+///   读写/写入时的锁冲突概率；数据目录会多出 `-wal`、`-shm` 两个文件，
+///   属于 SQLite 正常行为，应用关闭或 checkpoint 后会自动合并回主库。
+void configureSqliteConnection(Database db) {
+  db.execute('PRAGMA busy_timeout = 5000');
+  db.execute('PRAGMA journal_mode = WAL');
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -1723,7 +1745,10 @@ LazyDatabase _openConnection() {
       logger.debug('db', '检查锁文件时出错: $e');
     }
 
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: configureSqliteConnection,
+    );
   });
 }
 

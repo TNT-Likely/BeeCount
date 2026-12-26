@@ -14,6 +14,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
   collection: ^1.18.0
   drift: ^2.20.2
+  sqlite3: ^2.9.4
   sqlite3_flutter_libs: ^0.5.24
   path_provider: ^2.1.4
   path: ^1.9.0
