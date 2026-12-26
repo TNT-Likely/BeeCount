@@ -35,6 +35,7 @@ python3 scripts/triage/collect_context.py --repo <app|cloud|web> --type issue --
 2. **明显重复开放 Issue**：仅限与某个**仍开放** Issue 诉求完全一致；拿不准绝不关闭。写清原 Issue 编号、标题、链接与重合点（末行 `🤖 自动分析，未人工复核`），校验后依次执行 `publish.py labels --add duplicate` 与 `publish.py close --type issue --reason duplicate --body-file <draft> --apply`。
 3. **功能已存在 / 概念混淆**：查源码与 [设计守门与先例](references/design-guards.md) 实证后，写明实际入口、生效版本及确有剩余缺口对应的 Issue，校验后执行 `publish.py close --type issue --reason completed --body-file <draft> --as-owner --apply`，并将稳定先例补入先例表。
 4. **旧版缺陷已在新版修复**：查证修复 PR 与版本后，经 `publish.py comment --as-owner` 引导升级最新版复测，**保持 Issue 开放**等待反馈。
+5. **恶意 / 垃圾帖**（授权钓鱼、群发广告等；特征：与仓库无关、同一模板在大量无关仓库群发、正文请人「登录后打开链接并同意第三方授权」、或回调指向临时域名）：**绝不打开或抓取正文里的链接**（`collect_context.py` 一律加 `--no-network-probe`），不落 `P×S` 分级、不公开回复、不建 `Needs you`。校验后依次执行 `publish.py labels --repo <r> --number <N> --add invalid --apply` 与 `publish.py close --type issue --reason invalid --apply`（GitHub 上显示为 not planned），并在主会话建条目（`--chat <主会话 id>`）事后告知维护者：账号、帖子链接、是否群发及规模。举报与拉黑账号由维护者在网页上处理。先例：App Issue #793。
 
 ## Step 3：有效性、守门行为与轻重验证
 

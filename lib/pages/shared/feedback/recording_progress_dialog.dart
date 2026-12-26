@@ -35,20 +35,49 @@ class RecordingProgressDialog extends StatefulWidget {
 class _RecordingProgressDialogState extends State<RecordingProgressDialog> {
   Timer? _slowTimer;
   Timer? _bgTimer;
+  late final DateTime _createdAt;
   bool _slow = false;
   bool _showBackgroundAction = false;
 
   @override
   void initState() {
     super.initState();
+    _createdAt = DateTime.now();
     _slowTimer = Timer(const Duration(seconds: 12), () {
       if (mounted) setState(() => _slow = true);
     });
-    if (widget.onMoveToBackground != null) {
-      _bgTimer = Timer(widget.backgroundActionDelay, () {
-        if (mounted) setState(() => _showBackgroundAction = true);
-      });
+    _syncBackgroundTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecordingProgressDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.onMoveToBackground == null) !=
+            (widget.onMoveToBackground == null) ||
+        oldWidget.backgroundActionDelay != widget.backgroundActionDelay) {
+      _syncBackgroundTimer();
     }
+  }
+
+  void _syncBackgroundTimer() {
+    _bgTimer?.cancel();
+    _bgTimer = null;
+    if (widget.onMoveToBackground == null) {
+      if (_showBackgroundAction) {
+        _showBackgroundAction = false;
+      }
+      return;
+    }
+    if (_showBackgroundAction) return;
+    final elapsed = DateTime.now().difference(_createdAt);
+    final remaining = widget.backgroundActionDelay - elapsed;
+    if (remaining <= Duration.zero) {
+      _showBackgroundAction = true;
+      return;
+    }
+    _bgTimer = Timer(remaining, () {
+      if (mounted) setState(() => _showBackgroundAction = true);
+    });
   }
 
   @override

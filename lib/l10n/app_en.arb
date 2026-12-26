@@ -6305,7 +6305,7 @@
   "smartBillingReviewModeDesc": "Auto-save is on by default; enable to hold AI results in the Task Center for review",
   "smartBillingModeSummaryDefault": "Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.",
   "smartBillingModeSummaryBgAuto": "Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.",
-  "smartBillingModeSummaryFgReview": "Active: Foreground · Review before saving\nOpens the full editor for single bills or Task Center for multiple bills before writing to the ledger.",
+  "smartBillingModeSummaryFgReview": "Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.",
   "smartBillingModeSummaryBgReview": "Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.",
   "smartBillingAiStatusEnabled": "Enabled",
   "smartBillingAiStatusDisabled": "Disabled",
@@ -6785,5 +6785,48 @@
         "type": "int"
       }
     }
-  }
+  },
+  "aiTaskHomeBannerPendingWithAnomaly": "{anomalyCount} issue(s) also need attention · Tap to review",
+  "@aiTaskHomeBannerPendingWithAnomaly": {
+    "placeholders": {
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgePendingAndAnomaly": "{pendingCount} pending · {anomalyCount} issue(s)",
+  "@aiTaskBadgePendingAndAnomaly": {
+    "placeholders": {
+      "pendingCount": {
+        "type": "int"
+      },
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiOnDeviceTestStatusPassed": "Passed",
+  "aiOnDeviceTestStatusFailed": "Failed",
+  "aiOnDeviceTestInputLabel": "Test Input",
+  "aiOnDeviceTestOutputLabel": "Model Output",
+  "aiOnDeviceTestExpectedHint": "Expected: {expected}",
+  "@aiOnDeviceTestExpectedHint": {
+    "placeholders": {
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechTestInput": "Built-in Chinese sample audio ({sample})",
+  "@aiOnDeviceSpeechTestInput": {
+    "placeholders": {
+      "sample": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionTestImageLabel": "224×224 solid color test image",
+  "accountReconcileLedgerLabel": "Target Ledger",
+  "accountReconcileCategoryLabel": "Adjustment Category",
+  "accountReconcileSelectCategory": "Select Adjustment Category"
 }

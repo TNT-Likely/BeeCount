@@ -98,14 +98,28 @@ class MinePage extends ConsumerWidget {
     final aiTaskSummary = ref.watch(aiTaskSummaryProvider);
     Widget smartBillingRow() {
       Widget? trailing;
-      if (aiTaskSummary.pendingDraftCount > 0) {
+      if (aiTaskSummary.pendingDraftCount > 0 &&
+          aiTaskSummary.anomalyCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgePendingAndAnomaly(
+            aiTaskSummary.pendingDraftCount,
+            aiTaskSummary.anomalyCount,
+          ),
+          tone: BeeTone.warning,
+        );
+      } else if (aiTaskSummary.pendingDraftCount > 0) {
         trailing = BeeStatusPill(
           label: l.aiTaskBadgePending(aiTaskSummary.pendingDraftCount),
           tone: BeeTone.warning,
         );
-      } else if (aiTaskSummary.failedCount > 0) {
+      } else if (aiTaskSummary.activeCount > 0) {
         trailing = BeeStatusPill(
-          label: l.aiTaskBadgeFailed(aiTaskSummary.failedCount),
+          label: l.aiTaskBadgeRunning(aiTaskSummary.activeCount),
+          tone: BeeTone.neutral,
+        );
+      } else if (aiTaskSummary.anomalyCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgeFailed(aiTaskSummary.anomalyCount),
           tone: BeeTone.error,
         );
       }

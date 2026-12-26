@@ -9,6 +9,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
+import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
@@ -248,6 +249,97 @@ void main() {
       await tester.pumpWidget(wrap(const AiTaskCenterPage(), locale: locale));
       await tester.pumpAndSettle();
     }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('首页、我的与智能记账入口的异常与待确认计数与任务中心严格一致并实时刷新',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      HomeReminderPolicy.budgetKey: true,
+      HomeReminderPolicy.monthlyKey: '2026-12',
+      HomeReminderPolicy.annualKey: 2026,
+    });
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    // 写入 1 条 failed + 1 条 no_bill（任务中心「异常 2」）
+    await db.into(db.aiRecognitionTasks).insert(
+          AiRecognitionTasksCompanion.insert(
+            id: 'anom-failed-1',
+            sourceType: 'image',
+            status: 'failed',
+            landingMode: 'auto_book',
+            targetLedgerId: ledgerId,
+          ),
+        );
+    await db.into(db.aiRecognitionTasks).insert(
+          AiRecognitionTasksCompanion.insert(
+            id: 'anom-nobill-1',
+            sourceType: 'voice',
+            status: 'no_bill',
+            landingMode: 'auto_book',
+            targetLedgerId: ledgerId,
+          ),
+        );
+
+    await tester.pumpWidget(wrap(
+      Scaffold(
+        body: Column(
+          children: [
+            HomeReminders(
+              now: DateTime(2026, 12, 14),
+              onMonthly: (_) {},
+              onAnnual: (_) {},
+              onBudget: () {},
+              onAiTasks: () {},
+            ),
+            const Expanded(child: MinePage()),
+          ],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // 首页和我的均显示 2（与任务中心 anomalyCount=2 一致，不再停留在 failedCount=1）
+    expect(find.text('2 项 AI 识别未完成'), findsOneWidget);
+    expect(find.text('2 项未完成'), findsOneWidget);
+
+    // 再新增 1 笔待确认任务：首页与我的实时同步展示待确认 + 异常组合态
+    final pendingId = await queue.enqueueText(
+      text: '松林面馆 36.8',
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['ai'],
+      reviewBeforeSave: true,
+    );
+    await queue.waitForTask(pendingId);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 笔 AI 账单待确认'), findsOneWidget);
+    expect(find.text('另有 2 项识别异常 · 点击核对'), findsOneWidget);
+    expect(find.text('1 待确认 · 2 异常'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('开启「识别结果先进入待确认区」后说明文案明确统一进入任务中心待确认区',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrap(const SmartBillingPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('识别结果先进入待确认区'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('统一进入任务中心待确认区'), findsOneWidget);
+    expect(find.textContaining('单笔打开完整记账页'), findsNothing);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
   });

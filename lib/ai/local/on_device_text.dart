@@ -9,7 +9,21 @@ typedef LocalGenerate = Future<LocalTextGeneration> Function({
   required String grammar,
   required int maxTokens,
   required int context,
+  Duration timeout,
 });
+
+/// 本机文本模型自检结果（包含测试输入与实际模型输出）。
+class OnDeviceTextTestResult {
+  const OnDeviceTextTestResult({
+    required this.prompt,
+    required this.output,
+    required this.elapsedMs,
+  });
+
+  final String prompt;
+  final String output;
+  final int elapsedMs;
+}
 
 /// Maps the existing Agent messages and tool schemas to Qwen's tool template
 /// and returns the same deltas the Agent consumes from cloud providers.
@@ -20,25 +34,57 @@ class OnDeviceText {
 
   final LocalGenerate _generate;
 
-  Future<String> chat(String prompt, String? systemPrompt) async {
-    final generation = await _generate(
-      prompt: _chatTemplate([
-        if (systemPrompt != null) ('system', _escape(systemPrompt)),
-        ('user', _escape(prompt)),
-      ]),
-      grammar: '',
-      maxTokens: 768,
-      context: 4096,
-    );
-    return generation.result;
+  Future<String> chat(
+    String prompt,
+    String? systemPrompt, {
+    int maxTokens = 768,
+    int? context,
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    final formatted = _chatTemplate([
+      if (systemPrompt != null) ('system', _escape(systemPrompt)),
+      ('user', _escape(prompt)),
+    ]);
+    final effectiveContext = context ?? (formatted.length > 1500 ? 4096 : 2048);
+    final clock = Stopwatch()..start();
+    logger.info('OnDeviceAI', '开始本机文本推理', {
+      'promptChars': formatted.length,
+      'context': effectiveContext,
+      'maxTokens': maxTokens,
+      'timeoutMs': timeout.inMilliseconds,
+    });
+    try {
+      final generation = await _generate(
+        prompt: formatted,
+        grammar: '',
+        maxTokens: maxTokens,
+        context: effectiveContext,
+        timeout: timeout,
+      );
+      final text = await generation.result;
+      logger.info('OnDeviceAI', '本机文本推理完成', {
+        'elapsedMs': clock.elapsedMilliseconds,
+        'chars': text.length,
+      });
+      return text;
+    } on LocalInferenceError catch (error) {
+      logger.warning('OnDeviceAI', '本机文本推理失败', {
+        'reason': error.name,
+        'elapsedMs': clock.elapsedMilliseconds,
+      });
+      rethrow;
+    }
   }
 
-  Future<void> test() async {
+  static const testPrompt = '请调用 beecount_test，参数 value 必须是 ok。';
+
+  Future<OnDeviceTextTestResult> test() async {
+    final clock = Stopwatch()..start();
     final reply = await stream(
       messages: const [
         {
           'role': 'user',
-          'content': '请调用 beecount_test，参数 value 必须是 ok。',
+          'content': testPrompt,
         },
       ],
       tools: const [
@@ -63,12 +109,20 @@ class OnDeviceText {
     ).single;
     final delta = (reply['choices'] as List).single['delta'] as Map;
     final calls = delta['tool_calls'] as List?;
-    if (calls == null ||
-        calls.length != 1 ||
-        jsonDecode(calls.single['function']['arguments'] as String)['value'] !=
-            'ok') {
+    if (calls == null || calls.length != 1) {
       throw LocalInferenceError.generationFailed;
     }
+    final fn = calls.single['function'] as Map;
+    final fnName = fn['name'] as String? ?? 'beecount_test';
+    final rawArgs = fn['arguments'] as String? ?? '{}';
+    if (jsonDecode(rawArgs)['value'] != 'ok') {
+      throw LocalInferenceError.generationFailed;
+    }
+    return OnDeviceTextTestResult(
+      prompt: testPrompt,
+      output: '$fnName($rawArgs)',
+      elapsedMs: clock.elapsedMilliseconds,
+    );
   }
 
   Stream<Map<String, dynamic>> stream({

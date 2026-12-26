@@ -11389,7 +11389,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingModeSummaryBgAuto => '当前生效：后台静默执行 · 自动入账\n提交后立即返回原页，后台完成自动记账并通知；异常项留存任务中心可重试。';
 
   @override
-  String get smartBillingModeSummaryFgReview => '当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，单笔打开完整记账页核对保存，多笔进任务中心处理。';
+  String get smartBillingModeSummaryFgReview => '当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，统一进入任务中心待确认区核对后一键或编辑入账。';
 
   @override
   String get smartBillingModeSummaryBgReview => '当前生效：后台静默执行 · 待确认区核对\n提交秒返不阻塞，后台完成后首页提醒；集中核对原图/原文后一键或编辑入账。';
@@ -12015,6 +12015,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String assetCompositionGroupCount(int count) {
     return '$count 大分组';
   }
+
+  @override
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount) {
+    return '另有 $anomalyCount 项识别异常 · 点击核对';
+  }
+
+  @override
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount) {
+    return '$pendingCount 待确认 · $anomalyCount 异常';
+  }
+
+  @override
+  String get aiOnDeviceTestStatusPassed => '测试通过';
+
+  @override
+  String get aiOnDeviceTestStatusFailed => '测试失败';
+
+  @override
+  String get aiOnDeviceTestInputLabel => '测试输入';
+
+  @override
+  String get aiOnDeviceTestOutputLabel => '模型输出';
+
+  @override
+  String aiOnDeviceTestExpectedHint(String expected) {
+    return '预期：$expected';
+  }
+
+  @override
+  String aiOnDeviceSpeechTestInput(String sample) {
+    return '内置中文示例音频（$sample）';
+  }
+
+  @override
+  String get aiOnDeviceVisionTestImageLabel => '224×224 纯色测试图';
+
+  @override
+  String get accountReconcileLedgerLabel => '记入账本';
+
+  @override
+  String get accountReconcileCategoryLabel => '平账分类';
+
+  @override
+  String get accountReconcileSelectCategory => '选择平账分类';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -23402,7 +23446,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingModeSummaryBgAuto => '目前生效：背景靜默執行 · 自動入帳\n提交後立即返回原頁，背景完成自動記帳並通知；異常項留存任務中心可重試。';
 
   @override
-  String get smartBillingModeSummaryFgReview => '目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫帳本，單筆開啟完整記帳頁核對儲存，多筆進任務中心處理。';
+  String get smartBillingModeSummaryFgReview => '目前生效：前景辨識 · 先入待確認區\n辨識完成後不直接寫入帳本，統一進入任務中心待確認區核對後一鍵或編輯入帳。';
 
   @override
   String get smartBillingModeSummaryBgReview => '目前生效：背景靜默執行 · 待確認區核對\n提交即返不阻塞，背景完成後首頁提醒；集中核對原圖/原文後一鍵或編輯入帳。';
@@ -24028,4 +24072,48 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String assetCompositionGroupCount(int count) {
     return '$count 大分組';
   }
+
+  @override
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount) {
+    return '另有 $anomalyCount 項辨識異常 · 點擊核對';
+  }
+
+  @override
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount) {
+    return '$pendingCount 待確認 · $anomalyCount 異常';
+  }
+
+  @override
+  String get aiOnDeviceTestStatusPassed => '測試通過';
+
+  @override
+  String get aiOnDeviceTestStatusFailed => '測試失敗';
+
+  @override
+  String get aiOnDeviceTestInputLabel => '測試輸入';
+
+  @override
+  String get aiOnDeviceTestOutputLabel => '模型輸出';
+
+  @override
+  String aiOnDeviceTestExpectedHint(String expected) {
+    return '預期：$expected';
+  }
+
+  @override
+  String aiOnDeviceSpeechTestInput(String sample) {
+    return '內建中文範例音訊（$sample）';
+  }
+
+  @override
+  String get aiOnDeviceVisionTestImageLabel => '224×224 純色測試圖';
+
+  @override
+  String get accountReconcileLedgerLabel => '記入帳本';
+
+  @override
+  String get accountReconcileCategoryLabel => '平帳分類';
+
+  @override
+  String get accountReconcileSelectCategory => '選擇平帳分類';
 }

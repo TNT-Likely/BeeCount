@@ -44,6 +44,7 @@ _CLOSE_REASON_TO_GH = {
     "duplicate": "duplicate",
     "completed": "completed",
     "wontfix": "not planned",
+    "invalid": "not planned",
 }
 
 
@@ -648,7 +649,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_close.add_argument(
         "--reason",
         required=True,
-        choices=("duplicate", "completed", "wontfix"),
+        choices=("duplicate", "completed", "wontfix", "invalid"),
         help="Closure reason.",
     )
     p_close.add_argument("--body-file", help="Optional closing comment markdown file.")

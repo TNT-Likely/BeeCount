@@ -71,8 +71,8 @@ void main() {
     }
 
     expect(appId, 'com.tntlikely.beecount.qa');
-    const appVersion = '4.2.0';
-    const cloudVersion = '1.12.0';
+    const appVersion = '4.3.0';
+    const cloudVersion = '1.13.0';
     final pkg = await PackageInfo.fromPlatform();
     expect(pkg.packageName, appId);
     expect(pkg.version, appVersion);
@@ -182,8 +182,8 @@ void main() {
     await binding.takeScreenshot('01-matched-sync-page');
     pass('V01', 'App $appVersion 与 Cloud $cloudVersion 匹配，云同步页无升级提示，且 X-BeeCount-App-Version 刷新了服务端设备版本。');
 
-    // 2. App 先升级后，连接仍在服务的 Cloud 1.11.0。
-    await setServerPolicy(version: '1.11.0', minApp: '4.0.0', recApp: '4.1.0');
+    // 2. App 先升级后，连接仍在服务的 Cloud 1.12.0。
+    await setServerPolicy(version: '1.12.0', minApp: '4.0.0', recApp: '4.2.0');
     await container.refresh(beecountCloudServerInfoProvider.future);
     await container.refresh(cloudVersionCompatibilityProvider.future);
     await waitFor(find.text('建议升级 BeeCount Cloud'));
@@ -213,7 +213,7 @@ void main() {
     await tap(find.text('知道了'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('建议升级 BeeCount Cloud'), findsNothing);
-    pass('V02', 'Cloud 1.11.0 触发建议升级提示，首页一次性卡片点击「知道了」后持久化关闭，同步保持放行（19.80 正常上云）。');
+    pass('V02', 'Cloud 1.12.0 触发建议升级提示，首页一次性卡片点击「知道了」后持久化关闭，同步保持放行（19.80 正常上云）。');
 
     // 3. Cloud 低于最低版本（1.9.0）：强提示 + 暂停云同步 + 本地记账正常
     await setServerPolicy(version: '1.9.0', minApp: '4.0.0', recApp: '4.0.0');
@@ -242,8 +242,8 @@ void main() {
     expect((await repo.getTransactionById(tx3Id))?.amount, 31.0);
     pass('V03', 'Cloud 1.9.0 低于最低要求时暂停云同步并展示强提示，本地新建 31.00 仍正常写入本地库且未误推云端。');
 
-    // 4. 服务端要求更新 App（HTTP 426：Cloud 1.12.0, min_app=9.0.0）
-    await setServerPolicy(version: '1.12.0', minApp: '9.0.0', recApp: '9.1.0');
+    // 4. 服务端要求更新 App（HTTP 426：Cloud 1.13.0, min_app=9.0.0）
+    await setServerPolicy(version: cloudVersion, minApp: '9.0.0', recApp: '9.1.0');
     Object? caught426;
     try {
       await cloud.pushChanges(changes: [

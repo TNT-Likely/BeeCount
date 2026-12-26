@@ -288,10 +288,12 @@ void main() {
     await tester.tap(find.text(l.accountReconcileUpdateMarketValue));
     await tester.pumpAndSettle();
 
-    // 目标账本芯片绝不落入他人共享账本（应落入本人个人账本 id=1）
-    final ledgerChip = tester.widget<BeeChoiceChip>(
-        find.byKey(const ValueKey('reconcile-ledger-chip')));
-    expect(ledgerChip.label, l.accountReconcileTargetLedger('日常个人账本'));
+    // 目标账本行绝不落入他人共享账本（应落入本人个人账本 id=1）
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('reconcile-ledger-chip')),
+            matching: find.text('日常个人账本')),
+        findsOneWidget);
 
     // 输入新市值 53200
     await tester.enterText(
@@ -307,23 +309,34 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('reconcile-ledger-option-2')));
     await tester.pumpAndSettle();
     expect(
-        tester
-            .widget<BeeChoiceChip>(
-                find.byKey(const ValueKey('reconcile-ledger-chip')))
-            .label,
-        l.accountReconcileTargetLedger('投资个人账本'));
+        find.descendant(
+            of: find.byKey(const ValueKey('reconcile-ledger-chip')),
+            matching: find.text('投资个人账本')),
+        findsOneWidget);
 
-    // 切换分类到「投资收益」
+    // 切换分类到「投资收益」（复用通用分类选择器 CategorySelectorDialog / BeeCategoryPicker）
     await tester
         .ensureVisible(find.byKey(const ValueKey('reconcile-category-chip')));
     await tester.tap(find.byKey(const ValueKey('reconcile-category-chip')));
     await tester.pumpAndSettle();
-    await tester
-        .tap(find.byKey(ValueKey('reconcile-category-option-$gainCat')));
+    expect(find.byType(BeeCategoryPicker), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(BeeCategoryPicker),
+      matching: find.text('投资收益'),
+    ));
     await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('reconcile-category-chip')),
+            matching: find.text('投资收益')),
+        findsOneWidget);
 
+    // 确认按钮全宽铺满，不再居中缩成窄胶囊
     final confirm = find.text(l.accountBalanceAdjustmentConfirmCreate);
     await tester.ensureVisible(confirm);
+    final confirmBtnFinder = find.ancestor(
+        of: confirm, matching: find.byType(BeeButton));
+    expect(tester.getSize(confirmBtnFinder).width, greaterThan(280));
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     await waitDetailLoaded(tester);
@@ -571,18 +584,45 @@ void main() {
     expect(find.text(l.accountReconcileCreateDescIncludeBoth('平账')),
         findsOneWidget);
 
-    // 打开分类选择：已有「平账」分类被去重，只剩默认项
+    // 打开通用分类选择器：已有「平账」分类被去重，只剩默认项，并支持选中后切回默认「平账」
     await tester.tap(find.byKey(const ValueKey('reconcile-category-chip')));
     await tester.pumpAndSettle();
+    expect(find.byType(BeeCategoryPicker), findsOneWidget);
     expect(
         find.descendant(
-          of: find.byType(BeeSheet).last,
+          of: find.byType(BeeCategoryPicker),
           matching: find.text('平账'),
         ),
         findsOneWidget);
-    expect(find.text('投资收益'), findsOneWidget);
-    await tester.tap(find.byType(CloseButton).last);
+    expect(
+        find.descendant(
+          of: find.byType(BeeCategoryPicker),
+          matching: find.text('投资收益'),
+        ),
+        findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(BeeCategoryPicker),
+      matching: find.text('投资收益'),
+    ));
     await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('reconcile-category-chip')),
+            matching: find.text('投资收益')),
+        findsOneWidget);
+    // 再次打开切回默认「平账」
+    await tester.tap(find.byKey(const ValueKey('reconcile-category-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(BeeCategoryPicker),
+      matching: find.text('平账'),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('reconcile-category-chip')),
+            matching: find.text('平账')),
+        findsOneWidget);
     await tester.tap(find.byType(CloseButton).last);
     await tester.pumpAndSettle();
     await close(tester);

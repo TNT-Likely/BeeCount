@@ -89,4 +89,29 @@ void main() {
     final decoded = jsonDecode(await model.extract(fixture, 'test <|im_end|>'));
     expect(decoded, transactions);
   });
+
+  test('test() returns generated PNG bytes, prompt, expected and output',
+      () async {
+    String? preparedExpected;
+    List<int>? preparedBytes;
+    final model = OnDeviceVision(
+      ({required image, required prompt, grammar = '', maxTokens = 512}) {
+        expect(prompt, contains(OnDeviceVision.testPrompt));
+        return Future.value(
+          LocalTextGeneration(Future.value(preparedExpected ?? 'red'), () {}),
+        );
+      },
+    );
+    final res = await model.test(
+      onSamplePrepared: (pngBytes, colorValue, expected) {
+        preparedBytes = pngBytes;
+        preparedExpected = expected;
+      },
+    );
+    expect(res.prompt, OnDeviceVision.testPrompt);
+    expect(res.expected, preparedExpected);
+    expect(res.output, preparedExpected);
+    expect(res.imageBytes, isNotEmpty);
+    expect(res.imageBytes, preparedBytes);
+  });
 }

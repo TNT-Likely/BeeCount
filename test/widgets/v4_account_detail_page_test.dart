@@ -314,15 +314,19 @@ void main() {
         isTrue);
     expect(
         tester
-            .widget<BeeChoiceChip>(
-                find.byKey(const ValueKey('reconcile-exclude-stats-chip')))
-            .selected,
+            .widget<Semantics>(find.ancestor(
+                of: find.byKey(const ValueKey('reconcile-exclude-stats-chip')),
+                matching: find.byType(Semantics)).first)
+            .properties
+            .checked,
         isTrue);
     expect(
         tester
-            .widget<BeeChoiceChip>(
-                find.byKey(const ValueKey('reconcile-exclude-budget-chip')))
-            .selected,
+            .widget<Semantics>(find.ancestor(
+                of: find.byKey(const ValueKey('reconcile-exclude-budget-chip')),
+                matching: find.byType(Semantics)).first)
+            .properties
+            .checked,
         isTrue);
 
     // 非有限数拦截
