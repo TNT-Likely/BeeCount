@@ -165,6 +165,10 @@ class BeePromotionDialog extends StatelessWidget {
                     if (joinBetaLabel != null && onJoinBeta != null)
                       TextButton(
                         onPressed: onJoinBeta,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(ctx).colorScheme.onSurface,
+                          backgroundColor: themeColor.withValues(alpha: 0.12),
+                        ),
                         child: Text(joinBetaLabel),
                       ),
                   ],

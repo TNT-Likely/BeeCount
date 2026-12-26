@@ -171,14 +171,14 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
     final showUpdateRow = !platform.isIOS && !platform.isGooglePlay;
     final rate = profile?.rateLimit;
     final products = [
-      (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
-      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS)),
       (
         sunkeptPromo(context),
         buildPromoTexts(context, l.aboutSunkept,
             betaGuide: l.aboutSunkeptAndroidBetaGuide,
             joinBetaButton: l.aboutSunkeptJoinAndroidBeta),
       ),
+      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS)),
+      (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
     ];
     String communitySubtitle() {
       if (community.loading) return l.githubTokenVerifying;

@@ -372,9 +372,14 @@ void main() {
     ]);
     await tap(t, const ValueKey('support-development'));
     expect(platform.opened.last.path.endsWith('README_EN.md'), isTrue);
+    final sunkeptCard =
+        find.byKey(const ValueKey('support-product-6849099530'));
+    final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
     final beeAssetsCard =
         find.byKey(const ValueKey('support-product-6763686675'));
-    final beeDnsCard = find.byKey(const ValueKey('support-product-6757992815'));
+    expect(t.getTopLeft(sunkeptCard).dy, lessThan(t.getTopLeft(beeDnsCard).dy));
+    expect(
+        t.getTopLeft(beeDnsCard).dy, lessThan(t.getTopLeft(beeAssetsCard).dy));
     expect(
         find.descendant(of: beeAssetsCard, matching: find.text('Open Source')),
         findsOneWidget);
@@ -412,7 +417,7 @@ void main() {
             matching: find.text('開源')),
         findsOneWidget);
   });
-  check('Sunkept recommendation guides testers and prepares a localized email',
+  check('Android Sunkept guide prepares a localized beta application email',
       (t) async {
     platform.useRealProductDialog = true;
     final messenger = t.binding.defaultBinaryMessenger;
@@ -465,6 +470,22 @@ void main() {
     }
     expect(launched, hasLength(9));
   });
+  testWidgets('iOS Sunkept recommendation opens the App Store', (tester) async {
+    platform.ios = true;
+    platform.useRealProductDialog = true;
+    await host(tester, const AboutPage());
+    await tester.pumpAndSettle();
+    await tap(tester, const ValueKey('support-product-6849099530'));
+    expect(find.text(l.aboutSunkeptIntro), findsOneWidget);
+    expect(find.text(l.aboutSunkeptAndroidBetaGuide), findsNothing);
+    expect(find.text(l.aboutSunkeptJoinAndroidBeta), findsNothing);
+    expect(find.text(l.productPromoEmailButton), findsNothing);
+    await tester
+        .tap(find.widgetWithText(FilledButton, l.productPromoOpenStore));
+    await tester.pumpAndSettle();
+    expect(launched.single, 'https://apps.apple.com/app/id6849099530');
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   check('assets menu entry shows open-source badge and opens intro dialog',
       (t) async {
     await host(
