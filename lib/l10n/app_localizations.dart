@@ -21211,7 +21211,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingModeSummaryFgReview.
   ///
   /// In en, this message translates to:
-  /// **'Active: Foreground · Review before saving\nOpens the full editor for single bills or Task Center for multiple bills before writing to the ledger.'**
+  /// **'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.'**
   String get smartBillingModeSummaryFgReview;
 
   /// No description provided for @smartBillingModeSummaryBgReview.
@@ -22299,6 +22299,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} groups'**
   String assetCompositionGroupCount(int count);
+
+  /// No description provided for @aiTaskHomeBannerPendingWithAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'{anomalyCount} issue(s) also need attention · Tap to review'**
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount);
+
+  /// No description provided for @aiTaskBadgePendingAndAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'{pendingCount} pending · {anomalyCount} issue(s)'**
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount);
+
+  /// No description provided for @aiOnDeviceTestStatusPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get aiOnDeviceTestStatusPassed;
+
+  /// No description provided for @aiOnDeviceTestStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiOnDeviceTestStatusFailed;
+
+  /// No description provided for @aiOnDeviceTestInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Input'**
+  String get aiOnDeviceTestInputLabel;
+
+  /// No description provided for @aiOnDeviceTestOutputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Output'**
+  String get aiOnDeviceTestOutputLabel;
+
+  /// No description provided for @aiOnDeviceTestExpectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {expected}'**
+  String aiOnDeviceTestExpectedHint(String expected);
+
+  /// No description provided for @aiOnDeviceSpeechTestInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in Chinese sample audio ({sample})'**
+  String aiOnDeviceSpeechTestInput(String sample);
+
+  /// No description provided for @aiOnDeviceVisionTestImageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'224×224 solid color test image'**
+  String get aiOnDeviceVisionTestImageLabel;
+
+  /// No description provided for @accountReconcileLedgerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Ledger'**
+  String get accountReconcileLedgerLabel;
+
+  /// No description provided for @accountReconcileCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustment Category'**
+  String get accountReconcileCategoryLabel;
+
+  /// No description provided for @accountReconcileSelectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Adjustment Category'**
+  String get accountReconcileSelectCategory;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

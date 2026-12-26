@@ -11469,7 +11469,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingModeSummaryBgAuto => 'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.';
 
   @override
-  String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nOpens the full editor for single bills or Task Center for multiple bills before writing to the ledger.';
+  String get smartBillingModeSummaryFgReview => 'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.';
 
   @override
   String get smartBillingModeSummaryBgReview => 'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.';
@@ -12095,4 +12095,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String assetCompositionGroupCount(int count) {
     return '$count groups';
   }
+
+  @override
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount) {
+    return '$anomalyCount issue(s) also need attention · Tap to review';
+  }
+
+  @override
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount) {
+    return '$pendingCount pending · $anomalyCount issue(s)';
+  }
+
+  @override
+  String get aiOnDeviceTestStatusPassed => 'Passed';
+
+  @override
+  String get aiOnDeviceTestStatusFailed => 'Failed';
+
+  @override
+  String get aiOnDeviceTestInputLabel => 'Test Input';
+
+  @override
+  String get aiOnDeviceTestOutputLabel => 'Model Output';
+
+  @override
+  String aiOnDeviceTestExpectedHint(String expected) {
+    return 'Expected: $expected';
+  }
+
+  @override
+  String aiOnDeviceSpeechTestInput(String sample) {
+    return 'Built-in Chinese sample audio ($sample)';
+  }
+
+  @override
+  String get aiOnDeviceVisionTestImageLabel => '224×224 solid color test image';
+
+  @override
+  String get accountReconcileLedgerLabel => 'Target Ledger';
+
+  @override
+  String get accountReconcileCategoryLabel => 'Adjustment Category';
+
+  @override
+  String get accountReconcileSelectCategory => 'Select Adjustment Category';
 }

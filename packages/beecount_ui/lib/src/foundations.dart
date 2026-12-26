@@ -34,6 +34,11 @@ ThemeData beeTheme(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: cards.canvas,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+          color: accent,
+          linearTrackColor: cards.soft,
+          circularTrackColor: cards.soft,
+          refreshBackgroundColor: cards.surface),
       appBarTheme: AppBarTheme(
           backgroundColor: cards.canvas, surfaceTintColor: Colors.transparent),
       navigationBarTheme: NavigationBarThemeData(
@@ -553,10 +558,15 @@ class BeeEmptyState extends StatelessWidget {
 
 class BeeProgress extends StatelessWidget {
   const BeeProgress(
-      {super.key, required this.value, required this.label, this.trailing});
+      {super.key,
+      required this.value,
+      required this.label,
+      this.trailing,
+      this.semanticsLabel});
   final double? value;
   final String label;
   final String? trailing;
+  final String? semanticsLabel;
   @override
   Widget build(BuildContext context) => Column(children: [
         Row(children: [
@@ -566,12 +576,14 @@ class BeeProgress extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         LinearProgressIndicator(
+            color: Theme.of(context).colorScheme.primary,
             backgroundColor: BeeCardTheme.of(context).soft,
             value: value == null
                 ? null
                 : value!.isFinite
                     ? value!.clamp(0, 1)
                     : 0,
+            semanticsLabel: semanticsLabel ?? label,
             borderRadius: BorderRadius.circular(4),
             minHeight: 5)
       ]);
@@ -847,7 +859,14 @@ ThemeData applyBeeCardTheme(ThemeData source) {
     colorScheme: source.colorScheme.copyWith(
         surface: cards.surface,
         onPrimary: contrast,
+        secondaryContainer: cards.soft,
+        onSecondaryContainer: source.colorScheme.onSurface,
         outlineVariant: cards.divider),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: source.colorScheme.primary,
+        linearTrackColor: cards.soft,
+        circularTrackColor: cards.soft,
+        refreshBackgroundColor: cards.surface),
     appBarTheme: source.appBarTheme.copyWith(
         backgroundColor: cards.canvas,
         surfaceTintColor: Colors.transparent,

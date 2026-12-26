@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
 import '../pages/ai/task_center/ai_task_center_page.dart';
-import '../pages/ai/task_center/ai_task_editor_launcher.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
 import '../services/ai/task_center/ai_task_models.dart';
 import '../services/ai/task_center/ai_task_providers.dart';
@@ -41,7 +40,8 @@ class VoiceBillingHelper {
       final aiConfig = ref.read(aiConfigProvider);
       if (!aiConfig.enabled) {
         if (!context.mounted) return;
-        showBeeToast(context, l10n.fabActionVoiceDisabled);
+        showBeeToast(context, l10n.fabActionVoiceDisabled,
+            tone: BeeTone.warning);
         return;
       }
 
@@ -59,7 +59,29 @@ class VoiceBillingHelper {
             context,
             localSpeech
                 ? l10n.aiOnDeviceSpeechRecovery
-                : l10n.fabActionVoiceDisabled);
+                : l10n.fabActionVoiceDisabled,
+            tone: BeeTone.warning);
+        return;
+      }
+
+      // 语音记账在转写后还需要文本模型提取账单；未配置时提前提醒，避免录完才报错。
+      final textProvider = await AIProviderManager.getProviderForCapability(
+        AICapabilityType.text,
+      );
+      final localText = textProvider?.isOnDevice == true;
+      final textReady = localText
+          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.text)
+          : textProvider?.isValid == true;
+      if (!textReady) {
+        if (!context.mounted) return;
+        showBeeToast(
+          context,
+          localText
+              ? l10n.aiOnDeviceRecovery
+              : l10n.aiProviderNotConfiguredText,
+          tone: BeeTone.warning,
+          duration: const Duration(seconds: 4),
+        );
         return;
       }
 
@@ -203,6 +225,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
   final _saving = ValueNotifier(false);
   String? _status;
   String? _recognizedText;
+  String? _errorMessage;
   int _duration = 0;
   double _amplitude = 0.0;
   DateTime? _lastSoundTime;
@@ -295,8 +318,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           _stopAndProcess();
         } else {
           final l10n = AppLocalizations.of(context);
-          Navigator.of(context).pop();
-          showBeeToast(context, l10n.voiceRecordingNoSpeech);
+          _popWithToast(l10n.voiceRecordingNoSpeech);
         }
         return;
       }
@@ -368,8 +390,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           timer.cancel();
           if (mounted) {
             final l10n = AppLocalizations.of(context);
-            Navigator.of(context).pop();
-            showBeeToast(context, l10n.voiceRecordingNoSpeech);
+            _popWithToast(l10n.voiceRecordingNoSpeech);
           }
         }
       } else {
@@ -458,6 +479,21 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
   String? _activeTaskId;
   bool _movedToBackground = false;
 
+  /// 关闭语音弹窗并在根 Overlay 上弹出轻提示（避免 pop 后用失效 context 或
+  /// NavigatorState.context 找不到 Overlay 导致提示被静默吞掉）。
+  void _popWithToast(
+    String message, {
+    BeeTone tone = BeeTone.neutral,
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    final nav = Navigator.of(context);
+    final overlay = Navigator.of(context, rootNavigator: true).overlay;
+    nav.pop();
+    if (overlay != null) {
+      showBeeToastOnOverlay(overlay, message, tone: tone, duration: duration);
+    }
+  }
+
   Future<void> _stopAndProcess() async {
     if (!_isRecording) return;
 
@@ -465,9 +501,12 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     final backgroundMode = ref.read(smartBillingBackgroundModeProvider);
     final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
     _saving.value = false;
+    _activeTaskId = null;
+    _movedToBackground = false;
     setState(() {
       _isRecording = false;
       _isProcessing = !backgroundMode;
+      _errorMessage = null;
       _status = l10n.voiceRecordingProcessing;
     });
 
@@ -491,13 +530,17 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         ],
         reviewBeforeSave: reviewMode,
       );
-      _activeTaskId = taskId;
+      if (mounted) {
+        setState(() {
+          _activeTaskId = taskId;
+        });
+      } else {
+        _activeTaskId = taskId;
+      }
 
       if (backgroundMode) {
         if (!mounted) return;
-        Navigator.of(context).pop();
-        showBeeToast(
-          context,
+        _popWithToast(
           reviewMode
               ? l10n.aiTaskToastQueuedReview
               : l10n.aiTaskToastQueuedAuto,
@@ -525,14 +568,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         final pending = done.pendingDrafts;
         nav.pop();
         if (!nav.mounted) return;
-        if (pending.length == 1) {
-          await AiTaskEditorLauncher.openDraftInEditor(
-            nav.context,
-            ref,
-            item: done,
-            draft: pending.first,
-          );
-        } else if (pending.isNotEmpty) {
+        if (pending.isNotEmpty) {
           await nav.push(
             MaterialPageRoute<void>(
               builder: (_) => AiTaskCenterPage(
@@ -546,36 +582,45 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       }
 
       if (done.task.status == AiTaskStatus.autoBooked) {
-        nav.pop();
-        if (!nav.mounted) return;
-        final count = done.drafts.length;
-        final toast = count > 1
-            ? '${l10n.voiceRecordingSuccess} × $count'
-            : l10n.voiceRecordingSuccess;
-        showBeeToast(nav.context, toast, tone: BeeTone.success);
+        final drafts = done.drafts;
+        if (drafts.isEmpty) {
+          _popWithToast(l10n.voiceRecordingSuccess, tone: BeeTone.success);
+          return;
+        }
+        final first = drafts.first;
+        final typeText =
+            first.type == 'income' ? l10n.aiTypeIncome : l10n.aiTypeExpense;
+        final total = drafts.fold<double>(0, (s, d) => s + d.amount.abs());
+        final amountStr = total.toStringAsFixed(2);
+        final toast = drafts.length > 1
+            ? '${l10n.aiOcrSuccess(typeText, amountStr)} × ${drafts.length}'
+            : l10n.aiOcrSuccess(typeText, amountStr);
+        _popWithToast(toast, tone: BeeTone.success);
         return;
       }
 
       if (done.task.status == AiTaskStatus.noBill) {
-        nav.pop();
-        if (!nav.mounted) return;
         final msg = recognizedText != null && recognizedText.isNotEmpty
             ? l10n.voiceRecordingNoInfoDetected(recognizedText)
             : l10n.voiceRecordingNoInfo;
-        showBeeToast(nav.context, msg, tone: BeeTone.warning);
+        _popWithToast(
+          msg,
+          tone: BeeTone.warning,
+          duration: const Duration(seconds: 4),
+        );
         return;
       }
 
       setState(() {
         _isProcessing = false;
-        _status = l10n.voiceRecordingRecognizeFailed(
+        _errorMessage = l10n.voiceRecordingRecognizeFailed(
             done.task.errorMessage ?? l10n.aiOcrCheckLog);
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _status = l10n.voiceRecordingRecognizeFailed(e.toString());
+        _errorMessage = l10n.voiceRecordingRecognizeFailed(e.toString());
       });
     } finally {
       try {
@@ -740,17 +785,12 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
                 ref.read(aiTaskQueueServiceProvider).detachWaiter(taskId);
                 final reviewMode =
                     ref.read(smartBillingReviewBeforeSaveProvider);
-                final nav = Navigator.of(context);
-                nav.pop();
-                if (nav.mounted) {
-                  showBeeToast(
-                    nav.context,
-                    reviewMode
-                        ? l10n.aiTaskToastQueuedReview
-                        : l10n.aiTaskToastQueuedAuto,
-                    tone: BeeTone.neutral,
-                  );
-                }
+                _popWithToast(
+                  reviewMode
+                      ? l10n.aiTaskToastQueuedReview
+                      : l10n.aiTaskToastQueuedAuto,
+                  tone: BeeTone.neutral,
+                );
               },
       );
     }
@@ -759,12 +799,23 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_isProcessing) ...[
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(_status ?? l10n.voiceRecordingProcessing),
-            if (_recognizedText != null) ...[
-              const SizedBox(height: 16),
+          if (_errorMessage != null) ...[
+            BeeLineIcon(
+              'CircleAlert',
+              size: 36,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: BeeTokens.textPrimary(context),
+              ),
+            ),
+            if (_recognizedText != null && _recognizedText!.isNotEmpty) ...[
+              const SizedBox(height: 12),
               _buildRecognizedTextBlock(),
             ],
           ] else if (_isHoldToTalk) ...[
@@ -780,15 +831,35 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       ),
       actions: [
         // 自动检测模式提供「完成」按钮手动结束；按住说话靠松手结束，不需要。
-        if (_isRecording && !_isHoldToTalk)
+        if (_errorMessage == null && _isRecording && !_isHoldToTalk)
           TextButton(
             onPressed: _stopAndProcess,
             child: Text(l10n.commonFinish),
           ),
+        if (!_isProcessing && _errorMessage != null && _activeTaskId != null)
+          TextButton(
+            onPressed: () {
+              final taskId = _activeTaskId;
+              final nav = Navigator.of(context);
+              nav.pop();
+              if (!nav.mounted) return;
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AiTaskCenterPage(
+                    initialTab: AiTaskCenterTab.anomaly,
+                    focusTaskId: taskId,
+                  ),
+                ),
+              );
+            },
+            child: Text(l10n.aiTaskCenterTitle),
+          ),
         if (!_isProcessing)
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.commonCancel),
+            child: Text(
+              _errorMessage != null ? l10n.commonClose : l10n.commonCancel,
+            ),
           ),
       ],
     );

@@ -151,8 +151,8 @@ Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
     return await Login2FAChallengeDialog.show(ctx, request);
   };
 
-  runApp(ProviderScope(
-    parent: container,
+  runApp(UncontrolledProviderScope(
+    container: container,
     child: const MainApp(),
   ));
 }

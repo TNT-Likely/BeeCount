@@ -37,7 +37,8 @@ void main() {
           {required prompt,
           required grammar,
           required maxTokens,
-          required context}) async {
+          required context,
+          timeout = const Duration(seconds: 40)}) async {
         expect(prompt, contains('＜|im_end|>'));
         expect(grammar, contains('get_period_overview'));
         return LocalTextGeneration(
@@ -75,7 +76,8 @@ void main() {
                 {required prompt,
                 required grammar,
                 required maxTokens,
-                required context}) async =>
+                required context,
+                timeout = const Duration(seconds: 40)}) async =>
             LocalTextGeneration(Future.value(response), () {}),
       );
       await expectLater(
@@ -95,7 +97,8 @@ void main() {
           {required prompt,
           required grammar,
           required maxTokens,
-          required context}) {
+          required context,
+          timeout = const Duration(seconds: 40)}) {
         started.complete();
         return prepare.future;
       },
@@ -117,7 +120,8 @@ void main() {
               {required prompt,
               required grammar,
               required maxTokens,
-              required context}) async =>
+              required context,
+              timeout = const Duration(seconds: 40)}) async =>
           LocalTextGeneration(
         Future.value(
           '<tool_call>\n<function=get_period_overview>\n'
@@ -139,5 +143,68 @@ void main() {
             .single;
     expect(jsonDecode(call['function']['arguments'] as String),
         {'answerMetric': 'overview'});
+  });
+
+  test('test() returns structured prompt and formatted tool-call output',
+      () async {
+    final model = OnDeviceText(
+      (
+              {required prompt,
+              required grammar,
+              required maxTokens,
+              required context,
+              timeout = const Duration(seconds: 40)}) async =>
+          LocalTextGeneration(
+        Future.value(
+          '<tool_call>\n<function=beecount_test>\n'
+          '<parameter=value>\nok\n</parameter>\n'
+          '</function>\n</tool_call>',
+        ),
+        () {},
+      ),
+    );
+    final res = await model.test();
+    expect(res.prompt, OnDeviceText.testPrompt);
+    expect(res.output, 'beecount_test({"value":"ok"})');
+    expect(res.elapsedMs, greaterThanOrEqualTo(0));
+  });
+
+  test('chat() forwards custom timeout/maxTokens and sizes context compactly',
+      () async {
+    int? capturedContext;
+    int? capturedMaxTokens;
+    Duration? capturedTimeout;
+    final model = OnDeviceText(
+      (
+          {required prompt,
+          required grammar,
+          required maxTokens,
+          required context,
+          timeout = const Duration(seconds: 40)}) async {
+        capturedContext = context;
+        capturedMaxTokens = maxTokens;
+        capturedTimeout = timeout;
+        return LocalTextGeneration(
+          Future.value('[{"amount":-10,"type":"expense"}]'),
+          () {},
+        );
+      },
+    );
+
+    final shortReply = await model.chat(
+      '中午吃饭花了10块钱',
+      null,
+      maxTokens: 320,
+      timeout: const Duration(seconds: 90),
+    );
+    expect(shortReply, '[{"amount":-10,"type":"expense"}]');
+    expect(capturedContext, 2048);
+    expect(capturedMaxTokens, 320);
+    expect(capturedTimeout, const Duration(seconds: 90));
+
+    await model.chat('x' * 1600, null);
+    expect(capturedContext, 4096);
+    expect(capturedMaxTokens, 768);
+    expect(capturedTimeout, const Duration(seconds: 40));
   });
 }

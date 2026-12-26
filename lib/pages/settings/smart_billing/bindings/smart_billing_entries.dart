@@ -56,7 +56,7 @@ Widget smartBillingCard(BuildContext context, List<Widget> rows) => BeeSurface(
 Widget _trailingValue(BuildContext context, String label,
         {bool accent = false}) =>
     ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 112),
+      constraints: const BoxConstraints(maxWidth: 148),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(
           child: Text(
@@ -95,14 +95,20 @@ class SmartBillingCoreSection extends ConsumerWidget {
 
     final String taskValue;
     final bool taskAccent;
-    if (summary.pendingDraftCount > 0) {
+    if (summary.pendingDraftCount > 0 && summary.anomalyCount > 0) {
+      taskValue = l.aiTaskBadgePendingAndAnomaly(
+        summary.pendingDraftCount,
+        summary.anomalyCount,
+      );
+      taskAccent = true;
+    } else if (summary.pendingDraftCount > 0) {
       taskValue = l.aiTaskBadgePending(summary.pendingDraftCount);
       taskAccent = true;
     } else if (summary.activeCount > 0) {
       taskValue = l.aiTaskBadgeRunning(summary.activeCount);
       taskAccent = false;
-    } else if (summary.failedCount > 0) {
-      taskValue = l.aiTaskBadgeFailed(summary.failedCount);
+    } else if (summary.anomalyCount > 0) {
+      taskValue = l.aiTaskBadgeFailed(summary.anomalyCount);
       taskAccent = true;
     } else {
       taskValue = l.aiTaskBadgeHistory;

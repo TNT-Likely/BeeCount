@@ -162,8 +162,23 @@ class _BeeAppState extends ConsumerState<BeeApp>
           l.aiTaskToastAutoBooked(amountStr),
           tone: BeeTone.success,
         );
+      } else if (event.status == AiTaskStatus.noBill) {
+        showBeeToast(
+          context,
+          l.aiOcrNoBill,
+          tone: BeeTone.warning,
+          duration: const Duration(seconds: 3),
+        );
       } else if (event.status == AiTaskStatus.failed) {
-        showBeeToast(context, l.aiTaskToastFailed, tone: BeeTone.warning);
+        final msg = event.errorMessage?.trim().isNotEmpty == true
+            ? l.aiOcrFailed(event.errorMessage!.trim())
+            : l.aiTaskToastFailed;
+        showBeeToast(
+          context,
+          msg,
+          tone: BeeTone.error,
+          duration: const Duration(seconds: 4),
+        );
       }
     });
   }

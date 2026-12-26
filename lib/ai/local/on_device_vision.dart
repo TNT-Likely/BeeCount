@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../../services/system/logger_service.dart';
@@ -13,6 +14,25 @@ typedef LocalVisionGenerate = Future<LocalTextGeneration> Function({
   String grammar,
   int maxTokens,
 });
+
+/// 本机图片理解模型自检结果（包含生成的测试图、提问词与实际模型输出）。
+class OnDeviceVisionTestResult {
+  const OnDeviceVisionTestResult({
+    required this.prompt,
+    required this.expected,
+    required this.output,
+    required this.imageBytes,
+    required this.colorValue,
+    required this.elapsedMs,
+  });
+
+  final String prompt;
+  final String expected;
+  final String output;
+  final Uint8List imageBytes;
+  final int colorValue;
+  final int elapsedMs;
+}
 
 /// Passes bounded image pixels to Qwen's native vision encoder.
 final class OnDeviceVision {
@@ -63,31 +83,49 @@ final class OnDeviceVision {
     throw LocalInferenceError.generationFailed;
   }
 
+  static const testPrompt =
+      'What is the color of this image? Answer red, blue, or green.';
+
   /// The test uses visible colors with the same answer choices for each image.
-  Future<void> test() async {
+  Future<OnDeviceVisionTestResult> test({
+    void Function(Uint8List pngBytes, int colorValue, String expected)?
+        onSamplePrepared,
+  }) async {
     const size = 224;
-    final palette = [
-      ('red', const ui.Color(0xffe03131)),
-      ('blue', const ui.Color(0xff1971c2)),
-      ('green', const ui.Color(0xff2f9e44)),
+    const palette = [
+      ('red', 0xffe03131),
+      ('blue', 0xff1971c2),
+      ('green', 0xff2f9e44),
     ];
-    final (expected, color) = palette[math.Random().nextInt(palette.length)];
+    final (expected, colorValue) =
+        palette[math.Random().nextInt(palette.length)];
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
-    canvas.drawColor(color, ui.BlendMode.src);
+    canvas.drawColor(ui.Color(colorValue), ui.BlendMode.src);
     final picture = recorder.endRecording();
     try {
       final image = await picture.toImage(size, size);
       try {
+        final pngData = await image.toByteData(format: ui.ImageByteFormat.png);
+        final pngBytes = pngData?.buffer.asUint8List() ?? Uint8List(0);
+        onSamplePrepared?.call(pngBytes, colorValue, expected);
+        final clock = Stopwatch()..start();
         final answer = await _infer(
           await _pixels(image),
           system: 'Describe the image using only one word.',
-          prompt:
-              'What is the color of this image? Answer red, blue, or green.',
+          prompt: testPrompt,
           grammar: 'root ::= "red" | "blue" | "green"',
           maxTokens: 8,
         );
         if (answer != expected) throw LocalInferenceError.generationFailed;
+        return OnDeviceVisionTestResult(
+          prompt: testPrompt,
+          expected: expected,
+          output: answer,
+          imageBytes: pngBytes,
+          colorValue: colorValue,
+          elapsedMs: clock.elapsedMilliseconds,
+        );
       } finally {
         image.dispose();
       }

@@ -342,5 +342,39 @@ void main() {
       expect(compact, contains('微信、Chase(USD)'));
       expect(compact, contains('只输出 1 笔账单'));
     });
+
+    test('buildCompactForOnDeviceText 显著瘦身并保留防误记护栏、原文、分类与账户', () {
+      final ctx = AiExtractionContext(
+        expenseCategories: const ['餐饮', '正餐', '交通'],
+        incomeCategories: const ['工资'],
+        accounts: const [
+          (name: '微信零钱', currency: 'CNY'),
+          (name: '澳门大西洋银行', currency: 'MOP'),
+        ],
+        ledgerCurrency: 'CNY',
+        availableCurrencies: const ['CNY', 'MOP'],
+      );
+      final full = builder.build(
+        context: ctx,
+        inputSource: '从以下支付账单文本中',
+        billGuard: PromptBuilder.billGuardForLocalSpeech,
+        ocrText: '中午吃饭花了10块钱。',
+        now: DateTime(2026, 12, 26, 18, 7),
+      );
+      final compact = builder.buildCompactForOnDeviceText(
+        context: ctx,
+        billGuard: PromptBuilder.billGuardForLocalSpeech,
+        ocrText: '中午吃饭花了10块钱。',
+        now: DateTime(2026, 12, 26, 18, 7),
+      );
+      expect(compact.length, lessThan(600));
+      expect(compact.length, lessThan(full.length ~/ 2));
+      expect(compact, contains('中午吃饭花了10块钱。'));
+      expect(compact, contains(PromptBuilder.billGuardForLocalSpeech.trim()));
+      expect(compact, contains('2026-12-26 18:07'));
+      expect(compact, contains('餐饮、正餐、交通'));
+      expect(compact, contains('微信零钱、澳门大西洋银行(MOP)'));
+      expect(compact, contains('单行紧凑 JSON 数组'));
+    });
   });
 }

@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
+import 'package:beecount/ai/providers/ai_provider_config.dart';
+import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
@@ -433,5 +435,112 @@ void main() {
     expect(event.taskId, id);
     expect(event.status, AiTaskStatus.pendingReview);
     expect(event.savedOrPendingCount, 1);
+  });
+
+  test('语音转写成功后若文本提取抛出异常，标记为 failed 且保留原文与错误原因', () async {
+    engine.onAudio = (_) async => throw AudioExtractionException(
+          AIException('未配置文本对话服务商'),
+          recognizedText: '中午吃饭花了10块钱。',
+        );
+
+    final wav = await makeTempFile('voice_fail.wav', 'RIFF');
+    final taskId = await service.enqueueAudio(
+      audioFile: wav,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['voice', 'ai'],
+      reviewBeforeSave: false,
+    );
+
+    final done = await service.waitForTask(taskId);
+    expect(done, isNotNull);
+    expect(done!.task.status, AiTaskStatus.failed);
+    expect(done.task.rawText, '中午吃饭花了10块钱。');
+    expect(done.task.errorMessage, '未配置文本对话服务商');
+  });
+
+  test('语音任务在语音与文本服务商不同时合并展示双阶段 providerLabel', () async {
+    final dualService = AiTaskQueueService(
+      db: db,
+      repository: repo,
+      bookkeeper: AiBookkeeper(
+        repository: repo,
+        engine: engine,
+        persister: BillCreationService(repo),
+      ),
+      mediaStore: mediaStore,
+      backgroundBridge: AiTaskBackgroundBridge(enabled: false),
+      l10nResolver: () => AppLocalizationsZh(),
+      providerLabelResolver: (cap) async => switch (cap) {
+        AICapabilityType.speech => '本机 · SenseVoice Small',
+        AICapabilityType.text => '本机 · Qwen3.5 2B',
+        AICapabilityType.vision => '本机 · Qwen3.5 2B',
+      },
+      now: () => clock,
+    );
+    addTearDown(dualService.dispose);
+
+    engine.onAudio = (_) async => AudioExtractionResult(
+          recognizedText: '中午吃饭花了10块钱。',
+          bills: [
+            BillInfo(
+              amount: -10,
+              type: BillType.expense,
+              category: '餐饮',
+              time: clock,
+              note: '午饭',
+            ),
+          ],
+        );
+
+    final wav = await makeTempFile('voice_dual.wav', 'RIFF');
+    final taskId = await dualService.enqueueAudio(
+      audioFile: wav,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['voice', 'ai'],
+      reviewBeforeSave: true,
+    );
+
+    final done = await dualService.waitForTask(taskId);
+    expect(done, isNotNull);
+    expect(done!.task.providerLabel, '本机 · SenseVoice Small + Qwen3.5 2B');
+  });
+
+  test('waitForTask(suppressForegroundToast: false) 保留前台 Toast 事件供分享/自动渠道使用',
+      () async {
+    engine.onText = (_) async => [
+          BillInfo(
+            amount: -18,
+            type: BillType.expense,
+            category: '餐饮',
+            time: clock,
+            note: '拉面',
+          ),
+        ];
+
+    final toastReceived = Completer<AiTaskToastEvent>();
+    final sub = service.toastEvents.listen((e) {
+      if (!toastReceived.isCompleted) toastReceived.complete(e);
+    });
+    addTearDown(sub.cancel);
+
+    final taskId = await service.enqueueText(
+      text: '拉面18元',
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['ai'],
+      reviewBeforeSave: true,
+      sourceType: AiTaskSourceType.shortcutText,
+    );
+    final done = await service.waitForTask(
+      taskId,
+      suppressForegroundToast: false,
+    );
+    expect(done?.task.status, AiTaskStatus.pendingReview);
+    final event =
+        await toastReceived.future.timeout(const Duration(seconds: 5));
+    expect(event.taskId, taskId);
+    expect(event.status, AiTaskStatus.pendingReview);
   });
 }
