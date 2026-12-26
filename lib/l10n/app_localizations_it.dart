@@ -12095,4 +12095,48 @@ class AppLocalizationsIt extends AppLocalizations {
   String assetCompositionGroupCount(int count) {
     return '$count gruppi';
   }
+
+  @override
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount) {
+    return '$anomalyCount issue(s) also need attention · Tap to review';
+  }
+
+  @override
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount) {
+    return '$pendingCount pending · $anomalyCount issue(s)';
+  }
+
+  @override
+  String get aiOnDeviceTestStatusPassed => 'Passed';
+
+  @override
+  String get aiOnDeviceTestStatusFailed => 'Failed';
+
+  @override
+  String get aiOnDeviceTestInputLabel => 'Test Input';
+
+  @override
+  String get aiOnDeviceTestOutputLabel => 'Model Output';
+
+  @override
+  String aiOnDeviceTestExpectedHint(String expected) {
+    return 'Expected: $expected';
+  }
+
+  @override
+  String aiOnDeviceSpeechTestInput(String sample) {
+    return 'Built-in Chinese sample audio ($sample)';
+  }
+
+  @override
+  String get aiOnDeviceVisionTestImageLabel => '224×224 solid color test image';
+
+  @override
+  String get accountReconcileLedgerLabel => 'Target Ledger';
+
+  @override
+  String get accountReconcileCategoryLabel => 'Adjustment Category';
+
+  @override
+  String get accountReconcileSelectCategory => 'Select Adjustment Category';
 }

@@ -21,7 +21,7 @@ struct WidgetImageManifest: Decodable {
         for candidate in candidates {
             guard let code = candidate.languageCode else { continue }
             switch code {
-            case "en", "ko", "ru": return code
+            case "en", "it", "ko", "ru": return code
             case "zh":
                 if candidate.scriptCode == "Hant" { return "zh-TW" }
                 if candidate.scriptCode == "Hans" { return "zh" }
