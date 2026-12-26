@@ -57,6 +57,7 @@ class AiTaskQueueService {
   final DateTime Function() _now;
 
   final Map<String, Completer<AiTaskWithDrafts?>> _waiters = {};
+  final Set<String> _waitersWantingForegroundToast = {};
   final Set<String> _cancelledIds = {};
   final StreamController<AiTaskToastEvent> _toastController =
       StreamController<AiTaskToastEvent>.broadcast();
@@ -322,7 +323,15 @@ class AiTaskQueueService {
   /// 前台模式等待某任务完成（若用户中途点「转入后台」，调用 [detachWaiter]，任务继续运行）。
   ///
   /// 同步先占位再异步核对终态，确保调用方紧接着触发 [detachWaiter] 时不会竞态漏解绑。
-  Future<AiTaskWithDrafts?> waitForTask(String taskId) {
+  /// [suppressForegroundToast] 为 `false` 时，即使存在等待方且 App 在前台，仍会发出
+  /// `toastEvents`（供分享/自动截图等无自带前景弹窗的渠道在前台展示轻提示，同时不重复发系统通知）。
+  Future<AiTaskWithDrafts?> waitForTask(
+    String taskId, {
+    bool suppressForegroundToast = true,
+  }) {
+    if (!suppressForegroundToast) {
+      _waitersWantingForegroundToast.add(taskId);
+    }
     final completer =
         _waiters.putIfAbsent(taskId, () => Completer<AiTaskWithDrafts?>());
     unawaited(_completeIfAlreadyTerminal(taskId, completer));
@@ -350,6 +359,7 @@ class AiTaskQueueService {
 
   /// 前台等待弹窗点「转入后台」时解绑前台 waiter，让任务完成后正常触发后台通知/顶部轻提示。
   void detachWaiter(String taskId) {
+    _waitersWantingForegroundToast.remove(taskId);
     final waiter = _waiters.remove(taskId);
     if (waiter != null && !waiter.isCompleted) {
       waiter.complete(null);
@@ -530,12 +540,7 @@ class AiTaskQueueService {
   Future<void> _executeTask(AiRecognitionTask task) async {
     final startedAt = _now();
     final sw = Stopwatch()..start();
-    final capability = AiTaskSourceType.isImageLike(task.sourceType)
-        ? AICapabilityType.vision
-        : (AiTaskSourceType.isAudio(task.sourceType)
-            ? AICapabilityType.speech
-            : AICapabilityType.text);
-    final providerLabel = await _resolveProviderLabel(capability);
+    final providerLabel = await _resolveTaskProviderLabel(task.sourceType);
 
     await (_db.update(_db.aiRecognitionTasks)
           ..where((t) => t.id.equals(task.id)))
@@ -1387,12 +1392,15 @@ class AiTaskQueueService {
     List<String> unconvertedCurrencies = const [],
   }) async {
     final resolved = await getTaskWithDrafts(task.id);
+    final allowForegroundToast =
+        _waitersWantingForegroundToast.remove(task.id);
     final hadWaiter = _completeWaiter(task.id, resolved);
     await _notifyCompletion(
       task,
       resolved,
       unconvertedCurrencies: unconvertedCurrencies,
       suppressBackgroundNotify: hadWaiter,
+      allowForegroundToastWhenSuppressed: allowForegroundToast,
     );
   }
 
@@ -1426,8 +1434,10 @@ class AiTaskQueueService {
     AiTaskWithDrafts? resolved, {
     List<String> unconvertedCurrencies = const [],
     bool suppressBackgroundNotify = false,
+    bool allowForegroundToastWhenSuppressed = false,
   }) async {
-    if (resolved == null || suppressBackgroundNotify) return;
+    if (resolved == null) return;
+    if (suppressBackgroundNotify && !allowForegroundToastWhenSuppressed) return;
     final task = resolved.task;
     final l10n = _l10nResolver();
     final firstDraft = resolved.drafts.isNotEmpty ? resolved.drafts.first : null;
@@ -1452,6 +1462,8 @@ class AiTaskQueueService {
         errorMessage: task.errorMessage,
       ));
     }
+
+    if (suppressBackgroundNotify) return;
 
     if ((!inForeground || isBackgroundTrigger) && _notifications != null) {
       late final String title;
@@ -1490,6 +1502,25 @@ class AiTaskQueueService {
         taskId: task.id,
       );
     }
+  }
+
+  Future<String?> _resolveTaskProviderLabel(String sourceType) async {
+    if (AiTaskSourceType.isImageLike(sourceType)) {
+      return _resolveProviderLabel(AICapabilityType.vision);
+    }
+    if (AiTaskSourceType.isAudio(sourceType)) {
+      final speechLabel = await _resolveProviderLabel(AICapabilityType.speech);
+      final textLabel = await _resolveProviderLabel(AICapabilityType.text);
+      if (speechLabel == null || speechLabel.isEmpty) return textLabel;
+      if (textLabel == null || textLabel.isEmpty || textLabel == speechLabel) {
+        return speechLabel;
+      }
+      if (speechLabel.startsWith('本机 · ') && textLabel.startsWith('本机 · ')) {
+        return '本机 · ${speechLabel.substring(5)} + ${textLabel.substring(5)}';
+      }
+      return '$speechLabel → $textLabel';
+    }
+    return _resolveProviderLabel(AICapabilityType.text);
   }
 
   Future<String?> _resolveProviderLabel(AICapabilityType capability) async {
@@ -1534,6 +1565,7 @@ class AiTaskQueueService {
       if (!c.isCompleted) c.complete(null);
     }
     _waiters.clear();
+    _waitersWantingForegroundToast.clear();
     unawaited(_toastController.close());
   }
 }

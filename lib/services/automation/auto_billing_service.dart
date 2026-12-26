@@ -275,7 +275,10 @@ class AutoBillingService {
         autoAddAttachment: autoAddAttachment,
         keepOriginal: keepOriginal,
       );
-      final done = await queue.waitForTask(taskId);
+      final done = await queue.waitForTask(
+        taskId,
+        suppressForegroundToast: false,
+      );
 
       final aiElapsed = DateTime.now().millisecondsSinceEpoch - aiStartTime;
       logger.info('AutoBilling', 'AI 视觉任务完成',
@@ -283,6 +286,12 @@ class AutoBillingService {
 
       // 不管成败,这张截图都不再处理
       await _markAsProcessed(imagePath);
+
+      if (showNotification && Platform.isAndroid) {
+        try {
+          await _notificationsPlugin.cancel(notificationId);
+        } catch (_) {}
+      }
 
       if (done == null) return null;
       final l10n = resolveAppLocalizations(null);
@@ -450,7 +459,15 @@ class AutoBillingService {
         reviewBeforeSave: reviewMode,
         sourceType: AiTaskSourceType.shortcutText,
       );
-      final done = await queue.waitForTask(taskId);
+      final done = await queue.waitForTask(
+        taskId,
+        suppressForegroundToast: false,
+      );
+      if (showNotification && Platform.isAndroid) {
+        try {
+          await _notificationsPlugin.cancel(notificationId);
+        } catch (_) {}
+      }
       if (done == null) return null;
 
       if (done.task.status == AiTaskStatus.pendingReview) {
@@ -476,12 +493,17 @@ class AutoBillingService {
 
       if (done.task.status != AiTaskStatus.autoBooked) {
         if (showNotification) {
+          final isNoBill = done.task.status == AiTaskStatus.noBill;
           await _container.read(aiTaskNotificationsProvider).showResult(
                 l10n: l10n,
-                title: l10n.autoBillingNotifyRecognizeFailedTitle,
-                body: done.task.errorMessage?.isNotEmpty == true
-                    ? done.task.errorMessage!
-                    : l10n.autoBillingNotifyNoAmountBody,
+                title: isNoBill
+                    ? l10n.autoBillingNotifyNoBillTitle
+                    : l10n.autoBillingNotifyRecognizeFailedTitle,
+                body: isNoBill
+                    ? l10n.autoBillingNotifyNoAmountBody
+                    : (done.task.errorMessage?.isNotEmpty == true
+                        ? done.task.errorMessage!
+                        : l10n.autoBillingNotifyRecognizeFailedBody),
                 taskId: taskId,
               );
         }

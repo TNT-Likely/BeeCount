@@ -55,6 +55,9 @@ class AIProviderFactory {
   static Future<String> chat(
     String prompt, {
     String? systemPrompt,
+    String? onDevicePrompt,
+    int? onDeviceMaxTokens,
+    Duration? onDeviceTimeout,
     double temperature = 0.7,
     String? logTag,
   }) async {
@@ -67,7 +70,12 @@ class AIProviderFactory {
 
     if (config?.isOnDevice == true) {
       try {
-        return await OnDeviceText.shared.chat(prompt, systemPrompt);
+        return await OnDeviceText.shared.chat(
+          onDevicePrompt ?? prompt,
+          systemPrompt,
+          maxTokens: onDeviceMaxTokens ?? 768,
+          timeout: onDeviceTimeout ?? const Duration(seconds: 40),
+        );
       } on LocalInferenceError catch (error) {
         throw _localException(error);
       }

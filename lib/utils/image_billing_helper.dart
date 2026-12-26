@@ -11,18 +11,17 @@ import '../l10n/app_localizations.dart';
 import '../pages/ai/task_center/ai_task_center_page.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
 import '../providers.dart';
+import '../providers/ai_config_providers.dart';
 import '../providers/gallery_billing_preferences.dart';
 import '../services/ai/billing_image_service.dart';
 import '../services/ai/task_center/ai_task_models.dart';
 import '../services/ai/task_center/ai_task_providers.dart';
 import '../services/data/tag_seed_service.dart';
 import '../services/system/logger_service.dart';
-import 'gallery_billing_flow.dart';
 
-/// 图片记账入口(相册/相机)。按双开关与相册多选设置路由：
-/// - 相册多图 + 前台自动入账：走多图批处理弹窗（云端并发 4、端侧视觉串行）；
-/// - 相册多图 + 后台静默或待确认模式：逐张入队 [AiTaskQueueService]；
-/// - 单图（相册/相机）：统一经 [AiTaskQueueService] 执行，前台等待支持 5 秒后点「转入后台」。
+/// 图片记账入口(相册/相机)。全部路径统一经 [AiTaskQueueService] 编排执行：
+/// - 单图（相册/相机）与相册多图均入队执行，支持后台静默、先入待确认区、
+///   前台超过 5 秒一键「转入后台」、异常留存任务中心重试与近 7 天处理历史。
 class ImageBillingHelper {
   /// 从相册选择图片并记账
   static Future<void> pickImageForBilling(
@@ -58,7 +57,33 @@ class ImageBillingHelper {
     }
 
     try {
-      // 1. 选图
+      // 1. 先校验 AI 总开关、视觉能力与当前账本（与语音记账一致，避免先选图/拍照后才提示未配置）
+      await ref.read(aiConfigProvider.notifier).ensureLoaded();
+      if (!context.mounted) return;
+      if (!ref.read(aiConfigProvider).enabled) {
+        showBeeToast(context, l10n.aiNotConfiguredHint, tone: BeeTone.warning);
+        return;
+      }
+
+      if (!await AIProviderManager.isCapabilityConfigured(
+          AICapabilityType.vision)) {
+        final onDevice =
+            await AIProviderManager.isOnDeviceSelected(AICapabilityType.vision);
+        if (!context.mounted) return;
+        showBeeToast(context,
+            onDevice ? l10n.aiOnDeviceVisionRecovery : l10n.aiNotConfiguredHint,
+            tone: BeeTone.warning);
+        return;
+      }
+
+      final currentLedger = await ref.read(currentLedgerProvider.future);
+      if (currentLedger == null) {
+        if (!context.mounted) return;
+        showBeeToast(context, l10n.aiOcrNoLedger, tone: BeeTone.warning);
+        return;
+      }
+
+      // 2. 选图 / 拍照
       final keepOriginal =
           await ref.read(attachmentKeepOriginalProvider.future);
       if (!context.mounted) return;
@@ -72,26 +97,6 @@ class ImageBillingHelper {
           : selected.firstOrNull;
       if (imageFile == null) return;
       if (!context.mounted) return;
-
-      // 2. 校验视觉能力已配置
-      if (!await AIProviderManager.isCapabilityConfigured(
-          AICapabilityType.vision)) {
-        final onDevice =
-            await AIProviderManager.isOnDeviceSelected(AICapabilityType.vision);
-        if (!context.mounted) return;
-        showBeeToast(context,
-            onDevice ? l10n.aiOnDeviceVisionRecovery : l10n.aiNotConfiguredHint,
-            tone: BeeTone.warning);
-        return;
-      }
-
-      // 3. 当前账本
-      final currentLedger = await ref.read(currentLedgerProvider.future);
-      if (currentLedger == null) {
-        if (!context.mounted) return;
-        showBeeToast(context, l10n.aiOcrNoLedger, tone: BeeTone.warning);
-        return;
-      }
 
       final backgroundMode = ref.read(smartBillingBackgroundModeProvider);
       final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
@@ -107,28 +112,9 @@ class ImageBillingHelper {
           : AiTaskSourceType.camera;
 
       final isMulti = selected != null && selected.length > 1;
-
-      // 4A. 相册多图 + 前台自动入账：走多图批处理弹窗（端侧视觉串行以避免超时与内存峰值）
-      if (isMulti && !backgroundMode && !reviewMode) {
-        final onDeviceVision =
-            await AIProviderManager.isOnDeviceSelected(AICapabilityType.vision);
-        if (!context.mounted) return;
-        await runGalleryBillingFlow(
-          context,
-          ref,
-          files: selected,
-          service: imageService,
-          keepOriginal: keepOriginal,
-          ledgerId: currentLedger.id,
-          ledgerName: currentLedger.name,
-          concurrency: onDeviceVision ? 1 : null,
-        );
-        return;
-      }
-
       final queue = ref.read(aiTaskQueueServiceProvider);
 
-      // 4B. 相册多图 + 后台静默或待确认模式：逐张入队至 AI 任务中心
+      // 3A. 相册多图：全部模式统一逐张入队至 AI 任务中心（支持 5 秒转入后台、异常重试与历史留痕）
       if (isMulti) {
         final taskIds = <String>[];
         for (final file in selected) {
@@ -164,7 +150,7 @@ class ImageBillingHelper {
           return;
         }
 
-        // 前台等待 + 待确认模式：统一等全部任务完成后进任务中心
+        // 前台等待（自动入账或待确认模式统一支持 5 秒后一键「转入后台」）
         if (!context.mounted) return;
         var movedToBackground = false;
         progressNavigator = Navigator.of(context, rootNavigator: true);
@@ -184,7 +170,9 @@ class ImageBillingHelper {
               if (context.mounted) {
                 showBeeToast(
                   context,
-                  l10n.aiTaskToastQueuedReview,
+                  reviewMode
+                      ? l10n.aiTaskToastQueuedReview
+                      : l10n.aiTaskToastQueuedAuto,
                   tone: BeeTone.neutral,
                 );
               }
@@ -218,9 +206,42 @@ class ImageBillingHelper {
           return;
         }
 
+        final autoBookedItems = completed
+            .where((item) =>
+                item.task.status == AiTaskStatus.autoBooked &&
+                item.drafts.isNotEmpty)
+            .toList();
         final failedItems = completed
             .where((item) => item.task.status == AiTaskStatus.failed)
             .toList();
+
+        if (autoBookedItems.isNotEmpty) {
+          final allDrafts = [
+            for (final item in autoBookedItems) ...item.drafts,
+          ];
+          final first = allDrafts.first;
+          final typeText =
+              first.type == 'income' ? l10n.aiTypeIncome : l10n.aiTypeExpense;
+          final total =
+              allDrafts.fold<double>(0, (s, d) => s + d.amount.abs());
+          final amountStr = total.toStringAsFixed(2);
+          final toastText = allDrafts.length > 1
+              ? '${l10n.aiOcrSuccess(typeText, amountStr)} × ${allDrafts.length}'
+              : l10n.aiOcrSuccess(typeText, amountStr);
+          showBeeToast(context, toastText, tone: BeeTone.success);
+          if (failedItems.isNotEmpty) {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AiTaskCenterPage(
+                  initialTab: AiTaskCenterTab.anomaly,
+                  focusTaskId: failedItems.first.task.id,
+                ),
+              ),
+            );
+          }
+          return;
+        }
+
         if (failedItems.isNotEmpty) {
           await Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -239,7 +260,7 @@ class ImageBillingHelper {
         return;
       }
 
-      // 4C. 单图：准备识别图并持久化入队（将图片隔离拷贝至私有目录）
+      // 3B. 单图：准备识别图并持久化入队（将图片隔离拷贝至私有目录）
       images =
           await imageService.prepare(imageFile, keepOriginal: keepOriginal);
       final taskId = await queue.enqueueImage(

@@ -66,4 +66,52 @@ void main() {
       });
     }
   }
+
+  testWidgets('onMoveToBackground 晚于弹窗挂载传入时，仍按 5 秒阈值显示「转入后台」并可触发', (t) async {
+    final saving = ValueNotifier(false);
+    final moveCallback = ValueNotifier<VoidCallback?>(null);
+    var moved = false;
+
+    await t.pumpWidget(MaterialApp(
+      theme: beeTheme(brightness: Brightness.light),
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: ValueListenableBuilder<VoidCallback?>(
+          valueListenable: moveCallback,
+          builder: (_, cb, __) => RecordingProgressDialog(
+            saving: saving,
+            sourceLabel: '语音记账',
+            ledgerName: '默认账本',
+            voice: true,
+            onMoveToBackground: cb,
+          ),
+        ),
+      ),
+    ));
+
+    // 初始挂载时 onMoveToBackground 为 null（模拟语音入队异步获取 taskId 前）
+    await t.pump(const Duration(milliseconds: 200));
+    expect(find.text('转入后台'), findsNothing);
+
+    // 异步拿到 taskId 后更新回调
+    moveCallback.value = () => moved = true;
+    await t.pump();
+    expect(find.text('转入后台'), findsNothing);
+
+    // 满 5 秒后应显示「转入后台」按钮
+    await t.pump(const Duration(seconds: 5));
+    expect(find.text('转入后台'), findsOneWidget);
+
+    await t.tap(find.text('转入后台'));
+    await t.pump();
+    expect(moved, isTrue);
+
+    await t.pumpWidget(const SizedBox.shrink());
+    saving.dispose();
+    moveCallback.dispose();
+    await t.pump(const Duration(seconds: 15));
+    expect(t.takeException(), isNull);
+  });
 }

@@ -100,8 +100,21 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
       logger.debug(_tag, '文本 prompt 长度: ${prompt.length}');
       logger.debug(_tag, '完整 prompt:\n$prompt');
 
+      final hasCustomPrompt = context.customPromptTemplate != null &&
+          context.customPromptTemplate!.trim().isNotEmpty;
+      final onDevicePrompt = hasCustomPrompt
+          ? null
+          : _promptBuilder.buildCompactForOnDeviceText(
+              context: context,
+              ocrText: text,
+              billGuard: billGuard,
+            );
+
       final response = await AIProviderFactory.chat(
         prompt,
+        onDevicePrompt: onDevicePrompt,
+        onDeviceMaxTokens: 320,
+        onDeviceTimeout: const Duration(seconds: 90),
         temperature: 0.3,
         logTag: _tag,
       );

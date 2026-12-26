@@ -630,6 +630,7 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     String grammar = '',
     int maxTokens = 384,
     int context = 4096,
+    Duration timeout = const Duration(seconds: 40),
   }) async {
     if (runtime == null || !await ready()) {
       throw LocalInferenceError.modelUnavailable;
@@ -642,6 +643,7 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
       grammar: grammar,
       maxTokens: maxTokens,
       context: context,
+      timeout: timeout,
     );
   }
 

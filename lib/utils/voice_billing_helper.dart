@@ -40,7 +40,8 @@ class VoiceBillingHelper {
       final aiConfig = ref.read(aiConfigProvider);
       if (!aiConfig.enabled) {
         if (!context.mounted) return;
-        showBeeToast(context, l10n.fabActionVoiceDisabled);
+        showBeeToast(context, l10n.fabActionVoiceDisabled,
+            tone: BeeTone.warning);
         return;
       }
 
@@ -500,6 +501,8 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     final backgroundMode = ref.read(smartBillingBackgroundModeProvider);
     final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
     _saving.value = false;
+    _activeTaskId = null;
+    _movedToBackground = false;
     setState(() {
       _isRecording = false;
       _isProcessing = !backgroundMode;
@@ -527,7 +530,13 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         ],
         reviewBeforeSave: reviewMode,
       );
-      _activeTaskId = taskId;
+      if (mounted) {
+        setState(() {
+          _activeTaskId = taskId;
+        });
+      } else {
+        _activeTaskId = taskId;
+      }
 
       if (backgroundMode) {
         if (!mounted) return;
@@ -573,10 +582,19 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       }
 
       if (done.task.status == AiTaskStatus.autoBooked) {
-        final count = done.drafts.length;
-        final toast = count > 1
-            ? '${l10n.voiceRecordingSuccess} × $count'
-            : l10n.voiceRecordingSuccess;
+        final drafts = done.drafts;
+        if (drafts.isEmpty) {
+          _popWithToast(l10n.voiceRecordingSuccess, tone: BeeTone.success);
+          return;
+        }
+        final first = drafts.first;
+        final typeText =
+            first.type == 'income' ? l10n.aiTypeIncome : l10n.aiTypeExpense;
+        final total = drafts.fold<double>(0, (s, d) => s + d.amount.abs());
+        final amountStr = total.toStringAsFixed(2);
+        final toast = drafts.length > 1
+            ? '${l10n.aiOcrSuccess(typeText, amountStr)} × ${drafts.length}'
+            : l10n.aiOcrSuccess(typeText, amountStr);
         _popWithToast(toast, tone: BeeTone.success);
         return;
       }
@@ -817,6 +835,24 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           TextButton(
             onPressed: _stopAndProcess,
             child: Text(l10n.commonFinish),
+          ),
+        if (!_isProcessing && _errorMessage != null && _activeTaskId != null)
+          TextButton(
+            onPressed: () {
+              final taskId = _activeTaskId;
+              final nav = Navigator.of(context);
+              nav.pop();
+              if (!nav.mounted) return;
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AiTaskCenterPage(
+                    initialTab: AiTaskCenterTab.anomaly,
+                    focusTaskId: taskId,
+                  ),
+                ),
+              );
+            },
+            child: Text(l10n.aiTaskCenterTitle),
           ),
         if (!_isProcessing)
           TextButton(

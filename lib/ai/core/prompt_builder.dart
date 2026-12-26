@@ -208,6 +208,27 @@ $_currencyFieldSpec
         .replaceAll('{{CURRENCIES}}', _buildCurrencyHint(context));
   }
 
+  /// 端侧文本/语音紧凑提示词，显著减少本机预填充 token 同时保留时间推断、分类、账户与外币规则。
+  String buildCompactForOnDeviceText({
+    required AiExtractionContext context,
+    required String ocrText,
+    String billGuard = '',
+    DateTime? now,
+  }) {
+    final ts = now ?? DateTime.now();
+    final currentDate = '${ts.year}-${_pad(ts.month)}-${_pad(ts.day)}';
+    final currentTime = '$currentDate ${_pad(ts.hour)}:${_pad(ts.minute)}';
+    final base = context.ledgerCurrency.toUpperCase();
+    final accounts = _buildAccountHint(context);
+    return '''$billGuard从以下文本提取记账信息，只输出一个单行紧凑 JSON 数组（无明确交易返回 []，不要 Markdown 代码块，不要解释）。
+当前时间：$currentTime
+账本主币种：$base
+待识别文本：$ocrText
+${_buildCategoryHint(context, flat: true)}$accounts
+字段：amount(支出负数，收入正数，转账正数)、time(ISO8601，按当前时间推算昨天/早上09:00/中午12:00/晚上19:00，未提则用当前时间)、note(≤15字)、category(从分类列表选，转账填"转账")、type(expense/income/transfer)、account/from_account/to_account(如有)、currency(外币填3位ISO代码如USD/EUR/GBP/JPY/HKD/MOP，与$base相同省略)。
+格式示例：[{"amount":-35,"time":"${currentDate}T09:00:00","note":"咖啡","category":"餐饮","type":"expense"}]''';
+  }
+
   /// 端侧视觉紧凑提示词，减少本机预填充 token 同时保留分类、账户与外币规则。
   String buildCompactForOnDeviceVision({
     required AiExtractionContext context,

@@ -9,6 +9,7 @@ typedef LocalGenerate = Future<LocalTextGeneration> Function({
   required String grammar,
   required int maxTokens,
   required int context,
+  Duration timeout,
 });
 
 /// 本机文本模型自检结果（包含测试输入与实际模型输出）。
@@ -33,17 +34,46 @@ class OnDeviceText {
 
   final LocalGenerate _generate;
 
-  Future<String> chat(String prompt, String? systemPrompt) async {
-    final generation = await _generate(
-      prompt: _chatTemplate([
-        if (systemPrompt != null) ('system', _escape(systemPrompt)),
-        ('user', _escape(prompt)),
-      ]),
-      grammar: '',
-      maxTokens: 768,
-      context: 4096,
-    );
-    return generation.result;
+  Future<String> chat(
+    String prompt,
+    String? systemPrompt, {
+    int maxTokens = 768,
+    int? context,
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    final formatted = _chatTemplate([
+      if (systemPrompt != null) ('system', _escape(systemPrompt)),
+      ('user', _escape(prompt)),
+    ]);
+    final effectiveContext = context ?? (formatted.length > 1500 ? 4096 : 2048);
+    final clock = Stopwatch()..start();
+    logger.info('OnDeviceAI', '开始本机文本推理', {
+      'promptChars': formatted.length,
+      'context': effectiveContext,
+      'maxTokens': maxTokens,
+      'timeoutMs': timeout.inMilliseconds,
+    });
+    try {
+      final generation = await _generate(
+        prompt: formatted,
+        grammar: '',
+        maxTokens: maxTokens,
+        context: effectiveContext,
+        timeout: timeout,
+      );
+      final text = await generation.result;
+      logger.info('OnDeviceAI', '本机文本推理完成', {
+        'elapsedMs': clock.elapsedMilliseconds,
+        'chars': text.length,
+      });
+      return text;
+    } on LocalInferenceError catch (error) {
+      logger.warning('OnDeviceAI', '本机文本推理失败', {
+        'reason': error.name,
+        'elapsedMs': clock.elapsedMilliseconds,
+      });
+      rethrow;
+    }
   }
 
   static const testPrompt = '请调用 beecount_test，参数 value 必须是 ok。';
