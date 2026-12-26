@@ -674,6 +674,8 @@
   "mineAvatarFromGallery": "从相册选择",
   "mineAvatarFromCamera": "拍照",
   "mineAvatarDelete": "删除头像",
+  "annualStoryTitle": "一笔一光年",
+  "annualStoryFailed": "暂时无法打开沉浸版，请重试。",
   "annualReportTitle": "年度账单",
   "annualReportSubtitle": "回顾你的{year}年财务足迹",
   "@annualReportSubtitle": {

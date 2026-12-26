@@ -1587,6 +1587,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineAvatarDelete => '删除头像';
 
   @override
+  String get annualStoryTitle => '一笔一光年';
+
+  @override
+  String get annualStoryFailed => '暂时无法打开沉浸版，请重试。';
+
+  @override
   String get annualReportTitle => '年度账单';
 
   @override
@@ -13642,6 +13648,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mineAvatarDelete => '刪除頭像';
+
+  @override
+  String get annualStoryTitle => '一筆一光年';
+
+  @override
+  String get annualStoryFailed => '暫時無法開啟沉浸版，請再試一次。';
 
   @override
   String get annualReportTitle => '年度帳單';

@@ -433,6 +433,8 @@
             }
         }
     },
+    "annualStoryTitle": "一筆一光年",
+    "annualStoryFailed": "暫時無法開啟沉浸版，請再試一次。",
     "annualReportTitle": "年度帳單",
     "annualReportTotalDays": "記帳天數",
     "annualReportTotalExpense": "總支出",

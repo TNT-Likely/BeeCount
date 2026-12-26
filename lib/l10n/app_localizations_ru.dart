@@ -1651,6 +1651,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mineAvatarDelete => 'Удалить аватар';
 
   @override
+  String get annualStoryTitle => '3D story';
+
+  @override
+  String get annualStoryFailed => 'Could not open the 3D story. Please try again.';
+
+  @override
   String get annualReportTitle => 'Годовой отчёт';
 
   @override

@@ -2982,6 +2982,18 @@ abstract class AppLocalizations {
   /// **'Delete Avatar'**
   String get mineAvatarDelete;
 
+  /// No description provided for @annualStoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3D story'**
+  String get annualStoryTitle;
+
+  /// No description provided for @annualStoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the 3D story. Please try again.'**
+  String get annualStoryFailed;
+
   /// No description provided for @annualReportTitle.
   ///
   /// In en, this message translates to:
