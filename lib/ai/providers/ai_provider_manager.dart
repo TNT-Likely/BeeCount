@@ -322,7 +322,8 @@ class AIProviderManager {
     final providers = await getProviders();
     final binding = await getCapabilityBinding();
     final snapshot = <String, dynamic>{
-      'providers': providers.map((p) => p.toJson()).toList(),
+      // API Key 只留在本机，不随云同步上云（避免明文写入 profile.ai_config）。
+      'providers': providers.map((p) => p.toJson()..remove('apiKey')).toList(),
       'binding': binding.toJson(),
       'custom_prompt': prefs.getString('ai_custom_prompt') ?? '',
       'strategy': prefs.getString('ai_strategy') ?? '',
@@ -351,7 +352,33 @@ class AIProviderManager {
     // providers(比较序列化后的 string,简单又稳)
     final rawProviders = config['providers'];
     if (rawProviders is List) {
-      final jsonStr = jsonEncode(rawProviders);
+      // 云端不保存明文 API Key：丢弃云端下发的 apiKey，
+      // 按 provider id 沿用本机已有的 Key（新设备需用户自行填写）。
+      final localKeys = <String, String>{};
+      final localStr = prefs.getString(_keyProviders);
+      if (localStr != null && localStr.isNotEmpty) {
+        try {
+          for (final e in jsonDecode(localStr) as List) {
+            if (e is! Map) continue;
+            final id = e['id'];
+            final key = e['apiKey'];
+            if (id is String && key is String && key.isNotEmpty) {
+              localKeys[id] = key;
+            }
+          }
+        } catch (_) {
+          // 本地 providers 损坏时忽略，不影响云端配置落库
+        }
+      }
+      final sanitized = <Map<String, dynamic>>[];
+      for (final e in rawProviders) {
+        if (e is! Map) continue;
+        final map = Map<String, dynamic>.from(e);
+        final id = map['id'];
+        map['apiKey'] = (id is String ? localKeys[id] : null) ?? '';
+        sanitized.add(map);
+      }
+      final jsonStr = jsonEncode(sanitized);
       if (prefs.getString(_keyProviders) != jsonStr) {
         await prefs.setString(_keyProviders, jsonStr);
       }
