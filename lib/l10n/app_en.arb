@@ -893,6 +893,8 @@
   "mineAvatarFromGallery": "Choose from Gallery",
   "mineAvatarFromCamera": "Take Photo",
   "mineAvatarDelete": "Delete Avatar",
+  "annualStoryTitle": "3D story",
+  "annualStoryFailed": "Could not open the 3D story. Please try again.",
   "annualReportTitle": "Annual Report",
   "annualReportSubtitle": "Review your {year} financial journey",
   "@annualReportSubtitle": {

@@ -138,6 +138,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/year/player.html
     - assets/v4_gallery/
     - assets/logo.svg
     - assets/bee.svg

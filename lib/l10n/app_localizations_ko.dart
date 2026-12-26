@@ -1587,6 +1587,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineAvatarDelete => '아바타 삭제';
 
   @override
+  String get annualStoryTitle => '3D story';
+
+  @override
+  String get annualStoryFailed => 'Could not open the 3D story. Please try again.';
+
+  @override
   String get annualReportTitle => '연간 리포트';
 
   @override

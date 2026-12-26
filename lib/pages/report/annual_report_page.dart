@@ -12,6 +12,7 @@ import '../../data/category_rollup.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../utils/month_range.dart';
+import 'annual/annual_story_page.dart';
 import 'annual/bindings/annual_poster_projection.dart';
 import '../../data/db.dart';
 import '../../services/export/share_poster_types.dart';
@@ -251,9 +252,51 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                     icon: const BeeLineIcon('X', size: 22)),
                 const SizedBox(width: 4),
                 Expanded(
-                    child: Text(l.annualReportTitle,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w600))),
+                    child: FittedBox(
+                        alignment: Alignment.centerLeft,
+                        fit: BoxFit.scaleDown,
+                        child: Text(l.annualReportTitle,
+                            style: const TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.w600)))),
+                if (AnnualStoryPage.supported)
+                  Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: TextButton(
+                          key: const ValueKey('annual-story'),
+                          style: TextButton.styleFrom(
+                              backgroundColor: const Color(0xff10182b),
+                              foregroundColor: const Color(0xffffd999),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12)),
+                          onPressed: () {
+                            final ledgerId = ref.read(currentLedgerIdProvider);
+                            final year = _selectedYear;
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                    builder: (_) => AnnualStoryPage(
+                                        year: year, ledgerId: ledgerId)));
+                          },
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const BeeLineIcon('Sparkles',
+                                size: 16, color: Color(0xffffd999)),
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth:
+                                        MediaQuery.sizeOf(context).width * .21),
+                                child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                        MediaQuery.sizeOf(context).width <
+                                                    360 ||
+                                                MediaQuery.textScalerOf(context)
+                                                        .scale(14) >
+                                                    16
+                                            ? '3D'
+                                            : l.annualStoryTitle,
+                                        semanticsLabel: l.annualStoryTitle))),
+                          ]))),
                 Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
