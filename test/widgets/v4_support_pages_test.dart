@@ -18,6 +18,8 @@ import 'package:beecount/services/platform/app_link_service.dart';
 import 'package:beecount/pages/settings/support/bindings/product_promo_actions.dart';
 import 'package:beecount/pages/account/overview/widgets/account_sections.dart'
     show BeeAssetsHeaderEntryBinding;
+import 'package:beecount_business_ui/beecount_business_ui.dart'
+    show BeePromotionGallery, BeePromotionScreenshot;
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -441,6 +443,14 @@ void main() {
           findsOneWidget);
       await tap(t, card);
       expect(platform.products.last.appStoreId, '6849099530');
+      final suffix = locale.languageCode == 'zh' ? '' : '_en';
+      final previews = t.widgetList<BeePromotionScreenshot>(
+          find.byType(BeePromotionScreenshot));
+      expect(previews.map((shot) => shot.asset), [
+        'assets/images/sunkept_home$suffix.webp',
+        'assets/images/sunkept_ritual$suffix.webp',
+        'assets/images/sunkept_rings$suffix.webp',
+      ]);
       expect(find.text(strings.aboutSunkeptIntro), findsOneWidget);
       expect(find.text(strings.aboutSunkeptAndroidBetaGuide), findsOneWidget);
       expect(find.text(strings.productPromoAndroidMessage), findsNothing);
@@ -470,12 +480,35 @@ void main() {
     }
     expect(launched, hasLength(9));
   });
+  check('Sunkept preview opens the tapped screenshot and swipes to the next',
+      (tester) async {
+    platform.useRealProductDialog = true;
+    await host(tester, const AboutPage());
+    await tester.pumpAndSettle();
+    await tap(tester, const ValueKey('support-product-6849099530'));
+    final second = find.byType(BeePromotionScreenshot).at(1);
+    await tester.ensureVisible(second);
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    final gallery = find.byType(BeePromotionGallery);
+    await tester.fling(gallery, const Offset(-500, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+    await tester
+        .tap(find.descendant(of: gallery, matching: find.byIcon(Icons.close)));
+    await tester.pumpAndSettle();
+    expect(gallery, findsNothing);
+    expect(find.text(l.productPromoEmailButton), findsOneWidget);
+    expect(launched, isEmpty);
+  });
   testWidgets('iOS Sunkept recommendation opens the App Store', (tester) async {
     platform.ios = true;
     platform.useRealProductDialog = true;
     await host(tester, const AboutPage());
     await tester.pumpAndSettle();
     await tap(tester, const ValueKey('support-product-6849099530'));
+    expect(find.byType(BeePromotionScreenshot), findsNWidgets(3));
     expect(find.text(l.aboutSunkeptIntro), findsOneWidget);
     expect(find.text(l.aboutSunkeptAndroidBetaGuide), findsNothing);
     expect(find.text(l.aboutSunkeptJoinAndroidBeta), findsNothing);

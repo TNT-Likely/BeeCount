@@ -64,6 +64,7 @@ ProductPromo beeDnsPromo(BuildContext context) {
 ProductPromo sunkeptPromo(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   final isChinese = Localizations.localeOf(context).languageCode == 'zh';
+  final suffix = isChinese ? '' : '_en';
   return ProductPromo(
     logoAsset: 'assets/images/sunkept_logo.png',
     title: l10n.aboutSunkept,
@@ -77,6 +78,11 @@ ProductPromo sunkeptPromo(BuildContext context) {
     contactEmail: 'sunxiaoyes@outlook.com',
     androidBetaUrl:
         'https://play.google.com/apps/testing/com.tntlikely.sunkept',
+    screenshotAssets: [
+      'assets/images/sunkept_home$suffix.webp',
+      'assets/images/sunkept_ritual$suffix.webp',
+      'assets/images/sunkept_rings$suffix.webp',
+    ],
   );
 }
 
