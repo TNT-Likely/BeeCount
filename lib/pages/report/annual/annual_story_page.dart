@@ -11,6 +11,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../../services/export/share_poster_service.dart';
+import 'annual_reminder.dart';
 import 'bindings/annual_story_data.dart';
 
 const annualStoryAsset = 'assets/year/player.html';
@@ -56,7 +57,11 @@ Uint8List? annualStoryPoster(String message) {
 
 class AnnualStoryPage extends ConsumerStatefulWidget {
   const AnnualStoryPage(
-      {super.key, required this.year, required this.ledgerId});
+      {super.key,
+      required this.year,
+      required this.ledgerId,
+      this.invited = false});
+  final bool invited;
   final int year;
   final int ledgerId;
 
@@ -73,12 +78,14 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     with WidgetsBindingObserver {
   WebViewController? _player;
   Timer? _timeout;
+  AnnualReminder? _session;
   bool _empty = false, _failed = false, _covered = false, _sharing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _session = ref.read(annualReminderProvider).valueOrNull;
     _load();
   }
 
@@ -116,7 +123,8 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   Future<void> _load() async {
     try {
       final story = await loadAnnualStory(
-          ref.read(databaseProvider), widget.ledgerId, widget.year);
+          ref.read(databaseProvider), widget.ledgerId, widget.year,
+          now: ref.read(annualClockProvider)());
       if (!mounted) return;
       if (story == null) {
         setState(() => _empty = true);
@@ -126,6 +134,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
           await rootBundle.loadString(annualStoryAsset, cache: false);
       if (!mounted) return;
       final locale = Localizations.localeOf(context);
+      story['invited'] = widget.invited;
       story['locale'] = locale.languageCode == 'zh'
           ? (locale.countryCode == 'TW' || locale.scriptCode == 'Hant'
               ? 'zh-TW'
@@ -147,6 +156,12 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
         if (!mounted || _player != controller) return;
         if (message.message == 'ready') {
           _timeout?.cancel();
+          if (story['fullYear'] == true &&
+              !_covered &&
+              ref.read(currentLedgerIdProvider) == widget.ledgerId &&
+              ModalRoute.of(context)?.isCurrent == true) {
+            unawaited(_markViewed());
+          }
           return;
         }
         _share(message.message);
@@ -159,6 +174,16 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
       await controller.loadHtmlString(annualStoryDocument(template, story));
     } catch (_) {
       _fail();
+    }
+  }
+
+  Future<void> _markViewed() async {
+    final store = await ref.read(annualReminderProvider.future);
+    if (mounted &&
+        store != null &&
+        (_session == null || store == _session) &&
+        ref.read(currentLedgerIdProvider) == widget.ledgerId) {
+      await store.change('view', widget.year);
     }
   }
 
@@ -190,7 +215,21 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final changed = ref.watch(currentLedgerIdProvider) != widget.ledgerId;
+    final session = ref.watch(annualReminderProvider).valueOrNull;
+    _session ??= session;
+    final ledger = _player == null ? null : ref.watch(currentLedgerProvider);
+    final changed = ref.watch(currentLedgerIdProvider) != widget.ledgerId ||
+        (ledger != null &&
+            ledger.hasValue &&
+            ledger.valueOrNull?.id != widget.ledgerId) ||
+        session != _session;
+    if (changed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.maybePop(context);
+        }
+      });
+    }
     const background = Color(0xff02050c);
     return Scaffold(
         backgroundColor: background,
@@ -221,10 +260,10 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(
                             changed || _failed
-                                ? l.annualStoryFailed
+                                ? l.annualInviteFailed
                                 : _empty
                                     ? l.annualReportNoData(widget.year)
-                                    : l.annualReportGenerating,
+                                    : l.annualInviteWait,
                             style: const TextStyle(color: Colors.white),
                             textAlign: TextAlign.center),
                         if (_failed && !changed)
@@ -233,7 +272,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
                                 setState(() => _failed = false);
                                 _load();
                               },
-                              child: Text(l.helpCenterRetry)),
+                              child: Text(l.annualInviteRetry)),
                       ]))),
             if (_covered) const ColoredBox(color: background),
           ])),

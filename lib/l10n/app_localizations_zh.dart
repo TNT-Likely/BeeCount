@@ -1587,6 +1587,74 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineAvatarDelete => '删除头像';
 
   @override
+  String get annualInviteName => '一笔一光年';
+
+  @override
+  String get annualInviteDay => '你点亮了 1 天';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year 年度账单';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return '你点亮了 $days 天';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return '你记下的 $entries 笔收支，连成了星图。';
+  }
+
+  @override
+  String get annualInviteShort => '每一笔，都是一颗星';
+
+  @override
+  String get annualInviteOne => '这一笔，也值得记住';
+
+  @override
+  String get annualInviteQuiet => '你的年度星图已就绪';
+
+  @override
+  String get annualInvitePrivacy => '回顾这一年，金额默认隐藏。';
+
+  @override
+  String annualInviteStart(String year) {
+    return '进入我的 $year';
+  }
+
+  @override
+  String get annualInviteMute => '以后不再提醒我看年报';
+
+  @override
+  String get annualInviteMuted => '已关闭今后的年报提醒';
+
+  @override
+  String get annualInviteSetting => '跨年时提醒我查看年报';
+
+  @override
+  String get annualInviteUndo => '撤销';
+
+  @override
+  String get annualInviteOpen => '查看';
+
+  @override
+  String get annualInviteClose => '收起本年度提示条';
+
+  @override
+  String get annualInviteFailed => '年报暂时没能打开';
+
+  @override
+  String get annualInviteRetry => '重新加载';
+
+  @override
+  String get annualInviteReturn => '返回';
+
+  @override
+  String get annualInviteWait => '正在点亮星图…';
+
+  @override
   String get annualStoryTitle => '一笔一光年';
 
   @override
@@ -13648,6 +13716,74 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mineAvatarDelete => '刪除頭像';
+
+  @override
+  String get annualInviteName => '一筆一光年';
+
+  @override
+  String get annualInviteDay => '你點亮了 1 天';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year 年度帳單';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return '你點亮了 $days 天';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return '你記下的 $entries 筆收支，連成了星圖。';
+  }
+
+  @override
+  String get annualInviteShort => '每一筆，都是一顆星';
+
+  @override
+  String get annualInviteOne => '這一筆，也值得記住';
+
+  @override
+  String get annualInviteQuiet => '你的年度星圖已就緒';
+
+  @override
+  String get annualInvitePrivacy => '回顧這一年，金額預設隱藏。';
+
+  @override
+  String annualInviteStart(String year) {
+    return '進入我的 $year';
+  }
+
+  @override
+  String get annualInviteMute => '以後不再提醒我看年報';
+
+  @override
+  String get annualInviteMuted => '已關閉今後的年報提醒';
+
+  @override
+  String get annualInviteSetting => '跨年時提醒我查看年報';
+
+  @override
+  String get annualInviteUndo => '復原';
+
+  @override
+  String get annualInviteOpen => '查看';
+
+  @override
+  String get annualInviteClose => '收起本年度提示條';
+
+  @override
+  String get annualInviteFailed => '暫時無法開啟年報';
+
+  @override
+  String get annualInviteRetry => '重新載入';
+
+  @override
+  String get annualInviteReturn => '返回';
+
+  @override
+  String get annualInviteWait => '正在點亮星圖…';
 
   @override
   String get annualStoryTitle => '一筆一光年';

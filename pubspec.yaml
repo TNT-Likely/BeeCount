@@ -139,6 +139,7 @@ flutter:
   generate: true
   assets:
     - assets/year/player.html
+    - assets/year/orbit.jpg
     - assets/v4_gallery/
     - assets/logo.svg
     - assets/bee.svg

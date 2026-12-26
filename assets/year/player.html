@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4mHaeNhkOW8/AOV7KG3TYC77P1Dj4yNZ5W64N6dFnJM='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gd2OkysUuosSTGxfMZaYAxCeq7gohxs/U/Hl6D29rck='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>A Year in Orbit · BeeCount @YEAR@</title>
 <meta name="theme-color" content="#030610"><link rel="icon" href="data:,">
@@ -1070,6 +1070,15 @@ small.sep{margin:0 .45em;color:#98a3b6}
   }
 }
 
+/* App and Cloud already provide their own header and close button. */
+#universe.embedded #top .logo,
+#universe.embedded #top .panel .demo {
+  display: none;
+}
+#universe.embedded #top {
+  justify-content: flex-end;
+}
+
 
 </style></head>
 <body><img id="brandImage" alt="" hidden src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiIgdmlld0JveD0iMCAwIDI1NiAyNTYiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPCEtLSBTaW1wbGUgYmVlIGljb24sIGNsZWFuIGxpbmVzLCB0cmFuc3BhcmVudCBiYWNrZ3JvdW5kIC0tPgogIDwhLS0gQWRqdXN0ZWQgdG8gY2VudGVyIHZlcnRpY2FsbHk6IG1vdmVkIGRvd24gYnkgMTBweCAtLT4KICA8Y2lyY2xlIGN4PSIxMjgiIGN5PSIxMDYiIHI9IjM2IiBmaWxsPSIjMDAwMDAwIi8+CiAgPGVsbGlwc2UgY3g9IjEyOCIgY3k9IjE3NCIgcng9IjU0IiByeT0iNDAiIGZpbGw9IiNGRkMxMDciLz4KICA8ZWxsaXBzZSBjeD0iMTI4IiBjeT0iMTc0IiByeD0iNTQiIHJ5PSI0MCIgc3Ryb2tlLXdpZHRoPSIxMCIgc3Ryb2tlPSIjMDAwIiAvPgogIDxwYXRoIGQ9Ik03NCAxNzRoMTA4IiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik04NiAxOTBoODQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTEyOCA2NmMwLTE0IDEwLTI2IDI0LTI4IiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xMjggNjZjMC0xNC0xMC0yNi0yNC0yOCIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8ZWxsaXBzZSBjeD0iOTIiIGN5PSIxMjYiIHJ4PSIyOCIgcnk9IjE4IiBmaWxsPSIjODBERUVBIiBvcGFjaXR5PSIwLjgiLz4KICA8ZWxsaXBzZSBjeD0iMTY0IiBjeT0iMTI2IiByeD0iMjgiIHJ5PSIxOCIgZmlsbD0iIzgwREVFQSIgb3BhY2l0eT0iMC44Ii8+CiAgPGNpcmNsZSBjeD0iMTE2IiBjeT0iMTAyIiByPSI2IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMTQwIiBjeT0iMTAyIiByPSI2IiBmaWxsPSIjZmZmIi8+Cjwvc3ZnPg==">
@@ -1576,6 +1585,8 @@ const R = JSON.parse(
   new TextDecoder().decode(Uint8Array.from(atob($('#story').textContent), (c) => c.charCodeAt(0))),
 );
 const demo = R.source === 'demo';
+const embedded = R.source === 'app' || R.source === 'web';
+root.classList.toggle('embedded', embedded);
 const requested = demo ? new URLSearchParams(location.search).get('lang') : R.locale;
 const locale = ['zh-CN', 'zh-TW'].includes(requested) ? requested : 'en';
 const english = locale === 'en';
@@ -1614,6 +1625,7 @@ function localize() {
     '僅含筆數、天數及心願，不含金額。',
   );
   $('#restart').textContent = L('Replay', '重新启程', '重新啟程');
+  if (embedded) $('#mapTitle').previousElementSibling.textContent = year;
   $('#mapTitle').textContent = L('Your route', '这一年的航线', '這一年的航線');
   $('.mapFoot span').textContent = demo
     ? label
@@ -1932,7 +1944,7 @@ function passArt() {
     c.font = weight + ' ' + size + 'px ' + font;
     c.fillText(s, x, y);
   }
-  textAt('B E E C O U N T', 54, 83, 24);
+  textAt(embedded ? String(R.year).split('').join(' ') : 'B E E C O U N T', 54, 83, 24);
   textAt('Nº ' + b.id, 606, 83, 24, 'Menlo,monospace', color, 'right');
   trace(
     [
@@ -4391,7 +4403,10 @@ function keyAction(e) {
   }
   if (e.target?.matches?.('input[type=range]') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   if (!card.hidden) {
-    if (e.key === 'Escape') closePoster();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePoster();
+    }
     if (e.key === 'Tab') {
       const btns = [...card.querySelectorAll('button')];
       let i = btns.indexOf(document.activeElement);
@@ -4401,6 +4416,7 @@ function keyAction(e) {
     return;
   }
   if (e.key === 'Escape' && screenFit) {
+    e.preventDefault();
     $('#expand').click();
     return;
   }
@@ -4641,7 +4657,10 @@ function setupJourney() {
 }
 init()
   .then(() => {
+    // The invitation is the cover. Manual visits still start on the cover.
+    if (embedded && R.invited === true) go(1, true);
     $('#boot').hidden = true;
+    if (R.source === 'web' && parent !== window) parent.postMessage('annual-story-ready', '*');
     if (R.source === 'app') window.YearPoster?.postMessage('ready');
   })
   .catch(() => {

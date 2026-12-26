@@ -187,6 +187,15 @@ class BeeCountCloudProvider implements CloudProvider {
     await _realtime?.stop();
   }
 
+  Future<Map<String, dynamic>> annualReminder(String action, int year) {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.annualReminder(action, year);
+  }
+
   Future<BeeCountCloudProfile> getMyProfile() async {
     final storage = _storage;
     if (storage == null) {
@@ -2487,6 +2496,18 @@ class BeeCountCloudStorageService implements CloudStorageService {
       }
     }
     return result;
+  }
+
+  Future<Map<String, dynamic>> annualReminder(String action, int year) async {
+    final response = await _authedRequest(
+      method: 'POST',
+      path: '/profile/annual-reminder',
+      body: {'action': action, 'year': year},
+    ).timeout(const Duration(seconds: 5));
+    if (response.statusCode != 200) {
+      throw CloudStorageException('Annual reminder unavailable');
+    }
+    return _decodeJsonObject(response.body);
   }
 
   Future<BeeCountCloudProfile> getMyProfile() async {

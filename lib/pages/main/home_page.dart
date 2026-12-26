@@ -203,8 +203,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         Navigator.push(
             context,
             MaterialPageRoute(
-                builder: (_) =>
-                    AnnualReportPage(initialYear: DateTime.now().year)));
+                builder: (_) => const AnnualReportPage()));
       case 'share':
         SharePosterService.showPosterCarouselPreview(context,
             year: month.year, month: month.month);
