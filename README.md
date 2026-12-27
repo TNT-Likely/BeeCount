@@ -3,7 +3,6 @@
 <h1>
   蜜蜂记账（BeeCount）
   <sup>
-    <a href="https://count.beejz.com/docs/intro">文档</a> ·
     <a href="README_EN.md">English</a>
   </sup>
 </h1>
@@ -23,10 +22,11 @@
 </p>
 
 <p>
-  <a href="https://testflight.apple.com/join/Eaw2rWxa">TestFlight</a> ·
-  <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">APK</a></strong> ·
-  <a href="#-捐赠支持">捐赠</a> ·
-  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">商务合作</a>
+  <a href="https://count.beejz.com/docs/intro">📖 文档</a> ·
+  <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
+  <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a></strong> ·
+  <a href="#-捐赠支持">💝 捐赠</a> ·
+  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">🤝 商务合作</a>
 </p>
 
 </div>

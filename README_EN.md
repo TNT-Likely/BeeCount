@@ -3,7 +3,6 @@
 <h1>
   BeeCount
   <sup>
-    <a href="https://count.beejz.com/en/docs/intro">Docs</a> ·
     <a href="README.md">简体中文</a>
   </sup>
 </h1>
@@ -23,10 +22,11 @@
 </p>
 
 <p>
-  <a href="https://testflight.apple.com/join/Eaw2rWxa">TestFlight</a> ·
-  <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">APK</a></strong> ·
-  <a href="#-donate">Donate</a> ·
-  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">Business</a>
+  <a href="https://count.beejz.com/en/docs/intro">📖 Docs</a> ·
+  <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
+  <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a></strong> ·
+  <a href="#-donate">💝 Donate</a> ·
+  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">🤝 Business</a>
 </p>
 
 </div>
