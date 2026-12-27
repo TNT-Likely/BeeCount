@@ -10,6 +10,8 @@ import subprocess
 import tarfile
 import urllib.request
 
+from framework_plist import write_framework_plist
+
 
 HERE = Path(__file__).resolve().parent
 ARTIFACTS = HERE / 'artifacts' / 'speech'
@@ -86,6 +88,8 @@ def main():
         framework = 'SherpaOnnxC.xcframework'
         shutil.copytree(upstream / 'ios/sherpa_onnx_ios' / framework,
                         ARTIFACTS / 'ios' / framework, dirs_exist_ok=True)
+        for slice_framework in (ARTIFACTS / 'ios' / framework).rglob('*.framework'):
+            write_framework_plist(slice_framework, 'com.tntlikely.beecount.speech')
     elif args.target == 'host':
         native = upstream / 'macos/sherpa_onnx_macos/sherpa-onnx.xcframework/macos-arm64_x86_64'
         runtime = cache / 'libsherpa-onnx-c-api.dylib'
