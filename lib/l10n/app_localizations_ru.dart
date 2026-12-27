@@ -1651,6 +1651,80 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mineAvatarDelete => 'Удалить аватар';
 
   @override
+  String get annualInviteName => 'A Year in Orbit';
+
+  @override
+  String get annualInviteDay => 'You lit up 1 day';
+
+  @override
+  String annualInviteYear(String year) {
+    return '$year in review';
+  }
+
+  @override
+  String annualInviteDays(String days) {
+    return 'You lit up $days days';
+  }
+
+  @override
+  String annualInviteEntries(String entries) {
+    return 'Your $entries entries became a sky full of stars.';
+  }
+
+  @override
+  String get annualInviteShort => 'Every entry is a star';
+
+  @override
+  String get annualInviteOne => 'One entry worth remembering';
+
+  @override
+  String get annualInviteQuiet => 'Your star map is ready';
+
+  @override
+  String get annualInvitePrivacy => 'Amounts are hidden by default.';
+
+  @override
+  String annualInviteStart(String year) {
+    return 'Explore my $year';
+  }
+
+  @override
+  String get annualInviteMute => 'Turn off yearly reminders';
+
+  @override
+  String get annualInviteMuted => 'Yearly reminders are off';
+
+  @override
+  String get annualInviteSetting => 'Remind me when my yearly recap is ready';
+
+  @override
+  String get annualInviteUndo => 'Undo';
+
+  @override
+  String get annualInviteOpen => 'View';
+
+  @override
+  String get annualInviteClose => 'Dismiss this year’s reminder';
+
+  @override
+  String get annualInviteFailed => 'Couldn’t open your recap';
+
+  @override
+  String get annualInviteRetry => 'Try again';
+
+  @override
+  String get annualInviteReturn => 'Back';
+
+  @override
+  String get annualInviteWait => 'Lighting up your star map…';
+
+  @override
+  String get annualStoryTitle => '3D story';
+
+  @override
+  String get annualStoryFailed => 'Could not open the 3D story. Please try again.';
+
+  @override
   String get annualReportTitle => 'Годовой отчёт';
 
   @override

@@ -100,6 +100,7 @@ dependencies:
   table_calendar: ^3.1.0
   local_auth: ^2.3.0
   webview_flutter: ^4.13.0
+  webview_flutter_android: ^4.10.0
   webview_flutter_wkwebview: ^3.23.0
   country_flags: ^3.2.0
   jovial_svg: ^1.1.29
@@ -113,6 +114,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   # Testing framework enhancements
   mocktail: ^1.0.4
+  webview_flutter_platform_interface: ^2.14.0
   integration_test:
     sdk: flutter
 
@@ -138,6 +140,8 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/year/player.html
+    - assets/year/orbit.jpg
     - assets/v4_gallery/
     - assets/logo.svg
     - assets/bee.svg

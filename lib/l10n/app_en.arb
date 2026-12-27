@@ -893,6 +893,56 @@
   "mineAvatarFromGallery": "Choose from Gallery",
   "mineAvatarFromCamera": "Take Photo",
   "mineAvatarDelete": "Delete Avatar",
+  "annualInviteName": "A Year in Orbit",
+  "annualInviteDay": "You lit up 1 day",
+  "annualInviteYear": "{year} in review",
+  "@annualInviteYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteDays": "You lit up {days} days",
+  "@annualInviteDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteEntries": "Your {entries} entries became a sky full of stars.",
+  "@annualInviteEntries": {
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteShort": "Every entry is a star",
+  "annualInviteOne": "One entry worth remembering",
+  "annualInviteQuiet": "Your star map is ready",
+  "annualInvitePrivacy": "Amounts are hidden by default.",
+  "annualInviteStart": "Explore my {year}",
+  "@annualInviteStart": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteMute": "Turn off yearly reminders",
+  "annualInviteMuted": "Yearly reminders are off",
+  "annualInviteSetting": "Remind me when my yearly recap is ready",
+  "annualInviteUndo": "Undo",
+  "annualInviteOpen": "View",
+  "annualInviteClose": "Dismiss this year’s reminder",
+  "annualInviteFailed": "Couldn’t open your recap",
+  "annualInviteRetry": "Try again",
+  "annualInviteReturn": "Back",
+  "annualInviteWait": "Lighting up your star map…",
+  "annualStoryTitle": "3D story",
+  "annualStoryFailed": "Could not open the 3D story. Please try again.",
   "annualReportTitle": "Annual Report",
   "annualReportSubtitle": "Review your {year} financial journey",
   "@annualReportSubtitle": {

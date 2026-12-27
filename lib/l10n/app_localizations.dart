@@ -2982,6 +2982,138 @@ abstract class AppLocalizations {
   /// **'Delete Avatar'**
   String get mineAvatarDelete;
 
+  /// No description provided for @annualInviteName.
+  ///
+  /// In en, this message translates to:
+  /// **'A Year in Orbit'**
+  String get annualInviteName;
+
+  /// No description provided for @annualInviteDay.
+  ///
+  /// In en, this message translates to:
+  /// **'You lit up 1 day'**
+  String get annualInviteDay;
+
+  /// No description provided for @annualInviteYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{year} in review'**
+  String annualInviteYear(String year);
+
+  /// No description provided for @annualInviteDays.
+  ///
+  /// In en, this message translates to:
+  /// **'You lit up {days} days'**
+  String annualInviteDays(String days);
+
+  /// No description provided for @annualInviteEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {entries} entries became a sky full of stars.'**
+  String annualInviteEntries(String entries);
+
+  /// No description provided for @annualInviteShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry is a star'**
+  String get annualInviteShort;
+
+  /// No description provided for @annualInviteOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One entry worth remembering'**
+  String get annualInviteOne;
+
+  /// No description provided for @annualInviteQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your star map is ready'**
+  String get annualInviteQuiet;
+
+  /// No description provided for @annualInvitePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts are hidden by default.'**
+  String get annualInvitePrivacy;
+
+  /// No description provided for @annualInviteStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore my {year}'**
+  String annualInviteStart(String year);
+
+  /// No description provided for @annualInviteMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off yearly reminders'**
+  String get annualInviteMute;
+
+  /// No description provided for @annualInviteMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly reminders are off'**
+  String get annualInviteMuted;
+
+  /// No description provided for @annualInviteSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me when my yearly recap is ready'**
+  String get annualInviteSetting;
+
+  /// No description provided for @annualInviteUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get annualInviteUndo;
+
+  /// No description provided for @annualInviteOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get annualInviteOpen;
+
+  /// No description provided for @annualInviteClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss this year’s reminder'**
+  String get annualInviteClose;
+
+  /// No description provided for @annualInviteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open your recap'**
+  String get annualInviteFailed;
+
+  /// No description provided for @annualInviteRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get annualInviteRetry;
+
+  /// No description provided for @annualInviteReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get annualInviteReturn;
+
+  /// No description provided for @annualInviteWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighting up your star map…'**
+  String get annualInviteWait;
+
+  /// No description provided for @annualStoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3D story'**
+  String get annualStoryTitle;
+
+  /// No description provided for @annualStoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the 3D story. Please try again.'**
+  String get annualStoryFailed;
+
   /// No description provided for @annualReportTitle.
   ///
   /// In en, this message translates to:
