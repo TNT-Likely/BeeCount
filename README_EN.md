@@ -271,6 +271,9 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 | [BeeCount-Cloud](https://github.com/TNT-Likely/BeeCount-Cloud) | Self-hosted sync server + Web admin (FastAPI + React) |
 | [BeeCount-Website](https://github.com/TNT-Likely/BeeCount-Website) | [Website](https://count.beejz.com/en/) · [Privacy Policy](https://count.beejz.com/en/privacy) |
 | [BeeCount-Design](https://github.com/TNT-Likely/BeeCount-Design) | v4 design source: screens, interactive HTML prototypes, component specs, review boards, and the [Figma source file](https://www.figma.com/design/s7bi4zexefEZkHf6TlHiWX/BeeCount) |
+| [BeeCount-Year](https://github.com/TNT-Likely/BeeCount-Year) | Interactive year in review generated locally in the browser from a BeeCount CSV export |
+| [AppDials](https://github.com/TNT-Likely/AppDials) | Self-hosted app analytics for the App Store, Google Play, and GitHub |
+| [VoxPop](https://github.com/TNT-Likely/voxpop) | Self-hosted bilingual surveys and polls, powering BeeCount’s in-app polls |
 | [honeycomb](https://github.com/TNT-Likely/honeycomb) | Claude Code plugin marketplace (skills/agents used for developing this project) |
 | [beecount-openharmony](https://github.com/TNT-Likely/beecount-openharmony) | HarmonyOS version (discontinued) |
 

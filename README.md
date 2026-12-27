@@ -271,6 +271,9 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 | [BeeCount-Cloud](https://github.com/TNT-Likely/BeeCount-Cloud) | 自建云同步服务端 + Web 管理端（FastAPI + React） |
 | [BeeCount-Website](https://github.com/TNT-Likely/BeeCount-Website) | [官网](https://count.beejz.com) · [隐私政策](https://count.beejz.com/privacy) |
 | [BeeCount-Design](https://github.com/TNT-Likely/BeeCount-Design) | 4.0 设计源：页面设计、可交互 HTML 原型、组件规范与评审看板；[Figma 设计源文件](https://www.figma.com/design/s7bi4zexefEZkHf6TlHiWX/BeeCount) |
+| [BeeCount-Year](https://github.com/TNT-Likely/BeeCount-Year) | 从蜜蜂记账导出的 CSV 在浏览器本地生成可交互的年度星球报告 |
+| [AppDials](https://github.com/TNT-Likely/AppDials) | 自托管应用数据看板，汇总 App Store、Google Play 和 GitHub 数据 |
+| [众声 VoxPop](https://github.com/TNT-Likely/voxpop) | 自托管双语问卷和投票工具，为蜜蜂记账提供应用内投票 |
 | [honeycomb](https://github.com/TNT-Likely/honeycomb) | Claude Code 开发脚手架插件市场（本项目开发用的 skills/agents 集合） |
 | [beecount-openharmony](https://github.com/TNT-Likely/beecount-openharmony) | 鸿蒙版本（已停止更新） |
 
