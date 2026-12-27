@@ -1,6 +1,6 @@
 # BeeCount 本机模型验收构建
 
-本机功能需要原生桥接产物和 Dart 构建开关。普通构建沿用现有服务商目录。权重由 App 在用户点击下载时获取，校验通过后才可选择本机服务商。
+本机功能需要原生桥接产物和 Dart 构建开关。正式 App Release 默认包含原生桥接和本机模型下载入口，普通源码构建仍沿用现有服务商目录。权重由 App 在用户点击下载时获取，校验通过后才可选择本机服务商。
 
 验收构建默认使用 Qwen3.5 2B Q4_K_M，约 1.28 GB。对照构建可追加 `--dart-define=BEECOUNT_LOCAL_AI_MODEL=0.8b`，使用约 533 MB 的 0.8B Q4_K_M。两个候选的下载地址和校验值均固定。 [2B 权重](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf) · [0.8B 权重](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/5aea8824cba95d22990acc6ea66c2c1909530650/Qwen3.5-0.8B-Q4_K_M.gguf)
 
