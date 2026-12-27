@@ -5,6 +5,7 @@
 </h1>
 
 <p>
+  <a href="README.md">简体中文</a> ·
   <strong>Your Data, Your Control</strong> · Local-first · Offline AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases/latest"><img src="https://img.shields.io/github/v/release/TNT-Likely/BeeCount?label=latest&color=green" alt="Latest release"/></a>
   <a href="https://github.com/TNT-Likely/BeeCount/releases"><img src="https://img.shields.io/github/downloads/TNT-Likely/BeeCount/total?color=blue" alt="GitHub release downloads"/></a><br/>
@@ -24,8 +25,7 @@
   <a href="https://testflight.apple.com/join/Eaw2rWxa">🚀 TestFlight</a> ·
   <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">📦 APK</a></strong> ·
   <a href="#-donate">💝 Donate</a> ·
-  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">🤝 Business</a> ·
-  <a href="README.md">🌐 简体中文</a>
+  <a href="mailto:sunxiaoyes@outlook.com?subject=BeeCount%20Business%20Inquiry">🤝 Business</a>
 </p>
 
 </div>
