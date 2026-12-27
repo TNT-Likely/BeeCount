@@ -12,14 +12,120 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget host(Widget child) => MaterialApp(
     locale: const Locale('en'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: child);
+
+class _ReportRepository extends LocalRepository {
+  _ReportRepository(super.db);
+
+  Completer<void>? pending;
+
+  @override
+  Future<(double, double)> yearlyTotals(
+      {required int ledgerId, required int year}) async {
+    await pending?.future;
+    return super.yearlyTotals(ledgerId: ledgerId, year: year);
+  }
+}
+
+Widget reportLauncher() => host(Builder(
+    builder: (context) => Scaffold(
+        body: TextButton(
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (_) => const AnnualReportPage(initialYear: 2025))),
+            child: const Text('Open report')))));
+
 void main() {
   setUpAll(() => initializeDateFormatting());
+  group('年度账单刷新', () {
+    late BeeDatabase db;
+    late _ReportRepository repo;
+    late int ledger;
+    late ProviderContainer container;
+    final poster = find.byKey(const ValueKey('annual-generate-poster'));
+
+    setUp(() async {
+      db = BeeDatabase.forTesting(NativeDatabase.memory());
+      repo = _ReportRepository(db);
+      ledger = await repo.createLedger(name: '日常', currency: 'CNY');
+      container = ProviderContainer(overrides: [
+        repositoryProvider.overrideWithValue(repo),
+        currentLedgerIdProvider.overrideWith((ref) => ledger),
+      ]);
+    });
+    tearDown(() async {
+      container.dispose();
+      await db.close();
+    });
+
+    Future<int> spend(double amount) => repo.addTransaction(
+        ledgerId: ledger,
+        type: 'expense',
+        amount: amount,
+        happenedAt: DateTime(2025, 6, 1));
+
+    Future<void> open(WidgetTester tester) async {
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container, child: reportLauncher()));
+      await tester.tap(find.text('Open report'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('退出后补记、编辑或删除，重开同一年不再沿用旧金额或空结果', (tester) async {
+      Future<void> check(String expected) async {
+        await open(tester);
+        expect(find.text(expected), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('annual-close')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AnnualReportPage), findsNothing);
+      }
+
+      await check('No data for 2025');
+      final first = await spend(10);
+      await check('¥10.00');
+      final second = await spend(20);
+      await check('¥30.00');
+      await repo.updateTransaction(id: second, type: 'expense', amount: 50);
+      await check('¥60.00');
+      await repo.deleteTransaction(first);
+      await repo.deleteTransaction(second);
+      await check('No data for 2025');
+    });
+
+    testWidgets('同账本刷新保留页面并暂停海报生成，切换账本不显示上一账本的金额', (tester) async {
+      await spend(10);
+      await open(tester);
+      await spend(20);
+      repo.pending = Completer<void>();
+      container.read(statsRefreshProvider.notifier).state++;
+      await tester.pump();
+      expect(find.text('¥10.00'), findsOneWidget);
+      expect(tester.widget<BeeButton>(poster).onPressed, isNull);
+
+      repo.pending!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('¥30.00'), findsOneWidget);
+      expect(tester.widget<BeeButton>(poster).onPressed, isNotNull);
+
+      final other = await repo.createLedger(name: '出差');
+      repo.pending = Completer<void>();
+      container.read(currentLedgerIdProvider.notifier).state = other;
+      await tester.pump();
+      expect(find.text('¥30.00'), findsNothing);
+      expect(poster, findsNothing);
+      repo.pending!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('No data for 2025'), findsOneWidget);
+    });
+  });
+
   test(
       'provider preserves custom annual period, ledger isolation and native comparison',
       () async {
@@ -185,6 +291,7 @@ void main() {
   });
   testWidgets('cancelling generation never pops the annual report underneath',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
     const data = AnnualReportData(
         year: 2025,
         totalDays: 1,
@@ -194,21 +301,10 @@ void main() {
         netSavings: 10,
         topExpenseCategories: [],
         monthlyData: [(month: 1, income: 20.0, expense: 10.0)]);
-    await tester.pumpWidget(ProviderScope(
-        overrides: [
-          annualReportDataProvider(2025).overrideWith((ref) async => data),
-          currentMonthStartDayProvider.overrideWithValue(1),
-        ],
-        child: host(Builder(
-            builder: (context) => Scaffold(
-                    body: TextButton(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                          builder: (_) =>
-                              const AnnualReportPage(initialYear: 2025))),
-                  child: const Text('Open report'),
-                ))))));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      annualReportDataProvider(2025).overrideWith((ref) async => data),
+      currentMonthStartDayProvider.overrideWithValue(1),
+    ], child: reportLauncher()));
     await tester.tap(find.text('Open report'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('annual-generate-poster')));
