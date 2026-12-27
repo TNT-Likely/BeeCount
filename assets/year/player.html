@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aw62UUTRBgCFKZCtEdKFI9nbH5+dlK1kjwhx9qqaeDQ='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ErSjWpLP3090ASw5kO2f48cdOAfSsLv8c1FAleFqD5Y='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>A Year in Orbit · BeeCount @YEAR@</title>
 <meta name="theme-color" content="#030610"><link rel="icon" href="data:,">
@@ -2888,25 +2888,22 @@ function select(step, to = null) {
   if (oldFocus) document.getElementById(oldFocus)?.focus({ preventScroll: true });
 }
 const multipleHours = clockCount.filter(Boolean).length > 1;
-const route =
+const baseRoute =
   R.entries < 30
     ? [0, 1, 2, 8, 9]
     : [
         0,
         1,
         2,
-        ...(markers.length ? [10] : []),
-        ...(week.filter((w) => w.active).length >= 2 ? [11] : []),
         ...(multipleHours ? [3] : []),
-        ...(cats.length && totals[1] ? [4] : []),
+        ...(cats.length && totals?.[1] ? [4] : []),
         ...(totals ? [5] : []),
-        ...(savings.length && days.filter(Boolean).length >= 2 ? [12] : []),
         ...(totals ? [6] : []),
         ...(active >= 3 ? [7] : []),
-        ...(letters.length >= 2 ? [13] : []),
         8,
         9,
       ];
+const route = [...baseRoute.slice(0, 3), 10, 11, 12, 13, ...baseRoute.slice(3)];
 const stepTo = (d) => go(route[route.indexOf(idx) + d]);
 
 // All dates are indices in the host's reporting calendar. In particular the
@@ -2938,16 +2935,24 @@ function summarizeMoments() {
     }
   }
   const savings = totals ? wages.slice(0, R.monthCount).map((w, m) => w - spend[m]) : [];
-  const high = max(...savings.filter((_, m) => days[m]));
-  const highMonth = savings.findIndex((v, m) => days[m] && v === high);
-  const dayPeak = max(...week.map((w) => w.count));
+  const dayPeak = max(...week.map((w) => w.count), 1);
+  const first = startIx >= 0 ? startIx : 0;
+  const markers = reached.slice(-5);
+  if (!markers.length) markers.push({ goal: 1, index: first });
+  const balance = savings.length ? savings : Array(12).fill(0);
+  const highBalance = max(...balance.filter((_, m) => days[m]), 0);
+  const balanceMonth = balance.findIndex((v, m) => days[m] && v === highBalance);
+  const letters = quarters.map((quarter) => ({
+    ...quarter,
+    peak: quarter.peak >= 0 ? quarter.peak : first,
+  }));
   return {
-    markers: reached.slice(-5),
+    markers,
     week,
     dayPeak,
-    savings,
-    highMonth,
-    letters: quarters.filter((quarter) => quarter.active),
+    savings: balance,
+    highMonth: balanceMonth >= 0 ? balanceMonth : 0,
+    letters,
   };
 }
 

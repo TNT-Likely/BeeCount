@@ -89,7 +89,7 @@ void main() {
     final bytes =
         (await rootBundle.load(annualStoryAsset)).buffer.asUint8List();
     expect(sha256.convert(bytes).toString(),
-        '6cdd1b6e9535a765bde9cfe719bce1d8fbc29de83285e6a52a610e531bc900b4');
+        'a529116c051da86317bdffc0921588162964d7d321dc8d5e2357c71743b38bb1');
     data['categories'] = [
       {'name': '</script><img src=x>', 'count': 1, 'minor': '105'}
     ];
