@@ -179,7 +179,7 @@ Future<String> buildTransactionExportCsv({
       timeStr,
       tagsStr,
       attachmentsStr,
-    ]);
+    ].map(_normalizeLineBreaks).toList());
     if (i % 50 == 0) {
       onProgress?.call((i + 1) / (total == 0 ? 1 : total));
     }
@@ -188,6 +188,11 @@ Future<String> buildTransactionExportCsv({
   final csvStr = const ListToCsvConverter(eol: '\n').convert(rows);
   return csvStr;
 }
+
+/// The converter only quotes fields that contain its eol (`\n`), so a bare
+/// `\r` in user text would end the row in Excel, WPS and `CsvParser`.
+Object? _normalizeLineBreaks(Object? cell) =>
+    cell is String ? cell.replaceAll(RegExp(r'\r\n?'), '\n') : cell;
 
 List<String> exportCsvHeaders(AppLocalizations l10n) {
   return [
