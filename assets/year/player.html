@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gd2OkysUuosSTGxfMZaYAxCeq7gohxs/U/Hl6D29rck='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aw62UUTRBgCFKZCtEdKFI9nbH5+dlK1kjwhx9qqaeDQ='; img-src data:; media-src data:; style-src 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; worker-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>A Year in Orbit · BeeCount @YEAR@</title>
 <meta name="theme-color" content="#030610"><link rel="icon" href="data:,">
 <style>
+html{background:#02050c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:var(--font-sans,"PingFang SC","Microsoft YaHei",system-ui,sans-serif);color:var(--foreground,#f9f6ee)}
 [hidden]{display:none!important}button{appearance:none;background:none;border:0;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0;outline-offset:5px;touch-action:manipulation;transition:background-color .25s,opacity .23s,filter .25s,transform .25s}button:hover{filter:brightness(1.21)}button:active{transform:scale(.96)}button:focus-visible{outline:2px solid #ffe6a0}svg{display:block;flex:none}
@@ -1033,7 +1034,7 @@ small.sep{margin:0 .45em;color:#98a3b6}
 :lang(en) #universe .track button {
   letter-spacing: 0;
 }
-@container (max-width:1050px) {
+@container (max-width:1640px) {
   :lang(en) #universe .track button:not(.active) {
     font-size: 0;
     gap: 2px;
@@ -1077,6 +1078,91 @@ small.sep{margin:0 .45em;color:#98a3b6}
 }
 #universe.embedded #top {
   justify-content: flex-end;
+}
+
+#universe[data-page='moment'] h1 {
+  font-size: clamp(29px, 4.4cqw, 56px);
+  line-height: 1.18;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#universe[data-act='12'] h1 {
+  font: 500 clamp(24px, 3.85cqw, 52px) / 1.3 var(--number);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+#universe[data-page='moment'] .pickSet {
+  gap: 6px;
+  max-width: 100%;
+}
+#universe[data-page='moment'] .pickSet button {
+  padding: 0 10px;
+  min-height: 33px;
+  white-space: nowrap;
+}
+#universe[data-page='moment'] .weekdays button {
+  padding: 0 7px;
+}
+.ridgeControl {
+  display: flex;
+  gap: 10px;
+  max-width: 356px;
+  align-items: center;
+  color: #e9e2d4;
+  font: 12px var(--number);
+  white-space: nowrap;
+  margin-top: 20px;
+}
+#universe .ridgeControl #dial {
+  width: 0;
+  flex: 1;
+  margin: 0;
+  height: 34px;
+}
+@container (max-width:1200px) {
+  #footer .track button:not(.active) {
+    font-size: 0;
+    gap: 2px;
+  }
+  #footer .track button:not(.active):after {
+    margin-right: 5px;
+  }
+}
+@container (max-width:850px) {
+  #universe[data-page='moment'] #copy .pickSet button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  #universe[data-page='moment'] #copy .weekdays button {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  #universe[data-page='moment'] .lead {
+    font-size: 13px;
+  }
+}
+@container (max-width:603px) {
+  #universe[data-page='moment'] #copy {
+    top: 70%;
+  }
+  #universe[data-page='moment'] h1 {
+    font-size: clamp(24px, 7.6cqw, 36px);
+  }
+  :lang(en) #universe[data-act='11'] h1 {
+    font-size: clamp(21px, 6.5cqw, 32px);
+  }
+  #universe[data-page='moment'] .pickSet,
+  .ridgeControl {
+    margin: 14px auto 0;
+    justify-content: center;
+  }
+  #universe[data-page='moment'] #copy .weekdays {
+    gap: 4px;
+  }
+  #universe[data-page='moment'] #copy .weekdays button {
+    padding: 0 4px;
+  }
 }
 
 
@@ -2449,7 +2535,8 @@ for (const [i, d] of orbitDays.entries()) {
     lastDay = i;
   }
   // Distribute the rendering budget, including years with far more entries than particles.
-  d.particles = floor(((seen + d.qty) * tracks.length) / R.entries) - floor((seen * tracks.length) / R.entries);
+  d.particles =
+    floor(((seen + d.qty) * tracks.length) / R.entries) - floor((seen * tracks.length) / R.entries);
   seen += d.qty;
 }
 const streakStart = lastDay - recordRun + 1,
@@ -2494,7 +2581,8 @@ const cats = R.categories.map((g, i) => {
   };
 });
 function comparison(k) {
-  if (!prior) return { old: totals[1], newer: totals[0], labels: [L('Spending', '支出'), L('Income', '收入')] };
+  if (!prior)
+    return { old: totals[1], newer: totals[0], labels: [L('Spending', '支出'), L('Income', '收入')] };
   const value = (a) => (k === 2 ? a[0] - a[1] : a[k]);
   return { old: value(prior), newer: value(totals), labels: [String(R.year - 1), String(R.year)] };
 }
@@ -2576,7 +2664,11 @@ const dreams = [
   },
   {
     name: L('Home', '常回家看看'),
-    line: L('A visit to someone you miss.', '把「有空回家」放进下一张车票。', '把「有空回家」放進下一張車票。'),
+    line: L(
+      'A visit to someone you miss.',
+      '把「有空回家」放进下一张车票。',
+      '把「有空回家」放進下一張車票。',
+    ),
     accent: '#ffbf6f',
     light: [1, 0.61, 0.25],
   },
@@ -2620,7 +2712,12 @@ const artifacts = [
     rgb: [1, 0.49, 0.77],
   },
 ];
+const { markers, week, dayPeak, savings, highMonth, letters } = summarizeMoments();
 const emptyTrail = () => ({
+  milestone: markers.length - 1,
+  weekday: week.findIndex((w) => w.count === dayPeak),
+  ridge: highMonth,
+  letter: 0,
   pin: -1,
   day: storyDay[0],
   guess: -1,
@@ -2694,12 +2791,14 @@ function reviseScene() {
 function orbitInput(v) {
   if (idx === 2) trail.day = v;
   else if (idx === 8) trail.deposits = v;
+  else if (idx === 12) trail.ridge = v;
   updateSpring(0);
   showValues();
   render();
   wake();
 }
 function showValues() {
+  if (idx === 12) updateRidge();
   if (idx === 2) {
     const a = orbitDays[trail.day],
       em = bills.find((b) => b.index === trail.day);
@@ -2725,7 +2824,22 @@ function showValues() {
     $('#wishAmount').textContent = amount(trail.deposits * 5 * 52 * unit);
   }
 }
-const interactive = [0, bills.length, orbitDays.length, 4, cats.length, 12, prior ? 3 : 1, 3, 3, 0];
+const interactive = [
+  0,
+  bills.length,
+  orbitDays.length,
+  4,
+  cats.length,
+  12,
+  prior ? 3 : 1,
+  3,
+  3,
+  0,
+  markers.length,
+  7,
+  savings.length,
+  letters.length,
+];
 function selectedOption() {
   return [
     0,
@@ -2738,6 +2852,10 @@ function selectedOption() {
     trail.exhibit,
     trail.dream,
     0,
+    trail.milestone,
+    trail.weekday,
+    trail.ridge,
+    trail.letter,
   ][idx];
 }
 function select(step, to = null) {
@@ -2762,6 +2880,10 @@ function select(step, to = null) {
   if (idx === 6) trail.compare = v;
   if (idx === 7) trail.exhibit = v;
   if (idx === 8) trail.dream = v;
+  if (idx === 10) trail.milestone = v;
+  if (idx === 11) trail.weekday = v;
+  if (idx === 12) trail.ridge = v;
+  if (idx === 13) trail.letter = v;
   reviseScene();
   if (oldFocus) document.getElementById(oldFocus)?.focus({ preventScroll: true });
 }
@@ -2773,14 +2895,556 @@ const route =
         0,
         1,
         2,
+        ...(markers.length ? [10] : []),
+        ...(week.filter((w) => w.active).length >= 2 ? [11] : []),
         ...(multipleHours ? [3] : []),
         ...(cats.length && totals[1] ? [4] : []),
-        ...(totals ? [5, 6] : []),
+        ...(totals ? [5] : []),
+        ...(savings.length && days.filter(Boolean).length >= 2 ? [12] : []),
+        ...(totals ? [6] : []),
         ...(active >= 3 ? [7] : []),
+        ...(letters.length >= 2 ? [13] : []),
         8,
         9,
       ];
 const stepTo = (d) => go(route[route.indexOf(idx) + d]);
+
+// All dates are indices in the host's reporting calendar. In particular the
+// final period may end in January of the following calendar year.
+function summarizeMoments() {
+  const week = Array.from({ length: 7 }, () => ({ count: 0, active: 0 }));
+  const quarters = Array.from({ length: 4 }, (_, q) => ({ q, count: 0, active: 0, peak: -1 }));
+  const goals = [10, 25, 50, 75, 100, 250, 500, 750];
+  for (let scale = 1000; scale <= R.entries; scale *= 10) {
+    for (const step of [1, 1.5, 2, 2.5, 5, 7.5]) goals.push(scale * step);
+  }
+  const reached = [];
+  const firstWeekday = (new Date(starting).getUTCDay() + 6) % 7;
+  let count = 0;
+  for (const [i, day] of orbitDays.entries()) {
+    if (!day.qty || day.iso > R.through) continue;
+    const weekday = week[(firstWeekday + i) % 7];
+    weekday.active++;
+    weekday.count += day.qty;
+    const quarter = quarters[floor(day.m / 3)];
+    quarter.active++;
+    quarter.count += day.qty;
+    if (quarter.peak < 0 || day.qty > orbitDays[quarter.peak].qty) quarter.peak = i;
+    count += day.qty;
+    while (goals[reached.length] <= count) {
+      const goal = goals[reached.length];
+      reached.push({ goal, index: i });
+      quarter.milestone = goal;
+    }
+  }
+  const savings = totals ? wages.slice(0, R.monthCount).map((w, m) => w - spend[m]) : [];
+  const high = max(...savings.filter((_, m) => days[m]));
+  const highMonth = savings.findIndex((v, m) => days[m] && v === high);
+  const dayPeak = max(...week.map((w) => w.count));
+  return {
+    markers: reached.slice(-5),
+    week,
+    dayPeak,
+    savings,
+    highMonth,
+    letters: quarters.filter((quarter) => quarter.active),
+  };
+}
+
+const weekdayNames = (style) => {
+  const format = new Intl.DateTimeFormat(locale, { weekday: style, timeZone: 'UTC' });
+  return week.map((_, i) => format.format(Date.UTC(2024, 0, i + 1))); // Monday first
+};
+const shortDays = weekdayNames('short');
+const longDays = weekdayNames('long');
+const shortMonth = (m) => (english ? monthName(m + 1).slice(0, 3) : m + 1 + ' 月');
+const dayName = (d) => (english ? monthName(d.month) + ' ' + d.day : d.month + ' 月 ' + d.day + ' 日');
+const entryCount = (n) => number(n) + L(n === 1 ? ' entry' : ' entries', ' 笔', ' 筆');
+
+function milestoneCopy(heading, choices, section) {
+  const { goal, index } = markers[trail.milestone];
+  const day = orbitDays[index];
+  return (
+    heading(
+      L('Milestone', '记账里程碑', '記帳里程碑'),
+      dayName(day),
+      L(
+        'You reached <b>' + entryCount(goal) + '</b> that day.',
+        '这一天，你记下了今年的第 <b>' + number(goal) + '</b> 笔。',
+        '這一天，你記下了今年的第 <b>' + number(goal) + '</b> 筆。',
+      ) +
+        '<br>' +
+        L(
+          'You logged <b>' + entryCount(day.qty) + '</b> on that date.',
+          '当天共记下 <b>' + entryCount(day.qty) + '</b>收支。',
+          '當天共記下 <b>' + entryCount(day.qty) + '</b>收支。',
+        ),
+    ) +
+    choices(
+      markers.map((m) => String(m.goal)),
+      trail.milestone,
+      'milestones',
+    ) +
+    section(L('Revisit this day', '回到这一天', '回到這一天'), 'revisitDay')
+  );
+}
+
+function weekCopy(heading, choices) {
+  const { count, active } = week[trail.weekday];
+  const name = longDays[trail.weekday];
+  const peak = count === dayPeak;
+  const tied = peak && week.filter((w) => w.count === dayPeak).length > 1;
+  const share = ((count * 100) / R.entries).toFixed(1) + '%';
+  const headingText = name + L(' · ', '，') + '<strong>' + entryCount(count) + '</strong>';
+  const summary = peak
+    ? tied
+      ? L('Tied for the most entries.', '按星期统计，笔数并列第一。', '按星期統計，筆數並列第一。')
+      : L(
+          'Your busiest day of the week.',
+          '按星期统计，' + name + '的笔数最多。',
+          '按星期統計，' + name + '的筆數最多。',
+        )
+    : L(share + ' of your entries.', '占全部收支笔数的 ' + share + '。', '佔全部收支筆數的 ' + share + '。');
+  const activity = active
+    ? L(
+        'You logged on <b>' + active + '</b> ' + name + (active === 1 ? '.' : 's.'),
+        '你在 <b>' + active + '</b> 个' + name + '记过账。',
+        '你在 <b>' + active + '</b> 個' + name + '記過帳。',
+      )
+    : L('No entries on this weekday.', '这一天没有收支记录。', '這一天沒有收支記錄。');
+  return (
+    heading(L('Weekly rhythm', '一周的节奏', '一週的節奏'), headingText, activity + '<br>' + summary) +
+    choices(shortDays, trail.weekday, 'weekdays')
+  );
+}
+
+function ridgeCopy(heading, range) {
+  const positive = savings.filter((x) => x > 0).length;
+  const last = savings.length - 1;
+  const summary = L(
+    'Income exceeded spending in <b>' + positive + '</b> ' + (positive === 1 ? 'month.' : 'months.'),
+    '有 <b>' + positive + '</b> 个' + monthWords + '，收入超过支出。',
+    '有 <b>' + positive + '</b> 個' + monthWords + '，收入超過支出。',
+  );
+  return (
+    heading(
+      L('Balance ridge', '结余山脉', '結餘山脈'),
+      '<span id="ridgeValue"></span>',
+      '<span id="ridgeNote"></span><br>' + summary,
+    ) +
+    '<div class="ridgeControl"><span>' +
+    shortMonth(0) +
+    '</span>' +
+    range(L('Choose a month', '选择月份', '選擇月份'), trail.ridge, 0, last) +
+    '<span>' +
+    shortMonth(last) +
+    '</span></div>'
+  );
+}
+
+function updateRidge() {
+  const m = trail.ridge;
+  const net = savings[m];
+  const value = shortMonth(m) + ' · ' + (days[m] ? amount(net) : '—');
+  $('#ridgeValue').textContent = value;
+  $('#dial').setAttribute('aria-valuetext', value);
+  $('#ridgeNote').textContent = !days[m]
+    ? L('No entries this month', '本月没有记录', '本月沒有記錄')
+    : net < 0
+      ? L('Spending exceeded income', '这个月支出更多', '這個月支出更多')
+      : net === 0
+        ? L('Income matched spending', '这个月收支相抵', '這個月收支相抵')
+        : net === savings[highMonth]
+          ? L('Highest monthly balance', '结余最高的月份', '結餘最高的月份')
+          : L('Income exceeded spending', '这个月收入更多', '這個月收入更多');
+}
+
+function letterCopy(heading, choices, section) {
+  const { q, active, count, peak, milestone } = letters[trail.letter];
+  const d = orbitDays[peak];
+  const titles = [
+    L('A new beginning', '年初的第一封信'),
+    L('Halfway home', '写在年中', '寫在年中'),
+    L('A September letter', '从九月寄来', '從九月寄來'),
+    L('A year-end reply', '岁末的回信', '歲末的回信'),
+  ];
+  const ongoing = !R.fullYear && q === floor((R.monthCount - 1) / 3);
+  const messages = [
+    L('The year was just beginning.', '那时，新的一年刚刚开始。', '那時，新的一年剛剛開始。'),
+    L('Another page, half a year gone by.', '再翻一页，这一年已经过半。', '再翻一頁，這一年已經過半。'),
+    milestone
+      ? L(
+          'You reached ' + entryCount(milestone) + ' this quarter.',
+          '这一季，翻到了第 ' + number(milestone) + ' 笔。',
+          '這一季，翻到了第 ' + number(milestone) + ' 筆。',
+        )
+      : L('Three quarters of the year in ink.', '这一年，写过了四分之三。', '這一年，寫過了四分之三。'),
+    L('Next year is a page away.', '翻过最后一页，就到明年了。', '翻過最後一頁，就到明年了。'),
+  ];
+  const date = dayName(d);
+  const byline = L(
+    '<b>' + entryCount(count) + '</b> across <b>' + active + '</b> ' + (active === 1 ? 'day.' : 'days.'),
+    '你在 <b>' + active + '</b> 天里记了 <b>' + entryCount(count) + '</b>。',
+    '你在 <b>' + active + '</b> 天裡記了 <b>' + entryCount(count) + '</b>。',
+  );
+  return (
+    heading(
+      L('Four letters', '四季来信', '四季來信'),
+      ongoing ? L('A letter in progress', '还在写的信', '還在寫的信') : titles[q],
+      (ongoing ? L('This quarter so far', '这一季，到今天为止。', '這一季，到今天為止。') : messages[q]) +
+        '<br>' +
+        byline,
+    ) +
+    choices(
+      letters.map(({ q }) => (english ? 'Q' + (q + 1) : q * 3 + 1 + '–' + (q * 3 + 3) + ' 月')),
+      trail.letter,
+      'quarters',
+    ) +
+    section(L('Revisit ' + date, '回看 ' + date + '的 ' + entryCount(d.qty)), 'revisitDay')
+  );
+}
+
+const numberDust = new Map();
+function numberCloud(value) {
+  if (numberDust.has(value)) return numberDust.get(value);
+  const surface = make(800, 280),
+    context = surface.getContext('2d', { willReadFrequently: true });
+  context.textAlign = 'center';
+  context.font = 'bold 268px "Times New Roman",serif';
+  context.fillStyle = '#fff';
+  const str = String(value);
+  const size = min(268, (268 * 750) / context.measureText(str).width);
+  context.font = 'bold ' + size + 'px "Times New Roman",serif';
+  const width = max(context.measureText(str).width, size * 2);
+  context.textBaseline = 'middle';
+  context.fillText(str, 400, 144);
+  const pixels = context.getImageData(0, 0, 800, 280).data,
+    pts = [];
+  for (let i = 0; i < 800 * 280; i++) if (pixels[i * 4 + 3] > 100) pts.push(i);
+  // Retain only the sampled particles, not every opaque pixel in the glyphs.
+  const cloud = Array.from({ length: gl ? 6400 : 3200 }, (_, i) => {
+    const pixel = pts[floor(pts.length * rstatic(i + 468))] ?? 115600;
+    return [
+      ((pixel % 800) - 400) / width,
+      (floor(pixel / 800) - 144) / width,
+      (rstatic(i + 2482) - 0.5) * 0.16,
+    ];
+  });
+  numberDust.set(value, cloud);
+  return cloud;
+}
+function milestoneStage() {
+  const value = markers[trail.milestone].goal;
+  const cloud = numberCloud(value);
+  const spinY = sin(dial * 0.65) * 0.52 + sx * 0.08 + sin(T * 0.4) * 0.08;
+  nodes = [];
+  add(X, Y, U * 2.3, '#90512b', 0.14);
+  add(X + 0.7 * U, Y + 0.36 * U, U * 1.46, '#244ac1', 0.33);
+  const lean = -0.3 + incline * 0.3;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 23; j++) {
+    const radius = 1.67 + rstatic(j + 7) * 0.61;
+    const pts = curve(
+      radius,
+      2.8 + j * 0.28 + T * 0.035,
+      6.05 + j * 0.28 + T * 0.035,
+      lean,
+      0.32,
+      0.15 * (rstatic(j) - 0.5),
+    );
+    trace(pts, j % 3 === 0 ? '#9edaff55' : '#ffba6542', j === 5 ? 1 : 0.55);
+  }
+  c.restore();
+  const fullness = cloud.length;
+  for (let i = 0; i < fullness; i++) {
+    const v = cloud[i];
+    const position = spin(v[0] * 3.32, v[1] * 3.32, v[2], spinY, 0.09 + incline);
+    const twinkle = 0.77 + 0.23 * sin(T * 1.82 + i * 2.67);
+    const tone = i % 6 === 0 ? ivory : v[1] > 0.085 && i % 4 === 0 ? mint : amber;
+    if (i < tracks.length) record(i, position, tone, 0.57 + 1.52 * rstatic(i + 29), twinkle);
+    else point(...position, 0.58 + 1.26 * rstatic(i + 29), tone, twinkle * 0.8);
+    if (i % 458 === 9) {
+      const p = project(...position);
+      ray(p[0], p[1], 0.23 * U, '#ffcb83', twinkle * 0.8);
+    }
+  }
+  for (let j = 0; j < 1500; j++) {
+    const a = j * 2.399 + T * 0.06;
+    const k = rstatic(j + 400) * rstatic(j + 137);
+    const xyz = orbit(a, 1.89 + (rstatic(j + 987) - 0.5) * 0.7, (k - 0.18) * 0.27, lean, 0.32);
+    point(...xyz, 0.44 + rstatic(j + 456) * 1.15, j % 3 === 0 ? mint : amber, 0.28 + rstatic(j + 124) * 0.59);
+  }
+  flush();
+  for (const a of [0.53, 2.18, 4.1]) {
+    const p = project(...orbit(a + T * 0.076 + sin(dial) * 0.42, 1.85, 0.01, lean, 0.32));
+    ray(p[0], p[1], U * 0.36, a < 1 ? '#81cbff' : '#ffc880', 1.04);
+  }
+}
+function weekStage() {
+  const picked = trail.weekday;
+  const shift = sin(dial) * 0.42 + sin(T * 0.2) * 0.094;
+  const palette = ['#9cdeff', '#e08c90', '#ffd683', '#b89dff', '#67e6d5', '#ffc173', '#86a8ff'];
+  nodes = [];
+  add(X, Y, U * 1.96, '#334d96', 0.2);
+  const angle = -0.32 + incline * 0.45,
+    tilt = 0.6;
+  for (const radius of [1.37, 1.62, 1.7, 1.75, 1.86, 2.1]) {
+    trace(curve(radius, 0, TAU, angle, tilt), radius === 1.7 ? '#ffd68691' : '#ade1ff47', 0.66, true);
+  }
+  for (let i = 0; i < tracks.length; i++) {
+    const t = tracks[i],
+      a = t.a + 0.054 * T;
+    record(i, orbit(a, 1.72 + (t.r - 1.6) * 0.36, t.h * 1.4, angle, tilt), t.color, t.s * 0.65, 0.7 * t.v);
+  }
+  flush();
+  let points = week.map((item, i) => {
+    const p = project(...orbit(((i - picked) * TAU) / 7 + 2.17 + shift, 1.71, 0, angle, tilt));
+    const radius = U * (0.115 + 0.074 * sqrt(item.count / dayPeak)) * (i === picked ? 1.45 : 0.94) * p[2];
+    nodes[i] = [p[0], p[1], radius];
+    return { i, p, radius };
+  });
+  const drawPlanet = ({ i, p, radius }) => {
+    const [x, y] = p,
+      accent = palette[i];
+    add(x, y, radius * 2.6, accent, i === picked ? 0.47 : 0.25);
+    c.save();
+    if (i === picked) {
+      c.strokeStyle = '#ffe7acaa';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(x, y, radius + 5, 0, TAU);
+      c.stroke();
+    }
+    const light = accent.match(/[\da-f]{2}/gi).map((k) => parseInt(k, 16) / 255);
+    planet(
+      'weekday-' + i,
+      x,
+      y,
+      radius,
+      T * 0.008 + i * 0.135,
+      light,
+      [0.22, 0.35, 0.64],
+      0.2 * i - 0.33,
+      132,
+    );
+    c.fillStyle = i === picked ? '#ffe1a3' : '#d2defd';
+    c.font = (i === picked ? '600 ' : '') + clamp(U * 0.115, 11, 15) + 'px system-ui';
+    c.textAlign = 'center';
+    c.fillText(shortDays[i], x, y + (y > Y ? radius + 21 : -radius - 9));
+    c.restore();
+  };
+  points.filter((t) => t.p[2] < 1).forEach(drawPlanet);
+  add(X, Y, U * 1.1, '#ff9b38', 0.5);
+  planet(
+    'weekday-sun',
+    X,
+    Y,
+    U * 0.56,
+    T * 0.013 + sin(dial) * 0.1,
+    [1, 0.74, 0.48],
+    [0.25, 0.38, 0.64],
+    -0.28,
+    272,
+  );
+  ray(X - 0.29 * U, Y - 0.47 * U, U * 0.67, '#ffbc75', 1.34);
+  points.filter((t) => t.p[2] >= 1).forEach(drawPlanet);
+}
+function ridgeStage() {
+  const month = trail.ridge,
+    yScale = max(1, ...savings.map(abs));
+  const last = savings.length - 1;
+  const hasDeficit = savings.some((n) => n < 0);
+  const peakX = (i) => -1.72 + (i * 3.44) / last;
+  const xAngle = sin(dial * 0.62) * 0.21 + sx * 0.08;
+  const strip = (f, z) => {
+    const k = clamp(f, 0, last),
+      a = floor(k),
+      b = min(a + 1, last);
+    const net = lerp(savings[a], savings[b], ease(k - a)) / yScale;
+    const volume = exp(-z * z * 1.68);
+    const ripple = (0.046 * sin(f * 6 + z * 19 + T * 0.52) + 0.029 * cos(z * 17 - f * 13)) * sin(z * 2.4);
+    // Fit signed cash flow in the same field of view, including deficit-only years.
+    const height = hasDeficit ? 0.12 - net : 0.85 - net * 1.7;
+    const y = lerp(0.56, height, volume) + 0.34 * z + ripple;
+    return spin(peakX(f), y, z, xAngle, incline * 0.55);
+  };
+  add(X + 0.68 * U, Y - 0.1 * U, 1.78 * U, '#7043c8', 0.26);
+  add(X - 0.52 * U, Y + 0.4 * U, 1.66 * U, '#137398', 0.36);
+  let sunX = X + 0.91 * U,
+    sunY = Y - 0.7 * U;
+  add(sunX, sunY, U * 0.89, '#ffe1aa', 0.34);
+  planet('ridge-moon', sunX, sunY, U * 0.38, 0.21 + T * 0.002, [1, 0.79, 0.59], [0.58, 0.44, 0.69], 0.1, 168);
+  nodes = [];
+  for (let i = 0; i <= last; i++) nodes.push(project(...strip(i, 0)));
+  const rows = mobile ? 36 : 54;
+  for (let row = 0; row <= rows; row++) {
+    const z = -1.08 + (2.16 * row) / rows;
+    const pts = Array.from({ length: 144 }, (_, j) => project(...strip((last * j) / 143, z)));
+    c.beginPath();
+    for (const p of pts) c.lineTo(p[0], p[1]);
+    c.lineTo(pts[pts.length - 1][0], Y + U * 1.45);
+    c.lineTo(pts[0][0], Y + U * 1.45);
+    const bed = c.createLinearGradient(0, Y + 0.25 * U, 0, Y + U * 1.4);
+    bed.addColorStop(0, 'rgba(4,10,28,.18)');
+    bed.addColorStop(0.51, 'rgba(4,10,28,.06)');
+    bed.addColorStop(1, 'rgba(4,10,28,0)');
+    c.fillStyle = bed;
+    c.fill();
+    const g = c.createLinearGradient(X - U * 1.6, Y, X + U * 1.7, Y);
+    g.addColorStop(0, '#52c6ff28');
+    g.addColorStop(0.27, '#9ef9fead');
+    g.addColorStop(0.56, '#3388ffbf');
+    g.addColorStop(0.86, '#d2a6ffcc');
+    g.addColorStop(1, '#eeb2fe48');
+    trace(pts, g, 0.66);
+  }
+  for (let i = 0; i < tracks.length; i++) {
+    const t = tracks[i];
+    const z = 1.7 * (rstatic(i + 137) - 0.5);
+    record(
+      i,
+      strip(last * rstatic(i + 2001), z),
+      i % 6 === 0 ? ivory : mint,
+      0.28 + t.s * 0.52,
+      0.48 + 0.36 * cos(i + T),
+    );
+  }
+  flush();
+  const crest = Array.from({ length: 176 }, (_, t) => project(...strip((last * t) / 175, 0)));
+  trace(crest, '#ffb74e5c', 4);
+  trace(crest, '#ffe8a8', 1.25);
+  for (const [i, p] of nodes.entries()) {
+    const active = i === month;
+    add(p[0], p[1], active ? 27 : 7, '#ffc066', active ? 0.98 : 0.74);
+    disk(p[0], p[1], active ? 3.8 : 1.7, '#fff3cf');
+    if (!active) continue;
+    ray(p[0], p[1], 0.33 * U, '#ffcc8d', 1);
+    trace(
+      [
+        [p[0], p[1] - 3],
+        [p[0], p[1] - 25],
+      ],
+      '#ffd48694',
+      1,
+    );
+    c.textAlign = 'center';
+    c.font = '600 13px system-ui';
+    c.fillStyle = '#ffdf9e';
+    c.fillText(shortMonth(month), p[0], p[1] - 31);
+  }
+}
+const stampColors = [
+  ['#121736', '#986484', '#ffc89a'],
+  ['#082849', '#25809a', '#c4efe1'],
+  ['#351f41', '#c56449', '#ffd695'],
+  ['#0c1632', '#4577a6', '#ade3fa'],
+];
+function letterStage() {
+  const q = letters[trail.letter].q,
+    colors = stampColors[q];
+  nodes = [];
+  const u = U * 0.96;
+  add(X, Y, U * 2.76, colors[1], 0.42);
+  for (let i = 0; i < tracks.length; i++) {
+    const t = tracks[i],
+      loc = orbit(t.a + 0.024 * T, 1.63 + t.v * 0.67, t.h * 3.1, -0.16, 0.5);
+    record(i, loc, t.color, t.s * 0.65, 0.46 * t.v);
+  }
+  flush();
+  c.save();
+  c.translate(X + sx * 0.06 * U, Y + sin(0.7 * T) * 3);
+  c.rotate(-0.092 + sin(dial) * 0.23 + sin(T * 0.41) * 0.012);
+  c.scale(u, u);
+  c.shadowColor = '#000a';
+  c.shadowBlur = u * 0.25;
+  c.shadowOffsetY = u * 0.07;
+  c.fillStyle = '#d6c6aa';
+  c.rotate(0.16);
+  c.fillRect(-1.54, -0.97, 3.08, 1.94);
+  c.rotate(-0.31);
+  c.fillStyle = '#b19878';
+  c.fillRect(-1.54, -0.97, 3.08, 1.94);
+  c.rotate(0.15);
+  c.fillStyle = '#fff1d5';
+  c.fillRect(-1.58, -1.02, 3.16, 2.04);
+  c.shadowColor = 'transparent';
+  c.save();
+  c.beginPath();
+  c.rect(-1.5, -0.94, 3, 1.62);
+  c.clip();
+  const horizon = 0.18,
+    sun = -0.46 + q * 0.29;
+  c.fillStyle = gradient(c.createLinearGradient(0, -0.94, 0, 0.72), [...colors, colors[0]]);
+  c.fillRect(-1.51, -0.95, 3.02, 1.67);
+  for (let i = 0; i < 240; i++) {
+    const x = rstatic(i + 14) * 3 - 1.5,
+      y = rstatic(i + 233) * 1.1 - 0.96;
+    disk(x, y, 0.0015 + rstatic(i + 62) * 0.005, '#ffffffbc');
+  }
+  glow(sun, -0.25, 0.97, colors[2], 0.45);
+  disk(sun, -0.24, 0.32, '#fff1c6');
+  for (let layer = 0; layer < 5; layer++) {
+    c.fillStyle = colors[0] + ['36', '55', '85', 'b2', 'ff'][layer];
+    c.beginPath();
+    c.moveTo(-1.6, horizon);
+    for (let j = 0; j <= 170; j++) {
+      const x = (j / 170) * 3.2 - 1.6;
+      const amp =
+        0.32 + 0.18 * sin(x * 5.6 + q + layer * 3) + 0.06 * sin(x * 11.4 + layer) + 0.03 * rstatic(j + layer);
+      c.lineTo(x, horizon - (1 - layer * 0.15) * amp * min(1, 0.13 + abs(x - sun) * 0.74));
+    }
+    c.lineTo(1.6, horizon);
+    c.closePath();
+    c.fill();
+  }
+  c.fillStyle = gradient(c.createLinearGradient(0, horizon, 0, 0.7), [colors[1], colors[0]]);
+  c.fillRect(-1.5, horizon, 3, 0.52);
+  for (let i = 0; i < 420; i++) {
+    const k = rstatic(i + 932),
+      width = 0.01 + 0.17 * rstatic(i),
+      x = rstatic(i * 7) * 3 - 1.6 + sin(T * 0.59 + i) * 0.017;
+    c.fillStyle = abs(x - sun) < 0.24 * (1 - k) + 0.1 ? '#ffecc4cb' : colors[2] + '52';
+    c.fillRect(x, horizon + k * 0.5, width, 0.006);
+  }
+  const birdX = 0.63 + sin(T * 0.2) * 0.1;
+  for (let i = 0; i < 6; i++) {
+    const x = birdX + 0.31 * sin(9 * i),
+      y = -0.32 + 0.15 * cos(11 * i),
+      s = 0.045 + 0.012 * sin(i);
+    trace(
+      [
+        [x - s, y - s * 0.44],
+        [x, y],
+        [x + s, y - s * 0.65],
+      ],
+      '#1b203a',
+      0.009,
+    );
+  }
+  c.restore();
+  c.font = '.105px Georgia';
+  c.textAlign = 'left';
+  c.fillStyle = '#4b3d31';
+  c.fillText('A  Y E A R   I N   O R B I T', -1.46, 0.89);
+  c.font = 'italic .14px Georgia';
+  c.textAlign = 'right';
+  c.fillText(R.year + '    /    ' + pad(1 + 3 * q) + ' — ' + pad(3 + 3 * q), 1.46, 0.9);
+  c.translate(1.13, -0.54);
+  c.rotate(0.31);
+  c.strokeStyle = '#ffe4abbd';
+  c.lineWidth = 0.009;
+  for (const a of [0.28, 0.242]) {
+    c.beginPath();
+    c.arc(0, 0, a, 0, TAU);
+    c.stroke();
+  }
+  c.fillStyle = '#fff3d7';
+  c.font = '.136px Georgia';
+  c.textAlign = 'center';
+  c.fillText('Q ' + (q + 1), 0, 0.046);
+  c.restore();
+}
 
 // Draw with a bounded particle budget independent of the ledger size.
 function orbitJournal() {
@@ -3456,8 +4120,33 @@ const brief = [
   L('Gallery', '展厅', '展廳'),
   L('Wish', '心愿', '心願'),
   L('Home', '归航', '歸航'),
+  L('Milestones', '里程碑'),
+  L('Week', '七日'),
+  L('Ridge', '山脉', '山脈'),
+  L('Letters', '来信', '來信'),
 ];
-const stages = [hero, tunnel, orbitJournal, clockSea, solar, tide, doubleYear, vault, flower, home];
+const stages = [
+  hero,
+  tunnel,
+  orbitJournal,
+  clockSea,
+  solar,
+  tide,
+  doubleYear,
+  vault,
+  flower,
+  home,
+  milestoneStage,
+  weekStage,
+  ridgeStage,
+  letterStage,
+];
+const momentHints = [
+  L('Choose a milestone', '点选笔数，回到那一天', '點選筆數，回到那一天'),
+  L('Tap the seven planets', '点选七颗行星', '點選七顆行星'),
+  L('Trace your monthly balance', '沿山脊查看每月结余', '沿山脊查看每月結餘'),
+  L('Read your postcards', '翻阅四季明信片', '翻閱四季明信片'),
+];
 const miniDesc = [
   L('Revisit ', '回到你的 ') + R.year,
   L('Pick a day to keep', '留住某一天'),
@@ -3471,6 +4160,7 @@ const miniDesc = [
   L('Light up three doorways', '点亮三扇记忆之门', '點亮三扇記憶之門'),
   L('Plant a wish for next year', '给明年留一颗种子', '給明年留一顆種子'),
   L('Take home a star map', '带一张星图回家', '帶一張星圖回家'),
+  ...momentHints,
 ];
 const headerNote = L(
   'Income and expenses only. Transfers and excluded entries are left out',
@@ -3541,7 +4231,7 @@ function markup(n, animate = true) {
     '">';
   const section = (name, id) => '<button id="' + id + '" class="lined">' + name + icon('arrow') + '</button>';
   root.dataset.act = n;
-  root.dataset.page = [0, 1, 'orbit', 'clock', 2, 3, 'twin', 'hall', 'wish', 4][n];
+  root.dataset.page = [0, 1, 'orbit', 'clock', 2, 3, 'twin', 'hall', 'wish', 4][n] ?? 'moment';
   $('#n').innerHTML = '<b>' + pad(pos + 1) + '</b> / ' + pad(route.length);
   $('#prev').disabled = n === 0;
   ico(
@@ -3565,11 +4255,26 @@ function markup(n, animate = true) {
   const span = dateLabel(R.start) + ' — ' + dateLabel(R.through);
   let html = '';
   switch (n) {
+    case 10:
+      html = milestoneCopy(heading, choices, section);
+      break;
+    case 11:
+      html = weekCopy(heading, choices);
+      break;
+    case 12:
+      html = ridgeCopy(heading, range);
+      break;
+    case 13:
+      html = letterCopy(heading, choices, section);
+      break;
     case 0:
       html =
         heading(
-          L('A year in orbit &nbsp; / &nbsp; ', '一笔一光年 &nbsp; / &nbsp; ', '一筆一光年 &nbsp; / &nbsp; ') +
-            R.year,
+          L(
+            'A year in orbit &nbsp; / &nbsp; ',
+            '一笔一光年 &nbsp; / &nbsp; ',
+            '一筆一光年 &nbsp; / &nbsp; ',
+          ) + R.year,
           L('You lit up<br><strong>', '这一年，<br>有 <strong>', '這一年，<br>有 <strong>') +
             active +
             L(
@@ -3613,7 +4318,12 @@ function markup(n, animate = true) {
           '<span id="dateLine"></span>',
         ) +
         '<p class="lead" id="daily"></p><p class="reveal" id="dayStory"></p>' +
-        range(L('Find a day', '调到这一年的某一天', '調到這一年的某一天'), trail.day, 0, orbitDays.length - 1) +
+        range(
+          L('Find a day', '调到这一年的某一天', '調到這一年的某一天'),
+          trail.day,
+          0,
+          orbitDays.length - 1,
+        ) +
         '<div class="scaleLabel"><span>' +
         orbitDays[0].key +
         '</span><span>' +
@@ -3738,7 +4448,11 @@ function markup(n, animate = true) {
         '</div><p class="small">' +
         (prior
           ? L('Compared with last year', '与上年同期相比', '與上年同期相比') + ratio
-          : L('No comparable period last year.', '本年度没有可比较的上年记录', '本年度沒有可比較的上年記錄')) +
+          : L(
+              'No comparable period last year.',
+              '本年度没有可比较的上年记录',
+              '本年度沒有可比較的上年記錄',
+            )) +
         '</p>' +
         (prior
           ? choices([L('Income', '收入'), L('Spending', '支出'), L('Balance', '结余', '結餘')], v, 'years')
@@ -3852,9 +4566,13 @@ function markup(n, animate = true) {
     trail.day = lastDay;
     reviseScene();
   });
+  bind('revisitDay', () => {
+    trail.day = n === 10 ? markers[trail.milestone].index : letters[trail.letter].peak;
+    go(2);
+  });
   bind('returnHome', () => go(9));
   bind('lightDoor', () => {
-    if (trail.collected === 7) go(8);
+    if (trail.collected === 7) stepTo(1);
     else if (trail.collected & badgeStep())
       select(
         0,
@@ -3897,6 +4615,7 @@ function markup(n, animate = true) {
     L('Tap a door to collect its light', '点选拱门　集齐三束光', '點選拱門　集齊三束光'),
     L('Move the slider to grow your wish', '滑动调整　让心愿开花', '滑動調整　讓心願開花'),
     L('Drag to rotate the bee', '拖动蜜蜂　改变视角', '拖曳蜜蜂　改變視角'),
+    ...momentHints,
   ];
   $('#hint').innerHTML = icon('mouse') + hints[n];
   const len = n === 4 ? cats.length : n === 5 ? 12 : 0;
@@ -3924,6 +4643,10 @@ function markup(n, animate = true) {
 }
 
 function view(n) {
+  if (n >= 10)
+    return mobile
+      ? [W * 0.5, H * 0.3, min(W * 0.219, H * (n === 11 ? 0.122 : 0.139))]
+      : [W * 0.726, H * 0.47, min(W * 0.121, H * 0.217)];
   if (mobile)
     return [
       W * 0.5,
@@ -3952,7 +4675,7 @@ function placeLabels() {
   });
 }
 function hit(x, y) {
-  if (![2, 3, 4, 5, 6, 7].includes(idx)) return -1;
+  if (![2, 3, 4, 5, 6, 7, 11, 12].includes(idx)) return -1;
   let picked = -1,
     best = Infinity;
   nodes.forEach((node, i) => {
@@ -3973,6 +4696,8 @@ function hit(x, y) {
       if (abs(x - node[0]) > node[2] + 5 || abs(y - node[1]) > node[2] * 2.23) return;
       d = abs(x - node[0]);
     }
+    if (idx === 11 && d > max(21, node[2] + 12)) return;
+    if (idx === 12 && d > 18) return;
     if (d < best) {
       picked = i;
       best = d;
@@ -4211,6 +4936,8 @@ function toggleMotion() {
   wake();
 }
 async function init() {
+  // Fill the viewport before texture decoding, including on a cold WebView.
+  fit();
   await Promise.all([$('#atlas').decode(), sky.decode(), $('#brandImage').decode()]);
   readMap();
   setupGPU();
@@ -4253,10 +4980,53 @@ async function init() {
         render();
       }
     } else {
-      if (!$('#sound').classList.contains('muted')) music.play().catch(() => setMuted(true));
+      if (R.source !== 'app' && !$('#sound').classList.contains('muted'))
+        music.play().catch(() => setMuted(true));
       wake();
     }
   });
+}
+// Flutter releases the first frame and grants foreground playback together.
+// Keep the user's choice separate from OS pauses and rejected play() calls.
+function setupAppMusic() {
+  let active = false;
+  let wanted = true;
+  let blocked = false;
+  const sync = async (manual = false) => {
+    if (!active || !wanted || document.hidden) {
+      music.pause();
+      if (!wanted) setMuted(true);
+      return;
+    }
+    if (!music.paused) return;
+    blocked = false;
+    try {
+      music.volume = 0.4;
+      await music.play();
+      if (active && wanted && !document.hidden) setMuted(false);
+    } catch (error) {
+      if (!music.paused || !active || document.hidden || !wanted) return;
+      blocked = error.name === 'NotAllowedError';
+      setMuted(true);
+      if (manual && error.name !== 'AbortError')
+        note(L('Tap to try music again.', '轻点配乐按钮重试', '輕點配樂按鈕重試'));
+    }
+  };
+  window.setAnnualActive = (value) => {
+    active = value;
+    sync();
+  };
+  $('#sound').onclick = () => {
+    wanted = music.paused;
+    sync(true);
+  };
+  const retry = (event) => {
+    if (blocked && wanted && event.isTrusted && !event.target.closest?.('#sound')) sync();
+  };
+  document.addEventListener('pointerup', retry, true);
+  document.addEventListener('keydown', retry, true);
+  document.addEventListener('visibilitychange', () => sync());
+  window.addEventListener('pagehide', () => window.setAnnualActive(false));
 }
 function setMuted(isMuted) {
   let b = $('#sound');
@@ -4429,7 +5199,7 @@ function keyAction(e) {
       : 0;
   if (!d) return;
   e.preventDefault();
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && idx > 0 && idx < 9) {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && idx > 0 && idx !== 9) {
     select(d);
     return;
   }
@@ -4660,8 +5430,19 @@ init()
     // The invitation is the cover. Manual visits still start on the cover.
     if (embedded && R.invited === true) go(1, true);
     $('#boot').hidden = true;
-    if (R.source === 'web' && parent !== window) parent.postMessage('annual-story-ready', '*');
-    if (R.source === 'app') window.YearPoster?.postMessage('ready');
+    if (R.source === 'app') setupAppMusic();
+    if (!embedded) return;
+    // Give the browser a paint between revealing the stage and removing the
+    // host's opaque loading layer. Playback never blocks this handshake.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (R.source === 'web' && parent !== window) parent.postMessage('annual-story-ready', '*');
+        if (R.source === 'app') {
+          if (window.YearPoster) window.YearPoster.postMessage('ready');
+          else window.setAnnualActive(true);
+        }
+      }),
+    );
   })
   .catch(() => {
     $('#boot span').innerHTML = L(

@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
@@ -76,7 +78,9 @@ class AnnualStoryPage extends ConsumerStatefulWidget {
 
 class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     with WidgetsBindingObserver {
+  static const _background = Color(0xff02050c);
   WebViewController? _player;
+  bool _ready = false;
   Timer? _timeout;
   AnnualReminder? _session;
   bool _empty = false, _failed = false, _covered = false, _sharing = false;
@@ -85,6 +89,8 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _covered = state != null && state != AppLifecycleState.resumed;
     _session = ref.read(annualReminderProvider).valueOrNull;
     _load();
   }
@@ -93,6 +99,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timeout?.cancel();
+    _setActive(false);
     _player = null;
     super.dispose();
   }
@@ -102,18 +109,23 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     final covered = state != AppLifecycleState.resumed;
     if (covered == _covered) return;
     setState(() => _covered = covered);
-    if (covered) {
-      _player
-          ?.runJavaScript(
-              "if (typeof secret !== 'undefined' && !secret) document.getElementById('hide').click(); document.getElementById('music')?.pause();")
-          .catchError((_) {});
-    }
+    _setActive(!covered && ModalRoute.of(context)?.isCurrent == true);
+  }
+
+  void _setActive(bool active) {
+    if (!_ready) return;
+    final script = active
+        ? 'window.setAnnualActive(true);'
+        : "window.setAnnualActive(false); if (!secret) document.getElementById('hide').click();";
+    unawaited(_player?.runJavaScript(script).catchError((_) {}));
   }
 
   void _fail() {
     _timeout?.cancel();
     if (mounted) {
+      _setActive(false);
       setState(() {
+        _ready = false;
         _player = null;
         _failed = true;
       });
@@ -121,6 +133,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   }
 
   Future<void> _load() async {
+    WebViewController? loading;
     try {
       final story = await loadAnnualStory(
           ref.read(databaseProvider), widget.ledgerId, widget.year,
@@ -140,7 +153,23 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
               ? 'zh-TW'
               : 'zh-CN')
           : 'en';
-      final controller = WebViewController();
+      // Allow the offline soundtrack only in this navigation-locked player.
+      final params = WebViewPlatform.instance is WebKitWebViewPlatform
+          ? WebKitWebViewControllerCreationParams(
+              mediaTypesRequiringUserAction: const {PlaybackMediaTypes.video})
+          : const PlatformWebViewControllerCreationParams();
+      final controller = WebViewController.fromPlatformCreationParams(params);
+      if (defaultTargetPlatform != TargetPlatform.macOS) {
+        await controller.setBackgroundColor(_background);
+      }
+      final platform = controller.platform;
+      if (platform is AndroidWebViewController) {
+        try {
+          await platform.setMediaPlaybackRequiresUserGesture(false);
+        } on PlatformException {
+          // Some WebViews only allow audio after the first tap.
+        }
+      }
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (request) =>
@@ -155,25 +184,30 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
           onMessageReceived: (message) {
         if (!mounted || _player != controller) return;
         if (message.message == 'ready') {
+          if (_ready) return;
           _timeout?.cancel();
-          if (story['fullYear'] == true &&
-              !_covered &&
+          setState(() => _ready = true);
+          final visible = !_covered &&
               ref.read(currentLedgerIdProvider) == widget.ledgerId &&
-              ModalRoute.of(context)?.isCurrent == true) {
+              ModalRoute.of(context)?.isCurrent == true;
+          _setActive(visible);
+          if (story['fullYear'] == true && visible) {
             unawaited(_markViewed());
           }
           return;
         }
-        _share(message.message);
+        if (_ready && !_covered) _share(message.message);
       });
       if (!mounted || ref.read(currentLedgerIdProvider) != widget.ledgerId) {
         return;
       }
+      loading = controller;
       setState(() => _player = controller);
       _timeout = Timer(const Duration(seconds: 15), _fail);
       await controller.loadHtmlString(annualStoryDocument(template, story));
     } catch (_) {
-      _fail();
+      // A timed-out load can finish after the user has already retried.
+      if (loading == null || _player == loading) _fail();
     }
   }
 
@@ -230,9 +264,8 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
         }
       });
     }
-    const background = Color(0xff02050c);
     return Scaffold(
-        backgroundColor: background,
+        backgroundColor: _background,
         body: SafeArea(
             child: Column(children: [
           Row(children: [
@@ -251,30 +284,37 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
           ]),
           Expanded(
               child: Stack(fit: StackFit.expand, children: [
+            // Mount the platform view so it can paint. Keep the first native
+            // frame and texture decode behind the same opaque loading layer.
             if (_player != null && !changed)
-              WebViewWidget(controller: _player!)
-            else
-              Center(
-                  child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(
-                            changed || _failed
-                                ? l.annualInviteFailed
-                                : _empty
-                                    ? l.annualReportNoData(widget.year)
-                                    : l.annualInviteWait,
-                            style: const TextStyle(color: Colors.white),
-                            textAlign: TextAlign.center),
-                        if (_failed && !changed)
-                          TextButton(
-                              onPressed: () {
-                                setState(() => _failed = false);
-                                _load();
-                              },
-                              child: Text(l.annualInviteRetry)),
-                      ]))),
-            if (_covered) const ColoredBox(color: background),
+              ExcludeSemantics(
+                  excluding: !_ready || _covered,
+                  child: WebViewWidget(controller: _player!)),
+            if (!_ready || changed)
+              ColoredBox(
+                  color: _background,
+                  child: Center(
+                      child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text(
+                                changed || _failed
+                                    ? l.annualInviteFailed
+                                    : _empty
+                                        ? l.annualReportNoData(widget.year)
+                                        : l.annualInviteWait,
+                                style: const TextStyle(color: Colors.white),
+                                textAlign: TextAlign.center),
+                            if (_failed && !changed)
+                              TextButton(
+                                  onPressed: () {
+                                    setState(() => _failed = false);
+                                    _load();
+                                  },
+                                  child: Text(l.annualInviteRetry)),
+                          ])))),
+            if (_covered) const ColoredBox(color: _background),
           ])),
         ])));
   }
