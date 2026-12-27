@@ -89,7 +89,7 @@ def main():
         shutil.copytree(upstream / 'ios/sherpa_onnx_ios' / framework,
                         ARTIFACTS / 'ios' / framework, dirs_exist_ok=True)
         for slice_framework in (ARTIFACTS / 'ios' / framework).rglob('*.framework'):
-            write_framework_plist(slice_framework, 'com.k2-fsa.sherpa-onnx')
+            write_framework_plist(slice_framework, 'com.tntlikely.beecount.speech')
     elif args.target == 'host':
         native = upstream / 'macos/sherpa_onnx_macos/sherpa-onnx.xcframework/macos-arm64_x86_64'
         runtime = cache / 'libsherpa-onnx-c-api.dylib'
