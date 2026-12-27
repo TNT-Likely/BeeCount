@@ -1,11 +1,10 @@
 <div align="center">
 
 <h1>
-  BeeCount
+  BeeCount · <a href="README.md">简体中文</a>
 </h1>
 
 <p>
-  <a href="README.md">简体中文</a> ·
   <strong>Your Data, Your Control</strong> · Local-first · Offline AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a><br/>
   Five sync options · BeeCount Cloud (self-hosted) · iCloud · WebDAV · S3 · Supabase
 </p>

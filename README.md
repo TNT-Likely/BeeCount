@@ -1,11 +1,10 @@
 <div align="center">
 
 <h1>
-  蜜蜂记账（BeeCount）
+  蜜蜂记账（BeeCount） · <a href="README_EN.md">English</a>
 </h1>
 
 <p>
-  <a href="README_EN.md">English</a> ·
   <strong>你的数据你做主</strong> · 本地优先 · 离线 AI · <a href="https://count.beejz.com/docs/mcp">MCP</a><br/>
   五种同步方式 · BeeCount Cloud（自建） · iCloud · WebDAV · S3 · Supabase
 </p>
