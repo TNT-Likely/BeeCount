@@ -2,10 +2,9 @@
 
 <h1>
   蜜蜂记账（BeeCount）
-  <sup>
-    <a href="README_EN.md">English</a>
-  </sup>
 </h1>
+
+<p><sub><a href="README_EN.md">English</a></sub></p>
 
 <p>
   <strong>你的数据你做主</strong> · 本地优先记账，支持离线 AI · <a href="https://count.beejz.com/docs/mcp">MCP</a> ·

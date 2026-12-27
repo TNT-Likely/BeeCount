@@ -2,10 +2,9 @@
 
 <h1>
   BeeCount
-  <sup>
-    <a href="README.md">简体中文</a>
-  </sup>
 </h1>
+
+<p><sub><a href="README.md">简体中文</a></sub></p>
 
 <p>
   <strong>Your Data, Your Control</strong> · Local-first bookkeeping with offline AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a> ·
