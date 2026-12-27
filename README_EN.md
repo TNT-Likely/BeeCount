@@ -11,12 +11,18 @@
 <p>
   <strong>Your Data, Your Control</strong> · Local-first bookkeeping with offline AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a> ·
   <a href="https://github.com/TNT-Likely/BeeCount/releases"><img src="https://img.shields.io/github/downloads/TNT-Likely/BeeCount/total?color=blue" alt="GitHub release downloads"/></a><br/>
-  Five sync options · <a href="https://github.com/TNT-Likely/BeeCount-Cloud/blob/main/README.en.md">BeeCount Cloud (self-hosted)</a> · iCloud · WebDAV · S3 · Supabase
+  Five sync options · BeeCount Cloud (self-hosted) · iCloud · WebDAV · S3 · Supabase
 </p>
 
 <p>
-  <strong><a href="https://apps.apple.com/app/id6754611670">App Store</a></strong> ·
-  <strong><a href="https://play.google.com/store/apps/details?id=com.tntlikely.beecount">Google Play</a></strong> ·
+  <a href="https://apps.apple.com/app/id6754611670"><img src="https://img.shields.io/badge/App%20Store-000000?style=for-the-badge&logo=app-store&logoColor=white" alt="Download on App Store" height="40"/></a>
+  &nbsp;
+  <a href="https://play.google.com/store/apps/details?id=com.tntlikely.beecount"><img src="https://img.shields.io/badge/Google%20Play-414141?style=for-the-badge&logo=google-play&logoColor=white" alt="Get it on Google Play" height="40"/></a>
+  &nbsp;
+  <a href="https://github.com/TNT-Likely/BeeCount-Cloud/blob/main/README.en.md"><img src="https://img.shields.io/badge/BeeCount%20Cloud-4A90E2?style=for-the-badge&logo=docker&logoColor=white" alt="BeeCount Cloud (self-hosted Web)" height="40"/></a>
+</p>
+
+<p>
   <a href="https://testflight.apple.com/join/Eaw2rWxa">TestFlight</a> ·
   <strong><a href="https://github.com/TNT-Likely/BeeCount/releases/latest">APK</a></strong> ·
   <a href="#-donate">Donate</a> ·
