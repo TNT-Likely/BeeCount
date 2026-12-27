@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from framework_plist import write_framework_plist
+
 
 SOURCE = Path(__file__).resolve().parent
 ARTIFACTS = SOURCE / 'artifacts'
@@ -81,6 +83,8 @@ def ios(args):
     if output.exists():
         shutil.rmtree(output)
     shutil.move(temporary, output)
+    for framework in output.rglob('*.framework'):
+        write_framework_plist(framework, 'com.tntlikely.beecount.llama')
 
 
 def main():
