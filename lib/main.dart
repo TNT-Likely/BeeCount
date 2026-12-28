@@ -27,6 +27,7 @@ import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
 import 'services/ai/task_center/ai_task_providers.dart';
+import 'providers/ai_chat_providers.dart';
 import 'services/system/logger_service.dart';
 import 'l10n/app_localizations.dart';
 import 'widget/widget_manager.dart';
@@ -347,6 +348,15 @@ void _setupUrlListener(ProviderContainer container) {
 
     Future<void> dispatch(Uri uri) async {
       try {
+        final parsedAction = AppLinkService.parseAction(uri);
+        if (parsedAction == AppLinkAction.aiChat ||
+            (parsedAction == AppLinkAction.open &&
+                uri.queryParameters['page'] == 'ai_chat')) {
+          container.read(pendingAiChatConversationIdProvider.notifier).state =
+              int.tryParse(uri.queryParameters['conversationId'] ?? '');
+          container.read(pendingAiChatLedgerIdProvider.notifier).state =
+              int.tryParse(uri.queryParameters['ledgerId'] ?? '');
+        }
         final result = await appLinkService.handleUrl(uri);
         // 失败/拦截(参数不全、分类不存在等)→ toast 提醒用户。具体原因
         // _handleAddTransaction 里已记 warning 日志,这里再弹一层。
@@ -369,7 +379,7 @@ void _setupUrlListener(ProviderContainer container) {
       }
     }
 
-    // app 变 ready 时,flush 冷启动期间暂存的 URL，并恢复 AI 任务中心中断队列
+    // app 变 ready 时,flush 冷启动期间暂存的 URL，并恢复 AI 任务中心与聊天中断队列
     container.listen<AppInitState>(appInitStateProvider, (prev, next) {
       if (next == AppInitState.ready) {
         flushPendingUris();
@@ -377,6 +387,8 @@ void _setupUrlListener(ProviderContainer container) {
         unawaited(container
             .read(aiTaskQueueServiceProvider)
             .recoverInterruptedOnStartup());
+        unawaited(
+            container.read(aiChatRunManagerProvider).recoverInterruptedRuns());
       }
     });
 

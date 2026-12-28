@@ -472,6 +472,7 @@ void main() {
       backgroundBridge: AiTaskBackgroundBridge(enabled: false),
       l10nResolver: () => AppLocalizationsZh(),
       providerLabelResolver: (cap) async => switch (cap) {
+        AICapabilityType.chat => '本机 · Qwen3.5 2B',
         AICapabilityType.speech => '本机 · SenseVoice Small',
         AICapabilityType.text => '本机 · Qwen3.5 2B',
         AICapabilityType.vision => '本机 · Qwen3.5 2B',

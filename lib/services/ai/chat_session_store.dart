@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../agent/runtime/agent_execution_settings.dart';
 import '../../data/db.dart';
 
 /// Local chat navigation. Conversation and receipt IDs remain stable when
@@ -10,6 +11,110 @@ import '../../data/db.dart';
 final class ChatSessionStore {
   ChatSessionStore(this.db);
   final BeeDatabase db;
+
+  /// Device-local map of `conversationId -> boundaryMessageId` set when a user
+  /// switches cloud chat providers and chooses "不带入旧对话". Never synced.
+  static const String historyBoundaryPrefsKey = 'ai_chat_history_boundary_v1';
+
+  static Future<Map<int, int>> readAllHistoryBoundaries({
+    SharedPreferences? prefs,
+  }) async {
+    final store = prefs ?? await SharedPreferences.getInstance();
+    final raw = store.getString(historyBoundaryPrefsKey);
+    if (raw == null || raw.isEmpty) return <int, int>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return <int, int>{};
+      final out = <int, int>{};
+      for (final entry in decoded.entries) {
+        final convId = int.tryParse(entry.key.toString());
+        final msgId = entry.value is int
+            ? entry.value as int
+            : (entry.value is num ? (entry.value as num).toInt() : null);
+        if (convId != null && msgId != null && msgId > 0) {
+          out[convId] = msgId;
+        }
+      }
+      return out;
+    } on Object {
+      return <int, int>{};
+    }
+  }
+
+  static Future<int?> readHistoryBoundary(
+    int conversationId, {
+    SharedPreferences? prefs,
+  }) async {
+    final all = await readAllHistoryBoundaries(prefs: prefs);
+    return all[conversationId];
+  }
+
+  static Future<void> saveHistoryBoundary(
+    int conversationId,
+    int messageId, {
+    SharedPreferences? prefs,
+  }) async {
+    final store = prefs ?? await SharedPreferences.getInstance();
+    final all = await readAllHistoryBoundaries(prefs: store);
+    if (messageId <= 0) {
+      all.remove(conversationId);
+    } else {
+      all[conversationId] = messageId;
+    }
+    await store.setString(
+      historyBoundaryPrefsKey,
+      jsonEncode({
+        for (final entry in all.entries) entry.key.toString(): entry.value,
+      }),
+    );
+  }
+
+  static Future<void> clearHistoryBoundary(
+    int conversationId, {
+    SharedPreferences? prefs,
+  }) async {
+    final store = prefs ?? await SharedPreferences.getInstance();
+    final all = await readAllHistoryBoundaries(prefs: store);
+    if (all.remove(conversationId) != null) {
+      await store.setString(
+        historyBoundaryPrefsKey,
+        jsonEncode({
+          for (final entry in all.entries) entry.key.toString(): entry.value,
+        }),
+      );
+    }
+  }
+
+  Future<int?> historyBoundaryFor(int conversationId) =>
+      readHistoryBoundary(conversationId);
+
+  Future<void> setHistoryBoundary(int conversationId, int messageId) =>
+      saveHistoryBoundary(conversationId, messageId);
+
+  Future<void> removeHistoryBoundary(int conversationId) =>
+      clearHistoryBoundary(conversationId);
+
+  Future<int?> latestMessageId(int conversationId) async {
+    final row = await (db.selectOnly(db.messages)
+          ..addColumns([db.messages.id])
+          ..where(db.messages.conversationId.equals(conversationId))
+          ..orderBy([OrderingTerm.desc(db.messages.id)])
+          ..limit(1))
+        .getSingleOrNull();
+    return row?.read(db.messages.id);
+  }
+
+  Future<DateTime?> messageCreatedAt(int messageId) async {
+    final row = await (db.selectOnly(db.messages)
+          ..addColumns([db.messages.createdAt])
+          ..where(db.messages.id.equals(messageId))
+          ..limit(1))
+        .getSingleOrNull();
+    return row?.read(db.messages.createdAt);
+  }
+
+  Future<bool> belongsToLedger(int id, int ledgerId) =>
+      _belongsTo(id, ledgerId);
 
   Future<int> open(int ledgerId) async {
     final prefs = await SharedPreferences.getInstance();
@@ -81,18 +186,44 @@ final class ChatSessionStore {
   /// Project only the lightweight query definitions needed for a follow-up.
   /// In particular, interaction history and model summaries cannot see frozen
   /// bill pages, attachments, or raw receipt metadata.
-  Future<List<Map<String, Object?>>> modelHistory(int conversationId) async {
-    final rows = await db.customSelect(r'''
+  ///
+  /// [afterMessageId] excludes all messages with `id <= afterMessageId` (e.g.
+  /// cross-provider "不带入旧对话" boundary; falls back to the persisted local
+  /// boundary in `ai_chat_history_boundary_v1`).
+  /// [contextWindowMode] trims outbound context only without deleting any local
+  /// SQLite messages.
+  Future<List<Map<String, Object?>>> modelHistory(
+    int conversationId, {
+    int? afterMessageId,
+    AgentContextWindowMode contextWindowMode = AgentContextWindowMode.auto,
+    int? excludeMessageId,
+  }) async {
+    if (contextWindowMode == AgentContextWindowMode.onlyCurrent) {
+      return const <Map<String, Object?>>[];
+    }
+    final effectiveAfterId =
+        afterMessageId ?? await readHistoryBoundary(conversationId);
+    final whereParts = <String>['conversation_id = ?'];
+    final variables = <Variable<Object>>[Variable.withInt(conversationId)];
+    if (effectiveAfterId != null) {
+      whereParts.add('id > ?');
+      variables.add(Variable.withInt(effectiveAfterId));
+    }
+    if (excludeMessageId != null) {
+      whereParts.add('id != ?');
+      variables.add(Variable.withInt(excludeMessageId));
+    }
+    final rows = await db.customSelect('''
       SELECT id, role, content,
-        CASE WHEN json_valid(metadata) THEN coalesce(json_extract(metadata, '$.contextLedgerId'),
-          json_extract(metadata, '$.followUpLedgerId')) END AS scope,
+        CASE WHEN json_valid(metadata) THEN coalesce(json_extract(metadata, '\$.contextLedgerId'),
+          json_extract(metadata, '\$.followUpLedgerId')) END AS scope,
         CASE WHEN role = 'assistant' AND json_valid(metadata) THEN
-          CASE WHEN json_type(metadata, '$.queryContext') = 'object' THEN
-            json_remove(json_extract(metadata, '$.queryContext'), '$.snapshots')
+          CASE WHEN json_type(metadata, '\$.queryContext') = 'object' THEN
+            json_remove(json_extract(metadata, '\$.queryContext'), '\$.snapshots')
           END END AS query_context
-      FROM messages WHERE conversation_id = ? ORDER BY created_at, id
-      ''', variables: [Variable.withInt(conversationId)]).get();
-    return [
+      FROM messages WHERE ${whereParts.join(' AND ')} ORDER BY created_at, id
+      ''', variables: variables).get();
+    var result = [
       for (final row in rows)
         {
           'id': row.read<int>('id'),
@@ -104,6 +235,14 @@ final class ChatSessionStore {
             'queryContext': jsonDecode(encoded),
         }
     ];
+    final maxTurnPairs = contextWindowMode.maxTurnPairs;
+    if (maxTurnPairs != null && maxTurnPairs > 0) {
+      final maxMessages = maxTurnPairs * 2;
+      if (result.length > maxMessages) {
+        result = result.sublist(result.length - maxMessages);
+      }
+    }
+    return result;
   }
 
   static String _key(int ledgerId) => 'ai_chat_active_conversation_4_$ledgerId';

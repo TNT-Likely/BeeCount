@@ -45,6 +45,7 @@ import 'package:beecount/agent/permission/agent_tool_permission.dart';
 import 'package:beecount/agent/runtime/agent_execution_settings.dart';
 import 'package:beecount/agent/permission/shared_preferences_agent_tool_permission_store.dart';
 import 'package:beecount/agent/tools/local_agent_tools.dart';
+import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_manager.dart';
 import 'package:beecount/data/db.dart' hide AgentToolCall;
 import 'package:beecount/l10n/app_localizations_en.dart';
@@ -1837,4 +1838,19 @@ final class _FixedExecutionSettingsStore
 
   @override
   Future<void> setMaximumModelTurns(int value) async {}
+
+  @override
+  Future<void> setThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setThinkingEffort(AIThinkingEffort effort) async {}
+
+  @override
+  Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setContextWindowMode(AgentContextWindowMode mode) async {}
+
+  @override
+  Future<void> setGenerationOptions(AgentGenerationOptions options) async {}
 }

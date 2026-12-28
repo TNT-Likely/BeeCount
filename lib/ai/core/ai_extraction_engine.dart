@@ -1,5 +1,10 @@
 import 'dart:io';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../agent/runtime/agent_execution_settings.dart';
+import '../../agent/runtime/shared_preferences_agent_execution_settings_store.dart';
+import '../providers/ai_provider_config.dart';
 import '../providers/ai_provider_factory.dart';
 import '../../services/system/logger_service.dart';
 import 'ai_extraction_context.dart';
@@ -110,8 +115,20 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
               billGuard: billGuard,
             );
 
+      AgentThinkingMode bookkeepingThinkingMode = AgentThinkingMode.off;
+      try {
+        final settings = await SharedPreferencesAgentExecutionSettingsStore(
+          getPreferences: SharedPreferences.getInstance,
+        ).read();
+        bookkeepingThinkingMode = settings.bookkeepingThinkingMode;
+      } catch (_) {
+        // Fallback to off in headless tests without SharedPreferences binding.
+      }
+
       final response = await AIProviderFactory.chat(
         prompt,
+        scene: AICapabilityType.text,
+        thinkingMode: bookkeepingThinkingMode,
         onDevicePrompt: onDevicePrompt,
         onDeviceMaxTokens: 320,
         onDeviceTimeout: const Duration(seconds: 90),

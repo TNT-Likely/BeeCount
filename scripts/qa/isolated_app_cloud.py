@@ -71,6 +71,7 @@ SCENARIOS = {
     'recurring-cloud': 'integration_test/recurring_cloud_live_test.dart',
     'cloud-version-compatibility': 'integration_test/cloud_version_compatibility_live_test.dart',
     'asset-composition-donut': 'integration_test/asset_composition_donut_live_test.dart',
+    'ai-hub-unified': 'integration_test/ai_hub_unified_live_test.dart',
 }
 
 
@@ -1384,6 +1385,60 @@ def restart_check(root, manifest, flutter, *, directory=None, round_id=None):
                         f'Normal restart lost persisted account identity or fields: {expected}'
                     )
         rows = dict(transactions=rows, accounts=accounts)
+    elif manifest.get('scenario') == 'ai-hub-unified':
+        with closing(sqlite3.connect(f'file:{app_db}?mode=ro', uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            expected_ledger_name = report['expected_ledger_name']
+            ledger = db.execute(
+                'SELECT id, sync_id, name FROM ledgers WHERE name = ?',
+                (expected_ledger_name,),
+            ).fetchone()
+            if ledger is None:
+                raise ValueError(
+                    f'Normal App restart lost expected ledger: {expected_ledger_name}'
+                )
+            conversations = [dict(r) for r in db.execute(
+                'SELECT id, ledger_id, title FROM conversations ORDER BY id'
+            )]
+            if len(conversations) < report['expected_conversation_count']:
+                raise ValueError(
+                    f'Normal App restart lost AI conversations: '
+                    f'expected >= {report["expected_conversation_count"]}, got {len(conversations)}'
+                )
+            messages = [dict(r) for r in db.execute(
+                'SELECT id, conversation_id, role, content, message_type '
+                'FROM messages ORDER BY id'
+            )]
+            if len(messages) < report['expected_min_message_count']:
+                raise ValueError(
+                    f'Normal App restart lost AI messages: '
+                    f'expected >= {report["expected_min_message_count"]}, got {len(messages)}'
+                )
+            has_user = any(m['role'] == 'user' for m in messages)
+            reply_substring = report['expected_assistant_reply_substring']
+            assistant_matches = [
+                m for m in messages
+                if m['role'] == 'assistant' and reply_substring in (m['content'] or '')
+            ]
+            if not has_user or not assistant_matches:
+                raise ValueError(
+                    'Normal App restart lost persisted user/assistant chat messages or expected reply'
+                )
+            agent_runs = [dict(r) for r in db.execute(
+                'SELECT run_id, ledger_id, status FROM agent_runs ORDER BY started_at'
+            )]
+            stuck_running = [r for r in agent_runs if r['status'] == 'running']
+            if stuck_running:
+                raise ValueError(
+                    f'Normal App restart left agent_runs stuck in running state: {stuck_running}'
+                )
+        rows = dict(
+            transactions=rows,
+            ledger=dict(ledger),
+            conversations=conversations,
+            messages=messages,
+            agent_runs=agent_runs,
+        )
     elif manifest.get('scenario') == 'category-delete':
         with sqlite3.connect(f'file:{app_db}?mode=ro', uri=True) as db:
             category_ids = {r[0] for r in db.execute('SELECT sync_id FROM categories WHERE sync_id IS NOT NULL')}
