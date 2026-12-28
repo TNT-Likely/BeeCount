@@ -491,6 +491,11 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   @override
   Widget build(BuildContext context) {
     final ledgerId = ref.watch(currentLedgerIdProvider);
+    ref.listen<int>(aiCapabilityBindingRefreshProvider, (prev, next) {
+      if (prev != next) {
+        unawaited(_loadExecutionSettings());
+      }
+    });
     ref.listen<int?>(pendingAiChatConversationIdProvider, (_, next) {
       if (next == null || next == _conversationId) return;
       unawaited(() async {

@@ -33,14 +33,19 @@ import 'package:beecount_business_ui/beecount_business_ui.dart'
     show BeeConversationInput;
 import 'package:beecount_ui/beecount_ui.dart' show BeeSheet;
 import 'package:flutter/material.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const runId = String.fromEnvironment('QA_RUN_ID');
+const qaOrigin = String.fromEnvironment('QA_ORIGIN');
+const qaEmail = String.fromEnvironment('QA_EMAIL');
+const qaPassword = String.fromEnvironment('QA_PASSWORD');
 const appId = String.fromEnvironment(
   'QA_APP_ID',
   defaultValue: 'com.tntlikely.beecount.qa',
@@ -50,14 +55,47 @@ const _qaLedgerName = 'QA AI 账本';
 const _expectedAssistantReply = '本月餐饮支出合计 1,280.00 元，主要集中在微信支付。';
 const _expectedReplySubstring = '1,280.00';
 
+Future<Map<String, dynamic>> _qaCloudApi(
+  String method,
+  String path, {
+  Map<String, dynamic>? body,
+  String? token,
+}) async {
+  final uri = Uri.parse(qaOrigin).resolve(path);
+  if (uri.origin != qaOrigin || uri.host != '127.0.0.1' || uri.scheme != 'http') {
+    throw StateError('Refusing a request outside this QA Cloud');
+  }
+  final client = http.Client();
+  try {
+    final request = http.Request(method, uri)
+      ..followRedirects = false
+      ..headers['Content-Type'] = 'application/json';
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (body != null) request.body = jsonEncode(body);
+    final response = await http.Response.fromStream(await client.send(request))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'QA API $method $path returned ${response.statusCode}: ${response.body}',
+      );
+    }
+    return response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+  } finally {
+    client.close();
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.shouldPropagateDevicePointerEvents = true;
   final cases = <Map<String, dynamic>>[];
+  final isCloudMode = qaOrigin.trim().isNotEmpty;
   binding.reportData = {
     'run_id': runId,
     'scenario': 'ai-hub-unified',
-    'mode': 'app-only',
+    'mode': isCloudMode ? 'cloud' : 'app-only',
     'cases': cases,
   };
 
@@ -973,6 +1011,202 @@ void main() {
         endpoint: reviewDeepSeek.baseUrl,
       );
 
+      Map<String, dynamic>? cloudSyncReport;
+      if (isCloudMode) {
+        // ==================== A08: App ↔ Cloud 真实 ai_config + thinking 双向同步 ====================
+        final identity = await _qaCloudApi('GET', '/__qa__/identity');
+        expect(identity['run_id'], runId);
+        expect(identity['database_is_isolated'], isTrue);
+
+        final regResp = await _qaCloudApi(
+          'POST',
+          '/api/v1/auth/register',
+          body: {
+            'email': qaEmail,
+            'password': qaPassword,
+            'client_type': 'app',
+            'device_name': runId,
+          },
+        );
+        final token = regResp['access_token'] as String;
+        expect(token, isNotEmpty);
+
+        await CloudServiceStore().saveAndActivate(CloudServiceConfig(
+          type: CloudBackendType.beecountCloud,
+          name: 'Isolated QA Cloud',
+          beecountCloudBaseUrl: qaOrigin,
+          beecountCloudEmail: qaEmail,
+          beecountCloudPassword: qaPassword,
+        ));
+
+        // 1) App 侧保存思考设置并推送 snapshotForSync 到真实 QA Cloud
+        final execStore = SharedPreferencesAgentExecutionSettingsStore(
+          getPreferences: SharedPreferences.getInstance,
+        );
+        await execStore.setThinkingMode(AgentThinkingMode.on);
+        await execStore.setThinkingEffort(AIThinkingEffort.high);
+        await execStore.setBookkeepingThinkingMode(AgentThinkingMode.off);
+
+        final appSnapshot = await AIProviderManager.snapshotForSync();
+        expect(appSnapshot['thinking'], isA<Map>());
+        expect((appSnapshot['thinking'] as Map)['thinkingMode'], 'on');
+        expect((appSnapshot['thinking'] as Map)['thinkingEffort'], 'high');
+        expect(
+          (appSnapshot['thinking'] as Map)['bookkeepingThinkingMode'],
+          'off',
+        );
+
+        await _qaCloudApi(
+          'PATCH',
+          '/api/v1/profile/me',
+          token: token,
+          body: {'ai_config': appSnapshot},
+        );
+        final cloudProfile1 = await _qaCloudApi(
+          'GET',
+          '/api/v1/profile/me',
+          token: token,
+        );
+        final remoteConfig1 =
+            Map<String, dynamic>.from(cloudProfile1['ai_config'] as Map);
+        expect((remoteConfig1['thinking'] as Map)['thinkingMode'], 'on');
+        expect((remoteConfig1['thinking'] as Map)['thinkingEffort'], 'high');
+        expect(
+          (remoteConfig1['thinking'] as Map)['bookkeepingThinkingMode'],
+          'off',
+        );
+        expect(
+          (remoteConfig1['binding'] as Map)['chatProviderId'],
+          reviewDeepSeek.id,
+        );
+
+        // 2) 模拟 Cloud Web 端新增阿里云百炼、切换 chat/vision 场景并修改思考设置
+        final bailianProvider = AIServiceProviderConfig(
+          id: 'qa_aliyun_bailian',
+          name: AIProviderTemplates.aliyunBailian.name,
+          apiKey: 'sk-qa-bailian-sync-0001',
+          baseUrl: AIProviderTemplates.aliyunBailian.baseUrl,
+          textModel: 'qwen-plus',
+          visionModel: 'qwen-vl-plus',
+          templateId: AIProviderTemplates.aliyunBailianId,
+          protocol: AIProviderProtocol.standardChat,
+          savedModels: const [
+            AIModelEntry(
+              id: 'qwen-plus',
+              displayName: 'Qwen Plus',
+              capabilities: {
+                AIModelCapability.text,
+                AIModelCapability.chatTools,
+                AIModelCapability.thinking,
+              },
+              thinkingControl: AIModelThinkingControl.toggle,
+            ),
+            AIModelEntry(
+              id: 'qwen-vl-plus',
+              displayName: 'Qwen VL Plus',
+              capabilities: {AIModelCapability.vision},
+            ),
+          ],
+          createdAt: DateTime.utc(2026, 12, 28),
+        );
+        final webPatchedConfig = <String, dynamic>{
+          ...remoteConfig1,
+          'providers': [
+            ...(remoteConfig1['providers'] as List),
+            bailianProvider.toJson(),
+          ],
+          'binding': {
+            ...(remoteConfig1['binding'] as Map),
+            'chatProviderId': bailianProvider.id,
+            'chatModelId': 'qwen-plus',
+            'visionProviderId': bailianProvider.id,
+            'visionModelId': 'qwen-vl-plus',
+          },
+          'thinking': {
+            'thinkingMode': 'off',
+            'thinkingEffort': 'low',
+            'bookkeepingThinkingMode': 'followModel',
+          },
+        };
+        await _qaCloudApi(
+          'PATCH',
+          '/api/v1/profile/me',
+          token: token,
+          body: {'ai_config': webPatchedConfig},
+        );
+
+        // 3) App 从真实 Cloud 拉取并 applyFromServer，核对本地模型/绑定/思考设置均已更新
+        final cloudProfile2 = await _qaCloudApi(
+          'GET',
+          '/api/v1/profile/me',
+          token: token,
+        );
+        final remoteConfig2 =
+            Map<String, dynamic>.from(cloudProfile2['ai_config'] as Map);
+        await AIProviderManager.applyFromServer(remoteConfig2);
+
+        final syncedProviders = await AIProviderManager.getProviders();
+        expect(
+          syncedProviders.any((p) => p.id == bailianProvider.id),
+          isTrue,
+        );
+        final syncedBinding = await AIProviderManager.getCapabilityBinding();
+        expect(syncedBinding.chatProviderId, bailianProvider.id);
+        expect(syncedBinding.chatModelId, 'qwen-plus');
+        expect(syncedBinding.visionProviderId, bailianProvider.id);
+        expect(syncedBinding.visionModelId, 'qwen-vl-plus');
+
+        final syncedExec = await execStore.read();
+        expect(syncedExec.thinkingMode, AgentThinkingMode.off);
+        expect(syncedExec.thinkingEffort, AIThinkingEffort.low);
+        expect(
+          syncedExec.bookkeepingThinkingMode,
+          AgentThinkingMode.followModel,
+        );
+
+        // 刷新 Riverpod 并在生产 UI 中打开 AI 设置页截图核验云端同步结果
+        container.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+        container.read(aiProviderListRefreshProvider.notifier).state++;
+        container
+            .read(aiProviderListForCapabilityRefreshProvider.notifier)
+            .state++;
+        await tap(find.text('我的'));
+        await waitFor(find.byType(MinePage));
+        await tap(find.text('智能记账'));
+        await waitFor(find.byType(SmartBillingPage));
+        await tap(find.text('AI小助手'));
+        await waitFor(find.byType(AISettingsPage));
+        await waitFor(keyed('ai-scene-row-chat'));
+        expect(find.textContaining('Qwen Plus'), findsWidgets);
+        await capture('10-cloud-synced-ai-settings');
+        await popPage<AISettingsPage>();
+        await waitFor(find.byType(SmartBillingPage));
+        await popPage<SmartBillingPage>();
+        await waitFor(find.byType(MinePage));
+        await tap(find.text('明细'));
+        await waitFor(find.byType(HomePage));
+
+        cloudSyncReport = {
+          'app_to_cloud_thinking': {
+            'thinkingMode': 'on',
+            'thinkingEffort': 'high',
+            'bookkeepingThinkingMode': 'off',
+          },
+          'cloud_to_app_thinking': {
+            'thinkingMode': syncedExec.thinkingMode.name,
+            'thinkingEffort': syncedExec.thinkingEffort.name,
+            'bookkeepingThinkingMode': syncedExec.bookkeepingThinkingMode.name,
+          },
+          'synced_chat_provider_id': syncedBinding.chatProviderId,
+          'synced_chat_model_id': syncedBinding.chatModelId,
+          'synced_provider_count': syncedProviders.length,
+        };
+        pass(
+          'A08',
+          '真实隔离 Cloud 双向同步通过：App 推送 4 场景+思考偏好到 Cloud，Cloud 新增阿里云百炼并修改思考设置后 App 拉回生效且生产设置页实时渲染 Qwen Plus',
+        );
+      }
+
       binding.reportData!.addAll({
         'ledger_sync_id': qaLedger.syncId,
         'normal_ui_markers': [_qaLedgerName],
@@ -981,6 +1215,7 @@ void main() {
         'expected_conversation_count': 1,
         'expected_min_message_count': 2,
         'expected_thinking_mode': 'off',
+        if (cloudSyncReport != null) 'cloud_ai_config_sync': cloudSyncReport,
         'stub_metrics': {
           'models_endpoint_hits': modelsEndpointHits,
           'capability_probe_hits': capabilityProbeHits,

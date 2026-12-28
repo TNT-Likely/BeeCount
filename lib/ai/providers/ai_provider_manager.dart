@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../agent/runtime/shared_preferences_agent_execution_settings_store.dart';
 import '../../services/ai/ai_chat_request_options.dart';
 import '../../services/system/logger_service.dart';
 import '../local/on_device_model.dart';
@@ -24,6 +25,16 @@ class AIProviderManager {
   static const String _keyOnDeviceVision = 'ai_vision_on_device_v1';
   static const String _keyOnDeviceSpeech = 'ai_speech_on_device_v1';
   static const String _keyChatRouteMigrated = 'ai_chat_route_migrated_v1';
+  static const Set<String> _validThinkingModes = {
+    'off',
+    'followModel',
+    'on',
+  };
+  static const Set<String> _validThinkingEfforts = {
+    'low',
+    'high',
+    'max',
+  };
   static final _textScopeKey = Object();
   static final _chatRequestScope = Object();
 
@@ -491,10 +502,10 @@ class AIProviderManager {
   }
 
   /// 当前 AI 配置的完整 snapshot,用于推给 server 同步到另一端。
-  /// 包括 providers / binding / custom_prompt / strategy 和几个开关。
+  /// 包括 providers / binding / custom_prompt / strategy / 开关、语音设置与模型思考偏好。
   ///
   /// 严格不包含本机独有状态：本机模型覆写 (`ai_*_on_device_v1`)、单场景隐私授权、
-  /// 模型发现缓存、测速诊断缓存和聊天后台任务。
+  /// 模型发现缓存、测速诊断缓存、聊天后台任务，以及执行深度/历史窗口/生成选项。
   static Future<Map<String, dynamic>> snapshotForSync() async {
     final prefs = await SharedPreferences.getInstance();
     final providers = await getProviders();
@@ -517,6 +528,43 @@ class AIProviderManager {
     if (prefs.containsKey(AIConstants.keyVoiceSilenceTimeoutMs)) {
       snapshot['voice_silence_timeout_ms'] =
           prefs.getInt(AIConstants.keyVoiceSilenceTimeoutMs);
+    }
+    // 模型思考偏好仅在本机曾显式配置且为合法枚举时才携带，
+    // 避免未配置端回推覆盖他机在 server 上配好的思考偏好。
+    final thinking = <String, dynamic>{};
+    if (prefs.containsKey(
+      SharedPreferencesAgentExecutionSettingsStore.thinkingModeKey,
+    )) {
+      final mode = prefs.getString(
+        SharedPreferencesAgentExecutionSettingsStore.thinkingModeKey,
+      );
+      if (mode != null && _validThinkingModes.contains(mode)) {
+        thinking['thinkingMode'] = mode;
+      }
+    }
+    if (prefs.containsKey(
+      SharedPreferencesAgentExecutionSettingsStore.thinkingEffortKey,
+    )) {
+      final effort = prefs.getString(
+        SharedPreferencesAgentExecutionSettingsStore.thinkingEffortKey,
+      );
+      if (effort != null && _validThinkingEfforts.contains(effort)) {
+        thinking['thinkingEffort'] = effort;
+      }
+    }
+    if (prefs.containsKey(
+      SharedPreferencesAgentExecutionSettingsStore.bookkeepingThinkingModeKey,
+    )) {
+      final bookkeepingMode = prefs.getString(
+        SharedPreferencesAgentExecutionSettingsStore.bookkeepingThinkingModeKey,
+      );
+      if (bookkeepingMode != null &&
+          _validThinkingModes.contains(bookkeepingMode)) {
+        thinking['bookkeepingThinkingMode'] = bookkeepingMode;
+      }
+    }
+    if (thinking.isNotEmpty) {
+      snapshot['thinking'] = thinking;
     }
     return snapshot;
   }
@@ -622,6 +670,49 @@ class AIProviderManager {
             voiceSilenceTimeout) {
       await prefs.setInt(
           AIConstants.keyVoiceSilenceTimeoutMs, voiceSilenceTimeout);
+    }
+
+    // 模型思考偏好（仅接收合法枚举且与本地不同才写，避免触发同步回环）
+    final rawThinking = config['thinking'];
+    if (rawThinking is Map) {
+      final thinkingMode = rawThinking['thinkingMode'];
+      if (thinkingMode is String &&
+          _validThinkingModes.contains(thinkingMode) &&
+          prefs.getString(
+                SharedPreferencesAgentExecutionSettingsStore.thinkingModeKey,
+              ) !=
+              thinkingMode) {
+        await prefs.setString(
+          SharedPreferencesAgentExecutionSettingsStore.thinkingModeKey,
+          thinkingMode,
+        );
+      }
+      final thinkingEffort = rawThinking['thinkingEffort'];
+      if (thinkingEffort is String &&
+          _validThinkingEfforts.contains(thinkingEffort) &&
+          prefs.getString(
+                SharedPreferencesAgentExecutionSettingsStore.thinkingEffortKey,
+              ) !=
+              thinkingEffort) {
+        await prefs.setString(
+          SharedPreferencesAgentExecutionSettingsStore.thinkingEffortKey,
+          thinkingEffort,
+        );
+      }
+      final bookkeepingThinkingMode = rawThinking['bookkeepingThinkingMode'];
+      if (bookkeepingThinkingMode is String &&
+          _validThinkingModes.contains(bookkeepingThinkingMode) &&
+          prefs.getString(
+                SharedPreferencesAgentExecutionSettingsStore
+                    .bookkeepingThinkingModeKey,
+              ) !=
+              bookkeepingThinkingMode) {
+        await prefs.setString(
+          SharedPreferencesAgentExecutionSettingsStore
+              .bookkeepingThinkingModeKey,
+          bookkeepingThinkingMode,
+        );
+      }
     }
     logger.info(_tag, 'AI 配置已从 server 应用到本地');
   }

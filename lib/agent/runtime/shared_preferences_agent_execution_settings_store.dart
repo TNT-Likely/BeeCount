@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../ai/providers/ai_provider_config.dart';
+import '../../ai/providers/ai_provider_manager.dart';
 import 'agent_execution_settings.dart';
 
 final class SharedPreferencesAgentExecutionSettingsStore
@@ -70,25 +71,43 @@ final class SharedPreferencesAgentExecutionSettingsStore
   @override
   Future<void> setThinkingMode(AgentThinkingMode mode) async {
     final prefs = await _getPreferences();
+    final previous = prefs.getString(thinkingModeKey);
     if (!await prefs.setString(thinkingModeKey, mode.name)) {
       throw StateError('无法保存 AI 助手思考模式设置。');
+    }
+    if (previous != mode.name) {
+      _notifyConfigChanged();
     }
   }
 
   @override
   Future<void> setThinkingEffort(AIThinkingEffort effort) async {
     final prefs = await _getPreferences();
+    final previous = prefs.getString(thinkingEffortKey);
     if (!await prefs.setString(thinkingEffortKey, effort.name)) {
       throw StateError('无法保存 AI 助手思考强度设置。');
+    }
+    if (previous != effort.name) {
+      _notifyConfigChanged();
     }
   }
 
   @override
   Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {
     final prefs = await _getPreferences();
+    final previous = prefs.getString(bookkeepingThinkingModeKey);
     if (!await prefs.setString(bookkeepingThinkingModeKey, mode.name)) {
       throw StateError('无法保存记账思考模式设置。');
     }
+    if (previous != mode.name) {
+      _notifyConfigChanged();
+    }
+  }
+
+  void _notifyConfigChanged() {
+    try {
+      AIProviderManager.onConfigChanged?.call();
+    } catch (_) {}
   }
 
   @override

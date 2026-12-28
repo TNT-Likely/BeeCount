@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
@@ -35,6 +37,7 @@ class _AssistantSettingsControlsState
   Object? error;
   bool saving = false;
   bool loading = true;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -43,6 +46,7 @@ class _AssistantSettingsControlsState
   }
 
   Future<void> load() async {
+    final gen = ++_loadGeneration;
     if (mounted) {
       setState(() {
         loading = true;
@@ -51,23 +55,37 @@ class _AssistantSettingsControlsState
     }
     try {
       final value = await ref.read(agentExecutionSettingsStoreProvider).read();
-      if (mounted) {
+      if (mounted && gen == _loadGeneration) {
         setState(() {
           settings = value;
           error = null;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      if (mounted && gen == _loadGeneration) setState(() => error = e);
     } finally {
-      if (mounted) {
+      if (mounted && gen == _loadGeneration) {
         setState(() => loading = false);
       }
     }
   }
 
+  Future<void> _reloadSilently() async {
+    final gen = ++_loadGeneration;
+    try {
+      final value = await ref.read(agentExecutionSettingsStoreProvider).read();
+      if (mounted && !saving && gen == _loadGeneration) {
+        setState(() {
+          settings = value;
+          error = null;
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<bool> _persistUpdate(Future<void> Function() write) async {
     if (saving || loading) return false;
+    final gen = ++_loadGeneration;
     setState(() {
       saving = true;
       error = null;
@@ -75,7 +93,7 @@ class _AssistantSettingsControlsState
     try {
       await write();
       final value = await ref.read(agentExecutionSettingsStoreProvider).read();
-      if (mounted) {
+      if (mounted && gen == _loadGeneration) {
         setState(() {
           settings = value;
           error = null;
@@ -83,10 +101,10 @@ class _AssistantSettingsControlsState
       }
       return true;
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      if (mounted && gen == _loadGeneration) setState(() => error = e);
       return false;
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted && gen == _loadGeneration) setState(() => saving = false);
     }
   }
 
@@ -474,6 +492,11 @@ class _AssistantSettingsControlsState
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    ref.listen<int>(aiCapabilityBindingRefreshProvider, (prev, next) {
+      if (prev != next && !saving && !loading) {
+        unawaited(_reloadSilently());
+      }
+    });
     final int effectiveLedgerId =
         widget.ledgerId ?? ref.watch(currentLedgerIdProvider);
     final selectionAsync =
