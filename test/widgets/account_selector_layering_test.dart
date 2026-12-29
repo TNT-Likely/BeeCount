@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
@@ -23,12 +25,14 @@ class _CountingLocalRepository extends LocalRepository {
 
   int batchBalanceCalls = 0;
   int singleStatsCalls = 0;
+  Future<Map<int, double>>? balanceResult;
 
   @override
   Future<Map<int, double>> getAccountBalancesBatch(
       {Iterable<int>? accountIds}) {
     batchBalanceCalls++;
-    return super.getAccountBalancesBatch(accountIds: accountIds);
+    return balanceResult ??
+        super.getAccountBalancesBatch(accountIds: accountIds);
   }
 
   @override
@@ -205,6 +209,90 @@ void main() {
     });
 
     tearDown(() async => db.close());
+
+    Widget selector({
+      bool expanded = true,
+      int? pinnedAccountId,
+      ValueChanged<int?>? onSelected,
+    }) =>
+        ProviderScope(
+          overrides: [repositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            theme: beeTheme(),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: AccountSelector(
+                selectedAccountId: 1,
+                ledgerId: 1,
+                pinnedAccountId: pinnedAccountId,
+                expandedPicker: expanded,
+                onAccountSelected: onSelected ?? (_) {},
+              ),
+            ),
+          ),
+        );
+
+    _layeringTest('余额计算中即可选账户，计算失败时列表继续可用', (t) async {
+      final pending = Completer<Map<int, double>>();
+      repo.balanceResult = pending.future;
+      int? picked;
+      await t.pumpWidget(selector(onSelected: (id) => picked = id));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      final picker = t.widget<BeeAccountPicker>(find.byType(BeeAccountPicker));
+      expect(picker.accounts.every((a) => a.balance.isEmpty), isTrue);
+      await t.tap(find.text('微信零钱'));
+      expect(picked, 2);
+      pending.completeError(StateError('balance read failed'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('招商储蓄卡'));
+      expect(picked, 1);
+      expect(repo.batchBalanceCalls, 1);
+      expect(t.takeException(), isNull);
+    });
+
+    _layeringTest('在途余额同步到已打开的更多账户，保留搜索内容且不重复查询', (t) async {
+      final pending = Completer<Map<int, double>>();
+      repo.balanceResult = pending.future;
+      await t.pumpWidget(selector(expanded: false));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(find.byKey(const ValueKey('account-strip-more')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '定存');
+      await t.pumpAndSettle();
+      final filteredOut = find.descendant(
+        of: find.byType(BeeAccountPicker),
+        matching: find.text('招商储蓄卡'),
+      );
+      expect(find.text('工行三年定存'), findsOneWidget);
+      expect(filteredOut, findsNothing);
+      pending.complete({5: 123.45});
+      await t.pumpAndSettle();
+      expect(find.textContaining('123.45'), findsOneWidget);
+      expect(filteredOut, findsNothing);
+      expect(repo.batchBalanceCalls, 1);
+    });
+
+    _layeringTest('较早的余额查询晚返回时不能覆盖新一轮数据', (t) async {
+      final first = Completer<Map<int, double>>();
+      repo.balanceResult = first.future;
+      await t.pumpWidget(selector());
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(repo.batchBalanceCalls, 1);
+      repo.balanceResult = Future.value({1: 80.25});
+      await t.pumpWidget(selector(pinnedAccountId: 4));
+      await t.pumpAndSettle();
+      expect(find.textContaining('80.25'), findsOneWidget);
+      first.complete({1: 999.99});
+      await t.pumpAndSettle();
+      expect(find.textContaining('80.25'), findsOneWidget);
+      expect(find.textContaining('999.99'), findsNothing);
+      expect(repo.batchBalanceCalls, 2);
+    });
 
     _layeringTest('横滑条置顶日常+信用卡、末尾展示更多账户+N、点击弹出分组选择器并搜索自动展开，零 N+1 余额查询',
         (tester) async {
