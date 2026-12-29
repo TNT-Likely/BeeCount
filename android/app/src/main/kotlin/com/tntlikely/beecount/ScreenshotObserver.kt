@@ -49,6 +49,10 @@ class ScreenshotObserver(
     private var lastProcessTime = 0L
     private val minProcessInterval = 500L // 最小处理间隔500ms
 
+    // 被防抖挡下的事件延迟补查，避免 .pending- 临时文件转正后的真实事件被丢弃
+    private val deferredHandler = Handler(Looper.getMainLooper())
+    private var deferredRunnable: Runnable? = null
+
     init {
         // 从SharedPreferences加载已处理的路径
         loadProcessedPaths()
@@ -65,6 +69,10 @@ class ScreenshotObserver(
                 val interval = startTime - lastProcessTime
                 Log.d(TAG, "⏭️ 防抖跳过：距离上次处理仅 ${interval}ms")
                 LoggerPlugin.debug(TAG, "防抖跳过：距离上次处理仅 ${interval}ms")
+                // 不直接丢弃：延迟到防抖窗口结束后补查一次。
+                // 典型场景：.pending- 临时文件事件先到（被 isScreenshot 过滤），
+                // 转正后的真实事件落在 500ms 窗口内，直接 return 会让截图永久丢失。
+                scheduleDeferredCheck(uri, minProcessInterval - interval + 50)
                 return
             }
             lastProcessTime = startTime
@@ -87,6 +95,34 @@ class ScreenshotObserver(
             Log.e(TAG, "处理媒体库变化失败", e)
             LoggerPlugin.error(TAG, "处理媒体库变化失败: ${e.message}")
         }
+    }
+
+    /**
+     * 延迟补查：防抖窗口内被跳过的事件在窗口结束后补处理一次。
+     * 避免 .pending- 临时文件事件占掉窗口后，把转正后的真实事件吞掉。
+     */
+    private fun scheduleDeferredCheck(uri: Uri?, delayMs: Long) {
+        deferredRunnable?.let { deferredHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            deferredRunnable = null
+            val now = System.currentTimeMillis()
+            if (now - lastProcessTime < minProcessInterval) {
+                return@Runnable // 窗口内已有新处理，交给它
+            }
+            lastProcessTime = now
+            try {
+                if (uri != null) {
+                    checkImageUri(uri)
+                } else {
+                    checkForNewScreenshot()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "延迟补查失败", e)
+                LoggerPlugin.error(TAG, "延迟补查失败: ${e.message}")
+            }
+        }
+        deferredRunnable = runnable
+        deferredHandler.postDelayed(runnable, delayMs.coerceAtLeast(50L))
     }
 
     /**
