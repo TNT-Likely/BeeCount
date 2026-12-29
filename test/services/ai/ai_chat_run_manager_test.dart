@@ -12,6 +12,7 @@ import 'package:beecount/agent/tools/local_agent_tools.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/data/db.dart' hide AgentToolCall;
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -1225,7 +1226,9 @@ void main() {
 
     await manager.waitForRun(started.runId).timeout(const Duration(seconds: 5));
 
-    // 受限旧配置：不调用模型直接安全失败
+    // 受限旧配置：国区隔离模式下不调用模型直接安全失败
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
+    addTearDown(AiDomesticCompliance.resetForTesting);
     final legacyProvider = AIServiceProviderConfig(
       id: 'legacy_blocked',
       name: 'OpenAI',

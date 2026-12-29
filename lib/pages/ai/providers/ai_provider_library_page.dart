@@ -6,15 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../ai/providers/ai_provider_config.dart';
 import '../../../ai/providers/ai_provider_templates.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/ai_config_providers.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import 'bindings/ai_provider_catalog.dart';
 import 'bindings/ai_provider_editor.dart';
 
-/// Domestic provider template library page.
+/// Provider template library page.
 ///
-/// Displays a search bar, the neutral "Custom Provider" option, and the 9
-/// domestic preset templates. Templates only prefill endpoint metadata; they
-/// never include API keys or auto-assign scenes.
+/// - In Apple App Store CN domestic-only mode (`aiDomesticOnlyProvider == true`):
+///   shows only the 6 domestic presets plus the bottom Custom Provider entry
+///   (zero international section headers or foreign brands).
+/// - In global mode (`aiDomesticOnlyProvider == false`):
+///   groups the 11 presets into Domestic (6) and International (5), ordered with
+///   Domestic first for Chinese UI and International first for non-Chinese UI,
+///   plus the bottom Custom Provider entry. Search filters across all visible
+///   presets.
 class AIProviderLibraryPage extends ConsumerStatefulWidget {
   const AIProviderLibraryPage({super.key});
 
@@ -90,11 +96,115 @@ class _AIProviderLibraryPageState extends ConsumerState<AIProviderLibraryPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final domesticOnly = ref.watch(aiDomesticOnlyProvider);
     final providers = ref.watch(aiProvidersProvider).valueOrNull ??
         const <AIServiceProviderConfig>[];
-    final filtered = AIProviderTemplates.presets
-        .where((t) => t.matchesQuery(_query))
+
+    final visible = AIProviderTemplates.visiblePresets(
+      domesticOnly: domesticOnly,
+    );
+    final filteredDomestic = visible
+        .where(
+          (t) =>
+              t.region == AIProviderRegion.domestic && t.matchesQuery(_query),
+        )
         .toList(growable: false);
+    final filteredInternational = domesticOnly
+        ? const <AIProviderTemplate>[]
+        : visible
+            .where(
+              (t) =>
+                  t.region == AIProviderRegion.international &&
+                  t.matchesQuery(_query),
+            )
+            .toList(growable: false);
+
+    final hasMatches =
+        filteredDomestic.isNotEmpty || filteredInternational.isNotEmpty;
+    final isChinese =
+        Localizations.localeOf(context).languageCode.toLowerCase() == 'zh';
+
+    final sections = <Widget>[];
+    if (domesticOnly) {
+      sections.add(
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 4),
+          child: Text(
+            l.aiProviderPresetSection(filteredDomestic.length),
+            key: const ValueKey('ai-library-section-presets'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: theme.hintColor,
+            ),
+          ),
+        ),
+      );
+      if (filteredDomestic.isEmpty) {
+        sections.add(_buildEmptyState(l));
+      } else {
+        sections.add(_buildTemplateCard(context, l, filteredDomestic, providers));
+      }
+    } else if (!hasMatches) {
+      sections.add(_buildEmptyState(l));
+    } else {
+      final groups = isChinese
+          ? <({
+              Key headerKey,
+              String title,
+              List<AIProviderTemplate> items,
+            })>[
+              (
+                headerKey: const ValueKey('ai-library-section-domestic'),
+                title:
+                    '${l.aiProviderSectionDomestic} · ${filteredDomestic.length}',
+                items: filteredDomestic,
+              ),
+              (
+                headerKey: const ValueKey('ai-library-section-international'),
+                title:
+                    '${l.aiProviderSectionInternational} · ${filteredInternational.length}',
+                items: filteredInternational,
+              ),
+            ]
+          : <({
+              Key headerKey,
+              String title,
+              List<AIProviderTemplate> items,
+            })>[
+              (
+                headerKey: const ValueKey('ai-library-section-international'),
+                title:
+                    '${l.aiProviderSectionInternational} · ${filteredInternational.length}',
+                items: filteredInternational,
+              ),
+              (
+                headerKey: const ValueKey('ai-library-section-domestic'),
+                title:
+                    '${l.aiProviderSectionDomestic} · ${filteredDomestic.length}',
+                items: filteredDomestic,
+              ),
+            ];
+
+      for (final group in groups) {
+        if (group.items.isEmpty) continue;
+        sections.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 4),
+            child: Text(
+              group.title,
+              key: group.headerKey,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.hintColor,
+              ),
+            ),
+          ),
+        );
+        sections.add(_buildTemplateCard(context, l, group.items, providers));
+      }
+    }
 
     return V4PageScaffold(
       body: Column(
@@ -125,6 +235,7 @@ class _AIProviderLibraryPageState extends ConsumerState<AIProviderLibraryPage> {
                           onPressed: _searchController.clear,
                         ),
                 ),
+                ...sections,
                 BeeSurface(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: BeeMenuRow(
@@ -140,45 +251,6 @@ class _AIProviderLibraryPageState extends ConsumerState<AIProviderLibraryPage> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 4),
-                  child: Text(
-                    l.aiProviderPresetSection(filtered.length),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.hintColor,
-                    ),
-                  ),
-                ),
-                if (filtered.isEmpty)
-                  BeeSurface(
-                    child: BeeEmptyState(
-                      icon: const BeeLineIcon('SearchX', size: 30),
-                      title: l.aiProviderNoMatchTitle,
-                      message: l.aiProviderNoMatchSubtitle,
-                    ),
-                  )
-                else
-                  BeeSurface(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < filtered.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 1, indent: 12, endIndent: 12),
-                          _buildPresetRow(
-                            context,
-                            l,
-                            filtered[i],
-                            _isTemplateAdded(filtered[i], providers),
-                            providers,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -203,6 +275,42 @@ class _AIProviderLibraryPageState extends ConsumerState<AIProviderLibraryPage> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(AppLocalizations l) {
+    return BeeSurface(
+      child: BeeEmptyState(
+        icon: const BeeLineIcon('SearchX', size: 30),
+        title: l.aiProviderNoMatchTitle,
+        message: l.aiProviderNoMatchSubtitle,
+      ),
+    );
+  }
+
+  Widget _buildTemplateCard(
+    BuildContext context,
+    AppLocalizations l,
+    List<AIProviderTemplate> items,
+    List<AIServiceProviderConfig> providers,
+  ) {
+    return BeeSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
+            _buildPresetRow(
+              context,
+              l,
+              items[i],
+              _isTemplateAdded(items[i], providers),
+              providers,
+            ),
+          ],
         ],
       ),
     );

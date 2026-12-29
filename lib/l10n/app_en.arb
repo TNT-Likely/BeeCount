@@ -7012,9 +7012,11 @@
       }
     }
   },
+  "aiProviderSectionDomestic": "Domestic Providers",
+  "aiProviderSectionInternational": "International Providers",
   "aiProviderAlreadyAdded": "Added",
   "aiProviderNoMatchTitle": "No matching templates",
-  "aiProviderNoMatchSubtitle": "Use Custom Provider above instead",
+  "aiProviderNoMatchSubtitle": "Use Custom Provider below instead",
   "aiProviderTemplateNote": "Templates prefill endpoint URLs only and do not include API keys or free quotas.",
   "aiProviderTextModelHint": "Enter text model ID",
   "aiProviderVisionModelHint": "Enter image model ID",

@@ -16,6 +16,7 @@ final aiProviderListRefreshProvider = StateProvider<int>((ref) => 0);
 
 final aiProvidersProvider =
     FutureProvider<List<AIServiceProviderConfig>>((ref) async {
+  ref.watch(aiDomesticOnlyProvider);
   ref.watch(aiProviderListRefreshProvider);
   ref.watch(aiProviderListForCapabilityRefreshProvider);
   return AIProviderManager.getProviders();

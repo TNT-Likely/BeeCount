@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:agentcore/agentcore.dart';
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_model_discovery_service.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_factory.dart';
@@ -9,6 +10,7 @@ import 'package:beecount/ai/providers/ai_provider_manager.dart';
 import 'package:beecount/ai/providers/ai_provider_templates.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/ai/ai_provider_manage_page.dart';
+import 'package:beecount/pages/ai/bindings/ai_scene_picker_sheet.dart';
 import 'package:beecount/pages/ai/providers/ai_model_discovery_page.dart';
 import 'package:beecount/pages/ai/providers/ai_provider_library_page.dart';
 import 'package:beecount/pages/ai/providers/bindings/ai_provider_editor.dart';
@@ -18,6 +20,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,6 +71,7 @@ void main() {
   late ProviderContainer container;
 
   setUp(() {
+    AiDomesticCompliance.resetForTesting();
     SharedPreferences.setMockInitialValues({
       'ai_providers_v2':
           jsonEncode([AIServiceProviderConfig.zhipuDefault.toJson()])
@@ -78,7 +82,10 @@ void main() {
     ]);
   });
 
-  tearDown(() => container.dispose());
+  tearDown(() {
+    AiDomesticCompliance.resetForTesting();
+    container.dispose();
+  });
 
   Future<void> open(
     WidgetTester t, {
@@ -144,8 +151,17 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('加号进入 9 个国内模板库，搜索过滤与自定义服务商新增/校验/防重复/返回不写',
+  Finder aiLogoSvgFinder([String? id]) => find.byWidgetPredicate((w) {
+        if (w is! SvgPicture) return false;
+        final loader = w.bytesLoader;
+        if (loader is! SvgAssetLoader) return false;
+        if (id != null) return loader.assetName == 'assets/icons/ai/$id.svg';
+        return loader.assetName.startsWith('assets/icons/ai/');
+      });
+
+  testWidgets('国区 App Store 隔离模式：加号仅展示 6 家国内模板（零国际分组与海外品牌）与自定义新增',
       (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
     await open(t);
     final s = l(t);
 
@@ -153,11 +169,21 @@ void main() {
     await tap(t, find.byTooltip(s.aiProviderAdd));
     await t.pumpAndSettle();
     expect(find.byType(AIProviderLibraryPage), findsOneWidget);
-    expect(find.text(s.aiProviderPresetSection(9)), findsOneWidget);
+    expect(find.text(s.aiProviderPresetSection(6)), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ai-library-section-international')),
+      findsNothing,
+    );
     expect(find.text('DeepSeek'), findsOneWidget);
     expect(find.text('阿里云百炼'), findsOneWidget);
     expect(find.text('硅基流动'), findsOneWidget);
     expect(find.text('Kimi'), findsOneWidget);
+    expect(find.text('OpenAI'), findsNothing);
+    expect(find.text('Gemini'), findsNothing);
+    expect(find.text('OpenRouter'), findsNothing);
+    expect(find.text('xAI'), findsNothing);
+    expect(find.text('Groq'), findsNothing);
+    expect(aiLogoSvgFinder(), findsNWidgets(6));
 
     // Search "千问" -> matches 阿里云百炼
     await input(t, s.aiProviderLibrarySearchHint, '千问');
@@ -208,6 +234,154 @@ void main() {
     await tap(t, find.byType(BackButton));
     await t.pumpAndSettle();
     expect(prefs.getString('ai_providers_v2'), before);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('全球模式：模板库分组展示 6 国内 + 5 国际、按语言排序、官方 SVG Logo 与搜索跨组生效',
+      (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(false);
+    await open(t, home: const AIProviderLibraryPage());
+    final s = l(t, AIProviderLibraryPage);
+
+    final domesticHeader =
+        find.byKey(const ValueKey('ai-library-section-domestic'));
+    final intlHeader =
+        find.byKey(const ValueKey('ai-library-section-international'));
+    expect(domesticHeader, findsOneWidget);
+    expect(intlHeader, findsOneWidget);
+    expect(find.text('${s.aiProviderSectionDomestic} · 6'), findsOneWidget);
+    expect(find.text('${s.aiProviderSectionInternational} · 5'), findsOneWidget);
+
+    // Chinese locale orders Domestic before International.
+    expect(
+      t.getTopLeft(domesticHeader).dy,
+      lessThan(t.getTopLeft(intlHeader).dy),
+    );
+
+    // All 11 presets render with official SvgPicture logos (anthropic excluded).
+    for (final template in AIProviderTemplates.allPresets) {
+      expect(
+        find.byKey(ValueKey('ai-library-preset-${template.id}')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(const ValueKey('ai-library-preset-anthropic')), findsNothing);
+    expect(aiLogoSvgFinder(), findsNWidgets(11));
+
+    // Search filters across international templates too.
+    await input(t, s.aiProviderLibrarySearchHint, 'grok');
+    expect(find.byKey(const ValueKey('ai-library-preset-xai')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('ai-library-section-domestic')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('ai-library-section-international')),
+      findsOneWidget,
+    );
+
+    // English locale orders International before Domestic.
+    await open(
+      t,
+      narrow: true,
+      home: const AIProviderLibraryPage(key: ValueKey('en-library')),
+    );
+    expect(
+      t.getTopLeft(intlHeader).dy,
+      lessThan(t.getTopLeft(domesticHeader).dy),
+    );
+
+    // Runtime region policy flip (e.g. async iOS StoreKit resolution) reactively updates library.
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
+    await t.pumpAndSettle();
+    expect(intlHeader, findsNothing);
+    expect(aiLogoSvgFinder(), findsNWidgets(6));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('AIProviderGlyph 与场景选择器：官方 SVG Logo、不可用历史中性图标与自定义首字母徽标',
+      (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(false);
+    final openai = await AIProviderManager.addProvider(
+      name: 'OpenAI',
+      apiKey: 'sk-oai',
+      baseUrl: AIProviderTemplates.openai.baseUrl,
+      textModel: 'gpt-4o-mini',
+      templateId: AIProviderTemplates.openaiId,
+      savedModels: AIProviderTemplates.openai.suggestedModels,
+    );
+    final custom = await AIProviderManager.addProvider(
+      name: '我的网关',
+      apiKey: 'sk-my',
+      baseUrl: 'https://my-gateway.invalid/v1',
+      textModel: 'my-model',
+    );
+
+    await open(
+      t,
+      home: Builder(
+        builder: (context) => Consumer(
+          builder: (context, ref, _) {
+            ref.watch(aiDomesticOnlyProvider);
+            return Scaffold(
+              body: Column(
+                children: [
+                  AIProviderGlyph(config: openai, size: 32),
+                  AIProviderGlyph(config: custom, size: 32),
+                  TextButton(
+                    onPressed: () => showAiSceneModelPicker(
+                      context,
+                      ref,
+                      scene: AICapabilityType.chat,
+                    ),
+                    child: const Text('打开选择器'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    // OpenAI renders official SVG logo; custom renders initial character '我'.
+    expect(aiLogoSvgFinder('openai'), findsOneWidget);
+    expect(find.text('我'), findsOneWidget);
+
+    // Scene picker renders AIProviderGlyph (with official SVG for OpenAI).
+    await tap(t, find.text('打开选择器'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BeeSheet),
+        matching: find.byType(AIProviderGlyph),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BeeSheet),
+        matching: aiLogoSvgFinder('openai'),
+      ),
+      findsWidgets,
+    );
+    await tap(t, find.byType(CloseButton));
+    await t.pumpAndSettle();
+
+    // Switching to domestic-only mode renders neutral CircleAlert icon instead of OpenAI SVG.
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
+    await t.pumpAndSettle();
+    expect(aiLogoSvgFinder(), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is SvgPicture &&
+            w.bytesLoader is SvgAssetLoader &&
+            (w.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/icons/CircleAlert.svg',
+      ),
+      findsOneWidget,
+    );
     expect(t.takeException(), isNull);
   });
 
@@ -333,6 +507,7 @@ void main() {
 
   testWidgets('统一模型管理：旧三字段配置平滑展示、直连手动添加多模态模型、直接移除与使用中保护、静默回写兼容字段',
       (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
     // Legacy provider with ONLY textModel/visionModel/audioModel and empty savedModels
     final legacy = await AIProviderManager.addProvider(
       name: '自建兼容服务',
@@ -635,6 +810,7 @@ void main() {
 
   testWidgets('模型检索页：缓存优先展示/搜索筛选/刷新失败保缓存与已选/使用中禁取消/手填模型ID',
       (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
     final provider = await AIProviderManager.addProvider(
       name: '阿里云百炼',
       apiKey: 'qa-key',
@@ -875,6 +1051,7 @@ void main() {
   });
 
   testWidgets('历史不可用配置横幅与详情弹窗，以及管理页内置帮助弹窗', (t) async {
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
     final legacyHost = ['https://api.', 'open', 'ai', '.com/v1'].join();
     final legacyName = ['Open', 'AI Legacy'].join();
     final legacyProvider = AIServiceProviderConfig(

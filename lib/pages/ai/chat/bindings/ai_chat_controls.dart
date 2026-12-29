@@ -43,6 +43,8 @@ import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/utils/transaction_edit_utils.dart';
 import 'package:beecount/pages/ai/ai_settings_page.dart';
 import 'package:beecount/pages/ai/ai_provider_manage_page.dart';
+import 'package:beecount/pages/ai/providers/bindings/ai_provider_editor.dart'
+    show AIProviderGlyph;
 import 'package:beecount/pages/ai/agent_assistant_settings_page.dart';
 import 'package:beecount/pages/ai/agent_message_visibility.dart';
 import 'package:beecount/pages/transaction/transaction_move.dart';
@@ -2796,10 +2798,12 @@ class _OneOffChatSettingsSheetState
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: BeeMenuRow(
               key: const ValueKey('chat-once-pick-model'),
-              leading: BeeLineIcon(
-                sel?.isOnDevice == true ? 'Smartphone' : 'Cloud',
-                size: 20,
-              ),
+              leading: sel != null && !sel.isOnDevice
+                  ? AIProviderGlyph(config: sel.provider, size: 28)
+                  : BeeLineIcon(
+                      sel?.isOnDevice == true ? 'Smartphone' : 'Cloud',
+                      size: 20,
+                    ),
               title: sel?.displayName ?? l.aiSceneChat,
               subtitle: sel == null
                   ? l.aiSceneManageProvidersAction

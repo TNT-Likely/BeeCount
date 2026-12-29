@@ -5320,9 +5320,11 @@
             }
         }
     },
+    "aiProviderSectionDomestic": "國內服務商",
+    "aiProviderSectionInternational": "國際服務商",
     "aiProviderAlreadyAdded": "已新增",
     "aiProviderNoMatchTitle": "沒有找到符合的範本",
-    "aiProviderNoMatchSubtitle": "可以使用上方的自訂服務商",
+    "aiProviderNoMatchSubtitle": "可以使用下方的自訂服務商",
     "aiProviderTemplateNote": "範本預填介面位址，不包含金鑰或免費額度。",
     "aiProviderTextModelHint": "輸入文字模型 ID",
     "aiProviderVisionModelHint": "輸入圖片模型 ID",

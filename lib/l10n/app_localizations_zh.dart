@@ -12355,13 +12355,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get aiProviderSectionDomestic => '国内服务商';
+
+  @override
+  String get aiProviderSectionInternational => '国际服务商';
+
+  @override
   String get aiProviderAlreadyAdded => '已添加';
 
   @override
   String get aiProviderNoMatchTitle => '没有找到匹配的模板';
 
   @override
-  String get aiProviderNoMatchSubtitle => '可以使用上方的自定义服务商';
+  String get aiProviderNoMatchSubtitle => '可以使用下方的自定义服务商';
 
   @override
   String get aiProviderTemplateNote => '模板预填接口地址，不包含密钥或免费额度。';
@@ -25154,13 +25160,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get aiProviderSectionDomestic => '國內服務商';
+
+  @override
+  String get aiProviderSectionInternational => '國際服務商';
+
+  @override
   String get aiProviderAlreadyAdded => '已新增';
 
   @override
   String get aiProviderNoMatchTitle => '沒有找到符合的範本';
 
   @override
-  String get aiProviderNoMatchSubtitle => '可以使用上方的自訂服務商';
+  String get aiProviderNoMatchSubtitle => '可以使用下方的自訂服務商';
 
   @override
   String get aiProviderTemplateNote => '範本預填介面位址，不包含金鑰或免費額度。';

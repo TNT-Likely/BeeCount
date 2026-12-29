@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_model_discovery_service.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_templates.dart';
@@ -72,10 +73,17 @@ void main() {
   }
 
   setUp(() {
+    AiDomesticCompliance.resetForTesting();
     SharedPreferences.setMockInitialValues({});
   });
 
+  tearDown(AiDomesticCompliance.resetForTesting);
+
   group('AIModelDiscoveryService cache-first & domestic filtering', () {
+    setUp(() {
+      AiDomesticCompliance.setDomesticOnlyOverride(true);
+    });
+
     test(
         'fetches models, filters disallowed brands & offline entries BEFORE caching, and never stores raw apiKey',
         () async {
@@ -121,8 +129,11 @@ void main() {
             {'id': 'gpt-4o-mini'},
             {'id': 'chatgpt-4o-latest'},
             {'id': 'whisper-1'},
+            {'id': 'anthropic/claude-sonnet-4'},
             {'id': 'gemini-2.5-pro'},
             {'id': 'openrouter/auto'},
+            {'id': 'grok-3-mini'},
+            {'id': 'groq/compound'},
           ],
         });
       });
@@ -176,6 +187,9 @@ void main() {
       expect(rawCache.toLowerCase(), isNot(contains('whisper-1')));
       expect(rawCache.toLowerCase(), isNot(contains('gemini')));
       expect(rawCache.toLowerCase(), isNot(contains('openrouter')));
+      expect(rawCache.toLowerCase(), isNot(contains('claude')));
+      expect(rawCache.toLowerCase(), isNot(contains('grok')));
+      expect(rawCache.toLowerCase(), isNot(contains('groq')));
       expect(rawCache, isNot(contains('ernie-old')));
       expect(rawCache, isNot(contains('qwen-deprecated')));
 

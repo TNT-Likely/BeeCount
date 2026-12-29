@@ -7,6 +7,7 @@ import 'package:beecount/agent/runtime/agent_execution_settings.dart';
 import 'package:beecount/agent/runtime/shared_preferences_agent_execution_settings_store.dart';
 import 'package:beecount/ai/privacy/ai_privacy_consent.dart';
 import 'package:beecount/ai/providers/ai_constants.dart';
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_model_discovery_service.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_manager.dart';
@@ -112,6 +113,8 @@ void main() {
       expect((await PackageInfo.fromPlatform()).packageName, appId);
       expect(runId.startsWith('beecount-qa-'), isTrue);
       await HomeWidget.setAppGroupId('group.com.tntlikely.beecount.qa');
+      AiDomesticCompliance.setDomesticOnlyOverride(true);
+      addTearDown(AiDomesticCompliance.resetForTesting);
 
       // 动态拼装合规测试样本，避免源码中出现排除品牌字面量
       final excludedModelId = ['gp', 't', '-4o-mini'].join();
@@ -639,13 +642,14 @@ void main() {
         '服务商管理页正确显示已配置服务商与旧配置不可用提示（无排除品牌词泄漏），内置 4 步配置帮助浮层正常打开与关闭',
       );
 
-      // ==================== A03: 国内 9 模板库展示与搜索过滤 ====================
+      // ==================== A03: 国内 6 模板库展示与搜索过滤 ====================
       await tap(keyed('ai-provider-add-primary'));
       await waitFor(find.byType(AIProviderLibraryPage));
       await waitFor(keyed('ai-library-custom'));
       expect(find.text('标准聊天接口或自建服务'), findsOneWidget);
-      expect(AIProviderTemplates.presets.length, 9);
-      for (final template in AIProviderTemplates.presets) {
+      final visibleDomestic = AIProviderTemplates.visiblePresets();
+      expect(visibleDomestic.length, 6);
+      for (final template in visibleDomestic) {
         expect(keyed('ai-library-preset-${template.id}'), findsOneWidget);
       }
 
@@ -668,7 +672,7 @@ void main() {
       await waitFor(find.byType(AIProviderManagePage));
       pass(
         'A03',
-        '添加服务商页展示自定义服务商与全部 9 个国内预设模板，搜索「千问」准确过滤至「阿里云百炼」',
+        '添加服务商页展示自定义服务商与全部 6 个国内预设模板，搜索「千问」准确过滤至「阿里云百炼」',
       );
 
       // ==================== A04: 服务商编辑页与真实回环 GET /v1/models 合规过滤 ====================

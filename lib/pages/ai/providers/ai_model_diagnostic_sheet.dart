@@ -5,6 +5,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/status_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../ai/providers/ai_model_discovery_service.dart';
 import '../../../ai/providers/ai_provider_config.dart';
@@ -37,7 +38,14 @@ final aiModelDiagnosticProberProvider = Provider<AIModelDiagnosticProber>(
       ),
 );
 
-/// Compact visual glyph badge for a provider template or saved config.
+/// Visual brand logo / glyph badge for a provider template or saved config.
+///
+/// - Legacy unavailable configs render a neutral `!` warning badge (zero brand leak).
+/// - Known presets with [AIProviderTemplate.logoAssetPath] render the bundled
+///   official SVG asset via [SvgPicture.asset] with light/dark `currentColor`
+///   adaptation (`#111827` / `#F3F4F6`).
+/// - Custom or unknown providers render a soft rounded initial badge (or code
+///   icon for the custom template entry).
 class AIProviderGlyph extends StatelessWidget {
   const AIProviderGlyph({
     super.key,
@@ -50,16 +58,78 @@ class AIProviderGlyph extends StatelessWidget {
   final AIServiceProviderConfig? config;
   final double size;
 
+  static String? _initialForName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final first = trimmed.characters.first;
+    return first.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final resolved = template ??
-        (config != null ? AIProviderTemplates.resolveForConfig(config!) : null) ??
-        AIProviderTemplates.custom;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = Color(resolved.tintHex);
-    final bg = dark ? tint.withValues(alpha: 0.22) : Color(resolved.swatchHex);
-    final fg = dark ? Color.lerp(tint, Colors.white, 0.35)! : tint;
     final radius = size >= 32 ? 11.0 : 9.0;
+
+    if (config?.isLegacyUnavailable == true) {
+      final toneColor = beeToneColor(context, BeeTone.warning);
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: toneColor.withValues(alpha: dark ? 0.18 : 0.12),
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: BeeLineIcon(
+          'CircleAlert',
+          size: size * 0.56,
+          color: toneColor,
+        ),
+      );
+    }
+
+    final resolved = template ??
+        (config != null ? AIProviderTemplates.resolveForConfig(config!) : null);
+    final logoPath = resolved?.logoAssetPath;
+
+    if (resolved != null &&
+        !resolved.isCustom &&
+        logoPath != null &&
+        logoPath.isNotEmpty) {
+      final monoColor =
+          dark ? const Color(0xFFF3F4F6) : const Color(0xFF111827);
+      final bg = dark ? const Color(0xFF252A34) : const Color(0xFFF8FAFC);
+      final borderColor = dark
+          ? Colors.white.withValues(alpha: 0.12)
+          : Colors.black.withValues(alpha: 0.08);
+      final iconSize = size * 0.64;
+
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: borderColor, width: 0.75),
+        ),
+        child: SvgPicture.asset(
+          logoPath,
+          width: iconSize,
+          height: iconSize,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+          theme: SvgTheme(currentColor: monoColor),
+        ),
+      );
+    }
+
+    final fallback = resolved ?? AIProviderTemplates.custom;
+    final tint = Color(fallback.tintHex);
+    final bg = dark ? tint.withValues(alpha: 0.22) : Color(fallback.swatchHex);
+    final fg = dark ? Color.lerp(tint, Colors.white, 0.35)! : tint;
+    final customInitial =
+        config != null ? _initialForName(config!.name) : null;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
@@ -71,10 +141,9 @@ class AIProviderGlyph extends StatelessWidget {
           color: bg,
           borderRadius: BorderRadius.circular(radius),
         ),
-        child: resolved.isCustom
-            ? BeeLineIcon('Code', size: size * 0.56, color: fg)
-            : Text(
-                resolved.glyph,
+        child: customInitial != null
+            ? Text(
+                customInitial,
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: size * 0.46,
@@ -82,7 +151,19 @@ class AIProviderGlyph extends StatelessWidget {
                   height: 1.1,
                   color: fg,
                 ),
-              ),
+              )
+            : (fallback.isCustom
+                ? BeeLineIcon('Code', size: size * 0.56, color: fg)
+                : Text(
+                    fallback.glyph,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: size * 0.46,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      color: fg,
+                    ),
+                  )),
       ),
     );
   }

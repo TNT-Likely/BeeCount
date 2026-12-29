@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai/providers/ai_domestic_compliance.dart';
 import 'app.dart';
 import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
@@ -46,6 +47,9 @@ Future<void> main() => runBeeCount();
 
 Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 非阻塞初始化 iOS StoreKit 区域策略（Local-First：先读本地缓存，再异步刷新 Storefront）
+  unawaited(AiDomesticCompliance.initializeRegionPolicy());
 
   // Edge-to-edge:让 Flutter 自己把内容(PrimaryHeader/皮肤)画到状态栏底下,
   // 而不是请求系统给状态栏刷色 —— 后者在部分 OEM(华为 EMUI/鸿蒙)上会被无视,

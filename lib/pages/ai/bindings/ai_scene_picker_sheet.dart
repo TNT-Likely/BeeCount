@@ -9,6 +9,7 @@ import '../../../ai/providers/ai_provider_templates.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/ai_config_providers.dart';
 import '../ai_provider_manage_page.dart';
+import '../providers/bindings/ai_provider_editor.dart' show AIProviderGlyph;
 import '../providers/on_device_model_page.dart';
 import 'ai_privacy_consent_dialog.dart';
 
@@ -282,11 +283,16 @@ class _AiSceneModelPickerBody extends StatelessWidget {
                           key: ValueKey(
                             'scene-model-${item.provider.id}-${item.model.id}',
                           ),
-                          leading: BeeLineIcon(
-                            item.isOnDevice ? 'Smartphone' : 'Cloud',
-                            size: 20,
-                            color: selected ? primary : null,
-                          ),
+                          leading: item.isOnDevice
+                              ? BeeLineIcon(
+                                  'Smartphone',
+                                  size: 20,
+                                  color: selected ? primary : null,
+                                )
+                              : AIProviderGlyph(
+                                  config: item.provider,
+                                  size: 28,
+                                ),
                           title: item.model.displayName,
                           subtitle: _subtitleFor(l, item),
                           trailing: BeeLineIcon(

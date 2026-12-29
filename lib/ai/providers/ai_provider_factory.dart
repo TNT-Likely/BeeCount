@@ -195,6 +195,15 @@ class AIProviderFactory {
         return <String, dynamic>{
           'enable_thinking': mode == AgentThinkingMode.on,
         };
+      case AIThinkingWireStyle.reasoningEffort:
+        if (mode == AgentThinkingMode.on) {
+          return <String, dynamic>{
+            'reasoning_effort': effort.wireValue,
+          };
+        }
+        return const <String, dynamic>{
+          'reasoning_effort': 'none',
+        };
     }
   }
 

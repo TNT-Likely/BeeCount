@@ -22914,6 +22914,18 @@ abstract class AppLocalizations {
   /// **'Built-in Templates · {count}'**
   String aiProviderPresetSection(int count);
 
+  /// No description provided for @aiProviderSectionDomestic.
+  ///
+  /// In en, this message translates to:
+  /// **'Domestic Providers'**
+  String get aiProviderSectionDomestic;
+
+  /// No description provided for @aiProviderSectionInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International Providers'**
+  String get aiProviderSectionInternational;
+
   /// No description provided for @aiProviderAlreadyAdded.
   ///
   /// In en, this message translates to:
@@ -22929,7 +22941,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiProviderNoMatchSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Use Custom Provider above instead'**
+  /// **'Use Custom Provider below instead'**
   String get aiProviderNoMatchSubtitle;
 
   /// No description provided for @aiProviderTemplateNote.

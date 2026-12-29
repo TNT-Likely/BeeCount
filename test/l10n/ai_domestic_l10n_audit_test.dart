@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_provider_templates.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
@@ -8,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final excludedBrandRegex = RegExp(
-    r'open[\s_.\-]*ai|chat[\s_\-]?gpt|\bgpt-\d|whisper-1|openrouter|\bgemini\b',
+    r'open[\s_.\-]*ai|chat[\s_\-]?gpt|(?<![a-z0-9])gpt-(?:\d|oss\b)|whisper-1|openrouter|(?<![a-z])anthropic(?![a-z])|(?<![a-z])claude(?![a-z])|(?<![a-z])gemini(?![a-z])|(?<![a-z])grok(?![a-z])|(?<![a-z0-9])x[\s_.\-]?ai(?![a-z])|(?<![a-z])groq(?![a-z])',
     caseSensitive: false,
   );
 
@@ -33,6 +34,8 @@ void main() {
       }
     }
   }
+
+  tearDown(AiDomesticCompliance.resetForTesting);
 
   group('Domestic AI brand compliance & localization audit', () {
     test(
@@ -70,18 +73,36 @@ void main() {
     );
 
     test(
-      'AIProviderTemplates presets and custom template contain zero excluded brand tokens',
+      'domestic presets (6) and custom template contain zero excluded brand tokens and all 11 presets ship SVG logos',
       () {
-        expect(AIProviderTemplates.presets.length, 9);
+        expect(AIProviderTemplates.domesticPresets.length, 6);
+        expect(AIProviderTemplates.internationalPresets.length, 5);
+        expect(AIProviderTemplates.allPresets.length, 11);
+        expect(AIProviderTemplates.visiblePresets(domesticOnly: true).length, 6);
+        expect(
+          AIProviderTemplates.visiblePresets(domesticOnly: false).length,
+          11,
+        );
         expect(AIProviderTemplates.custom.isCustom, isTrue);
 
+        // Verify all 11 built-in presets reference existing SVG assets (anthropic removed).
+        expect(File('assets/icons/ai/anthropic.svg').existsSync(), isFalse);
+        for (final template in AIProviderTemplates.allPresets) {
+          expect(template.logoAssetPath, isNotNull);
+          expect(
+            File(template.logoAssetPath!).existsSync(),
+            isTrue,
+            reason: 'Missing SVG asset for ${template.id}: ${template.logoAssetPath}',
+          );
+        }
+
         final violations = <String>[];
-        final allTemplates = <AIProviderTemplate>[
-          ...AIProviderTemplates.presets,
+        final domesticTemplates = <AIProviderTemplate>[
+          ...AIProviderTemplates.visiblePresets(domesticOnly: true),
           AIProviderTemplates.custom,
         ];
 
-        for (final template in allTemplates) {
+        for (final template in domesticTemplates) {
           final fields = <String, String>{
             'id': template.id,
             'name': template.name,
@@ -128,7 +149,7 @@ void main() {
           violations,
           isEmpty,
           reason:
-              'Found excluded brand/model strings in AIProviderTemplates:\n${violations.join('\n')}',
+              'Found excluded brand/model strings in domestic AIProviderTemplates:\n${violations.join('\n')}',
         );
       },
     );
@@ -157,7 +178,7 @@ void main() {
     );
 
     test(
-      'generated domestic AI localization strings format cleanly across zh, zh_TW, and en',
+      'generated AI localization strings format cleanly across zh, zh_TW, and en',
       () {
         final zh = AppLocalizationsZh();
         final tw = AppLocalizationsZhTw();
@@ -174,6 +195,14 @@ void main() {
         expect(en.aiProviderVisionModelHint, 'Enter image model ID');
         expect(en.aiProviderSpeechModelHint, 'Enter speech model ID');
 
+        // Region section labels across all 3 locales.
+        expect(zh.aiProviderSectionDomestic, '国内服务商');
+        expect(zh.aiProviderSectionInternational, '国际服务商');
+        expect(tw.aiProviderSectionDomestic, '國內服務商');
+        expect(tw.aiProviderSectionInternational, '國際服務商');
+        expect(en.aiProviderSectionDomestic, 'Domestic Providers');
+        expect(en.aiProviderSectionInternational, 'International Providers');
+
         // Spot-check parameterized formatters across all 3 locales.
         for (final l in [zh, tw, en]) {
           final samples = <String>[
@@ -185,7 +214,9 @@ void main() {
             l.aiSceneConsentTitle('DeepSeek', l.aiSceneChat),
             l.aiProviderConfiguredSection(2),
             l.aiProviderModelsCount(4),
-            l.aiProviderPresetSection(9),
+            l.aiProviderPresetSection(6),
+            l.aiProviderSectionDomestic,
+            l.aiProviderSectionInternational,
             l.aiProviderSavedSummary(3),
             l.aiProviderDeleteConfirmTitle('DeepSeek'),
             l.aiModelDiscoverySelectedCount(2),

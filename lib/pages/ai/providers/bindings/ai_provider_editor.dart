@@ -777,7 +777,11 @@ class _EditorFormBody extends ConsumerWidget {
         if (!inDialog && template != null && !template.isCustom) ...[
           Row(
             children: [
-              AIProviderGlyph(template: template, size: 34),
+              AIProviderGlyph(
+                config: provider,
+                template: template,
+                size: 34,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

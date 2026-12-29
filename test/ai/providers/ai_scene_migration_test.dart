@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:beecount/agent/runtime/agent_execution_settings.dart';
 import 'package:beecount/ai/local/on_device_model.dart';
 import 'package:beecount/ai/privacy/ai_privacy_consent.dart';
+import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_model_discovery_service.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_manager.dart';
@@ -866,6 +867,8 @@ void main() {
     test(
         'aiResolvedSceneSelectionProvider, aiSpeechPipelineInfoProvider, and aiLegacyUnavailableProvidersProvider resolve reactively',
         () async {
+      AiDomesticCompliance.setDomesticOnlyOverride(true);
+      addTearDown(AiDomesticCompliance.resetForTesting);
       final ds = deepseekConfig();
       final legacy = AIServiceProviderConfig(
         id: 'legacy_1',

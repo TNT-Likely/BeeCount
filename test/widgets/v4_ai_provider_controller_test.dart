@@ -330,6 +330,8 @@ void main() {
   });
 
   test('国内版合规校验拦截受限地址或模型ID并拒绝保存', () async {
+    AiDomesticCompliance.setDomesticOnlyOverride(true);
+    addTearDown(AiDomesticCompliance.resetForTesting);
     final blockedHost = ['https://api.', 'open', 'ai', '.com/v1'].join();
     final blockedModel = ['g', 'p', 't', '-4o-mini'].join();
 

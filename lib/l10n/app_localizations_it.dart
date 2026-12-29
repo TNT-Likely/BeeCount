@@ -12435,13 +12435,19 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get aiProviderSectionDomestic => 'Domestic Providers';
+
+  @override
+  String get aiProviderSectionInternational => 'International Providers';
+
+  @override
   String get aiProviderAlreadyAdded => 'Added';
 
   @override
   String get aiProviderNoMatchTitle => 'No matching templates';
 
   @override
-  String get aiProviderNoMatchSubtitle => 'Use Custom Provider above instead';
+  String get aiProviderNoMatchSubtitle => 'Use Custom Provider below instead';
 
   @override
   String get aiProviderTemplateNote => 'Templates prefill endpoint URLs only and do not include API keys or free quotas.';

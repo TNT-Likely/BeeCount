@@ -1,4 +1,14 @@
+import 'ai_domestic_compliance.dart';
 import 'ai_provider_config.dart';
+
+/// Geographic / distribution grouping for built-in AI provider templates.
+enum AIProviderRegion {
+  /// Mainstream domestic providers (shown everywhere, including Apple App Store CN).
+  domestic,
+
+  /// Mainstream international OpenAI-compatible providers (hidden on Apple App Store CN).
+  international,
+}
 
 /// How a provider maps thinking control parameters over its HTTP protocol.
 enum AIThinkingWireStyle {
@@ -10,8 +20,12 @@ enum AIThinkingWireStyle {
   thinkingObject,
 
   /// `enable_thinking: true | false` (e.g. Aliyun Bailian / DashScope,
-  /// SiliconFlow, Baidu Qianfan, Tencent Hunyuan).
+  /// SiliconFlow).
   enableThinkingBool,
+
+  /// `reasoning_effort: "low" | "high" | "none"` (e.g. OpenAI, Gemini
+  /// OpenAI-compatible endpoint, OpenRouter, xAI, Groq).
+  reasoningEffort,
 }
 
 /// How a provider lists available models.
@@ -39,6 +53,9 @@ class AIProviderTemplate {
     required this.baseUrl,
     required this.protocol,
     required this.thinkingWireStyle,
+    this.region = AIProviderRegion.domestic,
+    this.logoAssetPath,
+    this.logoUsesCurrentColor = false,
     this.discoveryStyle = AIModelDiscoveryStyle.standardModelsEndpoint,
     this.searchKeywords = const <String>[],
     this.suggestedModels = const <AIModelEntry>[],
@@ -57,6 +74,9 @@ class AIProviderTemplate {
   final String baseUrl;
   final AIProviderProtocol protocol;
   final AIThinkingWireStyle thinkingWireStyle;
+  final AIProviderRegion region;
+  final String? logoAssetPath;
+  final bool logoUsesCurrentColor;
   final AIModelDiscoveryStyle discoveryStyle;
   final List<String> searchKeywords;
   final List<AIModelEntry> suggestedModels;
@@ -76,31 +96,66 @@ class AIProviderTemplate {
   }
 }
 
-/// Built-in domestic provider template catalog (9 domestic providers + custom).
+/// Built-in provider template catalog (6 domestic + 5 international + custom).
 class AIProviderTemplates {
   AIProviderTemplates._();
 
-  static const String zhipuId = 'zhipu_glm';
+  // Domestic 6
   static const String deepseekId = 'deepseek';
   static const String aliyunBailianId = 'aliyun_bailian';
   static const String siliconflowId = 'siliconflow';
+  static const String zhipuId = 'zhipu_glm';
   static const String kimiId = 'kimi';
   static const String volcengineArkId = 'volcengine_ark';
-  static const String baiduQianfanId = 'baidu_qianfan';
-  static const String tencentHunyuanId = 'tencent_hunyuan';
-  static const String xfyunSparkId = 'xfyun_spark';
+
+  // International 5 (100% production OpenAI-compatible protocol)
+  static const String openaiId = 'openai';
+  static const String geminiId = 'gemini';
+  static const String openrouterId = 'openrouter';
+  static const String xaiId = 'xai';
+  static const String groqId = 'groq';
+
   static const String customId = 'custom';
+
+  static const List<AIThinkingEffort> _standardEffortLevels =
+      <AIThinkingEffort>[
+    AIThinkingEffort.low,
+    AIThinkingEffort.high,
+    AIThinkingEffort.max,
+  ];
+
+  /// URL host hints mapped to built-in provider template IDs.
+  static const Map<String, String> urlTemplateHints = <String, String>{
+    'deepseek.com': deepseekId,
+    'dashscope.aliyuncs.com': aliyunBailianId,
+    'siliconflow.cn': siliconflowId,
+    'bigmodel.cn': zhipuId,
+    'moonshot.cn': kimiId,
+    'volces.com': volcengineArkId,
+    'openai.com': openaiId,
+    'generativelanguage.googleapis.com': geminiId,
+    'openrouter.ai': openrouterId,
+    'api.x.ai': xaiId,
+    'api.groq.com': groqId,
+  };
+
+  // ============================================================
+  // Domestic 6 mainstream providers
+  // ============================================================
 
   static const AIProviderTemplate deepseek = AIProviderTemplate(
     id: deepseekId,
     name: 'DeepSeek',
     subtitle: '深度求索',
     glyph: 'D',
-    tintHex: 0xFF346DDF,
+    tintHex: 0xFF4D6BFE,
     swatchHex: 0xFFEBF2FF,
     baseUrl: 'https://api.deepseek.com',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.thinkingObject,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/deepseek.svg',
+    logoUsesCurrentColor: false,
     searchKeywords: ['deepseek', '深度求索', 'ds'],
     defaultTextModel: 'deepseek-chat',
     suggestedModels: [
@@ -137,6 +192,9 @@ class AIProviderTemplates {
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.enableThinkingBool,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/aliyun_bailian.svg',
+    logoUsesCurrentColor: false,
     searchKeywords: ['aliyun', 'bailian', 'dashscope', 'qwen', '千问', '通义', '阿里'],
     defaultTextModel: 'qwen-plus',
     defaultVisionModel: 'qwen-vl-plus',
@@ -179,11 +237,14 @@ class AIProviderTemplates {
     name: '硅基流动',
     subtitle: 'SiliconFlow',
     glyph: 'S',
-    tintHex: 0xFF7A47D4,
+    tintHex: 0xFF6E29F6,
     swatchHex: 0xFFF3EDFF,
     baseUrl: 'https://api.siliconflow.cn/v1',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.enableThinkingBool,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/siliconflow.svg',
+    logoUsesCurrentColor: false,
     searchKeywords: ['siliconflow', '硅基流动', 'sf'],
     defaultTextModel: 'Qwen/Qwen3-8B',
     defaultVisionModel: 'Qwen/Qwen2.5-VL-7B-Instruct',
@@ -215,13 +276,16 @@ class AIProviderTemplates {
   static const AIProviderTemplate zhipu = AIProviderTemplate(
     id: zhipuId,
     name: '智谱GLM',
-    subtitle: '智谱开放平台 · Zhipu',
+    subtitle: '智谱开放平台',
     glyph: 'G',
-    tintHex: 0xFF3367AE,
+    tintHex: 0xFF3859FF,
     swatchHex: 0xFFEAF2FC,
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     protocol: AIProviderProtocol.zhipu,
     thinkingWireStyle: AIThinkingWireStyle.thinkingObject,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/zhipu_glm.svg',
+    logoUsesCurrentColor: false,
     searchKeywords: ['zhipu', 'glm', '智谱', 'bigmodel'],
     defaultTextModel: 'glm-4-flash',
     defaultVisionModel: 'glm-4v-flash',
@@ -260,11 +324,14 @@ class AIProviderTemplates {
     name: 'Kimi',
     subtitle: '月之暗面 · Moonshot',
     glyph: 'K',
-    tintHex: 0xFF212A3E,
+    tintHex: 0xFF1783FF,
     swatchHex: 0xFFEAF0F5,
     baseUrl: 'https://api.moonshot.cn/v1',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.thinkingObject,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/kimi.svg',
+    logoUsesCurrentColor: true,
     searchKeywords: ['kimi', 'moonshot', '月之暗面'],
     defaultTextModel: 'kimi-k2.5',
     suggestedModels: [
@@ -286,74 +353,235 @@ class AIProviderTemplates {
     name: '火山方舟',
     subtitle: '豆包 · 支持接入点 ID',
     glyph: '火',
-    tintHex: 0xFFDB6035,
-    swatchHex: 0xFFFCECE5,
+    tintHex: 0xFF006EFF,
+    swatchHex: 0xFFEBF4FF,
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.thinkingObject,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: 'assets/icons/ai/volcengine_ark.svg',
+    logoUsesCurrentColor: false,
     discoveryStyle: AIModelDiscoveryStyle.endpointIdOrModels,
     searchKeywords: ['ark', 'volcengine', 'doubao', '火山方舟', '豆包', '字节'],
   );
 
-  static const AIProviderTemplate baiduQianfan = AIProviderTemplate(
-    id: baiduQianfanId,
-    name: '百度千帆',
-    subtitle: '文心 · ERNIE',
-    glyph: '千',
-    tintHex: 0xFF2153C8,
-    swatchHex: 0xFFE9F1FF,
-    baseUrl: 'https://qianfan.baidubce.com/v2',
+  // ============================================================
+  // International 5 mainstream OpenAI-compatible providers
+  // ============================================================
+
+  static const AIProviderTemplate openai = AIProviderTemplate(
+    id: openaiId,
+    name: 'OpenAI',
+    subtitle: 'GPT · o 系列',
+    glyph: 'O',
+    tintHex: 0xFF111827,
+    swatchHex: 0xFFF3F4F6,
+    baseUrl: 'https://api.openai.com/v1',
     protocol: AIProviderProtocol.standardChat,
-    thinkingWireStyle: AIThinkingWireStyle.enableThinkingBool,
-    searchKeywords: ['baidu', 'qianfan', 'ernie', '百度', '千帆', '文心'],
-    defaultTextModel: 'ernie-4.5-turbo-128k',
+    thinkingWireStyle: AIThinkingWireStyle.reasoningEffort,
+    region: AIProviderRegion.international,
+    logoAssetPath: 'assets/icons/ai/openai.svg',
+    logoUsesCurrentColor: true,
+    searchKeywords: ['openai', 'gpt', 'chatgpt', 'o1', 'o3', 'o4', 'whisper'],
+    defaultTextModel: 'gpt-4o-mini',
+    defaultVisionModel: 'gpt-4o-mini',
+    defaultAudioModel: 'whisper-1',
     suggestedModels: [
       AIModelEntry(
-        id: 'ernie-4.5-turbo-128k',
-        displayName: 'ERNIE 4.5 Turbo 128K',
-        capabilities: {AIModelCapability.text, AIModelCapability.chatTools},
+        id: 'gpt-4o-mini',
+        displayName: 'GPT-4o mini',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+        },
+      ),
+      AIModelEntry(
+        id: 'gpt-4.1-mini',
+        displayName: 'GPT-4.1 mini',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+        },
+      ),
+      AIModelEntry(
+        id: 'o4-mini',
+        displayName: 'o4-mini',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+          AIModelCapability.thinking,
+        },
+        thinkingControl: AIModelThinkingControl.effortLevels,
+        supportedEfforts: _standardEffortLevels,
+      ),
+      AIModelEntry(
+        id: 'whisper-1',
+        displayName: 'Whisper-1',
+        capabilities: {AIModelCapability.speech},
       ),
     ],
   );
 
-  static const AIProviderTemplate tencentHunyuan = AIProviderTemplate(
-    id: tencentHunyuanId,
-    name: '腾讯混元',
-    subtitle: '混元 · Hunyuan',
-    glyph: '混',
-    tintHex: 0xFF16795B,
-    swatchHex: 0xFFE7F6EF,
-    baseUrl: 'https://api.hunyuan.cloud.tencent.com/v1',
+  static const AIProviderTemplate gemini = AIProviderTemplate(
+    id: geminiId,
+    name: 'Gemini',
+    subtitle: 'Google AI',
+    glyph: 'G',
+    tintHex: 0xFF3186FF,
+    swatchHex: 0xFFEDF4FF,
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     protocol: AIProviderProtocol.standardChat,
-    thinkingWireStyle: AIThinkingWireStyle.enableThinkingBool,
-    searchKeywords: ['tencent', 'hunyuan', '腾讯', '混元'],
-    defaultTextModel: 'hunyuan-turbo',
+    thinkingWireStyle: AIThinkingWireStyle.reasoningEffort,
+    region: AIProviderRegion.international,
+    logoAssetPath: 'assets/icons/ai/gemini.svg',
+    logoUsesCurrentColor: false,
+    searchKeywords: ['gemini', 'google', 'google ai', 'flash', 'pro'],
+    defaultTextModel: 'gemini-2.5-flash',
+    defaultVisionModel: 'gemini-2.5-flash',
     suggestedModels: [
       AIModelEntry(
-        id: 'hunyuan-turbo',
-        displayName: 'Hunyuan Turbo',
-        capabilities: {AIModelCapability.text, AIModelCapability.chatTools},
+        id: 'gemini-2.5-flash',
+        displayName: 'Gemini 2.5 Flash',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+          AIModelCapability.thinking,
+        },
+        thinkingControl: AIModelThinkingControl.effortLevels,
+        supportedEfforts: _standardEffortLevels,
+      ),
+      AIModelEntry(
+        id: 'gemini-2.5-pro',
+        displayName: 'Gemini 2.5 Pro',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+          AIModelCapability.thinking,
+        },
+        thinkingControl: AIModelThinkingControl.effortLevels,
+        supportedEfforts: _standardEffortLevels,
       ),
     ],
   );
 
-  static const AIProviderTemplate xfyunSpark = AIProviderTemplate(
-    id: xfyunSparkId,
-    name: '讯飞星火',
-    subtitle: '星火 · Spark',
-    glyph: '星',
-    tintHex: 0xFF2B6FA4,
-    swatchHex: 0xFFEAF5FF,
-    baseUrl: 'https://spark-api-open.xf-yun.com/v1',
+  static const AIProviderTemplate openrouter = AIProviderTemplate(
+    id: openrouterId,
+    name: 'OpenRouter',
+    subtitle: '多模型聚合网关',
+    glyph: 'R',
+    tintHex: 0xFF1F2937,
+    swatchHex: 0xFFF3F4F6,
+    baseUrl: 'https://openrouter.ai/api/v1',
     protocol: AIProviderProtocol.standardChat,
-    thinkingWireStyle: AIThinkingWireStyle.none,
-    searchKeywords: ['xfyun', 'spark', '讯飞', '星火'],
-    defaultTextModel: '4.0Ultra',
+    thinkingWireStyle: AIThinkingWireStyle.reasoningEffort,
+    region: AIProviderRegion.international,
+    logoAssetPath: 'assets/icons/ai/openrouter.svg',
+    logoUsesCurrentColor: true,
+    searchKeywords: ['openrouter', 'router', 'gateway', 'claude', '聚合'],
+    defaultTextModel: 'openai/gpt-4o-mini',
     suggestedModels: [
       AIModelEntry(
-        id: '4.0Ultra',
-        displayName: 'Spark 4.0 Ultra',
-        capabilities: {AIModelCapability.text, AIModelCapability.chatTools},
+        id: 'openai/gpt-4o-mini',
+        displayName: 'GPT-4o mini',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+        },
+      ),
+      AIModelEntry(
+        id: 'anthropic/claude-sonnet-4',
+        displayName: 'Claude Sonnet 4',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.vision,
+          AIModelCapability.thinking,
+        },
+        thinkingControl: AIModelThinkingControl.effortLevels,
+        supportedEfforts: _standardEffortLevels,
+      ),
+    ],
+  );
+
+  static const AIProviderTemplate xai = AIProviderTemplate(
+    id: xaiId,
+    name: 'xAI',
+    subtitle: 'Grok',
+    glyph: 'X',
+    tintHex: 0xFF111827,
+    swatchHex: 0xFFF3F4F6,
+    baseUrl: 'https://api.x.ai/v1',
+    protocol: AIProviderProtocol.standardChat,
+    thinkingWireStyle: AIThinkingWireStyle.reasoningEffort,
+    region: AIProviderRegion.international,
+    logoAssetPath: 'assets/icons/ai/xai.svg',
+    logoUsesCurrentColor: true,
+    searchKeywords: ['xai', 'grok', 'x.ai'],
+    defaultTextModel: 'grok-3-mini',
+    defaultVisionModel: 'grok-2-vision-1212',
+    suggestedModels: [
+      AIModelEntry(
+        id: 'grok-3-mini',
+        displayName: 'Grok 3 Mini',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+          AIModelCapability.thinking,
+        },
+        thinkingControl: AIModelThinkingControl.effortLevels,
+        supportedEfforts: _standardEffortLevels,
+      ),
+      AIModelEntry(
+        id: 'grok-3',
+        displayName: 'Grok 3',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+        },
+      ),
+      AIModelEntry(
+        id: 'grok-2-vision-1212',
+        displayName: 'Grok 2 Vision',
+        capabilities: {AIModelCapability.vision},
+      ),
+    ],
+  );
+
+  static const AIProviderTemplate groq = AIProviderTemplate(
+    id: groqId,
+    name: 'Groq',
+    subtitle: '超快推理 · Whisper',
+    glyph: 'G',
+    tintHex: 0xFFF55036,
+    swatchHex: 0xFFFFF1EE,
+    baseUrl: 'https://api.groq.com/openai/v1',
+    protocol: AIProviderProtocol.standardChat,
+    thinkingWireStyle: AIThinkingWireStyle.reasoningEffort,
+    region: AIProviderRegion.international,
+    logoAssetPath: 'assets/icons/ai/groq.svg',
+    logoUsesCurrentColor: true,
+    searchKeywords: ['groq', 'llama', 'whisper', 'fast'],
+    defaultTextModel: 'llama-3.3-70b-versatile',
+    defaultAudioModel: 'whisper-large-v3-turbo',
+    suggestedModels: [
+      AIModelEntry(
+        id: 'llama-3.3-70b-versatile',
+        displayName: 'Llama 3.3 70B',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.chatTools,
+        },
+      ),
+      AIModelEntry(
+        id: 'whisper-large-v3-turbo',
+        displayName: 'Whisper Large v3 Turbo',
+        capabilities: {AIModelCapability.speech},
       ),
     ],
   );
@@ -368,27 +596,54 @@ class AIProviderTemplates {
     baseUrl: '',
     protocol: AIProviderProtocol.standardChat,
     thinkingWireStyle: AIThinkingWireStyle.enableThinkingBool,
+    region: AIProviderRegion.domestic,
+    logoAssetPath: null,
+    logoUsesCurrentColor: false,
     discoveryStyle: AIModelDiscoveryStyle.standardModelsEndpoint,
     isCustom: true,
   );
 
-  /// The 9 domestic preset templates (excluding custom).
-  static const List<AIProviderTemplate> presets = <AIProviderTemplate>[
+  /// The 6 domestic mainstream preset templates.
+  static const List<AIProviderTemplate> domesticPresets = <AIProviderTemplate>[
     deepseek,
     aliyunBailian,
     siliconflow,
     zhipu,
     kimi,
     volcengineArk,
-    baiduQianfan,
-    tencentHunyuan,
-    xfyunSpark,
   ];
+
+  /// The 5 international mainstream OpenAI-compatible preset templates.
+  static const List<AIProviderTemplate> internationalPresets =
+      <AIProviderTemplate>[
+    openai,
+    gemini,
+    openrouter,
+    xai,
+    groq,
+  ];
+
+  /// All 11 built-in preset templates (6 domestic + 5 international, excluding custom).
+  static const List<AIProviderTemplate> allPresets = <AIProviderTemplate>[
+    ...domesticPresets,
+    ...internationalPresets,
+  ];
+
+  /// Returns the presets visible under the active region policy:
+  /// - `domesticOnly == true` (Apple App Store CN): only the 6 domestic presets.
+  /// - `domesticOnly == false` (global / Android / overseas App Store / ipa): all 11 presets.
+  static List<AIProviderTemplate> visiblePresets({bool? domesticOnly}) {
+    final domestic = domesticOnly ?? AiDomesticCompliance.isDomesticOnly;
+    return domestic ? domesticPresets : allPresets;
+  }
+
+  /// Active region-filtered presets (alias for [visiblePresets]).
+  static List<AIProviderTemplate> get presets => visiblePresets();
 
   static AIProviderTemplate? byId(String? id) {
     if (id == null || id.isEmpty) return null;
     if (id == customId) return custom;
-    for (final template in presets) {
+    for (final template in allPresets) {
       if (template.id == id) return template;
     }
     return null;
@@ -400,16 +655,19 @@ class AIProviderTemplates {
     final explicit = byId(config.templateId);
     if (explicit != null) return explicit;
     if (config.id == zhipuId) return zhipu;
-    final lowerUrl = config.baseUrl.toLowerCase();
-    if (lowerUrl.contains('deepseek.com')) return deepseek;
-    if (lowerUrl.contains('dashscope.aliyuncs.com')) return aliyunBailian;
-    if (lowerUrl.contains('siliconflow.cn')) return siliconflow;
-    if (lowerUrl.contains('bigmodel.cn')) return zhipu;
-    if (lowerUrl.contains('moonshot.cn')) return kimi;
-    if (lowerUrl.contains('volces.com')) return volcengineArk;
-    if (lowerUrl.contains('baidubce.com')) return baiduQianfan;
-    if (lowerUrl.contains('hunyuan.cloud.tencent.com')) return tencentHunyuan;
-    if (lowerUrl.contains('xf-yun.com')) return xfyunSpark;
+    final lowerUrl = config.baseUrl.trim().toLowerCase();
+    if (lowerUrl.isEmpty) return null;
+    final host = (Uri.tryParse(lowerUrl)?.host ?? '').toLowerCase();
+    for (final entry in urlTemplateHints.entries) {
+      final hint = entry.key;
+      if (host.isNotEmpty) {
+        if (host == hint || host.endsWith('.$hint')) {
+          return byId(entry.value);
+        }
+      } else if (lowerUrl.contains(hint)) {
+        return byId(entry.value);
+      }
+    }
     return null;
   }
 
@@ -424,6 +682,14 @@ class AIProviderTemplates {
     }
     return AIThinkingWireStyle.enableThinkingBool;
   }
+
+  static final RegExp _oSeriesReasoningPattern = RegExp(
+    r'(?:^|[/:\-_])o(?:1|3|4-mini)(?:$|[/:\-_])',
+  );
+
+  static final RegExp _gpt5ReasoningPattern = RegExp(
+    r'(?:^|[/:\-_])gpt-5(?:$|[/:\-_])',
+  );
 
   /// Whether [modelId] matches a known fixed-on reasoning-only model naming
   /// pattern (always runs with thinking enabled and cannot disable it).
@@ -459,7 +725,7 @@ class AIProviderTemplates {
         efforts: saved.supportedEfforts,
       );
     }
-    final lower = modelId.toLowerCase();
+    final lower = modelId.trim().toLowerCase();
     if (lower.isEmpty) {
       return (
         control: AIModelThinkingControl.unsupported,
@@ -473,7 +739,22 @@ class AIProviderTemplates {
         efforts: const <AIThinkingEffort>[],
       );
     }
-    // Hybrid toggleable thinking families.
+    // International reasoning-effort families (OpenAI o1/o3/o4-mini/gpt-5,
+    // Gemini 2.5, Claude 3.7 / Sonnet 4 / Opus 4, xAI grok-3-mini).
+    if (_oSeriesReasoningPattern.hasMatch(lower) ||
+        _gpt5ReasoningPattern.hasMatch(lower) ||
+        lower.contains('gemini-2.5') ||
+        lower.contains('claude-3-7') ||
+        lower.contains('claude-3.7') ||
+        lower.contains('claude-sonnet-4') ||
+        lower.contains('claude-opus-4') ||
+        lower.contains('grok-3-mini')) {
+      return (
+        control: AIModelThinkingControl.effortLevels,
+        efforts: _standardEffortLevels,
+      );
+    }
+    // Domestic hybrid toggleable thinking families.
     if (lower.contains('qwen3') ||
         lower.contains('qwen-plus') ||
         lower.contains('qwen-flash') ||

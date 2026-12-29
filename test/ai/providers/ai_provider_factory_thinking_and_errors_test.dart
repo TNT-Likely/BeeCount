@@ -24,10 +24,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    AiDomesticCompliance.resetForTesting();
     SharedPreferences.setMockInitialValues({
       AiPrivacyConsentStore.prefsKey: kAiPrivacyConsentVersion,
     });
   });
+
+  tearDown(AiDomesticCompliance.resetForTesting);
 
   group('AIProviderFactory.buildThinkingParams', () {
     AIServiceProviderConfig fromTemplate(
@@ -255,7 +258,17 @@ void main() {
         {'thinking': {'type': 'disabled'}},
       );
 
-      final qianfan = fromTemplate(AIProviderTemplates.baiduQianfan);
+      // Legacy configs for removed domestic presets (Qianfan / Hunyuan / Spark)
+      // still work cleanly via standardChat without errors.
+      final qianfan = AIServiceProviderConfig(
+        id: 'legacy_qianfan',
+        name: '百度千帆',
+        apiKey: 'sk-test',
+        baseUrl: 'https://qianfan.baidubce.com/v2',
+        templateId: 'baidu_qianfan',
+        textModel: 'ernie-4.5-turbo-128k',
+        createdAt: DateTime.utc(2025),
+      );
       expect(
         AIProviderFactory.buildThinkingParams(
           qianfan,
@@ -264,16 +277,16 @@ void main() {
         ),
         {'enable_thinking': true},
       );
-      expect(
-        AIProviderFactory.buildThinkingParams(
-          qianfan,
-          modelId: 'ernie-4.5-turbo-128k',
-          mode: AgentThinkingMode.off,
-        ),
-        isEmpty,
-      );
 
-      final hunyuan = fromTemplate(AIProviderTemplates.tencentHunyuan);
+      final hunyuan = AIServiceProviderConfig(
+        id: 'legacy_hunyuan',
+        name: '腾讯混元',
+        apiKey: 'sk-test',
+        baseUrl: 'https://api.hunyuan.cloud.tencent.com/v1',
+        templateId: 'tencent_hunyuan',
+        textModel: 'hunyuan-turbo',
+        createdAt: DateTime.utc(2025),
+      );
       expect(
         AIProviderFactory.buildThinkingParams(
           hunyuan,
@@ -282,24 +295,223 @@ void main() {
         ),
         {'enable_thinking': false},
       );
+    });
+
+    test(
+        'International presets (OpenAI, Gemini, OpenRouter, xAI, Groq) map reasoning_effort and infer effortLevels',
+        () {
+      AiDomesticCompliance.setDomesticOnlyOverride(false);
+
+      final openai = fromTemplate(
+        AIProviderTemplates.openai,
+        savedModels: AIProviderTemplates.openai.suggestedModels,
+      );
       expect(
         AIProviderFactory.buildThinkingParams(
-          hunyuan,
-          modelId: 'hunyuan-turbo',
+          openai,
+          modelId: 'o4-mini',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.low,
+        ),
+        {'reasoning_effort': 'low'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openai,
+          modelId: 'o4-mini',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.high,
+        ),
+        {'reasoning_effort': 'high'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openai,
+          modelId: 'o4-mini',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.max,
+        ),
+        {'reasoning_effort': 'high'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openai,
+          modelId: 'o4-mini',
+          mode: AgentThinkingMode.off,
+        ),
+        {'reasoning_effort': 'none'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openai,
+          modelId: 'o4-mini',
+          mode: AgentThinkingMode.followModel,
+        ),
+        isEmpty,
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openai,
+          modelId: 'gpt-4o-mini',
           mode: AgentThinkingMode.on,
         ),
         isEmpty,
       );
 
-      final spark = fromTemplate(AIProviderTemplates.xfyunSpark);
+      final gemini = fromTemplate(
+        AIProviderTemplates.gemini,
+        savedModels: AIProviderTemplates.gemini.suggestedModels,
+      );
       expect(
         AIProviderFactory.buildThinkingParams(
-          spark,
-          modelId: '4.0Ultra',
+          gemini,
+          modelId: 'gemini-2.5-flash',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.low,
+        ),
+        {'reasoning_effort': 'low'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          gemini,
+          modelId: 'gemini-2.5-flash',
+          mode: AgentThinkingMode.off,
+        ),
+        {'reasoning_effort': 'none'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          gemini,
+          modelId: 'gemini-2.5-pro',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.high,
+        ),
+        {'reasoning_effort': 'high'},
+      );
+
+      final openrouter = fromTemplate(
+        AIProviderTemplates.openrouter,
+        savedModels: AIProviderTemplates.openrouter.suggestedModels,
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openrouter,
+          modelId: 'anthropic/claude-sonnet-4',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.low,
+        ),
+        {'reasoning_effort': 'low'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openrouter,
+          modelId: 'anthropic/claude-sonnet-4',
+          mode: AgentThinkingMode.off,
+        ),
+        {'reasoning_effort': 'none'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          openrouter,
+          modelId: 'openai/gpt-4o-mini',
+          mode: AgentThinkingMode.off,
+        ),
+        isEmpty,
+      );
+
+      final xai = fromTemplate(
+        AIProviderTemplates.xai,
+        savedModels: AIProviderTemplates.xai.suggestedModels,
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          xai,
+          modelId: 'grok-3-mini',
+          mode: AgentThinkingMode.on,
+          effort: AIThinkingEffort.low,
+        ),
+        {'reasoning_effort': 'low'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          xai,
+          modelId: 'grok-3-mini',
+          mode: AgentThinkingMode.off,
+        ),
+        {'reasoning_effort': 'none'},
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          xai,
+          modelId: 'grok-3',
           mode: AgentThinkingMode.on,
         ),
         isEmpty,
       );
+
+      final groq = fromTemplate(
+        AIProviderTemplates.groq,
+        savedModels: AIProviderTemplates.groq.suggestedModels,
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          groq,
+          modelId: 'llama-3.3-70b-versatile',
+          mode: AgentThinkingMode.on,
+        ),
+        isEmpty,
+      );
+
+      // Heuristic inference for international reasoning families without savedModels.
+      final blankOpenAi = fromTemplate(AIProviderTemplates.openai);
+      for (final modelId in const [
+        'o1',
+        'o1-mini',
+        'o3',
+        'o3-mini',
+        'o4-mini',
+        'openai/o4-mini',
+        'gpt-5',
+        'gpt-5-mini',
+        'gemini-2.5-flash',
+        'gemini-2.5-pro',
+        'claude-3-7-sonnet',
+        'claude-sonnet-4-5',
+        'claude-opus-4',
+        'grok-3-mini',
+      ]) {
+        final inferred =
+            AIProviderTemplates.inferThinkingControl(blankOpenAi, modelId);
+        expect(
+          inferred.control,
+          AIModelThinkingControl.effortLevels,
+          reason: 'Expected effortLevels for $modelId',
+        );
+        expect(
+          inferred.efforts,
+          orderedEquals([
+            AIThinkingEffort.low,
+            AIThinkingEffort.high,
+            AIThinkingEffort.max,
+          ]),
+        );
+      }
+
+      // Non-reasoning models must not false-match o1/o3/o4-mini/gpt-5.
+      for (final modelId in const [
+        'gpt-4o-mini',
+        'gpt-4.1-mini',
+        'grok-3',
+        'llama-3.3-70b-versatile',
+      ]) {
+        final inferred =
+            AIProviderTemplates.inferThinkingControl(blankOpenAi, modelId);
+        expect(
+          inferred.control,
+          AIModelThinkingControl.unsupported,
+          reason: 'Unexpected thinking inference for $modelId',
+        );
+      }
     });
 
     test('Custom provider allows unknown models and respects explicit unsupported',
@@ -686,8 +898,9 @@ void main() {
       createdAt: DateTime.utc(2025),
     );
 
-    test('isLegacyUnavailable blocks ALL network calls before HTTP I/O',
+    test('isLegacyUnavailable blocks ALL network calls before HTTP I/O in domestic-only mode',
         () async {
+      AiDomesticCompliance.setDomesticOnlyOverride(true);
       var networkCalls = 0;
       final dio = Dio(BaseOptions(baseUrl: legacyBlockedConfig.baseUrl))
         ..httpClientAdapter = _CallbackAdapter((options) async {
@@ -748,6 +961,69 @@ void main() {
       expect(validated.$1, isFalse);
 
       expect(networkCalls, 0);
+    });
+
+    test('international providers dispatch normally in global mode and strip unsupported reasoning_effort',
+        () async {
+      AiDomesticCompliance.setDomesticOnlyOverride(false);
+      final seenPayloads = <Map<String, Object?>>[];
+      final dio = Dio(BaseOptions(baseUrl: AIProviderTemplates.openai.baseUrl))
+        ..httpClientAdapter = _CallbackAdapter((options) async {
+          final payload = Map<String, Object?>.from(options.data as Map);
+          seenPayloads.add(payload);
+          if (payload['reasoning_effort'] == 'none') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'error': {
+                  'message': 'Unsupported value for reasoning_effort: none',
+                },
+              }),
+              400,
+              headers: {
+                Headers.contentTypeHeader: ['application/json']
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': 'openai-ok'}
+                }
+              ]
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['application/json']
+            },
+          );
+        });
+      addTearDown(() => dio.close(force: true));
+
+      final openaiConfig = AIServiceProviderConfig(
+        id: 'openai_1',
+        name: 'OpenAI',
+        apiKey: 'sk-openai-test',
+        baseUrl: AIProviderTemplates.openai.baseUrl,
+        templateId: AIProviderTemplates.openaiId,
+        protocol: AIProviderProtocol.standardChat,
+        textModel: 'o4-mini',
+        savedModels: AIProviderTemplates.openai.suggestedModels,
+        createdAt: DateTime.utc(2026),
+      );
+      expect(openaiConfig.isLegacyUnavailable, isFalse);
+      expect(openaiConfig.isValid, isTrue);
+
+      final reply = await AIProviderFactory.chat(
+        'hi',
+        configOverride: openaiConfig,
+        thinkingMode: AgentThinkingMode.off,
+        dioOverride: dio,
+      );
+      expect(reply, 'openai-ok');
+      expect(seenPayloads, hasLength(2));
+      expect(seenPayloads.first['reasoning_effort'], 'none');
+      expect(seenPayloads.last.containsKey('reasoning_effort'), isFalse);
     });
 
     test('non-Zhipu preset dispatches via standardChat even if isBuiltIn=true',

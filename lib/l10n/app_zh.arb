@@ -5839,9 +5839,11 @@
       }
     }
   },
+  "aiProviderSectionDomestic": "国内服务商",
+  "aiProviderSectionInternational": "国际服务商",
   "aiProviderAlreadyAdded": "已添加",
   "aiProviderNoMatchTitle": "没有找到匹配的模板",
-  "aiProviderNoMatchSubtitle": "可以使用上方的自定义服务商",
+  "aiProviderNoMatchSubtitle": "可以使用下方的自定义服务商",
   "aiProviderTemplateNote": "模板预填接口地址，不包含密钥或免费额度。",
   "aiProviderTextModelHint": "输入文本模型 ID",
   "aiProviderVisionModelHint": "输入图片模型 ID",
