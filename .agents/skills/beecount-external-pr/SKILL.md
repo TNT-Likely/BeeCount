@@ -5,6 +5,8 @@ description: 审查与收口 BeeCount 家族三仓（App/Cloud/Web）外部贡�
 
 # BeeCount 外部 PR 审查与收口
 
+默认执行 Issue Skill 的 [自动收口策略](../beecount-issue-triage/references/auto-decision-policy.md)。外部 PR 先自动判断是否值得收，再按推荐范围继续合规检查和深审。`Needs you` 只保留给安全、不可逆数据风险、证据冲突或明确真人接管。
+
 适用仓库：`app`（`TNT-Likely/BeeCount`）、`cloud`（`TNT-Likely/BeeCount-Cloud`）、`web`（`TNT-Likely/BeeCount-Website`）的**外部贡献者 PR**。维护者自家 PR 与最终 Squash Merge 走 [BeeCount PR](../beecount-pr/SKILL.md)。
 
 > 所有公开动作必须经 `verify_draft.py` 校验并通过 `publish.py` 发布，**严禁**依赖线程 stdout 裸输出。
@@ -25,8 +27,8 @@ python3 scripts/triage/collect_context.py --repo <r> --type pr --number <N> --ou
 详规与模板见 [合理性准入闸门](references/rationality-gate.md)。先判断“值不值得收”，再谈模板规范：
 
 1. **Verdict A（明确拒绝 → 自动关闭）**：`main` 已有等价功能（须源码实证并附入口）、100% 命中 [设计守门与先例](../beecount-issue-triage/references/design-guards.md) 中已公开 `wontfix` 决策且无新论据、或明显重复/垃圾 PR → `verify_draft.py` 校验后执行 `publish.py close --type pr --reason wontfix|duplicate --body-file <draft> --apply`。
-2. **Verdict B（暂挂待维护者确认方向）**：无 `accepted` Issue 的大型新功能（新增 `>= 150` 行）、触及 `S3`（新页面/布局/产品取舍/皮肤准入）或 `S4`（DB 迁移/同步协议/跨仓）、实现 `needs-discussion` 待决 Issue、或高嫌疑 AI-slop 堆叠大包 → **绝不抠模板、不跑重型模拟器**！用 `publish.py comment --marker "<!-- beecount-pr-hold-bot -->"` 礼貌告知「已转维护者先确认功能方向，确认后再进入代码评审」，并向维护者发 1 次「3 分钟可行性判断卡」。
-3. **Verdict C（准入通过 → 进入 Stage 1）**：修复已确认 Bug、实现 `accepted` 的 `S1/S2` Issue，或清晰的文档/翻译/小修。
+2. **Verdict B（硬闸门 → 暂停并只问一次）**：命中现行安全漏洞、凭据泄露、不可逆数据风险、无法安全回滚的破坏性迁移、证据冲突，或维护者 / 作者明确要求真人接管 → **停止自动深审**，发布最小必要说明并创建一张决策卡。
+3. **Verdict C（自动放行 → 进入 Stage 1）**：修复已确认 Bug、实现已确认或自动规划的 `S1/S2/S3/S4` Issue，或清晰的文档/翻译/构建/小修。`S3/S4` 仍按三端契约、兼容边界和推荐范围审查，不再因为复杂度标签单独暂停。
 
 ## Stage 1：外部贡献者分级合规快检（`pr_lint.py`）
 
@@ -61,5 +63,5 @@ python3 scripts/triage/pr_lint.py --repo <r> --number <N> --json   # 需直接�
 ## Stage 3：2 轮熔断与维护者一键收口（`Polish & Land`）
 
 - **硬熔断红线**：同一 PR 最多 **2 轮实质 AI 评审**；**绝不为纯形式项**（同步 PR 描述文字、更新候选 SHA、措辞微调）单独发起一轮评审。
-- 触发任一条件（已满 2 轮、仅余形式项/轻微打磨、作者要求真人评审或显露疲惫）：立即停止自动评审，产出「5 分钟维护者交接速览」与可选 Polish 方案（模板与流程见 [评审与收口规范](references/review-and-polish.md)）。
+- 触发任一条件（已满 2 轮、仅余形式项/轻微打磨、作者要求真人评审或显露疲惫）：立即停止自动评审。作者要求真人或硬闸门命中时产出「5 分钟维护者交接速览」与可选 Polish 方案。纯形式项则归档结果并等待作者活动，不创建 `Needs you`。
 - **交互式 Polish Mode**：当维护者显式指令接管收口时，在隔离 worktree 检出 PR 分支，追加最小干净 Polish 提交（保留作者提交历史、**禁止 force-push**），同步真实 PR 描述并复跑受影响测试，随后交棒给 [BeeCount PR](../beecount-pr/SKILL.md) 执行 Squash Merge 与致谢。

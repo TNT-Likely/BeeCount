@@ -25,6 +25,7 @@ if __package__ in (None, ""):
         TRACK_LABELS,
         GhCommandError,
         get_repo,
+        is_maintainer_or_bot,
         normalize_repo_key,
         print_json,
         run_gh,
@@ -41,6 +42,7 @@ else:
         TRACK_LABELS,
         GhCommandError,
         get_repo,
+        is_maintainer_or_bot,
         normalize_repo_key,
         print_json,
         run_gh,
@@ -557,6 +559,70 @@ def _search_candidates(
     return candidates[:max_candidates]
 
 
+def summarize_community_signal(
+    *,
+    item_meta: Mapping[str, Any],
+    comments: Sequence[Mapping[str, Any]],
+    reactions: Mapping[str, Any],
+    similar_candidates: Sequence[Mapping[str, Any]],
+) -> Dict[str, Any]:
+    """Summarize community demand without turning it into a blocking gate."""
+    author = str(item_meta.get("author") or "").strip().lower()
+    external_commenters = set()
+    external_comment_count = 0
+    for comment in comments:
+        login = str(comment.get("author") or "").strip()
+        if not login or login.lower() == author:
+            continue
+        if is_maintainer_or_bot(
+            login,
+            str(comment.get("author_association") or ""),
+            str(comment.get("user_type") or ""),
+        ):
+            continue
+        external_commenters.add(login.lower())
+        external_comment_count += 1
+
+    related_open_issues = sum(
+        1
+        for candidate in similar_candidates
+        if str(candidate.get("type") or "").lower() == "issue"
+        and str(candidate.get("state") or "").lower() == "open"
+    )
+    if isinstance(reactions.get("total_count"), (int, float)):
+        reaction_total = int(reactions["total_count"])
+    else:
+        reaction_total = sum(
+            int(value or 0)
+            for key, value in reactions.items()
+            if key != "url" and isinstance(value, (int, float))
+        )
+
+    if (
+        len(external_commenters) >= 3
+        or external_comment_count >= 5
+        or related_open_issues >= 2
+    ):
+        level = "high"
+    elif (
+        len(external_commenters) >= 1
+        or external_comment_count >= 2
+        or related_open_issues >= 1
+        or reaction_total >= 1
+    ):
+        level = "medium"
+    else:
+        level = "low"
+
+    return {
+        "level": level,
+        "external_commenters": len(external_commenters),
+        "external_comment_count": external_comment_count,
+        "related_open_issues": related_open_issues,
+        "reaction_total": reaction_total,
+    }
+
+
 def collect_context(
     repo_key: str,
     item_type: str,
@@ -593,6 +659,7 @@ def collect_context(
         {
             "id": c.get("id"),
             "author": (c.get("user") or {}).get("login"),
+            "user_type": (c.get("user") or {}).get("type"),
             "author_association": c.get("author_association"),
             "created_at": c.get("created_at"),
             "updated_at": c.get("updated_at"),
@@ -704,6 +771,14 @@ def collect_context(
         max_candidates=12,
     )
 
+    community_signal = summarize_community_signal(
+        item_meta=item_meta,
+        comments=comments,
+        reactions=issue_data.get("reactions") or {},
+        similar_candidates=similar_candidates,
+    )
+    item_meta["community_signal"] = community_signal
+
     private_doc = (
         PRIVATE_DECISIONS_PATH
         if PRIVATE_DECISIONS_PATH.exists()
@@ -736,6 +811,7 @@ def collect_context(
         "similar_candidates": similar_candidates,
         "precedents": precedents,
         "media_urls": media_checks,
+        "community_signal": community_signal,
     }
 
 
