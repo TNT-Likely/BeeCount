@@ -78,39 +78,47 @@ Future<Set<String>?> showRecurringTagPicker(
   BuildContext context, {
   required List<BeeTagData> tags,
   required Set<String> selected,
+  Offset? anchorPoint,
 }) {
   final l = AppLocalizations.of(context);
   return showModalBottomSheet<Set<String>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    anchorPoint:
+        BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint),
+    constraints: const BoxConstraints(maxWidth: 600),
     backgroundColor: BeeCardTheme.of(context).overlay,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-    builder: (context) {
-      final media = MediaQuery.of(context);
-      final compact = media.size.height - media.viewInsets.bottom < 500;
-      return ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight:
-                media.size.height * (media.viewInsets.bottom > 0 ? .9 : .75)),
-        child: BeeSheet(
-          title: l.tagSelectTitle,
-          child: BeeTagPicker(
-            compact: compact,
-            tags: tags,
-            initial: selected,
-            searchLabel: l.commonSearch,
-            selectionLabel: l.tagSelectHint,
-            allLabel: l.tagSelectAllTags,
-            clearLabel: l.v4ClearSelection,
-            confirmLabel: l.commonConfirm,
-            countLabel: l.searchSelectedCount,
-            emptyLabel: l.tagManageEmpty,
-            onConfirm: (ids) => Navigator.pop(context, ids),
+    builder: (context) => LayoutBuilder(
+      builder: (context, constraints) {
+        final availH = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : BeeWindowScope.availableHeightOf(context);
+        final insetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+        final compact = availH - insetsBottom < 500;
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: availH * (insetsBottom > 0 ? .9 : .75)),
+          child: BeeSheet(
+            title: l.tagSelectTitle,
+            child: BeeTagPicker(
+              compact: compact,
+              tags: tags,
+              initial: selected,
+              searchLabel: l.commonSearch,
+              selectionLabel: l.tagSelectHint,
+              allLabel: l.tagSelectAllTags,
+              clearLabel: l.v4ClearSelection,
+              confirmLabel: l.commonConfirm,
+              countLabel: l.searchSelectedCount,
+              emptyLabel: l.tagManageEmpty,
+              onConfirm: (ids) => Navigator.pop(context, ids),
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }

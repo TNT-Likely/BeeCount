@@ -16,11 +16,14 @@ class TagSelector extends ConsumerStatefulWidget {
   final List<int> selectedTagIds;
   final ValueChanged<List<int>>? onConfirm;
   static Future<List<int>?> show(BuildContext context,
-          {List<int> selectedTagIds = const []}) =>
+          {List<int> selectedTagIds = const [], Offset? anchorPoint}) =>
       showModalBottomSheet<List<int>>(
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
+          anchorPoint:
+              BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint),
+          constraints: const BoxConstraints(maxWidth: 600),
           backgroundColor: BeeCardTheme.of(context).overlay,
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
@@ -79,16 +82,18 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
               label: l10n.v4RecordingRetry,
               onPressed: () => ref.invalidate(tagsForCurrentLedgerProvider)));
     }
-    return ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height *
-                (MediaQuery.viewInsetsOf(context).bottom > 0 ? .9 : .75)),
-        child: BeeSheet(
-            title: l10n.tagSelectTitle,
-            child: BeeTagPicker(
-              compact: MediaQuery.sizeOf(context).height -
-                      MediaQuery.viewInsetsOf(context).bottom <
-                  500,
+    return LayoutBuilder(builder: (context, constraints) {
+      final availHeight = constraints.hasBoundedHeight
+          ? constraints.maxHeight
+          : BeeWindowScope.availableHeightOf(context);
+      final insetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+      return ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: availHeight * (insetsBottom > 0 ? .9 : .75)),
+          child: BeeSheet(
+              title: l10n.tagSelectTitle,
+              child: BeeTagPicker(
+                compact: availHeight - insetsBottom < 500,
               tags: (all.valueOrNull ?? <Tag>[]).map(_model).toList(),
               recent: (recent.valueOrNull ?? <Tag>[])
                   .where((tag) => visible?.contains(tag.id) == true)
@@ -130,6 +135,7 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
                               fontSize: 12,
                               color: Theme.of(context).hintColor))),
             )));
+    });
   }
 
   Future<void> _createNewTag() async {

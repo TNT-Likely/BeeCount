@@ -13,6 +13,7 @@ import '../../providers.dart';
 import '../../data/db.dart' as db;
 import '../../services/billing/post_processor.dart';
 import '../../services/category_package_service.dart';
+import '../../utils/share_origin.dart';
 import '../../services/data/seed_service.dart';
 import '../../services/system/logger_service.dart';
 import '../../l10n/app_localizations.dart';

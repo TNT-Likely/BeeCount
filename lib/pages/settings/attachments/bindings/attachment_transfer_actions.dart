@@ -3,6 +3,8 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../utils/share_origin.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
@@ -87,7 +89,10 @@ mixin AttachmentTransferActions<T extends ConsumerStatefulWidget>
 
       // iOS 弹出分享
       if (Platform.isIOS) {
-        await SharePlus.instance.share(ShareParams(files: [XFile(exportPath)]));
+        await SharePlus.instance.share(ShareParams(
+          files: [XFile(exportPath)],
+          sharePositionOrigin: resolveSharePositionOrigin(context),
+        ));
       } else {
         // Android 显示保存路径
         showBeeToast(context, l10n.attachmentExportSavedTo(exportPath),

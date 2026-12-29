@@ -46,12 +46,15 @@ class _BeeSplashLayoutState extends State<BeeSplashLayout> {
       ExcludeSemantics(
           excluding: _securityOpen,
           child: SafeArea(child: LayoutBuilder(builder: (context, bounds) {
-            final compact = MediaQuery.sizeOf(context).height < 650;
+            final viewportHeight = bounds.hasBoundedHeight
+                ? bounds.maxHeight + MediaQuery.paddingOf(context).vertical
+                : MediaQuery.sizeOf(context).height;
+            final compact = viewportHeight < 650;
             final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
             final markSize = compact ? 78.0 : 92.0;
             final top = compact && large
                 ? 49.0
-                : MediaQuery.sizeOf(context).height * (compact ? .145 : .225);
+                : viewportHeight * (compact ? .145 : .225);
             return Stack(children: [
               Positioned.fill(
                   child: BeeTrailBackdrop(

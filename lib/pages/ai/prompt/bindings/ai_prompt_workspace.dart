@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../ai/core/prompt_builder.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../utils/share_origin.dart';
 import '../controllers/ai_prompt_controller.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 
@@ -51,7 +52,8 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
     if (c.text.text.isEmpty) return;
     await SharePlus.instance.share(ShareParams(
         text: c.text.text,
-        subject: AppLocalizations.of(context).aiPromptEditTitle));
+        subject: AppLocalizations.of(context).aiPromptEditTitle,
+        sharePositionOrigin: resolveSharePositionOrigin(context)));
   }
 
   Future<void> reset() async {

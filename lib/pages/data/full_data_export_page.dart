@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../services/export/full_data_export_service.dart';
+import '../../utils/share_origin.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 
 final fullDataExportServiceProvider = Provider<FullDataExportService>((ref) {
@@ -76,10 +77,7 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
   Future<void> _share() async {
     final result = _result;
     if (result == null || _sharing) return;
-    final box = context.findRenderObject() as RenderBox?;
-    final origin = box != null && box.hasSize && !box.size.isEmpty
-        ? box.localToGlobal(Offset.zero) & box.size
-        : null;
+    final origin = resolveSharePositionOrigin(context);
     setState(() {
       _sharing = true;
       _error = null;

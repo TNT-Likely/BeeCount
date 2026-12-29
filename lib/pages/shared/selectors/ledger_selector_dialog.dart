@@ -13,9 +13,12 @@ Future<int?> showLedgerSelector(
   int? currentLedgerId,
   List<Ledger>? candidates,
   String? title,
+  Offset? anchorPoint,
 }) =>
     showDialog<int>(
         context: context,
+        anchorPoint:
+            BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint),
         builder: (_) => LedgerSelectorDialog(
             currentLedgerId: currentLedgerId,
             candidates: candidates,
@@ -48,7 +51,8 @@ class _LedgerSelectorDialogState extends ConsumerState<LedgerSelectorDialog> {
 
   Widget _picker(BuildContext context, AppLocalizations l, List<Ledger> list) =>
       SizedBox(
-          height: math.min(400, MediaQuery.sizeOf(context).height * .45),
+          height: math.min(
+              400, BeeWindowScope.availableHeightOf(context) * .45),
           child: BeeLedgerPicker(
               ledgers: [
                 for (final ledger in list)

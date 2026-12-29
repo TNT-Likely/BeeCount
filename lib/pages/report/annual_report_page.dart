@@ -13,6 +13,7 @@ import '../../data/category_rollup.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../utils/month_range.dart';
+import '../../utils/share_origin.dart';
 import 'annual/annual_story_page.dart';
 import 'annual/annual_reminder.dart';
 import 'annual/bindings/annual_poster_projection.dart';
@@ -319,11 +320,12 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                             ConstrainedBox(
                                 constraints: BoxConstraints(
                                     maxWidth:
-                                        MediaQuery.sizeOf(context).width * .21),
+                                        BeeWindowScope.availableWidthOf(context) *
+                                            .21),
                                 child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                        MediaQuery.sizeOf(context).width <
+                                        BeeWindowScope.availableWidthOf(context) <
                                                     360 ||
                                                 MediaQuery.textScalerOf(context)
                                                         .scale(14) >
@@ -782,7 +784,10 @@ class _AnnualReportPosterPreviewState
     if (_isGenerating || _isExporting) return;
     setState(() => _isExporting = true);
     try {
-      await SharePosterService.sharePoster(_imageBytes);
+      await SharePosterService.sharePoster(
+        _imageBytes,
+        sharePositionOrigin: resolveSharePositionOrigin(context),
+      );
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }

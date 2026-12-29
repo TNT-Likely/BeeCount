@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:beecount_business_ui/share_card.dart';
@@ -36,16 +37,24 @@ class ShareCardDialog extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * .85,
-                child: ShareCardControls(
-                    year: year,
-                    month: month,
-                    ledgerId: ledgerId,
-                    type: type,
-                    customStart: customStart,
-                    customEnd: customEnd,
-                    imageBytes: imageBytes))),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final targetH = BeeWindowScope.availableHeightOf(context) * .85;
+                final h = constraints.hasBoundedHeight
+                    ? math.min(constraints.maxHeight, targetH)
+                    : targetH;
+                return SizedBox(
+                  height: h,
+                  child: ShareCardControls(
+                      year: year,
+                      month: month,
+                      ledgerId: ledgerId,
+                      type: type,
+                      customStart: customStart,
+                      customEnd: customEnd,
+                      imageBytes: imageBytes));
+              },
+            )),
       );
 }
 

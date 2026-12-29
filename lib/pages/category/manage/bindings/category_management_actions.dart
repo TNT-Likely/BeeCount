@@ -251,6 +251,7 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
         await SharePlus.instance.share(ShareParams(
           files: [XFile(outputPath)],
           subject: l10n.categoryShareSubject,
+          sharePositionOrigin: resolveSharePositionOrigin(context),
         ));
       }
     } catch (e) {

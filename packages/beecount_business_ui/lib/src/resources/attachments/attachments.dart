@@ -145,6 +145,7 @@ class BeeAttachmentViewer extends StatefulWidget {
 class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
   late int index = _bounded(widget.currentIndex ?? widget.initialIndex);
   late final PageController pages = PageController(initialPage: index);
+  final _viewportKey = GlobalKey();
   int _bounded(int value) =>
       value.clamp(0, widget.items.isEmpty ? 0 : widget.items.length - 1);
   @override
@@ -293,9 +294,136 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                                       : null))))))
               .toList()));
 
+  Widget _toolbar(BuildContext context) => SizedBox(
+      key: const ValueKey('attachment-viewer-toolbar'),
+      height: 56,
+      child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(children: [
+            SizedBox(
+                width: 44,
+                height: 44,
+                child: widget.onClose == null
+                    ? null
+                    : BeeIconButton(
+                        label: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
+                        icon: const BeeLineIcon('X', color: Colors.white),
+                        onPressed: widget.onClose)),
+            Expanded(
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                  if (widget.items.isNotEmpty && widget.showHeaderLabel) ...[
+                    Text(widget.items[index].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10,
+                            height: 1.5,
+                            color: Color(0xffaaaaaa))),
+                    const SizedBox(height: 3),
+                  ],
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          widget.items.isEmpty
+                              ? widget.emptyLabel
+                              : '${index + 1} / ${widget.items.length}',
+                          maxLines: 1,
+                          style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: Colors.white))),
+                ])),
+            if (widget.actions.isEmpty)
+              const SizedBox(width: 44)
+            else
+              ...widget.actions.map((action) =>
+                  SizedBox(width: 44, height: 44, child: action)),
+          ])));
+
+  Widget _footer(BuildContext context) => Padding(
+      key: const ValueKey('attachment-viewer-footer'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.metadataBuilder != null)
+          widget.metadataBuilder!(index)
+        else if (widget.items[index].info.isNotEmpty)
+          Text(widget.items[index].info,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 11, height: 1.5, color: Color(0xffbbbbbb))),
+        if (widget.items.length > 1) ...[
+          const SizedBox(height: 8),
+          _thumbnails(context),
+        ],
+      ]));
+
   @override
   Widget build(BuildContext context) {
+    final stage = SizedBox.expand(
+      key: const ValueKey('attachment-viewer-stage'),
+      child: KeyedSubtree(key: _viewportKey, child: _viewport(context)),
+    );
     if (widget.fullScreen) {
+      final layout = BeeWindowScope.layoutOf(context);
+      final config = BeeWindowScope.configOf(context);
+      final useTabletop = layout.canUseTabletopSplit(
+        enabled: config.tabletopViewer,
+      );
+      if (useTabletop) {
+        final media = MediaQuery.of(context);
+        final upperRect = layout.hingeClearedBounds(layout.panes[0]);
+        final lowerRect = layout.hingeClearedBounds(layout.panes[1]);
+        return ColoredBox(
+          color: const Color(0xff050505),
+          child: AbsorbPointer(
+            absorbing: widget.busy,
+            child: Stack(
+              key: const ValueKey('attachment-viewer-tabletop'),
+              children: [
+                Positioned.fromRect(
+                  rect: upperRect,
+                  child: MediaQuery(
+                    data: media.removeDisplayFeatures(upperRect),
+                    child: SafeArea(
+                      bottom: false,
+                      minimum: const EdgeInsets.all(12),
+                      child: stage,
+                    ),
+                  ),
+                ),
+                Positioned.fromRect(
+                  rect: lowerRect,
+                  child: MediaQuery(
+                    data: media.removeDisplayFeatures(lowerRect),
+                    child: SafeArea(
+                      top: false,
+                      minimum: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _toolbar(context),
+                            if (widget.items.isNotEmpty) _footer(context),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.busy)
+                  const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
       return ColoredBox(
           color: const Color(0xff050505),
           child: AbsorbPointer(
@@ -306,90 +434,9 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                     Column(
                         key: const ValueKey('attachment-viewer-frame'),
                         children: [
-                          SizedBox(
-                              key: const ValueKey('attachment-viewer-toolbar'),
-                              height: 56,
-                              child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  child: Row(children: [
-                                    SizedBox(
-                                        width: 44,
-                                        height: 44,
-                                        child: widget.onClose == null
-                                            ? null
-                                            : BeeIconButton(
-                                                label: MaterialLocalizations.of(
-                                                        context)
-                                                    .closeButtonTooltip,
-                                                icon: const BeeLineIcon('X',
-                                                    color: Colors.white),
-                                                onPressed: widget.onClose)),
-                                    Expanded(
-                                        child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                          if (widget.items.isNotEmpty &&
-                                              widget.showHeaderLabel) ...[
-                                            Text(widget.items[index].label,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                    fontSize: 10,
-                                                    height: 1.5,
-                                                    color: Color(0xffaaaaaa))),
-                                            const SizedBox(height: 3),
-                                          ],
-                                          FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                  widget.items.isEmpty
-                                                      ? widget.emptyLabel
-                                                      : '${index + 1} / ${widget.items.length}',
-                                                  maxLines: 1,
-                                                  style: const TextStyle(
-                                                      fontSize: 14,
-                                                      height: 1.5,
-                                                      color: Colors.white))),
-                                        ])),
-                                    if (widget.actions.isEmpty)
-                                      const SizedBox(width: 44)
-                                    else
-                                      ...widget.actions.map((action) =>
-                                          SizedBox(
-                                              width: 44,
-                                              height: 44,
-                                              child: action)),
-                                  ]))),
-                          Expanded(
-                              child: SizedBox.expand(
-                                  key:
-                                      const ValueKey('attachment-viewer-stage'),
-                                  child: _viewport(context))),
-                          if (widget.items.isNotEmpty)
-                            Padding(
-                                key: const ValueKey('attachment-viewer-footer'),
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (widget.metadataBuilder != null)
-                                        widget.metadataBuilder!(index)
-                                      else if (widget
-                                          .items[index].info.isNotEmpty)
-                                        Text(widget.items[index].info,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                                fontSize: 11,
-                                                height: 1.5,
-                                                color: Color(0xffbbbbbb))),
-                                      if (widget.items.length > 1) ...[
-                                        const SizedBox(height: 8),
-                                        _thumbnails(context),
-                                      ],
-                                    ])),
+                          _toolbar(context),
+                          Expanded(child: stage),
+                          if (widget.items.isNotEmpty) _footer(context),
                         ]),
                     if (widget.busy)
                       const Center(

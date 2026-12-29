@@ -20,7 +20,8 @@ class LedgerPickerDialog extends ConsumerWidget {
     return BeeDialog(
         title: Text(l.homeSwitchLedger),
         content: SizedBox(
-            height: math.min(350, MediaQuery.sizeOf(context).height * .45),
+            height: math.min(
+                350, BeeWindowScope.availableHeightOf(context) * .45),
             child: ledgers.when(
                 skipLoadingOnReload: true,
                 data: (items) => BeeLedgerPicker(
@@ -66,7 +67,10 @@ class LedgerPickerDialog extends ConsumerWidget {
   }
 }
 
-void showLedgerPicker(BuildContext context) {
+void showLedgerPicker(BuildContext context, {Offset? anchorPoint}) {
   showDialog<void>(
-      context: context, builder: (_) => const LedgerPickerDialog());
+      context: context,
+      anchorPoint:
+          BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint),
+      builder: (_) => const LedgerPickerDialog());
 }

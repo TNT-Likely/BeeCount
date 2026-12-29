@@ -23,49 +23,54 @@ Future<String?> showCurrencyPickerSheet(
   final current = selected.toUpperCase();
   return showBeeSheet<String>(context,
       title: title ?? AppLocalizations.of(context).baseCurrencyLabel,
-      child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .6,
-          child: Consumer(builder: (bctx, ref, _) {
-            final l10n = AppLocalizations.of(bctx);
-            final currencies = getCurrencies(bctx);
-            final ordered = [
-              for (final code in kCommonCurrencyCodes)
-                ...currencies.where((item) => item.code == code),
-              ...currencies
-                  .where((item) => !kCommonCurrencyCodes.contains(item.code)),
-            ];
-            final rates = rateBase == null
-                ? const <String, double>{}
-                : ref
-                        .watch(
-                            currencyPickerRatesProvider(rateBase.toUpperCase()))
-                        .valueOrNull ??
-                    const <String, double>{};
-            return Theme(
-                data: Theme.of(bctx).copyWith(
-                    colorScheme: Theme.of(bctx)
-                        .colorScheme
-                        .copyWith(primary: primaryColor)),
-                child: BeeCurrencyPicker(
-                    currencies: ordered.map((currency) {
-                      final rate = rates[currency.code];
-                      return BeeCurrencyChoice(
-                          code: currency.code,
-                          name: currency.name,
-                          symbol: getCurrencySymbol(currency.code),
-                          common: kCommonCurrencyCodes.contains(currency.code),
-                          icon: currencyFlag(bctx, currency.code),
-                          rateHint: rateBase != null &&
-                                  currency.code != rateBase.toUpperCase() &&
-                                  rate != null
-                              ? '1 ${currency.code} ≈ ${rate.toStringAsPrecision(4)} ${rateBase.toUpperCase()}'
-                              : null);
-                    }).toList(),
-                    selected: current,
-                    searchLabel: l10n.ledgersSearchCurrency,
-                    emptyLabel: l10n.commonEmpty,
-                    onSelected: (code) => Navigator.pop(bctx, code)));
-          })));
+      child: LayoutBuilder(
+        builder: (sheetCtx, constraints) => SizedBox(
+            height: constraints.hasBoundedHeight
+                ? constraints.maxHeight.clamp(
+                    120.0, BeeWindowScope.availableHeightOf(sheetCtx) * .6)
+                : BeeWindowScope.availableHeightOf(sheetCtx) * .6,
+            child: Consumer(builder: (bctx, ref, _) {
+              final l10n = AppLocalizations.of(bctx);
+              final currencies = getCurrencies(bctx);
+              final ordered = [
+                for (final code in kCommonCurrencyCodes)
+                  ...currencies.where((item) => item.code == code),
+                ...currencies
+                    .where((item) => !kCommonCurrencyCodes.contains(item.code)),
+              ];
+              final rates = rateBase == null
+                  ? const <String, double>{}
+                  : ref
+                          .watch(currencyPickerRatesProvider(
+                              rateBase.toUpperCase()))
+                          .valueOrNull ??
+                      const <String, double>{};
+              return Theme(
+                  data: Theme.of(bctx).copyWith(
+                      colorScheme: Theme.of(bctx)
+                          .colorScheme
+                          .copyWith(primary: primaryColor)),
+                  child: BeeCurrencyPicker(
+                      currencies: ordered.map((currency) {
+                        final rate = rates[currency.code];
+                        return BeeCurrencyChoice(
+                            code: currency.code,
+                            name: currency.name,
+                            symbol: getCurrencySymbol(currency.code),
+                            common: kCommonCurrencyCodes.contains(currency.code),
+                            icon: currencyFlag(bctx, currency.code),
+                            rateHint: rateBase != null &&
+                                    currency.code != rateBase.toUpperCase() &&
+                                    rate != null
+                                ? '1 ${currency.code} ≈ ${rate.toStringAsPrecision(4)} ${rateBase.toUpperCase()}'
+                                : null);
+                      }).toList(),
+                      selected: current,
+                      searchLabel: l10n.ledgersSearchCurrency,
+                      emptyLabel: l10n.commonEmpty,
+                      onSelected: (code) => Navigator.pop(bctx, code)));
+            })),
+      ));
 }
 
 /// 应用主币种选择:同值跳过 / set provider / 已有手动汇率提示 / force 重拉自动汇率。
