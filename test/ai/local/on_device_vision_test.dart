@@ -77,6 +77,47 @@ void main() {
         throwsA(LocalInferenceError.generationFailed));
   });
 
+  test('MiniCPM 4x 使用单张概览图，凭据缺失、失败或待支付时拒绝候选交易', () async {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(const ui.Color(0xffffffff), ui.BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(480, 1080);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final receipt = await File('${directory.path}/receipt.png')
+        .writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+    picture.dispose();
+    for (final (status, title, label, accepted) in [
+      ('支付成功', '', '', true),
+      ('', '收銀小票', '合計', true),
+      ('Payment successful', '', '', true),
+      ('待支付', '收银小票', '合计', false),
+      ('支付失败', '', '实付', false),
+      ('', '菜单', 'TOTAL', false),
+    ]) {
+      final model = OnDeviceVision(
+        ({required image, required prompt, grammar = '', maxTokens = 512}) {
+          expect(image.width * image.height, lessThanOrEqualTo(448 * 448));
+          expect(image.width / image.height, closeTo(480 / 1080, .01));
+          expect(RegExp('<__media__>').allMatches(prompt), hasLength(1));
+          expect(grammar, contains('支付状态'));
+          expect(grammar, contains('bills'));
+          return Future.value(LocalTextGeneration(
+              Future.value(jsonEncode({
+                '支付状态': status,
+                '票据标题': title,
+                '合计标签': label,
+                'bills': transactions,
+              })),
+              () {}));
+        },
+        miniCpm: true,
+      );
+      final result = await model.extract(receipt, 'test <__media__>');
+      expect(jsonDecode(result), accepted ? transactions : isEmpty);
+    }
+  });
+
   test('extracts fenced json object response cleanly', () async {
     final model = withResponse(
       '```json\n${jsonEncode({

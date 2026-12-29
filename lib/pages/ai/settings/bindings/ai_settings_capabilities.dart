@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../agent/runtime/agent_execution_settings.dart';
-import '../../../../ai/local/on_device_model.dart';
 import '../../../../ai/providers/ai_provider_config.dart';
 import '../../../../ai/providers/ai_provider_templates.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -16,7 +15,6 @@ import '../../../../providers/database_providers.dart';
 import '../../agent_assistant_settings_page.dart';
 import '../../ai_provider_manage_page.dart' show aiProviderListRefreshProvider;
 import '../../bindings/ai_scene_picker_sheet.dart';
-import '../../providers/on_device_model_page.dart';
 
 final _aiSettingsExecutionSettingsProvider =
     FutureProvider<AgentExecutionSettings>((ref) async {
@@ -30,17 +28,13 @@ class AISettingsCapabilityCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final basePhase = ref.watch(aiOnDeviceModelPhaseProvider);
-    final visionPhase = ref.watch(aiOnDeviceVisionPhaseProvider);
-    final speechPhase = ref.watch(aiOnDeviceSpeechPhaseProvider);
-    final executionSettings = ref
-        .watch(_aiSettingsExecutionSettingsProvider)
-        .when(
-          skipLoadingOnReload: true,
-          data: (value) => value,
-          loading: () => null,
-          error: (_, __) => null,
-        );
+    final executionSettings =
+        ref.watch(_aiSettingsExecutionSettingsProvider).when(
+              skipLoadingOnReload: true,
+              data: (value) => value,
+              loading: () => null,
+              error: (_, __) => null,
+            );
 
     final scenes = <(AICapabilityType, Key, String, String)>[
       (
@@ -95,9 +89,6 @@ class AISettingsCapabilityCard extends ConsumerWidget {
                   iconName: item.$3,
                   title: item.$4,
                   executionSettings: executionSettings,
-                  basePhase: basePhase,
-                  visionPhase: visionPhase,
-                  speechPhase: speechPhase,
                 ),
               ],
             ],
@@ -116,9 +107,6 @@ class _AISceneRow extends ConsumerWidget {
     required this.iconName,
     required this.title,
     required this.executionSettings,
-    required this.basePhase,
-    required this.visionPhase,
-    required this.speechPhase,
   });
 
   final Key rowKey;
@@ -126,15 +114,16 @@ class _AISceneRow extends ConsumerWidget {
   final String iconName;
   final String title;
   final AgentExecutionSettings? executionSettings;
-  final OnDeviceModelPhase basePhase;
-  final OnDeviceModelPhase visionPhase;
-  final OnDeviceModelPhase speechPhase;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final hintColor = Theme.of(context).hintColor;
     final selectionAsync = ref.watch(aiResolvedSceneSelectionProvider(scene));
+    final selected = selectionAsync.valueOrNull;
+    final deviceIssue = selected != null && selected.isOnDevice
+        ? onDeviceSceneIssue(ref, scene, selected.modelId, l)
+        : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -146,9 +135,7 @@ class _AISceneRow extends ConsumerWidget {
               scene: scene,
               selection: selection,
               executionSettings: executionSettings,
-              basePhase: basePhase,
-              visionPhase: visionPhase,
-              speechPhase: speechPhase,
+              deviceIssue: deviceIssue,
               l: l,
             );
             return BeeMenuRow(
@@ -313,51 +300,18 @@ class AISettingsSpeechPipelineNote extends ConsumerWidget {
   }
 }
 
-String _deviceModelName(AICapabilityType type) =>
-    type == AICapabilityType.speech
-        ? OnDeviceModel.speechDisplayName
-        : OnDeviceModel.displayName;
-
-String? _unreadyDeviceStatus(
-  AICapabilityType type,
-  OnDeviceModelPhase base,
-  OnDeviceModelPhase projector,
-  OnDeviceModelPhase speech,
-  AppLocalizations l,
-) {
-  if (type == AICapabilityType.vision &&
-      projector != OnDeviceModelPhase.unavailable &&
-      base != OnDeviceModelPhase.ready) {
-    return l.aiOnDeviceVisionNeedsBase;
-  }
-  final phase = switch (type) {
-    AICapabilityType.chat || AICapabilityType.text => base,
-    AICapabilityType.vision => projector,
-    AICapabilityType.speech => speech,
-  };
-  return phase == OnDeviceModelPhase.ready ? null : phase.label(l);
-}
-
 String _sceneSubtitle({
   required AICapabilityType scene,
   required ResolvedAIModelSelection? selection,
   required AgentExecutionSettings? executionSettings,
-  required OnDeviceModelPhase basePhase,
-  required OnDeviceModelPhase visionPhase,
-  required OnDeviceModelPhase speechPhase,
+  required String? deviceIssue,
   required AppLocalizations l,
 }) {
   if (selection == null) return l.aiProviderNoApiKey;
   if (selection.isOnDevice) {
-    final modelName = _deviceModelName(scene);
-    final status = _unreadyDeviceStatus(
-      scene,
-      basePhase,
-      visionPhase,
-      speechPhase,
-      l,
-    );
-    return status == null ? modelName : '$modelName · $status';
+    return deviceIssue == null
+        ? selection.displayName
+        : '${selection.displayName} · $deviceIssue';
   }
   final modelName = selection.displayName;
   if (selection.isLegacyUnavailable) {

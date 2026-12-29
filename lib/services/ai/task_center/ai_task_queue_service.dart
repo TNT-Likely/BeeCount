@@ -1515,8 +1515,9 @@ class AiTaskQueueService {
       if (textLabel == null || textLabel.isEmpty || textLabel == speechLabel) {
         return speechLabel;
       }
-      if (speechLabel.startsWith('本机 · ') && textLabel.startsWith('本机 · ')) {
-        return '本机 · ${speechLabel.substring(5)} + ${textLabel.substring(5)}';
+      final prefix = '${_l10nResolver().aiRouteLocalTag} · ';
+      if (speechLabel.startsWith(prefix) && textLabel.startsWith(prefix)) {
+        return '$speechLabel + ${textLabel.substring(prefix.length)}';
       }
       return '$speechLabel → $textLabel';
     }
@@ -1528,18 +1529,12 @@ class AiTaskQueueService {
       return _providerLabelResolver(capability);
     }
     try {
-      final isOnDevice = await AIProviderManager.isOnDeviceSelected(capability);
-      if (isOnDevice) {
-        return switch (capability) {
-          AICapabilityType.chat => '本机 · Qwen3.5 2B',
-          AICapabilityType.speech => '本机 · SenseVoice Small',
-          AICapabilityType.vision => '本机 · Qwen3.5 2B',
-          AICapabilityType.text => '本机 · Qwen3.5 2B',
-        };
+      final selection =
+          await AIProviderManager.resolveSceneSelection(capability);
+      if (selection != null && selection.isOnDevice) {
+        return '${_l10nResolver().aiRouteLocalTag} · ${selection.displayName}';
       }
-      final provider =
-          await AIProviderManager.getProviderForCapability(capability);
-      return provider?.name;
+      return selection?.provider.name;
     } catch (_) {
       return null;
     }

@@ -249,7 +249,7 @@ class AIProviderFactory {
 
     if (config?.isOnDevice == true) {
       try {
-        return await OnDeviceText.shared.chat(
+        return await OnDeviceText.forModel(config!.textModel).chat(
           onDevicePrompt ?? prompt,
           systemPrompt,
           maxTokens: onDeviceMaxTokens ?? 768,
@@ -402,9 +402,12 @@ class AIProviderFactory {
     AgentGenerationOptions? generationOptions,
   }) {
     if (config.isLegacyUnavailable) {
-      return Stream<Map<String, dynamic>>.error(_unavailableProviderException());
+      return Stream<Map<String, dynamic>>.error(
+          _unavailableProviderException());
     }
-    if (config.isOnDevice) return _localToolStream(messages, tools);
+    if (config.isOnDevice) {
+      return _localToolStream(config.textModel, messages, tools);
+    }
 
     final injectedClient = dioOverride ?? client;
     final receiveTimeout = _receiveTimeoutFor(generationOptions);
@@ -449,19 +452,28 @@ class AIProviderFactory {
   }
 
   static Stream<Map<String, dynamic>> _localToolStream(
+    String modelId,
     List<Map<String, dynamic>> messages,
     List<Map<String, dynamic>> tools,
-  ) =>
-      OnDeviceText.shared.stream(messages: messages, tools: tools).transform(
-            StreamTransformer.fromHandlers(
-              handleError: (error, stack, sink) => sink.addError(
-                error is LocalInferenceError
-                    ? _localException(error, capability: AICapabilityType.chat)
-                    : error,
-                stack,
-              ),
+  ) {
+    final model = OnDeviceModel.find(modelId);
+    if (model == null) {
+      return Stream.error(_localException(LocalInferenceError.modelUnavailable,
+          capability: AICapabilityType.chat));
+    }
+    return OnDeviceText(model.generate)
+        .stream(messages: messages, tools: tools)
+        .transform(
+          StreamTransformer.fromHandlers(
+            handleError: (error, stack, sink) => sink.addError(
+              error is LocalInferenceError
+                  ? _localException(error, capability: AICapabilityType.chat)
+                  : error,
+              stack,
             ),
-          );
+          ),
+        );
+  }
 
   static Future<void> _requireCloudConsent({
     AICapabilityType? scene,
@@ -1325,10 +1337,11 @@ class AIProviderFactory {
 
     if (config?.isOnDevice == true) {
       try {
-        if (!await OnDeviceModel.visionReady()) {
+        final model = OnDeviceModel.require(config!.visionModel);
+        if (!await model.visionReady()) {
           throw LocalInferenceError.modelUnavailable;
         }
-        return await OnDeviceVision.shared.extract(
+        return await OnDeviceVision.forModel(model).extract(
           image,
           onDevicePrompt ?? prompt,
         );
@@ -1457,7 +1470,9 @@ class AIProviderFactory {
     String? localeCode,
   }) async {
     if (config.isOnDevice) {
-      final ready = await OnDeviceModel.shared.ready();
+      final ready = await AIProviderManager.isOnDeviceReady(
+          AICapabilityType.text,
+          modelId: config.textModel);
       return ready
           ? (ok: true, errorCategory: null, message: null)
           : (
@@ -1646,13 +1661,15 @@ class AIProviderFactory {
       bool? speechOk;
       try {
         if (testText) {
-          await OnDeviceText.shared.test();
+          await OnDeviceText.forModel(normalizedModelId).test();
           textOk = true;
           streamOk = true;
           toolsOk = true;
         }
         if (testVision) {
-          await OnDeviceVision.shared.test();
+          await OnDeviceVision.forModel(
+                  OnDeviceModel.require(normalizedModelId))
+              .test();
           visionOk = true;
         }
         if (testSpeech) {
@@ -2175,7 +2192,7 @@ class AIProviderFactory {
   }) async {
     if (config.isOnDevice) {
       try {
-        await OnDeviceText.shared.test();
+        await OnDeviceText.forModel(config.textModel).test();
         onCapabilities?.call(await probeAgentCapabilities(config));
         return (true, null);
       } on LocalInferenceError catch (error) {
@@ -2259,7 +2276,9 @@ class AIProviderFactory {
       );
     }
     if (config.isOnDevice) {
-      final ready = await OnDeviceModel.shared.ready();
+      final ready = await AIProviderManager.isOnDeviceReady(
+          AICapabilityType.text,
+          modelId: config.textModel);
       final support = ready
           ? AgentCapabilitySupport.supported
           : AgentCapabilitySupport.unknown;
@@ -2466,7 +2485,8 @@ class AIProviderFactory {
   }) async {
     if (config.isOnDevice) {
       try {
-        await OnDeviceVision.shared.test();
+        await OnDeviceVision.forModel(OnDeviceModel.require(config.visionModel))
+            .test();
         return (true, null);
       } on LocalInferenceError catch (error) {
         return (
