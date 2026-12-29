@@ -779,10 +779,8 @@ class AccountCardBinding extends ConsumerWidget {
     final income = display.defaultIncome;
     final typeLabel = getAccountTypeLabel(context, account.type);
     final badgeParts = [
-      if (account.id == expense)
-        l.v4AssetsDefaultExpense
-      else if (account.id == income)
-        l.v4AssetsDefaultIncome,
+      if (!account.hidden && account.id == expense) l.v4AssetsDefaultExpense,
+      if (!account.hidden && account.id == income) l.v4AssetsDefaultIncome,
       if (account.excludeFromTotal) l.accountExcludedTag,
     ];
     final badge = badgeParts.isEmpty

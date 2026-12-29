@@ -12,6 +12,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1041,5 +1042,162 @@ void main() {
       expect(tester.takeException(), isNull);
       await close(tester);
     }
+  });
+
+  testWidgets('同一账户兼任默认支出和默认收入时三语小屏完整展示不截断，叠加不计入零溢出', (tester) async {
+    final bothId = await repo.createAccount(
+      ledgerId: 1,
+      name: '主力卡',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 1200,
+      excludeFromTotal: true,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('default_expense_account_id', bothId);
+    await prefs.setInt('default_income_account_id', bothId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+
+    for (final cfg in [
+      (locale: const Locale('zh'), scale: 1.0),
+      (locale: const Locale('zh'), scale: 1.4),
+      (locale: const Locale('zh', 'TW'), scale: 1.0),
+      (locale: const Locale('en'), scale: 1.0),
+      (locale: const Locale('en'), scale: 1.4),
+    ]) {
+      await open(
+        tester,
+        locale: cfg.locale,
+        size: const Size(320, 568),
+        scale: cfg.scale,
+      );
+      await ready(tester, find.byType(BeeAssetSummary));
+      final l = strings(tester);
+      final expectedBadge = [
+        getAccountTypeLabel(
+            tester.element(find.byType(AccountsPage)), 'bank_card'),
+        l.v4AssetsDefaultExpense,
+        l.v4AssetsDefaultIncome,
+        l.accountExcludedTag,
+      ].join(' · ');
+
+      final rowFinder = find.byWidgetPredicate(
+        (w) => w is BeeCompactAccountRow && w.name == '主力卡',
+      );
+      await tester.scrollUntilVisible(
+        rowFinder,
+        220,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 20,
+      );
+      await tester.pumpAndSettle();
+
+      final row = tester.widget<BeeCompactAccountRow>(rowFinder);
+      expect(row.badge, expectedBadge,
+          reason: '${cfg.locale} scale=${cfg.scale}');
+      final badgeText = find.descendant(
+        of: rowFinder,
+        matching: find.text(expectedBadge),
+      );
+      expect(badgeText, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(badgeText);
+      expect(paragraph.didExceedMaxLines, isFalse,
+          reason: '${cfg.locale} scale=${cfg.scale} 徽标不应被截断');
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    }
+  });
+
+  testWidgets('默认账户单角色与隐藏残留默认偏好时徽标展示正确', (tester) async {
+    final cashId = await repo.createAccount(
+      ledgerId: 1,
+      name: '日常现金',
+      currency: 'CNY',
+      type: 'cash',
+      initialBalance: 100,
+    );
+    final bankId = await repo.createAccount(
+      ledgerId: 1,
+      name: '工资卡',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 500,
+    );
+    final hiddenId = await repo.createAccount(
+      ledgerId: 1,
+      name: '停用账户',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 20,
+      excludeFromTotal: true,
+    );
+    await repo.setAccountHidden(hiddenId, true);
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. 仅默认支出
+    await prefs.setInt('default_expense_account_id', cashId);
+    await prefs.remove('default_income_account_id');
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    var l = strings(tester);
+    final cashOnlyExpense = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '日常现金'),
+    );
+    final bankNone = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '工资卡'),
+    );
+    expect(cashOnlyExpense.badge, contains(l.v4AssetsDefaultExpense));
+    expect(cashOnlyExpense.badge, isNot(contains(l.v4AssetsDefaultIncome)));
+    expect(bankNone.badge, isNull);
+    await close(tester);
+
+    // 2. 仅默认收入
+    await prefs.remove('default_expense_account_id');
+    await prefs.setInt('default_income_account_id', bankId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    l = strings(tester);
+    final cashNone = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '日常现金'),
+    );
+    final bankOnlyIncome = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '工资卡'),
+    );
+    expect(cashNone.badge, isNull);
+    expect(bankOnlyIncome.badge, contains(l.v4AssetsDefaultIncome));
+    expect(bankOnlyIncome.badge, isNot(contains(l.v4AssetsDefaultExpense)));
+    await close(tester);
+
+    // 3. 隐藏账户即使残留默认支出/收入偏好，也不展示默认徽标，但保留不计入标签
+    await prefs.setInt('default_expense_account_id', hiddenId);
+    await prefs.setInt('default_income_account_id', hiddenId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    l = strings(tester);
+    final section = find.byType(HiddenAccountsSectionBinding);
+    await tester.ensureVisible(section);
+    await tester.tap(
+        find.descendant(of: section, matching: find.byType(BeeMenuRow)).first);
+    await tester.pumpAndSettle();
+    final hiddenRowFinder = find.byWidgetPredicate(
+        (w) => w is BeeCompactAccountRow && w.name == '停用账户');
+    await tester.ensureVisible(hiddenRowFinder);
+    final hiddenRow = tester.widget<BeeCompactAccountRow>(hiddenRowFinder);
+    expect(hiddenRow.badge, isNot(contains(l.v4AssetsDefaultExpense)));
+    expect(hiddenRow.badge, isNot(contains(l.v4AssetsDefaultIncome)));
+    expect(hiddenRow.badge, contains(l.accountExcludedTag));
+    expect(tester.takeException(), isNull);
+    await close(tester);
   });
 }
