@@ -167,7 +167,6 @@ class VoiceBillingHelper {
           recorder: recorder,
           triggerMode: settings.triggerMode,
           silenceTimeoutMs: settings.silenceTimeoutMs,
-          localSpeech: localSpeech,
         ),
       );
     } catch (e) {
@@ -182,7 +181,6 @@ class VoiceBillingHelper {
 class _VoiceRecordingDialog extends ConsumerStatefulWidget {
   final String audioPath;
   final AudioRecorder recorder;
-  final bool localSpeech;
 
   /// 触发方式：自动检测停顿 / 按住说话
   final VoiceTriggerMode triggerMode;
@@ -195,7 +193,6 @@ class _VoiceRecordingDialog extends ConsumerStatefulWidget {
     required this.recorder,
     required this.triggerMode,
     required this.silenceTimeoutMs,
-    required this.localSpeech,
   });
 
   @override
@@ -270,11 +267,13 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     try {
+      // 本机转写和智谱等云端 ASR 都使用 16 kHz 单声道 WAV。
       await widget.recorder.start(
-        widget.localSpeech
-            ? const RecordConfig(
-                encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1)
-            : const RecordConfig(encoder: AudioEncoder.wav),
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
         path: widget.audioPath,
       );
 
