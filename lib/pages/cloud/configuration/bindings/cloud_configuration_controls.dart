@@ -11,6 +11,7 @@ import 'package:flutter_cloud_sync_icloud/flutter_cloud_sync_icloud.dart';
 import '../../../../cloud/cloud_version_policy.dart';
 import '../../../../providers/sync_providers.dart';
 import '../../../../providers/database_providers.dart';
+import '../../../../services/github/github_token_store.dart';
 import '../../../../services/system/logger_service.dart';
 import '../../../shared/dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -1167,6 +1168,7 @@ class _CloudConfigurationControlsState
         } catch (_) {
           // 忽略登出错误
         }
+        await GitHubTokenStore.setSyncedWithCloud(false);
       }
 
       // 激活新配置
