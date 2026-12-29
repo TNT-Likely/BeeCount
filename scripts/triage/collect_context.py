@@ -10,7 +10,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -559,6 +559,102 @@ def _search_candidates(
     return candidates[:max_candidates]
 
 
+_TITLE_TAG_RE = re.compile(r"^\s*(?:\[[^\]]*\]\s*)+")
+_NON_WORD_RE = re.compile(r"[\W_]+")
+
+
+def _normalize_title(text: Any) -> str:
+    """Lowercase a title and drop whitespace/punctuation; a bare ``[Bug]``-style tag yields ``""``.
+
+    Tag-only titles still exist (``[Bug]``, ``[Question]``). Left in, the bare ``bug`` /
+    ``question`` would be "contained" in every same-type title and match all of them.
+    """
+    raw = str(text or "")
+    if not _NON_WORD_RE.sub("", _TITLE_TAG_RE.sub("", raw, count=1)):
+        return ""
+    return _NON_WORD_RE.sub("", raw).lower()
+
+
+def _extract_issue_refs(body: str) -> Tuple[Set[int], Set[str]]:
+    """Return (same-repo issue numbers, lowercased ``owner/repo#N`` refs) written in a body.
+
+    Reference syntax is shared with the PR lint's linked-issue detection. HTML comments are
+    skipped so the PR template's hidden ``Closes #123`` hint never counts.
+    """
+    text = pr_lint.HTML_COMMENT_RE.sub("", body or "")
+    cross_refs = {
+        f"{match.group(1).lower()}#{int(match.group(2))}"
+        for match in pr_lint.CROSS_REPO_ISSUE_RE.finditer(text)
+    }
+    local_numbers = {int(match.group(1)) for match in pr_lint.LOCAL_ISSUE_RE.finditer(text)}
+    return local_numbers, cross_refs
+
+
+def _body_references_issue(
+    body: Any, *, body_repo: str, target_repo: str, target_number: int
+) -> bool:
+    """Check whether ``body`` (written in ``body_repo``) references ``target_repo#target_number``.
+
+    ``body_repo`` / ``target_repo`` are lowercased ``owner/repo`` names: a bare ``#N`` only
+    refers to the repo the text lives in; other repos need the ``owner/repo#N`` form.
+    """
+    if not isinstance(body, str) or not target_repo:
+        return False
+    local_numbers, cross_refs = _extract_issue_refs(body)
+    if f"{target_repo}#{target_number}" in cross_refs:
+        return True
+    return body_repo == target_repo and target_number in local_numbers
+
+
+def _is_related_open_issue(
+    candidate: Mapping[str, Any], item_meta: Mapping[str, Any]
+) -> bool:
+    """Decide whether a recalled candidate is an open Issue truly related to the current item.
+
+    Keyword recall alone is no evidence of a duplicate (``记账`` matches almost every Issue),
+    so a candidate counts only when it carries the ``duplicate`` label, shares a normalized
+    title, or cross-references the item in a body available in the context.
+    """
+    if str(candidate.get("type") or "").lower() != "issue":
+        return False
+    if str(candidate.get("state") or "").lower() != "open":
+        return False
+
+    if "duplicate" in {str(lb).strip().lower() for lb in (candidate.get("labels") or ())}:
+        return True
+
+    candidate_title = _normalize_title(candidate.get("title"))
+    item_title = _normalize_title(item_meta.get("title"))
+    if (
+        candidate_title
+        and item_title
+        and (candidate_title in item_title or item_title in candidate_title)
+    ):
+        return True
+
+    try:
+        candidate_number = int(candidate.get("number"))
+        item_number = int(item_meta.get("number"))
+    except (TypeError, ValueError):
+        return False
+    candidate_repo = str(candidate.get("github") or "").strip().lower()
+    item_repo = str(item_meta.get("github") or "").strip().lower()
+    if _body_references_issue(
+        item_meta.get("body"),
+        body_repo=item_repo,
+        target_repo=candidate_repo,
+        target_number=candidate_number,
+    ):
+        return True
+    # Recall rows carry no body today; a back-reference counts only when a body is available.
+    return _body_references_issue(
+        candidate.get("body"),
+        body_repo=candidate_repo,
+        target_repo=item_repo,
+        target_number=item_number,
+    )
+
+
 def summarize_community_signal(
     *,
     item_meta: Mapping[str, Any],
@@ -583,12 +679,14 @@ def summarize_community_signal(
         external_commenters.add(login.lower())
         external_comment_count += 1
 
-    related_open_issues = sum(
-        1
+    # Only open Issues verifiably related to this item count as duplicates; mere keyword
+    # recall does not. The recall list itself is left untouched for duplicate checking.
+    related_open_issue_refs = [
+        candidate.get("number")
         for candidate in similar_candidates
-        if str(candidate.get("type") or "").lower() == "issue"
-        and str(candidate.get("state") or "").lower() == "open"
-    )
+        if _is_related_open_issue(candidate, item_meta)
+    ]
+    related_open_issues = len(related_open_issue_refs)
     if isinstance(reactions.get("total_count"), (int, float)):
         reaction_total = int(reactions["total_count"])
     else:
@@ -619,6 +717,7 @@ def summarize_community_signal(
         "external_commenters": len(external_commenters),
         "external_comment_count": external_comment_count,
         "related_open_issues": related_open_issues,
+        "related_open_issue_refs": related_open_issue_refs,
         "reaction_total": reaction_total,
     }
 

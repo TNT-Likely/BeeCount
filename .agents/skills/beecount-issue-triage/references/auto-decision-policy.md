@@ -30,6 +30,8 @@ BeeCount 的 Issue 与外部 PR 默认走自动收口。分析结果、分级、
 - 关联的开放重复 Issue 数量
 - Issue reactions 总数（接口提供时）
 
+热度只统计当前 Issue 内的上述信号：讨论区（Discussions）里的同类帖和任何 PR（开放或已关闭）都不计入，也不据此添加 `community-signal-high` 标签。
+
 当独立反馈人数达到 3 人、评论达到 5 条，或关联开放重复 Issue 达到 2 条时，标记 `community_signal: high`，并给 Issue 添加 `community-signal-high` 标签。热度只作为同一 `P` 档内的排序依据，不能把低风险事项升级成维护者待办卡。
 
 ## 条目状态
