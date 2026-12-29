@@ -10,6 +10,7 @@ import '../../ai/providers/ai_provider_config.dart';
 class AiChatRequestOptions {
   const AiChatRequestOptions({
     this.selection,
+    this.routingSessionId,
     this.thinkingMode = AgentThinkingMode.followModel,
     this.thinkingEffort = AIThinkingEffort.high,
     this.contextWindowMode = AgentContextWindowMode.auto,
@@ -22,6 +23,9 @@ class AiChatRequestOptions {
   /// Explicit resolved provider + model for this chat request.
   /// When null, runtime resolves the current `AICapabilityType.chat` scene.
   final ResolvedAIModelSelection? selection;
+
+  /// 仅供推理服务路由使用的会话标识，跟随本次请求快照，不持久化。
+  final String? routingSessionId;
 
   /// Thinking mode applied to this request.
   final AgentThinkingMode thinkingMode;
@@ -48,6 +52,7 @@ class AiChatRequestOptions {
 
   AiChatRequestOptions copyWith({
     ResolvedAIModelSelection? selection,
+    String? routingSessionId,
     AgentThinkingMode? thinkingMode,
     AIThinkingEffort? thinkingEffort,
     AgentContextWindowMode? contextWindowMode,
@@ -59,6 +64,7 @@ class AiChatRequestOptions {
   }) {
     return AiChatRequestOptions(
       selection: selection ?? this.selection,
+      routingSessionId: routingSessionId ?? this.routingSessionId,
       thinkingMode: thinkingMode ?? this.thinkingMode,
       thinkingEffort: thinkingEffort ?? this.thinkingEffort,
       contextWindowMode: contextWindowMode ?? this.contextWindowMode,

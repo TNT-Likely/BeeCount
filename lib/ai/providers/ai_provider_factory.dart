@@ -21,6 +21,7 @@ import '../local/on_device_vision.dart';
 import '../privacy/ai_privacy_consent.dart';
 import 'ai_domestic_compliance.dart';
 import 'ai_provider_config.dart';
+import 'ai_provider_headers.dart';
 import 'ai_provider_manager.dart';
 import 'ai_provider_templates.dart';
 
@@ -105,7 +106,10 @@ class AIProviderFactory {
             : _defaultConnectTimeout);
     final effectiveSend = sendTimeout ?? _defaultSendTimeout;
     final baseUrl = _effectiveBaseUrl(config);
-    final apiKey = config.apiKey.trim();
+    final chat = AIProviderManager.currentChatRequestOptions;
+    final routingSessionId = chat?.selection?.provider.id == config.id
+        ? chat?.routingSessionId
+        : null;
     return Dio(
       BaseOptions(
         baseUrl: baseUrl,
@@ -113,7 +117,7 @@ class AIProviderFactory {
         receiveTimeout: effectiveReceive,
         sendTimeout: effectiveSend,
         headers: {
-          if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+          ...config.requestHeaders(routingSessionId: routingSessionId),
           'Content-Type': 'application/json',
         },
       ),

@@ -1078,6 +1078,40 @@ void main() {
   });
 
   group('Per-request Dio isolation & generation options', () {
+    test('OpenCode 官方网关的独立请求各带自己的会话标识，其他地址不带', () {
+      String? session(String url) {
+        final client = AIProviderFactory.createDio(AIServiceProviderConfig(
+          id: 'custom',
+          name: 'OpenCode',
+          baseUrl: url,
+          createdAt: DateTime.utc(2026),
+        ));
+        addTearDown(() => client.close(force: true));
+        return client.options.headers['x-opencode-session'] as String?;
+      }
+
+      for (final path in [
+        'zen/go/v1/',
+        'zen/v1',
+        'inference/go/openai/v1',
+        'inference/openai/v1',
+      ]) {
+        final endpoint = 'https://opencode.ai/$path';
+        final first = session(endpoint);
+        expect(first, isNotEmpty, reason: path);
+        expect(session(endpoint), isNot(first));
+      }
+      for (final other in [
+        'https://api.example.com/zen/go/v1',
+        'https://opencode.ai.example.com/zen/go/v1',
+        'https://opencode.ai/zenith/v1',
+        'http://opencode.ai/zen/go/v1',
+        'https://opencode.ai:8443/inference/go/v1',
+      ]) {
+        expect(session(other), isNull, reason: other);
+      }
+    });
+
     test('concurrent requests to different providers keep independent baseUrl and headers',
         () async {
       final configA = AIServiceProviderConfig(
