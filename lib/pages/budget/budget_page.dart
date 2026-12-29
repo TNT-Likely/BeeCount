@@ -94,7 +94,9 @@ class _BudgetPageState extends ConsumerState<BudgetPage>
                       label: l.v4RecordingRetry,
                       onPressed: () => ref.invalidate(budgetOverviewProvider))),
               data: (data) {
-                if (data == null || data.totalBudget == null) {
+                if (data == null ||
+                    (data.totalBudget == null &&
+                        data.categoryBudgets.isEmpty)) {
                   return BeeEmptyState(
                       title: l.budgetEmptyHint,
                       icon: const BeeLineIcon('Wallet', size: 48),

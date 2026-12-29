@@ -264,6 +264,46 @@ void main() {
     expect(saved.amount, 500.25);
     await close(t);
   });
+  testWidgets('新增只排除本账本已设置预算的分类，含进入编辑页后新增的预算', (t) async {
+    final other = await repo.createCategory(name: '交通', kind: 'expense');
+    await open(t, category: true);
+    await repo.createBudget(
+        ledgerId: 1, type: 'category', categoryId: parent, amount: 50);
+    await repo.createBudget(
+        ledgerId: 2, type: 'category', categoryId: other, amount: 80);
+    await t.tap(find.byType(BeeMenuRow));
+    await ready(t, find.byType(BeeChoicePicker<Category>));
+    final picker = t.widget<BeeChoicePicker<Category>>(
+        find.byType(BeeChoicePicker<Category>));
+    expect(picker.items.map((choice) => choice.value.id), [other]);
+    await close(t);
+  });
+  testWidgets('点击保存后同步落入同分类预算时阻止重复、保留金额并刷新选择器', (t) async {
+    await open(t, category: true);
+    await t.tap(find.byType(BeeMenuRow));
+    await ready(t, find.text('合成咖啡'));
+    await t.tap(find.text('合成咖啡'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '500.25');
+    final strings = l(t);
+    repo.writeGate = Completer<void>();
+    await t.tap(find.widgetWithText(BeeButton, strings.commonSave));
+    await t.pump();
+    expect(repo.creates, 1);
+    await db.customStatement(
+        "INSERT INTO budgets(ledger_id,type,category_id,amount,sync_id) VALUES(1,'category',?,80,'remote')",
+        [parent]);
+    repo.writeGate!.complete();
+    await ready(t, find.text(strings.budgetCategoryAlreadySet));
+    expect((await repo.getAllBudgets(1)).single.amount, 80);
+    final form =
+        t.widget<BeeBudgetEditorForm>(find.byType(BeeBudgetEditorForm));
+    expect(form.amountController.text, '500.25');
+    expect(form.categoryName, isNull);
+    await t.tap(find.byType(BeeMenuRow));
+    await ready(t, find.text(strings.budgetNoAvailableCategory));
+    await close(t);
+  });
   testWidgets('分类未选与零值拒绝；草稿返回完全不写', (t) async {
     await open(t, category: true);
     await t.enterText(find.byType(TextField), '0');

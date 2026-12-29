@@ -6793,6 +6793,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get budgetCategoryHint => '예산 카테고리를 선택하세요';
 
   @override
+  String get budgetCategoryAlreadySet => 'This category already has a budget. Choose another category.';
+
+  @override
+  String get budgetNoAvailableCategory => 'No budget categories available';
+
+  @override
   String get budgetStartDayLabel => '시작일';
 
   @override

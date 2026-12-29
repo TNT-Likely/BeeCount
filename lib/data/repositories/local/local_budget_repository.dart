@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
 import '../budget_repository.dart';
+import '../exceptions.dart';
 import '../../../utils/month_range.dart';
 
 const _uuid = Uuid();
@@ -43,17 +44,25 @@ class LocalBudgetRepository implements BudgetRepository {
   }) async {
     // 每条新建预算分配一个 UUID,跨设备 LWW 用。syncId 在 DB schema 上允许
     // NULL,只是为了 v22 migration 对老数据兼容;新建走这里永远填。
-    return await db.into(db.budgets).insert(
-      BudgetsCompanion.insert(
-        ledgerId: ledgerId,
-        type: d.Value(type),
-        categoryId: d.Value(categoryId),
-        amount: amount,
-        period: d.Value(period),
-        startDay: d.Value(startDay),
-        syncId: d.Value(_uuid.v4()),
-      ),
+    final row = BudgetsCompanion.insert(
+      ledgerId: ledgerId,
+      type: d.Value(type),
+      categoryId: d.Value(categoryId),
+      amount: amount,
+      period: d.Value(period),
+      startDay: d.Value(startDay),
+      syncId: d.Value(_uuid.v4()),
     );
+    if (type != 'category' || categoryId == null) {
+      return db.into(db.budgets).insert(row);
+    }
+    // 选择分类后可能又收到同步数据。检查和插入在同一事务里完成。
+    return db.transaction(() async {
+      if (await _categoryBudget(ledgerId, categoryId) != null) {
+        throw const DuplicateCategoryBudgetException();
+      }
+      return db.into(db.budgets).insert(row);
+    });
   }
 
   @override
@@ -103,22 +112,39 @@ class LocalBudgetRepository implements BudgetRepository {
     return budgets.firstOrNull;
   }
 
+  // 与 Cloud 预算列表及用量接口一致，重复项取 syncId 字典序最大的一条。
+  // 旧库缺失 syncId 时以本地 id 稳定排序，原始行仍供同步和导出使用。
+  d.SimpleSelectStatement<$BudgetsTable, Budget> _categoryQuery(int ledgerId) =>
+      db.select(db.budgets)
+        ..where((b) =>
+            b.ledgerId.equals(ledgerId) &
+            b.type.equals('category') &
+            b.categoryId.isNotNull())
+        ..orderBy([
+          (b) => d.OrderingTerm.desc(b.syncId),
+          (b) => d.OrderingTerm.desc(b.id),
+        ]);
+
+  Future<Budget?> _categoryBudget(int ledgerId, int categoryId) =>
+      (_categoryQuery(ledgerId)
+            ..where((b) => b.categoryId.equals(categoryId))
+            ..limit(1))
+          .getSingleOrNull();
+
   @override
   Future<List<Budget>> getCategoryBudgets(int ledgerId) async {
-    return await (db.select(db.budgets)
-          ..where((b) => b.ledgerId.equals(ledgerId) & b.type.equals('category') & b.enabled.equals(true)))
-        .get();
+    final rows = await _categoryQuery(ledgerId).get();
+    final seen = <int>{};
+    return [
+      for (final row in rows)
+        if (seen.add(row.categoryId!) && row.enabled) row,
+    ];
   }
 
   @override
   Future<Budget?> getBudgetByCategory(int ledgerId, int categoryId) async {
-    return await (db.select(db.budgets)
-          ..where((b) =>
-              b.ledgerId.equals(ledgerId) &
-              b.type.equals('category') &
-              b.categoryId.equals(categoryId) &
-              b.enabled.equals(true)))
-        .getSingleOrNull();
+    final row = await _categoryBudget(ledgerId, categoryId);
+    return row?.enabled == true ? row : null;
   }
 
   @override

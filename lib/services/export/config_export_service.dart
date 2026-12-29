@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' as d;
 import '../../utils/app_localizations_resolver.dart';
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
+import '../../data/repositories/exceptions.dart';
 import '../system/logger_service.dart';
 import '../../ai/privacy/ai_privacy_consent.dart';
 import '../../ai/providers/ai_constants.dart';
@@ -3064,14 +3065,18 @@ class ConfigExportService {
             }
           }
 
-          await repository.createBudget(
-            ledgerId: targetLedgerId,
-            type: item.type,
-            categoryId: categoryId,
-            amount: item.amount,
-            startDay: item.startDay,
-          );
-          importedCount++;
+          try {
+            await repository.createBudget(
+              ledgerId: targetLedgerId,
+              type: item.type,
+              categoryId: categoryId,
+              amount: item.amount,
+              startDay: item.startDay,
+            );
+            importedCount++;
+          } on DuplicateCategoryBudgetException {
+            skippedCount++;
+          }
         }
 
         logger.info('ConfigImport', '预算已导入: $importedCount条${skippedCount > 0 ? '，跳过: $skippedCount条' : ''}');

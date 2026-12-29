@@ -6,6 +6,7 @@ mixin _BudgetEditorActions on ConsumerState<BudgetEditPage> {
   late String _type;
   Category? _selected;
   bool _loading = true, _saving = false, _totalUnavailable = false;
+  bool _pickingCategory = false;
   String? _loadError, _amountError;
   List<Category> _categories = [];
   @override
@@ -55,24 +56,46 @@ mixin _BudgetEditorActions on ConsumerState<BudgetEditPage> {
   }
 
   Future<void> _pickCategory() async {
-    if (_saving || _loading || widget.budget != null) return;
+    if (_saving || _loading || _pickingCategory || widget.budget != null) {
+      return;
+    }
     final l = AppLocalizations.of(context);
-    final selected = await showBeeSheet<Category>(context,
-        title: l.budgetCategoryLabel,
-        child: BeeChoicePicker<Category>(
-            items: _categories
-                .where((c) => c.kind == 'expense' && c.parentId == null)
-                .map((c) => BeeChoice(
-                    value: c,
-                    title: CategoryUtils.getDisplayName(c.name, context),
-                    searchText: c.name,
-                    leading: RecordingCategoryIcon(category: c, size: 24)))
-                .toList(),
-            selected: _selected,
-            searchLabel: l.commonSearch,
-            emptyLabel: l.budgetCategoryHint,
-            onSelected: (value) => Navigator.pop(context, value)));
-    if (selected != null && mounted) setState(() => _selected = selected);
+    _pickingCategory = true;
+    try {
+      // 打开编辑页之后也可能有预算同步到本机，每次选分类时读当前账本。
+      final budgets =
+          await ref.read(repositoryProvider).getAllBudgets(_ledgerId);
+      if (!mounted || _saving) return;
+      final assigned = {
+        for (final b in budgets)
+          if (b.type == 'category') b.categoryId,
+      };
+      final selected = await showBeeSheet<Category>(context,
+          title: l.budgetCategoryLabel,
+          child: BeeChoicePicker<Category>(
+              items: [
+                for (final c in _categories)
+                  if (c.kind == 'expense' &&
+                      c.parentId == null &&
+                      !assigned.contains(c.id))
+                    BeeChoice(
+                        value: c,
+                        title: CategoryUtils.getDisplayName(c.name, context),
+                        searchText: c.name,
+                        leading: RecordingCategoryIcon(category: c, size: 24))
+              ],
+              selected: _selected,
+              searchLabel: l.commonSearch,
+              emptyLabel: l.budgetNoAvailableCategory,
+              onSelected: (value) => Navigator.pop(context, value)));
+      if (selected != null && mounted) setState(() => _selected = selected);
+    } catch (error) {
+      if (mounted) {
+        showBeeToast(context, '${l.commonError}: $error', tone: BeeTone.error);
+      }
+    } finally {
+      _pickingCategory = false;
+    }
   }
 
   Future<void> _guardWrite() async {
@@ -123,11 +146,16 @@ mixin _BudgetEditorActions on ConsumerState<BudgetEditPage> {
         await repo.createBudget(
             ledgerId: _ledgerId,
             type: _type,
-            categoryId: _selected?.id,
+            categoryId: _type == 'category' ? _selected?.id : null,
             amount: value,
             startDay: 1);
       }
       if (mounted) _saved(l.budgetSaveSuccess);
+    } on DuplicateCategoryBudgetException {
+      if (!mounted) return;
+      ref.read(budgetRefreshProvider.notifier).state++;
+      setState(() => _selected = null);
+      showBeeToast(context, l.budgetCategoryAlreadySet, tone: BeeTone.warning);
     } catch (error) {
       if (mounted) {
         showBeeToast(context, '${l.commonError}: $error', tone: BeeTone.error);

@@ -6775,6 +6775,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetCategoryHint => '请选择预算分类';
 
   @override
+  String get budgetCategoryAlreadySet => '该分类已有预算，请选择其他分类';
+
+  @override
+  String get budgetNoAvailableCategory => '没有可选的预算分类';
+
+  @override
   String get budgetStartDayLabel => '起始日';
 
   @override
@@ -19578,6 +19584,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get budgetCategoryHint => '請選擇預算分類';
+
+  @override
+  String get budgetCategoryAlreadySet => '此分類已有預算，請選擇其他分類';
+
+  @override
+  String get budgetNoAvailableCategory => '沒有可選的預算分類';
 
   @override
   String get budgetStartDayLabel => '起始日';

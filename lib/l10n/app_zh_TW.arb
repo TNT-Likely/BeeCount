@@ -671,6 +671,8 @@
     "budgetAmountLabel": "預算金額",
     "budgetCategoryBudgets": "分類預算",
     "budgetCategoryHint": "請選擇預算分類",
+    "budgetCategoryAlreadySet": "此分類已有預算，請選擇其他分類",
+    "budgetNoAvailableCategory": "沒有可選的預算分類",
     "budgetCategoryLabel": "選擇分類",
     "budgetDailyAvailable": "日均可用 {amount}",
     "@budgetDailyAvailable": {

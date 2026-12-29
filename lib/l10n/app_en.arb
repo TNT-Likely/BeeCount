@@ -3242,6 +3242,8 @@
   "budgetAmountHint": "Enter budget amount",
   "budgetCategoryLabel": "Select Category",
   "budgetCategoryHint": "Select budget category",
+  "budgetCategoryAlreadySet": "This category already has a budget. Choose another category.",
+  "budgetNoAvailableCategory": "No budget categories available",
   "budgetStartDayLabel": "Start Day",
   "budgetPeriodLabel": "Period",
   "budgetSaveSuccess": "Budget saved",
