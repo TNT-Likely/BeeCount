@@ -31,13 +31,13 @@ class ShareCardDialog extends StatelessWidget {
         backgroundColor: BeeCardTheme.of(context).overlay,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * .85,
+                height: MediaQuery.sizeOf(context).height * .92,
                 child: ShareCardControls(
                     year: year,
                     month: month,

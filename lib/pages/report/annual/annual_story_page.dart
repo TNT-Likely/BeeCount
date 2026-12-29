@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:beecount_business_ui/annual_report.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../../../providers.dart';
 import '../../../services/export/share_poster_service.dart';
 import 'annual_reminder.dart';
 import 'bindings/annual_story_data.dart';
+import 'bindings/annual_story_poster_qr.dart';
 
 const annualStoryAsset = 'assets/year/player.html';
 
@@ -230,17 +232,22 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     }
     final image = annualStoryPoster(message);
     if (image == null) return;
-    final box = context.findRenderObject() as RenderBox;
     _sharing = true;
     try {
-      await SharePosterService.sharePoster(image,
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-          onError: (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(AppLocalizations.of(context).commonFailed)));
-        }
-      });
+      final stamped = await stampAnnualStoryPosterQr(image);
+      if (!mounted ||
+          _covered ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          ref.read(currentLedgerIdProvider) != widget.ledgerId) {
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xCC02040A),
+        builder: (dialogContext) => _AnnualStoryPosterPreviewDialog(
+          imageBytes: stamped,
+        ),
+      );
     } finally {
       _sharing = false;
     }
@@ -317,5 +324,87 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
             if (_covered) const ColoredBox(color: _background),
           ])),
         ])));
+  }
+}
+
+class _AnnualStoryPosterPreviewDialog extends StatefulWidget {
+  const _AnnualStoryPosterPreviewDialog({required this.imageBytes});
+  final Uint8List imageBytes;
+
+  @override
+  State<_AnnualStoryPosterPreviewDialog> createState() =>
+      _AnnualStoryPosterPreviewDialogState();
+}
+
+class _AnnualStoryPosterPreviewDialogState
+    extends State<_AnnualStoryPosterPreviewDialog> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l = AppLocalizations.of(context);
+    try {
+      final result =
+          await SharePosterService.savePosterToGallery(widget.imageBytes);
+      if (!mounted) return;
+      switch (result) {
+        case SavePosterResult.success:
+          showBeeToast(context, l.annualReportSaveSuccess,
+              tone: BeeTone.success);
+          Navigator.pop(context);
+        case SavePosterResult.accessDenied:
+          showBeeToast(context, l.sharePosterPermissionDenied,
+              tone: BeeTone.warning);
+        case SavePosterResult.failed:
+          showBeeToast(context, l.sharePosterSaveFailed, tone: BeeTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _share(Rect anchor) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l = AppLocalizations.of(context);
+    try {
+      await SharePosterService.sharePoster(
+        widget.imageBytes,
+        sharePositionOrigin: anchor,
+        onError: (_) {
+          if (mounted) {
+            showBeeToast(context, l.commonFailed, tone: BeeTone.error);
+          }
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Theme(
+      data: beeTheme(
+        brightness: Brightness.dark,
+        accent: const Color(0xffffcf87),
+      ),
+      child: BeeAnnualPosterPreview(
+        title: l.annualStoryTitle,
+        closeLabel: l.commonClose,
+        saveLabel: l.sharePosterSave,
+        shareLabel: l.sharePosterShare,
+        preview: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+        busy: _busy,
+        surfaceColor: const Color(0xff080d1a),
+        canvasColor: const Color(0xff03060e),
+        onSave: _save,
+        onShare: null,
+        onShareAnchored: _share,
+        onClose: () => Navigator.pop(context),
+      ),
+    );
   }
 }

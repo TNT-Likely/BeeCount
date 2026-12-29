@@ -13341,4 +13341,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String aiChatRunPrivacySummary(String ledger) {
     return 'AI Assistant · $ledger';
   }
+
+  @override
+  String get annualSpecialBadge => 'New Year Special';
+
+  @override
+  String get annualSpecialReplayBadge => '3D Replay';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return 'Launch $year 3D orbit journey';
+  }
+
+  @override
+  String get annualSpecialSubtitle => 'Revisit your year in 3D with music and a star map';
+
+  @override
+  String get annualSpecialAction => 'Explore';
+
+  @override
+  String get annualReportPreferences => 'Annual report preferences';
 }

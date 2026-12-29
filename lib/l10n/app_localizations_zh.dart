@@ -12807,6 +12807,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String aiChatRunPrivacySummary(String ledger) {
     return 'AI 助手 · $ledger';
   }
+
+  @override
+  String get annualSpecialBadge => '跨年特别企划';
+
+  @override
+  String get annualSpecialReplayBadge => '3D 星轨回放';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return '开启 $year 沉浸式三维年度旅程';
+  }
+
+  @override
+  String get annualSpecialSubtitle => '带配乐回顾全年星轨，可保存专属年度星图';
+
+  @override
+  String get annualSpecialAction => '开启';
+
+  @override
+  String get annualReportPreferences => '年度账单偏好';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -25612,4 +25632,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String aiChatRunPrivacySummary(String ledger) {
     return 'AI 助手 · $ledger';
   }
+
+  @override
+  String get annualSpecialBadge => '跨年特別企劃';
+
+  @override
+  String get annualSpecialReplayBadge => '3D 星軌回放';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return '開啟 $year 沉浸式三維年度旅程';
+  }
+
+  @override
+  String get annualSpecialSubtitle => '帶配樂回顧全年星軌，可儲存專屬年度星圖';
+
+  @override
+  String get annualSpecialAction => '開啟';
+
+  @override
+  String get annualReportPreferences => '年度帳單偏好';
 }

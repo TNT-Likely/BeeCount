@@ -23789,6 +23789,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI Assistant · {ledger}'**
   String aiChatRunPrivacySummary(String ledger);
+
+  /// No description provided for @annualSpecialBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'New Year Special'**
+  String get annualSpecialBadge;
+
+  /// No description provided for @annualSpecialReplayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Replay'**
+  String get annualSpecialReplayBadge;
+
+  /// No description provided for @annualSpecialHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch {year} 3D orbit journey'**
+  String annualSpecialHeadline(int year);
+
+  /// No description provided for @annualSpecialSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revisit your year in 3D with music and a star map'**
+  String get annualSpecialSubtitle;
+
+  /// No description provided for @annualSpecialAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get annualSpecialAction;
+
+  /// No description provided for @annualReportPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual report preferences'**
+  String get annualReportPreferences;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -6040,5 +6040,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "annualSpecialBadge": "跨年特别企划",
+  "annualSpecialReplayBadge": "3D 星轨回放",
+  "annualSpecialHeadline": "开启 {year} 沉浸式三维年度旅程",
+  "@annualSpecialHeadline": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "annualSpecialSubtitle": "带配乐回顾全年星轨，可保存专属年度星图",
+  "annualSpecialAction": "开启",
+  "annualReportPreferences": "年度账单偏好"
 }

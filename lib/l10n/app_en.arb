@@ -7213,5 +7213,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "annualSpecialBadge": "New Year Special",
+  "annualSpecialReplayBadge": "3D Replay",
+  "annualSpecialHeadline": "Launch {year} 3D orbit journey",
+  "@annualSpecialHeadline": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "annualSpecialSubtitle": "Revisit your year in 3D with music and a star map",
+  "annualSpecialAction": "Explore",
+  "annualReportPreferences": "Annual report preferences"
 }

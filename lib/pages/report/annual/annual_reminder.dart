@@ -22,6 +22,12 @@ int? invitationYear(DateTime now, int startDay) {
   return !now.isBefore(start) && now.isBefore(end) ? now.year - 1 : null;
 }
 
+/// Whether the 3D annual story special event is featured prominently on page 1
+/// (late December through the 31-day post-close invitation window). Outside
+/// this window it tucks cleanly onto the final page and the preferences sheet.
+bool isAnnualSpecialSeason(DateTime now, int startDay) =>
+    invitationYear(now, startDay) != null || (now.month == 12 && now.day >= 15);
+
 typedef AnnualPreview = ({int entries, int active});
 
 /// The cover needs two counts only. SQLite uses the ledger/date index and the

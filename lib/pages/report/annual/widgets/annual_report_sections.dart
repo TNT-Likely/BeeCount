@@ -13,7 +13,10 @@ import '../../../../utils/report_period_elapsed.dart';
 /// Localization, currency formatting and the existing report calculations stay
 /// in App. Business UI receives only values, labels and chart proportions.
 List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
-    {required int monthStartDay, DateTime? now}) {
+    {required int monthStartDay,
+    DateTime? now,
+    Widget? firstPageFooter,
+    Widget? lastPageFooter}) {
   final l = AppLocalizations.of(context);
   final accent = Theme.of(context).colorScheme.primary;
   const incomeColor = Color(0xff23896d), expenseColor = Color(0xffd45c5c);
@@ -115,6 +118,10 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
                   value: '${data.totalRecords}${l.sharePosterUnitCount}'
                 )
               ]),
+          if (firstPageFooter != null) ...[
+            const SizedBox(height: 12),
+            firstPageFooter,
+          ],
         ])),
     section(l.annualReportInsightsTitle, l.annualReportInsightsSubtitle, [
       metric(l.annualReportAveragePerRecord, money(avgExpensePerRecord),
@@ -225,6 +232,7 @@ List<Widget> annualReportSections(BuildContext context, AnnualReportData data,
           description: l.annualReportAchievementDetailDesc(data.totalRecords),
           icon: const Icon(Icons.auto_awesome_outlined),
           unlocked: data.totalRecords >= 100),
+      if (lastPageFooter != null) lastPageFooter,
     ]),
   ];
 }
