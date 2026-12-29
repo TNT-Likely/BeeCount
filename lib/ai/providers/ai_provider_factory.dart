@@ -1433,14 +1433,9 @@ class AIProviderFactory {
     logger.debug(tag, '发起语音转文字 (${config.name}, 模型: $modelId)');
 
     final pinned = config.copyWith(audioModel: modelId);
-    final text =
-        (pinned.protocol == AIProviderProtocol.zhipu && dioOverride == null)
-            ? await _speechToTextZhipu(pinned, audio)
-            : await _speechToTextStandard(
-                pinned,
-                audio,
-                dioOverride: dioOverride,
-              );
+    final text = _useZhipuVoice(pinned, dioOverride)
+        ? await _speechToTextZhipu(pinned, audio)
+        : await _speechToTextStandard(pinned, audio, dioOverride: dioOverride);
     return (text: text, onDevice: false);
   }
 
@@ -1848,8 +1843,7 @@ class AIProviderFactory {
           _createMinimalWav(),
         );
         try {
-          if (pinned.protocol == AIProviderProtocol.zhipu &&
-              dioOverride == null) {
+          if (_useZhipuVoice(pinned, dioOverride)) {
             await _speechToTextZhipu(pinned, tempFile);
           } else {
             await _speechToTextStandard(pinned, tempFile, dioOverride: dio);
@@ -2572,11 +2566,14 @@ class AIProviderFactory {
       );
 
       try {
-        if (config.protocol == AIProviderProtocol.zhipu && dioOverride == null) {
-          await _speechToTextZhipu(config, testAudio);
+        final pinned = config.copyWith(
+          audioModel: config.modelIdForScene(AICapabilityType.speech),
+        );
+        if (_useZhipuVoice(pinned, dioOverride)) {
+          await _speechToTextZhipu(pinned, testAudio);
         } else {
           await _speechToTextStandard(
-            config,
+            pinned,
             testAudio,
             dioOverride: dioOverride,
           );
@@ -2643,7 +2640,7 @@ class AIProviderFactory {
 
   /// 创建最小的 WAV 音频（1秒静音）
   static List<int> _createMinimalWav() {
-    const sampleRate = 8000;
+    const sampleRate = 16000;
     const numSamples = sampleRate; // 1秒
     const dataSize = numSamples * 2; // 16-bit = 2 bytes per sample
     const fileSize = 36 + dataSize;
@@ -2718,6 +2715,13 @@ class AIProviderFactory {
 
     return result.data!;
   }
+
+  // 只有旧的 GLM-4-Voice 使用对话式音频输入。GLM-ASR 与其他转写
+  // 模型通过 /audio/transcriptions 上传文件，并从 text 字段读取结果。
+  static bool _useZhipuVoice(AIServiceProviderConfig config, Dio? dioOverride) =>
+      dioOverride == null &&
+      config.protocol == AIProviderProtocol.zhipu &&
+      config.audioModel.toLowerCase() == 'glm-4-voice';
 
   static Future<String> _speechToTextZhipu(
     AIServiceProviderConfig config,

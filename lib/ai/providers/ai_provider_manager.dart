@@ -1022,8 +1022,8 @@ class AIProviderManager {
     final glmTextModel = prefs.getString('ai_glm_model') ?? 'glm-4-flash';
     final glmVisionModel =
         prefs.getString('ai_glm_vision_model') ?? 'glm-4v-flash';
-    final glmAudioModel =
-        prefs.getString('ai_glm_audio_model') ?? 'glm-4-voice';
+    final glmAudioModel = prefs.getString(AIConstants.keyGlmAudioModel) ??
+        AIConstants.defaultGlmAudioModel;
 
     logger.info(_tag, '迁移智谱配置: apiKey=${glmApiKey.isNotEmpty ? "已配置" : "未配置"}');
 
