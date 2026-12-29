@@ -4,6 +4,72 @@ import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter/widgets.dart';
 
+/// Standard adaptive width breakpoints (compact < 600, medium 600–839,
+/// expanded >= 840) aligned with Material / Android WindowSizeClass & iPad
+/// multitasking sizes.
+enum BeeWindowWidthClass { compact, medium, expanded }
+
+/// Computed layout metrics for a primary/secondary dual-pane presentation.
+@immutable
+class BeeDualPaneMetrics {
+  const BeeDualPaneMetrics.single()
+      : isDualPane = false,
+        physicalSplit = false,
+        primaryBounds = null,
+        secondaryBounds = null,
+        gap = 0,
+        maxTotalWidth = double.infinity,
+        hingeMargin = 0;
+
+  const BeeDualPaneMetrics.physical({
+    required Rect this.primaryBounds,
+    required Rect this.secondaryBounds,
+    this.hingeMargin = 8,
+  })  : isDualPane = true,
+        physicalSplit = true,
+        gap = 0,
+        maxTotalWidth = double.infinity;
+
+  const BeeDualPaneMetrics.continuous({
+    required this.gap,
+    required this.maxTotalWidth,
+  })  : isDualPane = true,
+        physicalSplit = false,
+        primaryBounds = null,
+        secondaryBounds = null,
+        hingeMargin = 0;
+
+  final bool isDualPane;
+  final bool physicalSplit;
+  final Rect? primaryBounds;
+  final Rect? secondaryBounds;
+  final double gap;
+  final double maxTotalWidth;
+  final double hingeMargin;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BeeDualPaneMetrics &&
+      isDualPane == other.isDualPane &&
+      physicalSplit == other.physicalSplit &&
+      primaryBounds == other.primaryBounds &&
+      secondaryBounds == other.secondaryBounds &&
+      gap == other.gap &&
+      maxTotalWidth == other.maxTotalWidth &&
+      hingeMargin == other.hingeMargin;
+
+  @override
+  int get hashCode => Object.hash(
+        isDualPane,
+        physicalSplit,
+        primaryBounds,
+        secondaryBounds,
+        gap,
+        maxTotalWidth,
+        hingeMargin,
+      );
+}
+
 /// Root-overlay coordinates for one area of the window.
 @immutable
 class BeeWindowPane {
@@ -61,6 +127,153 @@ class BeeWindowLayout {
   /// Chosen pane, or null if there is no area clear of the separators and
   /// system padding.
   final BeeWindowPane? activePane;
+
+  /// True when display features divide the window into multiple panes or trim
+  /// an edge of the window with an opaque feature.
+  bool get isPartitioned =>
+      panes.length > 1 ||
+      (activePane != null && activePane!.bounds != windowBounds);
+
+  /// True when exactly two panes sit side-by-side across a vertical hinge/fold.
+  bool get hasVerticalSplit {
+    if (panes.length != 2) return false;
+    final a = panes[0].bounds;
+    final b = panes[1].bounds;
+    return (a.top - b.top).abs() < 1 &&
+        (a.bottom - b.bottom).abs() < 1 &&
+        (a.right <= b.left || b.right <= a.left);
+  }
+
+  /// True when exactly two panes are stacked across a horizontal fold/hinge
+  /// (tabletop posture).
+  bool get hasHorizontalSplit {
+    if (panes.length != 2) return false;
+    final a = panes[0].bounds;
+    final b = panes[1].bounds;
+    return (a.left - b.left).abs() < 1 &&
+        (a.right - b.right).abs() < 1 &&
+        a.bottom <= b.top;
+  }
+
+  /// Primary pane in reading / top-to-bottom order for a 2-pane split, or the
+  /// active pane otherwise.
+  BeeWindowPane? get primarySplitPane =>
+      (hasVerticalSplit || hasHorizontalSplit) ? panes.first : activePane;
+
+  /// Secondary pane in reading / top-to-bottom order for a 2-pane split.
+  BeeWindowPane? get secondarySplitPane =>
+      (hasVerticalSplit || hasHorizontalSplit) ? panes.last : null;
+
+  /// Keyboard-independent usable width of the active pane (or window).
+  double get effectiveWidth =>
+      activePane?.safeBounds.width ?? windowBounds.width;
+
+  /// Keyboard-independent usable height of the active pane (or window).
+  double get effectiveHeight =>
+      activePane?.safeBounds.height ?? windowBounds.height;
+
+  /// Width class of the active pane (or continuous window).
+  BeeWindowWidthClass get widthClass {
+    final w = effectiveWidth;
+    if (w >= 840) return BeeWindowWidthClass.expanded;
+    if (w >= 600) return BeeWindowWidthClass.medium;
+    return BeeWindowWidthClass.compact;
+  }
+
+  /// Returns [pane.bounds] inset by [hingeMargin] ONLY on interior edges that
+  /// adjoin a separating display feature (never outer window edges).
+  Rect hingeClearedBounds(BeeWindowPane pane, {double hingeMargin = 8}) {
+    if (hingeMargin <= 0 || pane.bounds == windowBounds) return pane.bounds;
+    final b = pane.bounds;
+    final left = b.left > windowBounds.left ? b.left + hingeMargin : b.left;
+    final top = b.top > windowBounds.top ? b.top + hingeMargin : b.top;
+    final right =
+        b.right < windowBounds.right ? b.right - hingeMargin : b.right;
+    final bottom =
+        b.bottom < windowBounds.bottom ? b.bottom - hingeMargin : b.bottom;
+    if (right <= left || bottom <= top) return b;
+    return Rect.fromLTRB(left, top, right, bottom);
+  }
+
+  /// Returns [pane.safeBounds] intersected with [hingeClearedBounds].
+  Rect hingeClearedSafeBounds(BeeWindowPane pane, {double hingeMargin = 8}) =>
+      _within(hingeClearedBounds(pane, hingeMargin: hingeMargin),
+          pane.safeBounds);
+
+  /// Finds the pane containing or closest to [anchor], falling back to
+  /// [activePane].
+  BeeWindowPane? paneForAnchor(Offset? anchor) {
+    if (anchor == null ||
+        !anchor.isFinite ||
+        !windowBounds.contains(anchor) ||
+        panes.isEmpty) {
+      return activePane;
+    }
+    return _select(panes, anchor, activePane?.bounds, Size.zero) ?? activePane;
+  }
+
+  /// Evaluates whether a page can present a dual-pane layout either across a
+  /// vertical physical hinge or on a continuous wide window (unfolded foldable,
+  /// iPad portrait/landscape, tablet/desktop).
+  BeeDualPaneMetrics resolveDualPane({
+    required double minPrimaryWidth,
+    required double minSecondaryWidth,
+    double minHeight = 480,
+    double gap = 16,
+    double maxTotalWidth = 1200,
+    double hingeMargin = 8,
+    bool enabled = true,
+  }) {
+    if (!enabled || windowBounds.isEmpty) {
+      return const BeeDualPaneMetrics.single();
+    }
+    if (hasVerticalSplit) {
+      final p0 = panes[0];
+      final p1 = panes[1];
+      final c0 = hingeClearedBounds(p0, hingeMargin: hingeMargin);
+      final c1 = hingeClearedBounds(p1, hingeMargin: hingeMargin);
+      final s0 = _within(c0, p0.safeBounds);
+      final s1 = _within(c1, p1.safeBounds);
+      if (s0.width >= minPrimaryWidth &&
+          s1.width >= minSecondaryWidth &&
+          math.min(s0.height, s1.height) >= minHeight) {
+        return BeeDualPaneMetrics.physical(
+          primaryBounds: c0,
+          secondaryBounds: c1,
+          hingeMargin: hingeMargin,
+        );
+      }
+      return const BeeDualPaneMetrics.single();
+    }
+    if (!isPartitioned && activePane != null) {
+      final safe = activePane!.safeBounds;
+      if (safe.width >= minPrimaryWidth + gap + minSecondaryWidth &&
+          safe.height >= minHeight) {
+        return BeeDualPaneMetrics.continuous(
+          gap: gap,
+          maxTotalWidth: maxTotalWidth,
+        );
+      }
+    }
+    return const BeeDualPaneMetrics.single();
+  }
+
+  /// Evaluates whether a horizontal half-opened fold has enough clear upper and
+  /// lower room (not occluded by the IME) for tabletop split mode (e.g. M1
+  /// attachment preview above, controls below).
+  bool canUseTabletopSplit({
+    double minUpperHeight = 140,
+    double minLowerHeight = 132,
+    double hingeMargin = 8,
+    bool enabled = true,
+  }) {
+    if (!enabled || !hasHorizontalSplit) return false;
+    final upper = hingeClearedSafeBounds(panes[0], hingeMargin: hingeMargin);
+    final lowerBounds = hingeClearedBounds(panes[1], hingeMargin: hingeMargin);
+    final lowerVisible = _within(lowerBounds, panes[1].visibleBounds);
+    return upper.height >= minUpperHeight &&
+        lowerVisible.height >= minLowerHeight;
+  }
 
   /// Resolves geometry without choosing app-specific width or height classes.
   ///

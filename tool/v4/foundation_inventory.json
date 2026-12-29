@@ -899,6 +899,43 @@
         "dark"
       ],
       "sampleCoverage": "组件示例可达；原生验收与当前回归分别记录，不由清单推断。"
+    },
+    {
+      "component": "BeeWindowHost",
+      "cases": [
+        25
+      ],
+      "supportedStates": [
+        "continuous",
+        "vertical-hinge",
+        "horizontal-fold",
+        "p1-only-config"
+      ],
+      "sampleCoverage": "自适应窗口与分栏基础示例可达；原生折叠屏与 iPad 验收分别记录。"
+    },
+    {
+      "component": "BeeActivePane",
+      "cases": [
+        25
+      ],
+      "supportedStates": [
+        "compact-passthrough",
+        "comfortable-max-width",
+        "hinge-avoidance"
+      ],
+      "sampleCoverage": "单栏限宽与活动分区避让示例可达；原生折叠屏与 iPad 验收分别记录。"
+    },
+    {
+      "component": "BeeTwoPane",
+      "cases": [
+        25
+      ],
+      "supportedStates": [
+        "single-pane-fallback",
+        "continuous-dual-pane",
+        "physical-hinge-dual-pane"
+      ],
+      "sampleCoverage": "连续宽屏与物理铰链双栏示例可达；原生折叠屏与 iPad 验收分别记录。"
     }
   ]
 }

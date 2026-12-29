@@ -17,11 +17,15 @@ class V4PageScaffold extends ConsumerStatefulWidget {
       this.backgroundColor,
       this.bottomNavigationBar,
       this.locallyComposedSkin = false,
-      this.profileHeaderSkin = false});
+      this.profileHeaderSkin = false,
+      this.widthPolicy = BeePageWidthPolicy.comfortable,
+      this.maxContentWidth = 720});
   final Widget body;
   final Color? backgroundColor;
   final Widget? bottomNavigationBar;
   final bool locallyComposedSkin, profileHeaderSkin;
+  final BeePageWidthPolicy widthPolicy;
+  final double maxContentWidth;
   @override
   ConsumerState<V4PageScaffold> createState() => _V4PageScaffoldState();
 }
@@ -130,11 +134,18 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                               enabled: skin != null,
                               opacity: ref.watch(skinCardOpacityProvider),
                               blur: ref.watch(skinCardBlurProvider),
-                              child: Scaffold(
-                                  backgroundColor: Colors.transparent,
-                                  bottomNavigationBar:
-                                      widget.bottomNavigationBar,
-                                  body: widget.body)),
+                              child: BeeActivePane(
+                                  avoidPartition: widget.widthPolicy !=
+                                      BeePageWidthPolicy.fullWidth,
+                                  maxWidth: widget.widthPolicy ==
+                                          BeePageWidthPolicy.comfortable
+                                      ? widget.maxContentWidth
+                                      : null,
+                                  child: Scaffold(
+                                      backgroundColor: Colors.transparent,
+                                      bottomNavigationBar:
+                                          widget.bottomNavigationBar,
+                                      body: widget.body))),
                         ])))));
   }
 }

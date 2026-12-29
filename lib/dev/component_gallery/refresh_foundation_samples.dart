@@ -226,7 +226,36 @@ class _SystemBarsSampleState extends State<SystemBarsSample> {
                                 color:
                                     Theme.of(ctx).colorScheme.onSurface)))))),
         const Text('局部示例不覆盖整页；真实默认样式由 App 根部提供，旧页头可继续覆写。',
-            style: TextStyle(fontSize: 11))
+            style: TextStyle(fontSize: 11)),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 120,
+          child: BeeWindowHost(
+            child: BeeActivePane(
+              maxWidth: 720,
+              child: BeeTwoPane(
+                metrics: const BeeDualPaneMetrics.continuous(
+                  gap: 12,
+                  maxTotalWidth: 1200,
+                ),
+                primary: BeeSurface(
+                  child: Center(
+                    child: Text('主栏',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface)),
+                  ),
+                ),
+                secondary: BeeSurface(
+                  child: Center(
+                    child: Text('次栏',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ]);
 }
 

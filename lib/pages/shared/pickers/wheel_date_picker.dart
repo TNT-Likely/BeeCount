@@ -43,15 +43,16 @@ class _WheelDatePickerState extends State<WheelDatePicker> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BeeDateWheels(
-                value: date,
-                minYear: 2000,
-                maxYear: 2100,
-                minimum: widget.minDate,
-                maximum: widget.maxDate,
-                showMonth: widget.mode != WheelDatePickerMode.y,
-                showDay: widget.mode == WheelDatePickerMode.ymd,
-                onChanged: (v) => setState(() => date = v)),
+            Flexible(
+                child: BeeDateWheels(
+                    value: date,
+                    minYear: 2000,
+                    maxYear: 2100,
+                    minimum: widget.minDate,
+                    maximum: widget.maxDate,
+                    showMonth: widget.mode != WheelDatePickerMode.y,
+                    showDay: widget.mode == WheelDatePickerMode.ymd,
+                    onChanged: (v) => setState(() => date = v))),
             const SizedBox(height: 16),
             BeeButton(
                 label: widget.confirmLabel ??
@@ -65,9 +66,11 @@ Future<DateTime?> showWheelDatePicker(BuildContext context,
         WheelDatePickerMode mode = WheelDatePickerMode.ymd,
         DateTime? minDate,
         DateTime? maxDate,
-        String? confirmLabel}) =>
+        String? confirmLabel,
+        Offset? anchorPoint}) =>
     showBeeSheet<DateTime>(context,
         title: AppLocalizations.of(context).homeSelectDate,
+        anchorPoint: anchorPoint,
         child: WheelDatePicker(
             initial: initial,
             mode: mode,
@@ -77,26 +80,32 @@ Future<DateTime?> showWheelDatePicker(BuildContext context,
 
 /// Preserve the original two-step, second-precision workflow and cancel semantics.
 Future<DateTime?> showWheelDateTimePicker(BuildContext context,
-    {required DateTime initial, DateTime? maxDate}) async {
+    {required DateTime initial, DateTime? maxDate, Offset? anchorPoint}) async {
+  final resolvedAnchor =
+      BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint);
   final date = await showWheelDatePicker(context,
       initial: initial,
       maxDate: maxDate,
-      confirmLabel: AppLocalizations.of(context).commonNext);
+      confirmLabel: AppLocalizations.of(context).commonNext,
+      anchorPoint: resolvedAnchor);
   if (date == null || !context.mounted) return null;
   var time = TimeOfDay.fromDateTime(initial);
   var second = initial.second;
   final clock = await showBeeSheet<DateTime>(context,
       title: AppLocalizations.of(context).commonSelectTime,
+      anchorPoint: resolvedAnchor,
       child: StatefulBuilder(
           builder: (ctx, update) => Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    BeeTimeWheels(
-                        value: time,
-                        second: second,
-                        onChanged: (v) => update(() => time = v),
-                        onSecondChanged: (v) => update(() => second = v)),
+                    Flexible(
+                        child: BeeTimeWheels(
+                            value: time,
+                            second: second,
+                            onChanged: (v) => update(() => time = v),
+                            onSecondChanged: (v) =>
+                                update(() => second = v))),
                     const SizedBox(height: 16),
                     BeeButton(
                         label: AppLocalizations.of(ctx).commonConfirm,

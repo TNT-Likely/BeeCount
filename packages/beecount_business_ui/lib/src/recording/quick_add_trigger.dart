@@ -1,8 +1,9 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:beecount_ui/beecount_ui.dart';
-import 'quick_add_fan.dart';
+
 import '../shared/action_menu.dart';
+import 'quick_add_fan.dart';
 
 /// Short tap records normally. Hold 480 ms, slide and release selects a target;
 /// releasing outside cancels. The visible menu also supports keyboard/screen readers.
@@ -26,30 +27,76 @@ class BeeQuickAddTrigger extends StatefulWidget {
   State<BeeQuickAddTrigger> createState() => _BeeQuickAddTriggerState();
 }
 
-class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger> {
+class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger>
+    with WidgetsBindingObserver {
   OverlayEntry? overlay;
   String? hover;
   final anchor = GlobalKey();
-  Offset? origin;
+  BeeQuickAddFanGeometry? geometry;
+  bool _gestureCancelled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (overlay != null) {
+      _gestureCancelled = true;
+      close();
+      widget.onCancel?.call();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && overlay != null) {
+      _gestureCancelled = true;
+      close();
+      widget.onCancel?.call();
+    }
+  }
+
   void close() {
     overlay?.remove();
     overlay?.dispose();
     overlay = null;
     hover = null;
-    origin = null;
+    geometry = null;
+  }
+
+  Rect _resolvePaneBounds(Offset buttonCenter, Size overlaySize) {
+    final layout = BeeWindowScope.layoutOf(context);
+    if (layout.isPartitioned) {
+      final pane = layout.paneForAnchor(buttonCenter);
+      if (pane != null) return layout.hingeClearedBounds(pane);
+    }
+    return Offset.zero & overlaySize;
   }
 
   void open() {
     if (overlay != null) return;
+    _gestureCancelled = false;
     final box = anchor.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    origin = BeeQuickAddFan.safeOrigin(
-        box.localToGlobal(Offset.zero) +
-            Offset(box.size.width / 2, box.size.height / 2),
-        MediaQuery.sizeOf(context));
+    final overlayState = Overlay.of(context);
+    final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
+    final overlaySize = overlayBox?.size ?? MediaQuery.sizeOf(context);
+    final globalCenter = box.localToGlobal(box.size.center(Offset.zero));
+    final localCenter =
+        overlayBox != null ? overlayBox.globalToLocal(globalCenter) : globalCenter;
+    final paneBounds = _resolvePaneBounds(globalCenter, overlaySize);
+    geometry = BeeQuickAddFan.resolveGeometry(
+      anchor: localCenter,
+      paneBounds: paneBounds,
+      actionCount: widget.actions.length,
+    );
     overlay = OverlayEntry(
         builder: (context) => BeeQuickAddFan(
-            origin: origin!,
+            origin: geometry!.origin,
+            paneBounds: geometry!.paneBounds,
             actions: widget.actions,
             title: widget.menuLabel,
             hint: widget.hint,
@@ -63,18 +110,18 @@ class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger> {
               close();
               widget.onCancel?.call();
             }));
-    Overlay.of(context).insert(overlay!);
+    overlayState.insert(overlay!);
   }
 
   void move(Offset position) {
-    String? next;
-    if (origin == null) return;
-    for (var i = 0; i < widget.actions.length && i < 3; i++) {
-      if ((position - BeeQuickAddFan.centerFor(origin!, i)).distance <= 27) {
-        next = widget.actions[i].id;
-        break;
-      }
-    }
+    if (_gestureCancelled || geometry == null) return;
+    final overlayBox = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final localPos =
+        overlayBox != null ? overlayBox.globalToLocal(position) : position;
+    final hit = geometry!.hitTest(localPos);
+    final next = (hit != null && hit < widget.actions.length)
+        ? widget.actions[hit].id
+        : null;
     if (hover != next) {
       hover = next;
       overlay?.markNeedsBuild();
@@ -82,6 +129,11 @@ class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger> {
   }
 
   void end() {
+    if (_gestureCancelled) {
+      _gestureCancelled = false;
+      close();
+      return;
+    }
     final id = hover;
     close();
     if (id == null) {
@@ -93,6 +145,7 @@ class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     close();
     super.dispose();
   }
@@ -117,6 +170,7 @@ class _BeeQuickAddTriggerState extends State<BeeQuickAddTrigger> {
                             (event) => move(event.globalPosition);
                         instance.onLongPressEnd = (_) => end();
                         instance.onLongPressCancel = () {
+                          _gestureCancelled = true;
                           close();
                           widget.onCancel?.call();
                         };

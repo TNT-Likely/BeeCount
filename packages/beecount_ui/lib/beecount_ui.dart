@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'src/page_material.dart';
 import 'src/surface_scope.dart';
 export 'src/adaptive/window_layout.dart';
+export 'src/adaptive/window_scope.dart';
 export 'src/line_icon.dart';
 export 'src/line_chart.dart';
 export 'src/column_chart.dart';

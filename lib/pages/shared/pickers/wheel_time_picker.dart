@@ -16,8 +16,10 @@ class _WheelTimePickerState extends State<WheelTimePicker> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BeeTimeWheels(
-                value: value, onChanged: (v) => setState(() => value = v)),
+            Flexible(
+                child: BeeTimeWheels(
+                    value: value,
+                    onChanged: (v) => setState(() => value = v))),
             const SizedBox(height: 16),
             BeeButton(
                 label: AppLocalizations.of(context).commonConfirm,
@@ -26,7 +28,8 @@ class _WheelTimePickerState extends State<WheelTimePicker> {
 }
 
 Future<TimeOfDay?> showWheelTimePicker(BuildContext context,
-        {required TimeOfDay initial}) =>
+        {required TimeOfDay initial, Offset? anchorPoint}) =>
     showBeeSheet<TimeOfDay>(context,
         title: AppLocalizations.of(context).commonSelectTime,
+        anchorPoint: anchorPoint,
         child: WheelTimePicker(initial: initial));
