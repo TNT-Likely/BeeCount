@@ -285,5 +285,133 @@ void main() {
         expect(layout.activePane, isNull);
       }
     });
+
+    test('resolves dual-pane metrics across phone, foldable, and iPad sizes',
+        () {
+      // Compact phone -> single pane
+      final phone = BeeWindowLayout.resolve(windowSize: const Size(390, 844));
+      expect(phone.widthClass, BeeWindowWidthClass.compact);
+      expect(
+        phone
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 320)
+            .isDualPane,
+        isFalse,
+      );
+
+      // Unfolded flat foldable 674x840 -> Home dual-pane, Insights/Assets single
+      final flatFold = resolve();
+      expect(flatFold.widthClass, BeeWindowWidthClass.medium);
+      expect(
+        flatFold
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 320)
+            .isDualPane,
+        isTrue,
+      );
+      expect(
+        flatFold
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 360)
+            .isDualPane,
+        isFalse,
+      );
+      expect(
+        flatFold
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 384)
+            .isDualPane,
+        isFalse,
+      );
+
+      // Vertical hinge 674x840 (331 | 12 | 331 -> 323 | 323 after 8dp hinge margin)
+      final hinged = resolve(features: const [bookHinge]);
+      expect(hinged.isPartitioned, isTrue);
+      expect(hinged.hasVerticalSplit, isTrue);
+      final homePhysical = hinged.resolveDualPane(
+        minPrimaryWidth: 320,
+        minSecondaryWidth: 320,
+      );
+      expect(homePhysical.isDualPane, isTrue);
+      expect(homePhysical.physicalSplit, isTrue);
+      expect(homePhysical.primaryBounds, const Rect.fromLTRB(0, 0, 323, 840));
+      expect(
+          homePhysical.secondaryBounds, const Rect.fromLTRB(351, 0, 674, 840));
+      expect(
+        hinged
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 360)
+            .isDualPane,
+        isFalse,
+      );
+
+      // iPad sizes (mini, 11", 13") -> all three dual-pane, capped at 1200dp
+      for (final size in const [
+        Size(744, 1133),
+        Size(834, 1194),
+        Size(1024, 1366),
+        Size(1366, 1024),
+      ]) {
+        final ipad = BeeWindowLayout.resolve(windowSize: size);
+        for (final minSec in const [320.0, 360.0, 384.0]) {
+          final m = ipad.resolveDualPane(
+            minPrimaryWidth: 320,
+            minSecondaryWidth: minSec,
+          );
+          expect(m.isDualPane, isTrue, reason: '$size minSec=$minSec');
+          expect(m.physicalSplit, isFalse);
+          expect(m.maxTotalWidth, 1200);
+        }
+      }
+
+      // iPad Slide Over / Split View 1/3 -> single pane
+      for (final size in const [Size(320, 1024), Size(375, 1024)]) {
+        final narrow = BeeWindowLayout.resolve(windowSize: size);
+        expect(
+          narrow
+              .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 320)
+              .isDualPane,
+          isFalse,
+        );
+      }
+
+      // Short landscape 840x337 -> height < 480 disables dual-pane tabs
+      final shortLandscape =
+          BeeWindowLayout.resolve(windowSize: const Size(840, 337));
+      expect(
+        shortLandscape
+            .resolveDualPane(minPrimaryWidth: 320, minSecondaryWidth: 320)
+            .isDualPane,
+        isFalse,
+      );
+    });
+
+    test('evaluates M1 tabletop split and degrades when IME crowds lower pane',
+        () {
+      final tabletop = resolve(features: const [tabletopFold]);
+      expect(tabletop.hasHorizontalSplit, isTrue);
+      expect(tabletop.canUseTabletopSplit(), isTrue);
+      expect(tabletop.canUseTabletopSplit(enabled: false), isFalse);
+
+      final imeCrowded = resolve(
+        features: const [tabletopFold],
+        insets: const EdgeInsets.only(bottom: 320),
+      );
+      expect(imeCrowded.canUseTabletopSplit(), isFalse);
+    });
+
+    test('parses BEECOUNT_DUAL_PANES allowlist and p1-only rollback cleanly',
+        () {
+      expect(BeeAdaptiveConfig.parse(''), const BeeAdaptiveConfig(
+        homeDualPane: false,
+        insightsDualPane: false,
+        assetsDualPane: false,
+        tabletopViewer: true,
+      ));
+      expect(BeeAdaptiveConfig.parse('none', tabletopViewer: false),
+          const BeeAdaptiveConfig.p1Only());
+      expect(BeeAdaptiveConfig.parse('home'), const BeeAdaptiveConfig(
+        homeDualPane: true,
+        insightsDualPane: false,
+        assetsDualPane: false,
+      ));
+      expect(BeeAdaptiveConfig.parse('home, insights, assets'),
+          const BeeAdaptiveConfig.all());
+    });
   });
 }

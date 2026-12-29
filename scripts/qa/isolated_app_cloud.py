@@ -436,9 +436,11 @@ def prepare(args):
                         with run_lock(root):
                             _, manifest = load_run(root)
                             if args.app_only:
+                                profile = getattr(args, 'device_profile', 'iphone') or 'iphone'
                                 if (manifest.get('mode') == 'app-only'
                                         and manifest.get('runtime') == args.runtime
                                         and manifest.get('scenario') == args.scenario
+                                        and (manifest.get('device_profile') or 'iphone') == profile
                                         and manifest.get('udid')):
                                     device(manifest)
                                     manifest['app_repo'] = str(app_repo)
@@ -513,8 +515,11 @@ def prepare_new(args, *, app_repo=None):
         seed['round_id'] = round_id
         if args.app_only:
             devices = json.loads(command(['xcrun', 'simctl', 'list', 'devices', '-j']))['devices']
+            profile = getattr(args, 'device_profile', 'iphone') or 'iphone'
             seed.update(
                 mode='app-only', runtime=args.runtime, device_name=f'BeeCount-QA-{run_id}',
+                device_profile=profile,
+                device_type=resolve_device_type(profile),
                 protected_udids=[d['udid'] for group in devices.values() for d in group],
                 app_sha=command(['git', '-C', app_repo, 'rev-parse', 'HEAD']),
                 **skill_identity,
@@ -627,9 +632,37 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity, *,
     print(f'New simulator: {manifest["udid"]}; local Cloud: {manifest["cloud_origin"]}', flush=True)
 
 
+def resolve_device_type(profile='iphone'):
+    if profile == 'iphone':
+        return 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro'
+    if profile == 'ipad':
+        raw = json.loads(command(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))
+        types = raw.get('devicetypes', [])
+        preferred = (
+            'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB',
+            'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-16GB',
+            'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB',
+            'com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4',
+        )
+        available = {item.get('identifier') for item in types}
+        for candidate in preferred:
+            if candidate in available:
+                return candidate
+        for item in types:
+            ident = item.get('identifier', '')
+            if 'SimDeviceType.iPad' in ident:
+                return ident
+        raise ValueError('No iPad simulator device type available on this host')
+    raise ValueError(f'Unsupported iOS device profile: {profile}')
+
+
 def create_simulator(root, manifest, *, directory=None, round_id=None):
+    device_type = manifest.get('device_type') or resolve_device_type(
+        manifest.get('device_profile', 'iphone')
+    )
+    manifest['device_type'] = device_type
     manifest['udid'] = command(['xcrun', 'simctl', 'create', manifest['device_name'],
-                                'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro',
+                                device_type,
                                 manifest['runtime']])
     _persist_manifest(root, manifest, directory=directory, round_id=round_id)
     device(manifest)
@@ -1559,6 +1592,8 @@ def main():
     parser.add_argument('--skill-dir', help='QA skill directory; defaults to the App project .agents/skills')
     parser.add_argument('--skill-repo', help='Legacy skill repository lookup; prefer the project default or --skill-dir')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-26-5')
+    parser.add_argument('--device-profile', choices=('iphone', 'ipad'), default='iphone',
+                        help='iOS simulator profile (iphone default; ipad for iPad multitasking QA)')
     parser.add_argument('--flutter', default=shutil.which('flutter'))
     add_round_arguments(parser)
     args = parser.parse_args()

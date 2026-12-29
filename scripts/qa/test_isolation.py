@@ -493,6 +493,26 @@ class IsolationTests(unittest.TestCase):
                 open_app_only.assert_called_once()
                 run_fn.assert_not_called()
 
+    def test_resolve_device_type_supports_iphone_and_ipad_profiles(self):
+        self.assertEqual(
+            qa.resolve_device_type('iphone'),
+            'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro',
+        )
+        fake_types = json.dumps({
+            'devicetypes': [
+                {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro'},
+                {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB'},
+                {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4'},
+            ]
+        })
+        with patch.object(qa, 'command', return_value=fake_types):
+            self.assertEqual(
+                qa.resolve_device_type('ipad'),
+                'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB',
+            )
+        with self.assertRaises(ValueError):
+            qa.resolve_device_type('unknown-profile')
+
 
 if __name__ == '__main__':
     unittest.main()
