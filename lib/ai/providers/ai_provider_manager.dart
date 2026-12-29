@@ -348,7 +348,49 @@ class AIProviderManager {
         await AiPrivacyConsentStore.revokeForProvider(provider.id);
       }
 
+      await _clearStaleModelBindingsForProvider(provider);
+
       logger.info(_tag, '更新服务商: ${provider.name}');
+    }
+  }
+
+  static Future<void> _clearStaleModelBindingsForProvider(
+    AIServiceProviderConfig provider,
+  ) async {
+    final binding = await getCapabilityBinding();
+    var updated = binding;
+    var needUpdate = false;
+
+    bool isModelStale(AICapabilityType scene, String? modelId) {
+      final trimmed = modelId?.trim() ?? '';
+      if (trimmed.isEmpty) return false;
+      final matched = provider.findSavedModel(trimmed);
+      return matched == null || !matched.supportsScene(scene);
+    }
+
+    if (binding.chatProviderId == provider.id &&
+        isModelStale(AICapabilityType.chat, binding.chatModelId)) {
+      updated = updated.copyWith(clearChatModelId: true);
+      needUpdate = true;
+    }
+    if (binding.textProviderId == provider.id &&
+        isModelStale(AICapabilityType.text, binding.textModelId)) {
+      updated = updated.copyWith(clearTextModelId: true);
+      needUpdate = true;
+    }
+    if (binding.visionProviderId == provider.id &&
+        isModelStale(AICapabilityType.vision, binding.visionModelId)) {
+      updated = updated.copyWith(clearVisionModelId: true);
+      needUpdate = true;
+    }
+    if (binding.speechProviderId == provider.id &&
+        isModelStale(AICapabilityType.speech, binding.speechModelId)) {
+      updated = updated.copyWith(clearSpeechModelId: true);
+      needUpdate = true;
+    }
+
+    if (needUpdate) {
+      await saveCapabilityBinding(updated);
     }
   }
 
@@ -373,7 +415,10 @@ class AIProviderManager {
 
     // 清理本机缓存的发现目录、测速诊断与单场景隐私授权
     await AIModelDiscoveryService.clearCacheForProvider(id);
-    await AiPrivacyConsentStore.revokeForProvider(id);
+    await AiPrivacyConsentStore.revokeForProvider(
+      id,
+      requireReconfirm: false,
+    );
 
     // 如果删除的服务商正在使用，清理对应场景绑定
     final binding = await getCapabilityBinding();
@@ -419,29 +464,58 @@ class AIProviderManager {
 
   /// 检查四场景当前生效绑定中，哪些场景引用了指定 [providerId]
   /// （若提供 [modelId]，则进一步按模型 ID 过滤）。
+  ///
+  /// - 检查移除单个模型（[modelId] 非空）或 [ignoreUnconfigured] 为真时，若该服务商尚未有效配置
+  ///   （例如全新安装未填 API Key 的默认 `zhipu_glm`），直接返回空列表不阻断模型整理。
+  /// - 若传入 [draftProvider] 且某场景为隐式默认模型（`binding.modelIdFor(scene)` 为空），
+  ///   且移除 [modelId] 后 [draftProvider.effectiveModels] 中仍有其他支持该场景的模型，
+  ///   则允许移除旧默认模型而不拦截。
   static Future<List<AICapabilityType>> scenesUsingProvider(
     String providerId, {
     String? modelId,
+    AIServiceProviderConfig? draftProvider,
+    bool ignoreUnconfigured = false,
   }) async {
     final binding = await getEffectiveCapabilityBinding();
     final normalizedModel = modelId?.trim();
-    AIServiceProviderConfig? provider;
-    if (normalizedModel != null && normalizedModel.isNotEmpty) {
-      provider = providerId == AIServiceProviderConfig.onDeviceId
+    final checkingSpecificModel =
+        normalizedModel != null && normalizedModel.isNotEmpty;
+
+    AIServiceProviderConfig? savedProvider;
+    if (checkingSpecificModel || ignoreUnconfigured) {
+      savedProvider = providerId == AIServiceProviderConfig.onDeviceId
           ? onDeviceConfig
           : await getProvider(providerId);
+    }
+    final provider = draftProvider ?? savedProvider;
+
+    if (checkingSpecificModel || ignoreUnconfigured) {
+      if (provider == null || !provider.isValid) {
+        return const <AICapabilityType>[];
+      }
+      if (savedProvider != null && !savedProvider.isValid) {
+        return const <AICapabilityType>[];
+      }
     }
 
     final affected = <AICapabilityType>[];
     for (final scene in AICapabilityType.values) {
       if (binding.providerIdFor(scene) != providerId) continue;
-      if (normalizedModel != null && normalizedModel.isNotEmpty) {
+      if (checkingSpecificModel) {
         final explicitModel = binding.modelIdFor(scene)?.trim();
-        final resolvedModel =
-            (explicitModel != null && explicitModel.isNotEmpty)
-                ? explicitModel
-                : (provider?.modelIdForScene(scene) ?? '');
+        final hasExplicitModel =
+            explicitModel != null && explicitModel.isNotEmpty;
+        final resolvedModel = hasExplicitModel
+            ? explicitModel
+            : (provider?.modelIdForScene(scene) ?? '');
         if (resolvedModel != normalizedModel) continue;
+        if (!hasExplicitModel && draftProvider != null) {
+          final hasAlternative = draftProvider.effectiveModels.any(
+            (entry) =>
+                entry.id != normalizedModel && entry.supportsScene(scene),
+          );
+          if (hasAlternative) continue;
+        }
       }
       affected.add(scene);
     }
@@ -606,7 +680,9 @@ class AIProviderManager {
           try {
             final incoming = AIServiceProviderConfig.fromJson(item);
             final previous = previousById[incoming.id];
-            if (previous != null) {
+            if (previous == null) {
+              await AiPrivacyConsentStore.revokeForProvider(incoming.id);
+            } else {
               final urlChanged =
                   previous.baseUrl.trim() != incoming.baseUrl.trim();
               final keyChanged = previous.apiKey != incoming.apiKey;

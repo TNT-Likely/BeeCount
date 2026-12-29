@@ -26,8 +26,11 @@ import 'package:beecount/agent/tools/local_agent_tools.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/pages/ai/ai_chat_page.dart';
+import 'package:beecount/pages/ai/chat/bindings/ai_chat_controls.dart';
+import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
 import 'package:beecount/providers/database_providers.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
@@ -1409,6 +1412,7 @@ void main() {
     double scale = 1,
     Brightness brightness = Brightness.light,
     Locale locale = const Locale('zh'),
+    List<NavigatorObserver> navigatorObservers = const [],
   }) {
     return UncontrolledProviderScope(
       container: container,
@@ -1416,6 +1420,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
+        navigatorObservers: navigatorObservers,
         theme: beeTheme(brightness: brightness),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
@@ -2035,6 +2040,419 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      '聊天页打开任务中心时进入遮挡态(detach)，期间完成标记未读并发提醒，点返回对话仅 pop 回到原聊天页不叠栈',
+      (tester) async {
+    await repository.createLedger(name: '遮挡态验收');
+    final model = _StreamingQueryModel();
+    addTearDown(() {
+      if (!model.answer.isCompleted) {
+        model.answer.complete(const core.AgentTurn.finalText('兜底完成'));
+      }
+    });
+    final container = createLifecycleContainer(model: model);
+    addTearDown(container.dispose);
+
+    final routeObserver = container.read(aiChatRouteObserverProvider);
+    final runManager = container.read(aiChatRunManagerProvider);
+    final toasts = <AiChatBackgroundToastEvent>[];
+    final toastSub = runManager.toastEvents.listen(toasts.add);
+    addTearDown(toastSub.cancel);
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container,
+        home: const _NavigatorChatShell(),
+        navigatorObservers: [routeObserver],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPage), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () =>
+          model.answeringRequest != null &&
+          find
+              .byKey(const ValueKey('chat-run-view-tasks'))
+              .evaluate()
+              .isNotEmpty,
+    );
+
+    final conversationId = container.read(currentConversationIdProvider)!;
+    final activeRun = runManager.activeRunForConversation(conversationId)!;
+    expect(runManager.isConversationAttached(conversationId), isTrue);
+
+    // 从聊天页点击「查看任务」打开任务中心 -> 底层聊天页应 detach
+    await tester.ensureVisible(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.tap(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+    expect(runManager.isConversationAttached(conversationId), isFalse);
+
+    // 在任务中心停留期间任务完成 -> 必须标 unread 且发提醒 toast
+    model.answer.complete(const core.AgentTurn.finalText('任务中心期间完成的回答。'));
+    final done =
+        await tester.runAsync(() => runManager.waitForRun(activeRun.runId));
+    await tester.pumpAndSettle();
+
+    expect(done?.status, AiChatRunStatus.completed);
+    expect(done?.unread, isTrue);
+    expect(runManager.summary.completedUnreadCount, 1);
+    expect(
+      toasts.any((e) =>
+          e.runId == activeRun.runId && e.status == AiChatRunStatus.completed),
+      isTrue,
+    );
+
+    // 切到「已处理」点击「查看回答」-> 仅 pop 回原聊天页，绝不叠推第二个 AIChatPage
+    final l = AppLocalizationsZh();
+    await tester.tap(find.text('${l.aiTaskTabDone} 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('chat-run-open-${activeRun.runId}')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+    expect(runManager.isConversationAttached(conversationId), isTrue);
+    expect(runManager.runById(activeRun.runId)?.unread, isFalse);
+    expect(runManager.summary.completedUnreadCount, 0);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      '任务中心遮挡期触发工具授权不越层弹窗，返回仅弹单层授权，外部停止自动关窗；跨账本失败重置后切回可重弹',
+      (tester) async {
+    final ledger1 = await repository.createLedger(name: '主账本');
+    final ledger2 = await repository.createLedger(name: '次账本');
+    final l = AppLocalizationsZh();
+
+    // 场景 1：聊天页 -> 任务中心遮挡 -> 触发 save_explicit_memory 授权 -> 返回仅弹单层 -> 外部 stopRun 自动关窗
+    final gate = Completer<void>();
+    final memModel = _GatedMemoryToolModel(gate: gate);
+    final container = createLifecycleContainer(model: memModel);
+    addTearDown(container.dispose);
+
+    final routeObserver = container.read(aiChatRouteObserverProvider);
+    final runManager = container.read(aiChatRunManagerProvider);
+    final toasts = <AiChatBackgroundToastEvent>[];
+    final toastSub = runManager.toastEvents.listen(toasts.add);
+    addTearDown(toastSub.cancel);
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container,
+        home: const _NavigatorChatShell(),
+        navigatorObservers: [routeObserver],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '请记住我每周五吃火锅');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('chat-run-view-tasks'))
+          .evaluate()
+          .isNotEmpty,
+    );
+
+    final convId = container.read(currentConversationIdProvider)!;
+    final runId = runManager.activeRunForConversation(convId)!.runId;
+
+    // 打开任务中心遮挡聊天页
+    await tester.ensureVisible(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.tap(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+    expect(runManager.isConversationAttached(convId), isFalse);
+
+    // 释放门闸：任务进入 awaitingConfirmation（save_explicit_memory）
+    gate.complete();
+    await _pumpUntil(
+      tester,
+      () =>
+          runManager.runById(runId)?.status ==
+          AiChatRunStatus.awaitingConfirmation,
+    );
+    await tester.pump();
+
+    // 在任务中心期间绝不越层弹出授权对话框，且发出待确认提醒
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(
+      toasts.any((e) =>
+          e.runId == runId &&
+          e.status == AiChatRunStatus.awaitingConfirmation),
+      isTrue,
+    );
+
+    // 切到待确认并点「去确认」-> pop 回到既有聊天页，仅弹出一层授权弹窗
+    await tester.tap(find.text('${l.aiTaskTabPending} 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('chat-run-open-$runId')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    // 外部停止运行 -> 已打开的陈旧授权弹窗自动关闭，聊天页仍保持挂载
+    unawaited(runManager.stopRun(runId));
+    await _pumpUntil(
+      tester,
+      () =>
+          runManager.runById(runId)?.status == AiChatRunStatus.stopped &&
+          find.text(l.agentAuthorizationTitle).evaluate().isEmpty,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    // 场景 2：账本变化导致 resolveAuthorization 返回 false 后重置 _dialogAuthId，切回原账本能再次唤起弹窗
+    final gate2 = Completer<void>()..complete();
+    final memModel2 = _GatedMemoryToolModel(gate: gate2);
+    final container2 = createLifecycleContainer(model: memModel2);
+    addTearDown(container2.dispose);
+    container2.read(currentLedgerIdProvider.notifier).state = ledger1;
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container2,
+        home: const AIChatControls(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '请记住我喜欢喝美式');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () => find.text(l.agentAuthorizationTitle).evaluate().isNotEmpty,
+    );
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    final runManager2 = container2.read(aiChatRunManagerProvider);
+    final conv2 = container2.read(currentConversationIdProvider)!;
+    final run2Id = runManager2.activeRunForConversation(conv2)!.runId;
+
+    // 弹窗打开期间切换账本 -> 点击允许一次将因跨账本校验返回 false 并重置 _dialogAuthId
+    container2.read(currentLedgerIdProvider.notifier).state = ledger2;
+    await tester.pump();
+    await tester.tap(find.text(l.agentAuthorizationAllowOnce));
+    await tester.pumpAndSettle();
+
+    // 在 ledger2 上不重复死循环弹窗，授权仍处于挂起状态
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(
+      runManager2.runById(run2Id)?.pendingAuthorization,
+      isNotNull,
+    );
+
+    // 切回原账本 ledger1 -> 弹窗可再次唤起并成功批准
+    container2.read(currentLedgerIdProvider.notifier).state = ledger1;
+    await tester.pumpAndSettle();
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    await tester.tap(find.text(l.agentAuthorizationAllowOnce));
+    final finished2 =
+        await tester.runAsync(() => runManager2.waitForRun(run2Id));
+    await tester.pumpAndSettle();
+    expect(finished2?.status, AiChatRunStatus.completed);
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('本机模型实时运行头部在简中 / 繁中 / 英文下按语言渲染路由标签且剥离旧「本机 · 」前缀',
+      (tester) async {
+    final ledgerId = await repository.createLedger(name: '多语言本机头部');
+    final convId = await repository.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('本机会话'),
+      ),
+    );
+    final onDeviceSelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig.onDevice('Qwen3.5 0.8B'),
+      modelId: 'Qwen3.5 0.8B',
+    );
+
+    for (final (locale, expectedTag, expectNoSimplified) in [
+      (const Locale('zh'), AppLocalizationsZh().aiRouteLocalTag, false),
+      (
+        const Locale('zh', 'TW'),
+        AppLocalizationsZhTw().aiRouteLocalTag,
+        true,
+      ),
+      (const Locale('en'), AppLocalizationsEn().aiRouteLocalTag, true),
+    ]) {
+      final model = _StreamingQueryModel();
+      addTearDown(() {
+        if (!model.answer.isCompleted) {
+          model.answer.complete(const core.AgentTurn.finalText('ok'));
+        }
+      });
+      final container = createLifecycleContainer(
+        model: model,
+        configured: true,
+        resolvedSelection: onDeviceSelection,
+      );
+      addTearDown(container.dispose);
+
+      // 预置一条带历史旧前缀「本机 · Qwen3.5 0.8B」的活跃或终态快照测试剥离兼容性
+      await tester.pumpWidget(
+        wrapWithContainer(
+          container,
+          home: AIChatPage(initialConversationId: convId),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await _pumpUntil(
+        tester,
+        () =>
+            model.answeringRequest != null &&
+            find.byKey(const ValueKey('agent-live-answer')).evaluate().isNotEmpty,
+      );
+
+      final liveHeader = find.byKey(const ValueKey('agent-live-answer'));
+      expect(
+        find.descendant(of: liveHeader, matching: find.text(expectedTag)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.text('Qwen3.5 0.8B')),
+        findsOneWidget,
+      );
+      if (expectNoSimplified) {
+        expect(
+          find.descendant(
+            of: liveHeader,
+            matching: find.textContaining('本机'),
+          ),
+          findsNothing,
+        );
+      }
+
+      final active = container
+          .read(aiChatRunManagerProvider)
+          .activeRunForConversation(convId);
+      if (active != null) {
+        unawaited(
+          container.read(aiChatRunManagerProvider).stopRun(active.runId),
+        );
+        await _pumpUntil(
+          tester,
+          () =>
+              container
+                  .read(aiChatRunManagerProvider)
+                  .runById(active.runId)
+                  ?.status ==
+              AiChatRunStatus.stopped,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+
+    // 同时验证历史已落库的旧前缀「本机 · Qwen3.5 0.8B」在繁中/英文 live 气泡头部被剥离
+    for (final (locale, expectedTag) in [
+      (const Locale('zh', 'TW'), AppLocalizationsZhTw().aiRouteLocalTag),
+      (const Locale('en'), AppLocalizationsEn().aiRouteLocalTag),
+    ]) {
+      final legacyConv = await repository.createConversation(
+        ConversationsCompanion.insert(
+          ledgerId: Value(ledgerId),
+          title: const Value('Legacy local header'),
+        ),
+      );
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'ai_privacy_consent_version': 1,
+        AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+          AiChatRunRecord(
+            runId: 'legacy-header-${locale.languageCode}',
+            ledgerId: ledgerId,
+            ledgerName: 'Default Ledger',
+            conversationId: legacyConv,
+            userPrompt: 'Check monthly summary',
+            modelLabel: '本机 · Qwen3.5 0.8B',
+            isOnDevice: true,
+            status: AiChatRunStatus.stopped,
+            startedAt: now,
+            finishedAt: now,
+          ).toSnapshotJson(),
+        ]),
+      });
+      final legacyContainer = createLifecycleContainer(
+        configured: true,
+        resolvedSelection: onDeviceSelection,
+      );
+      addTearDown(legacyContainer.dispose);
+      await legacyContainer
+          .read(aiChatRunManagerProvider)
+          .recoverInterruptedRuns();
+
+      await tester.pumpWidget(
+        wrapWithContainer(
+          legacyContainer,
+          home: AIChatPage(initialConversationId: legacyConv),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final liveHeader = find.byKey(const ValueKey('agent-live-answer'));
+      expect(liveHeader, findsOneWidget);
+      expect(
+        find.descendant(of: liveHeader, matching: find.text(expectedTag)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.text('Qwen3.5 0.8B')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.textContaining('本机')),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
 }
 
 final class _NavigatorChatShell extends StatelessWidget {
@@ -2181,4 +2599,24 @@ final class _BookingMessageModel implements core.AgentModel {
                   arguments: {'sourceText': r.text, 'receiptOnly': true})
             ])
           : core.AgentFinalTextTurn(withQuery ? '已查询本期收支' : '操作已结束');
+}
+
+final class _GatedMemoryToolModel implements core.AgentModel {
+  _GatedMemoryToolModel({required this.gate});
+  final Completer<void> gate;
+
+  @override
+  Future<core.AgentTurn> nextTurn(core.AgentRequest r) async {
+    if (r.toolData.isEmpty) {
+      await gate.future;
+      return core.AgentTurn.toolCalls([
+        core.AgentToolCall(
+          id: 'mem-1',
+          name: 'save_explicit_memory',
+          arguments: const {'content': '每周五吃火锅'},
+        ),
+      ]);
+    }
+    return const core.AgentFinalTextTurn('已为你记住。');
+  }
 }

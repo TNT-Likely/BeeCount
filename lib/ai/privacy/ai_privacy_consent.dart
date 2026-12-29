@@ -64,6 +64,8 @@ class AiPrivacyConsentStore {
 
   static const String prefsKey = 'ai_privacy_consent_version';
   static const String sceneGrantsPrefsKey = 'ai_privacy_consent_grants_v1';
+  static const String reconfirmProvidersPrefsKey =
+      'ai_privacy_consent_reconfirm_providers_v1';
 
   /// 已同意的文案版本;从未同意返回 0。
   static Future<int> readVersion() async {
@@ -109,6 +111,52 @@ class AiPrivacyConsentStore {
     }
   }
 
+  /// Reads provider IDs that require explicit device-local per-scene/endpoint
+  /// consent before outbound requests are permitted (e.g. after a `baseUrl`
+  /// change or when newly synced from another device).
+  static Future<Set<String>> readReconfirmProviders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList(reconfirmProvidersPrefsKey);
+    if (raw == null || raw.isEmpty) return <String>{};
+    return raw.where((id) => id.trim().isNotEmpty).toSet();
+  }
+
+  /// Marks [providerId] as requiring explicit per-scene/endpoint confirmation
+  /// on this device before future cloud requests may be sent.
+  static Future<void> requireSceneConsentForProvider(String providerId) async {
+    final trimmed = providerId.trim();
+    if (trimmed.isEmpty || trimmed == AIServiceProviderConfig.onDeviceId) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final pending = await readReconfirmProviders();
+    if (pending.add(trimmed)) {
+      await prefs.setStringList(
+        reconfirmProvidersPrefsKey,
+        pending.toList(growable: false),
+      );
+    }
+  }
+
+  static Future<void> _clearReconfirmProvider(
+    SharedPreferences prefs,
+    String providerId,
+  ) async {
+    final trimmed = providerId.trim();
+    if (trimmed.isEmpty) return;
+    final pending = await readReconfirmProviders();
+    if (pending.remove(trimmed)) {
+      if (pending.isEmpty) {
+        await prefs.remove(reconfirmProvidersPrefsKey);
+      } else {
+        await prefs.setStringList(
+          reconfirmProvidersPrefsKey,
+          pending.toList(growable: false),
+        );
+      }
+    }
+  }
+
   /// Whether the user has consented to send [scene] data to [providerId] at
   /// [endpoint] on this device.
   static Future<bool> hasSceneGrant({
@@ -124,6 +172,40 @@ class AiPrivacyConsentStore {
       endpoint: endpoint,
     );
     return grants.containsKey(key);
+  }
+
+  /// Checks effective cloud data sharing consent at outbound request gates for
+  /// `(scene, provider.id, provider.baseUrl)`.
+  ///
+  /// - On-device providers require no cloud consent.
+  /// - Global privacy consent (`kAiPrivacyConsentVersion`) must be accepted.
+  /// - If a matching per-scene/provider/endpoint grant exists, allow.
+  /// - If [provider.id] is flagged for explicit confirmation (e.g. its endpoint
+  ///   changed or it was synced from server) OR granular scene grants are
+  ///   already active on this device, require an explicit [hasSceneGrant].
+  /// - Otherwise, allow smooth compatibility for upgraded legacy devices that
+  ///   only stored global consent and have not changed/synced this endpoint.
+  static Future<bool> hasEffectiveSceneConsent({
+    required AICapabilityType scene,
+    required AIServiceProviderConfig provider,
+  }) async {
+    if (provider.isOnDevice) return true;
+    if (!await isConsented()) return false;
+
+    final grants = await readSceneGrants();
+    final key = AiSceneConsentGrant.keyFor(
+      scene: scene,
+      providerId: provider.id,
+      endpoint: provider.baseUrl,
+    );
+    if (grants.containsKey(key)) return true;
+
+    final reconfirm = await readReconfirmProviders();
+    if (reconfirm.contains(provider.id)) return false;
+
+    if (grants.isNotEmpty) return false;
+
+    return true;
   }
 
   /// Records device-local consent for [scene] + [providerId] + [endpoint] and
@@ -150,10 +232,17 @@ class AiPrivacyConsentStore {
         for (final entry in grants.entries) entry.key: entry.value.toJson(),
       }),
     );
+    await _clearReconfirmProvider(prefs, providerId);
   }
 
   /// Clears stored grants for a deleted or modified provider.
-  static Future<void> revokeForProvider(String providerId) async {
+  ///
+  /// When [requireReconfirm] is true (default), also records [providerId] as
+  /// needing explicit per-scene/endpoint confirmation before future requests.
+  static Future<void> revokeForProvider(
+    String providerId, {
+    bool requireReconfirm = true,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final grants = await readSceneGrants();
     grants.removeWhere((_, value) => value.providerId == providerId);
@@ -163,5 +252,10 @@ class AiPrivacyConsentStore {
         for (final entry in grants.entries) entry.key: entry.value.toJson(),
       }),
     );
+    if (requireReconfirm) {
+      await requireSceneConsentForProvider(providerId);
+    } else {
+      await _clearReconfirmProvider(prefs, providerId);
+    }
   }
 }

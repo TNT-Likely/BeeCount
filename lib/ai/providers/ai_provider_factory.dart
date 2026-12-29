@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 import 'package:agentcore/agentcore.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -224,10 +225,13 @@ class AIProviderFactory {
     Dio? dioOverride,
   }) async {
     final tag = logTag ?? 'AIFactory';
+    final zoneChatOptions = AIProviderManager.currentChatRequestOptions;
     final effectiveOptions = requestOptions ??
-        (scene == AICapabilityType.chat
-            ? AIProviderManager.currentChatRequestOptions
-            : null);
+        (scene == AICapabilityType.chat ? zoneChatOptions : null);
+    final inheritedChatSelection = configOverride == null &&
+        requestOptions == null &&
+        scene == AICapabilityType.text &&
+        zoneChatOptions?.selection != null;
 
     // 解析本次请求的实际服务商与模型
     final config = configOverride ??
@@ -262,7 +266,16 @@ class AIProviderFactory {
           .aiProviderMissingTextModelFor(config.name));
     }
 
-    await _requireCloudConsent();
+    final consentScene = requestOptions?.selection?.scene ??
+        (inheritedChatSelection ? zoneChatOptions!.selection!.scene : scene);
+    final isOneOff = requestOptions?.isOneOff ??
+        effectiveOptions?.isOneOff ??
+        (inheritedChatSelection ? zoneChatOptions!.isOneOff : false);
+    await _requireCloudConsent(
+      scene: consentScene,
+      config: config,
+      isOneOff: isOneOff,
+    );
 
     final effectiveThinkingMode = thinkingMode ??
         effectiveOptions?.thinkingMode ??
@@ -327,7 +340,13 @@ class AIProviderFactory {
       throw AIException(
           resolveAppLocalizations(null).aiProviderNotConfiguredTextUsable);
     }
-    if (!config.isOnDevice) await _requireCloudConsent();
+    if (!config.isOnDevice) {
+      await _requireCloudConsent(
+        scene: effectiveOptions?.selection?.scene ?? scene,
+        config: config,
+        isOneOff: effectiveOptions?.isOneOff ?? false,
+      );
+    }
 
     final effectiveThinkingMode = thinkingMode ??
         effectiveOptions?.thinkingMode ??
@@ -435,8 +454,18 @@ class AIProviderFactory {
             ),
           );
 
-  static Future<void> _requireCloudConsent() async {
-    if (!await AiPrivacyConsentStore.isConsented()) {
+  static Future<void> _requireCloudConsent({
+    AICapabilityType? scene,
+    AIServiceProviderConfig? config,
+    bool isOneOff = false,
+  }) async {
+    final consented = (scene != null && config != null && !isOneOff)
+        ? await AiPrivacyConsentStore.hasEffectiveSceneConsent(
+            scene: scene,
+            provider: config,
+          )
+        : await AiPrivacyConsentStore.isConsented();
+    if (!consented) {
       throw AIException(
         resolveAppLocalizations(null).aiCloudConsentRequired,
         code: AIExceptionCode.cloudConsentRequired,
@@ -1005,13 +1034,17 @@ class AIProviderFactory {
     if (error is AIException) {
       switch (error.code) {
         case AIExceptionCode.localModelUnavailable:
-          detail = resolveAppLocalizations(null).aiOnDeviceRecovery;
+          detail = resolveAppLocalizations(_parseLocaleCode(localeCode))
+              .aiOnDeviceRecovery;
         case AIExceptionCode.localContextTooLong:
-          detail = resolveAppLocalizations(null).aiOnDeviceContextTooLong;
+          detail = resolveAppLocalizations(_parseLocaleCode(localeCode))
+              .aiOnDeviceContextTooLong;
         case AIExceptionCode.localModelTimedOut:
-          detail = resolveAppLocalizations(null).aiOnDeviceTimedOut;
+          detail = resolveAppLocalizations(_parseLocaleCode(localeCode))
+              .aiOnDeviceTimedOut;
         case AIExceptionCode.localModelFailed:
-          detail = resolveAppLocalizations(null).aiOnDeviceFailed;
+          detail = resolveAppLocalizations(_parseLocaleCode(localeCode))
+              .aiOnDeviceFailed;
         case AIExceptionCode.invalidResponse:
           detail = isZhTw
               ? '服務商回傳了無法解析的回應，請檢查模型設定與介面相容性。'
@@ -1041,6 +1074,29 @@ class AIProviderFactory {
       return detail;
     }
     return isZh ? '${prefix.trim()}：$detail' : '${prefix.trim()}: $detail';
+  }
+
+  static Locale? _parseLocaleCode(String? localeCode) {
+    final trimmed = localeCode?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final parts = trimmed.replaceAll('-', '_').split('_');
+    if (parts.isEmpty || parts.first.isEmpty) return null;
+    final languageCode = parts.first.toLowerCase();
+    if (parts.length >= 2 && parts[1].isNotEmpty) {
+      final second = parts[1];
+      if (languageCode == 'zh' &&
+          (second.toLowerCase() == 'hant' ||
+              second.toUpperCase() == 'TW' ||
+              second.toUpperCase() == 'HK' ||
+              second.toUpperCase() == 'MO')) {
+        return const Locale('zh', 'TW');
+      }
+      if (parts.length >= 3 && parts[2].isNotEmpty) {
+        return Locale(languageCode, parts[2].toUpperCase());
+      }
+      return Locale(languageCode, second.toUpperCase());
+    }
+    return Locale(languageCode);
   }
 
   static String _normalizeLocaleCode(String? localeCode) {
@@ -1286,7 +1342,10 @@ class AIProviderFactory {
       throw AIException('服务商 ${config.name} 未配置视觉模型');
     }
 
-    await _requireCloudConsent();
+    await _requireCloudConsent(
+      scene: AICapabilityType.vision,
+      config: config,
+    );
     final modelId = config.modelIdForScene(AICapabilityType.vision);
     logger.debug(tag, '发起图片理解 (${config.name}, 模型: $modelId)');
 
@@ -1357,7 +1416,10 @@ class AIProviderFactory {
       throw AIException('服务商 ${config.name} 未配置语音模型');
     }
 
-    await _requireCloudConsent();
+    await _requireCloudConsent(
+      scene: AICapabilityType.speech,
+      config: config,
+    );
     final modelId = config.modelIdForScene(AICapabilityType.speech);
     logger.debug(tag, '发起语音转文字 (${config.name}, 模型: $modelId)');
 
@@ -1392,7 +1454,8 @@ class AIProviderFactory {
           : (
               ok: false,
               errorCategory: AIErrorCategory.unknown,
-              message: resolveAppLocalizations(null).aiOnDeviceRecovery,
+              message: resolveAppLocalizations(_parseLocaleCode(localeCode))
+                  .aiOnDeviceRecovery,
             );
     }
 
@@ -1623,10 +1686,42 @@ class AIProviderFactory {
       );
     }
 
+    AIModelEntry? explicitSaved;
+    for (final entry in config.savedModels) {
+      if (entry.id.trim() == normalizedModelId) {
+        explicitSaved = entry;
+        break;
+      }
+    }
+    final effectiveEntry = AIModelEntry(
+      id: normalizedModelId,
+      displayName: modelEntry.displayName,
+      capabilities: {
+        ...?explicitSaved?.capabilities,
+        ...modelEntry.capabilities,
+      },
+      thinkingControl:
+          modelEntry.thinkingControl != AIModelThinkingControl.unknown
+              ? modelEntry.thinkingControl
+              : (explicitSaved?.thinkingControl ??
+                  AIModelThinkingControl.unknown),
+      supportedEfforts: modelEntry.supportedEfforts.isNotEmpty
+          ? modelEntry.supportedEfforts
+          : (explicitSaved?.supportedEfforts ?? const <AIThinkingEffort>[]),
+      verified: modelEntry.verified,
+      verifiedAt: modelEntry.verifiedAt,
+    );
+    final updatedSavedModels = <AIModelEntry>[
+      for (final entry in config.savedModels)
+        if (entry.id.trim() != normalizedModelId) entry,
+      effectiveEntry,
+    ];
+
     final pinned = config.copyWith(
       textModel: testText ? normalizedModelId : config.textModel,
       visionModel: testVision ? normalizedModelId : config.visionModel,
       audioModel: testSpeech ? normalizedModelId : config.audioModel,
+      savedModels: updatedSavedModels,
     );
 
     final ownsDio = dioOverride == null;

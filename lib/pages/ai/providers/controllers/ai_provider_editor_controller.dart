@@ -568,6 +568,7 @@ class AIProviderEditorController extends ChangeNotifier {
       visionModel: trimmedVision,
       audioModel: trimmedSpeech,
       savedModelIds: _savedModels.map((m) => m.id),
+      savedModelDisplayNames: _savedModels.map((m) => m.displayName),
     )) {
       return (
         false,

@@ -685,6 +685,8 @@ class _EditorFormBody extends ConsumerWidget {
       final usedScenes = await AIProviderManager.scenesUsingProvider(
         orig.id,
         modelId: model.id,
+        draftProvider: controller.draft,
+        ignoreUnconfigured: true,
       );
       if (usedScenes.isNotEmpty) {
         if (context.mounted) {
@@ -734,13 +736,14 @@ class _EditorFormBody extends ConsumerWidget {
     AIModelEntry model,
   ) {
     final orig = provider;
-    if (binding == null || orig == null) return false;
+    if (binding == null || orig == null || !orig.isValid) return false;
+    final draft = controller.draft;
     for (final scene in AICapabilityType.values) {
       if (binding.providerIdFor(scene) != orig.id) continue;
       final explicit = binding.modelIdFor(scene)?.trim();
       final resolved = (explicit != null && explicit.isNotEmpty)
           ? explicit
-          : orig.modelIdForScene(scene);
+          : draft.modelIdForScene(scene);
       if (resolved == model.id) return true;
     }
     return false;

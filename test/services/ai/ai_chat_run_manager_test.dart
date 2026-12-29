@@ -219,6 +219,7 @@ void main() {
     AgentExecutionSettingsStore? settingsStore,
     AiTaskBackgroundBridge? bridge,
     Future<ResolvedAIModelSelection?> Function()? selectionResolver,
+    String? Function()? currentUserIdResolver,
     AiChatAfterBillPersistedCallback? onAfterBillPersisted,
     String Function()? runIdFactory,
   }) {
@@ -255,6 +256,7 @@ void main() {
       executionSettingsStore: settingsStore ?? _FixedExecutionSettingsStore(),
       l10nResolver: () => AppLocalizationsZh(),
       backgroundBridge: bridge ?? AiTaskBackgroundBridge(enabled: false),
+      currentUserIdResolver: currentUserIdResolver,
       chatSelectionResolver:
           selectionResolver ?? () async => _cloudSelection(),
       onAfterBillPersisted: onAfterBillPersisted,
@@ -1270,5 +1272,428 @@ void main() {
     expect(legacyResp.type, 'error');
     expect(legacyResp.response.action, AIResponseAction.openProviderSettings);
     expect(modelNeverCalled.requests, isEmpty);
+  });
+
+  test(
+      '10. handleAccountChanged 切号/登出完全隔离：停止云端与本机活跃任务、释放租约、拒绝待决授权、清空历史快照/草稿/覆盖并重写持久化',
+      () async {
+    var activeUser = 'user-A';
+    final convLocal = await db
+        .into(db.conversations)
+        .insert(ConversationsCompanion.insert(ledgerId: Value(ledgerId)));
+    final convAuth = await db
+        .into(db.conversations)
+        .insert(ConversationsCompanion.insert(ledgerId: Value(ledgerId)));
+    final convCompleted = await db
+        .into(db.conversations)
+        .insert(ConversationsCompanion.insert(ledgerId: Value(ledgerId)));
+
+    final cloudChunks = StreamController<Map<String, dynamic>>();
+    final localChunks = StreamController<Map<String, dynamic>>();
+    final cloudStarted = Completer<void>();
+    final localStarted = Completer<void>();
+    final authWaiting = Completer<void>();
+
+    var callIndex = 0;
+    final transport = OpenAiCompatibleNativeToolTransport(
+      toolStream: ({required messages, required tools, logTag}) {
+        callIndex++;
+        if (callIndex == 1) {
+          // Completed terminal run for user-A.
+          return Stream.value({
+            'choices': [
+              {
+                'delta': {'content': '账号A的私密账单回复'},
+                'finish_reason': 'stop',
+              }
+            ],
+          });
+        }
+        if (callIndex == 2) {
+          if (!cloudStarted.isCompleted) cloudStarted.complete();
+          return cloudChunks.stream;
+        }
+        if (callIndex == 3) {
+          if (!localStarted.isCompleted) localStarted.complete();
+          return localChunks.stream;
+        }
+        return Stream.value({
+          'choices': [
+            {
+              'delta': {
+                'tool_calls': [
+                  {
+                    'index': 0,
+                    'id': 'call-auth-a',
+                    'function': {
+                      'name': 'record_transaction_from_text',
+                      'arguments': jsonEncode({'sourceText': '记一笔私密支出 999 元'}),
+                    },
+                  }
+                ]
+              },
+              'finish_reason': 'tool_calls',
+            }
+          ],
+        });
+      },
+    );
+
+    final bridgeCalls = <String>[];
+    final bridge = AiTaskBackgroundBridge(
+      enabled: true,
+      channelInvoker: (method, _) async => bridgeCalls.add(method),
+    );
+    var runSeq = 0;
+    final manager = createManager(
+      model: NativeToolAgentModel(transport: transport),
+      bridge: bridge,
+      currentUserIdResolver: () => activeUser,
+      runIdFactory: () => 'run-iso-${++runSeq}',
+    );
+    addTearDown(() async {
+      manager.dispose();
+      if (!cloudChunks.isClosed) unawaited(cloudChunks.close());
+      if (!localChunks.isClosed) unawaited(localChunks.close());
+    });
+
+    manager.addListener(() {
+      final run = manager.activeRunForConversation(convAuth);
+      if (run?.status == AiChatRunStatus.awaitingConfirmation &&
+          !authWaiting.isCompleted) {
+        authWaiting.complete();
+      }
+    });
+
+    // 1. 账号 A 完成一条历史记录（带明文 prompt / liveResponse）
+    final completedRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convCompleted,
+      text: '账号A机密账单汇总',
+      ledgerName: '账号A私人账本',
+    ))!;
+    await manager
+        .waitForRun(completedRun.runId)
+        .timeout(const Duration(seconds: 5));
+
+    // 2. 账号 A 启动云端 + 本机活跃任务 + 待确认授权任务
+    final cloudRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: conversationId,
+      text: '账号A云端活跃问题',
+      requestOptions: AiChatRequestOptions(selection: _cloudSelection()),
+    ))!;
+    await cloudStarted.future.timeout(const Duration(seconds: 5));
+
+    final localRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convLocal,
+      text: '账号A本机活跃问题',
+      requestOptions: AiChatRequestOptions(selection: _onDeviceSelection()),
+    ))!;
+    await localStarted.future.timeout(const Duration(seconds: 5));
+
+    final authRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convAuth,
+      text: '记一笔私密支出 999 元',
+    ))!;
+    await authWaiting.future.timeout(const Duration(seconds: 5));
+
+    // 设置草稿、一次性覆盖、历史边界
+    manager.saveDraft(conversationId, '账号A未发送草稿');
+    manager.setNextOverride(
+      conversationId,
+      AiChatNextMessageOverride(
+        selection: _cloudSelection(),
+        thinkingMode: AgentThinkingMode.on,
+      ),
+    );
+    await manager.setConversationHistoryBoundary(conversationId, 42);
+    expect(bridge.isActive, isTrue);
+    expect(manager.allRuns, hasLength(4));
+
+    // 3. 切换到账号 B -> 彻底隔离
+    activeUser = 'user-B';
+    await manager.handleAccountChanged('user-B');
+
+    expect(manager.currentUserId, 'user-B');
+    expect(manager.allRuns, isEmpty);
+    expect(manager.summary.allTrackedRuns, isEmpty);
+    expect(manager.summary.hasHomeBanner, isFalse);
+    expect(manager.runById(completedRun.runId), isNull);
+    expect(manager.runById(cloudRun.runId), isNull);
+    expect(manager.runById(localRun.runId), isNull);
+    expect(manager.runById(authRun.runId), isNull);
+    expect(manager.activeRunForConversation(conversationId), isNull);
+    expect(manager.activeRunForConversation(convLocal), isNull);
+    expect(manager.activeRunForConversation(convAuth), isNull);
+    expect(manager.draftFor(conversationId), isEmpty);
+    expect(manager.nextOverrideFor(conversationId), isNull);
+    expect(manager.historyBoundaryFor(conversationId), isNull);
+    expect(bridge.isActive, isFalse);
+    expect(bridge.activeLeaseCount, 0);
+    expect(bridgeCalls.last, 'stop');
+
+    // SQLite 中原活跃任务全部标记 cancelled，待决授权已拒绝无交易入库
+    final dbRuns = await db.select(db.agentRuns).get();
+    final statusById = {for (final r in dbRuns) r.runId: r.status};
+    expect(statusById[cloudRun.runId], 'cancelled');
+    expect(statusById[localRun.runId], 'cancelled');
+    expect(statusById[authRun.runId], 'cancelled');
+    expect(await db.select(db.transactions).get(), isEmpty);
+
+    // 持久化快照已重写清空，不再残留账号 A 明文
+    final prefs = await SharedPreferences.getInstance();
+    final persistedRaw = prefs.getString(AiChatRunManager.activeRunsPrefsKey);
+    expect(persistedRaw, isNotNull);
+    expect(jsonDecode(persistedRaw!), isEmpty);
+    expect(persistedRaw, isNot(contains('账号A')));
+
+    // 迟到的云端与本机流内容不得写回或重新出现
+    cloudChunks.add({
+      'choices': [
+        {
+          'delta': {'content': '账号A迟到云端回复'},
+          'finish_reason': 'stop',
+        }
+      ],
+    });
+    localChunks.add({
+      'choices': [
+        {
+          'delta': {'content': '账号A迟到本机回复'},
+          'finish_reason': 'stop',
+        }
+      ],
+    });
+    await cloudChunks.close();
+    await localChunks.close();
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    expect(manager.allRuns, isEmpty);
+    final localMsgs = await (db.select(db.messages)
+          ..where((m) =>
+              m.conversationId.equals(convLocal) & m.role.equals('assistant')))
+        .get();
+    expect(localMsgs, isEmpty);
+
+    // 4. 登出（nextUserId = null）同样清空账号 B 记录
+    final bModel = _CapturingAgentModel([
+      const core.AgentTurn.finalText('账号B回答'),
+    ]);
+    final bManager = createManager(
+      model: bModel,
+      currentUserIdResolver: () => 'user-B',
+      runIdFactory: () => 'run-user-b-1',
+    );
+    addTearDown(bManager.dispose);
+    final bRun = (await bManager.startRun(
+      ledgerId: ledgerId,
+      conversationId: conversationId,
+      text: '账号B问题',
+    ))!;
+    expect(bRun.userId, 'user-B');
+    await bManager.waitForRun(bRun.runId).timeout(const Duration(seconds: 5));
+    expect(bManager.allRuns, hasLength(1));
+
+    await bManager.handleAccountChanged(null);
+    expect(bManager.currentUserId, isNull);
+    expect(bManager.allRuns, isEmpty);
+    expect(bManager.summary.allTrackedRuns, isEmpty);
+  });
+
+  test('11. userId 过滤隔离：allRuns / summary / recoverInterruptedRuns 严格隔离跨账号与离线记录',
+      () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      AiChatRunManager.activeRunsPrefsKey,
+      jsonEncode([
+        AiChatRunRecord(
+          runId: 'snap-user-a',
+          userId: 'user-A',
+          ledgerId: ledgerId,
+          ledgerName: 'A账本',
+          conversationId: conversationId,
+          userPrompt: '账号A私密问题',
+          status: AiChatRunStatus.completed,
+          unread: true,
+          startedAt: clock.subtract(const Duration(minutes: 5)),
+          finishedAt: clock.subtract(const Duration(minutes: 4)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'snap-user-b',
+          userId: 'user-B',
+          ledgerId: ledgerId,
+          ledgerName: 'B账本',
+          conversationId: conversationId,
+          userPrompt: '账号B问题',
+          status: AiChatRunStatus.running,
+          startedAt: clock.subtract(const Duration(minutes: 3)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'snap-offline',
+          userId: null,
+          ledgerId: ledgerId,
+          ledgerName: '单机账本',
+          conversationId: conversationId,
+          userPrompt: '未登录单机问题',
+          status: AiChatRunStatus.completed,
+          unread: true,
+          startedAt: clock.subtract(const Duration(minutes: 2)),
+          finishedAt: clock.subtract(const Duration(minutes: 1)),
+        ).toSnapshotJson(),
+      ]),
+    );
+
+    // 账号 B 恢复：仅恢复 user-B 记录，忽略 user-A 与离线单机记录
+    final managerB = createManager(
+      model: _CapturingAgentModel([]),
+      currentUserIdResolver: () => 'user-B',
+    );
+    addTearDown(managerB.dispose);
+    await managerB.recoverInterruptedRuns();
+
+    expect(managerB.allRuns.map((r) => r.runId), ['snap-user-b']);
+    expect(managerB.summary.allTrackedRuns.map((r) => r.runId), ['snap-user-b']);
+    expect(managerB.summary.interruptedCount, 1);
+    expect(managerB.summary.completedUnreadCount, 0);
+    expect(managerB.runById('snap-user-a'), isNull);
+    expect(managerB.runById('snap-offline'), isNull);
+
+    // 重置快照后测试离线未登录状态（userId == null）：仅恢复离线单机记录
+    await prefs.setString(
+      AiChatRunManager.activeRunsPrefsKey,
+      jsonEncode([
+        AiChatRunRecord(
+          runId: 'snap-user-a',
+          userId: 'user-A',
+          ledgerId: ledgerId,
+          conversationId: conversationId,
+          userPrompt: '账号A私密问题',
+          status: AiChatRunStatus.completed,
+          unread: true,
+          startedAt: clock,
+          finishedAt: clock,
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'snap-offline',
+          userId: null,
+          ledgerId: ledgerId,
+          conversationId: conversationId,
+          userPrompt: '未登录单机问题',
+          status: AiChatRunStatus.completed,
+          unread: true,
+          startedAt: clock,
+          finishedAt: clock,
+        ).toSnapshotJson(),
+      ]),
+    );
+    final managerOffline = createManager(
+      model: _CapturingAgentModel([]),
+      currentUserIdResolver: () => null,
+    );
+    addTearDown(managerOffline.dispose);
+    await managerOffline.recoverInterruptedRuns();
+
+    expect(managerOffline.allRuns.map((r) => r.runId), ['snap-offline']);
+    expect(managerOffline.summary.completedUnreadCount, 1);
+    expect(managerOffline.runById('snap-user-a'), isNull);
+
+    // 动态切换 resolver（未调用 handleAccountChanged）时查询与摘要同样立即隔离
+    String? dynamicUser = 'user-A';
+    final dynamicManager = createManager(
+      model: _CapturingAgentModel([const core.AgentTurn.finalText('A回答')]),
+      currentUserIdResolver: () => dynamicUser,
+      runIdFactory: () => 'run-dyn-a',
+    );
+    addTearDown(dynamicManager.dispose);
+    await dynamicManager.startRun(
+      ledgerId: ledgerId,
+      conversationId: conversationId,
+      text: 'A的动态测试',
+    );
+    await dynamicManager
+        .waitForRun('run-dyn-a')
+        .timeout(const Duration(seconds: 5));
+    expect(dynamicManager.allRuns, hasLength(1));
+    expect(dynamicManager.summary.allTrackedRuns, hasLength(1));
+
+    dynamicUser = 'user-B';
+    expect(dynamicManager.allRuns, isEmpty);
+    expect(dynamicManager.summary.allTrackedRuns, isEmpty);
+    expect(dynamicManager.runById('run-dyn-a'), isNull);
+    expect(dynamicManager.latestRunForConversation(conversationId), isNull);
+  });
+
+  test('12. 本机模型 _formatModelLabel 不硬编码简体「本机」并兼容剥离历史旧前缀', () async {
+    final model = _CapturingAgentModel([
+      const core.AgentTurn.finalText('本机回答 1'),
+      const core.AgentTurn.finalText('本机回答 2'),
+    ]);
+    var seq = 0;
+    final manager = createManager(
+      model: model,
+      runIdFactory: () => 'run-local-label-${++seq}',
+    );
+    addTearDown(manager.dispose);
+
+    // 1. 有模型名称的本机模型：仅存显示名，不含硬编码「本机 · 」
+    final namedRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: conversationId,
+      text: '测试本机标签',
+      requestOptions: AiChatRequestOptions(selection: _onDeviceSelection()),
+    ))!;
+    expect(namedRun.isOnDevice, isTrue);
+    expect(namedRun.modelLabel, 'Qwen3.5 2B');
+    expect(namedRun.modelLabel, isNot(contains('本机')));
+    final namedDone = await manager
+        .waitForRun(namedRun.runId)
+        .timeout(const Duration(seconds: 5));
+    final savedMsg = await repo.getMessageById(namedDone!.persistedMessageId!);
+    final savedMeta = jsonDecode(savedMsg!.metadata!) as Map<String, dynamic>;
+    expect(savedMeta['modelLabel'], 'Qwen3.5 2B');
+    expect(savedMeta['isOnDevice'], isTrue);
+
+    // 2. 空模型名称的本机模型：返回空串而非「本机」，且不写入空 modelLabel
+    final emptySelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig.onDevice(''),
+      modelId: '',
+    );
+    final emptyRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: conversationId,
+      text: '测试空名本机标签',
+      requestOptions: AiChatRequestOptions(selection: emptySelection),
+    ))!;
+    expect(emptyRun.isOnDevice, isTrue);
+    expect(emptyRun.modelLabel, '');
+    final emptyDone = await manager
+        .waitForRun(emptyRun.runId)
+        .timeout(const Duration(seconds: 5));
+    final emptyMsg = await repo.getMessageById(emptyDone!.persistedMessageId!);
+    final emptyMeta = jsonDecode(emptyMsg!.metadata!) as Map<String, dynamic>;
+    expect(emptyMeta.containsKey('modelLabel'), isFalse);
+
+    // 3. 兼容剥离历史旧前缀
+    expect(
+      AiChatRunManager.stripLegacyLocalModelPrefix('本机 · Qwen3.5 0.8B'),
+      'Qwen3.5 0.8B',
+    );
+    expect(AiChatRunManager.stripLegacyLocalModelPrefix('本机'), '');
+    expect(
+      AiChatRunManager.stripLegacyLocalModelPrefix('本機 · Qwen3.5 0.8B'),
+      'Qwen3.5 0.8B',
+    );
+    expect(
+      AiChatRunManager.stripLegacyLocalModelPrefix('On-Device · Qwen3.5 0.8B'),
+      'Qwen3.5 0.8B',
+    );
+    expect(
+      AiChatRunManager.stripLegacyLocalModelPrefix('Qwen3.5 0.8B'),
+      'Qwen3.5 0.8B',
+    );
   });
 }

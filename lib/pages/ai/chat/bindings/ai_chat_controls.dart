@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'package:agentcore/agentcore.dart' show AgentPromptSuggestion;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_agent_ui/flutter_agent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,11 +74,17 @@ class AIChatControls extends ConsumerStatefulWidget {
 }
 
 class _AIChatControlsState extends ConsumerState<AIChatControls>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final AIChatService _chatService;
   late final AiChatRunManager _runManager;
+  late final RouteObserver<ModalRoute<void>> _routeObserver;
+  ModalRoute<dynamic>? _subscribedRoute;
+  Animation<double>? _secondaryAnimation;
+  bool _routeCoveredByObserver = false;
+  int _pushedChildPageCount = 0;
+  bool _isConversationAttached = false;
   late final AgentConversationScrollCoordinator _chatScrollCoordinator =
       AgentConversationScrollCoordinator(_scrollController);
   int? _conversationId;
@@ -110,6 +117,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   bool _liveCardPositioned = false;
   int? _pendingResponseMessageId;
   bool _isAuthorizationDialogOpen = false;
+  bool _dismissingStaleAuthDialog = false;
   String? _dialogAuthId;
 
   // Bounded 1-slot cache for the currently streaming run's frozen evidence.
@@ -130,11 +138,220 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     // invalid because Riverpod may already have detached this element.
     _chatService = ref.read(aiChatServiceProvider);
     _runManager = ref.read(aiChatRunManagerProvider);
+    _routeObserver = ref.read(aiChatRouteObserverProvider);
     WidgetsBinding.instance.addObserver(this);
     _sessions = ChatSessionStore(ref.read(databaseProvider));
     unawaited(_loadExecutionSettings());
     unawaited(_initConversation());
     _scrollController.addListener(_handleScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _subscribedRoute) {
+      _unsubscribeRoute();
+      _subscribedRoute = route;
+      if (route != null) {
+        _routeObserver.subscribe(this, route);
+        _secondaryAnimation = route.secondaryAnimation;
+        _secondaryAnimation?.addStatusListener(_handleSecondaryAnimationStatus);
+      }
+    }
+    // Subscribe to TickerMode so opaque covering routes update visibility even
+    // when a RouteObserver is not attached to the enclosing Navigator.
+    TickerMode.of(context);
+    _syncRouteAttachment();
+  }
+
+  void _unsubscribeRoute() {
+    if (_subscribedRoute != null) {
+      _routeObserver.unsubscribe(this);
+      _subscribedRoute = null;
+    }
+    _secondaryAnimation?.removeStatusListener(_handleSecondaryAnimationStatus);
+    _secondaryAnimation = null;
+  }
+
+  bool get _isRouteCovered {
+    if (_routeCoveredByObserver) return true;
+    if (_pushedChildPageCount > 0) return true;
+    final secStatus = _secondaryAnimation?.status;
+    if (secStatus == AnimationStatus.forward ||
+        secStatus == AnimationStatus.completed) {
+      return true;
+    }
+    if (mounted && !TickerMode.of(context)) {
+      return true;
+    }
+    return false;
+  }
+
+  void _handleSecondaryAnimationStatus(AnimationStatus status) {
+    if (!mounted) return;
+    final wasAttached = _isConversationAttached;
+    _syncRouteAttachment();
+    if (!wasAttached && !_isRouteCovered) {
+      unawaited(_consumePendingConversationId());
+      _schedulePendingAuthorizationCheck();
+    }
+  }
+
+  @override
+  void didPushNext() {
+    if (_isAuthorizationDialogOpen) return;
+    _routeCoveredByObserver = true;
+    _syncRouteAttachment();
+  }
+
+  @override
+  void didPopNext() {
+    _routeCoveredByObserver = false;
+    _syncRouteAttachment();
+    unawaited(_consumePendingConversationId());
+    _schedulePendingAuthorizationCheck();
+  }
+
+  void _syncRouteAttachment() {
+    final id = _conversationId;
+    if (id == null) return;
+    if (_isRouteCovered) {
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(id);
+      }
+      return;
+    }
+    if (!_isConversationAttached) {
+      final pendingTarget = ref.read(pendingAiChatConversationIdProvider);
+      if (pendingTarget != null && pendingTarget != id) {
+        // Switching to a different conversation on return; avoid clearing
+        // unread state on the previous conversation before switching.
+        return;
+      }
+      final inBuildPhase = WidgetsBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks;
+      if (inBuildPhase) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              _conversationId != id ||
+              _isRouteCovered ||
+              _isConversationAttached) {
+            return;
+          }
+          final latestPending = ref.read(pendingAiChatConversationIdProvider);
+          if (latestPending != null && latestPending != id) {
+            return;
+          }
+          _isConversationAttached = true;
+          _runManager.attachConversation(id);
+          unawaited(_consumePendingConversationId());
+          _schedulePendingAuthorizationCheck();
+        });
+      } else {
+        _isConversationAttached = true;
+        _runManager.attachConversation(id);
+      }
+    }
+  }
+
+  Future<T?> _pushChildPage<T>(Route<T> route) async {
+    _pushedChildPageCount++;
+    _syncRouteAttachment();
+    try {
+      return await Navigator.of(context).push(route);
+    } finally {
+      _pushedChildPageCount = (_pushedChildPageCount - 1).clamp(0, 999);
+      if (mounted) {
+        _syncRouteAttachment();
+        if (!_isRouteCovered) {
+          unawaited(_consumePendingConversationId());
+          _schedulePendingAuthorizationCheck();
+        }
+      }
+    }
+  }
+
+  Future<void> _consumePendingConversationId([int? requested]) async {
+    if (!mounted) return;
+    final targetId = requested ?? ref.read(pendingAiChatConversationIdProvider);
+    if (targetId == null) return;
+    if (targetId == _conversationId) {
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _syncRouteAttachment();
+      _schedulePendingAuthorizationCheck();
+      return;
+    }
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    if (await _sessions.belongsToLedger(targetId, ledgerId)) {
+      await _sessions.select(ledgerId, targetId);
+      if (!mounted) return;
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _attachConversation(targetId);
+    } else if (mounted) {
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _syncRouteAttachment();
+    }
+  }
+
+  void _schedulePendingAuthorizationCheck() {
+    if (!mounted || _isRouteCovered) return;
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
+    final activeRun = _runManager.activeRunForConversation(conversationId);
+    _dismissStaleAuthorizationDialogIfNeeded(activeRun);
+    final pending = activeRun?.pendingAuthorization;
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final matchesLedger =
+        pending == null || pending.ledgerId == null || pending.ledgerId == ledgerId;
+    if (pending != null &&
+        matchesLedger &&
+        pending.toolName != 'record_transaction_from_text' &&
+        !_isAuthorizationDialogOpen &&
+        _dialogAuthId != pending.authorizationId) {
+      final runId = activeRun!.runId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_maybeShowToolAuthorizationDialog(runId, pending));
+      });
+    }
+  }
+
+  void _dismissStaleAuthorizationDialogIfNeeded(AiChatRunRecord? activeRun) {
+    if (!_isAuthorizationDialogOpen || _dismissingStaleAuthDialog) return;
+    final pendingId = activeRun?.pendingAuthorization?.authorizationId;
+    if (pendingId != null && pendingId == _dialogAuthId) return;
+    final staleAuthId = _dialogAuthId;
+    _dismissingStaleAuthDialog = true;
+    _dialogAuthId = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isAuthorizationDialogOpen) {
+        _dismissingStaleAuthDialog = false;
+        return;
+      }
+      final currentPendingId = _conversationId == null
+          ? null
+          : _runManager
+              .activeRunForConversation(_conversationId!)
+              ?.pendingAuthorization
+              ?.authorizationId;
+      if (staleAuthId != null && currentPendingId == staleAuthId) {
+        _dialogAuthId = staleAuthId;
+        _dismissingStaleAuthDialog = false;
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        unawaited(Navigator.of(context, rootNavigator: true).maybePop());
+      } else {
+        _dismissingStaleAuthDialog = false;
+      }
+    });
   }
 
   Future<void> _loadExecutionSettings() async {
@@ -178,7 +395,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   Future<void> _initConversation() async {
     final ledgerId = ref.read(currentLedgerIdProvider);
     final pendingId = ref.read(pendingAiChatConversationIdProvider);
-    final requestedId = widget.initialConversationId ?? pendingId;
+    final requestedId = pendingId ?? widget.initialConversationId;
     int? resolvedId;
     if (requestedId != null &&
         await _sessions.belongsToLedger(requestedId, ledgerId)) {
@@ -195,11 +412,18 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   void _attachConversation(int id) {
-    if (_conversationId == id) return;
+    if (_conversationId == id) {
+      _syncRouteAttachment();
+      _schedulePendingAuthorizationCheck();
+      return;
+    }
     if (_conversationId case final int old) {
       _runManager.saveDraft(old, _inputController.text);
       _runManager.clearNextOverride(old);
-      _runManager.detachConversation(old);
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(old);
+      }
     }
     final savedDraft = _runManager.draftFor(id);
     _inputController.value = savedDraft.isEmpty
@@ -224,14 +448,19 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       _showScrollToBottom = false;
       _pendingResponseMessageId = null;
     });
-    _runManager.attachConversation(id);
+    if (!_isRouteCovered) {
+      _isConversationAttached = true;
+      _runManager.attachConversation(id);
+    }
     unawaited(_runManager.loadHistoryBoundary(id));
     ref.read(currentConversationIdProvider.notifier).state = id;
+    _schedulePendingAuthorizationCheck();
   }
 
   Future<void> _configureModel() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const AISettingsPage()));
+    await _pushChildPage(
+      MaterialPageRoute<void>(builder: (_) => const AISettingsPage()),
+    );
     if (!mounted) return;
     ref.invalidate(aiChatTextModelConfiguredProvider);
     ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
@@ -241,7 +470,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   Future<void> _openChatSettings() async {
     final ledger = ref.read(currentLedgerIdProvider);
-    await Navigator.of(context).push(
+    await _pushChildPage(
       MaterialPageRoute<void>(
         builder: (_) => AgentAssistantSettingsPage(ledgerId: ledger),
       ),
@@ -254,9 +483,12 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   Future<void> _openTaskCenter({AiTaskCenterTab? initialTab}) async {
-    await Navigator.of(context).push(
+    await _pushChildPage(
       MaterialPageRoute<void>(
-        builder: (_) => AiTaskCenterPage(initialTab: initialTab),
+        builder: (_) => AiTaskCenterPage(
+          initialTab: initialTab,
+          openedFromChat: true,
+        ),
       ),
     );
   }
@@ -391,6 +623,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     AiChatRunRecord? next,
     int ledgerId,
   ) {
+    _dismissStaleAuthorizationDialogIfNeeded(next);
     if (next != null) {
       final presentation = _presentationForLiveRun(next, ledgerId);
       if (presentation?.hasDeclaredMetric == true &&
@@ -428,7 +661,12 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       }
 
       final pending = next.pendingAuthorization;
-      if (pending != null &&
+      final matchesLedger = pending == null ||
+          pending.ledgerId == null ||
+          pending.ledgerId == ledgerId;
+      if (!_isRouteCovered &&
+          pending != null &&
+          matchesLedger &&
           pending.toolName != 'record_transaction_from_text' &&
           !_isAuthorizationDialogOpen &&
           _dialogAuthId != pending.authorizationId) {
@@ -453,17 +691,24 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     AgentToolAuthorizationRequest request,
   ) async {
     if (!mounted ||
+        _isRouteCovered ||
         _isAuthorizationDialogOpen ||
         _dialogAuthId == request.authorizationId) {
       return;
     }
     final current = _runManager.runById(runId);
     if (current == null ||
+        current.conversationId != _conversationId ||
         current.pendingAuthorization?.authorizationId !=
             request.authorizationId) {
       return;
     }
+    final currentLedgerId = ref.read(currentLedgerIdProvider);
+    if (request.ledgerId != null && request.ledgerId != currentLedgerId) {
+      return;
+    }
     _isAuthorizationDialogOpen = true;
+    _dismissingStaleAuthDialog = false;
     _dialogAuthId = request.authorizationId;
     try {
       final choice = await AgentToolAuthorizationDialog.show(
@@ -475,16 +720,23 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
         // pending in AiChatRunManager rather than denying.
         return;
       }
-      _runManager.resolveAuthorization(
+      if (_dismissingStaleAuthDialog) {
+        return;
+      }
+      final resolved = _runManager.resolveAuthorization(
         runId,
         choice,
         currentLedgerId: ref.read(currentLedgerIdProvider),
       );
-    } finally {
-      _isAuthorizationDialogOpen = false;
-      if (!mounted) {
+      if (!resolved) {
         _dialogAuthId = null;
       }
+    } finally {
+      _isAuthorizationDialogOpen = false;
+      if (_dismissingStaleAuthDialog || !mounted) {
+        _dialogAuthId = null;
+      }
+      _dismissingStaleAuthDialog = false;
     }
   }
 
@@ -497,17 +749,8 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       }
     });
     ref.listen<int?>(pendingAiChatConversationIdProvider, (_, next) {
-      if (next == null || next == _conversationId) return;
-      unawaited(() async {
-        if (await _sessions.belongsToLedger(next, ledgerId)) {
-          await _sessions.select(ledgerId, next);
-          if (!mounted) return;
-          if (ref.read(pendingAiChatConversationIdProvider) == next) {
-            ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
-          }
-          _attachConversation(next);
-        }
-      }());
+      if (next == null) return;
+      unawaited(_consumePendingConversationId(next));
     });
 
     if (_conversationId == null) {
@@ -531,10 +774,17 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     );
     final isBusy = activeRun != null;
 
+    _dismissStaleAuthorizationDialogIfNeeded(activeRun);
+
     // If we just opened/re-entered a conversation that already has a pending
     // non-write authorization waiting, present the dialog now.
     final pendingAuth = activeRun?.pendingAuthorization;
-    if (pendingAuth != null &&
+    final pendingMatchesLedger = pendingAuth == null ||
+        pendingAuth.ledgerId == null ||
+        pendingAuth.ledgerId == ledgerId;
+    if (!_isRouteCovered &&
+        pendingAuth != null &&
+        pendingMatchesLedger &&
         pendingAuth.toolName != 'record_transaction_from_text' &&
         !_isAuthorizationDialogOpen &&
         _dialogAuthId != pendingAuth.authorizationId) {
@@ -1230,11 +1480,13 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   Widget _buildLiveRunModelHeader(BuildContext context, AiChatRunRecord run) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final rawLabel = (run.modelLabel ?? '').trim();
     final routeTag = run.isOnDevice ? l.aiRouteLocalTag : l.aiRouteCloudTag;
-    final cleanLabel = run.isOnDevice && rawLabel.startsWith('$routeTag · ')
-        ? rawLabel.substring(routeTag.length + 3)
-        : rawLabel;
+    final cleanLabel = run.isOnDevice
+        ? AiChatRunManager.stripLegacyLocalModelPrefix(
+            run.modelLabel,
+            currentLocaleLocalTag: l.aiRouteLocalTag,
+          )
+        : (run.modelLabel ?? '').trim();
     final thinkingText = _thinkingLabelForRun(l, run);
     final detailParts = <String>[
       if (cleanLabel.isNotEmpty) cleanLabel,
@@ -1517,8 +1769,10 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   void _openProviderSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AIProviderManagePage()),
+    unawaited(
+      _pushChildPage(
+        MaterialPageRoute<void>(builder: (_) => const AIProviderManagePage()),
+      ),
     );
   }
 
@@ -1780,8 +2034,12 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     final active = _runManager.activeRunForConversation(conversationId);
     if (active == null) return;
     unawaited(_runManager.stopRun(active.runId));
-    if (_isAuthorizationDialogOpen && mounted) {
-      Navigator.of(context).pop(AgentToolAuthorizationChoice.deny);
+    if (_isAuthorizationDialogOpen && !_dismissingStaleAuthDialog && mounted) {
+      _dismissingStaleAuthDialog = true;
+      _dialogAuthId = null;
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        unawaited(Navigator.of(context, rootNavigator: true).maybePop());
+      }
     }
   }
 
@@ -2350,10 +2608,14 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   @override
   void dispose() {
+    _unsubscribeRoute();
     WidgetsBinding.instance.removeObserver(this);
     if (_conversationId case final int id) {
       _runManager.saveDraft(id, _inputController.text);
-      _runManager.detachConversation(id);
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(id);
+      }
     }
     _inputFocus.dispose();
     _inputController.dispose();

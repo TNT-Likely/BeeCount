@@ -68,7 +68,10 @@ class AIChatService {
       return AIConfigValidationResult.invalid(
           l.aiProviderMissingTextModelFor(config.name));
     }
-    if (!await AiPrivacyConsentStore.isConsented()) {
+    if (!await AiPrivacyConsentStore.hasEffectiveSceneConsent(
+      scene: resolved.scene,
+      provider: config,
+    )) {
       return AIConfigValidationResult.invalid(l.aiCloudConsentRequired);
     }
     return AIConfigValidationResult.valid();

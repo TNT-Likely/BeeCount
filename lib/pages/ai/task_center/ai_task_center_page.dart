@@ -32,10 +32,12 @@ class AiTaskCenterPage extends ConsumerStatefulWidget {
     super.key,
     this.initialTab,
     this.focusTaskId,
+    this.openedFromChat = false,
   });
 
   final AiTaskCenterTab? initialTab;
   final String? focusTaskId;
+  final bool openedFromChat;
 
   @override
   ConsumerState<AiTaskCenterPage> createState() => _AiTaskCenterPageState();
@@ -1511,9 +1513,20 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final promptText = hideAmounts
         ? l.aiChatRunPrivacySummary(ledgerDisplay)
         : run.userPrompt.trim();
+    final modelDisplay = run.isOnDevice
+        ? () {
+            final cleanModel = AiChatRunManager.stripLegacyLocalModelPrefix(
+              run.modelLabel,
+              currentLocaleLocalTag: l.aiRouteLocalTag,
+            );
+            return cleanModel.isEmpty
+                ? l.aiRouteLocalTag
+                : '${l.aiRouteLocalTag} · $cleanModel';
+          }()
+        : (run.modelLabel ?? '').trim();
     final subtitleParts = <String>[
       ledgerDisplay,
-      if (run.modelLabel?.trim().isNotEmpty == true) run.modelLabel!.trim(),
+      if (modelDisplay.isNotEmpty) modelDisplay,
     ];
     final statusLabel = switch (run.status) {
       AiChatRunStatus.running => l.aiChatRunStatusRunning,
@@ -1644,6 +1657,15 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   }
 
   void _openChatForRun(AiChatRunRecord run) {
+    if (widget.openedFromChat && Navigator.of(context).canPop()) {
+      ref.read(pendingAiChatConversationIdProvider.notifier).state =
+          run.conversationId;
+      if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
+        ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
+      }
+      Navigator.of(context).pop();
+      return;
+    }
     if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
       ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
     }

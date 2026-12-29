@@ -67,9 +67,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
   StreamSubscription<AiTaskToastEvent>? _aiTaskToastSub;
+  ProviderSubscription<AiChatRunManager>? _aiChatRunManagerSub;
+  AiChatRunManager? _subscribedAiChatRunManager;
   StreamSubscription<AiChatBackgroundToastEvent>? _aiChatToastSub;
   ProviderSubscription<AsyncValue<sp.ActiveCloudRuntime?>>? _cloudRuntimeSub;
   StreamSubscription<CloudUser?>? _cloudAuthStateSub;
+  bool _cloudAuthBaselineInitialized = false;
   String? _lastCloudAuthUserId;
 
   // 快捷操作服务
@@ -194,60 +197,97 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   void _setupAiChatToastListener() {
+    _aiChatRunManagerSub?.close();
     _aiChatToastSub?.cancel();
-    _aiChatToastSub =
-        ref.read(aiChatRunManagerProvider).toastEvents.listen((event) {
-      if (!mounted) return;
-      final tone = switch (event.status) {
-        AiChatRunStatus.completed => BeeTone.success,
-        AiChatRunStatus.awaitingConfirmation => BeeTone.warning,
-        AiChatRunStatus.interrupted || AiChatRunStatus.failed => BeeTone.error,
-        _ => BeeTone.neutral,
-      };
-      showBeeToast(
-        context,
-        event.message,
-        tone: tone,
-        duration: event.status == AiChatRunStatus.failed ||
-                event.status == AiChatRunStatus.interrupted
-            ? const Duration(seconds: 4)
-            : const Duration(seconds: 3),
-      );
-    });
+    _aiChatToastSub = null;
+    _subscribedAiChatRunManager = null;
+    _aiChatRunManagerSub = ref.listenManual<AiChatRunManager>(
+      aiChatRunManagerProvider,
+      (_, manager) {
+        if (identical(_subscribedAiChatRunManager, manager)) return;
+        _subscribedAiChatRunManager = manager;
+        _aiChatToastSub?.cancel();
+        _aiChatToastSub = manager.toastEvents.listen((event) {
+          if (!mounted) return;
+          final tone = switch (event.status) {
+            AiChatRunStatus.completed => BeeTone.success,
+            AiChatRunStatus.awaitingConfirmation => BeeTone.warning,
+            AiChatRunStatus.interrupted ||
+            AiChatRunStatus.failed =>
+              BeeTone.error,
+            _ => BeeTone.neutral,
+          };
+          showBeeToast(
+            context,
+            event.message,
+            tone: tone,
+            duration: event.status == AiChatRunStatus.failed ||
+                    event.status == AiChatRunStatus.interrupted
+                ? const Duration(seconds: 4)
+                : const Duration(seconds: 3),
+          );
+        });
+      },
+      fireImmediately: true,
+    );
   }
 
   void _setupCloudAuthListener() {
     _cloudRuntimeSub?.close();
     _cloudAuthStateSub?.cancel();
+    _cloudAuthStateSub = null;
+    _cloudAuthBaselineInitialized = false;
+
+    void onAuthUserResolved(String? rawUserId) {
+      if (!mounted) return;
+      final trimmed = rawUserId?.trim();
+      final nextId = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+      if (!_cloudAuthBaselineInitialized) {
+        _cloudAuthBaselineInitialized = true;
+        _lastCloudAuthUserId = nextId;
+        ref.read(aiChatRunManagerProvider).syncInitialUserId(nextId);
+        return;
+      }
+      if (nextId != _lastCloudAuthUserId) {
+        _lastCloudAuthUserId = nextId;
+        unawaited(
+          ref.read(aiChatRunManagerProvider).handleAccountChanged(nextId),
+        );
+      }
+    }
+
     _cloudRuntimeSub = ref.listenManual<AsyncValue<sp.ActiveCloudRuntime?>>(
       sp.activeCloudRuntimeProvider,
       (previous, next) {
         _cloudAuthStateSub?.cancel();
         _cloudAuthStateSub = null;
+        if (next.isLoading && !next.hasValue) {
+          return;
+        }
         final auth = next.valueOrNull?.auth;
         if (auth == null) {
-          if (_lastCloudAuthUserId != null) {
-            _lastCloudAuthUserId = null;
-            unawaited(
-                ref.read(aiChatRunManagerProvider).cancelAllCloudRuns());
-          }
+          onAuthUserResolved(null);
           return;
         }
         if (auth is BeeCountCloudAuthService) {
-          final currentId = auth.currentUserId;
-          if (_lastCloudAuthUserId != null && currentId != _lastCloudAuthUserId) {
-            unawaited(
-                ref.read(aiChatRunManagerProvider).cancelAllCloudRuns());
-          }
-          _lastCloudAuthUserId = currentId;
+          onAuthUserResolved(auth.currentUserId);
+        } else {
+          final observedAuth = auth;
+          unawaited(
+            observedAuth.currentUser.then((user) {
+              if (!mounted) return;
+              if (!identical(
+                ref.read(sp.activeCloudRuntimeProvider).valueOrNull?.auth,
+                observedAuth,
+              )) {
+                return;
+              }
+              onAuthUserResolved(user?.id);
+            }).catchError((_) {}),
+          );
         }
         _cloudAuthStateSub = auth.authStateChanges.listen((user) {
-          final nextId = user?.id;
-          if (_lastCloudAuthUserId != null && nextId != _lastCloudAuthUserId) {
-            unawaited(
-                ref.read(aiChatRunManagerProvider).cancelAllCloudRuns());
-          }
-          _lastCloudAuthUserId = nextId;
+          onAuthUserResolved(user?.id);
         });
       },
       fireImmediately: true,
@@ -796,7 +836,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _aiTaskToastSub?.cancel();
+    _aiChatRunManagerSub?.close();
     _aiChatToastSub?.cancel();
+    _subscribedAiChatRunManager = null;
     _cloudAuthStateSub?.cancel();
     _cloudRuntimeSub?.close();
     _removeOverlay();

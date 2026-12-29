@@ -425,6 +425,16 @@ class AIProviderTemplates {
     return AIThinkingWireStyle.enableThinkingBool;
   }
 
+  /// Whether [modelId] matches a known fixed-on reasoning-only model naming
+  /// pattern (always runs with thinking enabled and cannot disable it).
+  static bool isFixedOnThinkingModelId(String modelId) {
+    final lower = modelId.trim().toLowerCase();
+    return lower.contains('reasoner') ||
+        lower.contains('deepseek-r1') ||
+        lower.contains('qwq') ||
+        lower.contains('-thinking');
+  }
+
   /// Heuristic inference of a model's thinking control capability from provider
   /// metadata and model ID. Used before a synthetic probe verifies actual
   /// support.
@@ -457,10 +467,7 @@ class AIProviderTemplates {
       );
     }
     // Fixed-on reasoning-only models.
-    if (lower.contains('reasoner') ||
-        lower.contains('deepseek-r1') ||
-        lower.contains('qwq') ||
-        lower.contains('-thinking')) {
+    if (isFixedOnThinkingModelId(lower)) {
       return (
         control: AIModelThinkingControl.fixedOn,
         efforts: const <AIThinkingEffort>[],
@@ -482,6 +489,14 @@ class AIProviderTemplates {
         lower.contains('doubao-seed') ||
         lower.contains('hunyuan-t1') ||
         lower.contains('ernie-x1')) {
+      return (
+        control: AIModelThinkingControl.toggle,
+        efforts: const <AIThinkingEffort>[],
+      );
+    }
+    if (saved != null &&
+        saved.thinkingControl == AIModelThinkingControl.unknown &&
+        saved.capabilities.contains(AIModelCapability.thinking)) {
       return (
         control: AIModelThinkingControl.toggle,
         efforts: const <AIThinkingEffort>[],

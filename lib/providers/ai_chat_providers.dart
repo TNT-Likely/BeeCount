@@ -139,6 +139,11 @@ final pendingAiChatConversationIdProvider = StateProvider<int?>((ref) => null);
 /// 待打开的 AI 聊天目标账本 ID（伴随深链跳转切换账本使用）。
 final pendingAiChatLedgerIdProvider = StateProvider<int?>((ref) => null);
 
+/// 轻量路由观察者：供 `AIChatControls` 感知被任务中心等路由遮挡与恢复可见。
+final aiChatRouteObserverProvider = Provider<RouteObserver<ModalRoute<void>>>(
+  (_) => RouteObserver<ModalRoute<void>>(),
+);
+
 /// 应用级 AI 聊天运行管理器（非 autoDispose，离开页面后继续流式执行与落库）。
 final aiChatRunManagerProvider =
     ChangeNotifierProvider<AiChatRunManager>((ref) {
@@ -147,6 +152,8 @@ final aiChatRunManagerProvider =
   final executionSettingsStore = ref.watch(agentExecutionSettingsStoreProvider);
   final backgroundBridge = ref.watch(aiTaskBackgroundBridgeProvider);
   final notifications = ref.watch(aiTaskNotificationsProvider);
+
+  String? resolvedUserId;
 
   return AiChatRunManager(
     db: db,
@@ -161,13 +168,19 @@ final aiChatRunManagerProvider =
       return state == null || state == AppLifecycleState.resumed;
     },
     isPrivacyMode: () => ref.read(hideAmountsProvider),
-    currentUserIdResolver: () {
-      final runtime = ref.read(activeCloudRuntimeProvider).valueOrNull;
+    currentUserIdResolver: () => resolvedUserId,
+    ensureCurrentUserResolved: () async {
+      final runtime = await ref
+          .read(activeCloudRuntimeProvider.future)
+          .timeout(const Duration(seconds: 3));
       final auth = runtime?.auth;
       if (auth is BeeCountCloudAuthService) {
-        return auth.currentUserId;
+        resolvedUserId = auth.currentUserId;
+      } else if (auth != null) {
+        resolvedUserId = (await auth.currentUser)?.id;
+      } else {
+        resolvedUserId = null;
       }
-      return null;
     },
     onAfterBillPersisted: (billLedgerId) async {
       ref.read(statsRefreshProvider.notifier).state++;

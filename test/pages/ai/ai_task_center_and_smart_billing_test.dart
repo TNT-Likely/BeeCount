@@ -14,7 +14,9 @@ import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
+import 'package:beecount/pages/ai/ai_chat_page.dart';
 import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
 import 'package:beecount/pages/main/mine_page.dart';
@@ -794,6 +796,198 @@ void main() {
     );
 
     await manager.stopRun(waitingRun.runId);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AiTaskCenterPage 本机模型聊天卡片在简中 / 繁中 / 英文下按语言渲染路由标签，兼容剥离旧「本机 · 」前缀',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final convId = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('本机多语言'),
+      ),
+    );
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+        AiChatRunRecord(
+          runId: 'local-new-format',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'New format prompt',
+          modelLabel: 'Qwen3.5 0.8B',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 3)),
+          finishedAt: now.subtract(const Duration(minutes: 2)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'local-legacy-prefix',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'Legacy prefix prompt',
+          modelLabel: '本机 · Qwen3.5 2B',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 5)),
+          finishedAt: now.subtract(const Duration(minutes: 4)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'local-empty-name',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'Empty model name prompt',
+          modelLabel: '',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 7)),
+          finishedAt: now.subtract(const Duration(minutes: 6)),
+        ).toSnapshotJson(),
+      ]),
+    });
+
+    final scoped = createChatScopedContainer(
+      model: _DispatchChatModel((_) async => const core.AgentTurn.finalText('ok')),
+    );
+    addTearDown(scoped.container.dispose);
+    await scoped.manager.recoverInterruptedRuns();
+
+    final zh = AppLocalizationsZh();
+    final zhTw = AppLocalizationsZhTw();
+    final en = AppLocalizationsEn();
+
+    for (final (locale, ledgerLabel, localTag, forbidSimplified) in [
+      (
+        const Locale('zh'),
+        zh.ledgersDefaultLedgerName,
+        zh.aiRouteLocalTag,
+        false,
+      ),
+      (
+        const Locale('zh', 'TW'),
+        zhTw.ledgersDefaultLedgerName,
+        zhTw.aiRouteLocalTag,
+        true,
+      ),
+      (
+        const Locale('en'),
+        en.ledgersDefaultLedgerName,
+        en.aiRouteLocalTag,
+        true,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        wrapScoped(
+          scoped.container,
+          const AiTaskCenterPage(initialTab: AiTaskCenterTab.done),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('$ledgerLabel · $localTag · Qwen3.5 0.8B'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('$ledgerLabel · $localTag · Qwen3.5 2B'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('$ledgerLabel · $localTag'),
+        findsOneWidget,
+      );
+      if (forbidSimplified) {
+        expect(find.textContaining('本机'), findsNothing);
+      }
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AiTaskCenterPage(openedFromChat: true) 点返回对话时 pop 并回传会话 ID 不叠推新聊天页',
+      (tester) async {
+    final convId = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('返回目标会话'),
+      ),
+    );
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+        AiChatRunRecord(
+          runId: 'chat-pop-target',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: '返回已有对话测试',
+          modelLabel: 'DeepSeek · DeepSeek Chat',
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 2)),
+          finishedAt: now.subtract(const Duration(minutes: 1)),
+        ).toSnapshotJson(),
+      ]),
+    });
+
+    final scoped = createChatScopedContainer(
+      model: _DispatchChatModel((_) async => const core.AgentTurn.finalText('ok')),
+    );
+    addTearDown(scoped.container.dispose);
+    await scoped.manager.recoverInterruptedRuns();
+
+    await tester.pumpWidget(
+      wrapScoped(
+        scoped.container,
+        Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: ElevatedButton(
+                key: const ValueKey('push-task-center-from-chat'),
+                onPressed: () => Navigator.of(ctx).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AiTaskCenterPage(
+                      initialTab: AiTaskCenterTab.done,
+                      openedFromChat: true,
+                    ),
+                  ),
+                ),
+                child: const Text('模拟聊天页打开任务中心'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('push-task-center-from-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('chat-run-open-chat-pop-target')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsNothing);
+    expect(
+      find.byKey(const ValueKey('push-task-center-from-chat')),
+      findsOneWidget,
+    );
+    expect(scoped.container.read(pendingAiChatConversationIdProvider), convId);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);

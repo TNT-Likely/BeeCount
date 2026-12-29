@@ -2501,20 +2501,21 @@ class ConfigExportService {
             final existingIndex =
                 existingProviders.indexWhere((p) => p.id == provider.id);
             if (existingIndex >= 0) {
+              final hasSavedModels = provider.savedModels.isNotEmpty;
               final updated = existingProviders[existingIndex].copyWith(
                 apiKey: provider.apiKey.isNotEmpty ? provider.apiKey : null,
-                textModel:
-                    provider.textModel.isNotEmpty ? provider.textModel : null,
-                visionModel: provider.visionModel.isNotEmpty
+                textModel: hasSavedModels || provider.textModel.isNotEmpty
+                    ? provider.textModel
+                    : null,
+                visionModel: hasSavedModels || provider.visionModel.isNotEmpty
                     ? provider.visionModel
                     : null,
-                audioModel:
-                    provider.audioModel.isNotEmpty ? provider.audioModel : null,
+                audioModel: hasSavedModels || provider.audioModel.isNotEmpty
+                    ? provider.audioModel
+                    : null,
                 templateId: provider.templateId,
                 protocol: provider.protocol,
-                savedModels: provider.savedModels.isNotEmpty
-                    ? provider.savedModels
-                    : null,
+                savedModels: hasSavedModels ? provider.savedModels : null,
               );
               await AIProviderManager.updateProvider(updated);
             }

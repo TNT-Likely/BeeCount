@@ -258,18 +258,18 @@ class _AIModelDiagnosticSheetBodyState
     final caps = Set<AIModelCapability>.of(base.capabilities);
     if (result.textOk == true) {
       caps.add(AIModelCapability.text);
-    }
-    if (result.toolsOk == true) {
-      caps.add(AIModelCapability.chatTools);
-    } else if (result.toolsOk == false) {
-      caps.remove(AIModelCapability.chatTools);
-    }
-    if (result.thinkingControl == AIModelThinkingControl.toggle ||
-        result.thinkingControl == AIModelThinkingControl.effortLevels ||
-        result.thinkingControl == AIModelThinkingControl.fixedOn) {
-      caps.add(AIModelCapability.thinking);
-    } else if (result.thinkingControl == AIModelThinkingControl.unsupported) {
-      caps.remove(AIModelCapability.thinking);
+      if (result.toolsOk == true) {
+        caps.add(AIModelCapability.chatTools);
+      } else if (result.toolsOk == false) {
+        caps.remove(AIModelCapability.chatTools);
+      }
+      if (result.thinkingControl == AIModelThinkingControl.toggle ||
+          result.thinkingControl == AIModelThinkingControl.effortLevels ||
+          result.thinkingControl == AIModelThinkingControl.fixedOn) {
+        caps.add(AIModelCapability.thinking);
+      } else if (result.thinkingControl == AIModelThinkingControl.unsupported) {
+        caps.remove(AIModelCapability.thinking);
+      }
     }
     if (result.visionOk == true) {
       caps.add(AIModelCapability.vision);
@@ -277,14 +277,20 @@ class _AIModelDiagnosticSheetBodyState
     if (result.speechOk == true) {
       caps.add(AIModelCapability.speech);
     }
+    final nextThinkingControl = (result.textOk == true &&
+            result.thinkingControl != AIModelThinkingControl.unknown)
+        ? result.thinkingControl
+        : base.thinkingControl;
+    final nextEfforts = (result.textOk == true &&
+            result.thinkingControl == AIModelThinkingControl.unsupported)
+        ? const <AIThinkingEffort>[]
+        : (result.supportedEfforts.isNotEmpty
+            ? result.supportedEfforts
+            : base.supportedEfforts);
     return base.copyWith(
       capabilities: caps,
-      thinkingControl: result.thinkingControl != AIModelThinkingControl.unknown
-          ? result.thinkingControl
-          : base.thinkingControl,
-      supportedEfforts: result.supportedEfforts.isNotEmpty
-          ? result.supportedEfforts
-          : base.supportedEfforts,
+      thinkingControl: nextThinkingControl,
+      supportedEfforts: nextEfforts,
       verified: result.overallOk,
       verifiedAt: result.overallOk ? testedAt : base.verifiedAt,
     );

@@ -18,7 +18,7 @@ class AiDomesticCompliance {
 
   /// Excluded brand / product / sample model patterns for the domestic edition.
   static final RegExp _excludedBrandPattern = RegExp(
-    r'open[\s_.\-]*ai|chat[\s_\-]?gpt|\bgpt-\d|whisper-1|openrouter|\bgemini\b',
+    r'open[\s_.\-]*ai|chat[\s_\-]?gpt|\bgpt-(?:\d|oss\b)|whisper-1|openrouter|\bgemini\b',
     caseSensitive: false,
   );
 
@@ -90,6 +90,7 @@ class AiDomesticCompliance {
     String visionModel = '',
     String audioModel = '',
     Iterable<String> savedModelIds = const <String>[],
+    Iterable<String> savedModelDisplayNames = const <String>[],
     bool? domesticOverride,
   }) {
     final domestic = domesticOverride ?? kIsDomesticAiCatalog;
@@ -113,6 +114,12 @@ class AiDomesticCompliance {
     for (final modelId in savedModelIds) {
       if (modelId.isNotEmpty &&
           !isModelAllowed(modelId, domesticOverride: domestic)) {
+        return true;
+      }
+    }
+    for (final displayName in savedModelDisplayNames) {
+      if (displayName.isNotEmpty &&
+          !isModelAllowed(displayName, domesticOverride: domestic)) {
         return true;
       }
     }

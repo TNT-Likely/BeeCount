@@ -462,6 +462,7 @@ class AiChatRunManager extends ChangeNotifier {
     bool Function()? isAppInForeground,
     bool Function()? isPrivacyMode,
     String? Function()? currentUserIdResolver,
+    Future<void> Function()? ensureCurrentUserResolved,
     Future<ResolvedAIModelSelection?> Function()? chatSelectionResolver,
     String Function()? runIdFactory,
     DateTime Function()? now,
@@ -484,6 +485,7 @@ class AiChatRunManager extends ChangeNotifier {
         _isAppInForeground = isAppInForeground ?? (() => true),
         _isPrivacyMode = isPrivacyMode ?? (() => false),
         _currentUserIdResolver = currentUserIdResolver,
+        _ensureCurrentUserResolved = ensureCurrentUserResolved,
         _chatSelectionResolver = chatSelectionResolver ??
             (() => AIProviderManager.resolveSceneSelection(
                   AICapabilityType.chat,
@@ -516,6 +518,7 @@ class AiChatRunManager extends ChangeNotifier {
   final bool Function() _isAppInForeground;
   final bool Function() _isPrivacyMode;
   final String? Function()? _currentUserIdResolver;
+  final Future<void> Function()? _ensureCurrentUserResolved;
   final Future<ResolvedAIModelSelection?> Function() _chatSelectionResolver;
   final String Function() _runIdFactory;
   final DateTime Function() _now;
@@ -542,12 +545,60 @@ class AiChatRunManager extends ChangeNotifier {
       StreamController<AiChatBackgroundToastEvent>.broadcast();
 
   AiChatRunsSummary? _cachedSummary;
+  String? _cachedSummaryUserId;
+  String? _activeUserId;
+  bool _hasActiveUserOverride = false;
+  int _accountEpoch = 0;
   Future<void> _snapshotWriteChain = Future<void>.value();
   bool _recovered = false;
   bool _disposed = false;
 
   BaseRepository get _repo => _repositoryResolver();
   AIChatService get _chatService => _chatServiceResolver();
+
+  /// Currently bound account ID (`null` when signed out / offline).
+  String? get currentUserId => _hasActiveUserOverride
+      ? _activeUserId
+      : _normalizeUserId(_currentUserIdResolver?.call());
+
+  static String? _normalizeUserId(String? userId) {
+    final trimmed = userId?.trim();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  static bool _matchesUser(String? recordUserId, String? activeUserId) {
+    return _normalizeUserId(recordUserId) == _normalizeUserId(activeUserId);
+  }
+
+  /// Strips legacy hardcoded localized/Simplified Chinese on-device prefixes
+  /// (such as `'本机 · '` or `'本机'`) so UI surfaces always render the current
+  /// locale's [AppLocalizations.aiRouteLocalTag].
+  static String stripLegacyLocalModelPrefix(
+    String? rawLabel, {
+    String? currentLocaleLocalTag,
+  }) {
+    final label = (rawLabel ?? '').trim();
+    if (label.isEmpty) return '';
+    final candidates = <String>[
+      '本机',
+      '本機',
+      'On-Device',
+      'On-device',
+      if (currentLocaleLocalTag != null &&
+          currentLocaleLocalTag.trim().isNotEmpty)
+        currentLocaleLocalTag.trim(),
+    ];
+    for (final prefix in candidates) {
+      if (label == prefix) return '';
+      if (label.startsWith('$prefix · ')) {
+        return label.substring(prefix.length + 3).trim();
+      }
+      if (label.startsWith('$prefix·')) {
+        return label.substring(prefix.length + 1).trim();
+      }
+    }
+    return label;
+  }
 
   /// Foreground toast stream for background completion/confirmation/error.
   Stream<AiChatBackgroundToastEvent> get toastEvents => _toastController.stream;
@@ -578,9 +629,12 @@ class AiChatRunManager extends ChangeNotifier {
 
   void markConversationRead(int conversationId) {
     var changed = false;
+    final activeUserId = currentUserId;
     for (final entry in _runs.entries.toList()) {
       final run = entry.value;
-      if (run.conversationId == conversationId && run.unread) {
+      if (run.conversationId == conversationId &&
+          run.unread &&
+          _matchesUser(run.userId, activeUserId)) {
         _runs[entry.key] = run.copyWith(unread: false);
         changed = true;
       }
@@ -686,22 +740,29 @@ class AiChatRunManager extends ChangeNotifier {
   // Queries & Composed Summary
   // =========================================================================
 
-  AiChatRunRecord? runById(String runId) => _runs[runId];
+  AiChatRunRecord? runById(String runId) {
+    final record = _runs[runId];
+    if (record == null) return null;
+    return _matchesUser(record.userId, currentUserId) ? record : null;
+  }
 
   AiChatRunRecord? activeRunForConversation(int conversationId) {
     final runId = _activeRunByConversation[conversationId];
     if (runId == null) return null;
     final record = _runs[runId];
     if (record == null || !record.isActive) return null;
+    if (!_matchesUser(record.userId, currentUserId)) return null;
     return record;
   }
 
   AiChatRunRecord? latestRunForConversation(int conversationId) {
     final active = activeRunForConversation(conversationId);
     if (active != null) return active;
+    final activeUserId = currentUserId;
     AiChatRunRecord? best;
     for (final run in _runs.values) {
       if (run.conversationId != conversationId) continue;
+      if (!_matchesUser(run.userId, activeUserId)) continue;
       if (best == null || run.startedAt.isAfter(best.startedAt)) {
         best = run;
       }
@@ -710,14 +771,20 @@ class AiChatRunManager extends ChangeNotifier {
   }
 
   List<AiChatRunRecord> get allRuns {
-    final list = _runs.values.toList(growable: false);
+    final activeUserId = currentUserId;
+    final list = _runs.values
+        .where((run) => _matchesUser(run.userId, activeUserId))
+        .toList(growable: false);
     list.sort(_compareRunsForDisplay);
     return list;
   }
 
   AiChatRunsSummary get summary {
+    final activeUserId = currentUserId;
     final cached = _cachedSummary;
-    if (cached != null) return cached;
+    if (cached != null && _cachedSummaryUserId == activeUserId) {
+      return cached;
+    }
 
     var awaitingConfirmationCount = 0;
     var runningCount = 0;
@@ -725,7 +792,9 @@ class AiChatRunManager extends ChangeNotifier {
     var failedCount = 0;
     var completedUnreadCount = 0;
     final activeRuns = <AiChatRunRecord>[];
-    final allTracked = _runs.values.toList(growable: false)
+    final allTracked = _runs.values
+        .where((run) => _matchesUser(run.userId, activeUserId))
+        .toList(growable: false)
       ..sort(_compareRunsForDisplay);
 
     for (final run in allTracked) {
@@ -771,12 +840,13 @@ class AiChatRunManager extends ChangeNotifier {
           completedUnreadCount > 0,
     );
     _cachedSummary = computed;
+    _cachedSummaryUserId = activeUserId;
     return computed;
   }
 
   /// Waits for [runId] to reach a terminal state and returns its final record.
   Future<AiChatRunRecord?> waitForRun(String runId) {
-    final existing = _runs[runId];
+    final existing = runById(runId);
     if (existing != null && existing.isTerminal) {
       return Future<AiChatRunRecord?>.value(existing);
     }
@@ -822,6 +892,7 @@ class AiChatRunManager extends ChangeNotifier {
         _startingConversations.contains(conversationId)) {
       return null;
     }
+    final startEpoch = _accountEpoch;
     _startingConversations.add(conversationId);
 
     try {
@@ -896,6 +967,8 @@ class AiChatRunManager extends ChangeNotifier {
       final validView =
           view['ledgerId'] == ledgerId ? view : const <String, Object?>{};
 
+      if (_disposed || _accountEpoch != startEpoch) return null;
+
       // Persist user message BEFORE starting stream (or reuse existing source).
       final int sourceMessageId;
       if (continuation != null) {
@@ -919,7 +992,7 @@ class AiChatRunManager extends ChangeNotifier {
         );
       }
 
-      if (_disposed) return null;
+      if (_disposed || _accountEpoch != startEpoch) return null;
 
       // Consume one-off override ONLY after enqueue & persistence succeed.
       if ((requestOptions == null && oneOff != null) ||
@@ -931,7 +1004,7 @@ class AiChatRunManager extends ChangeNotifier {
       final startedAt = _now();
       final record = AiChatRunRecord(
         runId: runId,
-        userId: _currentUserIdResolver?.call(),
+        userId: currentUserId,
         ledgerId: ledgerId,
         ledgerName: resolvedLedgerName,
         conversationId: conversationId,
@@ -1073,7 +1146,7 @@ class AiChatRunManager extends ChangeNotifier {
     String runId, {
     String? languageCode,
   }) async {
-    final record = _runs[runId];
+    final record = runById(runId);
     if (record == null || !record.canRetry) return null;
     if (activeRunForConversation(record.conversationId) != null) return null;
 
@@ -1156,6 +1229,94 @@ class AiChatRunManager extends ChangeNotifier {
     await _persistSnapshot();
   }
 
+  /// Binds the initial resolved cloud user ID during app bootstrap without
+  /// cancelling runs that already belong to the active session.
+  void syncInitialUserId(String? userId) {
+    if (_disposed || _hasActiveUserOverride) return;
+    final normalized = _normalizeUserId(userId);
+    final changed = normalized != currentUserId;
+    _activeUserId = normalized;
+    _hasActiveUserOverride = true;
+    if (changed) {
+      _invalidateSummaryAndNotify();
+    }
+  }
+
+  /// Fully isolates AI Chat runtime state on account sign-out or account switch.
+  ///
+  /// Stops and cancels ALL active runs (including `isOnDevice == true`), clears
+  /// every run not belonging to [nextUserId] (eliminating cross-account leakage
+  /// of plaintext prompts, ledger names, live responses, and query contexts),
+  /// clears drafts / one-off overrides / cached history boundaries, updates the
+  /// active account binding, rewrites `ai_chat_active_runs_v1`, and notifies
+  /// listeners.
+  Future<void> handleAccountChanged(String? nextUserId) async {
+    if (_disposed) return;
+    final normalizedNext = _normalizeUserId(nextUserId);
+    _accountEpoch++;
+    _activeUserId = normalizedNext;
+    _hasActiveUserOverride = true;
+
+    final activeIds = <String>{
+      for (final entry in _runs.entries)
+        if (entry.value.isActive) entry.key,
+      ..._liveContexts.keys,
+    };
+
+    for (final runId in activeIds) {
+      final record = _runs[runId];
+      final ctx = _liveContexts.remove(runId);
+      if (ctx != null) {
+        ctx.discarded = true;
+        ctx.stopRequested = true;
+        ctx.finalized = true;
+        ctx.snapshotTimer?.cancel();
+        ctx.snapshotTimer = null;
+        final pending = record?.pendingAuthorization;
+        if (pending != null) {
+          _chatService.resolveToolAuthorization(
+            pending.authorizationId,
+            AgentToolAuthorizationChoice.deny,
+          );
+        }
+        _chatService.cancelAgentRun(runId);
+        final sub = ctx.subscription;
+        ctx.subscription = null;
+        if (sub != null) {
+          unawaited(sub.cancel());
+        }
+        ctx.completeStreamDone();
+      } else {
+        final pending = record?.pendingAuthorization;
+        if (pending != null) {
+          _chatService.resolveToolAuthorization(
+            pending.authorizationId,
+            AgentToolAuthorizationChoice.deny,
+          );
+        }
+        _chatService.cancelAgentRun(runId);
+      }
+
+      if (record != null &&
+          _activeRunByConversation[record.conversationId] == runId) {
+        _activeRunByConversation.remove(record.conversationId);
+      }
+      await _bgBridge.release('chat:$runId');
+      await _markDbRunIfStillRunning(runId, status: 'cancelled');
+      _runs.remove(runId);
+      _completeRunWaiter(runId, null);
+    }
+
+    _activeRunByConversation.clear();
+    _runs.removeWhere((_, run) => !_matchesUser(run.userId, normalizedNext));
+    _drafts.clear();
+    _nextOverrides.clear();
+    _historyBoundaries.clear();
+
+    _invalidateSummaryAndNotify();
+    await _persistSnapshot();
+  }
+
   /// Cancels all active cloud (non-on-device) runs on account sign-out or
   /// account switch while leaving on-device runs undisturbed.
   Future<void> cancelAllCloudRuns() async {
@@ -1221,7 +1382,14 @@ class AiChatRunManager extends ChangeNotifier {
   /// partial received content as an interrupted message, and NEVER auto-replays.
   Future<void> recoverInterruptedRuns() async {
     if (_disposed) return;
+    if (_ensureCurrentUserResolved != null && !_hasActiveUserOverride) {
+      try {
+        await _ensureCurrentUserResolved();
+      } catch (_) {}
+      if (_disposed) return;
+    }
     final prefs = await _getPreferences();
+    if (_disposed) return;
 
     // Warm history boundaries cache from SharedPreferences.
     final boundaries =
@@ -1233,6 +1401,7 @@ class AiChatRunManager extends ChangeNotifier {
     final raw = prefs.getString(activeRunsPrefsKey);
     final now = _now();
     final l10n = _l10nResolver();
+    final activeUserId = currentUserId;
 
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -1243,6 +1412,9 @@ class AiChatRunManager extends ChangeNotifier {
               Map<String, dynamic>.from(item),
             );
             if (snapshot == null) continue;
+            if (!_matchesUser(snapshot.userId, activeUserId)) {
+              continue;
+            }
             if (_liveContexts.containsKey(snapshot.runId)) {
               continue;
             }
@@ -1425,7 +1597,7 @@ class AiChatRunManager extends ChangeNotifier {
   }
 
   Future<void> dismissTerminalRun(String runId) async {
-    final run = _runs[runId];
+    final run = runById(runId);
     if (run == null || !run.isTerminal) return;
     _runs.remove(runId);
     _invalidateSummaryAndNotify();
@@ -1434,9 +1606,11 @@ class AiChatRunManager extends ChangeNotifier {
 
   Future<void> clearCompletedRuns() async {
     var removed = false;
+    final activeUserId = currentUserId;
     _runs.removeWhere((_, run) {
-      final drop = run.status == AiChatRunStatus.completed ||
-          run.status == AiChatRunStatus.stopped;
+      final drop = _matchesUser(run.userId, activeUserId) &&
+          (run.status == AiChatRunStatus.completed ||
+              run.status == AiChatRunStatus.stopped);
       if (drop) removed = true;
       return drop;
     });
@@ -2101,8 +2275,12 @@ class AiChatRunManager extends ChangeNotifier {
 
   Future<void> _persistSnapshot() {
     if (_disposed) return Future<void>.value();
+    final activeUserId = currentUserId;
     final payload = jsonEncode(
-      _runs.values.map((r) => r.toSnapshotJson()).toList(growable: false),
+      _runs.values
+          .where((r) => _matchesUser(r.userId, activeUserId))
+          .map((r) => r.toSnapshotJson())
+          .toList(growable: false),
     );
     _snapshotWriteChain = _snapshotWriteChain.catchError((_) {}).then((_) async {
       if (_disposed) return;
@@ -2149,6 +2327,7 @@ class AiChatRunManager extends ChangeNotifier {
 
   void _invalidateSummaryAndNotify() {
     _cachedSummary = null;
+    _cachedSummaryUserId = null;
     _notifyIfAlive();
   }
 
@@ -2230,10 +2409,13 @@ class AiChatRunManager extends ChangeNotifier {
 
   static String? _formatModelLabel(ResolvedAIModelSelection? selection) {
     if (selection == null) return null;
-    final name = selection.displayName.trim();
     if (selection.isOnDevice) {
-      return name.isEmpty ? '本机' : '本机 · $name';
+      final entryName = selection.modelEntry?.displayName.trim() ?? '';
+      final modelName =
+          entryName.isNotEmpty ? entryName : selection.modelId.trim();
+      return stripLegacyLocalModelPrefix(modelName);
     }
+    final name = selection.displayName.trim();
     final provider = selection.provider.name.trim();
     if (provider.isEmpty) return name.isEmpty ? null : name;
     if (name.isEmpty || name == provider) return provider;

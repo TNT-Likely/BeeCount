@@ -479,10 +479,51 @@ void main() {
     expect(multi.supportsText, isTrue);
     expect(multi.supportsVision, isTrue);
     expect(multi.supportsThinking, isTrue);
+    expect(multi.thinkingControl, AIModelThinkingControl.toggle);
     final asr =
         saved.savedModels.firstWhere((m) => m.id == 'ep-2026-asr');
     expect(asr.supportsSpeech, isTrue);
     expect(asr.supportsText, isFalse);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('全新安装未配密钥的智谱默认模型可直接移除；手动添加 reasoner 写入 fixedOn',
+      (t) async {
+    await open(t);
+    await tap(t, find.text('智谱GLM'));
+    await t.pumpAndSettle();
+    final s = AppLocalizations.of(t.element(find.byType(AIProviderConfigPage)));
+
+    // Unconfigured zhipu_glm (no API key) must allow removing default models without in-use block.
+    await tap(
+      t,
+      find.byKey(const ValueKey('ai-editor-remove-model-glm-4v-flash')),
+    );
+    await t.pumpAndSettle();
+    expect(find.text(s.aiProviderInUseTitle), findsNothing);
+    expect(
+      find.byKey(const ValueKey('ai-editor-saved-model-glm-4v-flash')),
+      findsNothing,
+    );
+
+    // Manual add a reasoner model with thinking checked -> fixedOn.
+    await tap(t, find.byKey(const ValueKey('ai-editor-manual-add-model')));
+    await t.pumpAndSettle();
+    await input(t, s.aiModelManualIdLabel, 'ep-custom-reasoner');
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-thinking')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-submit')));
+    await t.pumpAndSettle();
+
+    await tap(t, find.widgetWithText(FilledButton, s.commonSave));
+    await t.pumpAndSettle();
+    await drain(t);
+
+    final updated = await AIProviderManager.getProvider('zhipu_glm');
+    expect(updated, isNotNull);
+    expect(updated!.visionModel, '');
+    final reasoner = updated.findSavedModel('ep-custom-reasoner');
+    expect(reasoner, isNotNull);
+    expect(reasoner!.thinkingControl, AIModelThinkingControl.fixedOn);
     expect(t.takeException(), isNull);
   });
 

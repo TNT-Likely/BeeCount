@@ -113,6 +113,9 @@ void main() {
         'gpt-4o',
         'gpt-4o-mini',
         'gpt-3.5-turbo',
+        'gpt-oss',
+        'gpt-oss-120b',
+        'openai/gpt-oss-20b',
         'whisper-1',
         'openrouter/auto',
         'gemini-2.5-pro',
@@ -172,6 +175,25 @@ void main() {
         ),
         isFalse,
       );
+
+      // Provider with clean model IDs but disallowed savedModel displayName must be unavailable.
+      final disguisedConfig = AIServiceProviderConfig(
+        id: 'custom_alias',
+        name: '自建通道',
+        apiKey: 'sk-custom',
+        baseUrl: 'https://self-hosted.invalid/v1',
+        textModel: 'ep-2026-01',
+        savedModels: const [
+          AIModelEntry(
+            id: 'ep-2026-01',
+            displayName: 'GPT-OSS 120B',
+            capabilities: {AIModelCapability.text},
+          ),
+        ],
+        createdAt: DateTime.utc(2026),
+      );
+      expect(disguisedConfig.isLegacyUnavailable, isTrue);
+      expect(disguisedConfig.isValid, isFalse);
     });
   });
 

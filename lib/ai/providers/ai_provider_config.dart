@@ -325,6 +325,7 @@ class AIServiceProviderConfig {
         visionModel: visionModel,
         audioModel: audioModel,
         savedModelIds: savedModels.map((m) => m.id),
+        savedModelDisplayNames: savedModels.map((m) => m.displayName),
       );
 
   /// 配置是否有效（至少有 API Key 且未受地区发行目录限制）
@@ -332,17 +333,22 @@ class AIServiceProviderConfig {
 
   /// Effective saved models (merges explicit [savedModels] with legacy
   /// `textModel` / `visionModel` / `audioModel` fields so upgraded configs
-  /// always expose their models).
+  /// always expose their models without overriding capabilities on explicit
+  /// [savedModels] entries).
   List<AIModelEntry> get effectiveModels {
     final byId = <String, AIModelEntry>{};
+    final explicitIds = <String>{};
     for (final entry in savedModels) {
-      if (entry.id.trim().isEmpty) continue;
-      byId[entry.id] = entry;
+      final trimmed = entry.id.trim();
+      if (trimmed.isEmpty) continue;
+      byId[trimmed] = entry;
+      explicitIds.add(trimmed);
     }
 
     void mergeLegacy(String modelId, Set<AIModelCapability> caps) {
       final trimmed = modelId.trim();
       if (trimmed.isEmpty) return;
+      if (explicitIds.contains(trimmed)) return;
       final existing = byId[trimmed];
       if (existing == null) {
         byId[trimmed] = AIModelEntry(

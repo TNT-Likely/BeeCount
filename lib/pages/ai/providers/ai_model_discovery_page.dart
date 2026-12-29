@@ -212,12 +212,40 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
   bool _isSelected(AIModelEntry entry) =>
       _selected.any((item) => item.id == entry.id);
 
+  AIServiceProviderConfig _draftConfigForSelected() {
+    String pickPrimary(
+      String current,
+      bool Function(AIModelEntry) predicate,
+    ) {
+      final trimmed = current.trim();
+      if (trimmed.isNotEmpty &&
+          _selected.any((m) => m.id == trimmed && predicate(m))) {
+        return trimmed;
+      }
+      for (final m in _selected) {
+        if (predicate(m)) return m.id;
+      }
+      return '';
+    }
+
+    return widget.config.copyWith(
+      savedModels: List<AIModelEntry>.of(_selected),
+      textModel: pickPrimary(widget.config.textModel, (m) => m.supportsText),
+      visionModel:
+          pickPrimary(widget.config.visionModel, (m) => m.supportsVision),
+      audioModel:
+          pickPrimary(widget.config.audioModel, (m) => m.supportsSpeech),
+    );
+  }
+
   Future<void> _toggleModel(AIModelEntry entry) async {
     if (_isSelected(entry)) {
       if (widget.config.id.isNotEmpty && widget.config.id != 'test') {
         final usedScenes = await AIProviderManager.scenesUsingProvider(
           widget.config.id,
           modelId: entry.id,
+          draftProvider: _draftConfigForSelected(),
+          ignoreUnconfigured: true,
         );
         if (usedScenes.isNotEmpty && mounted) {
           await _showInUseDialog(usedScenes);
@@ -286,6 +314,14 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
                 ...existingInPool.first.capabilities,
                 ...added.capabilities,
               },
+              thinkingControl: existingInPool.first.thinkingControl ==
+                          AIModelThinkingControl.unknown ||
+                      (added.capabilities
+                              .contains(AIModelCapability.thinking) &&
+                          existingInPool.first.thinkingControl ==
+                              AIModelThinkingControl.unsupported)
+                  ? added.thinkingControl
+                  : existingInPool.first.thinkingControl,
             )
           : added;
       _manualAdded.removeWhere((m) => m.id == target.id);
@@ -684,13 +720,19 @@ class _ManualAddModelSheetBodyState extends State<_ManualAddModelSheetBody> {
       caps.add(AIModelCapability.text);
     }
 
+    final thinkingControl = caps.contains(AIModelCapability.thinking)
+        ? (AIProviderTemplates.isFixedOnThinkingModelId(trimmed)
+            ? AIModelThinkingControl.fixedOn
+            : AIModelThinkingControl.toggle)
+        : AIModelThinkingControl.unknown;
+
     Navigator.pop(
       context,
       AIModelEntry(
         id: trimmed,
         displayName: trimmed,
         capabilities: caps,
-        thinkingControl: AIModelThinkingControl.unknown,
+        thinkingControl: thinkingControl,
         verified: false,
       ),
     );

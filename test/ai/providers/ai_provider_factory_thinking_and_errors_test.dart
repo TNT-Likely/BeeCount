@@ -642,6 +642,38 @@ void main() {
         '此服务在当前版本中不可用，请重新选择其他服务商。',
       );
     });
+
+    test('forwards localeCode for all 4 local on-device error codes', () {
+      const localCodes = [
+        AIExceptionCode.localModelUnavailable,
+        AIExceptionCode.localContextTooLong,
+        AIExceptionCode.localModelTimedOut,
+        AIExceptionCode.localModelFailed,
+      ];
+
+      for (final code in localCodes) {
+        final err = AIException('raw', code: code);
+        final enMsg =
+            AIProviderFactory.userFacingError(err, localeCode: 'en');
+        final zhMsg =
+            AIProviderFactory.userFacingError(err, localeCode: 'zh');
+        final twMsg =
+            AIProviderFactory.userFacingError(err, localeCode: 'zh_TW');
+
+        expect(enMsg, isNotEmpty);
+        expect(zhMsg, isNotEmpty);
+        expect(twMsg, isNotEmpty);
+        expect(enMsg, isNot(equals(zhMsg)));
+        // English output must not contain CJK characters.
+        expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enMsg), isFalse,
+            reason: 'Expected English for $code, got: $enMsg');
+        // Chinese outputs must contain CJK characters.
+        expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(zhMsg), isTrue,
+            reason: 'Expected Simplified Chinese for $code, got: $zhMsg');
+        expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(twMsg), isTrue,
+            reason: 'Expected Traditional Chinese for $code, got: $twMsg');
+      }
+    });
   });
 
   group('Domestic compliance gate & protocol decoupling', () {
@@ -1107,6 +1139,151 @@ void main() {
       expect(result.firstTokenLatencyMs, greaterThanOrEqualTo(0));
       // Downgraded from toggle to unsupported when enable_thinking was rejected.
       expect(result.thinkingControl, AIModelThinkingControl.unsupported);
+    });
+
+    test(
+        'inferThinkingControl and probeModelDiagnostics honor manually marked thinking on ep-... endpoints',
+        () async {
+      final arkConfig = AIServiceProviderConfig(
+        id: 'ark_1',
+        name: '火山方舟',
+        apiKey: 'sk-ark',
+        baseUrl: AIProviderTemplates.volcengineArk.baseUrl,
+        templateId: AIProviderTemplates.volcengineArkId,
+        textModel: 'ep-2026-think',
+        savedModels: const [
+          AIModelEntry(
+            id: 'ep-2026-think',
+            capabilities: {
+              AIModelCapability.text,
+              AIModelCapability.thinking,
+            },
+            thinkingControl: AIModelThinkingControl.unknown,
+          ),
+          AIModelEntry(
+            id: 'ep-custom-reasoner',
+            capabilities: {
+              AIModelCapability.text,
+              AIModelCapability.thinking,
+            },
+            thinkingControl: AIModelThinkingControl.unknown,
+          ),
+        ],
+        createdAt: DateTime.utc(2026),
+      );
+
+      // inferThinkingControl falls back to toggle for unknown+thinking, and fixedOn for reasoner names.
+      expect(
+        AIProviderTemplates.inferThinkingControl(arkConfig, 'ep-2026-think')
+            .control,
+        AIModelThinkingControl.toggle,
+      );
+      expect(
+        AIProviderTemplates.inferThinkingControl(
+                arkConfig, 'ep-custom-reasoner')
+            .control,
+        AIModelThinkingControl.fixedOn,
+      );
+      expect(
+        AIProviderFactory.buildThinkingParams(
+          arkConfig,
+          modelId: 'ep-2026-think',
+          mode: AgentThinkingMode.on,
+        ),
+        {'thinking': {'type': 'enabled'}},
+      );
+
+      var sawThinkingProbe = false;
+      final dio = Dio(BaseOptions(baseUrl: arkConfig.baseUrl))
+        ..httpClientAdapter = _CallbackAdapter((options) async {
+          final payload = Map<String, Object?>.from(options.data as Map);
+          if (payload['stream'] == true) {
+            return ResponseBody.fromString(
+              'data: ${jsonEncode({
+                    'choices': [
+                      {
+                        'delta': {'content': 'hello'},
+                        'finish_reason': 'stop',
+                      }
+                    ]
+                  })}\n\n'
+              'data: [DONE]\n\n',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/event-stream']
+              },
+            );
+          }
+          if (payload.containsKey('tools')) {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {
+                      'content': null,
+                      'tool_calls': [
+                        {
+                          'id': 'probe-1',
+                          'type': 'function',
+                          'function': {
+                            'name': 'beecount_agent_capability_probe',
+                            'arguments': '{"value":"ok"}',
+                          },
+                        }
+                      ],
+                    },
+                    'finish_reason': 'tool_calls',
+                  }
+                ]
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/json']
+              },
+            );
+          }
+          if (payload.containsKey('thinking')) {
+            sawThinkingProbe = true;
+            return ResponseBody.fromString(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {'content': 'ok'}
+                  }
+                ]
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/json']
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': 'ok'}
+                }
+              ]
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['application/json']
+            },
+          );
+        });
+      addTearDown(() => dio.close(force: true));
+
+      final diag = await AIProviderFactory.probeModelDiagnostics(
+        arkConfig,
+        modelId: 'ep-2026-think',
+        modelEntry: arkConfig.savedModels.first,
+        dioOverride: dio,
+      );
+
+      expect(sawThinkingProbe, isTrue);
+      expect(diag.overallOk, isTrue);
+      expect(diag.thinkingControl, AIModelThinkingControl.toggle);
     });
   });
 

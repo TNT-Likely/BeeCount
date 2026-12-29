@@ -390,6 +390,201 @@ void main() {
         isEmpty,
       );
     });
+
+    test(
+        'effectiveModels preserves explicit savedModels capabilities without resurrecting chatTools while remaining legacy-compatible',
+        () {
+      // Explicit savedModels entry with toolsOk=false (chatTools removed) must NOT regain chatTools.
+      final verifiedNoTools = AIServiceProviderConfig(
+        id: 'ds_1',
+        name: 'DeepSeek',
+        apiKey: 'sk-ds',
+        baseUrl: 'https://api.deepseek.com',
+        textModel: 'plain-chat',
+        savedModels: const [
+          AIModelEntry(
+            id: 'plain-chat',
+            capabilities: {AIModelCapability.text},
+            verified: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026),
+      );
+      final resolved = verifiedNoTools.findSavedModel('plain-chat')!;
+      expect(resolved.supportsText, isTrue);
+      expect(resolved.supportsChatTools, isFalse);
+
+      // Unverified manual model must also keep its explicit capabilities without fake chatTools.
+      final manualUnverified = verifiedNoTools.copyWith(
+        savedModels: const [
+          AIModelEntry(
+            id: 'plain-chat',
+            capabilities: {AIModelCapability.text, AIModelCapability.thinking},
+            thinkingControl: AIModelThinkingControl.toggle,
+            verified: false,
+          ),
+        ],
+      );
+      final resolvedManual = manualUnverified.findSavedModel('plain-chat')!;
+      expect(resolvedManual.supportsChatTools, isFalse);
+      expect(resolvedManual.supportsThinking, isTrue);
+
+      // Pure legacy config (savedModels empty) with shared text/vision model merges both capabilities.
+      final legacyOnly = AIServiceProviderConfig(
+        id: 'legacy_1',
+        name: 'Legacy',
+        apiKey: 'sk-legacy',
+        baseUrl: 'https://self-hosted.invalid/v1',
+        textModel: 'multi-model',
+        visionModel: 'multi-model',
+        audioModel: 'asr-model',
+        savedModels: const [],
+        createdAt: DateTime.utc(2025),
+      );
+      final multi = legacyOnly.findSavedModel('multi-model')!;
+      expect(multi.supportsText, isTrue);
+      expect(multi.supportsChatTools, isTrue);
+      expect(multi.supportsVision, isTrue);
+      expect(legacyOnly.findSavedModel('asr-model')!.supportsSpeech, isTrue);
+    });
+
+    test(
+        'scenesUsingProvider ignores unconfigured providers on model removal and allows replacing implicit default models via draftProvider',
+        () async {
+      // Fresh install: zhipu_glm has empty API key (!isValid), defaultBinding points all 4 scenes to zhipu_glm.
+      SharedPreferences.setMockInitialValues({
+        'ai_chat_route_migrated_v1': true,
+        'ai_providers_v2': jsonEncode([
+          AIServiceProviderConfig.zhipuDefault.toJson(),
+        ]),
+        'ai_capability_binding_v2': jsonEncode(
+          AICapabilityBinding.defaultBinding.toJson(),
+        ),
+      });
+
+      expect(
+        await AIProviderManager.scenesUsingProvider(
+          'zhipu_glm',
+          modelId: 'glm-4-flash',
+        ),
+        isEmpty,
+      );
+      expect(
+        await AIProviderManager.scenesUsingProvider(
+          'zhipu_glm',
+          modelId: 'glm-4v-flash',
+        ),
+        isEmpty,
+      );
+      // Deleting whole provider still reports bound scenes unless ignoreUnconfigured is true.
+      expect(
+        await AIProviderManager.scenesUsingProvider('zhipu_glm'),
+        AICapabilityType.values,
+      );
+
+      // Configured zhipu_glm with implicit binding (no explicit *ModelId).
+      final configuredZhipu = AIServiceProviderConfig.zhipuDefault.copyWith(
+        apiKey: 'sk-zhipu-valid',
+      );
+      await AIProviderManager.updateProvider(configuredZhipu);
+
+      // Draft has replacement glm-4.5-flash alongside glm-4-flash -> removing glm-4-flash is allowed.
+      final draftWithReplacement = configuredZhipu.copyWith(
+        savedModels: const [
+          AIModelEntry(
+            id: 'glm-4-flash',
+            capabilities: {AIModelCapability.text, AIModelCapability.chatTools},
+          ),
+          AIModelEntry(
+            id: 'glm-4.5-flash',
+            capabilities: {
+              AIModelCapability.text,
+              AIModelCapability.chatTools,
+              AIModelCapability.thinking,
+            },
+          ),
+        ],
+      );
+      expect(
+        await AIProviderManager.scenesUsingProvider(
+          'zhipu_glm',
+          modelId: 'glm-4-flash',
+          draftProvider: draftWithReplacement,
+          ignoreUnconfigured: true,
+        ),
+        isEmpty,
+      );
+
+      // Draft has ONLY glm-4.5-flash -> removing it leaves chat/text with no model, so blocked.
+      final draftOnlyOne = configuredZhipu.copyWith(
+        textModel: 'glm-4.5-flash',
+        savedModels: const [
+          AIModelEntry(
+            id: 'glm-4.5-flash',
+            capabilities: {AIModelCapability.text, AIModelCapability.chatTools},
+          ),
+        ],
+      );
+      expect(
+        await AIProviderManager.scenesUsingProvider(
+          'zhipu_glm',
+          modelId: 'glm-4.5-flash',
+          draftProvider: draftOnlyOne,
+          ignoreUnconfigured: true,
+        ),
+        [AICapabilityType.chat, AICapabilityType.text],
+      );
+    });
+
+    test('updateProvider clears stale explicit *ModelId bindings when removed or unsupported',
+        () async {
+      final aliyun = aliyunConfig();
+      await AIProviderManager.addProviderWithConfig(aliyun);
+      await AIProviderManager.setSceneSelection(
+        AICapabilityType.chat,
+        providerId: aliyun.id,
+        modelId: 'qwen-flash',
+      );
+      await AIProviderManager.setSceneSelection(
+        AICapabilityType.text,
+        providerId: aliyun.id,
+        modelId: 'qwen-plus',
+      );
+      await AIProviderManager.setSceneSelection(
+        AICapabilityType.vision,
+        providerId: aliyun.id,
+        modelId: 'qwen-vl-plus',
+      );
+
+      // Update provider removing qwen-flash and stripping vision capability from qwen-vl-plus.
+      await AIProviderManager.updateProvider(
+        aliyun.copyWith(
+          textModel: 'qwen-plus',
+          visionModel: '',
+          savedModels: const [
+            AIModelEntry(
+              id: 'qwen-plus',
+              capabilities: {
+                AIModelCapability.text,
+                AIModelCapability.chatTools,
+              },
+            ),
+            AIModelEntry(
+              id: 'qwen-vl-plus',
+              capabilities: {AIModelCapability.text},
+            ),
+          ],
+        ),
+      );
+
+      final binding = await AIProviderManager.getCapabilityBinding();
+      expect(binding.chatProviderId, aliyun.id);
+      expect(binding.chatModelId, isNull);
+      expect(binding.textProviderId, aliyun.id);
+      expect(binding.textModelId, 'qwen-plus');
+      expect(binding.visionProviderId, aliyun.id);
+      expect(binding.visionModelId, isNull);
+    });
   });
 
   group('Credential change, delete safety & sync boundaries', () {
