@@ -822,8 +822,8 @@ class _EditorFormBody extends ConsumerWidget {
           label: 'Base URL',
           controller: c.url,
           hint: 'https://api.example.com/v1',
-          helper: c.builtIn ? null : l.aiCustomBaseUrlHelper,
-          enabled: !c.builtIn,
+          helper: c.baseUrlLocked ? null : l.aiCustomBaseUrlHelper,
+          enabled: !c.baseUrlLocked,
         ),
         const SizedBox(height: 14),
         BeeField(

@@ -129,6 +129,34 @@ class AIProviderEditorController extends ChangeNotifier {
       template ??
       (original != null ? AIProviderTemplates.resolveForConfig(original!) : null);
 
+  static String _normalizeUrlForLock(String raw) =>
+      raw.trim().replaceFirst(RegExp(r'/+$'), '').toLowerCase();
+
+  /// Whether Base URL should be locked read-only to the official template
+  /// endpoint. Built-in and non-custom preset templates lock Base URL; custom
+  /// providers and legacy configs already using a customized non-official URL
+  /// remain editable.
+  bool get baseUrlLocked {
+    if (builtIn) return true;
+    final tpl = resolvedTemplate;
+    if (tpl == null || tpl.isCustom || tpl.baseUrl.trim().isEmpty) {
+      return false;
+    }
+    if (original == null) return true;
+    final existing = _normalizeUrlForLock(original!.baseUrl);
+    final official = _normalizeUrlForLock(tpl.baseUrl);
+    return existing.isEmpty || existing == official;
+  }
+
+  String get _effectiveBaseUrl {
+    if (builtIn) return original!.baseUrl;
+    if (baseUrlLocked) {
+      final official = resolvedTemplate?.baseUrl.trim() ?? '';
+      if (official.isNotEmpty) return official;
+    }
+    return url.text.trim();
+  }
+
   AIProviderProtocol get protocol =>
       original?.protocol ??
       template?.protocol ??
@@ -145,7 +173,7 @@ class AIProviderEditorController extends ChangeNotifier {
         name: builtIn ? original!.name : name.text.trim(),
         isBuiltIn: builtIn,
         apiKey: key.text.trim(),
-        baseUrl: builtIn ? original!.baseUrl : url.text.trim(),
+        baseUrl: _effectiveBaseUrl,
         textModel: text.text.trim(),
         visionModel: vision.text.trim(),
         audioModel: speech.text.trim(),
@@ -547,7 +575,7 @@ class AIProviderEditorController extends ChangeNotifier {
   Future<(bool, String?)> save() async {
     _syncPrimaryFieldsFromSavedModels();
     final trimmedName = builtIn ? original!.name : name.text.trim();
-    final trimmedUrl = builtIn ? original!.baseUrl : url.text.trim();
+    final trimmedUrl = _effectiveBaseUrl;
     final trimmedKey = key.text.trim();
     final trimmedText = text.text.trim();
     final trimmedVision = vision.text.trim();

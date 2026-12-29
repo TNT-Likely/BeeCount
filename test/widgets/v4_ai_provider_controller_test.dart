@@ -370,4 +370,37 @@ void main() {
     expect(invalidated.last.apiKey, 'new-key');
     c.dispose();
   });
+
+  test('预设服务商模板默认锁定官方 Base URL；自定义服务商与已改非官方地址的历史配置可编辑', () async {
+    // 1) 从官方预设新建 -> 锁定官方地址，即使改动 url.text 保存仍使用官方地址
+    final presetNew = create(template: AIProviderTemplates.deepseek);
+    expect(presetNew.baseUrlLocked, isTrue);
+    presetNew.key.text = 'sk-deepseek-lock';
+    presetNew.url.text = 'https://proxy.example.invalid/v1';
+    expect((await presetNew.save()).$1, isTrue);
+    expect(presetNew.lastSavedProvider!.baseUrl, AIProviderTemplates.deepseek.baseUrl);
+    presetNew.dispose();
+
+    // 2) 编辑已保存且使用官方地址的预设 -> 保持锁定
+    final presetEdit = create(original: presetNew.lastSavedProvider);
+    expect(presetEdit.baseUrlLocked, isTrue);
+    presetEdit.dispose();
+
+    // 3) 编辑历史上已改成非官方地址的预设配置 -> 保留可编辑不锁死
+    final legacyCustomUrl = await AIProviderManager.addProvider(
+      name: 'DeepSeek 代理',
+      apiKey: 'sk-proxy',
+      baseUrl: 'https://my-proxy.example.invalid/v1',
+      templateId: 'deepseek',
+      textModel: 'deepseek-chat',
+    );
+    final legacyEdit = create(original: legacyCustomUrl);
+    expect(legacyEdit.baseUrlLocked, isFalse);
+    legacyEdit.dispose();
+
+    // 4) 自定义服务商新建 -> 可编辑
+    final customNew = create(template: AIProviderTemplates.custom);
+    expect(customNew.baseUrlLocked, isFalse);
+    customNew.dispose();
+  });
 }

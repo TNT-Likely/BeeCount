@@ -1200,4 +1200,27 @@ void main() {
     expect(t.takeException(), isNull);
     await drain(t);
   });
+
+  testWidgets('方案A：预设服务商模板 Base URL 锁定只读，自定义服务商可编辑 Base URL', (t) async {
+    await open(t);
+    final s = l(t);
+
+    // 1) 从模板库选择 DeepSeek -> Base URL 锁定不可编辑
+    await tap(t, find.byKey(const ValueKey('ai-provider-add-primary')));
+    await t.pumpAndSettle();
+    await tap(t, find.byKey(const ValueKey('ai-library-preset-deepseek')));
+    await t.pumpAndSettle();
+
+    expect(t.widget<BeeField>(field('Base URL')).enabled, isFalse);
+    expect(t.widget<BeeField>(field(s.aiProviderName)).enabled, isTrue);
+
+    // 返回模板库选择自定义服务商 -> Base URL 可编辑
+    await tap(t, find.byType(BackButton));
+    await t.pumpAndSettle();
+    await tap(t, find.byKey(const ValueKey('ai-library-custom')));
+    await t.pumpAndSettle();
+
+    expect(t.widget<BeeField>(field('Base URL')).enabled, isTrue);
+    await drain(t);
+  });
 }
