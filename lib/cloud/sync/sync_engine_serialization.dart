@@ -634,6 +634,31 @@ extension SyncEngineSerializationExt on SyncEngine {
       ));
     }
 
+    final budgetItems = <Map<String, dynamic>>[];
+    await db.transaction(() async {
+      final budgets = await (db.select(db.budgets)
+            ..where((b) => b.ledgerId.equals(ledger.id))
+            ..orderBy([(b) => d.OrderingTerm.asc(b.id)]))
+          .get();
+      for (final budget in budgets) {
+        var current = budget;
+        if (current.syncId == null || current.syncId!.isEmpty) {
+          final newSyncId = _uuid.v4();
+          await (db.update(db.budgets)..where((b) => b.id.equals(current.id)))
+              .write(BudgetsCompanion(syncId: d.Value(newSyncId)));
+          current = current.copyWith(syncId: d.Value(newSyncId));
+        }
+        final cat = current.categoryId != null
+            ? categoriesById[current.categoryId]
+            : null;
+        budgetItems.add(EntitySerializer.serializeBudget(
+          current,
+          ledgerSyncId: ledger.syncId,
+          categorySyncId: cat?.syncId,
+        ));
+      }
+    });
+
     return jsonEncode({
       'version': 6,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
@@ -664,6 +689,7 @@ extension SyncEngineSerializationExt on SyncEngine {
             parentName: parentName, parentSyncId: parentSyncId);
       }).toList(),
       'tags': tags.map((t) => EntitySerializer.serializeTag(t)).toList(),
+      'budgets': budgetItems,
       'items': items,
     });
   }

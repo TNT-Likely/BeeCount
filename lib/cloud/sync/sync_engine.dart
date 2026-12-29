@@ -1053,17 +1053,24 @@ class SyncEngine implements app.SyncService {
   ///   轮)
   /// - replay(sinceOverride 非 null)语义独立,等 in-flight 完成后再自己跑
   Future<int> pull(String ledgerId, {int? sinceOverride}) async {
+    return (await _pullChecked(ledgerId, sinceOverride: sinceOverride)).pulled;
+  }
+
+  Future<({int pulled, bool complete})> _pullChecked(String ledgerId,
+      {int? sinceOverride}) async {
     final versionCheck = await versionGuard?.call();
     if (versionCheck != null && versionCheck.isBlocking) {
       logger.warning('SyncEngine',
           '版本不兼容，已暂停拉取 (${versionCheck.status.name})');
-      return 0;
+      return (pulled: 0, complete: false);
     }
     await _recoverTransactionMoves();
     // 1. in-flight 单飞
     final inFlight = _pullInFlight;
     if (inFlight != null) {
-      if (sinceOverride == null && _pullInFlightSince == null) {
+      if (sinceOverride == null &&
+          _pullInFlightSince == null &&
+          inFlight is Completer<({int pulled, bool complete})>) {
         // 普通 pull 复用 in-flight 结果
         logger.info('SyncEngine', 'pull 已在执行中,复用 in-flight 结果');
         return inFlight.future;
@@ -1076,7 +1083,7 @@ class SyncEngine implements app.SyncService {
       } catch (_) {/* 忽略 in-flight 的错,自己单独跑 */}
     }
 
-    final completer = Completer<int>();
+    final completer = Completer<({int pulled, bool complete})>();
     // 默认订阅 future 让出错时不抛 unhandled async error — 后续 caller
     // 复用 in-flight 时会自己 await,如果没人 await(单 caller 场景),
     // completer.completeError 触发的 Future 错误会被 zone 当成 unhandled。
@@ -1085,14 +1092,15 @@ class SyncEngine implements app.SyncService {
     _pullInFlight = completer;
     _pullInFlightSince = sinceOverride;
     try {
-      final n = await _doPull(ledgerId, sinceOverride);
-      completer.complete(n);
-      return n;
+      final result = await _doPull(ledgerId, sinceOverride);
+      completer.complete(result);
+      return result;
     } on BeeCountCloudUpgradeRequiredException catch (e) {
       logger.warning('SyncEngine', '拉取时服务端要求升级 App，已暂停云同步: $e');
       onUpgradeRequired?.call(CloudVersionCompatibility.fromUpgradeRequired(e));
-      completer.complete(0);
-      return 0;
+      const result = (pulled: 0, complete: false);
+      completer.complete(result);
+      return result;
     } catch (e, st) {
       completer.completeError(e, st);
       rethrow;
@@ -1105,10 +1113,12 @@ class SyncEngine implements app.SyncService {
   }
 
   /// pull 单飞锁。多个 caller 同时调 pull 时,只第一个真跑,后续复用 / 等待。
-  Completer<int>? _pullInFlight;
+  /// 快照水合用 `Completer<int>` 共用此锁，只能等待，不能复用其结果。
+  Completer<Object>? _pullInFlight;
   int? _pullInFlightSince;
 
-  Future<int> _doPull(String ledgerId, int? sinceOverride) async {
+  Future<({int pulled, bool complete})> _doPull(
+      String ledgerId, int? sinceOverride) async {
     final restoreCursor = await appCursor._readRestoreCursor();
     int nextSince = sinceOverride ?? restoreCursor ?? await appCursor.read();
     if (nextSince == 0 && sinceOverride == null && restoreCursor == null) {
@@ -1132,7 +1142,7 @@ class SyncEngine implements app.SyncService {
       }
       logger.info(
           'SyncEngine', 'pull: since=$nextSince 无新变更,跳过 LookupCache prime');
-      return 0;
+      return (pulled: 0, complete: true);
     }
 
     // 有数据 → prime LookupCache,然后跑 loop(把已拉的第一页喂进去)
@@ -1154,13 +1164,14 @@ class SyncEngine implements app.SyncService {
           ? provider.pullRestorePage(since: since, limit: 500)
           : provider.pullChanges(since: since, limit: 500, persistCursor: false);
 
-  Future<int> _runPullLoop(
+  Future<({int pulled, bool complete})> _runPullLoop(
     String ledgerId,
     int nextSince, {
     required bool restoring,
     BeeCountCloudPullResult? firstPage,
   }) async {
     int totalApplied = 0;
+    bool complete = true;
     bool hasMore = true;
     int pageIndex = 0;
     final loopStart = DateTime.now();
@@ -1196,6 +1207,7 @@ class SyncEngine implements app.SyncService {
       if (outcome.blocked) {
         logger.warning(
             'SyncEngine', 'pull 被错误阻塞 cursor 停在 $nextSince — UI 应显示同步异常');
+        complete = false;
         break;
       }
 
@@ -1223,7 +1235,7 @@ class SyncEngine implements app.SyncService {
       logger.info('SyncEngine',
           'pull: 累计 apply $totalApplied 条 / $pageIndex 页 / 总耗时 ${totalMs}ms');
     }
-    return totalApplied;
+    return (pulled: totalApplied, complete: complete);
   }
 
   /// 保证单页 Pull 中 category 变更按父先于子（upsert: level 1 先于 level 2；
@@ -1553,6 +1565,10 @@ class SyncHealthReport {
       return true;
     }
     if (tags.remote >= 0 && tags.local > tags.remote) return true;
+    if (ledgerBudgets.remote >= 0 &&
+        ledgerBudgets.local > ledgerBudgets.remote) {
+      return true;
+    }
     return false;
   }
 }
