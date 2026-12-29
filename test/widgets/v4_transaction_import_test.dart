@@ -421,6 +421,43 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
+  for (final (label, csv) in [
+    (
+      'Tag 在分类前',
+      'Time,Type,Amount,Tag,Category,Note\n'
+          '2026-10-20,expense,32.5,"差旅,报销,差旅",QA 餐饮,午饭'
+    ),
+    (
+      'Tag 在分类后',
+      'Time,Type,Amount,Category,TAG,Note\n'
+          '2026-10-20,expense,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+    (
+      '繁体表头',
+      '時間,類型,金額,分類,標籤,備註\n'
+          '2026-10-20,支出,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+  ]) {
+    scenario('外部账单 $label 可分别匹配分类和标签并关联已有标签', (t) async {
+      final existing = await repo.createTag(name: '差旅');
+      await chooseAndConfirm(t, csv: csv);
+      await t.tap(find.text(l.importStartImport));
+      await flush(t);
+      await t.tap(find.widgetWithText(FilledButton, l.importStartImport).last);
+      await flush(t, cycles: 20);
+      await t.pump(const Duration(seconds: 6));
+
+      final tx = (await db.select(db.transactions).get()).single;
+      expect(tx.categoryId, 9);
+      expect(tx.amount, 32.5);
+      expect(tx.note, '午饭');
+      final tags = await repo.getTagsForTransaction(tx.id);
+      expect(tags.map((tag) => tag.name), unorderedEquals(['差旅', '报销']));
+      expect(tags.singleWhere((tag) => tag.name == '差旅').id, existing);
+      expect(await db.select(db.transactionTags).get(), hasLength(2));
+    });
+  }
+
   scenario('真实本地服务写入金额、币种、子分类、账户、备注、标签及附件名', (t) async {
     await chooseAndConfirm(t);
     await t.tap(find.text(l.importStartImport));

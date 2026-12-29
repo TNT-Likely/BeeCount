@@ -60,6 +60,15 @@ class GenericBillParser implements BillParser {
       }
     }
 
+    // 旧文件会用单数 Tag 代替分类。先识别明确的分类和标签列，避免
+    // 排在 Category 前面的 Tag 抢占分类。转账表可仅有转出和转入账户。
+    final tag = mapping.remove('tag');
+    if (tag != null) {
+      final hasCategoryOrTransfer = mapping.containsKey('category') ||
+          mapping.containsKey('from_account') ||
+          mapping.containsKey('to_account');
+      mapping[hasCategoryOrTransfer ? 'tags' : 'category'] ??= tag;
+    }
     return mapping;
   }
 
@@ -110,10 +119,8 @@ class GenericBillParser implements BillParser {
     if (noSpace == 'currency' || noSpace == 'currencycode') {
       return 'currency';
     }
-    if (noSpace == 'category' ||
-        noSpace == 'cate' ||
-        noSpace == 'subject' ||
-        noSpace == 'tag') {
+    if (noSpace == 'tag') return 'tag';
+    if (noSpace == 'category' || noSpace == 'cate' || noSpace == 'subject') {
       return 'category';
     }
     if (noSpace == 'note' ||
@@ -126,10 +133,10 @@ class GenericBillParser implements BillParser {
     }
 
     // 中文匹配
-    if (_containsAny(s, ['日期', '时间', '交易时间', '账单时间', '创建时间'])) {
+    if (_containsAny(s, ['日期', '时间', '時間'])) {
       return 'date';
     }
-    if (_containsAny(s, ['金额', '金额(元)', '交易金额', '变动金额', '收支金额'])) {
+    if (_containsAny(s, ['金额', '金額'])) {
       return 'amount';
     }
     // v30 多币种:币种列(反馈10)。注意在「分类/类型」等之前匹配,
@@ -139,14 +146,24 @@ class GenericBillParser implements BillParser {
     }
     // 先匹配"交易类型"等更具体的分类字段（避免被"类型"匹配为type）
     // 优先匹配二级分类相关字段（注意：必须先匹配更长的字符串，避免被短字符串提前匹配）
-    if (_containsAny(s, ['二级分类', '子分类', '次分类', 'Subcategory', 'Sub Category'])) {
+    if (_containsAny(s, [
+      '二级分类',
+      '二級分類',
+      '子分类',
+      '子分類',
+      '次分类',
+      '次分類',
+      'Subcategory',
+      'Sub Category'
+    ])) {
       return 'sub_category';
     }
-    if (_containsAny(s, ['分类', '类别', '账目名称', '科目', '交易分类', '交易类型'])) {
+    if (_containsAny(
+        s, ['分类', '分類', '类别', '類別', '账目名称', '帳目名稱', '科目', '交易类型', '交易類型'])) {
       return 'category';
     }
     // 标签匹配（注意：不要和分类混淆，"标签"单独作为tags字段）
-    if (noSpace == 'tags' || _containsAny(s, ['标签', 'Tags'])) {
+    if (noSpace == 'tags' || _containsAny(s, ['标签', '標籤', 'Tags'])) {
       return 'tags';
     }
     // 附件匹配
@@ -154,22 +171,22 @@ class GenericBillParser implements BillParser {
       return 'attachments';
     }
     // 再匹配收支类型字段
-    if (_containsAny(s, ['类型', '收支', '收/支', '方向'])) {
+    if (_containsAny(s, ['类型', '類型', '收支', '收/支', '方向'])) {
       return 'type';
     }
-    if (_containsAny(
-        s, ['备注', '说明', '标题', '摘要', '附言', '商品名称', '商品说明', '交易对方', '商家'])) {
+    if (_containsAny(s,
+        ['备注', '備註', '说明', '标题', '摘要', '附言', '商品名称', '商品说明', '交易对方', '商家'])) {
       return 'note';
     }
     // 账户匹配：需要区分普通账户、转出账户、转入账户
     // 注意：必须先匹配具体的转出/转入账户，再匹配通用的"账户"
-    if (_containsAny(s, ['转出账户', 'From Account', 'FromAccount'])) {
+    if (_containsAny(s, ['转出账户', '轉出帳戶', 'From Account', 'FromAccount'])) {
       return 'from_account';
     }
-    if (_containsAny(s, ['转入账户', 'To Account', 'ToAccount'])) {
+    if (_containsAny(s, ['转入账户', '轉入帳戶', 'To Account', 'ToAccount'])) {
       return 'to_account';
     }
-    if (_containsAny(s, ['账户', 'Account'])) {
+    if (_containsAny(s, ['账户', '帳戶', 'Account'])) {
       return 'account';
     }
 
