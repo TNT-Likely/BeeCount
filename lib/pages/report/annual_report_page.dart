@@ -68,6 +68,7 @@ final annualReportDataProvider = FutureProvider.autoDispose
   final ledgerId = ref.watch(currentLedgerIdProvider);
   final repo = ref.watch(repositoryProvider);
   ref.watch(statsRefreshProvider);
+  ref.watch(currentMonthStartDayProvider);
 
   // 获取年度收支总额
   final (income, expense) =
