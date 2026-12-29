@@ -8,8 +8,188 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   int? _assetTrendIndex;
   final _assetListController = ScrollController();
   final _assetHiddenKey = GlobalKey();
+  final _masterListKey = GlobalKey();
   bool _assetLocatingHidden = false;
+  int? _selectedAccountId;
+  int? _selectedAccountLedgerId;
+  bool _selectedExpandStatement = false;
+  bool Function()? _registeredPopHandler;
   void _updateAssetView(VoidCallback update) => setState(update);
+
+  void _clearSelectedAccount() {
+    if (!mounted) return;
+    if (_selectedAccountId == null) return;
+    setState(() {
+      _selectedAccountId = null;
+      _selectedAccountLedgerId = null;
+      _selectedExpandStatement = false;
+    });
+  }
+
+  void _clearTabPopHandler() {
+    if (_registeredPopHandler != null &&
+        ref.read(tabPopHandlerProvider) == _registeredPopHandler) {
+      ref.read(tabPopHandlerProvider.notifier).state = null;
+    }
+    _registeredPopHandler = null;
+  }
+
+  void _syncTabPopHandler({required bool active}) {
+    if (!widget.asTab) return;
+    if (active) {
+      if (_registeredPopHandler == null) {
+        _registeredPopHandler = () {
+          if (!mounted || ref.read(bottomTabIndexProvider) != 2) return false;
+          if (_selectedAccountId == null) return false;
+          _clearSelectedAccount();
+          return true;
+        };
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _registeredPopHandler != null) {
+            ref.read(tabPopHandlerProvider.notifier).state =
+                _registeredPopHandler;
+          }
+        });
+      }
+    } else if (_registeredPopHandler != null) {
+      final old = _registeredPopHandler;
+      _registeredPopHandler = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(tabPopHandlerProvider) == old) {
+          ref.read(tabPopHandlerProvider.notifier).state = null;
+        }
+      });
+    }
+  }
+
+  Widget _buildMasterHeader(BuildContext context, AppLocalizations l) =>
+      BeePageHeader(
+          title: widget.asTab ? l.tabAssets : l.accountsTitle,
+          leading: widget.asTab ? null : const BackButton(),
+          actions: [
+            DecoratedBox(
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: .12)),
+                child: BeeIconButton(
+                    label: l.accountAddTooltip,
+                    icon: const BeeLineIcon('Plus'),
+                    onPressed: () => _addAccount(
+                        context, ref, ref.read(currentLedgerIdProvider)))),
+            BeeIconButton(
+                label: l.commonSettings,
+                icon: const BeeLineIcon('Ellipsis'),
+                onPressed: _showAssetMore),
+          ]);
+
+  Widget _buildAccountsShell(
+    BuildContext context,
+    AppLocalizations l10n,
+    BeeDualPaneMetrics dualPane,
+  ) {
+    final ledgerId = ref.watch(currentLedgerIdProvider);
+    final accounts = ref.watch(allAccountsStreamProvider).valueOrNull;
+
+    // Ledger-scoped selection invalidation: switching ledger or deleting/hiding
+    // the selected account clears stale selection immediately.
+    if (_selectedAccountId != null &&
+        _selectedAccountLedgerId != null &&
+        _selectedAccountLedgerId != ledgerId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _clearSelectedAccount());
+    }
+    final db.Account? selectedAccount = (_selectedAccountId != null &&
+            (_selectedAccountLedgerId == null ||
+                _selectedAccountLedgerId == ledgerId) &&
+            accounts != null)
+        ? accounts.where((a) => a.id == _selectedAccountId).firstOrNull
+        : null;
+    if (_selectedAccountId != null &&
+        accounts != null &&
+        selectedAccount == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _clearSelectedAccount());
+    }
+
+    final showNarrowEmbeddedDetail =
+        !dualPane.isDualPane && selectedAccount != null;
+    _syncTabPopHandler(active: showNarrowEmbeddedDetail);
+
+    final masterColumn = KeyedSubtree(
+      key: _masterListKey,
+      child: Column(
+        children: [
+          _buildMasterHeader(context, l10n),
+          Expanded(child: _buildAccountsBody(context)),
+        ],
+      ),
+    );
+
+    if (dualPane.isDualPane && accounts != null && accounts.isNotEmpty) {
+      final detailPane = selectedAccount != null
+          ? AccountDetailPage(
+              key: ValueKey('embedded-account-${selectedAccount.id}'),
+              account: selectedAccount,
+              initialExpandStatement: _selectedExpandStatement,
+              embedded: true,
+              showBackButton: false,
+              onClose: _clearSelectedAccount,
+            )
+          : Center(
+              key: const ValueKey('assets-dual-pane-placeholder'),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: BeeEmptyState(
+                  title: l10n.accountSelectTitle,
+                  icon: const Icon(Icons.account_balance_wallet_outlined,
+                      size: 36),
+                ),
+              ),
+            );
+      return BeeTwoPane(
+        key: const ValueKey('assets-dual-pane'),
+        metrics: dualPane,
+        primaryFlex: 44,
+        secondaryFlex: 56,
+        divider: VerticalDivider(
+          width: dualPane.gap,
+          thickness: 0.6,
+          color: BeeCardTheme.of(context).divider,
+        ),
+        primary: masterColumn,
+        secondary: detailPane,
+      );
+    }
+
+    if (showNarrowEmbeddedDetail) {
+      final detailView = AccountDetailPage(
+        key: ValueKey('embedded-account-${selectedAccount.id}'),
+        account: selectedAccount,
+        initialExpandStatement: _selectedExpandStatement,
+        embedded: true,
+        showBackButton: true,
+        onClose: _clearSelectedAccount,
+      );
+      return BeeActivePane(
+        maxWidth: 720,
+        child: widget.asTab
+            ? detailView
+            : PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) _clearSelectedAccount();
+                },
+                child: detailView,
+              ),
+      );
+    }
+
+    return BeeActivePane(
+      maxWidth: 720,
+      child: masterColumn,
+    );
+  }
 
   Map<String, List<db.Account>>? get _reorderingGroups;
   Map<String, List<db.Account>> _groupAccounts(List<db.Account> accounts);
@@ -969,6 +1149,22 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     db.Account account, {
     bool expandStatement = false,
   }) {
+    final layout = BeeWindowScope.layoutOf(context);
+    final config = BeeWindowScope.configOf(context);
+    final dualPane = layout.resolveDualPane(
+      minPrimaryWidth: 320,
+      minSecondaryWidth: 384,
+      minHeight: 480,
+      enabled: config.assetsDualPane,
+    );
+    if (dualPane.isDualPane) {
+      setState(() {
+        _selectedAccountId = account.id;
+        _selectedAccountLedgerId = ref.read(currentLedgerIdProvider);
+        _selectedExpandStatement = expandStatement;
+      });
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => AccountDetailPage(

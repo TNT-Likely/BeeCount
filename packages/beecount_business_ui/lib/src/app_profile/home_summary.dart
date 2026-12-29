@@ -261,71 +261,80 @@ class _SlidingSummaryState extends State<_SlidingSummary> {
     ];
     final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context);
-    final size = MediaQuery.sizeOf(context).width < 350 ? 26.0 : 30.0;
-    final height = scale.scale(12) * 1.4 + scale.scale(size) * 1.2 + 4;
     final accent = theme.colorScheme.primary;
-    return Row(children: [
-      Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-            height: height,
-            child: PageView(
-                controller: _controller,
-                onPageChanged: (index) => setState(() => _selected = index),
-                children: [
-                  for (final metric in metrics)
-                    Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(metric.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: theme.hintColor)),
-                          const SizedBox(height: 2),
-                          BeeMoney(
-                              amount: metric.amount,
-                              prefix: card.prefix,
-                              hidden: card.hidden,
-                              size: size,
-                              lineHeight: 1.2,
-                              alignment: Alignment.centerLeft),
-                        ]),
-                ])),
-        ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 132),
-            child: Row(children: [
-              for (var index = 0; index < metrics.length; index++)
-                Expanded(
-                    child: Semantics(
-                        button: true,
-                        selected: index == _selected,
-                        label: metrics[index].label,
-                        child: InkWell(
-                            onTap: () => _select(index),
-                            borderRadius: BorderRadius.circular(9),
-                            child: SizedBox(
-                                height: 44,
-                                child: Center(
-                                    child: Container(
-                                        width: index == _selected ? 16 : 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                            color: index == _selected
-                                                ? accent
-                                                : accent.withValues(alpha: .5),
-                                            borderRadius:
-                                                BorderRadius.circular(9)))))))),
-            ])),
-      ])),
-      if (card.budgetIndicator != null) ...[
-        const SizedBox(width: 12),
-        card.budgetIndicator!,
-      ],
-    ]);
+    return LayoutBuilder(builder: (context, bounds) {
+      // Account for 17dp outer margin + 16dp card padding so 350dp window maps
+      // to ~284dp inner width and narrow panes (<= 337dp) scale down cleanly.
+      final narrow = bounds.hasBoundedWidth
+          ? bounds.maxWidth < 290
+          : MediaQuery.sizeOf(context).width < 350;
+      final size = narrow ? 26.0 : 30.0;
+      final height = scale.scale(12) * 1.4 + scale.scale(size) * 1.2 + 4;
+      return Row(children: [
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+              height: height,
+              child: PageView(
+                  controller: _controller,
+                  onPageChanged: (index) => setState(() => _selected = index),
+                  children: [
+                    for (final metric in metrics)
+                      Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(metric.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.4,
+                                    color: theme.hintColor)),
+                            const SizedBox(height: 2),
+                            BeeMoney(
+                                amount: metric.amount,
+                                prefix: card.prefix,
+                                hidden: card.hidden,
+                                size: size,
+                                lineHeight: 1.2,
+                                alignment: Alignment.centerLeft),
+                          ]),
+                  ])),
+          ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: Row(children: [
+                for (var index = 0; index < metrics.length; index++)
+                  Expanded(
+                      child: Semantics(
+                          button: true,
+                          selected: index == _selected,
+                          label: metrics[index].label,
+                          child: InkWell(
+                              onTap: () => _select(index),
+                              borderRadius: BorderRadius.circular(9),
+                              child: SizedBox(
+                                  height: 44,
+                                  child: Center(
+                                      child: Container(
+                                          width: index == _selected ? 16 : 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                              color: index == _selected
+                                                  ? accent
+                                                  : accent.withValues(
+                                                      alpha: .5),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      9)))))))),
+              ])),
+        ])),
+        if (card.budgetIndicator != null) ...[
+          const SizedBox(width: 12),
+          card.budgetIndicator!,
+        ],
+      ]);
+    });
   }
 }

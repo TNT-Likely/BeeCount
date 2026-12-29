@@ -49,6 +49,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   // Keep the journal subtree (and its single-subscription stream) mounted when
   // its parent changes between the fixed and scrolling layouts.
   final _journalFrameKey = GlobalKey();
+  final _headerKey = GlobalKey();
+  final _remindersKey = GlobalKey();
   bool _isJumping = false;
   final GlobalKey<TransactionListState> _transactionListKey =
       GlobalKey<TransactionListState>();
@@ -285,12 +287,24 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     });
 
+    final windowLayout = BeeWindowScope.layoutOf(context);
+    final adaptiveConfig = BeeWindowScope.configOf(context);
+    final dualPane = windowLayout.resolveDualPane(
+      minPrimaryWidth: 320,
+      minSecondaryWidth: 320,
+      minHeight: 480,
+      enabled: adaptiveConfig.homeDualPane,
+    );
+
     return V4PageScaffold(
       locallyComposedSkin: true,
+      widthPolicy: BeePageWidthPolicy.fullWidth,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor, // ⭐ 自适应背景色
       body: BeeHomeLayout(
         controller: _pageScrollController,
+        dualPane: dualPane,
         header: HomeHeaderBinding(
+            key: _headerKey,
             jumping: _isJumping,
             onMonth: _handleDateSelection,
             onAI: _openAIChat,
@@ -309,6 +323,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               }
             }),
         reminders: HomeReminders(
+            key: _remindersKey,
             onMonthly: (month) => SharePosterService.showPosterCarouselPreview(
                 context,
                 year: month.year,

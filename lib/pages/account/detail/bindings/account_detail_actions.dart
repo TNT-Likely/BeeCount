@@ -30,6 +30,14 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
     unawaited(c.refresh());
   }
 
+  void _closeAfterDelete() {
+    if (widget.embedded) {
+      widget.onClose?.call();
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
+
   Future<void> _edit() async {
     if (c.account.id < 0) return;
     final int ledgerId = ref.read(currentLedgerProvider).valueOrNull?.id ??
@@ -41,14 +49,14 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
                 AccountEditPage(account: c.account, ledgerId: ledgerId)));
     if (!mounted) return;
     if (changed == 'deleted') {
-      Navigator.of(context).pop(true);
+      _closeAfterDelete();
       return;
     }
     final stillExists =
         await ref.read(repositoryProvider).getAccount(c.account.id);
     if (!mounted) return;
     if (stillExists == null) {
-      Navigator.of(context).pop(true);
+      _closeAfterDelete();
       return;
     }
     if (changed == true) _refresh();
@@ -382,7 +390,7 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
       if (mounted) {
         ref.read(statsRefreshProvider.notifier).state++;
         PostProcessor.sync(ref, ledgerId: ref.read(currentLedgerIdProvider));
-        Navigator.pop(context, true);
+        _closeAfterDelete();
       }
     }
   }

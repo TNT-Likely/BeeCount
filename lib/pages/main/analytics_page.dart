@@ -27,7 +27,6 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 350;
     final l = AppLocalizations.of(context),
         repo = ref.watch(repositoryProvider),
         id = ref.watch(currentLedgerIdProvider),
@@ -62,110 +61,135 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
         return result;
       });
     }
+    final windowLayout = BeeWindowScope.layoutOf(context);
+    final adaptiveConfig = BeeWindowScope.configOf(context);
+    final dualPane = windowLayout.resolveDualPane(
+      minPrimaryWidth: 320,
+      minSecondaryWidth: 360,
+      minHeight: 480,
+      enabled: adaptiveConfig.insightsDualPane,
+    );
     return V4PageScaffold(
-        body: Column(children: [
-      BeePageHeader(
-          title: l.tabInsights,
-          compact: true,
-          padding:
-              EdgeInsets.symmetric(horizontal: compact ? 17 : 20, vertical: 8),
-          leading: widget.showBack ? const BackButton() : null,
-          actions: [
-            TextButton.icon(
-                label: const Text('AI', style: TextStyle(fontSize: 13)),
-                icon: const BeeLineIcon('Sparkles', size: 17),
-                onPressed: () async {
-                  final type = _type,
-                      scope = _scope,
-                      customRange = _customRange;
-                  final views = await _query!
-                      .onError((_, __) => <String, AnalyticsResult>{});
-                  if (!context.mounted ||
-                      id != ref.read(currentLedgerIdProvider) ||
-                      type != _type ||
-                      scope != _scope ||
-                      customRange != _customRange ||
-                      month != ref.read(selectedMonthProvider)) {
-                    return;
-                  }
-                  final data = views[type];
-                  await Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                          builder: (_) => AIChatPage(view: {
-                                if (data != null) ...{
-                                  'source': 'insights',
-                                  'ledgerId': id,
-                                  'scope': scope,
-                                  'flow': type,
-                                  'start': data.start.toIso8601String(),
-                                  'end': data.end.toIso8601String(),
-                                }
-                              })));
-                }),
-            BeeIconButton(
-                label: l.sharePosterShare,
-                icon: const BeeLineIcon('Share2'),
-                onPressed: _share)
-          ]),
-      Padding(
-          padding:
-              EdgeInsets.fromLTRB(compact ? 15 : 19, 0, compact ? 15 : 19, 2),
-          child: Row(children: [
-            Expanded(
-                child: BeeCompactTabs<String>(
-                    trackHeight: compact ? 33 : 35,
-                    fontSize: compact ? 12 : 13,
-                    value: _scope,
-                    items: [
-                      BeeSegment('month', l.analyticsMonth),
-                      BeeSegment('year', l.analyticsYear),
-                      BeeSegment('all', l.analyticsAll)
-                    ],
-                    onChanged: (v) => setState(() => _scope = v))),
-            SizedBox(width: compact ? 6 : 8),
-            _CustomRangeIconButton(
-                active: _scope == 'custom',
-                compact: compact,
-                tooltip: l.v4InsightsCustomRangeTitle,
-                onPressed: _showCustomRangePicker)
-          ])),
-      Expanded(
-          child: FutureBuilder<Map<String, AnalyticsResult>>(
-              key: ValueKey(periodKey),
-              initialData: _results[periodKey],
-              future: _query,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return BeeEmptyState(
-                      title: l.commonError,
-                      message: '${snapshot.error}',
-                      action: BeeButton(
-                          label: l.v4RecordingRetry,
-                          onPressed: () => setState(() => _queryKey = null)));
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final isPaged = _scope == 'month' || _scope == 'year';
-                return AnalyticsContent(
-                    data: snapshot.requireData[_type]!,
-                    scope: _scope,
-                    type: _type,
-                    month: month,
-                    onTypeChanged: _selectType,
-                    onAnnual: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) =>
-                                AnnualReportPage(initialYear: month.year))),
-                    onShare: _share,
-                    onPeriod: _scope == 'all' ? null : _showPeriodPicker,
-                    onRecalculate: _runRecalcForeignTx,
-                    onPrevious: isPaged ? () => _movePeriod(-1) : null,
-                    onNext: _canGoNext ? () => _movePeriod(1) : null);
-              }))
-    ]));
+        widthPolicy: BeePageWidthPolicy.fullWidth,
+        body: BeeActivePane(
+          avoidPartition: !dualPane.physicalSplit,
+          maxWidth: dualPane.isDualPane
+              ? (dualPane.physicalSplit ? null : dualPane.maxTotalWidth)
+              : 840,
+          child: LayoutBuilder(builder: (context, bounds) {
+            final compact = bounds.hasBoundedWidth
+                ? bounds.maxWidth < 350
+                : MediaQuery.sizeOf(context).width < 350;
+            return Column(children: [
+              BeePageHeader(
+                  title: l.tabInsights,
+                  compact: true,
+                  padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 17 : 20, vertical: 8),
+                  leading: widget.showBack ? const BackButton() : null,
+                  actions: [
+                    TextButton.icon(
+                        label: const Text('AI', style: TextStyle(fontSize: 13)),
+                        icon: const BeeLineIcon('Sparkles', size: 17),
+                        onPressed: () async {
+                          final type = _type,
+                              scope = _scope,
+                              customRange = _customRange;
+                          final views = await _query!
+                              .onError((_, __) => <String, AnalyticsResult>{});
+                          if (!context.mounted ||
+                              id != ref.read(currentLedgerIdProvider) ||
+                              type != _type ||
+                              scope != _scope ||
+                              customRange != _customRange ||
+                              month != ref.read(selectedMonthProvider)) {
+                            return;
+                          }
+                          final data = views[type];
+                          await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                  builder: (_) => AIChatPage(view: {
+                                        if (data != null) ...{
+                                          'source': 'insights',
+                                          'ledgerId': id,
+                                          'scope': scope,
+                                          'flow': type,
+                                          'start': data.start.toIso8601String(),
+                                          'end': data.end.toIso8601String(),
+                                        }
+                                      })));
+                        }),
+                    BeeIconButton(
+                        label: l.sharePosterShare,
+                        icon: const BeeLineIcon('Share2'),
+                        onPressed: _share)
+                  ]),
+              Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      compact ? 15 : 19, 0, compact ? 15 : 19, 2),
+                  child: Row(children: [
+                    Expanded(
+                        child: BeeCompactTabs<String>(
+                            trackHeight: compact ? 33 : 35,
+                            fontSize: compact ? 12 : 13,
+                            value: _scope,
+                            items: [
+                              BeeSegment('month', l.analyticsMonth),
+                              BeeSegment('year', l.analyticsYear),
+                              BeeSegment('all', l.analyticsAll)
+                            ],
+                            onChanged: (v) => setState(() => _scope = v))),
+                    SizedBox(width: compact ? 6 : 8),
+                    _CustomRangeIconButton(
+                        active: _scope == 'custom',
+                        compact: compact,
+                        tooltip: l.v4InsightsCustomRangeTitle,
+                        onPressed: _showCustomRangePicker)
+                  ])),
+              Expanded(
+                  child: FutureBuilder<Map<String, AnalyticsResult>>(
+                      key: ValueKey(periodKey),
+                      initialData: _results[periodKey],
+                      future: _query,
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return BeeEmptyState(
+                              title: l.commonError,
+                              message: '${snapshot.error}',
+                              action: BeeButton(
+                                  label: l.v4RecordingRetry,
+                                  onPressed: () =>
+                                      setState(() => _queryKey = null)));
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        final isPaged = _scope == 'month' || _scope == 'year';
+                        return AnalyticsContent(
+                            data: snapshot.requireData[_type]!,
+                            scope: _scope,
+                            type: _type,
+                            month: month,
+                            dualPane: dualPane,
+                            onTypeChanged: _selectType,
+                            onAnnual: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                    builder: (_) => AnnualReportPage(
+                                        initialYear: month.year))),
+                            onShare: _share,
+                            onPeriod:
+                                _scope == 'all' ? null : _showPeriodPicker,
+                            onRecalculate: _runRecalcForeignTx,
+                            onPrevious:
+                                isPaged ? () => _movePeriod(-1) : null,
+                            onNext: _canGoNext ? () => _movePeriod(1) : null);
+                      }))
+            ]);
+          }),
+        ));
   }
 }
 

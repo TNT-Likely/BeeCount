@@ -99,6 +99,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
 
   @override
   void dispose() {
+    _clearTabPopHandler();
     _assetListController.dispose();
     super.dispose();
   }
@@ -106,30 +107,17 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final layout = BeeWindowScope.layoutOf(context);
+    final adaptiveConfig = BeeWindowScope.configOf(context);
+    final dualPane = layout.resolveDualPane(
+      minPrimaryWidth: 320,
+      minSecondaryWidth: 384,
+      minHeight: 480,
+      enabled: adaptiveConfig.assetsDualPane,
+    );
     return V4PageScaffold(
-        body: Column(children: [
-      BeePageHeader(
-          title: widget.asTab ? l.tabAssets : l.accountsTitle,
-          leading: widget.asTab ? null : const BackButton(),
-          actions: [
-            DecoratedBox(
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: .12)),
-                child: BeeIconButton(
-                    label: l.accountAddTooltip,
-                    icon: const BeeLineIcon('Plus'),
-                    onPressed: () => _addAccount(
-                        context, ref, ref.read(currentLedgerIdProvider)))),
-            BeeIconButton(
-                label: l.commonSettings,
-                icon: const BeeLineIcon('Ellipsis'),
-                onPressed: _showAssetMore),
-          ]),
-      Expanded(child: _buildAccountsBody(context)),
-    ]));
+      widthPolicy: BeePageWidthPolicy.fullWidth,
+      body: _buildAccountsShell(context, l, dualPane),
+    );
   }
 }

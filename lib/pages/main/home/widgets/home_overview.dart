@@ -79,36 +79,42 @@ class HomeOverview extends ConsumerWidget {
                   actions: actions,
                   showBrand: ref.watch(homeBrandVisibleProvider)))),
       const SizedBox(height: 5),
-      BeeSummaryCard(
-        style: style,
-        budgetIndicator:
-            !fullSummary && ref.watch(homeBudgetCardEnabledProvider)
-                ? HomeBudgetIndicator(
-                    diameter: MediaQuery.sizeOf(context).width < 350 ? 72 : 86)
+      LayoutBuilder(
+        builder: (context, bounds) {
+          final narrow = bounds.hasBoundedWidth
+              ? bounds.maxWidth < 316
+              : MediaQuery.sizeOf(context).width < 350;
+          return BeeSummaryCard(
+            style: style,
+            budgetIndicator:
+                !fullSummary && ref.watch(homeBudgetCardEnabledProvider)
+                    ? HomeBudgetIndicator(diameter: narrow ? 72 : 86)
+                    : null,
+            title:
+                '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${jumping ? ' …' : ''}',
+            amountLabel: l10n.v4HomeMonthExpense,
+            amount: amount(expense),
+            prefix: getCurrencySymbol(currency),
+            currencyLabel: fullSummary
+                ? '${getCurrencyName(currency, context)} · $currency'
+                : currency,
+            expenseLabel: l10n.v4HomeMonthBalance,
+            expense: amount(income - expense),
+            incomeLabel: l10n.v4HomeMonthIncome,
+            income: amount(income),
+            hidden: hidden,
+            onContextTap: jumping ? null : onMonthTap,
+            privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
+            onPrivacyTap: () =>
+                ref.read(hideAmountsProvider.notifier).state = !hidden,
+            budget: fullSummary &&
+                    ref.watch(homeBudgetCardEnabledProvider) &&
+                    ref.watch(budgetOverviewProvider).valueOrNull?.totalBudget !=
+                        null
+                ? const HomeBudgetSummary()
                 : null,
-        title:
-            '${l10n.homeYear(month.year)} ${l10n.homeMonth('${month.month}')}${jumping ? ' …' : ''}',
-        amountLabel: l10n.v4HomeMonthExpense,
-        amount: amount(expense),
-        prefix: getCurrencySymbol(currency),
-        currencyLabel: fullSummary
-            ? '${getCurrencyName(currency, context)} · $currency'
-            : currency,
-        expenseLabel: l10n.v4HomeMonthBalance,
-        expense: amount(income - expense),
-        incomeLabel: l10n.v4HomeMonthIncome,
-        income: amount(income),
-        hidden: hidden,
-        onContextTap: jumping ? null : onMonthTap,
-        privacyLabel: hidden ? l10n.v4AmountsShow : l10n.v4AmountsHide,
-        onPrivacyTap: () =>
-            ref.read(hideAmountsProvider.notifier).state = !hidden,
-        budget: fullSummary &&
-                ref.watch(homeBudgetCardEnabledProvider) &&
-                ref.watch(budgetOverviewProvider).valueOrNull?.totalBudget !=
-                    null
-            ? const HomeBudgetSummary()
-            : null,
+          );
+        },
       ),
     ]);
   }

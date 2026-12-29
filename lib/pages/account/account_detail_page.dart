@@ -34,9 +34,19 @@ class AccountDetailPage extends ConsumerStatefulWidget {
     super.key,
     required this.account,
     this.initialExpandStatement = false,
+    this.embedded = false,
+    this.showBackButton = true,
+    this.onClose,
   });
   final db.Account account;
   final bool initialExpandStatement;
+
+  /// True when hosted inside the Assets dual-pane (or narrowed-from-dual-pane)
+  /// container; omits nested [V4PageScaffold] and notifies [onClose] instead of
+  /// popping the outer route.
+  final bool embedded;
+  final bool showBackButton;
+  final VoidCallback? onClose;
   @override
   ConsumerState<AccountDetailPage> createState() => _AccountDetailPageState();
 }
@@ -101,11 +111,16 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                       ? money(v.abs())
                       : money(v));
               final legacyNotice = c.legacyNotice;
-              return V4PageScaffold(
-                  body: Column(children: [
+              final content = Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
-                    leading: const BackButton(),
+                    leading: widget.showBackButton
+                        ? BackButton(
+                            onPressed: widget.embedded
+                                ? widget.onClose
+                                : () => Navigator.maybePop(context),
+                          )
+                        : null,
                     actions: [
                       BeeIconButton(
                           label: l.commonMore,
@@ -126,8 +141,15 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                             : ListView.builder(
                                 key: const ValueKey('account-detail-content'),
                                 controller: _scroll,
-                                padding:
-                                    const EdgeInsets.fromLTRB(17, 4, 17, 28),
+                                padding: EdgeInsets.fromLTRB(
+                                  17,
+                                  4,
+                                  17,
+                                  widget.embedded
+                                      ? MediaQuery.paddingOf(context).bottom +
+                                          28
+                                      : 28,
+                                ),
                                 itemCount: c.rows.length + 2,
                                 itemBuilder: (context, index) {
                                   if (index == 0) {
@@ -452,7 +474,9 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                           const Divider(height: 1, indent: 46)
                                       ]));
                                 }))
-              ]));
+              ]);
+              if (widget.embedded) return content;
+              return V4PageScaffold(body: content);
             }));
   }
 }
