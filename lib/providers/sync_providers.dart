@@ -27,11 +27,15 @@ import 'ai_config_providers.dart';
 import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
+import '../services/github/github_community_models.dart'
+    show kAllCommunitySkinIds;
+import '../services/github/github_token_store.dart';
 import '../services/system/logger_service.dart';
 import '../services/ui/avatar_service.dart';
 import '../models/note_history.dart';
 import '../styles/header_skins.dart'
     show boundPrimaryOf, headerSkinById, kHeaderSkinNone;
+import 'github_community_provider.dart';
 import 'theme_providers.dart';
 import 'budget_providers.dart';
 import 'calendar_providers.dart';
@@ -383,6 +387,10 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
       old.updateConfig(config);
       state = AsyncData(old);
       return;
+    }
+
+    if (old?.syncEngine != null) {
+      await GitHubTokenStore.setSyncedWithCloud(false);
     }
 
     state = const AsyncLoading();
@@ -896,7 +904,12 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     _activeAiConfigSyncCoordinator = aiConfigCoordinator;
     _activeAiConfigCloudProvider = engine.provider;
 
-    // 登出/切号清理 ai_config 脏标记，避免账号 A 离线修改残留污染账号 B。
+    // 登出/切号清理 ai_config 脏标记与 GitHub 云同步标记，避免账号 A 状态污染账号 B。
+    var githubPushInFlight = 0;
+    var githubSessionEpoch = 0;
+    Future<void> githubPushQueue = Future<void>.value();
+    Future<void> pendingGitHubRemoteApply = Future<void>.value();
+
     final cloudAuth = runtime.auth;
     var lastAuthUserId = cloudAuth is BeeCountCloudAuthService
         ? cloudAuth.currentUserId
@@ -904,8 +917,13 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     final authStateSub = cloudAuth.authStateChanges.listen((user) {
       final nextUserId = user?.id;
       if (lastAuthUserId != null && nextUserId != lastAuthUserId) {
+        githubSessionEpoch++;
         unawaited(aiConfigCoordinator.clearDirty());
-      } else if (nextUserId != null) {
+        unawaited(GitHubTokenStore.setSyncedWithCloud(false));
+      } else if (nextUserId == null) {
+        githubSessionEpoch++;
+        unawaited(GitHubTokenStore.setSyncedWithCloud(false));
+      } else {
         unawaited(aiConfigCoordinator.clearDirtyIfAccountMismatch());
       }
       lastAuthUserId = nextUserId;
@@ -1016,6 +1034,21 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             case ProfileField.aiConfig:
               unawaited(aiConfigCoordinator.handleRemoteAiConfig(
                   value as Map<String, dynamic>));
+            case ProfileField.githubCommunity:
+              if (githubPushInFlight > 0) {
+                logger.info(
+                  'CloudSync',
+                  'skip server github_community while local push is in flight',
+                );
+                break;
+              }
+              final applyFuture = ref
+                  .read(githubCommunityProvider.notifier)
+                  .applyFromServer(value as Map<String, dynamic>?);
+              pendingGitHubRemoteApply = pendingGitHubRemoteApply
+                  .catchError((_) {})
+                  .then((_) => applyFuture);
+              unawaited(applyFuture);
           }
       }
     });
@@ -1034,6 +1067,48 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     }
 
     AIProviderManager.onConfigChanged = onAiConfigChanged;
+
+    // GitHub 社区只读令牌 / 荣誉档案 / 展示偏好变更时，异步串行推送到 BeeCount Cloud。
+    void onGitHubCommunityChanged({required bool cleared}) {
+      if (closed) return;
+      final epoch = githubSessionEpoch;
+      githubPushInFlight++;
+      githubPushQueue = githubPushQueue.catchError((_) {}).then((_) async {
+        try {
+          if (closed || githubSessionEpoch != epoch) return;
+          final cloud = await ref.read(beecountCloudProviderInstance.future);
+          if (cloud == null || closed || githubSessionEpoch != epoch) return;
+          if (cleared) {
+            await cloud.updateMyProfileGitHubCommunity(
+              githubCommunity: const <String, dynamic>{},
+            );
+            if (closed || githubSessionEpoch != epoch) return;
+            await GitHubTokenStore.setSyncedWithCloud(true);
+            logger.info('CloudSync', 'GitHub 社区配置已从云端清空');
+            return;
+          }
+          final snapshot = await GitHubTokenStore.snapshotForSync();
+          if (snapshot == null || closed || githubSessionEpoch != epoch) return;
+          await cloud.updateMyProfileGitHubCommunity(
+            githubCommunity: snapshot,
+          );
+          if (closed || githubSessionEpoch != epoch) return;
+          await GitHubTokenStore.setSyncedWithCloud(true);
+          logger.info('CloudSync', 'GitHub 社区配置已推送到 server');
+        } catch (e, st) {
+          logger.warning(
+            'CloudSync',
+            'GitHub 社区配置推送失败 (non-blocking): $e',
+            st,
+          );
+        } finally {
+          githubPushInFlight--;
+        }
+      });
+      unawaited(githubPushQueue);
+    }
+
+    GitHubCommunityNotifier.onCommunityChanged = onGitHubCommunityChanged;
 
     engine.startListeningRealtime();
 
@@ -1086,6 +1161,12 @@ final syncServiceProvider = Provider<SyncService>((ref) {
           if (identical(AIProviderManager.onConfigChanged, onAiConfigChanged)) {
             AIProviderManager.onConfigChanged = null;
           }
+          if (identical(
+            GitHubCommunityNotifier.onCommunityChanged,
+            onGitHubCommunityChanged,
+          )) {
+            GitHubCommunityNotifier.onCommunityChanged = null;
+          }
           connectivityDebounce?.cancel();
           coordinator.dispose();
           await Future.wait<void>([
@@ -1114,6 +1195,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       // (changed=true 包含 theme/income/appearance/ai 等任意字段被 apply,
       // 不只是头像,会引发头像组件无谓重渲)。
       await engine.syncMyProfile();
+      if (closed) return;
+      await pendingGitHubRemoteApply.catchError((_) {});
       if (closed) return;
       await reconcileProfileToServer(
         cloudProviderFuture: ref.read(beecountCloudProviderInstance.future),
@@ -1557,6 +1640,30 @@ Future<void> reconcileProfileToServer({
       logger.warning('CloudSync', 'reconcile ai_config 推送失败: $e', st);
     }
 
+    // github_community：服务端支持该字段（hasGitHubCommunityField == true）、
+    // 服务端为空、且本机尚未与云端同步过（防止误将对端解绑的旧 Token 重新推回）
+    // 且本机已有 Token 时，自动补推上云并置 hasSyncedWithCloud = true。
+    if (profile.hasGitHubCommunityField &&
+        (profile.githubCommunity == null ||
+            profile.githubCommunity!.isEmpty)) {
+      try {
+        final alreadySynced = await GitHubTokenStore.hasSyncedWithCloud();
+        if (!alreadySynced) {
+          final snapshot = await GitHubTokenStore.snapshotForSync();
+          if (snapshot != null && snapshot.isNotEmpty) {
+            await cloud.updateMyProfileGitHubCommunity(
+              githubCommunity: snapshot,
+            );
+            await GitHubTokenStore.setSyncedWithCloud(true);
+            logger.info('CloudSync', 'reconcile: pushed github_community');
+          }
+        }
+      } catch (e, st) {
+        logger.warning(
+            'CloudSync', 'reconcile github_community 推送失败: $e', st);
+      }
+    }
+
     // avatar —— 首次上传的坑:老用户本地早就有头像,但 server 上是空的,
     // 之前 reconcile 完全没碰头像逻辑,只 syncMyProfile 里单向下载。
     // 规则:server 没 avatarUrl 且本地存在 avatar 文件 → 上传。避免覆盖 server
@@ -1769,6 +1876,11 @@ void _applyAppearanceFields(Ref ref, Map<String, dynamic> appearance) {
     if (skin != kHeaderSkinNone && headerSkinById(skin) == null) {
       logger.info(
           'profile_sync', 'ignore unknown header_skin from server: $skin');
+    } else if (kAllCommunitySkinIds.contains(skin) &&
+        ref.read(githubCommunityProvider).initialized &&
+        !ref.read(githubCommunityProvider).isCommunitySkinUnlocked(skin)) {
+      logger.info(
+          'profile_sync', 'ignore locked community header_skin from server: $skin');
     } else if (current != skin) {
       // 这里**只换皮肤 + 登记颜色意图**,颜色本身交给 _scheduleThemeSettle
       // 统一结算 —— 直接调 applyHeaderSkinWith 会和同批的 theme_color 事件

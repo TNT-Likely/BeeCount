@@ -75,6 +75,10 @@ class ProfileFieldApplied extends SyncEvent {
   const ProfileFieldApplied.primaryCurrency(String code)
       : this._(field: ProfileField.primaryCurrency, value: code);
 
+  const ProfileFieldApplied.githubCommunity(
+    Map<String, dynamic>? githubCommunity,
+  ) : this._(field: ProfileField.githubCommunity, value: githubCommunity);
+
   final ProfileField field;
   /// 类型由 [field] 决定:
   /// - `themeColor` → `String`(hex)
@@ -83,7 +87,8 @@ class ProfileFieldApplied extends SyncEvent {
   /// - `aiConfig` → `Map<String, dynamic>`
   /// - `displayName` → `String`
   /// - `primaryCurrency` → `String`(ISO code)
-  final Object value;
+  /// - `githubCommunity` → `Map<String, dynamic>?`（`null` 或 `{}` 表示云端未绑定/已解绑）
+  final Object? value;
 }
 
 enum ProfileField {
@@ -93,4 +98,5 @@ enum ProfileField {
   aiConfig,
   displayName,
   primaryCurrency,
+  githubCommunity,
 }

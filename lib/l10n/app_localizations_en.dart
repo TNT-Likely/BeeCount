@@ -10707,7 +10707,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubTokenCreateAction => 'Create';
 
   @override
-  String get githubTokenSecurityNote => 'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.';
+  String get githubTokenSecurityNote => 'Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.';
 
   @override
   String get githubTokenInvalidError => 'Invalid or expired token (HTTP 401/403). Please check and try again.';
@@ -10731,10 +10731,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubBenefitQuotaTitle => 'Update check API quota';
 
   @override
-  String get githubBenefitReposTitle => 'Ecosystem contributions';
+  String get githubBenefitReposTitle => 'Core repo contributions';
 
   @override
-  String get githubBenefitReposValue => '6 linked repos';
+  String get githubBenefitReposValue => '3 core repos';
 
   @override
   String get githubBenefitDonationTitle => 'Donation recognition';
@@ -10758,7 +10758,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubApiQuotaLabel => 'API Rate Limit (resets hourly)';
 
   @override
-  String get githubContributionsTitle => 'Ecosystem Contributions';
+  String get githubContributionsTitle => 'Core Repository Contributions';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -10775,7 +10775,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubStatIssues => 'Issues';
 
   @override
-  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across BeeCount repositories.';
+  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across the 3 core BeeCount repositories.';
 
   @override
   String get githubDonationTitle => 'Project Support';
@@ -10827,7 +10827,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubRewardPosterChopPreview => 'Preview on exported posters';
 
   @override
-  String get githubCurrentTokenLabel => 'Saved Token (Local Only)';
+  String get githubCurrentTokenLabel => 'Saved Read-Only Token (Cloud Sync)';
 
   @override
   String get githubUnbindAction => 'Unlink';
@@ -10836,7 +10836,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubUnbindTitle => 'Unlink GitHub Token';
 
   @override
-  String get githubUnbindMessage => 'This removes the locally saved token and resets any active community skins or honor decorations.';
+  String get githubUnbindMessage => 'This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.';
 
   @override
   String get githubUnbindConfirm => 'Unlink';
@@ -10922,10 +10922,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
+  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
+  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 core repos';
 
   @override
   String get githubHonorRuleSupporter => 'Total support > ¥0 (matched in supporters registry)';

@@ -334,6 +334,21 @@ class BeeCountCloudProvider implements CloudProvider {
     return storage.updateMyProfileAiConfig(aiConfig: aiConfig);
   }
 
+  /// 更新 GitHub 社区身份、只读 Token 与展示偏好。
+  /// 传空 map `{}` 表示全端解绑清空（服务端置为 `null`）。
+  Future<BeeCountCloudProfile> updateMyProfileGitHubCommunity({
+    required Map<String, dynamic> githubCommunity,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileGitHubCommunity(
+      githubCommunity: githubCommunity,
+    );
+  }
+
   /// 下载自己的头像字节流。服务端路径是 `/profile/avatar/{user_id}?v=<v>`，
   /// 跟 `/attachments/{fileId}` 不是一回事 —— 头像存储独立于 attachment，
   /// 之前 sync_engine 用 downloadAttachment + 正则解析 `attachments/(.+)`
@@ -2615,6 +2630,14 @@ class BeeCountCloudStorageService implements CloudStorageService {
     return _patchMyProfile(body: {'ai_config': aiConfig});
   }
 
+  /// 推送 GitHub 社区身份、只读 Token 与展示偏好到 server。
+  /// 整包替换，传空 dict `{}` 表示全端解绑清空。
+  Future<BeeCountCloudProfile> updateMyProfileGitHubCommunity({
+    required Map<String, dynamic> githubCommunity,
+  }) async {
+    return _patchMyProfile(body: {'github_community': githubCommunity});
+  }
+
   /// PATCH /profile/me 通用封装，body 里写哪些字段就更新哪些；server 端会
   /// 忽略 None 值，只 merge 显式给出的键。返回 server 上新的 profile。
   Future<BeeCountCloudProfile> _patchMyProfile({
@@ -4449,7 +4472,10 @@ class BeeCountCloudProfile {
     this.appearance,
     this.aiConfig,
     this.primaryCurrency,
-  });
+    this.githubCommunity,
+    bool? hasGitHubCommunityField,
+  }) : hasGitHubCommunityField =
+            hasGitHubCommunityField ?? (githubCommunity != null);
 
   final String userId;
   final String? email;
@@ -4465,10 +4491,17 @@ class BeeCountCloudProfile {
   final Map<String, dynamic>? appearance;
   /// AI 配置(providers / binding / custom_prompt / strategy …)的 dict。
   final Map<String, dynamic>? aiConfig;
+  /// GitHub 社区只读 Token、荣誉档案与展示偏好的 dict（`null` 表示云端未绑定或已解绑）。
+  final Map<String, dynamic>? githubCommunity;
+  /// `/profile/me` 响应是否显式包含 `github_community` 键。
+  /// 老版本服务端未返回该键时为 `false`，用于防止 App 误清本机已绑定的 Token。
+  final bool hasGitHubCommunityField;
 
   factory BeeCountCloudProfile.fromJson(Map<String, dynamic> json) {
     final appearanceRaw = json['appearance'];
     final aiConfigRaw = json['ai_config'];
+    final hasGitHubCommunityField = json.containsKey('github_community');
+    final githubCommunityRaw = json['github_community'];
     return BeeCountCloudProfile(
       userId: json['user_id'] as String? ?? '',
       email: _trimOrNull(json['email'] as String?),
@@ -4484,6 +4517,10 @@ class BeeCountCloudProfile {
           ? Map<String, dynamic>.from(aiConfigRaw)
           : null,
       primaryCurrency: _trimOrNull(json['primary_currency'] as String?),
+      githubCommunity: githubCommunityRaw is Map
+          ? Map<String, dynamic>.from(githubCommunityRaw)
+          : null,
+      hasGitHubCommunityField: hasGitHubCommunityField,
     );
   }
 }

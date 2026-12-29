@@ -1,12 +1,22 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beecount/cloud/sync/change_tracker.dart';
+import 'package:beecount/cloud/sync/sync_engine.dart';
+import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/l10n/app_localizations_en.dart';
+import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/pages/settings/github_community_page.dart';
 import 'package:beecount/pages/settings/support/bindings/support_platform.dart';
 import 'package:beecount/pages/shared/widgets/community_honor_widgets.dart';
+import 'package:beecount/providers/database_providers.dart';
 import 'package:beecount/providers/github_community_provider.dart';
+import 'package:beecount/providers/sync_providers.dart';
 import 'package:beecount/providers/theme_providers.dart';
+import 'package:beecount/services/export/config_export_service.dart';
 import 'package:beecount/services/github/github_community_models.dart';
 import 'package:beecount/services/github/github_community_service.dart';
 import 'package:beecount/services/github/github_token_store.dart';
@@ -15,10 +25,15 @@ import 'package:beecount/services/update/update_checker.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/share_posters.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud/sync/_fakes/fake_beecount_cloud_provider.dart';
 
 class _FakeHttpAdapter implements HttpClientAdapter {
   _FakeHttpAdapter(this.handler);
@@ -71,6 +86,11 @@ ResponseBody _jsonBody(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    GitHubCommunityNotifier.onCommunityChanged = null;
+  });
+
+  tearDown(() {
+    GitHubCommunityNotifier.onCommunityChanged = null;
   });
 
   group('supporters.json & README fallback parsing', () {
@@ -202,7 +222,36 @@ void main() {
   });
 
   group('GitHubCommunityService mocked API', () {
-    test('aggregates 6 repos, rate limit headers, star & supporters.json',
+    test(
+        'kBeeCountEcosystemRepos only includes the 3 core repos and profile filters legacy non-core repos',
+        () {
+      expect(
+        kBeeCountEcosystemRepos.map((r) => r.fullName),
+        equals([
+          'TNT-Likely/BeeCount',
+          'TNT-Likely/BeeCount-Cloud',
+          'TNT-Likely/BeeCount-Website',
+        ]),
+      );
+
+      final parsed = GitHubCommunityProfile.fromJson({
+        'login': 'legacy_user',
+        'contributions': [
+          {'repo': 'BeeCount', 'commits': 2, 'mergedPrs': 1, 'issues': 0},
+          {'repo': 'BeeCount-Design', 'commits': 99, 'mergedPrs': 10, 'issues': 5},
+          {'repo': 'beecount-openharmony', 'commits': 50, 'mergedPrs': 4, 'issues': 2},
+          {'repo': 'honeycomb', 'commits': 30, 'mergedPrs': 3, 'issues': 1},
+        ],
+        'fetchedAt': DateTime(2026, 12, 29).millisecondsSinceEpoch,
+      });
+      expect(parsed.contributions.map((c) => c.repo), equals(['BeeCount']));
+      expect(parsed.totalCommits, 2);
+      expect(parsed.totalMergedPrs, 1);
+      expect(parsed.totalIssues, 0);
+      expect(parsed.primaryTier, GitHubHonorTier.builder);
+    });
+
+    test('aggregates 3 core repos, rate limit headers, star & supporters.json',
         () async {
       final supportersRaw = File('docs/donate/supporters.json').readAsStringSync();
       final supportersB64 = base64Encode(utf8.encode(supportersRaw));
@@ -279,6 +328,12 @@ void main() {
       final service = GitHubCommunityService(dio: dio);
 
       final profile = await service.verifyAndFetchProfile('ghp_test_token_1234');
+      final commitPaths = adapter.requests
+          .map((r) => r.uri.path)
+          .where((p) => p.endsWith('/commits'))
+          .toList();
+      expect(commitPaths, hasLength(3));
+      expect(profile.contributions, hasLength(3));
       expect(profile.login, 'HowcanoeWang');
       expect(profile.rateLimit?.limit, 5000);
       expect(profile.rateLimit?.remaining, 4988);
@@ -638,4 +693,720 @@ void main() {
       expect(find.text('@TNT-Likely'), findsOneWidget);
     });
   });
+
+  group('GitHub Community BeeCount Cloud sync', () {
+    setUp(() {
+      for (final channel in [
+        'dev.fluttercommunity.plus/connectivity',
+        'dev.fluttercommunity.plus/connectivity_status',
+      ]) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          MethodChannel(channel),
+          (_) async => null,
+        );
+      }
+    });
+
+    tearDown(() {
+      for (final channel in [
+        'dev.fluttercommunity.plus/connectivity',
+        'dev.fluttercommunity.plus/connectivity_status',
+      ]) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(MethodChannel(channel), null);
+      }
+    });
+
+    GitHubCommunityProfile buildMaintainerProfile() => GitHubCommunityProfile(
+          login: 'TNT-Likely',
+          displayName: 'TNT-Likely',
+          isMaintainer: true,
+          starredMainRepo: true,
+          contributions: const [
+            GitHubRepoContribution(
+              repo: 'BeeCount',
+              commits: 42,
+              mergedPrs: 12,
+              issues: 5,
+            ),
+          ],
+          donation: const GitHubDonationInfo(amountCny: 199),
+          fetchedAt: DateTime.fromMillisecondsSinceEpoch(1798550000000),
+        );
+
+    Future<void> waitUntil(FutureOr<bool> Function() predicate) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!await predicate()) {
+        if (DateTime.now().isAfter(deadline)) {
+          fail('Timed out waiting for async condition');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test('GitHubTokenStore snapshotForSync & applyFromServer round-trip & clear',
+        () async {
+      expect(await GitHubTokenStore.snapshotForSync(), isNull);
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isFalse);
+
+      final profile = buildMaintainerProfile();
+      await GitHubTokenStore.saveToken('github_pat_sync_roundtrip_1234');
+      await GitHubTokenStore.saveCachedProfile(profile);
+      await GitHubTokenStore.saveRewardPreferences(
+        const GitHubRewardPreferences(
+          showHaloAndBadge: false,
+          showCustomGreeting: true,
+          showPosterStamp: false,
+        ),
+      );
+      await GitHubTokenStore.setSyncedWithCloud(true);
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isTrue);
+
+      final snapshot = await GitHubTokenStore.snapshotForSync();
+      expect(snapshot, isNotNull);
+      expect(snapshot!['version'], 1);
+      expect(snapshot['token'], 'github_pat_sync_roundtrip_1234');
+      expect(snapshot['tokenInvalid'], isFalse);
+      expect(snapshot['updatedAt'], isA<int>());
+      expect(snapshot['profile'], isA<Map<String, dynamic>>());
+      expect(snapshot['prefs'], isA<Map<String, dynamic>>());
+
+      // ConfigExportService must never export GitHub token
+      final exportedYaml = await ConfigExportService.exportToYaml();
+      expect(exportedYaml, isNot(contains('github_pat_sync_roundtrip_1234')));
+
+      // Reset local store and apply snapshot on a clean device
+      SharedPreferences.setMockInitialValues({});
+      await GitHubTokenStore.applyFromServer(snapshot);
+
+      expect(await GitHubTokenStore.getToken(), 'github_pat_sync_roundtrip_1234');
+      expect(await GitHubTokenStore.isTokenMarkedInvalid(), isFalse);
+      final restoredProfile = await GitHubTokenStore.getCachedProfile();
+      expect(restoredProfile?.login, 'TNT-Likely');
+      expect(restoredProfile?.isMaintainer, isTrue);
+      expect(restoredProfile?.totalCommits, 42);
+      final restoredPrefs = await GitHubTokenStore.getRewardPreferences();
+      expect(restoredPrefs.showHaloAndBadge, isFalse);
+      expect(restoredPrefs.showCustomGreeting, isTrue);
+      expect(restoredPrefs.showPosterStamp, isFalse);
+
+      // Applying null / empty map clears token, profile, invalid flag, preserves prefs
+      await GitHubTokenStore.applyFromServer(const {});
+      expect(await GitHubTokenStore.getToken(), isNull);
+      expect(await GitHubTokenStore.getCachedProfile(), isNull);
+      expect(await GitHubTokenStore.isTokenMarkedInvalid(), isFalse);
+      final prefsAfterClear = await GitHubTokenStore.getRewardPreferences();
+      expect(prefsAfterClear.showHaloAndBadge, isFalse);
+      expect(prefsAfterClear.showPosterStamp, isFalse);
+    });
+
+    test('BeeCountCloudProfile.fromJson distinguishes legacy server vs unbound field',
+        () {
+      final legacy = BeeCountCloudProfile.fromJson({
+        'user_id': 'u1',
+        'display_name': 'Legacy',
+      });
+      expect(legacy.hasGitHubCommunityField, isFalse);
+      expect(legacy.githubCommunity, isNull);
+
+      final unboundNewServer = BeeCountCloudProfile.fromJson({
+        'user_id': 'u1',
+        'github_community': null,
+      });
+      expect(unboundNewServer.hasGitHubCommunityField, isTrue);
+      expect(unboundNewServer.githubCommunity, isNull);
+
+      final boundNewServer = BeeCountCloudProfile.fromJson({
+        'user_id': 'u1',
+        'github_community': {
+          'version': 1,
+          'token': 'github_pat_abc123',
+          'tokenInvalid': false,
+        },
+      });
+      expect(boundNewServer.hasGitHubCommunityField, isTrue);
+      expect(boundNewServer.githubCommunity?['token'], 'github_pat_abc123');
+    });
+
+    test('legacy server missing github_community key never wipes local token',
+        () async {
+      final profile = buildMaintainerProfile();
+      await GitHubTokenStore.saveToken('github_pat_keep_me_9999');
+      await GitHubTokenStore.saveCachedProfile(profile);
+      await GitHubTokenStore.setSyncedWithCloud(true);
+
+      final db = BeeDatabase.forTesting(NativeDatabase.memory());
+      final tracker = ChangeTracker(db);
+      final repo = LocalRepository(db, changeTracker: tracker);
+      final cloud = _GitHubSyncFakeCloudProvider(
+        hasGitHubCommunityField: false,
+        remoteGitHubCommunity: null,
+      );
+      final engine = SyncEngine(
+        db: db,
+        provider: cloud,
+        changeTracker: tracker,
+        repo: repo,
+      );
+      final config = CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: 'Legacy Cloud',
+        beecountCloudBaseUrl: 'https://legacy.test',
+      );
+      final runtime = ActiveCloudRuntime(
+        config: config,
+        provider: cloud,
+        auth: cloud.auth,
+        syncService: engine,
+        syncEngine: engine,
+        identity: ActiveCloudRuntime.identityFor(config),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          repositoryProvider.overrideWithValue(repo),
+          currentLedgerIdProvider.overrideWith((ref) => 0),
+          activeCloudRuntimeProvider
+              .overrideWith(() => _GitHubStaticRuntimeController(runtime)),
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await runtime.close();
+        await db.close();
+      });
+
+      await container.read(activeCloudRuntimeProvider.future);
+      expect(container.read(syncServiceProvider), same(engine));
+
+      final emittedFields = <ProfileField>[];
+      final sub = engine.events.listen((e) {
+        if (e is ProfileFieldApplied) emittedFields.add(e.field);
+      });
+      addTearDown(sub.cancel);
+
+      await engine.syncMyProfile();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(emittedFields, isNot(contains(ProfileField.githubCommunity)));
+      expect(await GitHubTokenStore.getToken(), 'github_pat_keep_me_9999');
+      expect(cloud.pushedGitHubCommunities, isEmpty);
+    });
+
+    test(
+        'syncMyProfile emits githubCommunity strictly before appearance and reconciles first-time local token to cloud',
+        () async {
+      final profile = buildMaintainerProfile();
+      await GitHubTokenStore.saveToken('github_pat_first_push_1234');
+      await GitHubTokenStore.saveCachedProfile(profile);
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isFalse);
+
+      final db = BeeDatabase.forTesting(NativeDatabase.memory());
+      final tracker = ChangeTracker(db);
+      final repo = LocalRepository(db, changeTracker: tracker);
+      final cloud = _GitHubSyncFakeCloudProvider(
+        hasGitHubCommunityField: true,
+        remoteGitHubCommunity: null,
+        remoteAppearance: const {
+          'header_decoration_style': 'icons',
+          'compact_amount': false,
+          'show_transaction_time': false,
+          'header_skin': kCommunitySkinStarlitHive,
+        },
+      );
+      final engine = SyncEngine(
+        db: db,
+        provider: cloud,
+        changeTracker: tracker,
+        repo: repo,
+      );
+      final config = CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: 'Test Cloud',
+        beecountCloudBaseUrl: 'https://cloud.test',
+      );
+      final runtime = ActiveCloudRuntime(
+        config: config,
+        provider: cloud,
+        auth: cloud.auth,
+        syncService: engine,
+        syncEngine: engine,
+        identity: ActiveCloudRuntime.identityFor(config),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          repositoryProvider.overrideWithValue(repo),
+          currentLedgerIdProvider.overrideWith((ref) => 0),
+          activeCloudRuntimeProvider
+              .overrideWith(() => _GitHubStaticRuntimeController(runtime)),
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await runtime.close();
+        await db.close();
+      });
+
+      final emittedFields = <ProfileField>[];
+      final sub = engine.events.listen((e) {
+        if (e is ProfileFieldApplied) emittedFields.add(e.field);
+      });
+      addTearDown(sub.cancel);
+
+      await container.read(activeCloudRuntimeProvider.future);
+      expect(container.read(syncServiceProvider), same(engine));
+
+      // Wait for bootstrap syncMyProfile + reconcileProfileToServer to push local token
+      await waitUntil(
+        () async =>
+            cloud.pushedGitHubCommunities.isNotEmpty &&
+            await GitHubTokenStore.hasSyncedWithCloud(),
+      );
+
+      expect(cloud.pushedGitHubCommunities, hasLength(1));
+      expect(
+        cloud.pushedGitHubCommunities.single['token'],
+        'github_pat_first_push_1234',
+      );
+      expect(await GitHubTokenStore.getToken(), 'github_pat_first_push_1234');
+
+      // Verify ProfileField.githubCommunity is emitted strictly BEFORE ProfileField.appearance
+      final ghIndex = emittedFields.indexOf(ProfileField.githubCommunity);
+      final appIndex = emittedFields.indexOf(ProfileField.appearance);
+      expect(ghIndex, isNonNegative);
+      expect(appIndex, greaterThan(ghIndex));
+    });
+
+    test(
+        'cold start without local token does not wipe synced community skin or push none to cloud',
+        () async {
+      final cloud = _GitHubSyncFakeCloudProvider(
+        hasGitHubCommunityField: true,
+        remoteGitHubCommunity: null,
+      );
+      SharedPreferences.setMockInitialValues({
+        'headerSkin': kCommunitySkinStarlitHive,
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(headerSkinInitProvider.future);
+      expect(container.read(headerSkinProvider), kCommunitySkinStarlitHive);
+
+      // Instantiate githubCommunityProvider -> triggers _load() with no local token
+      container.read(githubCommunityProvider);
+      await waitUntil(() => container.read(githubCommunityProvider).initialized);
+
+      // Must NOT clear the community skin or push 'none' to cloud!
+      expect(container.read(headerSkinProvider), kCommunitySkinStarlitHive);
+      expect(cloud.pushedAppearances, isEmpty);
+    });
+
+    test(
+        'remote bind unlocks skin without echo, remote unbind clears local & reverts skin/color without echo, and logout resets sync flag',
+        () async {
+      final maintainerProfile = buildMaintainerProfile();
+      final remoteBoundPayload = <String, dynamic>{
+        'version': 1,
+        'token': 'github_pat_remote_bound_5678',
+        'tokenInvalid': false,
+        'updatedAt': 1798550001000,
+        'profile': maintainerProfile.toJson(),
+        'prefs': const GitHubRewardPreferences(
+          showHaloAndBadge: true,
+          showCustomGreeting: false,
+          showPosterStamp: true,
+        ).toJson(),
+      };
+
+      final db = BeeDatabase.forTesting(NativeDatabase.memory());
+      final tracker = ChangeTracker(db);
+      final repo = LocalRepository(db, changeTracker: tracker);
+      final cloud = _GitHubSyncFakeCloudProvider(
+        hasGitHubCommunityField: true,
+        remoteGitHubCommunity: remoteBoundPayload,
+        remoteAppearance: const {
+          'header_decoration_style': 'icons',
+          'compact_amount': false,
+          'show_transaction_time': false,
+          'header_skin': kCommunitySkinStarlitHive,
+        },
+      );
+      final engine = SyncEngine(
+        db: db,
+        provider: cloud,
+        changeTracker: tracker,
+        repo: repo,
+      );
+      final config = CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: 'Test Cloud',
+        beecountCloudBaseUrl: 'https://cloud.test',
+      );
+      final runtime = ActiveCloudRuntime(
+        config: config,
+        provider: cloud,
+        auth: cloud.auth,
+        syncService: engine,
+        syncEngine: engine,
+        identity: ActiveCloudRuntime.identityFor(config),
+      );
+
+      const userColorHex = 0xFF009688;
+      const userColor = Color(userColorHex);
+      SharedPreferences.setMockInitialValues({
+        'primaryColor': userColorHex,
+        'userChosenPrimaryColor': userColorHex,
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          repositoryProvider.overrideWithValue(repo),
+          currentLedgerIdProvider.overrideWith((ref) => 0),
+          activeCloudRuntimeProvider
+              .overrideWith(() => _GitHubStaticRuntimeController(runtime)),
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await runtime.close();
+        await db.close();
+      });
+
+      await container.read(primaryColorInitProvider.future);
+      await container.read(headerSkinInitProvider.future);
+      await container.read(activeCloudRuntimeProvider.future);
+      expect(container.read(syncServiceProvider), same(engine));
+
+      // 1. Remote bind downlink updates state, unlocks community skin, sets synced flag, ZERO echo push
+      await waitUntil(
+        () async =>
+            container.read(githubCommunityProvider).isBound &&
+            container.read(headerSkinProvider) == kCommunitySkinStarlitHive &&
+            await GitHubTokenStore.hasSyncedWithCloud(),
+      );
+      final boundState = container.read(githubCommunityProvider);
+      expect(boundState.token, 'github_pat_remote_bound_5678');
+      expect(boundState.prefs.showCustomGreeting, isFalse);
+      expect(boundState.isCommunitySkinUnlocked(kCommunitySkinStarlitHive), isTrue);
+      expect(cloud.pushedGitHubCommunities, isEmpty);
+      expect(cloud.pushedAppearances, isEmpty);
+
+      // 2. Manual reconcile after remote unbind (reconcile before syncMyProfile) does NOT resurrect old token
+      cloud.remoteGitHubCommunity = null;
+      await reconcileProfileToServer(
+        cloudProviderFuture: Future.value(cloud),
+        currentThemeColor: container.read(primaryColorProvider),
+        currentIncomeIsRed: true,
+        currentHeaderStyle: 'icons',
+        currentCompactAmount: false,
+        currentShowTransactionTime: false,
+        currentDisplayName: 'Test User',
+        currentHeaderSkin: container.read(headerSkinProvider),
+        currentNoteDisplayMode: 'category',
+        currentNoteHistoryScope: 'allCategories',
+        currentNoteHistorySort: 'frequency',
+        currentNoteHistoryLimit: 20,
+      );
+      expect(cloud.pushedGitHubCommunities, isEmpty);
+
+      // 3. Remote unbind downlink clears local token/profile & reverts community skin + restores user primary color, ZERO echo push
+      await engine.syncMyProfile();
+      await waitUntil(
+        () async =>
+            !container.read(githubCommunityProvider).hasToken &&
+            container.read(headerSkinProvider) == kHeaderSkinNone,
+      );
+      expect(await GitHubTokenStore.getToken(), isNull);
+      expect(await GitHubTokenStore.getCachedProfile(), isNull);
+      expect(container.read(primaryColorProvider), userColor);
+      expect(cloud.pushedGitHubCommunities, isEmpty);
+      expect(cloud.pushedAppearances, isEmpty);
+
+      // Subsequent syncMyProfile with stale server appearance.header_skin must NOT re-apply locked community skin
+      await engine.syncMyProfile();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(container.read(headerSkinProvider), kHeaderSkinNone);
+      expect(
+        container.read(primaryColorProvider),
+        isNot(boundPrimaryOf(kCommunitySkinStarlitHive)),
+      );
+      expect(cloud.pushedAppearances, isEmpty);
+
+      // 4. Logout resets hasSyncedWithCloud to false
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isTrue);
+      cloud.testAuth.switchUser(null);
+      await waitUntil(() async => !(await GitHubTokenStore.hasSyncedWithCloud()));
+    });
+
+    test(
+        'local bind / preference change / 401 / clearToken push to cloud without echo loop',
+        () async {
+      final supportersRaw = File('docs/donate/supporters.json').readAsStringSync();
+      final adapter = _FakeHttpAdapter((options) {
+        final path = options.uri.path;
+        if (path == '/user') {
+          return _jsonBody({'login': 'TNT-Likely', 'name': 'TNT-Likely'});
+        }
+        if (path == '/search/issues') {
+          return _jsonBody({'total_count': 0, 'items': []});
+        }
+        if (path.endsWith('/commits')) return _jsonBody([]);
+        if (path == '/user/starred/TNT-Likely/BeeCount') {
+          return ResponseBody.fromString('', 204);
+        }
+        return _jsonBody({}, statusCode: 404);
+      });
+      final dio = Dio(BaseOptions(validateStatus: (s) => s != null && s < 500))
+        ..httpClientAdapter = adapter;
+      final fakeService = GitHubCommunityService(
+        dio: dio,
+        bundledSupportersLoader: () async => supportersRaw,
+      );
+
+      final db = BeeDatabase.forTesting(NativeDatabase.memory());
+      final tracker = ChangeTracker(db);
+      final repo = LocalRepository(db, changeTracker: tracker);
+      final cloud = _GitHubSyncFakeCloudProvider(
+        hasGitHubCommunityField: true,
+        remoteGitHubCommunity: null,
+      );
+      final engine = SyncEngine(
+        db: db,
+        provider: cloud,
+        changeTracker: tracker,
+        repo: repo,
+      );
+      final config = CloudServiceConfig(
+        type: CloudBackendType.beecountCloud,
+        name: 'Test Cloud',
+        beecountCloudBaseUrl: 'https://cloud.test',
+      );
+      final runtime = ActiveCloudRuntime(
+        config: config,
+        provider: cloud,
+        auth: cloud.auth,
+        syncService: engine,
+        syncEngine: engine,
+        identity: ActiveCloudRuntime.identityFor(config),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          repositoryProvider.overrideWithValue(repo),
+          currentLedgerIdProvider.overrideWith((ref) => 0),
+          githubCommunityServiceProvider.overrideWithValue(fakeService),
+          activeCloudRuntimeProvider
+              .overrideWith(() => _GitHubStaticRuntimeController(runtime)),
+          beecountCloudProviderInstance.overrideWith((ref) async => cloud),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await runtime.close();
+        await db.close();
+      });
+
+      await container.read(activeCloudRuntimeProvider.future);
+      expect(container.read(syncServiceProvider), same(engine));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final notifier = container.read(githubCommunityProvider.notifier);
+
+      // 1. saveAndVerifyToken pushes snapshot & sets synced flag
+      final ok = await notifier.saveAndVerifyToken('github_pat_local_bind_0001');
+      expect(ok, isTrue);
+      await waitUntil(() => cloud.pushedGitHubCommunities.length == 1);
+      expect(
+        cloud.pushedGitHubCommunities.last['token'],
+        'github_pat_local_bind_0001',
+      );
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isTrue);
+
+      // Echo from server must NOT trigger another push
+      await engine.syncMyProfile();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(cloud.pushedGitHubCommunities.length, 1);
+
+      // 2. updatePreferences pushes updated prefs
+      await notifier.updatePreferences(showPosterStamp: false);
+      await waitUntil(() => cloud.pushedGitHubCommunities.length == 2);
+      expect(
+        (cloud.pushedGitHubCommunities.last['prefs']
+            as Map<String, dynamic>)['showPosterStamp'],
+        isFalse,
+      );
+
+      // 3. markTokenUnauthorized pushes tokenInvalid: true & reverts community skin
+      applyHeaderSkinWith(container.read, kCommunitySkinStarlitHive);
+      expect(container.read(headerSkinProvider), kCommunitySkinStarlitHive);
+      await notifier.markTokenUnauthorized();
+      await waitUntil(() => cloud.pushedGitHubCommunities.length == 3);
+      expect(cloud.pushedGitHubCommunities.last['tokenInvalid'], isTrue);
+      expect(container.read(headerSkinProvider), kHeaderSkinNone);
+
+      // 4. clearToken pushes empty map {} & sets synced flag
+      await notifier.clearToken();
+      await waitUntil(() => cloud.pushedGitHubCommunities.length == 4);
+      expect(cloud.pushedGitHubCommunities.last, isEmpty);
+      expect(await GitHubTokenStore.hasSyncedWithCloud(), isTrue);
+    });
+
+    test('transitional remote payload without profile does not prematurely revert community skin',
+        () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      applyHeaderSkinWith(container.read, kCommunitySkinStarlitHive);
+      expect(container.read(headerSkinProvider), kCommunitySkinStarlitHive);
+
+      await container.read(githubCommunityProvider.notifier).applyFromServer({
+        'version': 1,
+        'token': 'github_pat_transitional_1234',
+        'tokenInvalid': false,
+      });
+
+      expect(container.read(headerSkinProvider), kCommunitySkinStarlitHive);
+      expect(
+        container.read(githubCommunityProvider).token,
+        'github_pat_transitional_1234',
+      );
+    });
+
+    test('localized GitHub token notes accurately describe BeeCount Cloud sync (zh / zh_TW / en)',
+        () {
+      final zh = AppLocalizationsZh();
+      final zhTw = AppLocalizationsZhTw();
+      final en = AppLocalizationsEn();
+
+      expect(zh.githubTokenSecurityNote, contains('BeeCount Cloud'));
+      expect(zh.githubTokenSecurityNote, contains('导出'));
+      expect(zh.githubUnbindMessage, contains('云端'));
+      expect(zh.githubCurrentTokenLabel, contains('云同步'));
+
+      expect(zhTw.githubTokenSecurityNote, contains('BeeCount Cloud'));
+      expect(zhTw.githubTokenSecurityNote, contains('匯出'));
+      expect(zhTw.githubUnbindMessage, contains('雲端'));
+      expect(zhTw.githubCurrentTokenLabel, contains('雲端同步'));
+
+      expect(en.githubTokenSecurityNote, contains('BeeCount Cloud'));
+      expect(en.githubTokenSecurityNote, contains('Never exported or logged'));
+      expect(en.githubUnbindMessage, contains('BeeCount Cloud'));
+      expect(en.githubCurrentTokenLabel, contains('Cloud Sync'));
+    });
+  });
+}
+
+class _GitHubSyncTestAuthService extends FakeBeeCountCloudAuthService {
+  _GitHubSyncTestAuthService({super.userId = 'user-gh'})
+      : super(deviceId: 'dev-gh');
+
+  final StreamController<CloudUser?> _controller =
+      StreamController<CloudUser?>.broadcast();
+
+  @override
+  Stream<CloudUser?> get authStateChanges => _controller.stream;
+
+  void switchUser(String? nextUserId) {
+    setLoggedIn(userId: nextUserId, deviceId: currentDeviceId);
+    _controller.add(
+      nextUserId == null
+          ? null
+          : CloudUser(id: nextUserId, metadata: {'deviceId': currentDeviceId}),
+    );
+  }
+
+  Future<void> closeStream() => _controller.close();
+}
+
+class _GitHubSyncFakeCloudProvider extends FakeBeeCountCloudProvider {
+  _GitHubSyncFakeCloudProvider({
+    super.userId = 'user-gh',
+    required this.hasGitHubCommunityField,
+    this.remoteGitHubCommunity,
+    this.remoteAppearance = const {
+      'header_decoration_style': 'icons',
+      'compact_amount': false,
+      'show_transaction_time': false,
+    },
+  }) : _testAuth = _GitHubSyncTestAuthService(userId: userId);
+
+  final _GitHubSyncTestAuthService _testAuth;
+  bool hasGitHubCommunityField;
+  Map<String, dynamic>? remoteGitHubCommunity;
+  Map<String, dynamic> remoteAppearance;
+  final List<Map<String, dynamic>> pushedGitHubCommunities = [];
+  final List<Map<String, dynamic>> pushedAppearances = [];
+
+  @override
+  CloudAuthService get auth => _testAuth;
+
+  _GitHubSyncTestAuthService get testAuth => _testAuth;
+
+  @override
+  Future<BeeCountCloudProfile> getMyProfile() async {
+    return BeeCountCloudProfile(
+      userId: _testAuth.currentUserId ?? '',
+      themePrimaryColor: '#F5B800',
+      incomeIsRed: true,
+      displayName: 'Test User',
+      appearance: Map<String, dynamic>.from(remoteAppearance),
+      githubCommunity: remoteGitHubCommunity == null
+          ? null
+          : Map<String, dynamic>.from(remoteGitHubCommunity!),
+      hasGitHubCommunityField: hasGitHubCommunityField,
+    );
+  }
+
+  @override
+  Future<BeeCountCloudProfile> updateMyProfileGitHubCommunity({
+    required Map<String, dynamic> githubCommunity,
+  }) async {
+    pushedGitHubCommunities.add(Map<String, dynamic>.from(githubCommunity));
+    remoteGitHubCommunity = githubCommunity.isEmpty
+        ? null
+        : Map<String, dynamic>.from(githubCommunity);
+    return getMyProfile();
+  }
+
+  @override
+  Future<BeeCountCloudProfile> updateMyProfileAppearance({
+    required Map<String, dynamic> appearance,
+  }) async {
+    pushedAppearances.add(Map<String, dynamic>.from(appearance));
+    remoteAppearance = Map<String, dynamic>.from(appearance);
+    return getMyProfile();
+  }
+
+  @override
+  Future<BeeCountCloudProfile> updateMyProfileThemeColor({
+    required String hex,
+  }) async {
+    return getMyProfile();
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _testAuth.closeStream();
+  }
+}
+
+class _GitHubStaticRuntimeController extends ActiveCloudRuntimeController {
+  _GitHubStaticRuntimeController(this.runtime);
+
+  final ActiveCloudRuntime runtime;
+
+  @override
+  Future<ActiveCloudRuntime?> build() async => runtime;
 }

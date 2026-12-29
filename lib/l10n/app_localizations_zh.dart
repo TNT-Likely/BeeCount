@@ -10627,7 +10627,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubTokenCreateAction => '去生成';
 
   @override
-  String get githubTokenSecurityNote => '令牌仅保存于本机，无需勾选任何写权限，绝不上传云同步、导出配置或写入日志。';
+  String get githubTokenSecurityNote => '零写权限只读令牌，保存在本机并在开启 BeeCount Cloud 时随个人账号多端同步，绝不写入配置导出文件或日志。';
 
   @override
   String get githubTokenInvalidError => 'Token 无效或已过期（HTTP 401/403），请检查后重试。';
@@ -10651,10 +10651,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubBenefitQuotaTitle => '检查更新 API 速率配额';
 
   @override
-  String get githubBenefitReposTitle => '生态项目贡献聚合';
+  String get githubBenefitReposTitle => '核心仓库贡献聚合';
 
   @override
-  String get githubBenefitReposValue => '6 个关联仓库';
+  String get githubBenefitReposValue => '3 个核心仓库';
 
   @override
   String get githubBenefitDonationTitle => '项目捐赠支持核验';
@@ -10678,7 +10678,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubApiQuotaLabel => 'API 速率配额（每小时重置）';
 
   @override
-  String get githubContributionsTitle => '生态项目贡献统计';
+  String get githubContributionsTitle => '核心仓库贡献统计';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -10695,7 +10695,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubStatIssues => 'Issues 反馈';
 
   @override
-  String get githubContributionsEmpty => '暂未在 BeeCount 及关联仓库中检索到代码或 Issue 记录。';
+  String get githubContributionsEmpty => '暂未在 BeeCount 核心 3 仓中检索到代码或 Issue 记录。';
 
   @override
   String get githubDonationTitle => '项目捐赠支持';
@@ -10747,7 +10747,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubRewardPosterChopPreview => '导出分享卡片时落款示意';
 
   @override
-  String get githubCurrentTokenLabel => '当前令牌（仅本机）';
+  String get githubCurrentTokenLabel => '当前只读令牌（支持云同步）';
 
   @override
   String get githubUnbindAction => '解绑';
@@ -10756,7 +10756,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubUnbindTitle => '解除 GitHub 关联';
 
   @override
-  String get githubUnbindMessage => '解绑后将清除本机保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。';
+  String get githubUnbindMessage => '解绑后将同步清除本机与云端保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。';
 
   @override
   String get githubUnbindConfirm => '确认解绑';
@@ -10842,10 +10842,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubHonorRuleStargazer => 'Star 主仓库 TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
+  String get githubHonorRuleBuilder => '核心 3 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个生态仓库';
+  String get githubHonorRuleCoreContributor => '≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个核心仓库';
 
   @override
   String get githubHonorRuleSupporter => '累计支持 > ¥0（匹配支持者名单）';
@@ -23432,7 +23432,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubTokenCreateAction => '前往產生';
 
   @override
-  String get githubTokenSecurityNote => '權杖僅儲存於本機，無須勾選任何寫入權限，絕不上傳雲端同步、匯出設定或寫入日誌。';
+  String get githubTokenSecurityNote => '零寫入權限唯讀權杖，儲存於本機並在開啟 BeeCount Cloud 時隨個人帳號多端同步，絕不寫入設定匯出檔案或日誌。';
 
   @override
   String get githubTokenInvalidError => 'Token 無效或已過期（HTTP 401/403），請檢查後重試。';
@@ -23456,10 +23456,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubBenefitQuotaTitle => '檢查更新 API 速率配額';
 
   @override
-  String get githubBenefitReposTitle => '生態專案貢獻彙整';
+  String get githubBenefitReposTitle => '核心倉庫貢獻彙整';
 
   @override
-  String get githubBenefitReposValue => '6 個關聯倉庫';
+  String get githubBenefitReposValue => '3 個核心倉庫';
 
   @override
   String get githubBenefitDonationTitle => '專案贊助支持核驗';
@@ -23483,7 +23483,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubApiQuotaLabel => 'API 速率配額（每小時重置）';
 
   @override
-  String get githubContributionsTitle => '生態專案貢獻統計';
+  String get githubContributionsTitle => '核心倉庫貢獻統計';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -23500,7 +23500,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubStatIssues => 'Issues 回饋';
 
   @override
-  String get githubContributionsEmpty => '暫未在 BeeCount 及關聯倉庫中檢索到程式碼或 Issue 紀錄。';
+  String get githubContributionsEmpty => '暫未在 BeeCount 核心 3 倉中檢索到程式碼或 Issue 紀錄。';
 
   @override
   String get githubDonationTitle => '專案贊助支持';
@@ -23552,7 +23552,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubRewardPosterChopPreview => '匯出分享卡片時落款示意';
 
   @override
-  String get githubCurrentTokenLabel => '目前權杖（僅本機）';
+  String get githubCurrentTokenLabel => '目前唯讀權杖（支援雲端同步）';
 
   @override
   String get githubUnbindAction => '解除連結';
@@ -23561,7 +23561,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubUnbindTitle => '解除 GitHub 連結';
 
   @override
-  String get githubUnbindMessage => '解除後將清除本機儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。';
+  String get githubUnbindMessage => '解除後將同步清除本機與雲端儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。';
 
   @override
   String get githubUnbindConfirm => '確認解除';
@@ -23647,10 +23647,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubHonorRuleStargazer => 'Star 主倉庫 TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
+  String get githubHonorRuleBuilder => '核心 3 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個生態倉庫';
+  String get githubHonorRuleCoreContributor => '≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個核心倉庫';
 
   @override
   String get githubHonorRuleSupporter => '累計支持 > ¥0（比對支持者名單）';

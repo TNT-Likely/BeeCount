@@ -11,6 +11,7 @@ import '../../../../providers.dart';
 import '../../../shared/dialogs/app_dialogs.dart' show AppDialog;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/billing/post_processor.dart';
+import '../../../../services/github/github_token_store.dart';
 import '../../../../cloud/sync_service.dart';
 import '../../../../cloud/transactions_sync_manager.dart';
 import '../../../auth/login_page.dart';
@@ -547,6 +548,7 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
       if (confirmed) {
         final authService = await container.read(authServiceProvider.future);
         await authService.signOut();
+        await GitHubTokenStore.setSyncedWithCloud(false);
 
         // 刷新认证服务和同步服务以触发状态更新
         container.invalidate(authServiceProvider);

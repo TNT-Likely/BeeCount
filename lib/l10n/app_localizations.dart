@@ -19833,7 +19833,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubTokenSecurityNote.
   ///
   /// In en, this message translates to:
-  /// **'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.'**
+  /// **'Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.'**
   String get githubTokenSecurityNote;
 
   /// No description provided for @githubTokenInvalidError.
@@ -19881,13 +19881,13 @@ abstract class AppLocalizations {
   /// No description provided for @githubBenefitReposTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ecosystem contributions'**
+  /// **'Core repo contributions'**
   String get githubBenefitReposTitle;
 
   /// No description provided for @githubBenefitReposValue.
   ///
   /// In en, this message translates to:
-  /// **'6 linked repos'**
+  /// **'3 core repos'**
   String get githubBenefitReposValue;
 
   /// No description provided for @githubBenefitDonationTitle.
@@ -19935,7 +19935,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubContributionsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ecosystem Contributions'**
+  /// **'Core Repository Contributions'**
   String get githubContributionsTitle;
 
   /// No description provided for @githubReposCoverage.
@@ -19965,7 +19965,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubContributionsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No commits, PRs, or issues found yet across BeeCount repositories.'**
+  /// **'No commits, PRs, or issues found yet across the 3 core BeeCount repositories.'**
   String get githubContributionsEmpty;
 
   /// No description provided for @githubDonationTitle.
@@ -20061,7 +20061,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubCurrentTokenLabel.
   ///
   /// In en, this message translates to:
-  /// **'Saved Token (Local Only)'**
+  /// **'Saved Read-Only Token (Cloud Sync)'**
   String get githubCurrentTokenLabel;
 
   /// No description provided for @githubUnbindAction.
@@ -20079,7 +20079,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubUnbindMessage.
   ///
   /// In en, this message translates to:
-  /// **'This removes the locally saved token and resets any active community skins or honor decorations.'**
+  /// **'This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.'**
   String get githubUnbindMessage;
 
   /// No description provided for @githubUnbindConfirm.
@@ -20235,13 +20235,13 @@ abstract class AppLocalizations {
   /// No description provided for @githubHonorRuleBuilder.
   ///
   /// In en, this message translates to:
-  /// **'≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)'**
+  /// **'≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)'**
   String get githubHonorRuleBuilder;
 
   /// No description provided for @githubHonorRuleCoreContributor.
   ///
   /// In en, this message translates to:
-  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 repos'**
+  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 core repos'**
   String get githubHonorRuleCoreContributor;
 
   /// No description provided for @githubHonorRuleSupporter.
