@@ -1,4 +1,3 @@
-import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,34 +137,7 @@ Future<bool> confirmAndDeleteProvider(
   if (!context.mounted) return false;
 
   if (usedScenes.isNotEmpty) {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => BeeDialog(
-        title: Text(l.aiProviderInUseTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.aiProviderInUseBody),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final scene in usedScenes)
-                  BeeLabel(label: _sceneDisplayName(l, scene), accent: true),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.commonKnow),
-          ),
-        ],
-      ),
-    );
+    await _showInUseDialog(context, usedScenes);
     return false;
   }
 
@@ -345,6 +317,41 @@ String _sceneDisplayName(AppLocalizations l, AICapabilityType scene) =>
       AICapabilityType.vision => l.aiSceneImageBookkeeping,
       AICapabilityType.speech => l.aiSceneSpeechToText,
     };
+
+Future<void> _showInUseDialog(
+  BuildContext context,
+  List<AICapabilityType> usedScenes,
+) {
+  final l = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => BeeDialog(
+      title: Text(l.aiProviderInUseTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.aiProviderInUseBody),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final scene in usedScenes)
+                BeeLabel(label: _sceneDisplayName(l, scene), accent: true),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(l.commonKnow),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Dialog-based provider editor (preserved for backwards-compatible dialog flows).
 class AIProviderEditor extends ConsumerStatefulWidget {
@@ -650,6 +657,13 @@ class _EditorFormBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _openManualAdd(BuildContext context) async {
+    final added = await showManualAddModelSheet(context);
+    if (added != null) {
+      controller.addManualModel(added);
+    }
+  }
+
   Future<void> _openDiagnostic(
     BuildContext context,
     WidgetRef ref,
@@ -663,6 +677,56 @@ class _EditorFormBody extends ConsumerWidget {
       model: model,
       onVerified: c.updateSavedModel,
     );
+  }
+
+  Future<void> _removeModel(BuildContext context, AIModelEntry model) async {
+    final orig = provider;
+    if (orig != null && orig.id.isNotEmpty && orig.id != 'test') {
+      final usedScenes = await AIProviderManager.scenesUsingProvider(
+        orig.id,
+        modelId: model.id,
+      );
+      if (usedScenes.isNotEmpty) {
+        if (context.mounted) {
+          await _showInUseDialog(context, usedScenes);
+        }
+        return;
+      }
+    }
+    controller.removeSavedModel(model.id);
+  }
+
+  List<Widget> _buildModelCapabilityTags(
+    AppLocalizations l,
+    AIModelEntry entry,
+  ) {
+    final tags = <Widget>[];
+    if (entry.supportsChatTools) {
+      tags.add(BeeLabel(label: l.aiModelFilterTools, accent: true));
+    } else if (entry.supportsText) {
+      tags.add(
+        BeeLabel(
+          label: entry.verified &&
+                  !entry.supportsVision &&
+                  !entry.supportsSpeech
+              ? l.aiModelTagChatOnly
+              : l.aiCapabilityText,
+        ),
+      );
+    }
+    if (entry.supportsThinking) {
+      tags.add(BeeLabel(label: l.aiModelFilterThinking, accent: true));
+    }
+    if (entry.supportsVision) {
+      tags.add(BeeLabel(label: l.aiModelFilterVision));
+    }
+    if (entry.supportsSpeech) {
+      tags.add(BeeLabel(label: l.aiModelFilterSpeech));
+    }
+    if (!entry.verified && !entry.supportsChatTools) {
+      tags.add(BeeLabel(label: l.aiModelTagPending, muted: true));
+    }
+    return tags;
   }
 
   bool _isModelInUse(
@@ -701,66 +765,6 @@ class _EditorFormBody extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final binding = ref.watch(aiCapabilityBindingProvider).valueOrNull;
-
-    Widget testField(
-      ProviderTestCapability capability,
-      String title,
-      TextEditingController input, {
-      bool secret = false,
-    }) {
-      final status = c.statuses[capability]!;
-      final busy = status == TestStatus.testing;
-      return BeeAIModelTestField(
-        title: title,
-        testLabel: switch (status) {
-          TestStatus.idle => l.aiCloudApiTestKey,
-          TestStatus.testing => l.aiProviderTestRunning,
-          TestStatus.success => l.aiProviderTestSuccess,
-          TestStatus.failed => l.aiProviderTestFailed,
-        },
-        busy: busy,
-        tone: status == TestStatus.success
-            ? BeeTone.success
-            : status == TestStatus.failed
-                ? BeeTone.error
-                : BeeTone.neutral,
-        detail: secret && status != TestStatus.failed
-            ? null
-            : c.details[capability],
-        onTest: (secret ? c.key.text.isNotEmpty : c.canTest(capability))
-            ? () async {
-                final message = await c.test(capability);
-                if (context.mounted && message != null) {
-                  showBeeToast(
-                    context,
-                    message,
-                    tone: c.statuses[capability] == TestStatus.success
-                        ? BeeTone.success
-                        : BeeTone.error,
-                  );
-                }
-              }
-            : null,
-        field: BeeField(
-          label: title,
-          showLabel: false,
-          controller: input,
-          obscure: secret && c.obscure,
-          hint: secret ? l.aiCloudApiKeyHintCustom : c.modelHint(capability),
-          helper: !secret && input.text.isEmpty ? l.aiModelInputHelper : null,
-          suffixIcon: !secret
-              ? null
-              : BeeIconButton(
-                  label: c.obscure ? l.aiProviderShowKey : l.aiProviderHideKey,
-                  icon: BeeLineIcon(c.obscure ? 'EyeOff' : 'Eye', size: 18),
-                  onPressed: c.toggleObscure,
-                ),
-        ),
-      );
-    }
-
-    final allSuccess = c.statuses.values.every((s) => s == TestStatus.success);
-    final anyFailed = c.statuses.values.contains(TestStatus.failed);
     final template = c.resolvedTemplate;
 
     final basicInfoContent = Column(
@@ -814,8 +818,18 @@ class _EditorFormBody extends ConsumerWidget {
           helper: c.builtIn ? null : l.aiCustomBaseUrlHelper,
           enabled: !c.builtIn,
         ),
-        const SizedBox(height: 10),
-        testField(ProviderTestCapability.text, 'API Key', c.key, secret: true),
+        const SizedBox(height: 14),
+        BeeField(
+          label: 'API Key',
+          controller: c.key,
+          obscure: c.obscure,
+          hint: l.aiCloudApiKeyHintCustom,
+          suffixIcon: BeeIconButton(
+            label: c.obscure ? l.aiProviderShowKey : l.aiProviderHideKey,
+            icon: BeeLineIcon(c.obscure ? 'EyeOff' : 'Eye', size: 18),
+            onPressed: c.toggleObscure,
+          ),
+        ),
         if (c.builtIn) ...[
           const SizedBox(height: 8),
           Text(
@@ -891,54 +905,18 @@ class _EditorFormBody extends ConsumerWidget {
           ),
           onTap: () => _openDiscovery(context, ref),
         ),
+        const Divider(height: 1, indent: 12, endIndent: 12),
+        BeeMenuRow(
+          key: const ValueKey('ai-editor-manual-add-model'),
+          leading: const BeeLineIcon('Plus', size: 20),
+          title: l.aiModelManualAddTitle,
+          subtitle: l.aiModelManualIdHint,
+          onTap: () => _openManualAdd(context),
+        ),
         for (final model in c.savedModels) ...[
           const Divider(height: 1, indent: 12, endIndent: 12),
-          BeeMenuRow(
-            key: ValueKey('ai-editor-saved-model-${model.id}'),
-            leading: const BeeLineIcon('Layers', size: 18),
-            title: model.displayName,
-            subtitle: _isModelInUse(binding, model)
-                ? l.aiModelTagInUseTest
-                : l.aiModelTagClickTest,
-            trailing: const BeeLineIcon('Zap', size: 16),
-            onTap: () => _openDiagnostic(context, ref, model),
-          ),
+          _buildSavedModelRow(context, ref, l, theme, binding, model),
         ],
-      ],
-    );
-
-    final manualModelsContent = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          l.aiProviderModels,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          l.aiProviderModelsHint,
-          style: TextStyle(fontSize: 11, color: theme.hintColor),
-        ),
-        const SizedBox(height: 6),
-        testField(ProviderTestCapability.text, l.aiTextModelTitle, c.text),
-        const SizedBox(height: 8),
-        testField(ProviderTestCapability.vision, l.aiVisionModelTitle, c.vision),
-        const SizedBox(height: 8),
-        testField(ProviderTestCapability.speech, l.aiAudioModelTitle, c.speech),
-        const SizedBox(height: 14),
-        BeeButton(
-          label: c.busy
-              ? l.aiProviderTestRunning
-              : allSuccess
-                  ? l.aiProviderTestSuccess
-                  : anyFailed
-                      ? l.aiProviderTestAllRetry
-                      : l.aiProviderTestAll,
-          kind: BeeButtonKind.secondary,
-          onPressed: c.busy || c.key.text.isEmpty ? null : c.testAll,
-          icon: const BeeLineIcon('RefreshCw', size: 18),
-        ),
       ],
     );
 
@@ -950,10 +928,13 @@ class _EditorFormBody extends ConsumerWidget {
           basicInfoContent,
           const SizedBox(height: 12),
           const Divider(height: 1),
+          const SizedBox(height: 10),
+          Text(
+            l.aiProviderModels,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
           discoveryAndSavedModels,
-          const Divider(height: 1),
-          const SizedBox(height: 14),
-          manualModelsContent,
         ],
       );
     }
@@ -964,12 +945,109 @@ class _EditorFormBody extends ConsumerWidget {
       children: [
         BeeSurface(child: basicInfoContent),
         const SizedBox(height: 12),
+        BeeSectionLabel(l.aiProviderModels),
+        const SizedBox(height: 6),
         BeeSurface(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: discoveryAndSavedModels,
         ),
-        const SizedBox(height: 12),
-        BeeSurface(child: manualModelsContent),
+      ],
+    );
+  }
+
+  Widget _buildSavedModelRow(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l,
+    ThemeData theme,
+    AICapabilityBinding? binding,
+    AIModelEntry model,
+  ) {
+    final inUse = _isModelInUse(binding, model);
+    final tags = _buildModelCapabilityTags(l, model);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            button: true,
+            child: InkWell(
+              key: ValueKey('ai-editor-saved-model-${model.id}'),
+              borderRadius: BorderRadius.circular(13),
+              onTap: () => _openDiagnostic(context, ref, model),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      width: 28,
+                      child: BeeLineIcon('Layers', size: 18),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            model.displayName,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (model.displayName != model.id) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              model.id,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.hintColor,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 2),
+                          Text(
+                            inUse
+                                ? l.aiModelTagInUseTest
+                                : l.aiModelTagClickTest,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.hintColor,
+                            ),
+                          ),
+                          if (tags.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: tags,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    BeeLineIcon(
+                      'Zap',
+                      size: 16,
+                      color: theme.hintColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        BeeIconButton(
+          key: ValueKey('ai-editor-remove-model-${model.id}'),
+          label: l.commonRemove,
+          icon: BeeLineIcon('Trash2', size: 16, color: theme.hintColor),
+          onPressed: () => _removeModel(context, model),
+        ),
       ],
     );
   }

@@ -77,6 +77,7 @@ class AIProviderEditorController extends ChangeNotifier {
     );
 
     _seedInitialSavedModels(initTemplate);
+    _syncPrimaryFieldsFromSavedModels();
 
     _lastUrl = url.text;
     _lastKey = key.text;
@@ -356,8 +357,50 @@ class AIProviderEditorController extends ChangeNotifier {
       ..clear()
       ..addAll(deduped);
 
-    _syncControllersFromSavedModels();
+    _syncPrimaryFieldsFromSavedModels();
     _changed();
+  }
+
+  /// Adds a manually entered model entry (or merges capabilities if its ID
+  /// already exists) and silently updates derived legacy primary model fields.
+  void addManualModel(AIModelEntry entry) {
+    final trimmed = entry.id.trim();
+    if (trimmed.isEmpty) return;
+    final normalized = entry.id == trimmed
+        ? entry
+        : entry.copyWith(
+            id: trimmed,
+            displayName:
+                entry.displayName == entry.id ? trimmed : entry.displayName,
+          );
+    final idx = _savedModels.indexWhere((m) => m.id == trimmed);
+    if (idx >= 0) {
+      final existing = _savedModels[idx];
+      _savedModels[idx] = existing.copyWith(
+        capabilities: {...existing.capabilities, ...normalized.capabilities},
+        thinkingControl:
+            existing.thinkingControl == AIModelThinkingControl.unknown
+                ? normalized.thinkingControl
+                : existing.thinkingControl,
+      );
+    } else {
+      _savedModels.add(normalized);
+    }
+    _syncPrimaryFieldsFromSavedModels();
+    _changed();
+  }
+
+  /// Removes a saved model by [modelId] and silently updates derived legacy
+  /// primary model fields.
+  bool removeSavedModel(String modelId) {
+    final trimmed = modelId.trim();
+    if (trimmed.isEmpty) return false;
+    final before = _savedModels.length;
+    _savedModels.removeWhere((m) => m.id == trimmed);
+    if (_savedModels.length == before) return false;
+    _syncPrimaryFieldsFromSavedModels();
+    _changed();
+    return true;
   }
 
   /// Updates an existing model entry in-place (e.g. after a diagnostic probe)
@@ -369,11 +412,11 @@ class AIProviderEditorController extends ChangeNotifier {
     } else {
       _savedModels.add(updated);
     }
-    _syncControllersFromSavedModels();
+    _syncPrimaryFieldsFromSavedModels();
     _changed();
   }
 
-  void _syncControllersFromSavedModels() {
+  void _syncPrimaryFieldsFromSavedModels() {
     String pickPrimary(
       String current,
       bool Function(AIModelEntry) predicate,
@@ -502,6 +545,7 @@ class AIProviderEditorController extends ChangeNotifier {
   }
 
   Future<(bool, String?)> save() async {
+    _syncPrimaryFieldsFromSavedModels();
     final trimmedName = builtIn ? original!.name : name.text.trim();
     final trimmedUrl = builtIn ? original!.baseUrl : url.text.trim();
     final trimmedKey = key.text.trim();

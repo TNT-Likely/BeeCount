@@ -241,6 +241,67 @@ void main() {
     c.dispose();
   });
 
+  test('addManualModel / removeSavedModel 维护 savedModels 并静默同步兼容主模型字段',
+      () async {
+    final c = create(template: AIProviderTemplates.custom);
+    c.name.text = '火山方舟';
+    c.url.text = 'https://ark.cn-beijing.volces.com/api/v3';
+    c.key.text = 'qa-ark-key';
+
+    // Adding first multimodal model populates both text & vision primary fields.
+    c.addManualModel(
+      const AIModelEntry(
+        id: 'ep-primary',
+        displayName: 'ep-primary',
+        capabilities: {
+          AIModelCapability.text,
+          AIModelCapability.vision,
+          AIModelCapability.thinking,
+        },
+      ),
+    );
+    expect(c.text.text, 'ep-primary');
+    expect(c.vision.text, 'ep-primary');
+    expect(c.speech.text, '');
+
+    // Adding second text model preserves existing text primary.
+    c.addManualModel(
+      const AIModelEntry(
+        id: 'ep-secondary',
+        displayName: 'ep-secondary',
+        capabilities: {AIModelCapability.text},
+      ),
+    );
+    expect(c.text.text, 'ep-primary');
+
+    // Re-adding existing ID merges extra capabilities without duplicating.
+    c.addManualModel(
+      const AIModelEntry(
+        id: 'ep-secondary',
+        displayName: 'ep-secondary',
+        capabilities: {AIModelCapability.speech},
+      ),
+    );
+    expect(c.savedModels.length, 2);
+    expect(c.speech.text, 'ep-secondary');
+
+    // Removing primary falls back text -> ep-secondary and clears vision.
+    expect(c.removeSavedModel('ep-primary'), isTrue);
+    expect(c.removeSavedModel('non-existent'), isFalse);
+    expect(c.text.text, 'ep-secondary');
+    expect(c.vision.text, '');
+    expect(c.speech.text, 'ep-secondary');
+
+    // Save persists backward-compatible legacy fields alongside savedModels.
+    expect((await c.save()).$1, isTrue);
+    final saved = c.lastSavedProvider!;
+    expect(saved.textModel, 'ep-secondary');
+    expect(saved.visionModel, '');
+    expect(saved.audioModel, 'ep-secondary');
+    expect(saved.savedModels.map((m) => m.id), ['ep-secondary']);
+    c.dispose();
+  });
+
   test('测试连接状态流转、阻断保存与变更凭据自动重置', () async {
     final pending = Completer<
         ({bool ok, AIErrorCategory? errorCategory, String? message})>();

@@ -14,7 +14,6 @@ import 'package:beecount/pages/ai/providers/ai_provider_library_page.dart';
 import 'package:beecount/pages/ai/providers/bindings/ai_provider_editor.dart';
 import 'package:beecount/pages/ai/providers/controllers/ai_provider_editor_controller.dart';
 import 'package:beecount/providers/ai_config_providers.dart';
-import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -212,15 +211,33 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('内置智谱编辑：名称URL禁用/密钥显隐/测试阻断保存/内置帮助弹窗替换外链',
+  testWidgets('内置智谱编辑：名称URL禁用/密钥显隐/测试阻断保存/无旧三模型表单/内置帮助弹窗替换外链',
       (t) async {
-    await open(t);
+    Completer<({bool ok, AIErrorCategory? errorCategory, String? message})>?
+        pendingReach;
+    final reachContainer = ProviderContainer(overrides: [
+      aiProviderConnectionTesterProvider.overrideWithValue(tester),
+      aiProviderReachabilityTesterProvider.overrideWithValue(
+        (cfg, {localeCode}) => (pendingReach = Completer<
+                ({bool ok, AIErrorCategory? errorCategory, String? message})>())
+            .future,
+      ),
+    ]);
+    addTearDown(reachContainer.dispose);
+
+    await open(t, customContainer: reachContainer);
     final s = l(t);
 
     await tap(t, find.text('智谱GLM'));
     await t.pumpAndSettle();
     expect(t.widget<BeeField>(field(s.aiProviderName)).enabled, isFalse);
     expect(t.widget<BeeField>(field('Base URL')).enabled, isFalse);
+
+    // Legacy 3-field manual model inputs & old test-all button are removed.
+    expect(field(s.aiTextModelTitle), findsNothing);
+    expect(field(s.aiVisionModelTitle), findsNothing);
+    expect(field(s.aiAudioModelTitle), findsNothing);
+    expect(find.text(s.aiProviderTestAll), findsNothing);
 
     // Tap built-in tutorial button -> opens in-app 4-step help sheet
     await tap(t, find.text(s.aiCloudApiTutorial));
@@ -237,13 +254,7 @@ void main() {
     expect(t.widget<BeeField>(field('API Key')).obscure, isFalse);
     await tap(t, find.byTooltip(s.aiProviderHideKey));
 
-    final keyBlock = find.byWidgetPredicate(
-      (w) => w is BeeAIModelTestField && w.title == 'API Key',
-    );
-    await tap(
-      t,
-      find.descendant(of: keyBlock, matching: find.text(s.aiCloudApiTestKey)),
-    );
+    await tap(t, find.byKey(const ValueKey('ai-provider-test-connection')));
     expect(
       t
           .widget<FilledButton>(find.widgetWithText(FilledButton, s.commonSave))
@@ -251,20 +262,22 @@ void main() {
       isNull,
     );
 
-    tester.pending!.complete((false, '合成连接失败'));
+    pendingReach!.complete((
+      ok: false,
+      errorCategory: AIErrorCategory.networkError,
+      message: '合成连接失败',
+    ));
     await t.pumpAndSettle();
     expect(find.text('合成连接失败'), findsWidgets);
 
-    await tap(
-      t,
-      find.descendant(
-        of: keyBlock,
-        matching: find.text(s.aiProviderTestFailed),
-      ),
-    );
-    tester.pending!.complete((true, '文本与工具调用可用'));
+    await tap(t, find.byKey(const ValueKey('ai-provider-test-connection')));
+    pendingReach!.complete((
+      ok: true,
+      errorCategory: null,
+      message: null,
+    ));
     await t.pumpAndSettle();
-    expect(find.text('文本与工具调用可用'), findsWidgets);
+    expect(find.text(s.aiProviderConnectSuccess), findsWidgets);
 
     await tap(t, find.byType(BackButton));
     await t.pumpAndSettle();
@@ -275,8 +288,21 @@ void main() {
 
   testWidgets('兼容弹窗模式：关闭正在测试的 AIProviderEditor 弹窗不操作已销毁UI',
       (t) async {
+    Completer<({bool ok, AIErrorCategory? errorCategory, String? message})>?
+        pendingReach;
+    final reachContainer = ProviderContainer(overrides: [
+      aiProviderConnectionTesterProvider.overrideWithValue(tester),
+      aiProviderReachabilityTesterProvider.overrideWithValue(
+        (cfg, {localeCode}) => (pendingReach = Completer<
+                ({bool ok, AIErrorCategory? errorCategory, String? message})>())
+            .future,
+      ),
+    ]);
+    addTearDown(reachContainer.dispose);
+
     await open(
       t,
+      customContainer: reachContainer,
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -295,20 +321,168 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsOneWidget);
 
-    final s = AppLocalizations.of(t.element(find.byType(AIProviderEditor)));
     await input(t, 'API Key', 'qa-only-key');
-    final block = find.byWidgetPredicate(
-      (w) => w is BeeAIModelTestField && w.title == 'API Key',
-    );
-    await tap(
-      t,
-      find.descendant(of: block, matching: find.text(s.aiCloudApiTestKey)),
-    );
+    await tap(t, find.byKey(const ValueKey('ai-provider-test-connection')));
     await tap(t, find.byType(CloseButton));
-    tester.pending!.complete((true, null));
+    pendingReach!.complete((ok: true, errorCategory: null, message: null));
     await t.pumpAndSettle();
     await drain(t);
     expect(find.byType(BeeDialog), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('统一模型管理：旧三字段配置平滑展示、直连手动添加多模态模型、直接移除与使用中保护、静默回写兼容字段',
+      (t) async {
+    // Legacy provider with ONLY textModel/visionModel/audioModel and empty savedModels
+    final legacy = await AIProviderManager.addProvider(
+      name: '自建兼容服务',
+      apiKey: 'qa-legacy-key',
+      baseUrl: 'https://self-hosted.invalid/v1',
+      textModel: 'legacy-text',
+      visionModel: 'legacy-vision',
+      audioModel: 'legacy-audio',
+      savedModels: const <AIModelEntry>[],
+    );
+    await AIProviderManager.setSceneSelection(
+      AICapabilityType.chat,
+      providerId: legacy.id,
+      modelId: 'legacy-text',
+    );
+
+    bool? savedResult;
+    await open(
+      t,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              savedResult = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute<bool>(
+                  builder: (_) => AIProviderConfigPage(provider: legacy),
+                ),
+              );
+            },
+            child: const Text('编辑旧服务商'),
+          ),
+        ),
+      ),
+    );
+    await tap(t, find.text('编辑旧服务商'));
+    await t.pumpAndSettle();
+    final s = AppLocalizations.of(t.element(find.byType(AIProviderConfigPage)));
+
+    // 1. Old 3-field manual model inputs are no longer rendered
+    expect(field(s.aiTextModelTitle), findsNothing);
+    expect(field(s.aiVisionModelTitle), findsNothing);
+    expect(field(s.aiAudioModelTitle), findsNothing);
+    expect(find.text(s.aiProviderTestAll), findsNothing);
+
+    // 2. All 3 legacy models appear in unified saved-models list
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-text')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-vision')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-audio')),
+        findsOneWidget);
+
+    // 3. Direct remove button blocks removal of in-use model (legacy-text)
+    await tap(t, find.byKey(const ValueKey('ai-editor-remove-model-legacy-text')));
+    await t.pumpAndSettle();
+    expect(find.text(s.aiProviderInUseTitle), findsOneWidget);
+    await tap(t, find.text(s.commonKnow));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-text')),
+        findsOneWidget);
+
+    // 4. Direct remove button removes unused vision & audio models cleanly
+    await tap(
+        t, find.byKey(const ValueKey('ai-editor-remove-model-legacy-vision')));
+    await t.pumpAndSettle();
+    await tap(
+        t, find.byKey(const ValueKey('ai-editor-remove-model-legacy-audio')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-vision')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('ai-editor-saved-model-legacy-audio')),
+        findsNothing);
+
+    // 5. Direct manual add from provider editor: multimodal (text + vision + thinking)
+    await tap(t, find.byKey(const ValueKey('ai-editor-manual-add-model')));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BeeSheet),
+        matching: find.text(s.aiModelManualAddTitle),
+      ),
+      findsOneWidget,
+    );
+
+    // Domestic compliance rejects excluded model ID
+    final disallowedModel = ['g', 'p', 't', '-4o'].join();
+    await input(t, s.aiModelManualIdLabel, disallowedModel);
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-submit')));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BeeSheet),
+        matching: find.text(s.aiModelManualAddTitle),
+      ),
+      findsOneWidget,
+    );
+
+    // Add valid multimodal endpoint ID
+    await input(t, s.aiModelManualIdLabel, 'ep-2026-multimodal');
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-vision')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-thinking')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-submit')));
+    await t.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('ai-editor-saved-model-ep-2026-multimodal')),
+      findsOneWidget,
+    );
+
+    // 6. Direct manual add: speech-only model (toggle speech ON, text OFF)
+    await tap(t, find.byKey(const ValueKey('ai-editor-manual-add-model')));
+    await t.pumpAndSettle();
+    await input(t, s.aiModelManualIdLabel, 'ep-2026-asr');
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-speech')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-text')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-submit')));
+    await t.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('ai-editor-saved-model-ep-2026-asr')),
+      findsOneWidget,
+    );
+
+    // 7. Save and verify silent JSON backward compatibility for text/vision/audioModel
+    await tap(t, find.widgetWithText(FilledButton, s.commonSave));
+    await t.pumpAndSettle();
+    await tap(t, find.byKey(const ValueKey('ai-provider-assign-later')));
+    await t.pumpAndSettle();
+    await drain(t);
+    expect(savedResult, isTrue);
+
+    final saved = await AIProviderManager.getProvider(legacy.id);
+    expect(saved, isNotNull);
+    expect(saved!.textModel, 'legacy-text');
+    expect(saved.visionModel, 'ep-2026-multimodal');
+    expect(saved.audioModel, 'ep-2026-asr');
+    expect(
+      saved.savedModels.map((m) => m.id),
+      orderedEquals(['legacy-text', 'ep-2026-multimodal', 'ep-2026-asr']),
+    );
+    final multi = saved.savedModels
+        .firstWhere((m) => m.id == 'ep-2026-multimodal');
+    expect(multi.supportsText, isTrue);
+    expect(multi.supportsVision, isTrue);
+    expect(multi.supportsThinking, isTrue);
+    final asr =
+        saved.savedModels.firstWhere((m) => m.id == 'ep-2026-asr');
+    expect(asr.supportsSpeech, isTrue);
+    expect(asr.supportsText, isFalse);
     expect(t.takeException(), isNull);
   });
 
@@ -764,7 +938,16 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     await input(t, 'API Key', 'qa-only-key');
-    await input(t, s.aiTextModelTitle, 'long-model-name-for-small-screen');
+
+    // Direct manual add model sheet at 320px dark 1.4x
+    await tap(t, find.byKey(const ValueKey('ai-editor-manual-add-model')));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await input(t, s.aiModelManualIdLabel, 'long-model-name-for-small-screen');
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-vision')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-cap-thinking')));
+    await tap(t, find.byKey(const ValueKey('ai-manual-model-submit')));
+    await t.pumpAndSettle();
     expect(t.takeException(), isNull);
 
     // Open diagnostic sheet at 320px dark 1.4x

@@ -17,7 +17,16 @@ import '../../shared/scaffold/widgets/page_scaffold.dart';
 
 enum _ModelFilter { all, tools, thinking, vision, speech }
 
-enum _ManualModelType { text, vision, speech }
+/// Opens the bottom sheet for manually adding a model or endpoint ID with
+/// selectable modality chips and domestic compliance validation.
+Future<AIModelEntry?> showManualAddModelSheet(BuildContext context) {
+  final l = AppLocalizations.of(context);
+  return showBeeSheet<AIModelEntry>(
+    context,
+    title: l.aiModelManualAddTitle,
+    child: const _ManualAddModelSheetBody(),
+  );
+}
 
 /// Cache-first model discovery and multi-select page for a single provider.
 ///
@@ -266,22 +275,30 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
       };
 
   Future<void> _openManualAddSheet() async {
-    final l = AppLocalizations.of(context);
-    final added = await showBeeSheet<AIModelEntry>(
-      context,
-      title: l.aiModelManualAddTitle,
-      child: const _ManualAddModelSheetBody(),
-    );
+    final added = await showManualAddModelSheet(context);
     if (added == null || !mounted) return;
 
     setState(() {
       final existingInPool = _allModels().where((m) => m.id == added.id);
-      final target = existingInPool.isNotEmpty ? existingInPool.first : added;
-      if (!_manualAdded.any((m) => m.id == target.id) &&
-          !_discovered.any((m) => m.id == target.id)) {
+      final target = existingInPool.isNotEmpty
+          ? existingInPool.first.copyWith(
+              capabilities: {
+                ...existingInPool.first.capabilities,
+                ...added.capabilities,
+              },
+            )
+          : added;
+      _manualAdded.removeWhere((m) => m.id == target.id);
+      final discoveredIdx = _discovered.indexWhere((m) => m.id == target.id);
+      if (discoveredIdx >= 0) {
+        _discovered[discoveredIdx] = target;
+      } else {
         _manualAdded.add(target);
       }
-      if (!_selected.any((m) => m.id == target.id)) {
+      final selectedIdx = _selected.indexWhere((m) => m.id == target.id);
+      if (selectedIdx >= 0) {
+        _selected[selectedIdx] = target;
+      } else {
         _selected.add(target);
       }
       _filter = _ModelFilter.all;
@@ -615,13 +632,32 @@ class _ManualAddModelSheetBody extends StatefulWidget {
 
 class _ManualAddModelSheetBodyState extends State<_ManualAddModelSheetBody> {
   final TextEditingController _idController = TextEditingController();
-  _ManualModelType _type = _ManualModelType.text;
+  final Set<AIModelCapability> _capabilities = <AIModelCapability>{
+    AIModelCapability.text,
+  };
   String? _error;
 
   @override
   void dispose() {
     _idController.dispose();
     super.dispose();
+  }
+
+  void _toggleCapability(AIModelCapability cap) {
+    setState(() {
+      if (_capabilities.contains(cap)) {
+        final remaining = Set<AIModelCapability>.of(_capabilities)..remove(cap);
+        final hasPrimary = remaining.contains(AIModelCapability.text) ||
+            remaining.contains(AIModelCapability.vision) ||
+            remaining.contains(AIModelCapability.speech);
+        if (!hasPrimary) return;
+        _capabilities
+          ..clear()
+          ..addAll(remaining);
+      } else {
+        _capabilities.add(cap);
+      }
+    });
   }
 
   void _submit() {
@@ -643,11 +679,10 @@ class _ManualAddModelSheetBodyState extends State<_ManualAddModelSheetBody> {
       return;
     }
 
-    final caps = switch (_type) {
-      _ManualModelType.text => const {AIModelCapability.text},
-      _ManualModelType.vision => const {AIModelCapability.vision},
-      _ManualModelType.speech => const {AIModelCapability.speech},
-    };
+    final caps = Set<AIModelCapability>.of(_capabilities);
+    if (caps.isEmpty) {
+      caps.add(AIModelCapability.text);
+    }
 
     Navigator.pop(
       context,
@@ -665,6 +700,28 @@ class _ManualAddModelSheetBodyState extends State<_ManualAddModelSheetBody> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final options = <({AIModelCapability cap, String key, String label})>[
+      (
+        cap: AIModelCapability.text,
+        key: 'ai-manual-model-cap-text',
+        label: l.aiCapabilityText,
+      ),
+      (
+        cap: AIModelCapability.vision,
+        key: 'ai-manual-model-cap-vision',
+        label: l.aiModelFilterVision,
+      ),
+      (
+        cap: AIModelCapability.speech,
+        key: 'ai-manual-model-cap-speech',
+        label: l.aiModelFilterSpeech,
+      ),
+      (
+        cap: AIModelCapability.thinking,
+        key: 'ai-manual-model-cap-thinking',
+        label: l.aiThinkingActiveLabel,
+      ),
+    ];
 
     return SingleChildScrollView(
       child: Column(
@@ -692,15 +749,19 @@ class _ManualAddModelSheetBodyState extends State<_ManualAddModelSheetBody> {
             ),
           ),
           const SizedBox(height: 8),
-          BeeSegmented<_ManualModelType>(
-            dense: true,
-            value: _type,
-            items: [
-              BeeSegment(_ManualModelType.text, l.aiModelManualTypeText),
-              BeeSegment(_ManualModelType.vision, l.aiModelManualTypeVision),
-              BeeSegment(_ManualModelType.speech, l.aiModelManualTypeSpeech),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in options)
+                BeeChoiceChip(
+                  key: ValueKey(option.key),
+                  compact: true,
+                  label: option.label,
+                  selected: _capabilities.contains(option.cap),
+                  onSelected: (_) => _toggleCapability(option.cap),
+                ),
             ],
-            onChanged: (next) => setState(() => _type = next),
           ),
           const SizedBox(height: 14),
           Row(
