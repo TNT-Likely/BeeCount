@@ -89,6 +89,7 @@ class CommonTests(unittest.TestCase):
             "needs-discussion",
             "needs-design",
             "cross-repo",
+            "community-signal-high",
             "duplicate",
             "wontfix",
             "invalid",
@@ -129,6 +130,39 @@ class CommonTests(unittest.TestCase):
         self.assertNotIn(("app", "issue", 737), ignored)
         self.assertNotIn(("app", "pr", 653), ignored)
         self.assertNotIn(("app", "pr", 763), ignored)
+
+
+class CommunitySignalTests(unittest.TestCase):
+    def test_high_signal_uses_external_feedback_and_open_duplicates(self) -> None:
+        signal = collect_context.summarize_community_signal(
+            item_meta={"author": "reporter"},
+            comments=[
+                {"author": "alice", "author_association": "NONE", "user_type": "User"},
+                {"author": "bob", "author_association": "NONE", "user_type": "User"},
+                {"author": "carol", "author_association": "NONE", "user_type": "User"},
+            ],
+            reactions={"+1": 2, "heart": 1},
+            similar_candidates=[
+                {"type": "issue", "state": "open"},
+                {"type": "issue", "state": "open"},
+            ],
+        )
+        self.assertEqual(signal["level"], "high")
+        self.assertEqual(signal["external_commenters"], 3)
+        self.assertEqual(signal["related_open_issues"], 2)
+
+    def test_maintainer_and_bot_feedback_does_not_raise_signal(self) -> None:
+        signal = collect_context.summarize_community_signal(
+            item_meta={"author": "reporter"},
+            comments=[
+                {"author": "TNT-Likely", "author_association": "OWNER", "user_type": "User"},
+                {"author": "orca-bots", "author_association": "NONE", "user_type": "Bot"},
+            ],
+            reactions={},
+            similar_candidates=[],
+        )
+        self.assertEqual(signal["level"], "low")
+        self.assertEqual(signal["external_comment_count"], 0)
 
 
 class SyncLabelsTests(unittest.TestCase):
