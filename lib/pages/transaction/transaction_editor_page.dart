@@ -218,32 +218,39 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                 .where((extension) => extension is! BeeCardTheme),
             cards
           ]),
-      child: V4PageScaffold(
-          backgroundColor: cards.canvas,
-          body: SafeArea(
-              child: AbsorbPointer(
-            absorbing: _cardSaving,
-            child: Column(children: [
-              RecordingHeader(
-                  height: MediaQuery.sizeOf(context).height -
-                              MediaQuery.viewPaddingOf(context).vertical <
-                          720
-                      ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
-                      : 50,
-                  labels: [
-                    l10n.categoryExpense,
-                    l10n.categoryIncome,
-                    l10n.transferTitle
-                  ],
-                  selectedIndex: _selectedType,
-                  backLabel: l10n.commonBack,
-                  onBack: () => Navigator.maybePop(context),
-                  moreLabel: l10n.txFlagMoreOptions,
-                  onMore: kind == 'transfer'
-                      ? null
-                      : () =>
-                          _cardEditorKey.currentState?.showRecordingOptions(),
-                  onChanged: _changeType),
+      child: Builder(builder: (context) {
+        final paneHeight = BeeWindowScope.availableHeightOf(context);
+        final paneWidth = BeeWindowScope.availableWidthOf(context);
+        // On wide normal-height screens (iPad / unfolded portrait), center at a
+        // comfortable 560dp editor width; on wide-short screens (Hbase < 480)
+        // allow up to 960dp so the 2-column short layout can expand cleanly.
+        final editorMaxWidth = paneHeight < 480 ? 960.0 : 560.0;
+        return V4PageScaffold(
+            backgroundColor: cards.canvas,
+            widthPolicy: BeePageWidthPolicy.comfortable,
+            maxContentWidth: editorMaxWidth,
+            body: SafeArea(
+                child: AbsorbPointer(
+              absorbing: _cardSaving,
+              child: Column(children: [
+                RecordingHeader(
+                    height: paneHeight < 720
+                        ? (paneWidth <= 340 ? 44 : 46)
+                        : 50,
+                    labels: [
+                      l10n.categoryExpense,
+                      l10n.categoryIncome,
+                      l10n.transferTitle
+                    ],
+                    selectedIndex: _selectedType,
+                    backLabel: l10n.commonBack,
+                    onBack: () => Navigator.maybePop(context),
+                    moreLabel: l10n.txFlagMoreOptions,
+                    onMore: kind == 'transfer'
+                        ? null
+                        : () => _cardEditorKey.currentState
+                            ?.showRecordingOptions(),
+                    onChanged: _changeType),
               if (widget.topBanner != null) widget.topBanner!,
               Expanded(
                 child: _cardInitFailed
@@ -374,7 +381,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 }),
               ),
             ]),
-          ))),
+          )),
+        );
+      }),
     );
   }
 

@@ -75,7 +75,8 @@ class _NotePickerDialogState extends ConsumerState<NotePickerDialog> {
               width: 320,
               child: ConstrainedBox(
                   constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .45),
+                      maxHeight:
+                          BeeWindowScope.availableHeightOf(context) * .45),
                   child: _isLoading
                       ? const Center(child: CircularProgressIndicator())
                       : _notes.isEmpty
@@ -114,8 +115,8 @@ class _NotePickerDialogState extends ConsumerState<NotePickerDialog> {
       contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       content: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.5,
-          maxWidth: MediaQuery.of(context).size.width * 0.85,
+          maxHeight: BeeWindowScope.availableHeightOf(context) * 0.5,
+          maxWidth: BeeWindowScope.availableWidthOf(context) * 0.85,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

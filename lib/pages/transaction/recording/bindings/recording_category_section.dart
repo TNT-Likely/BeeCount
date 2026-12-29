@@ -216,9 +216,13 @@ class _RecordingCategorySectionState
     final result = await showBeeSheet<Category>(
       context,
       title: l10n.v4RecordingMoreCategories,
-      child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .65,
-          child: Consumer(
+      child: LayoutBuilder(
+        builder: (sheetCtx, constraints) => SizedBox(
+            height: constraints.hasBoundedHeight
+                ? constraints.maxHeight.clamp(
+                    120.0, BeeWindowScope.availableHeightOf(sheetCtx) * .65)
+                : BeeWindowScope.availableHeightOf(sheetCtx) * .65,
+            child: Consumer(
               builder: (sheetContext, ref, _) => ref
                   .watch(_orderedCategoriesProvider(draft))
                   .when(
@@ -271,6 +275,7 @@ class _RecordingCategorySectionState
                               label: Text(l10n.mineCategoryManagement)),
                         ]);
                       }))),
+      ),
     );
     if (result != null && mounted) {
       setState(() {
@@ -539,10 +544,9 @@ class _RecordingCategorySectionState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final narrow = MediaQuery.sizeOf(context).width <= 340 &&
-        MediaQuery.sizeOf(context).height -
-                MediaQuery.viewPaddingOf(context).vertical <
-            720;
+    final paneSafeHeight = BeeWindowScope.availableHeightOf(context);
+    final paneWidth = BeeWindowScope.availableWidthOf(context);
+    final narrow = paneWidth <= 340 && paneSafeHeight < 720;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
     final ordered = ref.watch(_orderedCategoriesProvider(_draft));
     return ordered.when(
