@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App-only Android badge acceptance on a new private AVD; never uses Cloud."""
+"""App-only Android notification QA and isolated foldable normal-entry builds."""
 import argparse
 from contextlib import nullcontext
 import hashlib
@@ -20,6 +20,7 @@ from pr_lifecycle import (
     add_round_arguments,
     checked_id,
     default_registry_repo,
+    digest,
     file_lock,
     find_round_for_run,
     read_record,
@@ -37,6 +38,11 @@ SDK = Path.home() / 'Library/Android/sdk'
 ADB = SDK / 'platform-tools/adb'
 EMULATOR = SDK / 'emulator/emulator'
 JAVA = Path('/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home')
+DEFAULT_PROFILE = 'pixel_10'
+FOLDABLE_PROFILE = 'foldable'
+AVD_PROFILES = {DEFAULT_PROFILE: 'pixel_10', FOLDABLE_PROFILE: '7.6in Foldable'}
+SYSTEM_IMAGE = 'system-images;android-37.2;google_apis_playstore_ps16k;arm64-v8a'
+APP_APK = 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
 
 
 def load(path):
@@ -44,6 +50,9 @@ def load(path):
     if root.is_symlink():
         raise ValueError('Refusing linked QA root')
     root = root.resolve()
+    if (root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077
+            or (root / 'manifest.json').is_symlink() or (root / '.qa-owner').is_symlink()):
+        raise ValueError('Expected an owned private Android QA directory')
     m = json.loads((root / 'manifest.json').read_text())
     if m['root'] != str(root) or (root / '.qa-owner').read_text() != m['run_id'] or m['android_app_id'] != APP_ID:
         raise ValueError('Android QA ownership or application identity mismatch')
@@ -53,10 +62,18 @@ def load(path):
 
 
 def device(m):
-    if m['serial'] in m['protected_serials'] or not re.fullmatch(r'emulator-\d+', m['serial']):
+    serial = m.get('serial')
+    if not isinstance(serial, str) or not re.fullmatch(r'emulator-\d+', serial) or serial in m['protected_serials']:
         raise ValueError('Refusing an existing or physical device')
-    name = qa.command([ADB, '-s', m['serial'], 'emu', 'avd', 'name']).splitlines()[0]
-    if name != m['avd_name']:
+    if m['avd_name'] in m.get('protected_avds', ()):
+        raise ValueError('Refusing a protected Android AVD')
+    try:
+        names = qa.command([ADB, '-s', serial, 'emu', 'avd', 'name'], timeout=10).splitlines()
+    except (OSError, subprocess.SubprocessError) as err:
+        raise ValueError(f'Owned Android AVD {serial} is stopped or unready; resume the registered device') from err
+    if not names:
+        raise ValueError(f'Owned Android AVD {serial} did not report its name; wait for it to finish booting')
+    if names[0] != m['avd_name']:
         raise ValueError('Android AVD identity no longer matches')
 
 
@@ -113,6 +130,7 @@ def _step_lease(directory, step_kind, *, round_id=None, run_id=None, label=None,
 
 def prepare(args):
     app_repo = Path(args.app_repo).expanduser().resolve() if getattr(args, 'app_repo', None) else qa.PROJECT
+    profile = getattr(args, 'device_profile', None) or DEFAULT_PROFILE
     qa._advisory_skill_check(app_repo)
     directory = _resolve_registry(args)
     qa._maybe_trigger_overdue_reconcile(directory)
@@ -131,30 +149,40 @@ def prepare(args):
                     'Provide --reason when creating an additional Android QA AVD/run in an existing round'
                 )
             if existing_runs and not getattr(args, 'new_run', False):
+                incompatible = False
                 for item in reversed(existing_runs):
                     root = Path(item['root'])
                     if not root.is_dir():
                         continue
-                    try:
-                        with run_lock(root):
+                    with run_lock(root):
+                        try:
                             _, m = load(root)
-                            if m.get('android_app_id') != APP_ID:
-                                continue
-                            if m.get('review_pending'):
-                                raise ValueError(
-                                    f'Existing Android run {m["run_id"]} is awaiting human review; '
-                                    'use review to resume or pass --new-run --reason "..."'
-                                )
-                            device(m)
-                            m['app_repo'] = str(app_repo)
-                            m['round_id'] = round_id
-                            _persist(root, m, directory=directory, round_id=round_id)
-                            print(f'Reusing QA round: {round_id}; run: {root}', flush=True)
-                            return
-                    except ValueError as err:
-                        if 'awaiting human review' in str(err):
-                            raise
-                        continue
+                        except (OSError, ValueError, KeyError):
+                            if item.get('android_app_id') == APP_ID:
+                                raise
+                            continue
+                        if m.get('avd_profile', DEFAULT_PROFILE) != profile:
+                            incompatible = True
+                            continue
+                        if not m.get('serial'):
+                            raise ValueError(
+                                'Existing Android run has no assigned emulator; use --new-run --reason "..." to replace it'
+                            )
+                        if m.get('review_pending'):
+                            resume = ('open the App with device controls' if profile == FOLDABLE_PROFILE
+                                      else 'use review to resume')
+                            raise ValueError(
+                                f'Existing Android run {m["run_id"]} is awaiting human review; '
+                                f'{resume} or pass --new-run --reason "..."'
+                            )
+                        device(m)
+                        m['app_repo'] = str(app_repo)
+                        m['round_id'] = round_id
+                        _persist(root, m, directory=directory, round_id=round_id)
+                        print(f'Reusing QA round: {round_id}; run: {root}', flush=True)
+                        return
+                if incompatible:
+                    raise ValueError('Existing Android run has a different profile; use --new-run --reason "..."')
             prepare_new(args, app_repo=app_repo)
             return
     prepare_new(args, app_repo=app_repo)
@@ -163,6 +191,8 @@ def prepare(args):
 def prepare_new(args, *, app_repo=None):
     app_repo = Path(app_repo or getattr(args, 'app_repo', None) or qa.PROJECT).expanduser().resolve()
     reason = getattr(args, 'reason', None)
+    profile = getattr(args, 'device_profile', None) or DEFAULT_PROFILE
+    registry_repo = default_registry_repo(getattr(args, 'registry_repo', None))
     root = Path(tempfile.mkdtemp(prefix='beecount-android-qa-')).resolve()
     root.chmod(0o700)
     (root / '.qa-owner').write_text(root.name)
@@ -170,16 +200,22 @@ def prepare_new(args, *, app_repo=None):
         seed = dict(
             root=str(root), run_id=root.name, app_id=qa.APP_ID,
             android_app_id=APP_ID, app_repo=str(app_repo),
-            registry_repo=str(default_registry_repo(getattr(args, 'registry_repo', None))),
+            avd_profile=profile, android_system_image=SYSTEM_IMAGE,
+            registry_repo=str(registry_repo),
         )
         if reason:
             seed['new_run_reason'] = reason
         qa.write_json(root / 'manifest.json', seed)
         directory, round_id = register_prepared_run(args, root, reason=reason)
-        prepare_avd(root, app_repo=app_repo, directory=directory, round_id=round_id, reason=reason)
+        prepare_avd(
+            root, app_repo=app_repo, directory=directory, round_id=round_id,
+            reason=reason, profile=profile, registry_repo=registry_repo,
+        )
 
 
-def prepare_avd(root, *, app_repo=None, directory=None, round_id=None, reason=None):
+def prepare_avd(
+    root, *, app_repo=None, directory=None, round_id=None, reason=None, profile=DEFAULT_PROFILE, registry_repo=None,
+):
     app_repo = Path(app_repo or qa.PROJECT).expanduser().resolve()
     for name in ('evidence', 'raw-logs', 'private-backups', 'android-user', 'avd-registry'):
         (root / name).mkdir(mode=0o700)
@@ -187,8 +223,9 @@ def prepare_avd(root, *, app_repo=None, directory=None, round_id=None, reason=No
     m = dict(
         root=str(root), run_id=root.name, mode='app-only', app_id=qa.APP_ID,
         android_app_id=APP_ID, avd_name='BeeCount-QA-' + root.name,
+        avd_profile=profile, android_system_image=SYSTEM_IMAGE,
         app_repo=str(app_repo), round_id=round_id,
-        registry_repo=str(default_registry_repo(None)),
+        registry_repo=str(default_registry_repo(registry_repo)),
         protected_serials=[line.split()[0] for line in qa.command([ADB, 'devices']).splitlines()[1:] if line.strip()],
         protected_avds=qa.command([EMULATOR, '-list-avds']).splitlines(),
         cloud='not-applicable', pull_requests=[], **identity,
@@ -213,8 +250,8 @@ def prepare_avd(root, *, app_repo=None, directory=None, round_id=None, reason=No
     avd_env = dict(env, JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home')
     with (root / 'raw-logs/avd-create.log').open('w') as log:
         subprocess.run([str(SDK / 'cmdline-tools/22.0/bin/avdmanager'), 'create', 'avd',
-                        '-n', m['avd_name'], '-p', str(root / 'device.avd'), '-d', 'pixel_10',
-                        '-k', 'system-images;android-37.2;google_apis_playstore_ps16k;arm64-v8a'],
+                        '-n', m['avd_name'], '-p', str(root / 'device.avd'), '-d', AVD_PROFILES[profile],
+                        '-k', SYSTEM_IMAGE],
                        input='no\n', text=True, env=avd_env, stdout=log, stderr=log, check=True)
     with (root / 'raw-logs/emulator.log').open('w') as log:
         proc = subprocess.Popen([str(EMULATOR), '-avd', m['avd_name'], '-port', str(port),
@@ -227,11 +264,19 @@ def prepare_avd(root, *, app_repo=None, directory=None, round_id=None, reason=No
 
 
 def build(root, m, flutter, *, app_repo=None, clean_build=False, directory=None, round_id=None):
+    foldable = m.get('avd_profile') == FOLDABLE_PROFILE
+    if foldable:
+        if m.get('review_pending'):
+            raise ValueError('Human review data is protected; prepare a new run to replace the reviewed App')
+        # A failed build must not leave an earlier APK associated with the refreshed source snapshot.
+        m.pop('apk_sha256', None)
+        m.pop('signer_sha256', None)
+        m['normal_entry_running'] = False
     source = qa.snapshot(root, m, app_repo=app_repo, clean_build=clean_build)
     _patch_android_gradle(source)
     incremental = bool(
         m.get('last_snapshot_incremental')
-        and (source / 'build/app/outputs/flutter-apk/app-dev-debug.apk').is_file()
+        and (root / APP_APK).is_file()
         and (source / '.dart_tool/package_config.json').is_file()
     )
     step_kind = 'incremental_build' if incremental else 'native_full_build'
@@ -246,8 +291,9 @@ def build(root, m, flutter, *, app_repo=None, clean_build=False, directory=None,
             gradle_cmd.append(f'--max-workers={workers}')
         stages = [
             ('apk', [flutter, 'build', 'apk', '--debug', '--flavor', 'dev', '--target-platform', 'android-arm64'], source),
-            ('native-tests', gradle_cmd, source / 'android'),
         ]
+        if not foldable:
+            stages.append(('native-tests', gradle_cmd, source / 'android'))
         if not incremental:
             stages.insert(0, ('pub', [flutter, 'pub', 'get'], source))
         for name, cmd, cwd in stages:
@@ -259,10 +305,14 @@ def build(root, m, flutter, *, app_repo=None, clean_build=False, directory=None,
 
 
 def verify(root, m, *, directory=None, round_id=None):
-    apk = root / 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
-    test = root / 'app-source/build/app/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk'
+    apk = qa.inside(root, root / APP_APK)
+    test = None
+    artifacts = [(apk, APP_ID)]
+    if m.get('avd_profile') != FOLDABLE_PROFILE:
+        test = qa.inside(root, root / 'app-source/build/app/outputs/apk/androidTest/dev/debug/app-dev-debug-androidTest.apk')
+        artifacts.append((test, TEST_ID))
     certificates = []
-    for artifact, expected in ((apk, APP_ID), (test, TEST_ID)):
+    for artifact, expected in artifacts:
         data = qa.command([SDK / 'build-tools/36.0.0/aapt', 'dump', 'badging', artifact])
         if not re.search(r"package: name='" + re.escape(expected) + "'", data):
             raise ValueError('Unsafe Android artifact application ID')
@@ -276,7 +326,7 @@ def verify(root, m, *, directory=None, round_id=None):
             raise ValueError('QA FileProvider authority must use its independent application ID')
         signature = qa.command([SDK / 'build-tools/36.0.0/apksigner', 'verify', '--print-certs', artifact], env=environment(root))
         certificates.append(re.search(r'certificate SHA-256 digest: (\w+)', signature).group(1))
-        m['test_apk_sha256' if artifact == test else 'apk_sha256'] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        m['test_apk_sha256' if artifact == test else 'apk_sha256'] = digest(artifact)
     if len(set(certificates)) != 1:
         raise ValueError('QA App and instrumentation APK signatures must match before installation')
     m['signer_sha256'] = certificates[0]
@@ -297,6 +347,8 @@ def backup(root, m):
 
 
 def run(root, m, *, directory=None, round_id=None):
+    if m.get('avd_profile') == FOLDABLE_PROFILE:
+        raise ValueError('Use install and open the foldable QA App with device controls')
     if m.get('review_pending'):
         raise ValueError('Human review data must not be overwritten by rerunning fixtures')
     device(m)
@@ -343,8 +395,10 @@ def run(root, m, *, directory=None, round_id=None):
 
 
 def review(root, m, *, directory=None, round_id=None):
+    if m.get('avd_profile') == FOLDABLE_PROFILE:
+        raise ValueError('Open the foldable QA App with device controls and use check-installed')
     device(m)
-    apk_path = root / 'app-source/build/app/outputs/flutter-apk/app-dev-debug.apk'
+    apk_path = root / APP_APK
     if apk_path.is_file():
         verify(root, m, directory=directory, round_id=round_id)
     elif not m.get('apk_sha256'):
@@ -364,10 +418,41 @@ def review(root, m, *, directory=None, round_id=None):
     print(f'Normal Android QA App remains available on {m["serial"]}', flush=True)
 
 
+def install_foldable(root, m, *, directory=None, round_id=None):
+    if m.get('avd_profile') != FOLDABLE_PROFILE or m.get('review_pending'):
+        raise ValueError('Expected a foldable run that has not been handed off')
+    apk = qa.inside(root, root / APP_APK)
+    with _step_lease(
+        directory, 'device_automation', round_id=round_id, run_id=m['run_id'],
+        label='android-foldable-install', disk_path=root,
+    ):
+        if not m.get('apk_sha256') or not apk.is_file() or digest(apk) != m['apk_sha256']:
+            raise ValueError('Run build and verify its unchanged APK before installation')
+        backup(root, m)
+        m['normal_entry_running'] = False
+        _persist(root, m, directory=directory, round_id=round_id)
+        adb(m, 'install', '-r', str(apk), capture_output=True)
+    print(f'Verified QA APK installed on {m["serial"]}. Open {APP_ID} with device controls.', flush=True)
+
+
+def check_installed_foldable(root, m, *, handoff=False, directory=None, round_id=None):
+    if m.get('avd_profile') != FOLDABLE_PROFILE:
+        raise ValueError('Expected an owned foldable QA run')
+    from qa_delivery_checks import check_app
+    check_app(m)
+    m['normal_entry_running'] = True
+    if handoff:
+        m['review_pending'] = True
+    _persist(root, m, directory=directory, round_id=round_id)
+    print(f'Verified normal-entry APK is running on {m["serial"]}', flush=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'build', 'run', 'review', 'prune-build'))
+    parser.add_argument('action', choices=('prepare', 'build', 'run', 'review', 'install', 'check-installed', 'prune-build'))
     parser.add_argument('--run')
+    parser.add_argument('--device-profile', choices=tuple(AVD_PROFILES), help='AVD profile for prepare (default: pixel_10)')
+    parser.add_argument('--handoff', action='store_true', help='Protect run data after check-installed succeeds')
     parser.add_argument('--app-repo', help='Target BeeCount App checkout/worktree for source snapshots')
     parser.add_argument('--new-run', action='store_true', help='Create an additional Android AVD when required')
     parser.add_argument('--reason', help='Reason for creating an additional Android AVD in this round')
@@ -376,6 +461,10 @@ if __name__ == '__main__':
     parser.add_argument('--flutter', default=shutil.which('flutter'))
     add_round_arguments(parser)
     args = parser.parse_args()
+    if args.device_profile and args.action != 'prepare':
+        parser.error('--device-profile can be used only with prepare')
+    if args.handoff and args.action != 'check-installed':
+        parser.error('--handoff can be used only with check-installed')
     if args.action == 'prepare':
         prepare(args)
     else:
@@ -393,6 +482,10 @@ if __name__ == '__main__':
                       clean_build=args.clean_build, directory=directory, round_id=round_id)
             elif args.action == 'run':
                 run(root, manifest, directory=directory, round_id=round_id)
+            elif args.action == 'install':
+                install_foldable(root, manifest, directory=directory, round_id=round_id)
+            elif args.action == 'check-installed':
+                check_installed_foldable(root, manifest, handoff=args.handoff, directory=directory, round_id=round_id)
             elif args.action == 'prune-build':
                 result = prune_run_build_artifacts(root, manifest, apply=args.apply)
                 if result.get('manifest_updated'):
