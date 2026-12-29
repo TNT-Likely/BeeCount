@@ -15,7 +15,8 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
     }
     if (localAsync.hasError && local.isEmpty) {
       return SingleChildScrollView(
-          padding: const EdgeInsets.all(17),
+          padding: EdgeInsets.fromLTRB(
+              17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
           child: BeeStatus(
               tone: BeeTone.error,
               label: l.commonError,
@@ -32,7 +33,8 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
         !remoteAsync.isLoading &&
         !remoteAsync.hasError;
     return ListView(
-        padding: const EdgeInsets.fromLTRB(17, 8, 17, 24),
+        padding: EdgeInsets.fromLTRB(
+            17, 8, 17, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (beeCloud) ...[
             BeeSurface(

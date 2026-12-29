@@ -222,6 +222,9 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                       if (!_excludedDraftIds.contains(d.id)) d.id,
                 };
 
+                final showBatchBar = _tab == AiTaskCenterTab.pending &&
+                    selectedPendingDraftIds.length >= 2;
+
                 return Column(
                   children: [
                     Padding(
@@ -264,6 +267,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                             pendingItems,
                             chatPendingRuns,
                             hideAmounts: hideAmounts,
+                            hasBottomBar: showBatchBar,
                           ),
                         AiTaskCenterTab.running => _buildRunningList(
                             context,
@@ -285,8 +289,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                           ),
                       },
                     ),
-                    if (_tab == AiTaskCenterTab.pending &&
-                        selectedPendingDraftIds.length >= 2)
+                    if (showBatchBar)
                       _buildBatchConfirmBar(
                         context,
                         pendingItems: pendingItems,
@@ -307,6 +310,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     List<AiTaskWithDrafts> items,
     List<AiChatRunRecord> chatRuns, {
     required bool hideAmounts,
+    required bool hasBottomBar,
   }) {
     final l = AppLocalizations.of(context);
     if (items.isEmpty && chatRuns.isEmpty) {
@@ -325,7 +329,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     }
     final total = chatRuns.length + items.length;
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      padding: EdgeInsets.fromLTRB(
+        17,
+        4,
+        17,
+        16 + (hasBottomBar ? 0 : MediaQuery.paddingOf(context).bottom),
+      ),
       itemCount: total,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
       itemBuilder: (ctx, i) {
@@ -683,7 +692,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final hasOsKillNote = chatRuns.isNotEmpty;
     final total = chatRuns.length + items.length + (hasOsKillNote ? 1 : 0);
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      padding: EdgeInsets.fromLTRB(
+        17,
+        4,
+        17,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: total,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
       itemBuilder: (ctx, i) {
@@ -818,7 +832,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      padding: EdgeInsets.fromLTRB(
+        17,
+        4,
+        17,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: chatRuns.length + items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
       itemBuilder: (ctx, i) {
@@ -929,7 +948,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
+      padding: EdgeInsets.fromLTRB(
+        17,
+        4,
+        17,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: 1 + chatRuns.length + items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (ctx, i) {

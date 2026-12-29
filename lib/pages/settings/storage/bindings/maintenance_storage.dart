@@ -240,7 +240,10 @@ class _StorageState extends ConsumerState<MaintenanceStorageControls> {
       Expanded(
           child: _scanning
               ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.all(17), children: [
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
+                  children: [
                   if (_error != null) ...[
                     BeeStatus(
                         label: '${l.commonError}: $_error',

@@ -106,7 +106,8 @@ class _AppearanceSettingsPageState
       Expanded(
           child: ListView(
               controller: scroll,
-              padding: const EdgeInsets.all(17),
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
               children: [
             Text(l.appearanceSettingsPageSubtitle,
                 style: TextStyle(

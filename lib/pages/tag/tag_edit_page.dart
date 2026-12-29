@@ -80,7 +80,8 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
           child: Form(
               key: _form,
               child: ListView(
-                  padding: const EdgeInsets.fromLTRB(17, 4, 17, 28),
+                  padding: EdgeInsets.fromLTRB(
+                      17, 4, 17, 28 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     BeeSurface(
                         child: Padding(

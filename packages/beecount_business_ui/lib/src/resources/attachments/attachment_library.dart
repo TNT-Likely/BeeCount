@@ -48,7 +48,8 @@ class BeeAttachmentLibrary extends StatelessWidget {
         controller: controller,
         physics: physics,
         shrinkWrap: shrinkWrap,
-        padding: const EdgeInsets.all(17),
+        padding: EdgeInsets.fromLTRB(
+            17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
         itemCount: items.length,

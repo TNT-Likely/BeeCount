@@ -179,7 +179,12 @@ class TagDetailSections extends ConsumerWidget {
             message: l.tagDetailNoTransactionsHint),
     ]);
     return ListView.builder(
-        padding: const EdgeInsets.fromLTRB(17, 4, 17, 24),
+        padding: EdgeInsets.fromLTRB(
+          17,
+          4,
+          17,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: rows.length + 2,
         itemBuilder: (context, index) {
           if (index == 0) return header;

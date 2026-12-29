@@ -128,7 +128,10 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                               ref.invalidate(tagsWithStatsProvider)))),
               data: (rows) {
                 if (rows.isEmpty) {
-                  return ListView(padding: const EdgeInsets.all(17), children: [
+                  return ListView(
+                      padding: EdgeInsets.fromLTRB(17, 17, 17,
+                          17 + MediaQuery.paddingOf(context).bottom),
+                      children: [
                     BeeEmptyState(
                         title: l.tagManageEmpty,
                         message: l.tagManageEmptyHint,

@@ -384,7 +384,12 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
           ),
           if (visible.isEmpty)
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 17),
+              padding: EdgeInsets.fromLTRB(
+                17,
+                0,
+                17,
+                MediaQuery.paddingOf(context).bottom,
+              ),
               sliver: SliverToBoxAdapter(
                   child: _emptyState(
                 l,
@@ -397,7 +402,12 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(17, 0, 17, 24),
+              padding: EdgeInsets.fromLTRB(
+                17,
+                0,
+                17,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
               sliver: SliverList.builder(
                 itemCount: visible.length,
                 itemBuilder: (context, index) {

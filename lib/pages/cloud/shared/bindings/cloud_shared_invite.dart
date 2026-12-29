@@ -95,7 +95,8 @@ class _CloudSharedInviteControlsState
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(17),
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
               children: [
                 const SizedBox(height: 8),
                 if (_generated == null)

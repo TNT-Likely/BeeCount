@@ -88,9 +88,11 @@ class _MaintenanceWidgetsControlsState
           ),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: 12.0.scaled(context, ref),
-                vertical: 8.0.scaled(context, ref),
+              padding: EdgeInsets.fromLTRB(
+                12.0.scaled(context, ref),
+                8.0.scaled(context, ref),
+                12.0.scaled(context, ref),
+                8.0.scaled(context, ref) + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
                 // 置顶可折叠添加指引（默认展开）

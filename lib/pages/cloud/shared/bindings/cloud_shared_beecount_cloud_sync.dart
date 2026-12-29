@@ -257,7 +257,8 @@ class _CloudSharedSyncControlsState
                 data: (user) => RefreshIndicator(
                     onRefresh: _onRefresh,
                     child: ListView(
-                        padding: const EdgeInsets.all(17),
+                        padding: EdgeInsets.fromLTRB(17, 17, 17,
+                            17 + MediaQuery.paddingOf(context).bottom),
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           _buildAccountSection(context, user),

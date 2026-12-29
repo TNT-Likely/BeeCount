@@ -158,7 +158,8 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
         onRefresh: _onRefresh,
         child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(17),
+            padding: EdgeInsets.fromLTRB(
+                17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
             children: [
               if (!isBeeCountCloud) ...[
                 Text(l.cloudSyncHint,
