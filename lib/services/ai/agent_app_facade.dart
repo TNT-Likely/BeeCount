@@ -1,6 +1,7 @@
 import '../../agent/model/ledger_query_replay.dart';
 import 'dart:async';
 import 'dart:convert';
+import '../../ai/providers/ai_provider_config.dart';
 import '../../ai/providers/ai_provider_factory.dart';
 import '../../ai/providers/ai_provider_manager.dart';
 
@@ -54,12 +55,24 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/app_localizations_zh.dart';
 import '../../l10n/app_localizations_en.dart';
 import '../system/logger_service.dart';
+import 'ai_chat_request_options.dart';
 import 'ai_chat_service.dart';
+import 'chat_session_store.dart';
 import 'frozen_query_answer.dart';
 import 'ledger_follow_up_suggestions.dart';
 
 typedef AgentConversationHistoryLoader = Future<List<Map<String, Object?>>>
     Function(int conversationId);
+typedef AgentScopedConversationHistoryLoader
+    = Future<List<Map<String, Object?>>> Function(
+  int conversationId, {
+  int? afterMessageId,
+  AgentContextWindowMode contextWindowMode,
+  int? excludeMessageId,
+});
+typedef AgentBoundaryTimestampLoader = Future<DateTime?> Function(
+  int messageId,
+);
 typedef AgentModelCapabilityLoader = Future<AgentModelCapabilities?> Function();
 
 /// App composition root for one foreground Agent message. It records local
@@ -72,6 +85,8 @@ final class AgentAppFacade {
     required AgentToolPermissionStore permissionStore,
     AgentExecutionSettingsStore? executionSettingsStore,
     this.conversationHistoryLoader,
+    this.scopedConversationHistoryLoader,
+    this.boundaryTimestampLoader,
     this.contextCompressor = const AgentConversationContextCompressor(),
     AgentModel? model,
     AgentPolicy policy = const P0AgentPolicy(),
@@ -101,6 +116,8 @@ final class AgentAppFacade {
   final AgentToolPermissionStore _permissionStore;
   final AgentExecutionSettingsStore _executionSettingsStore;
   final AgentConversationHistoryLoader? conversationHistoryLoader;
+  final AgentScopedConversationHistoryLoader? scopedConversationHistoryLoader;
+  final AgentBoundaryTimestampLoader? boundaryTimestampLoader;
   final AgentConversationContextCompressor contextCompressor;
   final AgentModelCapabilityLoader? modelCapabilityLoader;
   final Future<String> Function(String) textChat;
@@ -158,17 +175,23 @@ final class AgentAppFacade {
     bool readOnly = false,
     Map<String, Object?> context = const {},
     AppLocalizations? l10n,
+    AiChatRequestOptions? requestOptions,
   }) =>
-      _withTextProvider(() => _processMessage(
-            message: message,
-            ledgerId: ledgerId,
-            allowsExplicitMemory: allowsExplicitMemory,
-            readOnly: readOnly,
-            context: context,
-            l10n: l10n,
-            conversationId: conversationId,
-            authorization: _createAuthorization(),
-          ));
+      _withChatRequest(
+        requestOptions,
+        (effectiveOptions, executionSettings) => _processMessage(
+          message: message,
+          ledgerId: ledgerId,
+          allowsExplicitMemory: allowsExplicitMemory,
+          readOnly: readOnly,
+          context: context,
+          l10n: l10n,
+          conversationId: conversationId,
+          authorization: _createAuthorization(),
+          effectiveOptions: effectiveOptions,
+          executionSettings: executionSettings,
+        ),
+      );
 
   /// Emits live model text and the lifecycle of each locally executed tool.
   /// The completed event is always last, including safe error responses.
@@ -181,6 +204,7 @@ final class AgentAppFacade {
     bool readOnly = false,
     Map<String, Object?> context = const {},
     AppLocalizations? l10n,
+    AiChatRequestOptions? requestOptions,
   }) {
     var canceled = false;
     final activeRunId = runId ?? _runIdFactory();
@@ -198,19 +222,24 @@ final class AgentAppFacade {
           cancellation: cancellation,
         );
         try {
-          final response = await _withTextProvider(() => _processMessage(
-                message: message,
-                ledgerId: ledgerId,
-                allowsExplicitMemory: allowsExplicitMemory,
-                readOnly: readOnly,
-                context: context,
-                l10n: l10n,
-                conversationId: conversationId,
-                authorization: authorization,
-                emit: emit,
-                cancellationToken: cancellation,
-                providedRunId: activeRunId,
-              ));
+          final response = await _withChatRequest(
+            requestOptions,
+            (effectiveOptions, executionSettings) => _processMessage(
+              message: message,
+              ledgerId: ledgerId,
+              allowsExplicitMemory: allowsExplicitMemory,
+              readOnly: readOnly,
+              context: context,
+              l10n: l10n,
+              conversationId: conversationId,
+              authorization: authorization,
+              emit: emit,
+              cancellationToken: cancellation,
+              providedRunId: activeRunId,
+              effectiveOptions: effectiveOptions,
+              executionSettings: executionSettings,
+            ),
+          );
           emit(AgentRunCompletedEvent(response));
         } catch (error, stackTrace) {
           if (!canceled) controller.addError(error, stackTrace);
@@ -230,8 +259,37 @@ final class AgentAppFacade {
     return controller.stream;
   }
 
-  Future<T> _withTextProvider<T>(Future<T> Function() run) =>
-      _usesSelectedProvider ? AIProviderManager.withTextProvider(run) : run();
+  Future<T> _withChatRequest<T>(
+    AiChatRequestOptions? requestOptions,
+    Future<T> Function(
+      AiChatRequestOptions effectiveOptions,
+      AgentExecutionSettings executionSettings,
+    ) run,
+  ) async {
+    final executionSettings = await _executionSettingsStore.read();
+    final selection = requestOptions?.selection ??
+        (_usesSelectedProvider
+            ? await AIProviderManager.resolveSceneSelection(
+                AICapabilityType.chat,
+              )
+            : null);
+    final effectiveOptions = requestOptions != null
+        ? requestOptions.copyWith(selection: selection)
+        : AiChatRequestOptions(
+            selection: selection,
+            thinkingMode: executionSettings.thinkingMode,
+            thinkingEffort: executionSettings.thinkingEffort,
+            contextWindowMode: executionSettings.contextWindowMode,
+            generationOptions: executionSettings.generationOptions,
+          );
+    if (!_usesSelectedProvider && requestOptions == null) {
+      return run(effectiveOptions, executionSettings);
+    }
+    return AIProviderManager.withChatRequest(
+      effectiveOptions,
+      () => run(effectiveOptions, executionSettings),
+    );
+  }
 
   _RunAuthorization _createAuthorization({
     void Function(AgentRunEvent event)? emit,
@@ -268,6 +326,8 @@ final class AgentAppFacade {
     required AppLocalizations? l10n,
     required int? conversationId,
     required _RunAuthorization authorization,
+    required AiChatRequestOptions effectiveOptions,
+    required AgentExecutionSettings executionSettings,
     void Function(AgentRunEvent event)? emit,
     AgentCancellationToken? cancellationToken,
     String? providedRunId,
@@ -283,6 +343,25 @@ final class AgentAppFacade {
       ledgerId: ledgerId,
       userMessage: message,
     );
+
+    if (effectiveOptions.selection?.isLegacyUnavailable == true) {
+      logger.warning('AgentCore', '聊天绑定指向受限旧配置，拒绝发起请求', {
+        'runId': runId,
+        'providerId': effectiveOptions.selection?.provider.id,
+      });
+      await _memoryRepository.finishRun(
+        runId: runId,
+        status: 'failed',
+        errorMessage: 'provider_legacy_unavailable',
+      );
+      return AgentChatResponse(
+        runId: runId,
+        response: AIResponse.error(
+          (l10n ?? resolveAppLocalizations(null)).aiProviderLegacyDialogBody,
+          action: AIResponseAction.openProviderSettings,
+        ),
+      );
+    }
 
     final scope = AgentScope(
       id: runId,
@@ -302,6 +381,17 @@ final class AgentAppFacade {
     final frozen =
         readOnly && savedContext is Map<String, Object?> ? savedContext : null;
     requestContext['currentTime'] = _now().toIso8601String();
+
+    final excludeHistory = effectiveOptions.excludePriorHistory ||
+        effectiveOptions.contextWindowMode ==
+            AgentContextWindowMode.onlyCurrent;
+    final boundaryMessageId = excludeHistory
+        ? null
+        : (effectiveOptions.historyBoundaryMessageId ??
+            (conversationId != null
+                ? await ChatSessionStore.readHistoryBoundary(conversationId)
+                : null));
+
     if (frozen != null) {
       requestContext.remove('view');
       final facts = FrozenQueryAnswer.facts(frozen, ledgerId);
@@ -314,14 +404,24 @@ final class AgentAppFacade {
       }
       requestContext['frozenQueryResults'] = facts;
     } else {
-      await _loadConversationHistory(
-        conversationId: conversationId,
-        requestContext: requestContext,
-        runId: runId,
-        ledgerId: ledgerId,
-        currentMessage: message,
-        cancellation: cancellationToken,
-      );
+      if (excludeHistory) {
+        requestContext['recentMessages'] = const <Map<String, Object?>>[];
+        requestContext.remove('summary');
+        requestContext.remove('previousQueries');
+        requestContext.remove('pendingQueries');
+      } else {
+        await _loadConversationHistory(
+          conversationId: conversationId,
+          requestContext: requestContext,
+          runId: runId,
+          ledgerId: ledgerId,
+          currentMessage: message,
+          afterMessageId: boundaryMessageId,
+          contextWindowMode: effectiveOptions.contextWindowMode,
+          sourceMessageId: requestContext['sourceMessageId'] as int?,
+          cancellation: cancellationToken,
+        );
+      }
       final unsupportedResponse = await _unsupportedCapabilityResponse(
           runId: runId,
           l10n: l10n,
@@ -353,12 +453,30 @@ final class AgentAppFacade {
         view: requestContext['view'] as Map<String, Object?>? ?? const {});
     final toolRegistry = localTools.buildRegistry();
     try {
-      final memories = frozen != null
-          ? const <AgentMemoryRecord>[]
-          : await _loadMemories(
-              ledgerId: ledgerId,
-              query: message,
-            );
+      List<AgentMemoryRecord> memories;
+      if (frozen != null || excludeHistory) {
+        memories = const <AgentMemoryRecord>[];
+      } else if (boundaryMessageId != null) {
+        final boundaryTime = boundaryTimestampLoader != null
+            ? await boundaryTimestampLoader!(boundaryMessageId)
+            : null;
+        if (boundaryTime == null) {
+          memories = const <AgentMemoryRecord>[];
+        } else {
+          final loaded = await _loadMemories(
+            ledgerId: ledgerId,
+            query: message,
+          );
+          memories = loaded
+              .where((item) => item.createdAt.isAfter(boundaryTime))
+              .toList(growable: false);
+        }
+      } else {
+        memories = await _loadMemories(
+          ledgerId: ledgerId,
+          query: message,
+        );
+      }
       requestContext['memories'] =
           memories.map((item) => item.content).toList();
       logger.debug('AgentCore', '本地记忆已加载', {
@@ -384,7 +502,8 @@ final class AgentAppFacade {
       'runId': runId,
       'tools': toolSelection.names.toList()..sort(),
     });
-    final onDevice = AIProviderManager.isOnDeviceTextRequest();
+    final onDevice = effectiveOptions.selection?.isOnDevice ??
+        AIProviderManager.isOnDeviceTextRequest();
     // The local transport emits a complete reply in one delta. Publish it
     // only after checking the local tool result so a false receipt never
     // appears in the chat while the run is finishing.
@@ -461,7 +580,6 @@ final class AgentAppFacade {
     }
 
     try {
-      final executionSettings = await _executionSettingsStore.read();
       final budget = executionSettings.budgetFor(message,
           review: requestContext['review'] == true);
       logger.debug('AgentCore', '本地执行深度已加载', {
@@ -662,7 +780,10 @@ final class AgentAppFacade {
       await _memoryRepository.finishRun(
           runId: runId,
           status: blocked.isEmpty &&
-                                    (localTools.savedRecord?.failedCount ?? 0) == 0
+                  (localTools.savedRecord?.failedCount ?? 0) == 0 &&
+                  failedToolAudits.isEmpty &&
+                  result.terminationReason ==
+                      AgentRunTerminationReason.completed
               ? 'completed'
               : 'partial');
       return AgentChatResponse(runId: runId, response: response);
@@ -710,6 +831,17 @@ final class AgentAppFacade {
       final receipt = await interruptedReceipt();
       if (receipt != null) return receipt;
       await _recordFailedToolAudits(failedToolAudits);
+      if (cancellationToken?.isCancelled == true) {
+        logger.info('AgentCore', '运行在取消过程中中断，标记为已停止', {'runId': runId});
+        await _memoryRepository.finishRun(runId: runId, status: 'cancelled');
+        return AgentChatResponse(
+          runId: runId,
+          response: retainEvidence(AIResponse.stopped(
+            l10n?.agentRunCancelled ??
+                resolveAppLocalizations(null).agentRunCancelled,
+          )),
+        );
+      }
       logger.error('AgentCore', '运行失败', error, stackTrace);
       await _memoryRepository.finishRun(
         runId: runId,
@@ -868,10 +1000,14 @@ final class AgentAppFacade {
     required String runId,
     required int ledgerId,
     required String currentMessage,
+    int? afterMessageId,
+    AgentContextWindowMode contextWindowMode = AgentContextWindowMode.auto,
+    int? sourceMessageId,
     AgentCancellationToken? cancellation,
   }) async {
+    final scopedLoader = scopedConversationHistoryLoader;
     final loader = conversationHistoryLoader;
-    if (conversationId == null || loader == null) {
+    if (conversationId == null || (scopedLoader == null && loader == null)) {
       requestContext.putIfAbsent(
         'recentMessages',
         () => const <Map<String, Object?>>[],
@@ -880,7 +1016,47 @@ final class AgentAppFacade {
     }
 
     try {
-      final history = await loader(conversationId);
+      List<Map<String, Object?>> history;
+      if (scopedLoader != null) {
+        history = await scopedLoader(
+          conversationId,
+          afterMessageId: afterMessageId,
+          contextWindowMode: contextWindowMode,
+          excludeMessageId: sourceMessageId,
+        );
+      } else {
+        history = await loader!(conversationId);
+        if (afterMessageId != null) {
+          history = [
+            for (final item in history)
+              if (item['id'] is! int || (item['id'] as int) > afterMessageId)
+                item,
+          ];
+        }
+        if (sourceMessageId != null) {
+          history = [
+            for (final item in history)
+              if (item['id'] != sourceMessageId) item,
+          ];
+        }
+        final maxTurnPairs = contextWindowMode.maxTurnPairs;
+        if (maxTurnPairs == 0) {
+          history = const <Map<String, Object?>>[];
+        } else if (maxTurnPairs != null && maxTurnPairs > 0) {
+          final trimmed = List<Map<String, Object?>>.of(history);
+          if (sourceMessageId == null &&
+              trimmed.isNotEmpty &&
+              trimmed.last['role'] == 'user' &&
+              trimmed.last['content'] == currentMessage) {
+            trimmed.removeLast();
+          }
+          final maxMessages = maxTurnPairs * 2;
+          history = trimmed.length > maxMessages
+              ? trimmed.sublist(trimmed.length - maxMessages)
+              : trimmed;
+        }
+      }
+
       final recentAssistant =
           history.reversed.where((r) => r['role'] == 'assistant').firstOrNull;
       if (recentAssistant?['scopeId']?.toString() == ledgerId.toString() &&
@@ -892,7 +1068,53 @@ final class AgentAppFacade {
         }
         requestContext['pendingQueries'] = saved['pending'];
       }
-      final prepared = await contextCompressor.prepare(
+
+      // When using a fixed turn-pair window (last3Turns / last6Turns), send
+      // only the trimmed recent turns and never inject an older DB summary.
+      if (contextWindowMode == AgentContextWindowMode.last3Turns ||
+          contextWindowMode == AgentContextWindowMode.last6Turns) {
+        final noStoreCompressor = AgentConversationContextCompressor(
+          store: null,
+          summarize: null,
+          maximumMessages: contextCompressor.maximumMessages,
+          triggerCharacters: contextCompressor.triggerCharacters,
+          retainedMessages: contextCompressor.retainedMessages,
+          tailCharacters: contextCompressor.tailCharacters,
+          summaryTimeout: contextCompressor.summaryTimeout,
+        );
+        final prepared = await noStoreCompressor.prepare(
+          history: history,
+          currentMessage: currentMessage,
+          conversationId: conversationId.toString(),
+          scopeId: ledgerId.toString(),
+          cancellation: cancellation,
+        );
+        requestContext['recentMessages'] = prepared.recentMessages;
+        requestContext['summary'] = null;
+        logger.debug('AgentCore', '会话上下文已加载（按轮次裁剪）', {
+          'runId': runId,
+          'conversationId': conversationId,
+          'count': prepared.recentMessages.length,
+          'windowMode': contextWindowMode.name,
+        });
+        return;
+      }
+
+      // When a cross-provider history boundary is active, bypass any stale
+      // pre-boundary summary in SQLite while still compressing long post-
+      // boundary conversations using the locked chat provider.
+      final compressor = afterMessageId != null
+          ? AgentConversationContextCompressor(
+              store: null,
+              summarize: contextCompressor.summarize,
+              maximumMessages: contextCompressor.maximumMessages,
+              triggerCharacters: contextCompressor.triggerCharacters,
+              retainedMessages: contextCompressor.retainedMessages,
+              tailCharacters: contextCompressor.tailCharacters,
+              summaryTimeout: contextCompressor.summaryTimeout,
+            )
+          : contextCompressor;
+      final prepared = await compressor.prepare(
         history: history,
         currentMessage: currentMessage,
         conversationId: conversationId.toString(),
@@ -1128,6 +1350,21 @@ final class _DefaultAgentExecutionSettingsStore
 
   @override
   Future<void> setMaximumModelTurns(int value) async {}
+
+  @override
+  Future<void> setThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setThinkingEffort(AIThinkingEffort effort) async {}
+
+  @override
+  Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setContextWindowMode(AgentContextWindowMode mode) async {}
+
+  @override
+  Future<void> setGenerationOptions(AgentGenerationOptions options) async {}
 }
 
 final class _ActiveAgentRun {

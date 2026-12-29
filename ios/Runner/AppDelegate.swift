@@ -1,4 +1,5 @@
 import Flutter
+import StoreKit
 import UIKit
 import UserNotifications
 
@@ -67,6 +68,32 @@ import UserNotifications
         return
       }
       result(TimeZone.autoupdatingCurrent.identifier)
+    }
+
+    // StoreKit Storefront 国家/地区码桥接（用于区分 Apple App Store 国区与海外区）
+    FlutterMethodChannel(
+      name: "com.tntlikely.beecount/storefront",
+      binaryMessenger: controller.binaryMessenger
+    ).setMethodCallHandler { call, result in
+      guard call.method == "getCountryCode" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      if let code = SKPaymentQueue.default().storefront?.countryCode, !code.isEmpty {
+        result(code)
+        return
+      }
+      if #available(iOS 15.0, *) {
+        Task {
+          let rawCode = await Storefront.current?.countryCode
+          let code = (rawCode?.isEmpty == false) ? rawCode : nil
+          DispatchQueue.main.async {
+            result(code)
+          }
+        }
+      } else {
+        result(nil)
+      }
     }
 
     // 监听 iCloud 日志（从插件模块发送）

@@ -1,12 +1,22 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:agentcore/agentcore.dart' as core;
+import 'package:beecount/agent/memory/local_agent_memory_repository.dart';
+import 'package:beecount/agent/permission/agent_tool_permission.dart';
+import 'package:beecount/agent/runtime/agent_execution_settings.dart';
+import 'package:beecount/agent/tools/local_agent_tools.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
+import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
+import 'package:beecount/pages/ai/ai_chat_page.dart';
 import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
 import 'package:beecount/pages/main/mine_page.dart';
@@ -15,13 +25,17 @@ import 'package:beecount/providers.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
 import 'package:beecount/providers/ai_config_providers.dart';
 import 'package:beecount/providers/budget_providers.dart';
+import 'package:beecount/services/ai/agent_app_facade.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
+import 'package:beecount/services/ai/ai_chat_run_manager.dart';
+import 'package:beecount/services/ai/ai_chat_service.dart';
 import 'package:beecount/services/ai/task_center/ai_task_background_bridge.dart';
 import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
 import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount/services/ai/task_center/ai_task_queue_service.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -343,4 +357,718 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
   });
+
+  ({ProviderContainer container, AiChatRunManager manager})
+      createChatScopedContainer({
+    required core.AgentModel model,
+    String Function()? runIdFactory,
+  }) {
+    final memory = LocalAgentMemoryRepository(db);
+    final bookkeeper = AiBookkeeper(
+      repository: repo,
+      engine: _NoopEngine(),
+      persister: BillCreationService(repo),
+    );
+    final facade = AgentAppFacade(
+      model: model,
+      memoryRepository: memory,
+      toolGateway: BeeCountLocalAgentToolGateway(
+        repository: repo,
+        database: db,
+        bookkeeper: bookkeeper,
+        memoryRepository: memory,
+      ),
+      permissionStore: _InMemoryChatPermissionStore(),
+      executionSettingsStore: _InMemoryChatExecutionSettingsStore(),
+    );
+    final chatService = AIChatService(repo: repo, agentFacade: facade);
+    final selection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig(
+        id: 'deepseek',
+        name: 'DeepSeek',
+        apiKey: 'offline-key',
+        baseUrl: 'https://api.deepseek.com',
+        textModel: 'deepseek-chat',
+        createdAt: DateTime.utc(2026),
+      ),
+      modelId: 'deepseek-chat',
+    );
+    late ProviderContainer scopedContainer;
+    final manager = AiChatRunManager(
+      db: db,
+      repository: repo,
+      chatService: chatService,
+      memoryRepository: memory,
+      executionSettingsStore: _InMemoryChatExecutionSettingsStore(),
+      l10nResolver: () => AppLocalizationsZh(),
+      backgroundBridge: AiTaskBackgroundBridge(enabled: false),
+      chatSelectionResolver: () async => selection,
+      isPrivacyMode: () => scopedContainer.read(hideAmountsProvider),
+      runIdFactory: runIdFactory,
+    );
+    scopedContainer = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+        aiTaskQueueServiceProvider.overrideWithValue(queue),
+        aiExtractionEngineProvider.overrideWithValue(_NoopEngine()),
+        aiConfigProvider.overrideWith((_) => AIConfigNotifier()),
+        budgetOverviewProvider.overrideWith((_) async => null),
+        aiTaskBackgroundBridgeProvider.overrideWithValue(
+          AiTaskBackgroundBridge(enabled: false),
+        ),
+        aiChatRunManagerProvider.overrideWith((_) => manager),
+      ],
+    );
+    return (container: scopedContainer, manager: manager);
+  }
+
+  Widget wrapScoped(
+    ProviderContainer scopedContainer,
+    Widget child, {
+    Locale locale = const Locale('zh'),
+  }) {
+    return UncontrolledProviderScope(
+      container: scopedContainer,
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: beeTheme(),
+        home: child,
+      ),
+    );
+  }
+
+  testWidgets('AiTaskCenterPage 四分栏展示聊天任务：进行中/待确认/异常/已处理及操作按钮',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final l = AppLocalizationsZh();
+    final now = DateTime.now();
+    final convRunning = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('进行中会话'),
+      ),
+    );
+    final convWaiting = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('待确认会话'),
+      ),
+    );
+    final convInterrupted = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('异常中断会话'),
+      ),
+    );
+    final convCompleted = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('已完成会话'),
+      ),
+    );
+
+    // 预置 1 条 interrupted 与 1 条 completed 快照，由 recoverInterruptedRuns 加载
+    SharedPreferences.setMockInitialValues({
+      AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+        AiChatRunRecord(
+          runId: 'chat-run-interrupted',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convInterrupted,
+          userPrompt: '查询上月房租与水电明细',
+          modelLabel: 'DeepSeek · DeepSeek Chat',
+          status: AiChatRunStatus.interrupted,
+          unread: true,
+          startedAt: now.subtract(const Duration(minutes: 10)),
+          finishedAt: now.subtract(const Duration(minutes: 9)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'chat-run-completed',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convCompleted,
+          userPrompt: '汇总本周餐饮开销',
+          modelLabel: 'DeepSeek · DeepSeek Chat',
+          status: AiChatRunStatus.completed,
+          unread: true,
+          startedAt: now.subtract(const Duration(minutes: 6)),
+          finishedAt: now.subtract(const Duration(minutes: 5)),
+        ).toSnapshotJson(),
+      ]),
+    });
+
+    final runningEntered = Completer<void>();
+    final runningHold = Completer<core.AgentTurn>();
+    addTearDown(() {
+      if (!runningHold.isCompleted) {
+        runningHold.complete(const core.AgentTurn.finalText('兜底结束'));
+      }
+    });
+
+    final model = _DispatchChatModel((request) async {
+      if (request.text.contains('分析本月支出趋势')) {
+        if (!runningEntered.isCompleted) runningEntered.complete();
+        return runningHold.future;
+      }
+      if (request.toolData.isEmpty) {
+        return core.AgentTurn.toolCalls([
+          core.AgentToolCall(
+            id: 'write-1',
+            name: 'record_transaction_from_text',
+            arguments: {'sourceText': request.text, 'receiptOnly': true},
+          ),
+        ]);
+      }
+      return const core.AgentTurn.finalText('已完成');
+    });
+
+    var seq = 0;
+    final scoped = createChatScopedContainer(
+      model: model,
+      runIdFactory: () => 'chat-run-live-${++seq}',
+    );
+    addTearDown(scoped.container.dispose);
+
+    final manager = scoped.manager;
+    await manager.recoverInterruptedRuns();
+
+    // 启动 1 条进行中（running）聊天任务
+    final runningRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convRunning,
+      text: '分析本月支出趋势',
+      ledgerName: '默认账本',
+    ))!;
+    await _pumpUntil(tester, () => runningEntered.isCompleted);
+
+    // 启动 1 条待确认（awaitingConfirmation）聊天任务
+    final waitingRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convWaiting,
+      text: '午餐花了 48 元，帮我记一笔',
+      ledgerName: '默认账本',
+    ))!;
+    await _pumpUntil(
+      tester,
+      () =>
+          manager.runById(waitingRun.runId)?.status ==
+          AiChatRunStatus.awaitingConfirmation,
+    );
+    expect(
+      manager.runById(waitingRun.runId)?.status,
+      AiChatRunStatus.awaitingConfirmation,
+    );
+    expect(manager.summary.runningCount, 1);
+    expect(manager.summary.awaitingConfirmationCount, 1);
+    expect(manager.summary.interruptedCount, 1);
+    expect(manager.summary.completedUnreadCount, 1);
+
+    await tester.pumpWidget(
+      wrapScoped(scoped.container, const AiTaskCenterPage()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // 四分栏计数徽标均准确显示
+    expect(find.text('${l.aiTaskTabPending} 1'), findsOneWidget);
+    expect(find.text('${l.aiTaskTabRunning} 1'), findsOneWidget);
+    expect(find.text('${l.aiTaskTabAnomaly} 1'), findsOneWidget);
+    expect(find.text('${l.aiTaskTabDone} 1'), findsOneWidget);
+
+    // 1. 默认处于「待确认」分栏：展示 awaitingConfirmation 卡片与「去确认」
+    expect(
+      find.byKey(ValueKey('chat-run-task-card-${waitingRun.runId}')),
+      findsOneWidget,
+    );
+    expect(find.text(l.aiChatRunStatusWait), findsOneWidget);
+    expect(find.text('午餐花了 48 元，帮我记一笔'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('chat-run-open-${waitingRun.runId}')),
+        matching: find.text(l.aiChatRunGoConfirm),
+      ),
+      findsOneWidget,
+    );
+
+    // 2. 切到「进行中」分栏：展示 running 卡片，含「停止生成」与「回到对话」按钮
+    await tester.tap(find.text('${l.aiTaskTabRunning} 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(ValueKey('chat-run-task-card-${runningRun.runId}')),
+      findsOneWidget,
+    );
+    expect(find.text(l.aiChatRunStatusRunning), findsOneWidget);
+    expect(find.text('分析本月支出趋势'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('chat-run-stop-${runningRun.runId}')),
+        matching: find.text(l.aiChatRunStopAction),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('chat-run-open-${runningRun.runId}')),
+        matching: find.text(l.aiChatRunReturnToChat),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('chat-run-os-kill-note')),
+      findsOneWidget,
+    );
+
+    // 3. 切到「异常」分栏：展示 interrupted 卡片
+    await tester.tap(find.text('${l.aiTaskTabAnomaly} 1'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('chat-run-task-card-chat-run-interrupted')),
+      findsOneWidget,
+    );
+    expect(find.text(l.aiChatRunStatusInterrupted), findsOneWidget);
+    expect(find.text('查询上月房租与水电明细'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-run-open-chat-run-interrupted')),
+        matching: find.text(l.aiChatRunReturnToChat),
+      ),
+      findsOneWidget,
+    );
+
+    // 4. 切到「已处理」分栏：展示 completed 卡片与「查看回答」
+    await tester.tap(find.text('${l.aiTaskTabDone} 1'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('chat-run-task-card-chat-run-completed')),
+      findsOneWidget,
+    );
+    expect(find.text(l.aiChatRunStatusDone), findsOneWidget);
+    expect(find.text('汇总本周餐饮开销'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-run-open-chat-run-completed')),
+        matching: find.text(l.aiChatRunViewAnswer),
+      ),
+      findsOneWidget,
+    );
+
+    // 5. 回到「进行中」并点击「停止生成」，验证任务真正停止并迁入「已处理」
+    await tester.tap(find.text('${l.aiTaskTabRunning} 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(ValueKey('chat-run-stop-${runningRun.runId}')));
+    await _pumpUntil(
+      tester,
+      () => manager.runById(runningRun.runId)?.status == AiChatRunStatus.stopped,
+    );
+    await tester.pumpAndSettle();
+
+    expect(manager.runById(runningRun.runId)?.status, AiChatRunStatus.stopped);
+    expect(find.text('${l.aiTaskTabDone} 2'), findsOneWidget);
+
+    await manager.stopRun(waitingRun.runId);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('隐藏金额隐私模式下，任务中心聊天卡片与首页提醒条均脱敏展示 aiChatRunPrivacySummary',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final l = AppLocalizationsZh();
+    const sensitivePrompt = '秘密薪资转账 88888 元给张三';
+    final privacySummary = l.aiChatRunPrivacySummary('默认账本');
+
+    SharedPreferences.setMockInitialValues({
+      HomeReminderPolicy.budgetKey: true,
+      HomeReminderPolicy.monthlyKey: '2026-12',
+      HomeReminderPolicy.annualKey: 2026,
+    });
+
+    final convId = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('隐私对话'),
+      ),
+    );
+    final model = _DispatchChatModel((request) async {
+      if (request.toolData.isEmpty) {
+        return core.AgentTurn.toolCalls([
+          core.AgentToolCall(
+            id: 'write-privacy',
+            name: 'record_transaction_from_text',
+            arguments: {'sourceText': request.text, 'receiptOnly': true},
+          ),
+        ]);
+      }
+      return const core.AgentTurn.finalText('已完成');
+    });
+
+    final scoped = createChatScopedContainer(
+      model: model,
+      runIdFactory: () => 'chat-run-privacy-1',
+    );
+    addTearDown(scoped.container.dispose);
+
+    final manager = scoped.manager;
+    final waitingRun = (await manager.startRun(
+      ledgerId: ledgerId,
+      conversationId: convId,
+      text: sensitivePrompt,
+      ledgerName: '默认账本',
+    ))!;
+    await _pumpUntil(
+      tester,
+      () =>
+          manager.runById(waitingRun.runId)?.status ==
+          AiChatRunStatus.awaitingConfirmation,
+    );
+    expect(
+      manager.runById(waitingRun.runId)?.status,
+      AiChatRunStatus.awaitingConfirmation,
+    );
+
+    await tester.pumpWidget(
+      wrapScoped(
+        scoped.container,
+        Scaffold(
+          body: Column(
+            children: [
+              HomeReminders(
+                now: DateTime(2026, 12, 14),
+                onMonthly: (_) {},
+                onAnnual: (_) {},
+                onBudget: () {},
+                onAiTasks: () {},
+              ),
+              const Expanded(
+                child: AiTaskCenterPage(initialTab: AiTaskCenterTab.pending),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final homeBanner = find.byKey(const ValueKey('home-ai-task-banner'));
+    final taskCard =
+        find.byKey(ValueKey('chat-run-task-card-${waitingRun.runId}'));
+    expect(homeBanner, findsOneWidget);
+    expect(taskCard, findsOneWidget);
+
+    // 隐私模式关闭时，首页提醒条和任务中心卡片显示原始用户输入
+    expect(
+      find.descendant(
+        of: homeBanner,
+        matching: find.textContaining(sensitivePrompt),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: taskCard, matching: find.text(sensitivePrompt)),
+      findsOneWidget,
+    );
+
+    // 开启隐藏金额隐私模式 -> 两者均隐藏原始 prompt 并显示 aiChatRunPrivacySummary
+    scoped.container.read(hideAmountsProvider.notifier).state = true;
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(sensitivePrompt), findsNothing);
+    expect(
+      find.descendant(of: homeBanner, matching: find.text(privacySummary)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: taskCard, matching: find.text(privacySummary)),
+      findsOneWidget,
+    );
+
+    await manager.stopRun(waitingRun.runId);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AiTaskCenterPage 本机模型聊天卡片在简中 / 繁中 / 英文下按语言渲染路由标签，兼容剥离旧「本机 · 」前缀',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    final convId = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('本机多语言'),
+      ),
+    );
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+        AiChatRunRecord(
+          runId: 'local-new-format',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'New format prompt',
+          modelLabel: 'Qwen3.5 0.8B',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 3)),
+          finishedAt: now.subtract(const Duration(minutes: 2)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'local-legacy-prefix',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'Legacy prefix prompt',
+          modelLabel: '本机 · Qwen3.5 2B',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 5)),
+          finishedAt: now.subtract(const Duration(minutes: 4)),
+        ).toSnapshotJson(),
+        AiChatRunRecord(
+          runId: 'local-empty-name',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: 'Empty model name prompt',
+          modelLabel: '',
+          isOnDevice: true,
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 7)),
+          finishedAt: now.subtract(const Duration(minutes: 6)),
+        ).toSnapshotJson(),
+      ]),
+    });
+
+    final scoped = createChatScopedContainer(
+      model: _DispatchChatModel((_) async => const core.AgentTurn.finalText('ok')),
+    );
+    addTearDown(scoped.container.dispose);
+    await scoped.manager.recoverInterruptedRuns();
+
+    final zh = AppLocalizationsZh();
+    final zhTw = AppLocalizationsZhTw();
+    final en = AppLocalizationsEn();
+
+    for (final (locale, ledgerLabel, localTag, forbidSimplified) in [
+      (
+        const Locale('zh'),
+        zh.ledgersDefaultLedgerName,
+        zh.aiRouteLocalTag,
+        false,
+      ),
+      (
+        const Locale('zh', 'TW'),
+        zhTw.ledgersDefaultLedgerName,
+        zhTw.aiRouteLocalTag,
+        true,
+      ),
+      (
+        const Locale('en'),
+        en.ledgersDefaultLedgerName,
+        en.aiRouteLocalTag,
+        true,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        wrapScoped(
+          scoped.container,
+          const AiTaskCenterPage(initialTab: AiTaskCenterTab.done),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('$ledgerLabel · $localTag · Qwen3.5 0.8B'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('$ledgerLabel · $localTag · Qwen3.5 2B'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('$ledgerLabel · $localTag'),
+        findsOneWidget,
+      );
+      if (forbidSimplified) {
+        expect(find.textContaining('本机'), findsNothing);
+      }
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AiTaskCenterPage(openedFromChat: true) 点返回对话时 pop 并回传会话 ID 不叠推新聊天页',
+      (tester) async {
+    final convId = await repo.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('返回目标会话'),
+      ),
+    );
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+        AiChatRunRecord(
+          runId: 'chat-pop-target',
+          ledgerId: ledgerId,
+          ledgerName: '默认账本',
+          conversationId: convId,
+          userPrompt: '返回已有对话测试',
+          modelLabel: 'DeepSeek · DeepSeek Chat',
+          status: AiChatRunStatus.completed,
+          startedAt: now.subtract(const Duration(minutes: 2)),
+          finishedAt: now.subtract(const Duration(minutes: 1)),
+        ).toSnapshotJson(),
+      ]),
+    });
+
+    final scoped = createChatScopedContainer(
+      model: _DispatchChatModel((_) async => const core.AgentTurn.finalText('ok')),
+    );
+    addTearDown(scoped.container.dispose);
+    await scoped.manager.recoverInterruptedRuns();
+
+    await tester.pumpWidget(
+      wrapScoped(
+        scoped.container,
+        Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: ElevatedButton(
+                key: const ValueKey('push-task-center-from-chat'),
+                onPressed: () => Navigator.of(ctx).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AiTaskCenterPage(
+                      initialTab: AiTaskCenterTab.done,
+                      openedFromChat: true,
+                    ),
+                  ),
+                ),
+                child: const Text('模拟聊天页打开任务中心'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('push-task-center-from-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('chat-run-open-chat-pop-target')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsNothing);
+    expect(
+      find.byKey(const ValueKey('push-task-center-from-chat')),
+      findsOneWidget,
+    );
+    expect(scoped.container.read(pendingAiChatConversationIdProvider), convId);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+}
+
+final class _DispatchChatModel implements core.AgentModel {
+  _DispatchChatModel(this._handler);
+
+  final Future<core.AgentTurn> Function(core.AgentRequest request) _handler;
+
+  @override
+  Future<core.AgentTurn> nextTurn(core.AgentRequest request) =>
+      _handler(request);
+}
+
+Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
+  for (var attempt = 0; attempt < 100 && !ready(); attempt++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+  }
+  expect(ready(), isTrue, reason: 'Expected state did not arrive');
+}
+
+final class _InMemoryChatPermissionStore implements AgentToolPermissionStore {
+  @override
+  Future<AgentToolPermission?> permissionFor(String toolName) async {
+    if (AgentToolPermissionCatalog.find(toolName)?.mutatesLocalData == false) {
+      return AgentToolPermission.alwaysAllow;
+    }
+    return AgentToolPermission.ask;
+  }
+
+  @override
+  Future<Map<String, AgentToolPermission>> readAll() async => const {};
+
+  @override
+  Future<void> restoreDefaults() async {}
+
+  @override
+  Future<void> setPermission(
+    String toolName,
+    AgentToolPermission permission,
+  ) async {}
+}
+
+final class _InMemoryChatExecutionSettingsStore
+    implements AgentExecutionSettingsStore {
+  AgentExecutionSettings _settings = AgentExecutionSettings();
+
+  @override
+  Future<AgentExecutionSettings> read() async => _settings;
+
+  @override
+  Future<void> setMaximumModelTurns(int value) async {
+    _settings = _settings.copyWith(maximumModelTurns: value);
+  }
+
+  @override
+  Future<void> setThinkingMode(AgentThinkingMode mode) async {
+    _settings = _settings.copyWith(thinkingMode: mode);
+  }
+
+  @override
+  Future<void> setThinkingEffort(AIThinkingEffort effort) async {
+    _settings = _settings.copyWith(thinkingEffort: effort);
+  }
+
+  @override
+  Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {
+    _settings = _settings.copyWith(bookkeepingThinkingMode: mode);
+  }
+
+  @override
+  Future<void> setContextWindowMode(AgentContextWindowMode mode) async {
+    _settings = _settings.copyWith(contextWindowMode: mode);
+  }
+
+  @override
+  Future<void> setGenerationOptions(AgentGenerationOptions options) async {
+    _settings = _settings.copyWith(generationOptions: options);
+  }
 }

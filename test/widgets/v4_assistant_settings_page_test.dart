@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:beecount/agent/runtime/agent_execution_settings.dart';
+import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/ai/agent_assistant_settings_page.dart';
 import 'package:beecount/pages/ai/agent_activity_page.dart';
@@ -31,6 +32,21 @@ class _Store implements AgentExecutionSettingsStore {
     if (failWrite) throw StateError('synthetic write');
     value = n;
   }
+
+  @override
+  Future<void> setThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setThinkingEffort(AIThinkingEffort effort) async {}
+
+  @override
+  Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {}
+
+  @override
+  Future<void> setContextWindowMode(AgentContextWindowMode mode) async {}
+
+  @override
+  Future<void> setGenerationOptions(AgentGenerationOptions options) async {}
 }
 
 class _Observer extends NavigatorObserver {

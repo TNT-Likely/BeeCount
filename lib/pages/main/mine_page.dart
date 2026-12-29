@@ -95,32 +95,37 @@ class MinePage extends ConsumerWidget {
     }
 
     final pollRow = pollEntryRow();
-    final aiTaskSummary = ref.watch(aiTaskSummaryProvider);
+    final aiAttention = ref.watch(aiAttentionSummaryProvider);
     Widget smartBillingRow() {
       Widget? trailing;
-      if (aiTaskSummary.pendingDraftCount > 0 &&
-          aiTaskSummary.anomalyCount > 0) {
+      if (aiAttention.awaitingConfirmationCount > 0 &&
+          aiAttention.anomalyCount > 0) {
         trailing = BeeStatusPill(
           label: l.aiTaskBadgePendingAndAnomaly(
-            aiTaskSummary.pendingDraftCount,
-            aiTaskSummary.anomalyCount,
+            aiAttention.awaitingConfirmationCount,
+            aiAttention.anomalyCount,
           ),
           tone: BeeTone.warning,
         );
-      } else if (aiTaskSummary.pendingDraftCount > 0) {
+      } else if (aiAttention.awaitingConfirmationCount > 0) {
         trailing = BeeStatusPill(
-          label: l.aiTaskBadgePending(aiTaskSummary.pendingDraftCount),
+          label: l.aiTaskBadgePending(aiAttention.awaitingConfirmationCount),
           tone: BeeTone.warning,
         );
-      } else if (aiTaskSummary.activeCount > 0) {
+      } else if (aiAttention.runningCount > 0) {
         trailing = BeeStatusPill(
-          label: l.aiTaskBadgeRunning(aiTaskSummary.activeCount),
+          label: l.aiTaskBadgeRunning(aiAttention.runningCount),
           tone: BeeTone.neutral,
         );
-      } else if (aiTaskSummary.anomalyCount > 0) {
+      } else if (aiAttention.anomalyCount > 0) {
         trailing = BeeStatusPill(
-          label: l.aiTaskBadgeFailed(aiTaskSummary.anomalyCount),
+          label: l.aiTaskBadgeFailed(aiAttention.anomalyCount),
           tone: BeeTone.error,
+        );
+      } else if (aiAttention.completedUnreadChatCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiChatRunStatusDone,
+          tone: BeeTone.success,
         );
       }
       if (trailing == null) {

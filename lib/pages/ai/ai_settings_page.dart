@@ -49,7 +49,7 @@ class _AISettingsPageState extends ConsumerState<AISettingsPage> {
         const AISettingsEnableCard(),
         const AISettingsProviderCard(),
         const AISettingsCapabilityCard(),
-        const AISettingsAdvancedCard(),
+        const AISettingsTaskAndAdvancedCard(),
       ])),
     ]));
   }

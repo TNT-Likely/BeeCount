@@ -4,24 +4,30 @@ import '../widgets/agent_financial_answer.dart';
 import '../widgets/agent_answer_header.dart';
 import '../widgets/agent_write_confirmation.dart';
 import '../../../../agent/model/ledger_query_replay.dart';
-import '../../../../agent/policy/p0_agent_policy.dart';
+import '../../../../agent/runtime/agent_execution_settings.dart';
+import '../../../../ai/providers/ai_provider_manager.dart';
+import '../../../../ai/providers/ai_provider_templates.dart';
+import '../../../../services/ai/ai_chat_request_options.dart';
+import '../../../../services/ai/ai_chat_run_manager.dart';
 import '../../../../services/ai/chat_session_store.dart';
 import '../../../../utils/format_utils.dart';
-import 'package:beecount/services/ai/chat_receipt_store.dart';
+import '../../bindings/ai_scene_picker_sheet.dart';
+import '../../task_center/ai_task_center_page.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:beecount_ui/status_pill.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:agentcore/agentcore.dart'
-    show AgentNativeModelPhase, AgentPromptSuggestion;
+import 'package:agentcore/agentcore.dart' show AgentPromptSuggestion;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_agent_ui/flutter_agent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' hide Column;
-import 'package:uuid/uuid.dart';
 
 import 'package:beecount/pages/ai/chat/widgets/agent_markdown_text.dart';
 import 'package:beecount/pages/ai/chat/widgets/bill_card_widget.dart';
@@ -37,6 +43,8 @@ import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/utils/transaction_edit_utils.dart';
 import 'package:beecount/pages/ai/ai_settings_page.dart';
 import 'package:beecount/pages/ai/ai_provider_manage_page.dart';
+import 'package:beecount/pages/ai/providers/bindings/ai_provider_editor.dart'
+    show AIProviderGlyph;
 import 'package:beecount/pages/ai/agent_assistant_settings_page.dart';
 import 'package:beecount/pages/ai/agent_message_visibility.dart';
 import 'package:beecount/pages/transaction/transaction_move.dart';
@@ -50,30 +58,39 @@ import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/providers/ai_config_providers.dart';
 import 'package:beecount/services/system/logger_service.dart';
 import 'package:beecount/services/ai/ai_chat_service.dart';
-import 'package:beecount/services/ai/agent_app_facade.dart';
 import 'package:beecount/services/ai/bill_card_info_builder.dart';
-import 'package:beecount/agent/permission/agent_authorization_gate.dart';
 
 /// AI 对话页面
 class AIChatControls extends ConsumerStatefulWidget {
-  const AIChatControls({super.key, this.view = const {}});
+  const AIChatControls({
+    super.key,
+    this.view = const {},
+    this.initialConversationId,
+  });
+
   final Map<String, Object?> view;
+  final int? initialConversationId;
 
   @override
   ConsumerState<AIChatControls> createState() => _AIChatControlsState();
 }
 
 class _AIChatControlsState extends ConsumerState<AIChatControls>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final AIChatService _chatService;
+  late final AiChatRunManager _runManager;
+  late final RouteObserver<ModalRoute<void>> _routeObserver;
+  ModalRoute<dynamic>? _subscribedRoute;
+  Animation<double>? _secondaryAnimation;
+  bool _routeCoveredByObserver = false;
+  int _pushedChildPageCount = 0;
+  bool _isConversationAttached = false;
   late final AgentConversationScrollCoordinator _chatScrollCoordinator =
       AgentConversationScrollCoordinator(_scrollController);
   int? _conversationId;
-  bool _isLoading = false;
   final FocusNode _inputFocus = FocusNode();
-  final _drafts = <int, TextEditingValue>{};
   // A streaming delta rebuilds visible turns. Parse large frozen evidence only
   // once per message revision, with a bounded cache for long conversations.
   final _presentations = <int, _SavedTurn>{};
@@ -91,40 +108,262 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   bool _switching = false;
   late final ChatSessionStore _sessions;
-  AgentToolAuthorizationRequest? _pendingWrite;
-  bool _stopRequested = false;
-  bool _declinedWrite = false;
-  String _sourceText = '';
+  AgentExecutionSettings _executionSettings = AgentExecutionSettings();
+  bool _speedBannerDismissed = false;
   bool _showScrollToBottom = false; // 是否显示"回到底部"按钮
   bool _followLatest = true;
   bool _isUserScrolling = false;
   bool _isFirstLoad = true; // 是否首次加载
-  bool _hasLiveAgentMessage = false;
-  String _streamingAgentText = '';
-  AgentNativeModelPhase? _agentModelPhase;
-  List<AgentExecutionStep> _agentExecutionSteps = const [];
-  AgentFinancialPresentation? _livePresentation;
-  Map<String, Object?> _liveQueryContext = const {};
-  int? _liveSourceId;
-  int? _continuingMessageId;
   int? _queryAnchorSource;
+  String? _anchoredRunId;
   bool _liveCardPositioned = false;
-  AIResponse? _liveAgentResponse;
-  int? _liveAssistantMessageId;
   int? _pendingResponseMessageId;
-  String? _activeAgentRunId;
   bool _isAuthorizationDialogOpen = false;
+  bool _dismissingStaleAuthDialog = false;
+  String? _dialogAuthId;
+
+  // Bounded 1-slot cache for the currently streaming run's frozen evidence.
+  String? _cachedLiveRunId;
+  Map<String, dynamic>? _cachedLiveQueryContext;
+  AgentFinancialPresentation? _cachedLivePresentation;
+
+  bool get _isBusy {
+    final id = _conversationId;
+    if (id == null) return false;
+    return _runManager.activeRunForConversation(id) != null;
+  }
 
   @override
   void initState() {
     super.initState();
-    // Cache this while [ref] is valid. Calling ref.read during dispose is
+    // Cache services while [ref] is valid. Calling ref.read during dispose is
     // invalid because Riverpod may already have detached this element.
     _chatService = ref.read(aiChatServiceProvider);
+    _runManager = ref.read(aiChatRunManagerProvider);
+    _routeObserver = ref.read(aiChatRouteObserverProvider);
     WidgetsBinding.instance.addObserver(this);
     _sessions = ChatSessionStore(ref.read(databaseProvider));
-    _initConversation();
+    unawaited(_loadExecutionSettings());
+    unawaited(_initConversation());
     _scrollController.addListener(_handleScroll);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _subscribedRoute) {
+      _unsubscribeRoute();
+      _subscribedRoute = route;
+      if (route != null) {
+        _routeObserver.subscribe(this, route);
+        _secondaryAnimation = route.secondaryAnimation;
+        _secondaryAnimation?.addStatusListener(_handleSecondaryAnimationStatus);
+      }
+    }
+    // Subscribe to TickerMode so opaque covering routes update visibility even
+    // when a RouteObserver is not attached to the enclosing Navigator.
+    TickerMode.of(context);
+    _syncRouteAttachment();
+  }
+
+  void _unsubscribeRoute() {
+    if (_subscribedRoute != null) {
+      _routeObserver.unsubscribe(this);
+      _subscribedRoute = null;
+    }
+    _secondaryAnimation?.removeStatusListener(_handleSecondaryAnimationStatus);
+    _secondaryAnimation = null;
+  }
+
+  bool get _isRouteCovered {
+    if (_routeCoveredByObserver) return true;
+    if (_pushedChildPageCount > 0) return true;
+    final secStatus = _secondaryAnimation?.status;
+    if (secStatus == AnimationStatus.forward ||
+        secStatus == AnimationStatus.completed) {
+      return true;
+    }
+    if (mounted && !TickerMode.of(context)) {
+      return true;
+    }
+    return false;
+  }
+
+  void _handleSecondaryAnimationStatus(AnimationStatus status) {
+    if (!mounted) return;
+    final wasAttached = _isConversationAttached;
+    _syncRouteAttachment();
+    if (!wasAttached && !_isRouteCovered) {
+      unawaited(_consumePendingConversationId());
+      _schedulePendingAuthorizationCheck();
+    }
+  }
+
+  @override
+  void didPushNext() {
+    if (_isAuthorizationDialogOpen) return;
+    _routeCoveredByObserver = true;
+    _syncRouteAttachment();
+  }
+
+  @override
+  void didPopNext() {
+    _routeCoveredByObserver = false;
+    _syncRouteAttachment();
+    unawaited(_consumePendingConversationId());
+    _schedulePendingAuthorizationCheck();
+  }
+
+  void _syncRouteAttachment() {
+    final id = _conversationId;
+    if (id == null) return;
+    if (_isRouteCovered) {
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(id);
+      }
+      return;
+    }
+    if (!_isConversationAttached) {
+      final pendingTarget = ref.read(pendingAiChatConversationIdProvider);
+      if (pendingTarget != null && pendingTarget != id) {
+        // Switching to a different conversation on return; avoid clearing
+        // unread state on the previous conversation before switching.
+        return;
+      }
+      final inBuildPhase = WidgetsBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks;
+      if (inBuildPhase) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              _conversationId != id ||
+              _isRouteCovered ||
+              _isConversationAttached) {
+            return;
+          }
+          final latestPending = ref.read(pendingAiChatConversationIdProvider);
+          if (latestPending != null && latestPending != id) {
+            return;
+          }
+          _isConversationAttached = true;
+          _runManager.attachConversation(id);
+          unawaited(_consumePendingConversationId());
+          _schedulePendingAuthorizationCheck();
+        });
+      } else {
+        _isConversationAttached = true;
+        _runManager.attachConversation(id);
+      }
+    }
+  }
+
+  Future<T?> _pushChildPage<T>(Route<T> route) async {
+    _pushedChildPageCount++;
+    _syncRouteAttachment();
+    try {
+      return await Navigator.of(context).push(route);
+    } finally {
+      _pushedChildPageCount = (_pushedChildPageCount - 1).clamp(0, 999);
+      if (mounted) {
+        _syncRouteAttachment();
+        if (!_isRouteCovered) {
+          unawaited(_consumePendingConversationId());
+          _schedulePendingAuthorizationCheck();
+        }
+      }
+    }
+  }
+
+  Future<void> _consumePendingConversationId([int? requested]) async {
+    if (!mounted) return;
+    final targetId = requested ?? ref.read(pendingAiChatConversationIdProvider);
+    if (targetId == null) return;
+    if (targetId == _conversationId) {
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _syncRouteAttachment();
+      _schedulePendingAuthorizationCheck();
+      return;
+    }
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    if (await _sessions.belongsToLedger(targetId, ledgerId)) {
+      await _sessions.select(ledgerId, targetId);
+      if (!mounted) return;
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _attachConversation(targetId);
+    } else if (mounted) {
+      if (ref.read(pendingAiChatConversationIdProvider) == targetId) {
+        ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      }
+      _syncRouteAttachment();
+    }
+  }
+
+  void _schedulePendingAuthorizationCheck() {
+    if (!mounted || _isRouteCovered) return;
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
+    final activeRun = _runManager.activeRunForConversation(conversationId);
+    _dismissStaleAuthorizationDialogIfNeeded(activeRun);
+    final pending = activeRun?.pendingAuthorization;
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final matchesLedger =
+        pending == null || pending.ledgerId == null || pending.ledgerId == ledgerId;
+    if (pending != null &&
+        matchesLedger &&
+        pending.toolName != 'record_transaction_from_text' &&
+        !_isAuthorizationDialogOpen &&
+        _dialogAuthId != pending.authorizationId) {
+      final runId = activeRun!.runId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_maybeShowToolAuthorizationDialog(runId, pending));
+      });
+    }
+  }
+
+  void _dismissStaleAuthorizationDialogIfNeeded(AiChatRunRecord? activeRun) {
+    if (!_isAuthorizationDialogOpen || _dismissingStaleAuthDialog) return;
+    final pendingId = activeRun?.pendingAuthorization?.authorizationId;
+    if (pendingId != null && pendingId == _dialogAuthId) return;
+    final staleAuthId = _dialogAuthId;
+    _dismissingStaleAuthDialog = true;
+    _dialogAuthId = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isAuthorizationDialogOpen) {
+        _dismissingStaleAuthDialog = false;
+        return;
+      }
+      final currentPendingId = _conversationId == null
+          ? null
+          : _runManager
+              .activeRunForConversation(_conversationId!)
+              ?.pendingAuthorization
+              ?.authorizationId;
+      if (staleAuthId != null && currentPendingId == staleAuthId) {
+        _dialogAuthId = staleAuthId;
+        _dismissingStaleAuthDialog = false;
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        unawaited(Navigator.of(context, rootNavigator: true).maybePop());
+      } else {
+        _dismissingStaleAuthDialog = false;
+      }
+    });
+  }
+
+  Future<void> _loadExecutionSettings() async {
+    try {
+      final loaded =
+          await ref.read(agentExecutionSettingsStoreProvider).read();
+      if (mounted) {
+        setState(() => _executionSettings = loaded);
+      }
+    } catch (_) {}
   }
 
   /// 处理滚动事件
@@ -148,25 +387,61 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // 当应用从后台恢复到前台时，重新验证API配置
+    // 当应用从后台恢复到前台时，重新验证API配置并核查活跃运行态
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(aiChatTextModelConfiguredProvider);
+      _runManager.checkLiveRunsOnResume();
     }
   }
 
   Future<void> _initConversation() async {
-    final id = await _sessions.open(ref.read(currentLedgerIdProvider));
-    if (mounted) _displaySession(id);
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final pendingId = ref.read(pendingAiChatConversationIdProvider);
+    final requestedId = pendingId ?? widget.initialConversationId;
+    int? resolvedId;
+    if (requestedId != null &&
+        await _sessions.belongsToLedger(requestedId, ledgerId)) {
+      resolvedId = requestedId;
+      await _sessions.select(ledgerId, requestedId);
+    }
+    final id = resolvedId ?? await _sessions.open(ledgerId);
+    if (!mounted) return;
+    if (pendingId != null &&
+        ref.read(pendingAiChatConversationIdProvider) == pendingId) {
+      ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+    }
+    _attachConversation(id);
   }
 
-  void _displaySession(int id) {
-    if (_conversationId == id) return;
-    if (_conversationId case final int old) {
-      _drafts[old] = _inputController.value;
+  void _attachConversation(int id) {
+    if (_conversationId == id) {
+      _syncRouteAttachment();
+      _schedulePendingAuthorizationCheck();
+      return;
     }
-    _inputController.value = _drafts[id] ?? TextEditingValue.empty;
+    if (_conversationId case final int old) {
+      _runManager.saveDraft(old, _inputController.text);
+      _runManager.clearNextOverride(old);
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(old);
+      }
+    }
+    final savedDraft = _runManager.draftFor(id);
+    _inputController.value = savedDraft.isEmpty
+        ? TextEditingValue.empty
+        : TextEditingValue(
+            text: savedDraft,
+            selection: TextSelection.collapsed(offset: savedDraft.length),
+          );
     _chatScrollCoordinator.onUserScroll();
     _presentations.clear();
+    _cachedLiveRunId = null;
+    _cachedLiveQueryContext = null;
+    _cachedLivePresentation = null;
+    _anchoredRunId = null;
+    _liveCardPositioned = false;
+    _dialogAuthId = null;
     setState(() {
       _conversationId = id;
       _queryAnchorSource = null;
@@ -175,18 +450,53 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       _showScrollToBottom = false;
       _pendingResponseMessageId = null;
     });
+    if (!_isRouteCovered) {
+      _isConversationAttached = true;
+      _runManager.attachConversation(id);
+    }
+    unawaited(_runManager.loadHistoryBoundary(id));
     ref.read(currentConversationIdProvider.notifier).state = id;
+    _schedulePendingAuthorizationCheck();
   }
 
   Future<void> _configureModel() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const AISettingsPage()));
+    await _pushChildPage(
+      MaterialPageRoute<void>(builder: (_) => const AISettingsPage()),
+    );
     if (!mounted) return;
     ref.invalidate(aiChatTextModelConfiguredProvider);
+    ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+    ref.read(aiProviderListForCapabilityRefreshProvider.notifier).state++;
+    await _loadExecutionSettings();
+  }
+
+  Future<void> _openChatSettings() async {
+    final ledger = ref.read(currentLedgerIdProvider);
+    await _pushChildPage(
+      MaterialPageRoute<void>(
+        builder: (_) => AgentAssistantSettingsPage(ledgerId: ledger),
+      ),
+    );
+    if (!mounted) return;
+    ref.invalidate(aiChatTextModelConfiguredProvider);
+    ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+    ref.read(aiProviderListForCapabilityRefreshProvider.notifier).state++;
+    await _loadExecutionSettings();
+  }
+
+  Future<void> _openTaskCenter({AiTaskCenterTab? initialTab}) async {
+    await _pushChildPage(
+      MaterialPageRoute<void>(
+        builder: (_) => AiTaskCenterPage(
+          initialTab: initialTab,
+          openedFromChat: true,
+        ),
+      ),
+    );
   }
 
   void _draftEntry() {
-    if (_isLoading) return;
+    if (_isBusy) return;
     if (_inputController.text.trim().isEmpty) {
       final text = AppLocalizations.of(context).aiChatStartRecordDraft;
       _inputController.value = TextEditingValue(
@@ -198,19 +508,21 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   Future<void> _conversationMenu() async {
     final l = AppLocalizations.of(context);
     final ledger = ref.read(currentLedgerIdProvider);
-    final busy = _isLoading || _switching;
     final selected = await showBeeSheet<String>(context,
         title: l.aiChatNavigation,
         child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!busy)
-            _menuRow('new', l.aiChatNew, 'MessageSquare', 'agent-chat-new'),
-          if (!busy)
+          _menuRow('permissions', l.aiChatSettingsTitle, 'SlidersHorizontal',
+              'agent-chat-permissions'),
+          _menuRow('tasks', l.aiTaskCenterTitle, 'Inbox', 'agent-chat-tasks'),
+          if (!_switching)
             _menuRow(
                 'history', l.aiChatHistory, 'History', 'agent-chat-history'),
-          _menuRow('permissions', l.aiChatPermissionsDepth, 'SlidersHorizontal',
-              'agent-chat-permissions'),
-          if (!busy)
+          if (!_switching)
+            _menuRow('new', l.aiChatNew, 'MessageSquare', 'agent-chat-new'),
+          _menuRow('ai-settings', l.aiSettingsTitle, 'Sparkles',
+              'agent-chat-ai-settings'),
+          if (!_switching)
             _menuRow(
                 'clear', l.aiChatClearCurrent, 'Trash2', 'agent-chat-clear',
                 danger: true),
@@ -221,11 +533,18 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       return;
     }
     if (selected == 'permissions') {
-      await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => AgentAssistantSettingsPage(ledgerId: ledger)));
+      await _openChatSettings();
       return;
     }
-    if (_isLoading || _switching) return;
+    if (selected == 'tasks') {
+      await _openTaskCenter();
+      return;
+    }
+    if (selected == 'ai-settings') {
+      await _configureModel();
+      return;
+    }
+    if (_switching) return;
     if (selected == 'clear') {
       await _showClearHistoryDialog();
       return;
@@ -234,7 +553,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     try {
       if (selected == 'new') {
         final id = await _sessions.start(ledger, _conversationId!);
-        if (mounted) _displaySession(id);
+        if (mounted) _attachConversation(id);
       } else if (selected == 'history') {
         final rows = await _sessions.history(ledger);
         if (!mounted) return;
@@ -250,17 +569,23 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                     itemCount: rows.length,
                     itemBuilder: (context, i) {
                       final row = rows[i];
+                      final running =
+                          _runManager.activeRunForConversation(row.id);
+                      final dateText = MaterialLocalizations.of(context)
+                          .formatMediumDate(row.updated);
+                      final subtitle = running == null
+                          ? dateText
+                          : '${_runStatusLabel(l, running.status)} · $dateText';
                       return BeeMenuRow(
                           leading: const BeeLineIcon('MessageSquare', size: 19),
                           title: hidden ? l.aiChatHiddenMessage : row.title,
-                          subtitle: MaterialLocalizations.of(context)
-                              .formatMediumDate(row.updated),
+                          subtitle: subtitle,
                           selected: _conversationId == row.id,
                           onTap: () => Navigator.pop(context, row.id));
                     }));
         if (!mounted || id == null) return;
-        final selected = await _sessions.select(ledger, id);
-        if (selected && mounted) _displaySession(id);
+        final ok = await _sessions.select(ledger, id);
+        if (ok && mounted) _attachConversation(id);
       }
     } finally {
       if (mounted) setState(() => _switching = false);
@@ -277,22 +602,216 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
               leading: BeeLineIcon(icon, size: 19),
               onTap: () => Navigator.pop(ctx, value)));
 
+  AgentFinancialPresentation? _presentationForLiveRun(
+    AiChatRunRecord run,
+    int ledgerId,
+  ) {
+    final qc = run.liveQueryContext;
+    if (qc == null || qc.isEmpty) return null;
+    if (_cachedLiveRunId == run.runId &&
+        identical(_cachedLiveQueryContext, qc)) {
+      return _cachedLivePresentation;
+    }
+    _cachedLiveRunId = run.runId;
+    _cachedLiveQueryContext = qc;
+    _cachedLivePresentation = AgentFinancialPresentation.select(
+      LedgerEvidenceSheet.fromQueryContext(qc, ledgerId),
+    );
+    return _cachedLivePresentation;
+  }
+
+  void _syncLiveRunSideEffects(
+    AiChatRunRecord? previous,
+    AiChatRunRecord? next,
+    int ledgerId,
+  ) {
+    _dismissStaleAuthorizationDialogIfNeeded(next);
+    if (next != null) {
+      final presentation = _presentationForLiveRun(next, ledgerId);
+      if (presentation?.hasDeclaredMetric == true &&
+          _anchoredRunId != next.runId &&
+          next.sourceMessageId != null &&
+          _followLatest &&
+          next.continuingMessageId == null) {
+        _anchoredRunId = next.runId;
+        _followLatest = false;
+        _queryAnchorSource = next.sourceMessageId;
+        _liveCardPositioned = false;
+        _chatScrollCoordinator.onUserScroll();
+        if (_scrollController.hasClients &&
+            _scrollController.position.isScrollingNotifier.value) {
+          _scrollController.jumpTo(_scrollController.position.pixels);
+        }
+        final sourceId = next.sourceMessageId;
+        WidgetsBinding.instance.endOfFrame.then((_) {
+          if (mounted &&
+              _queryAnchorSource == sourceId &&
+              !_liveCardPositioned &&
+              _scrollController.hasClients) {
+            _scrollController.jumpTo(
+              _scrollController.position.maxScrollExtent,
+            );
+          }
+        });
+      }
+
+      if (next.streamingText != previous?.streamingText ||
+          next.executionSteps.length != previous?.executionSteps.length ||
+          next.pendingAuthorization?.authorizationId !=
+              previous?.pendingAuthorization?.authorizationId) {
+        _scrollToBottomSmooth();
+      }
+
+      final pending = next.pendingAuthorization;
+      final matchesLedger = pending == null ||
+          pending.ledgerId == null ||
+          pending.ledgerId == ledgerId;
+      if (!_isRouteCovered &&
+          pending != null &&
+          matchesLedger &&
+          pending.toolName != 'record_transaction_from_text' &&
+          !_isAuthorizationDialogOpen &&
+          _dialogAuthId != pending.authorizationId) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(_maybeShowToolAuthorizationDialog(next.runId, pending));
+        });
+      }
+    } else if (previous != null) {
+      // Active run transitioned to terminal.
+      final terminal = _runManager.runById(previous.runId);
+      if (terminal != null &&
+          terminal.persistedMessageId != null &&
+          _followLatest) {
+        _pendingResponseMessageId = terminal.persistedMessageId;
+        _chatScrollCoordinator.request();
+      }
+    }
+  }
+
+  Future<void> _maybeShowToolAuthorizationDialog(
+    String runId,
+    AgentToolAuthorizationRequest request,
+  ) async {
+    if (!mounted ||
+        _isRouteCovered ||
+        _isAuthorizationDialogOpen ||
+        _dialogAuthId == request.authorizationId) {
+      return;
+    }
+    final current = _runManager.runById(runId);
+    if (current == null ||
+        current.conversationId != _conversationId ||
+        current.pendingAuthorization?.authorizationId !=
+            request.authorizationId) {
+      return;
+    }
+    final currentLedgerId = ref.read(currentLedgerIdProvider);
+    if (request.ledgerId != null && request.ledgerId != currentLedgerId) {
+      return;
+    }
+    _isAuthorizationDialogOpen = true;
+    _dismissingStaleAuthDialog = false;
+    _dialogAuthId = request.authorizationId;
+    try {
+      final choice = await AgentToolAuthorizationDialog.show(
+        context: context,
+        request: request,
+      );
+      if (!mounted) {
+        // If page popped before user decided, leave pendingAuthorization
+        // pending in AiChatRunManager rather than denying.
+        return;
+      }
+      if (_dismissingStaleAuthDialog) {
+        return;
+      }
+      final resolved = _runManager.resolveAuthorization(
+        runId,
+        choice,
+        currentLedgerId: ref.read(currentLedgerIdProvider),
+      );
+      if (!resolved) {
+        _dialogAuthId = null;
+      }
+    } finally {
+      _isAuthorizationDialogOpen = false;
+      if (_dismissingStaleAuthDialog || !mounted) {
+        _dialogAuthId = null;
+      }
+      _dismissingStaleAuthDialog = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ledgerId = ref.watch(currentLedgerIdProvider);
+    ref.listen<int>(aiCapabilityBindingRefreshProvider, (prev, next) {
+      if (prev != next) {
+        unawaited(_loadExecutionSettings());
+      }
+    });
+    ref.listen<int?>(pendingAiChatConversationIdProvider, (_, next) {
+      if (next == null) return;
+      unawaited(_consumePendingConversationId(next));
+    });
+
     if (_conversationId == null) {
       return V4PageScaffold(
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    final messagesAsync = ref.watch(messagesProvider(_conversationId!));
+    final conversationId = _conversationId!;
+    ref.listen<AiChatRunRecord?>(
+      aiChatRunForConversationProvider(conversationId),
+      (previous, next) => _syncLiveRunSideEffects(previous, next, ledgerId),
+    );
+
+    final activeRun =
+        ref.watch(aiChatRunForConversationProvider(conversationId));
+    final latestRun =
+        ref.watch(aiChatLatestRunForConversationProvider(conversationId));
+    final oneOffOverride = ref.watch(
+      aiChatRunManagerProvider.select((m) => m.nextOverrideFor(conversationId)),
+    );
+    final isBusy = activeRun != null;
+
+    _dismissStaleAuthorizationDialogIfNeeded(activeRun);
+
+    // If we just opened/re-entered a conversation that already has a pending
+    // non-write authorization waiting, present the dialog now.
+    final pendingAuth = activeRun?.pendingAuthorization;
+    final pendingMatchesLedger = pendingAuth == null ||
+        pendingAuth.ledgerId == null ||
+        pendingAuth.ledgerId == ledgerId;
+    if (!_isRouteCovered &&
+        pendingAuth != null &&
+        pendingMatchesLedger &&
+        pendingAuth.toolName != 'record_transaction_from_text' &&
+        !_isAuthorizationDialogOpen &&
+        _dialogAuthId != pendingAuth.authorizationId) {
+      final runId = activeRun!.runId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_maybeShowToolAuthorizationDialog(runId, pendingAuth));
+      });
+    }
+
+    final messagesAsync = ref.watch(messagesProvider(conversationId));
     final configured = ref.watch(aiChatTextModelConfiguredProvider).valueOrNull;
+    final resolvedChatSelection = ref
+        .watch(aiResolvedSceneSelectionProvider(AICapabilityType.chat))
+        .valueOrNull;
+    final legacyUnavailable =
+        resolvedChatSelection?.isLegacyUnavailable == true;
     final local = configured == false &&
-        ref.watch(aiCapabilityBindingProvider).valueOrNull?.textProviderId ==
-            AIServiceProviderConfig.onDeviceId;
+        (resolvedChatSelection?.isOnDevice == true ||
+            ref
+                    .watch(aiCapabilityBindingProvider)
+                    .valueOrNull
+                    ?.providerIdFor(AICapabilityType.chat) ==
+                AIServiceProviderConfig.onDeviceId);
 
     final l10n = AppLocalizations.of(context);
-
     final name = ref.watch(currentLedgerProvider).valueOrNull?.name;
     return AgentChatShell(
       title: l10n.aiChatAssistantName,
@@ -304,12 +823,17 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       child: Column(
         children: [
           // API配置警告横幅
-          if (configured == false &&
+          if ((configured == false || legacyUnavailable) &&
               messagesAsync.valueOrNull?.isNotEmpty == true)
             BeeConversationNotice(
-                label:
-                    local ? l10n.aiOnDeviceRecovery : l10n.aiChatConfigWarning,
-                actionLabel: l10n.aiChatGoToSettings,
+                label: legacyUnavailable
+                    ? l10n.aiProviderLegacyBannerTitle
+                    : local
+                        ? l10n.aiOnDeviceRecovery
+                        : l10n.aiChatConfigWarning,
+                actionLabel: legacyUnavailable
+                    ? l10n.aiProviderLegacyChooseOther
+                    : l10n.aiChatGoToSettings,
                 onAction: _configureModel),
 
           // 消息列表
@@ -317,14 +841,33 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
             child: Stack(
               children: [
                 messagesAsync.when(
+                  skipLoadingOnReload: true,
                   data: (messages) {
+                    AiChatRunRecord? liveRun;
+                    if (activeRun != null) {
+                      liveRun = activeRun;
+                    } else if (latestRun != null) {
+                      final persistedAlreadyInList =
+                          latestRun.persistedMessageId != null &&
+                              messages.any(
+                                (m) => m.id == latestRun.persistedMessageId,
+                              );
+                      if (latestRun.liveResponse != null &&
+                          !persistedAlreadyInList) {
+                        liveRun = latestRun;
+                      } else if (latestRun.status != AiChatRunStatus.completed &&
+                          latestRun.persistedMessageId == null) {
+                        liveRun = latestRun;
+                      }
+                    }
+
+                    final continuingId = liveRun?.continuingMessageId;
                     final displayMessages =
                         AgentMessageVisibility.forLiveResponse(
                       messages,
-                      liveResponse: _continuingMessageId == null
-                          ? _liveAgentResponse
-                          : null,
-                      persistedMessageId: _liveAssistantMessageId,
+                      liveResponse:
+                          continuingId == null ? liveRun?.liveResponse : null,
+                      persistedMessageId: liveRun?.persistedMessageId,
                     );
                     final pendingResponseId = _pendingResponseMessageId;
                     if (pendingResponseId != null &&
@@ -337,14 +880,15 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                       );
                     }
                     // 首次加载完成且有消息时，自动滚动到底部
-                    if (_isFirstLoad && displayMessages.isNotEmpty) {
+                    if (_isFirstLoad &&
+                        (displayMessages.isNotEmpty || liveRun != null)) {
                       _isFirstLoad = false;
                       if (_queryAnchorSource == null) {
                         _chatScrollCoordinator.requestInitialPositioning();
                       }
                     }
 
-                    if (displayMessages.isEmpty && !_hasLiveAgentMessage) {
+                    if (displayMessages.isEmpty && liveRun == null) {
                       return AgentEmptyConversation(
                           view: widget.view,
                           onPrompt: _sendMessageText,
@@ -381,31 +925,30 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                             return false;
                           },
                           child: ListView.builder(
-                            key: ValueKey('conversation-$_conversationId'),
+                            key: ValueKey('conversation-$conversationId'),
                             controller: _scrollController,
-                            padding: EdgeInsets.symmetric(
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 17,
                               vertical: 8,
                             ),
                             itemCount: displayMessages.length +
-                                (_hasLiveAgentMessage &&
-                                        _continuingMessageId == null
+                                (liveRun != null && continuingId == null
                                     ? 1
                                     : 0),
                             itemBuilder: (context, index) {
                               if (index == displayMessages.length) {
-                                return _buildLiveAgentBubble();
+                                return _buildLiveRunBubble(liveRun!, ledgerId);
                               }
                               final message = displayMessages[index];
-                              if (_hasLiveAgentMessage &&
-                                  message.id == _continuingMessageId) {
-                                return _buildLiveAgentBubble();
+                              if (liveRun != null &&
+                                  message.id == continuingId) {
+                                return _buildLiveRunBubble(liveRun, ledgerId);
                               }
                               final queries = message.role == 'assistant'
                                   ? _saved(message).queries
                                   : const <Map<String, Object?>>[];
-                              final suggestions = !_isLoading &&
-                                      !_hasLiveAgentMessage &&
+                              final suggestions = !isBusy &&
+                                      liveRun == null &&
                                       index == displayMessages.length - 1 &&
                                       message.role == 'assistant' &&
                                       _saved(message).allowsSuggestions &&
@@ -425,17 +968,26 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                                       questions: const <AgentPromptSuggestion>[],
                                       templates: const <AgentPromptSuggestion>[]
                                     );
+                              final matchingRun =
+                                  latestRun?.persistedMessageId == message.id
+                                      ? latestRun
+                                      : null;
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _buildMessageBubble(message,
-                                      queries: queries,
-                                      source: _originalRequest(
-                                          displayMessages, index)),
+                                  _buildMessageBubble(
+                                    message,
+                                    queries: queries,
+                                    source: _originalRequest(
+                                        displayMessages, index),
+                                    isBusy: isBusy,
+                                    matchingRun: matchingRun,
+                                  ),
                                   if (suggestions.questions.isNotEmpty ||
                                       suggestions.templates.isNotEmpty)
                                     Padding(
-                                        padding: EdgeInsets.only(bottom: 12),
+                                        padding:
+                                            const EdgeInsets.only(bottom: 12),
                                         child: AgentFollowUpQuestions(
                                           key: ValueKey(
                                               'follow-ups-${message.id}'),
@@ -475,7 +1027,16 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
             ),
           ),
 
-          _buildInputArea(),
+          _buildComposerStrip(
+            resolvedSelection: resolvedChatSelection,
+            oneOffOverride: oneOffOverride,
+            isBusy: isBusy,
+            configured: configured != false && !legacyUnavailable,
+          ),
+          _buildInputArea(
+            isBusy: isBusy,
+            configured: configured != false && !legacyUnavailable,
+          ),
         ],
       ),
     );
@@ -507,6 +1068,8 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     Message message, {
     required List<Map<String, Object?>> queries,
     required Message? source,
+    required bool isBusy,
+    AiChatRunRecord? matchingRun,
   }) {
     final l = AppLocalizations.of(context);
     final ledger = ref.watch(currentLedgerIdProvider);
@@ -591,22 +1154,34 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                   if (!retained &&
                       !(failedRead &&
                           message.content == l.agentQueryReadFailed))
-                    _answerText(message.content),
+                    _answerText(status == 'stopped'
+                        ? l.aiChatRunStoppedNotice
+                        : status == 'interrupted'
+                            ? l.aiChatRunInterruptedNotice
+                            : message.content),
                   if (source != null &&
-                      !_isLoading &&
+                      !isBusy &&
                       data['writeRequested'] != true)
                     TextButton.icon(
+                        key: ValueKey('agent-retry-${message.id}'),
                         icon: const BeeLineIcon('RotateCcw', size: 16),
                         label: Text(retained
                             ? l.agentQueryResume
                             : failedRead
                                 ? l.agentQueryRetry
-                                : l.aiChatRetryAnswer),
-                        onPressed: () => retained
-                            ? _sendMessageText(source.content,
+                                : l.aiChatRunRetryAction),
+                        onPressed: () {
+                          if (retained) {
+                            _sendMessageText(source.content,
                                 readOnly: true,
-                                continuation: (reply: message, source: source))
-                            : _repeat(message, source, queries)),
+                                continuation: (reply: message, source: source));
+                          } else if (matchingRun != null &&
+                              matchingRun.canRetry) {
+                            _retryRun(matchingRun);
+                          } else {
+                            _repeat(message, source, queries);
+                          }
+                        }),
                 ]))
           else if (presentation == null)
             GestureDetector(
@@ -795,7 +1370,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       Message m, Message? source, List<Map<String, Object?>> queries) async {
     final l = AppLocalizations.of(context);
     final replay = _replayFor(m, queries);
-    final canRepeat = !_isLoading &&
+    final canRepeat = !_isBusy &&
         !_switching &&
         source != null &&
         m.messageType != 'bill_card' &&
@@ -841,7 +1416,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   Future<void> _repeat(
       Message m, Message source, List<Map<String, Object?>> queries) async {
-    if (_isLoading ||
+    if (_isBusy ||
         _switching ||
         m.conversationId != _conversationId ||
         source.conversationId != _conversationId) {
@@ -878,61 +1453,264 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
     if (mounted) showBeeToast(context, l.aiChatCopied, tone: BeeTone.success);
   }
 
-  Widget _buildLiveAgentBubble() {
-    if (_pendingWrite != null) {
+  static String _runStatusLabel(AppLocalizations l, AiChatRunStatus status) =>
+      switch (status) {
+        AiChatRunStatus.running => l.aiChatRunStatusRunning,
+        AiChatRunStatus.awaitingConfirmation => l.aiChatRunStatusWait,
+        AiChatRunStatus.completed => l.aiChatRunStatusDone,
+        AiChatRunStatus.stopped => l.aiChatRunStatusStopped,
+        AiChatRunStatus.interrupted => l.aiChatRunStatusInterrupted,
+        AiChatRunStatus.failed => l.aiChatRunStatusFailed,
+      };
+
+  static String _effortLabel(AppLocalizations l, AIThinkingEffort effort) =>
+      switch (effort) {
+        AIThinkingEffort.low => l.aiThinkingEffortLow,
+        AIThinkingEffort.high => l.aiThinkingEffortHigh,
+        AIThinkingEffort.max => l.aiThinkingEffortMax,
+      };
+
+  static String _thinkingLabelForRun(AppLocalizations l, AiChatRunRecord run) {
+    if (run.isOnDevice) return '';
+    return switch (run.thinkingMode) {
+      AgentThinkingMode.off => l.aiThinkingFastLabel,
+      AgentThinkingMode.followModel => l.aiThinkingModelDefaultLabel,
+      AgentThinkingMode.on => l.aiThinkingActiveLabel,
+    };
+  }
+
+  Widget _buildLiveRunModelHeader(BuildContext context, AiChatRunRecord run) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final routeTag = run.isOnDevice ? l.aiRouteLocalTag : l.aiRouteCloudTag;
+    final cleanLabel = run.isOnDevice
+        ? AiChatRunManager.stripLegacyLocalModelPrefix(
+            run.modelLabel,
+            currentLocaleLocalTag: l.aiRouteLocalTag,
+          )
+        : (run.modelLabel ?? '').trim();
+    final thinkingText = _thinkingLabelForRun(l, run);
+    final detailParts = <String>[
+      if (cleanLabel.isNotEmpty) cleanLabel,
+      if (thinkingText.isNotEmpty) thinkingText,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          BeeStatusPill(
+            label: routeTag,
+            tone: run.isOnDevice ? BeeTone.success : BeeTone.warning,
+            icon: BeeLineIcon(
+              run.isOnDevice ? 'Smartphone' : 'Cloud',
+              size: 12,
+              color: beeToneColor(
+                context,
+                run.isOnDevice ? BeeTone.success : BeeTone.warning,
+              ),
+            ),
+          ),
+          if (detailParts.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                detailParts.join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: theme.hintColor),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveRunBubble(AiChatRunRecord run, int ledgerId) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final hidden = ref.watch(hideAmountsProvider);
+
+    // 1. Inline pending write confirmation card.
+    final pending = run.pendingAuthorization;
+    if (pending != null && pending.toolName == 'record_transaction_from_text') {
       return _answerView(
-          key: const ValueKey('agent-live-answer'),
-          content: AgentWriteConfirmation(
-              quote: ref.watch(hideAmountsProvider)
-                  ? AppLocalizations.of(context).aiChatHiddenMessage
-                  : _sourceText,
-              onCancel: () => _resolveWrite(false),
-              onConfirm: () => _resolveWrite(true)));
+        key: const ValueKey('agent-live-answer'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildLiveRunModelHeader(context, run),
+            AgentWriteConfirmation(
+              quote: hidden ? l.aiChatHiddenMessage : run.userPrompt,
+              onCancel: () =>
+                  _resolveAuthorization(run, AgentToolAuthorizationChoice.deny),
+              onConfirm: () => _resolveAuthorization(
+                  run, AgentToolAuthorizationChoice.allowOnce),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: BeeLineIcon('ShieldCheck',
+                      size: 15, color: theme.hintColor),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.aiChatRunWriteWaitNote,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.hintColor,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
     }
-    final response = _liveAgentResponse;
-    if (response != null) return _buildLiveAgentResponse(response);
-    final p = _livePresentation;
+
+    // 2. Completed live response (transitional frame until Drift emits persisted row).
+    final response = run.liveResponse;
+    if (response != null) {
+      return _buildLiveAgentResponse(run, response, ledgerId);
+    }
+
+    // 3. Fallback terminal card for stopped / interrupted / failed runs without
+    // a persisted SQLite row.
+    if (run.isTerminal) {
+      final isStopped = run.status == AiChatRunStatus.stopped;
+      return _answerView(
+        key: const ValueKey('agent-live-answer'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildLiveRunModelHeader(context, run),
+            if (run.streamingText.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _answerText(run.streamingText),
+              ),
+            BeeSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isStopped ? l.aiChatStopped : l.aiChatInterrupted,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  _answerText(
+                    isStopped
+                        ? l.aiChatRunStoppedNotice
+                        : l.aiChatRunInterruptedNotice,
+                  ),
+                  if (run.canRetry)
+                    TextButton.icon(
+                      key: ValueKey('chat-run-retry-${run.runId}'),
+                      icon: const BeeLineIcon('RotateCcw', size: 16),
+                      label: Text(l.aiChatRunRetryAction),
+                      onPressed: () => _retryRun(run),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 4. Active running / streaming card.
+    final p = _presentationForLiveRun(run, ledgerId);
     final hasMetric = p?.hasDeclaredMetric == true;
+    final queryContext = run.liveQueryContext ?? const <String, Object?>{};
     return _answerView(
       key: const ValueKey('agent-live-answer'),
-      content:
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AgentExecutionTimeline(
-          key: ValueKey('execution-live-$_activeAgentRunId'),
-          steps: _agentExecutionSteps,
-          isStreaming: _isLoading,
-          streamingText: hasMetric
-              ? null
-              : ref.watch(hideAmountsProvider) && _streamingAgentText.isNotEmpty
-                  ? AppLocalizations.of(context).aiChatHiddenMessage
-                  : _streamingAgentText,
-          basis: _basis(p, _liveQueryContext),
-          initiallyExpanded: _basisExpanded(_liveSourceId),
-          onExpansionChanged: (value) => _saveExpansion(_liveSourceId, value),
-          hideDetails: ref.watch(hideAmountsProvider),
-          modelPhase: _agentModelPhase,
-        ),
-        if (hasMetric) _financialCard(p!, sourceId: _liveSourceId, live: true),
-        if (hasMetric &&
-            (!p!.isCompact || _continuingMessageId != null) &&
-            _streamingAgentText.isNotEmpty)
-          _answerText(_streamingAgentText),
-      ]),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildLiveRunModelHeader(context, run),
+          AgentExecutionTimeline(
+            key: ValueKey('execution-live-${run.runId}'),
+            steps: run.executionSteps,
+            isStreaming: true,
+            streamingText: hasMetric
+                ? null
+                : hidden && run.streamingText.isNotEmpty
+                    ? l.aiChatHiddenMessage
+                    : run.streamingText,
+            basis: _basis(p, queryContext),
+            initiallyExpanded: _basisExpanded(run.sourceMessageId),
+            onExpansionChanged: (value) =>
+                _saveExpansion(run.sourceMessageId, value),
+            hideDetails: hidden,
+            modelPhase: run.modelPhase,
+          ),
+          if (hasMetric)
+            _financialCard(p!, sourceId: run.sourceMessageId, live: true),
+          if (hasMetric &&
+              (!p!.isCompact || run.continuingMessageId != null) &&
+              run.streamingText.isNotEmpty)
+            _answerText(run.streamingText),
+          const SizedBox(height: 10),
+          Text(
+            l.aiChatRunBackgroundHint,
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.hintColor,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              BeeButton(
+                key: const ValueKey('chat-run-back-home'),
+                label: l.aiChatRunBackHome,
+                icon: const BeeLineIcon('ChevronLeft', size: 15),
+                kind: BeeButtonKind.secondary,
+                compact: true,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              BeeButton(
+                key: const ValueKey('chat-run-view-tasks'),
+                label: l.aiChatRunViewTasks,
+                kind: BeeButtonKind.secondary,
+                compact: true,
+                onPressed: () =>
+                    _openTaskCenter(initialTab: AiTaskCenterTab.running),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   /// The completed answer retains the same full-width list slot while the
   /// database row and bill post-processing finish; no replayed typewriter.
-  Widget _buildLiveAgentResponse(AIResponse response) {
-    final p = _livePresentation;
+  Widget _buildLiveAgentResponse(
+    AiChatRunRecord run,
+    AIResponse response,
+    int ledgerId,
+  ) {
+    final p = _presentationForLiveRun(run, ledgerId);
+    final queryContext = run.liveQueryContext ?? response.queryContext;
     final interrupted = response.wasStopped || response.type == 'error';
     final activity = AgentAnswerHeader(
         steps: AgentExecutionTimeline.projectSteps(
-            AppLocalizations.of(context), _agentExecutionSteps,
+            AppLocalizations.of(context), run.executionSteps,
             finished: true),
-        basis: _basis(p, _liveQueryContext),
-        initiallyExpanded: _basisExpanded(_liveSourceId),
-        onExpansionChanged: (value) => _saveExpansion(_liveSourceId, value),
+        basis: _basis(p, queryContext),
+        initiallyExpanded: _basisExpanded(run.sourceMessageId),
+        onExpansionChanged: (value) =>
+            _saveExpansion(run.sourceMessageId, value),
         hideDetails: ref.watch(hideAmountsProvider));
     if (response.type == 'bill_card' && response.bills.isNotEmpty) {
       return _answerView(
@@ -957,15 +1735,15 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       content:
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (p?.hasDeclaredMetric == true && interrupted) ...[
-          _financialCard(p!, sourceId: _liveSourceId, live: true),
+          _financialCard(p!, sourceId: run.sourceMessageId, live: true),
           Text(AppLocalizations.of(context).agentQueryRetained),
         ] else if (p != null && !interrupted)
           _financialContent(p, response.text,
-              sourceId: _liveSourceId,
+              sourceId: run.sourceMessageId,
               live: true,
-              key: ValueKey('live-detail-$_activeAgentRunId'),
-              keepLead: _declinedWrite ||
-                  _continuingMessageId != null ||
+              key: ValueKey('live-detail-${run.runId}'),
+              keepLead: run.declinedWrite ||
+                  run.continuingMessageId != null ||
                   response.queryContext['limit'] != null)
         else
           _answerText(response.text),
@@ -993,15 +1771,236 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   void _openProviderSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AIProviderManagePage()),
+    unawaited(
+      _pushChildPage(
+        MaterialPageRoute<void>(builder: (_) => const AIProviderManagePage()),
+      ),
     );
   }
 
-  Widget _buildInputArea() {
+  Widget _buildComposerStrip({
+    required ResolvedAIModelSelection? resolvedSelection,
+    required AiChatNextMessageOverride? oneOffOverride,
+    required bool isBusy,
+    required bool configured,
+  }) {
     final l = AppLocalizations.of(context);
-    final configured =
-        ref.watch(aiChatTextModelConfiguredProvider).valueOrNull != false;
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final effectiveSelection = oneOffOverride?.selection ?? resolvedSelection;
+    final isOneOff = oneOffOverride != null;
+    final isOnDevice = effectiveSelection?.isOnDevice == true;
+    final showSpeedBanner =
+        configured && isOnDevice && !isBusy && !_speedBannerDismissed;
+
+    final modelLabel = effectiveSelection?.displayName ?? l.aiSceneChat;
+    final thinkingInfo = effectiveSelection == null
+        ? null
+        : AIProviderTemplates.inferThinkingControl(
+            effectiveSelection.provider,
+            effectiveSelection.modelId,
+          );
+    final control = thinkingInfo?.control ?? AIModelThinkingControl.unsupported;
+    final supportsThinking = control == AIModelThinkingControl.toggle ||
+        control == AIModelThinkingControl.effortLevels;
+    final effectiveThinkingMode =
+        oneOffOverride?.thinkingMode ?? _executionSettings.thinkingMode;
+    final effectiveThinkingEffort =
+        oneOffOverride?.thinkingEffort ?? _executionSettings.thinkingEffort;
+
+    final String thinkingIcon;
+    final String thinkingLabel;
+    if (!supportsThinking) {
+      thinkingIcon = 'SlidersHorizontal';
+      thinkingLabel = l.aiChatOnceSettingsLabel;
+    } else if (effectiveThinkingMode == AgentThinkingMode.off) {
+      thinkingIcon = 'Zap';
+      thinkingLabel = l.aiThinkingFastLabel;
+    } else if (effectiveThinkingMode == AgentThinkingMode.followModel) {
+      thinkingIcon = 'Brain';
+      thinkingLabel = l.aiThinkingModelDefaultLabel;
+    } else {
+      thinkingIcon = 'Brain';
+      thinkingLabel = control == AIModelThinkingControl.effortLevels
+          ? '${l.aiThinkingActiveLabel} · ${_effortLabel(l, effectiveThinkingEffort)}'
+          : l.aiThinkingActiveLabel;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showSpeedBanner)
+          Padding(
+            key: const ValueKey('chat-speed-banner'),
+            padding: const EdgeInsets.fromLTRB(17, 4, 17, 2),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: cards.soft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.aiChatSpeedBannerText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: theme.hintColor),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('chat-speed-banner-action'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: _openChatSettings,
+                    child: Text(
+                      l.aiChatSpeedBannerAction,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  InkWell(
+                    key: const ValueKey('chat-speed-banner-dismiss'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _speedBannerDismissed = true),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child:
+                          BeeLineIcon('X', size: 14, color: theme.hintColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Padding(
+          key: const ValueKey('chat-composer-quick-bar'),
+          padding: const EdgeInsets.fromLTRB(17, 4, 17, 0),
+          child: Row(
+            children: [
+              Flexible(
+                flex: 2,
+                child: _ComposerQuickChip(
+                  key: const ValueKey('chat-quick-model-chip'),
+                  icon: isOnDevice ? 'Smartphone' : 'Cloud',
+                  label: '${isOneOff ? l.aiChatOncePrefix : ''}$modelLabel',
+                  highlighted: isOneOff,
+                  onTap: isBusy
+                      ? null
+                      : () => _pickOneOffModel(effectiveSelection),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: SizedBox(
+                  height: 14,
+                  child: VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: theme.dividerColor,
+                  ),
+                ),
+              ),
+              Flexible(
+                flex: 1,
+                child: _ComposerQuickChip(
+                  key: const ValueKey('chat-quick-thinking-chip'),
+                  icon: thinkingIcon,
+                  label: thinkingLabel,
+                  highlighted: isOneOff ||
+                      (supportsThinking &&
+                          effectiveThinkingMode == AgentThinkingMode.on),
+                  onTap: isBusy
+                      ? null
+                      : () => _openOneOffSheet(effectiveSelection),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickOneOffModel(
+    ResolvedAIModelSelection? currentSelection,
+  ) async {
+    final conversationId = _conversationId;
+    if (conversationId == null || _isBusy) return;
+    final picked = await showAiSceneModelPicker(
+      context,
+      ref,
+      scene: AICapabilityType.chat,
+      currentSelection: currentSelection,
+      persistSelection: false,
+      isOneOff: true,
+    );
+    if (picked == null || !mounted || _conversationId != conversationId) return;
+    final existing = _runManager.nextOverrideFor(conversationId);
+    final thinkingInfo = AIProviderTemplates.inferThinkingControl(
+      picked.selection.provider,
+      picked.selection.modelId,
+    );
+    final supportsThinking =
+        thinkingInfo.control == AIModelThinkingControl.toggle ||
+            thinkingInfo.control == AIModelThinkingControl.effortLevels;
+    final nextMode = supportsThinking
+        ? (existing?.thinkingMode ?? _executionSettings.thinkingMode)
+        : AgentThinkingMode.followModel;
+    final nextEffort =
+        existing?.thinkingEffort ?? _executionSettings.thinkingEffort;
+    _runManager.setNextOverride(
+      conversationId,
+      AiChatNextMessageOverride(
+        selection: picked.selection,
+        thinkingMode: nextMode,
+        thinkingEffort: nextEffort,
+        excludePriorHistory: !picked.includeHistory,
+      ),
+    );
+  }
+
+  Future<void> _openOneOffSheet(
+    ResolvedAIModelSelection? currentSelection,
+  ) async {
+    final conversationId = _conversationId;
+    if (conversationId == null || _isBusy) return;
+    final l = AppLocalizations.of(context);
+    final existing = _runManager.nextOverrideFor(conversationId);
+    final initialSelection = existing?.selection ??
+        currentSelection ??
+        await AIProviderManager.resolveSceneSelection(AICapabilityType.chat);
+    if (!mounted || _conversationId != conversationId) return;
+
+    final result = await showBeeSheet<_OneOffSheetResult>(
+      context,
+      title: l.aiChatOnceTitle,
+      child: _OneOffChatSettingsSheet(
+        initialSelection: initialSelection,
+        initialThinkingMode:
+            existing?.thinkingMode ?? _executionSettings.thinkingMode,
+        initialThinkingEffort:
+            existing?.thinkingEffort ?? _executionSettings.thinkingEffort,
+        initialExcludePriorHistory: existing?.excludePriorHistory ?? false,
+      ),
+    );
+    if (result == null || !mounted || _conversationId != conversationId) return;
+    if (result.reset) {
+      _runManager.clearNextOverride(conversationId);
+    } else if (result.override != null) {
+      _runManager.setNextOverride(conversationId, result.override);
+    }
+  }
+
+  Widget _buildInputArea({
+    required bool isBusy,
+    required bool configured,
+  }) {
+    final l = AppLocalizations.of(context);
     return BeeConversationInput(
         controller: _inputController,
         focusNode: _inputFocus,
@@ -1013,37 +2012,59 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
             view: widget.view,
             onPrompt: _sendMessageText,
             onRecord: _draftEntry),
-        busy: _isLoading,
+        busy: isBusy,
         enabled: !_switching && configured,
         onSend: _sendMessage,
         onStop: _stopCurrentAgentRun);
   }
 
-  void _resolveWrite(bool approved) {
-    final pending = _pendingWrite;
-    if (pending == null || !mounted) return;
-    setState(() {
-      _pendingWrite = null;
-      _declinedWrite = !approved;
-    });
-    _chatService.resolveToolAuthorization(
-        pending.authorizationId,
-        approved &&
-                !_stopRequested &&
-                pending.runId == _activeAgentRunId &&
-                pending.ledgerId == ref.read(currentLedgerIdProvider)
-            ? AgentToolAuthorizationChoice.allowOnce
-            : AgentToolAuthorizationChoice.deny);
+  void _resolveAuthorization(
+    AiChatRunRecord run,
+    AgentToolAuthorizationChoice choice,
+  ) {
+    if (!mounted) return;
+    _runManager.resolveAuthorization(
+      run.runId,
+      choice,
+      currentLedgerId: ref.read(currentLedgerIdProvider),
+    );
   }
 
   void _stopCurrentAgentRun() {
-    final runId = _activeAgentRunId;
-    if (!_isLoading || runId == null) return;
-    _stopRequested = true;
-    if (_pendingWrite != null) _resolveWrite(false);
-    _chatService.cancelAgentRun(runId);
-    if (_isAuthorizationDialogOpen && mounted) {
-      Navigator.of(context).pop(AgentToolAuthorizationChoice.deny);
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
+    final active = _runManager.activeRunForConversation(conversationId);
+    if (active == null) return;
+    unawaited(_runManager.stopRun(active.runId));
+    if (_isAuthorizationDialogOpen && !_dismissingStaleAuthDialog && mounted) {
+      _dismissingStaleAuthDialog = true;
+      _dialogAuthId = null;
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        unawaited(Navigator.of(context, rootNavigator: true).maybePop());
+      }
+    }
+  }
+
+  Future<void> _retryRun(AiChatRunRecord run) async {
+    if (!mounted || _isBusy || _switching) return;
+    final locale = Localizations.localeOf(context);
+    await _runManager.retryRun(
+      run.runId,
+      languageCode: locale.languageCode,
+    );
+  }
+
+  Future<void> _showLegacyUnavailableDialog() async {
+    final l = AppLocalizations.of(context);
+    final goSettings = await showBeeConfirm(
+      context,
+      title: l.aiProviderLegacyDialogTitle,
+      message: l.aiProviderLegacyDialogBody,
+      cancelLabel: l.commonCancel,
+      confirmLabel: l.aiProviderLegacyChooseOther,
+    );
+    if (goSettings && mounted) {
+      await _configureModel();
     }
   }
 
@@ -1054,448 +2075,135 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   Future<void> _sendMessage() async {
     final text = _inputController.text.trim();
-    if (!mounted || text.isEmpty || _isLoading) return;
+    if (!mounted || text.isEmpty || _isBusy) return;
 
     if (_switching || !_inputController.value.composing.isCollapsed) return;
-    _inputController.clear();
-    await _sendMessageText(text);
+    await _sendMessageText(text, clearInputOnEnqueue: true);
   }
 
   /// 发送消息文本
   ///
   /// [text] is both the visible user message and the Agent's current request.
-  Future<void> _sendMessageText(String text,
-      {bool readOnly = false,
-      bool review = false,
-      Map<String, Object?>? viewOverride,
-      ({Message reply, Message source})? continuation,
-      List<Map<String, Object?>> repeatQueries = const []}) async {
+  Future<void> _sendMessageText(
+    String text, {
+    bool readOnly = false,
+    bool review = false,
+    Map<String, Object?>? viewOverride,
+    ({Message reply, Message source})? continuation,
+    List<Map<String, Object?>> repeatQueries = const [],
+    bool clearInputOnEnqueue = false,
+  }) async {
+    final trimmed = text.trim();
     if (!mounted ||
-        text.trim().isEmpty ||
-        _isLoading ||
+        trimmed.isEmpty ||
+        _isBusy ||
         _switching ||
         _conversationId == null) {
       return;
     }
-    if (ref.read(aiChatTextModelConfiguredProvider).valueOrNull == false) {
+    final conversationId = _conversationId!;
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final oneOff = _runManager.nextOverrideFor(conversationId);
+    final selection = oneOff?.selection ??
+        ref
+            .read(aiResolvedSceneSelectionProvider(AICapabilityType.chat))
+            .valueOrNull ??
+        await AIProviderManager.resolveSceneSelection(AICapabilityType.chat);
+    if (!mounted || _conversationId != conversationId) return;
+
+    if (selection?.isLegacyUnavailable == true) {
+      await _showLegacyUnavailableDialog();
+      return;
+    }
+    if (oneOff == null &&
+        ref.read(aiChatTextModelConfiguredProvider).valueOrNull == false) {
       await _configureModel();
       return;
     }
-    final conversationId = _conversationId!;
-    final agentRunId = const Uuid().v4();
-    final ledgerId = ref.read(currentLedgerIdProvider);
+
     if (continuation != null &&
         (continuation.reply.conversationId != conversationId ||
             continuation.source.conversationId != conversationId ||
             _saved(continuation.reply).data['contextLedgerId'] != ledgerId)) {
       return;
     }
-    final retained = continuation == null ? null : _saved(continuation.reply);
+
+    final settings =
+        await ref.read(agentExecutionSettingsStoreProvider).read();
+    if (!mounted || _conversationId != conversationId) return;
+    _executionSettings = settings;
+
+    final boundary = _runManager.historyBoundaryFor(conversationId);
+    final requestOptions = AiChatRequestOptions(
+      selection: selection,
+      thinkingMode: oneOff?.thinkingMode ?? settings.thinkingMode,
+      thinkingEffort: oneOff?.thinkingEffort ?? settings.thinkingEffort,
+      contextWindowMode: settings.contextWindowMode,
+      generationOptions: settings.generationOptions,
+      historyBoundaryMessageId: boundary,
+      excludePriorHistory: oneOff?.excludePriorHistory ?? false,
+      isOneOff: oneOff != null,
+    );
+
     final chosen = viewOverride ?? widget.view;
     final view =
         chosen['ledgerId'] == ledgerId ? chosen : const <String, Object?>{};
-    _activeAgentRunId = agentRunId;
-    _sourceText = text;
-    _stopRequested = false;
-    _declinedWrite = false;
+    final currentLocale = Localizations.localeOf(context);
+    final ledgerName = ref.read(currentLedgerProvider).valueOrNull?.name;
+
+    if (clearInputOnEnqueue) {
+      _inputController.clear();
+      _runManager.clearDraft(conversationId);
+    }
 
     setState(() {
-      _isLoading = true;
       _queryAnchorSource = null;
+      _anchoredRunId = null;
       _liveCardPositioned = false;
       _followLatest = continuation == null;
       _isUserScrolling = false;
     });
 
     try {
-      final repo = ref.read(repositoryProvider);
-
-      // Persist the actual request, including period and scope, for follow-ups.
-      final sourceId = continuation?.source.id ??
-          await repo.createMessage(
-            MessagesCompanion.insert(
-              conversationId: conversationId,
-              role: 'user',
-              content: text,
-              messageType: 'text',
-              metadata: Value(jsonEncode({
-                'contextLedgerId': ledgerId,
-                if (review) 'review': true,
-                if (view.isNotEmpty) 'view': view
-              })),
-              createdAt: Value(DateTime.now()),
-            ),
-          );
-      if (!mounted) return;
-
-      if (continuation == null) _scrollToBottom();
-
-      // chat_service 内部走 BillExtractionService.forLedger,会自动查
-      // 当前账本可用分类 + 同币种账户,page 层不再预查。
-      final chatService = _chatService;
-      final currentLocale = Localizations.localeOf(context);
-      final l10n = AppLocalizations.of(context);
-
-      logger.info('AIChat', '当前账本ID: $ledgerId');
-
-      setState(() {
-        _hasLiveAgentMessage = true;
-        _continuingMessageId = continuation?.reply.id;
-        _liveSourceId = sourceId;
-        _liveQueryContext = retained?.queryContext ?? const {};
-        _livePresentation = retained?.presentation;
-        _streamingAgentText = '';
-        _agentModelPhase = null;
-        _agentExecutionSteps = const [];
-        _liveAgentResponse = null;
-        _liveAssistantMessageId = null;
-        _activeAgentRunId = agentRunId;
-      });
-      if (continuation == null) _scrollToBottom();
-
-      AIResponse? response;
-      await for (final event in chatService.processMessageEvents(
-        text,
+      final started = await _runManager.startRun(
         ledgerId: ledgerId,
-        runId: agentRunId,
         conversationId: conversationId,
-        sourceMessageId: sourceId,
-        view: view,
-        review: review,
-        repeatQueries: repeatQueries,
-        continueQueryContext: retained?.queryContext,
-        isCancelled: () => !mounted || _stopRequested,
+        text: trimmed,
+        ledgerName: ledgerName,
         languageCode: currentLocale.languageCode,
-        l10n: l10n,
         readOnly: readOnly,
-      )) {
-        if (!mounted) break;
-        switch (event) {
-          case AgentModelActivityEvent(:final phase):
-            setState(() => _agentModelPhase = phase);
-          case AgentTextDeltaEvent(:final text):
-            setState(() {
-              _streamingAgentText += text;
-              _agentModelPhase = AgentNativeModelPhase.generating;
-            });
-          case AgentToolAuthorizationRequestedEvent(:final request):
-            setState(() {
-              _agentModelPhase = null;
-              _agentExecutionSteps = [
-                ..._agentExecutionSteps,
-                AgentExecutionStep(
-                  toolName: request.toolName,
-                  arguments: request.arguments,
-                  status: AgentExecutionStepStatus.waiting,
-                ),
-              ];
-            });
-            if (_stopRequested ||
-                request.ledgerId != ledgerId && request.ledgerId != null) {
-              chatService.resolveToolAuthorization(
-                  request.authorizationId, AgentToolAuthorizationChoice.deny);
-              break;
-            }
-            if (request.toolName == 'record_transaction_from_text') {
-              setState(() => _pendingWrite = request);
-              break;
-            }
-            _isAuthorizationDialogOpen = true;
-            final choice = mounted
-                ? await AgentToolAuthorizationDialog.show(
-                    context: context,
-                    request: request,
-                  )
-                : AgentToolAuthorizationChoice.deny;
-            _isAuthorizationDialogOpen = false;
-            chatService.resolveToolAuthorization(
-              request.authorizationId,
-              choice,
-            );
-          case AgentToolStartedEvent(
-              :final toolName,
-              :final callId,
-              :final arguments
-            ):
-            setState(() {
-              _agentModelPhase = null;
-              _agentExecutionSteps = _updateExecutionStep(
-                toolName: toolName,
-                callId: callId,
-                arguments: arguments,
-                status: AgentExecutionStepStatus.running,
-              );
-            });
-          case AgentToolCompletedEvent(
-              :final toolName,
-              :final callId,
-              :final arguments,
-              :final result,
-              :final queryContext,
-              :final error,
-              :final succeeded
-            ):
-            setState(() {
-              if (queryContext != null) {
-                _setLiveEvidence(queryContext, ledgerId);
-              }
-              _agentExecutionSteps = _updateExecutionStep(
-                toolName: toolName,
-                callId: callId,
-                arguments: arguments,
-                status: succeeded
-                    ? AgentExecutionStepStatus.completed
-                    : AgentExecutionStepStatus.failed,
-                result: result,
-                error: error,
-              );
-            });
-          case AgentRunCompletedEvent(:final result):
-            response = result.response;
-        }
-        _scrollToBottomSmooth();
-      }
-      // The authorization dialog and native SSE stream can outlive this
-      // route. Do not persist or update UI after the page has been disposed.
-      if (!mounted) return;
-      response ??= AIResponse.error(l10n.agentRunFailed);
-      if (_declinedWrite && !_stopRequested && response.type != 'bill_card') {
-        final read = _agentExecutionSteps.any((step) =>
-            step.status == AgentExecutionStepStatus.completed &&
-            step.toolName != 'record_transaction_from_text' &&
-            step.result?['error'] == null);
-        response = read
-            ? AIResponse(
-                type: response.type,
-                text: '${l10n.aiChatWriteCancelled}\n\n${response.text}',
-                queryContext: response.queryContext,
-                action: response.action)
-            : AIResponse.text(l10n.aiChatWriteCancelled);
-      }
-      setState(() {
-        _liveAgentResponse = response;
-        _setLiveEvidence(response!.queryContext, ledgerId);
-        _liveAssistantMessageId = response.receiptMessageId;
-      });
-
-      // 保存 AI 回复。多笔 metadata 用新格式 {bills, txIds, undoneIds};
-      // transactionId 列仍存第一笔 id(getMessageByTransactionId 兼容)。
-      final reply = MessagesCompanion.insert(
-        conversationId: conversationId,
-        role: 'assistant',
-        content: response.text,
-        messageType: response.type,
-        metadata:
-            _responseMetadata(response, ledgerId, sourceId, retained: retained),
-        transactionId: response.transactionId != null
-            ? Value(response.transactionId)
-            : const Value.absent(),
-        createdAt: Value(DateTime.now()),
+        review: review,
+        view: view,
+        repeatQueries: repeatQueries,
+        continuation: continuation,
+        requestOptions: requestOptions,
+        l10n: AppLocalizations.of(context),
       );
-      final int assistantMessageId;
-      if (continuation != null) {
-        final saved = await repo.getMessageById(continuation.reply.id);
-        if (saved == null ||
-            saved.metadata != continuation.reply.metadata ||
-            saved.content != continuation.reply.content) {
-          return;
+      if (started == null) {
+        if (clearInputOnEnqueue && mounted && _inputController.text.isEmpty) {
+          _inputController.value = TextEditingValue(
+            text: trimmed,
+            selection: TextSelection.collapsed(offset: trimmed.length),
+          );
         }
-        await repo.updateMessage(saved.copyWith(
-            content: response.text,
-            messageType: response.type,
-            metadata: reply.metadata));
-        assistantMessageId = saved.id;
-      } else if (response.receiptMessageId case final int id) {
-        await ChatReceiptStore(ref.read(databaseProvider))
-            .finish(id, sourceId, reply);
-        assistantMessageId = id;
-      } else {
-        assistantMessageId = await repo.createMessage(reply);
+        return;
       }
-      if (!mounted) return;
-      setState(() {
-        _liveAssistantMessageId = assistantMessageId;
-        _pendingResponseMessageId = _followLatest ? assistantMessageId : null;
-        if (_followLatest) _chatScrollCoordinator.request();
-      });
-
-      // 如果是记账成功，刷新统计信息
-      if (response.type == 'bill_card' && response.transactionId != null) {
-        // 刷新全局统计信息
-        ref.read(statsRefreshProvider.notifier).state++;
-
-        // 触发云同步
-        final billLedgerId = response.billInfo?.ledgerId ?? ledgerId;
-        await PostProcessor.sync(ref, ledgerId: billLedgerId);
-
-        if (!mounted) return;
-
-        logger.info('AIChat', '记账成功，已刷新统计信息和触发云同步');
+      if (continuation == null && mounted) {
+        _scrollToBottom();
       }
-
-      if (!mounted) return;
-      setState(() {
-        // Content was already rendered from the provider's real SSE chunks.
-        // Do not replay it with the old typewriter simulation after persistence.
-        _hasLiveAgentMessage = false;
-        _streamingAgentText = '';
-        _agentModelPhase = null;
-        _agentExecutionSteps = const [];
-        _liveAgentResponse = null;
-        _liveAssistantMessageId = null;
-      });
     } catch (e) {
+      if (clearInputOnEnqueue && mounted && _inputController.text.isEmpty) {
+        _inputController.value = TextEditingValue(
+          text: trimmed,
+          selection: TextSelection.collapsed(offset: trimmed.length),
+        );
+      }
       if (mounted) {
         showBeeToast(
             context, '${AppLocalizations.of(context).aiChatSendFailed}: $e',
             tone: BeeTone.error);
       }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _hasLiveAgentMessage = false;
-          _streamingAgentText = '';
-          _agentModelPhase = null;
-          _agentExecutionSteps = const [];
-          _liveQueryContext = const {};
-          _livePresentation = null;
-          _liveSourceId = null;
-          _continuingMessageId = null;
-          _liveAgentResponse = null;
-          _liveAssistantMessageId = null;
-          _activeAgentRunId = null;
-          _isAuthorizationDialogOpen = false;
-          _pendingWrite = null;
-        });
-      }
     }
-  }
-
-  void _setLiveEvidence(Map<String, Object?> queryContext, int ledgerId) {
-    final hadMetric = _livePresentation?.hasDeclaredMetric == true;
-    _liveQueryContext = queryContext;
-    _livePresentation = AgentFinancialPresentation.select(
-        LedgerEvidenceSheet.fromQueryContext(queryContext, ledgerId));
-    final sourceId = _liveSourceId;
-    if (hadMetric ||
-        _livePresentation?.hasDeclaredMetric != true ||
-        sourceId == null ||
-        !_followLatest ||
-        _continuingMessageId != null) {
-      return;
-    }
-    // Keep the first verified figure in view while model text grows underneath.
-    // An explicit drag or jump immediately gives control back to the reader.
-    _followLatest = false;
-    _queryAnchorSource = sourceId;
-    _chatScrollCoordinator.onUserScroll();
-    if (_scrollController.hasClients &&
-        _scrollController.position.isScrollingNotifier.value) {
-      _scrollController.jumpTo(_scrollController.position.pixels);
-    }
-    WidgetsBinding.instance.endOfFrame.then((_) {
-      if (mounted &&
-          _queryAnchorSource == sourceId &&
-          !_liveCardPositioned &&
-          _scrollController.hasClients) {
-        // A long user message may still keep the lazy reply row out of the tree.
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-      }
-    });
-  }
-
-  Value<String?> _responseMetadata(
-      AIResponse response, int ledgerId, int sourceId,
-      {_SavedTurn? retained}) {
-    final metadata = <String, Object?>{
-      'contextLedgerId': ledgerId,
-      'analysisTemplatesAllowed': response.allowPromptSuggestions,
-      'sourceMessageId': sourceId,
-      if (retained != null) 'continuedExplanation': true,
-      if (_agentExecutionSteps
-          .any((s) => s.toolName == 'record_transaction_from_text'))
-        'writeRequested': true,
-      if (response.wasStopped) 'replyStatus': 'stopped',
-      if (_agentExecutionSteps.any((s) =>
-          s.status == AgentExecutionStepStatus.failed &&
-          P0AgentPolicy.readTools.contains(s.toolName)))
-        'queryReadFailed': true,
-      if ((response.wasStopped || response.type == 'error') &&
-          _streamingAgentText.trim().isNotEmpty)
-        'partialText': _streamingAgentText,
-      if (response.queryContext.isNotEmpty)
-        'queryContext': response.queryContext,
-      if (response.supplementalText != null)
-        'supplementalText': response.supplementalText,
-    };
-    metadata.addAll(AssistantExecutionMetadata.encode(
-      retained?.steps ??
-          AgentExecutionTimeline.projectSteps(
-              AppLocalizations.of(context), _agentExecutionSteps,
-              finished: true),
-    ));
-    if (response.bills.isNotEmpty) {
-      metadata.addAll(Map<String, Object?>.from(jsonDecode(_encodeBillMetadata(
-          response.bills, response.transactionIds, const <int>{})) as Map));
-    }
-    if (response.action != null) metadata['action'] = response.action!.name;
-    if (response.followUpSuggestions.isNotEmpty) {
-      metadata.addAll(AssistantFollowUpMetadata.encode(
-          response.followUpSuggestions,
-          ledgerId: ledgerId));
-    }
-    return metadata.isEmpty
-        ? const Value.absent()
-        : Value(jsonEncode(metadata));
-  }
-
-  List<AgentExecutionStep> _updateExecutionStep({
-    required String toolName,
-    required String callId,
-    required Map<String, Object?> arguments,
-    required AgentExecutionStepStatus status,
-    Map<String, Object?>? result,
-    String? error,
-  }) {
-    final steps = [..._agentExecutionSteps];
-    var index = -1;
-    if (callId.isNotEmpty) {
-      for (var i = steps.length - 1; i >= 0; i--) {
-        if (steps[i].callId == callId) {
-          index = i;
-          break;
-        }
-      }
-    }
-    if (index < 0) {
-      for (var i = steps.length - 1; i >= 0; i--) {
-        final candidate = steps[i];
-        if (candidate.toolName == toolName &&
-            (candidate.status == AgentExecutionStepStatus.waiting ||
-                candidate.status == AgentExecutionStepStatus.running)) {
-          index = i;
-          break;
-        }
-      }
-    }
-
-    final current = index >= 0 ? steps[index] : null;
-    final next = AgentExecutionStep(
-      toolName: toolName,
-      arguments:
-          arguments.isEmpty ? (current?.arguments ?? arguments) : arguments,
-      callId: callId.isEmpty ? current?.callId : callId,
-      status: status,
-      result: result,
-      error: error,
-    );
-    if (index >= 0) {
-      steps[index] = next;
-    } else {
-      steps.add(next);
-    }
-    return steps;
   }
 
   void _scrollToBottom() {
@@ -1540,10 +2248,16 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   Future<void> _showClearHistoryDialog() async {
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
     final l = AppLocalizations.of(context);
+    final hasActiveRun =
+        _runManager.activeRunForConversation(conversationId) != null;
     final confirmed = await showBeeConfirm(context,
         title: l.aiChatClearHistoryDialogTitle,
-        message: l.aiChatClearHistoryDialogContent,
+        message: hasActiveRun
+            ? l.aiChatRunClearActiveConfirm
+            : l.aiChatClearHistoryDialogContent,
         cancelLabel: l.commonCancel,
         confirmLabel: l.commonConfirm,
         danger: true);
@@ -1551,8 +2265,11 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   Future<void> _clearHistory() async {
+    final conversationId = _conversationId;
+    if (conversationId == null) return;
+    await _runManager.cancelRunsForConversation(conversationId);
     final repo = ref.read(repositoryProvider);
-    await repo.deleteMessagesByConversation(_conversationId!);
+    await repo.deleteMessagesByConversation(conversationId);
 
     if (mounted) {
       showBeeToast(context, AppLocalizations.of(context).aiChatHistoryCleared,
@@ -1730,7 +2447,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
           value: 'copy',
           label: l10n.aiChatCopy,
           icon: const Icon(Icons.copy, size: 20)),
-      if (!_isLoading)
+      if (!_isBusy)
         BeeMenuAction(
             value: 'delete',
             label: l10n.commonDelete,
@@ -1746,12 +2463,12 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   }
 
   Future<void> _showBillCardMenu(Offset position, Message message) async {
-    if (_isLoading) return;
+    if (_isBusy) return;
     final l10n = AppLocalizations.of(context);
     HapticFeedback.mediumImpact();
     final selected =
         await showBeeContextMenu<String>(context, anchor: position, items: [
-      if (!_isLoading)
+      if (!_isBusy)
         BeeMenuAction(
             value: 'delete',
             label: l10n.commonDelete,
@@ -1893,14 +2610,336 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
   @override
   void dispose() {
+    _unsubscribeRoute();
     WidgetsBinding.instance.removeObserver(this);
-    final runId = _activeAgentRunId;
-    if (runId != null) _chatService.cancelAgentRun(runId);
+    if (_conversationId case final int id) {
+      _runManager.saveDraft(id, _inputController.text);
+      if (_isConversationAttached) {
+        _isConversationAttached = false;
+        _runManager.detachConversation(id);
+      }
+    }
     _inputFocus.dispose();
     _inputController.dispose();
     _chatScrollCoordinator.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+}
+
+class _ComposerQuickChip extends StatelessWidget {
+  const _ComposerQuickChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final String icon;
+  final String label;
+  final bool highlighted;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final color = highlighted
+        ? Color.lerp(theme.colorScheme.primary, theme.colorScheme.onSurface, .35)
+        : theme.colorScheme.onSurfaceVariant;
+    return Material(
+      color: highlighted
+          ? theme.colorScheme.primary.withValues(alpha: 0.12)
+          : cards.soft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BeeLineIcon(icon, size: 14, color: color),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: highlighted ? FontWeight.w600 : FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              BeeLineIcon('ChevronDown', size: 13, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OneOffSheetResult {
+  const _OneOffSheetResult({this.override, this.reset = false});
+  final AiChatNextMessageOverride? override;
+  final bool reset;
+}
+
+class _OneOffChatSettingsSheet extends ConsumerStatefulWidget {
+  const _OneOffChatSettingsSheet({
+    required this.initialSelection,
+    required this.initialThinkingMode,
+    required this.initialThinkingEffort,
+    required this.initialExcludePriorHistory,
+  });
+
+  final ResolvedAIModelSelection? initialSelection;
+  final AgentThinkingMode initialThinkingMode;
+  final AIThinkingEffort initialThinkingEffort;
+  final bool initialExcludePriorHistory;
+
+  @override
+  ConsumerState<_OneOffChatSettingsSheet> createState() =>
+      _OneOffChatSettingsSheetState();
+}
+
+class _OneOffChatSettingsSheetState
+    extends ConsumerState<_OneOffChatSettingsSheet> {
+  late ResolvedAIModelSelection? _selection = widget.initialSelection;
+  late AgentThinkingMode _thinkingMode = widget.initialThinkingMode;
+  late AIThinkingEffort _thinkingEffort = widget.initialThinkingEffort;
+  late bool _excludePriorHistory = widget.initialExcludePriorHistory;
+
+  Future<void> _pickModel() async {
+    final picked = await showAiSceneModelPicker(
+      context,
+      ref,
+      scene: AICapabilityType.chat,
+      currentSelection: _selection,
+      persistSelection: false,
+      isOneOff: true,
+    );
+    if (picked == null || !mounted) return;
+    final info = AIProviderTemplates.inferThinkingControl(
+      picked.selection.provider,
+      picked.selection.modelId,
+    );
+    final supports = info.control == AIModelThinkingControl.toggle ||
+        info.control == AIModelThinkingControl.effortLevels;
+    setState(() {
+      _selection = picked.selection;
+      _excludePriorHistory = !picked.includeHistory;
+      if (!supports) {
+        _thinkingMode = AgentThinkingMode.followModel;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final sel = _selection;
+    final info = sel == null
+        ? null
+        : AIProviderTemplates.inferThinkingControl(sel.provider, sel.modelId);
+    final control = info?.control ?? AIModelThinkingControl.unsupported;
+    final supportsToggle = control == AIModelThinkingControl.toggle ||
+        control == AIModelThinkingControl.effortLevels;
+    final efforts = info != null && info.efforts.isNotEmpty
+        ? info.efforts
+        : const <AIThinkingEffort>[
+            AIThinkingEffort.low,
+            AIThinkingEffort.high,
+            AIThinkingEffort.max,
+          ];
+    final effectiveEffort =
+        efforts.contains(_thinkingEffort) ? _thinkingEffort : efforts.first;
+
+    final modeDesc = switch (_thinkingMode) {
+      AgentThinkingMode.off => l.aiThinkingOffDesc,
+      AgentThinkingMode.followModel => l.aiThinkingFollowDesc,
+      AgentThinkingMode.on => l.aiThinkingOnDesc,
+    };
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: BeeLineIcon('Zap', size: 15, color: theme.hintColor),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l.aiChatOnceNote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.hintColor,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          BeeSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: BeeMenuRow(
+              key: const ValueKey('chat-once-pick-model'),
+              leading: sel != null && !sel.isOnDevice
+                  ? AIProviderGlyph(config: sel.provider, size: 28)
+                  : BeeLineIcon(
+                      sel?.isOnDevice == true ? 'Smartphone' : 'Cloud',
+                      size: 20,
+                    ),
+              title: sel?.displayName ?? l.aiSceneChat,
+              subtitle: sel == null
+                  ? l.aiSceneManageProvidersAction
+                  : (sel.isOnDevice
+                      ? l.aiChatLocalSlowSubtitle
+                      : '${sel.provider.name} · ${l.aiRouteCloudTag}'),
+              trailing: const BeeLineIcon('ChevronRight', size: 16),
+              onTap: _pickModel,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              l.aiThinkingTitle,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.hintColor,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (!supportsToggle)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: cards.soft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                control == AIModelThinkingControl.fixedOn
+                    ? l.aiThinkingFixedOnSubtitle
+                    : l.aiThinkingUnsupportedSubtitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.hintColor,
+                  height: 1.45,
+                ),
+              ),
+            )
+          else ...[
+            BeeCompactTabs<AgentThinkingMode>(
+              value: _thinkingMode,
+              onChanged: (next) => setState(() => _thinkingMode = next),
+              items: [
+                BeeSegment(AgentThinkingMode.off, l.aiThinkingOff),
+                BeeSegment(
+                  AgentThinkingMode.followModel,
+                  l.aiThinkingFollowModel,
+                ),
+                BeeSegment(AgentThinkingMode.on, l.aiThinkingOn),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                modeDesc,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.hintColor,
+                  height: 1.45,
+                ),
+              ),
+            ),
+            if (_thinkingMode == AgentThinkingMode.on &&
+                control == AIModelThinkingControl.effortLevels) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  l.aiThinkingEffortTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.hintColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              BeeCompactTabs<AIThinkingEffort>(
+                value: effectiveEffort,
+                onChanged: (next) => setState(() => _thinkingEffort = next),
+                items: [
+                  for (final effort in efforts)
+                    BeeSegment(
+                      effort,
+                      _AIChatControlsState._effortLabel(l, effort),
+                    ),
+                ],
+              ),
+            ],
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: BeeButton(
+                  key: const ValueKey('chat-once-reset'),
+                  label: l.aiChatOnceReset,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.pop(
+                    context,
+                    const _OneOffSheetResult(reset: true),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: BeeButton(
+                  key: const ValueKey('chat-once-apply'),
+                  label: l.aiChatOnceApply,
+                  kind: BeeButtonKind.primary,
+                  onPressed: sel == null
+                      ? null
+                      : () => Navigator.pop(
+                            context,
+                            _OneOffSheetResult(
+                              override: AiChatNextMessageOverride(
+                                selection: sel,
+                                thinkingMode: supportsToggle
+                                    ? _thinkingMode
+                                    : AgentThinkingMode.followModel,
+                                thinkingEffort: effectiveEffort,
+                                excludePriorHistory: _excludePriorHistory,
+                              ),
+                            ),
+                          ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

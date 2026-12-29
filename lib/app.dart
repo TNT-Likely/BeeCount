@@ -5,6 +5,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
+    show BeeCountCloudAuthService, CloudUser;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +28,8 @@ import 'utils/voice_billing_helper.dart';
 import 'utils/image_billing_helper.dart';
 import 'pages/ai/ai_chat_page.dart';
 import 'pages/ai/task_center/ai_task_center_page.dart';
+import 'providers/ai_chat_providers.dart';
+import 'services/ai/ai_chat_run_manager.dart';
 import 'services/ai/task_center/ai_task_models.dart';
 import 'services/ai/task_center/ai_task_providers.dart';
 import 'services/platform/app_link_service.dart';
@@ -63,6 +67,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
   // AppLink 监听订阅
   ProviderSubscription<AppLinkAction?>? _appLinkSubscription;
   StreamSubscription<AiTaskToastEvent>? _aiTaskToastSub;
+  ProviderSubscription<AiChatRunManager>? _aiChatRunManagerSub;
+  AiChatRunManager? _subscribedAiChatRunManager;
+  StreamSubscription<AiChatBackgroundToastEvent>? _aiChatToastSub;
+  ProviderSubscription<AsyncValue<sp.ActiveCloudRuntime?>>? _cloudRuntimeSub;
+  StreamSubscription<CloudUser?>? _cloudAuthStateSub;
+  bool _cloudAuthBaselineInitialized = false;
+  String? _lastCloudAuthUserId;
 
   // 快捷操作服务
   final QuickActionsService _quickActionsService = QuickActionsService();
@@ -117,6 +128,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _setupAppLinkListener();
       _setupQuickActions();
       _setupAiTaskToastListener();
+      _setupAiChatToastListener();
+      _setupCloudAuthListener();
       _pollRefreshTimer = Timer(const Duration(seconds: 2), () {
         if (!mounted) return;
         unawaited(ref
@@ -183,6 +196,104 @@ class _BeeAppState extends ConsumerState<BeeApp>
     });
   }
 
+  void _setupAiChatToastListener() {
+    _aiChatRunManagerSub?.close();
+    _aiChatToastSub?.cancel();
+    _aiChatToastSub = null;
+    _subscribedAiChatRunManager = null;
+    _aiChatRunManagerSub = ref.listenManual<AiChatRunManager>(
+      aiChatRunManagerProvider,
+      (_, manager) {
+        if (identical(_subscribedAiChatRunManager, manager)) return;
+        _subscribedAiChatRunManager = manager;
+        _aiChatToastSub?.cancel();
+        _aiChatToastSub = manager.toastEvents.listen((event) {
+          if (!mounted) return;
+          final tone = switch (event.status) {
+            AiChatRunStatus.completed => BeeTone.success,
+            AiChatRunStatus.awaitingConfirmation => BeeTone.warning,
+            AiChatRunStatus.interrupted ||
+            AiChatRunStatus.failed =>
+              BeeTone.error,
+            _ => BeeTone.neutral,
+          };
+          showBeeToast(
+            context,
+            event.message,
+            tone: tone,
+            duration: event.status == AiChatRunStatus.failed ||
+                    event.status == AiChatRunStatus.interrupted
+                ? const Duration(seconds: 4)
+                : const Duration(seconds: 3),
+          );
+        });
+      },
+      fireImmediately: true,
+    );
+  }
+
+  void _setupCloudAuthListener() {
+    _cloudRuntimeSub?.close();
+    _cloudAuthStateSub?.cancel();
+    _cloudAuthStateSub = null;
+    _cloudAuthBaselineInitialized = false;
+
+    void onAuthUserResolved(String? rawUserId) {
+      if (!mounted) return;
+      final trimmed = rawUserId?.trim();
+      final nextId = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+      if (!_cloudAuthBaselineInitialized) {
+        _cloudAuthBaselineInitialized = true;
+        _lastCloudAuthUserId = nextId;
+        ref.read(aiChatRunManagerProvider).syncInitialUserId(nextId);
+        return;
+      }
+      if (nextId != _lastCloudAuthUserId) {
+        _lastCloudAuthUserId = nextId;
+        unawaited(
+          ref.read(aiChatRunManagerProvider).handleAccountChanged(nextId),
+        );
+      }
+    }
+
+    _cloudRuntimeSub = ref.listenManual<AsyncValue<sp.ActiveCloudRuntime?>>(
+      sp.activeCloudRuntimeProvider,
+      (previous, next) {
+        _cloudAuthStateSub?.cancel();
+        _cloudAuthStateSub = null;
+        if (next.isLoading && !next.hasValue) {
+          return;
+        }
+        final auth = next.valueOrNull?.auth;
+        if (auth == null) {
+          onAuthUserResolved(null);
+          return;
+        }
+        if (auth is BeeCountCloudAuthService) {
+          onAuthUserResolved(auth.currentUserId);
+        } else {
+          final observedAuth = auth;
+          unawaited(
+            observedAuth.currentUser.then((user) {
+              if (!mounted) return;
+              if (!identical(
+                ref.read(sp.activeCloudRuntimeProvider).valueOrNull?.auth,
+                observedAuth,
+              )) {
+                return;
+              }
+              onAuthUserResolved(user?.id);
+            }).catchError((_) {}),
+          );
+        }
+        _cloudAuthStateSub = auth.authStateChanges.listen((user) {
+          onAuthUserResolved(user?.id);
+        });
+      },
+      fireImmediately: true,
+    );
+  }
+
   /// 设置 AppLink 监听
   void _setupAppLinkListener() {
     logger.info('AppLink', 'BeeApp: 设置 AppLink 监听...');
@@ -201,9 +312,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
             categoryId: ref.read(pendingNewTransactionCategoryIdProvider),
             page: ref.read(pendingOpenPageProvider),
             taskId: ref.read(pendingOpenTaskIdProvider),
+            conversationId: ref.read(pendingAiChatConversationIdProvider),
+            ledgerId: ref.read(pendingAiChatLedgerIdProvider),
           );
           ref.read(pendingAppLinkActionProvider.notifier).state = null;
           ref.read(pendingOpenTaskIdProvider.notifier).state = null;
+          ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+          ref.read(pendingAiChatLedgerIdProvider.notifier).state = null;
           _drainPendingDeepLink(trigger: 'listener');
         }
       },
@@ -456,19 +571,32 @@ class _BeeAppState extends ConsumerState<BeeApp>
     int? categoryId;
     String? page;
     String? taskId;
+    int? conversationId;
+    int? ledgerId;
     if (action == AppLinkAction.newTransaction) {
       type = ref.read(pendingNewTransactionTypeProvider) ?? 'expense';
       categoryId = ref.read(pendingNewTransactionCategoryIdProvider);
       ref.read(pendingNewTransactionTypeProvider.notifier).state = null;
       ref.read(pendingNewTransactionCategoryIdProvider.notifier).state = null;
-    } else if (action == AppLinkAction.open) {
+    } else if (action == AppLinkAction.open || action == AppLinkAction.aiChat) {
       page = ref.read(pendingOpenPageProvider);
       taskId = ref.read(pendingOpenTaskIdProvider);
+      conversationId = ref.read(pendingAiChatConversationIdProvider);
+      ledgerId = ref.read(pendingAiChatLedgerIdProvider);
       ref.read(pendingOpenPageProvider.notifier).state = null;
       ref.read(pendingOpenTaskIdProvider.notifier).state = null;
+      ref.read(pendingAiChatConversationIdProvider.notifier).state = null;
+      ref.read(pendingAiChatLedgerIdProvider.notifier).state = null;
     }
-    _openDeepLink(action, type,
-        categoryId: categoryId, page: page, taskId: taskId);
+    _openDeepLink(
+      action,
+      type,
+      categoryId: categoryId,
+      page: page,
+      taskId: taskId,
+      conversationId: conversationId,
+      ledgerId: ledgerId,
+    );
   }
 
   // ——— 深链「重建可恢复」打开 ———
@@ -487,6 +615,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
     int? categoryId,
     String? page,
     String? taskId,
+    int? conversationId,
+    int? ledgerId,
   }) {
     SharedPreferences.getInstance().then((p) {
       p.setString(
@@ -497,6 +627,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
             if (categoryId != null) 'categoryId': categoryId,
             if (page != null) 'page': page,
             if (taskId != null) 'taskId': taskId,
+            if (conversationId != null) 'conversationId': conversationId,
+            if (ledgerId != null) 'ledgerId': ledgerId,
             'ts': DateTime.now().millisecondsSinceEpoch,
           }));
     }).catchError((_) {});
@@ -572,10 +704,19 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final categoryId = (data['categoryId'] as num?)?.toInt();
     final page = data['page'] as String?;
     final taskId = data['taskId'] as String?;
+    final conversationId = (data['conversationId'] as num?)?.toInt();
+    final ledgerId = (data['ledgerId'] as num?)?.toInt();
     logger.info('AppLink',
-        'BeeApp: drain($trigger) 打开深链 $action type=$type categoryId=$categoryId page=$page taskId=$taskId');
-    _openDeepLink(action, type,
-        categoryId: categoryId, page: page, taskId: taskId);
+        'BeeApp: drain($trigger) 打开深链 $action type=$type categoryId=$categoryId page=$page taskId=$taskId conversationId=$conversationId ledgerId=$ledgerId');
+    _openDeepLink(
+      action,
+      type,
+      categoryId: categoryId,
+      page: page,
+      taskId: taskId,
+      conversationId: conversationId,
+      ledgerId: ledgerId,
+    );
   }
 
   /// AppLink 动作的唯一派发出口:快捷项([_handleAppLinkAction])与
@@ -590,6 +731,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
     int? categoryId,
     String? page,
     String? taskId,
+    int? conversationId,
+    int? ledgerId,
   }) {
     final nav = Navigator.of(context, rootNavigator: true);
     switch (action) {
@@ -603,7 +746,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
         ImageBillingHelper.openCameraForBilling(context, ref);
         break;
       case AppLinkAction.aiChat:
-        nav.push(MaterialPageRoute(builder: (_) => const AIChatPage()));
+        _openAiChatDeepLink(
+          nav,
+          conversationId: conversationId,
+          ledgerId: ledgerId,
+        );
         break;
       case AppLinkAction.newTransaction:
         // 小组件「快速记账」点分类格携带 categoryId 时,预填该分类(见
@@ -617,11 +764,32 @@ class _BeeAppState extends ConsumerState<BeeApp>
         ));
         break;
       case AppLinkAction.open:
-        _openPageForDeepLink(nav, page, taskId: taskId);
+        _openPageForDeepLink(
+          nav,
+          page,
+          taskId: taskId,
+          conversationId: conversationId,
+          ledgerId: ledgerId,
+        );
         break;
       default:
         break;
     }
+  }
+
+  void _openAiChatDeepLink(
+    NavigatorState nav, {
+    int? conversationId,
+    int? ledgerId,
+  }) {
+    if (ledgerId != null &&
+        ledgerId > 0 &&
+        ref.read(currentLedgerIdProvider) != ledgerId) {
+      ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
+    }
+    ref.read(pendingAiChatConversationIdProvider.notifier).state =
+        conversationId;
+    nav.push(MaterialPageRoute(builder: (_) => const AIChatPage()));
   }
 
   /// 桌面卡片点击后，打开独立页面或切换到已有的明细、统计标签。
@@ -629,6 +797,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
     NavigatorState nav,
     String? page, {
     String? taskId,
+    int? conversationId,
+    int? ledgerId,
   }) {
     final tab = AppLinkService.mainTabForOpenPage(page);
     if (tab != null) {
@@ -647,6 +817,13 @@ class _BeeAppState extends ConsumerState<BeeApp>
         nav.push(MaterialPageRoute(
             builder: (_) => AiTaskCenterPage(focusTaskId: taskId)));
         break;
+      case 'ai_chat':
+        _openAiChatDeepLink(
+          nav,
+          conversationId: conversationId,
+          ledgerId: ledgerId,
+        );
+        break;
       default:
         logger.warning('AppLink', 'open 未知 page: $page');
         break;
@@ -659,6 +836,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _drainTimer?.cancel();
     _appLinkSubscription?.close();
     _aiTaskToastSub?.cancel();
+    _aiChatRunManagerSub?.close();
+    _aiChatToastSub?.cancel();
+    _subscribedAiChatRunManager = null;
+    _cloudAuthStateSub?.cancel();
+    _cloudRuntimeSub?.close();
     _removeOverlay();
     _expandController.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -809,8 +991,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
       _updateWidget();
       // 前台稳定后认领待处理深链(冷启动/主题变更重建后,在最终页面树上打开)
       _drainPendingDeepLink(trigger: 'resumed');
-      // 回到前台自动续跑可能被 iOS 挂起的 AI 识别队列
+      // 回到前台自动续跑可能被 iOS 挂起的 AI 识别队列，并核查存活 AI 聊天任务
       ref.read(aiTaskQueueServiceProvider).resumeQueue();
+      ref.read(aiChatRunManagerProvider).checkLiveRunsOnResume();
       // 按 3 小时节流检查进行中投票（断网静默）
       unawaited(ref
           .read(voxPopPollStateProvider.notifier)

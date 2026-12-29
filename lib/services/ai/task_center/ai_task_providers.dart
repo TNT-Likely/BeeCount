@@ -6,6 +6,7 @@ import '../../../providers/ai_chat_providers.dart';
 import '../../../utils/app_localizations_resolver.dart';
 import '../../attachment_service.dart';
 import '../../billing/post_processor.dart';
+import '../ai_chat_run_manager.dart';
 import 'ai_task_background_bridge.dart';
 import 'ai_task_media_store.dart';
 import 'ai_task_models.dart';
@@ -30,6 +31,11 @@ final aiTaskMediaStoreProvider = Provider<AiTaskMediaStore>((ref) {
   return AiTaskMediaStore();
 });
 
+/// 识别队列与后台 AI 聊天共用的引用计数后台保活桥接（单例，不 autoDispose）。
+final aiTaskBackgroundBridgeProvider = Provider<AiTaskBackgroundBridge>((ref) {
+  return AiTaskBackgroundBridge();
+});
+
 /// AI 识别任务队列核心服务（单例，不 autoDispose）。
 final aiTaskQueueServiceProvider = Provider<AiTaskQueueService>((ref) {
   final service = AiTaskQueueService(
@@ -38,7 +44,7 @@ final aiTaskQueueServiceProvider = Provider<AiTaskQueueService>((ref) {
     bookkeeper: ref.watch(aiBookkeeperProvider),
     attachmentService: ref.watch(attachmentServiceProvider),
     mediaStore: ref.watch(aiTaskMediaStoreProvider),
-    backgroundBridge: AiTaskBackgroundBridge(),
+    backgroundBridge: ref.watch(aiTaskBackgroundBridgeProvider),
     notifications: ref.watch(aiTaskNotificationsProvider),
     l10nResolver: () => resolveAppLocalizations(ref.read(languageProvider)),
     isAppInForeground: () {
@@ -72,6 +78,56 @@ final aiTaskSummaryProvider = Provider<AiTaskSummaryCounts>((ref) {
   final items = ref.watch(aiTasksStreamProvider).valueOrNull;
   if (items == null) return AiTaskSummaryCounts.empty;
   return AiTaskQueueService.computeSummary(items);
+});
+
+/// 识别任务队列 + AI 后台对话任务的统一提醒摘要（首页、我的、智能记账、任务中心共用）。
+class AiAttentionSummary {
+  const AiAttentionSummary({
+    required this.taskSummary,
+    required this.chatSummary,
+  });
+
+  final AiTaskSummaryCounts taskSummary;
+  final AiChatRunsSummary chatSummary;
+
+  int get awaitingConfirmationCount =>
+      taskSummary.pendingDraftCount + chatSummary.awaitingConfirmationCount;
+
+  int get runningCount => taskSummary.activeCount + chatSummary.runningCount;
+
+  int get anomalyCount => taskSummary.anomalyCount + chatSummary.anomalyCount;
+
+  int get completedUnreadChatCount => chatSummary.completedUnreadCount;
+
+  int get attentionCount =>
+      taskSummary.pendingDraftCount +
+      taskSummary.anomalyCount +
+      chatSummary.awaitingConfirmationCount +
+      chatSummary.anomalyCount +
+      chatSummary.completedUnreadCount;
+
+  bool get hasAttention => taskSummary.hasAttention || chatSummary.hasAttention;
+
+  bool get hasHomeBanner =>
+      taskSummary.hasHomeBanner || chatSummary.hasHomeBanner;
+
+  int get totalTrackedCount =>
+      taskSummary.totalCount + chatSummary.allTrackedRuns.length;
+
+  static const empty = AiAttentionSummary(
+    taskSummary: AiTaskSummaryCounts.empty,
+    chatSummary: AiChatRunsSummary.empty,
+  );
+}
+
+/// 统一聚合摘要 Provider（保持 Home / Mine / SmartBilling / TaskCenter 100% 一致）。
+final aiAttentionSummaryProvider = Provider<AiAttentionSummary>((ref) {
+  final taskSummary = ref.watch(aiTaskSummaryProvider);
+  final chatSummary = ref.watch(aiChatRunsSummaryProvider);
+  return AiAttentionSummary(
+    taskSummary: taskSummary,
+    chatSummary: chatSummary,
+  );
 });
 
 /// 前台轻提示事件流。
