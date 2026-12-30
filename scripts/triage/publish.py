@@ -4,17 +4,19 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from triage import verify_draft
+    from triage import pr_lint_gate, verify_draft
     from triage.common import (
         LABEL_SPEC,
-        PRIORITY_LABELS,
         PR_LINT_MARKER,
+        PRIORITY_LABELS,
         TRACK_LABELS,
         GhCommandError,
         append_audit_log,
@@ -25,11 +27,11 @@ if __package__ in (None, ""):
         run_gh,
     )
 else:
-    from . import verify_draft
+    from . import pr_lint_gate, verify_draft
     from .common import (
         LABEL_SPEC,
-        PRIORITY_LABELS,
         PR_LINT_MARKER,
+        PRIORITY_LABELS,
         TRACK_LABELS,
         GhCommandError,
         append_audit_log,
@@ -289,11 +291,26 @@ def _handle_comment(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reviewed_pull(repo_key: str, number: int, ref: Optional[str]) -> Dict[str, Any]:
+    # Resolve neither a branch nor a missing ref to a newer, unreviewed commit.
+    if not ref or not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("Review --apply requires --ref with the full reviewed head SHA")
+    pr = pr_lint_gate.read(repo_key, f"pulls/{number}")
+    if pr.get("state") != "open" or pr.get("draft"):
+        raise ValueError("PR is not open for review")
+    if (pr.get("head") or {}).get("sha") != ref:
+        raise ValueError("The reviewed commit is no longer the current PR head")
+    return pr
+
+
 def _handle_review(args: argparse.Namespace) -> int:
     repo_key = normalize_repo_key(args.repo)
     cfg = get_repo(repo_key)
     apply_changes = bool(args.apply)
     body_path = Path(args.body_file)
+
+    if apply_changes:
+        pr = _reviewed_pull(repo_key, args.number, args.ref)
 
     try:
         body_text, verification = _read_and_verify_body(
@@ -334,21 +351,22 @@ def _handle_review(args: argparse.Namespace) -> int:
     }
 
     if apply_changes:
-        event_flag = (
-            "--request-changes" if args.event == "request-changes" else "--comment"
-        )
+        if pr_lint_gate.check(repo_key, pr) != "success":
+            raise ValueError("The current PR Lint has not passed")
+        # A push, close or conversion to draft can race the verification and Actions lookups.
+        fresh = _reviewed_pull(repo_key, args.number, args.ref)
+        if fresh.get("updated_at") != pr.get("updated_at"):
+            raise ValueError("PR updated during verification. Recheck before publishing")
+        # Bind the verified text to its exact commit. A timed-out POST may have succeeded.
+        review = {
+            "commit_id": args.ref,
+            "body": body_text,
+            "event": args.event.upper().replace("-", "_"),
+        }
         run_gh(
-            [
-                "pr",
-                "review",
-                str(args.number),
-                "-R",
-                cfg.github,
-                event_flag,
-                "--body-file",
-                str(body_path),
-            ],
-            parse_json=False,
+            ["api", "-X", "POST", f"repos/{cfg.github}/pulls/{args.number}/reviews", "--input", "-"],
+            input_text=json.dumps(review),
+            retries=0,
         )
         deleted_ids: List[int] = []
         if args.delete_lint_markers:
@@ -607,7 +625,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Review event type.",
     )
     p_review.add_argument("--body-file", required=True, help="Path to review markdown body.")
-    p_review.add_argument("--ref", help="Git ref/SHA for file:line grounding verification.")
+    p_review.add_argument("--ref", help="Full reviewed head SHA (required with --apply).")
     p_review.add_argument(
         "--delete-lint-markers",
         action="store_true",
