@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Durable quiet-period queue for Orca PR events. Never publishes to GitHub."""
+"""Durable PR Lint review queue for Orca PR events. Never publishes to GitHub."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import secrets
 import sqlite3
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from triage import common, precheck
+    from triage import common, pr_lint_gate, precheck
 else:
-    from . import common, precheck
+    from . import common, pr_lint_gate, precheck
 
 DB = common.STATE_DIR / "pr-rechecks.sqlite3"
 MAX_ACTIVE = 2
@@ -30,6 +32,7 @@ def connect():
         DB.touch(mode=0o600, exist_ok=True)
     db = sqlite3.connect(DB, timeout=10)
     db.row_factory = sqlite3.Row
+    db.execute("BEGIN IMMEDIATE")
     db.execute("""
         CREATE TABLE IF NOT EXISTS jobs (
             repo TEXT NOT NULL, number INTEGER NOT NULL, event TEXT NOT NULL,
@@ -38,6 +41,10 @@ def connect():
             PRIMARY KEY (repo, number)
         )
     """)
+    if "lint" not in {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}:
+        db.execute("ALTER TABLE jobs ADD COLUMN lint TEXT")
+    db.execute("CREATE TABLE IF NOT EXISTS watched (repo TEXT PRIMARY KEY, heads TEXT NOT NULL)")
+    db.commit()
     return db
 
 
@@ -46,28 +53,112 @@ def enqueue(repo, number, event, *, mode="normal"):
     repo = common.normalize_repo_key(repo)
     if number <= 0:
         raise ValueError("PR number must be positive")
-    due = time.time() + (precheck.PR_QUIET_SECONDS if mode == "normal" else 0)
     with closing(connect()) as db, db:
-        cur = db.execute(
-            """
-            INSERT INTO jobs(repo, number, event, mode, due) VALUES(?,?,?,?,?)
-            ON CONFLICT(repo, number) DO UPDATE SET
-                event=excluded.event, due=excluded.due,
-                token=NULL, expires=0, head=NULL, outcome=NULL
-            WHERE excluded.mode='normal'
+        return save_job(db, repo, number, event, mode)
+
+
+def save_job(db, repo, number, event, mode):
+    cur = db.execute(
+        """
+        INSERT INTO jobs(repo, number, event, mode, due) VALUES(?,?,?,?,?)
+        ON CONFLICT(repo, number) DO UPDATE SET
+            event=excluded.event, due=excluded.due,
+            token=NULL, expires=0, head=NULL, outcome=NULL, lint=NULL
+        WHERE excluded.mode='normal'
         """,
-            (repo, number, event, mode, due),
+        (repo, number, event, mode, time.time()),
+    )
+    saved = db.execute(
+        "SELECT due,mode FROM jobs WHERE repo=? AND number=?", (repo, number)
+    ).fetchone()
+    return {
+        "repo": repo,
+        "number": number,
+        "action": "queued" if cur.rowcount else "exists",
+        "due": saved["due"],
+        "mode": saved["mode"],
+    }
+
+
+def sync_repo(repo):
+    """Track new heads without waking Claude on every opened/pushed webhook."""
+    pulls = {pr["number"]: pr for pr in pr_lint_gate.open_pulls(repo)}
+    heads = {
+        str(n): pr["head"]["sha"]
+        for n, pr in pulls.items()
+        if not pr["draft"] and not common.is_maintainer_or_bot(*precheck._extract_actor(pr))
+    }
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT heads FROM watched WHERE repo=?", (repo,)).fetchone()
+        # The first snapshot is a baseline, never permission to backfill old PRs.
+        previous = json.loads(row["heads"]) if row else heads
+        for key, sha in heads.items():
+            if previous.get(key) != sha:
+                save_job(db, repo, int(key), "pushed" if key in previous else "opened", "normal")
+        if not row or previous != heads:
+            db.execute("INSERT OR REPLACE INTO watched VALUES(?,?)", (repo, json.dumps(heads)))
+    return pulls
+
+
+def probe(job, snapshots, ignored):
+    """Perform only cheap, read-only checks before scheduling a model run."""
+    repo, number = job["repo"], job["number"]
+    try:
+        pr = snapshots.get(repo, {}).get(number) or pr_lint_gate.read(repo, f"pulls/{number}")
+        verdict = precheck.evaluate_precheck(
+            dict(pr, repo=repo, comments=[], reviews=[]),
+            item_type="pr",
+            event=job["event"],
+            ignored_items=ignored,
         )
-        saved = db.execute(
-            "SELECT due,mode FROM jobs WHERE repo=? AND number=?", (repo, number)
-        ).fetchone()
-        return {
-            "repo": repo,
-            "number": number,
-            "action": "queued" if cur.rowcount else "exists",
-            "due": saved["due"],
-            "mode": saved["mode"],
-        }
+        if verdict["action"] == "skip":
+            return None, verdict["reason"]
+        return pr_lint_gate.check(repo, pr), None
+    except common.GhCommandError as exc:
+        print(f"{repo}#{number} PR Lint lookup failed ({exc.returncode})", file=sys.stderr)
+        return "unavailable", None
+
+
+def ready(*, sync=False):
+    """Check a bounded batch. A red check must never block another PR."""
+    snapshots = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        if sync:
+            pending = {key: pool.submit(sync_repo, key) for key in common.REPOS}
+            for repo, future in pending.items():
+                try:
+                    snapshots[repo] = future.result()
+                except common.GhCommandError as exc:
+                    print(f"{repo} PR sync failed ({exc.returncode})", file=sys.stderr)
+        with closing(connect()) as db:
+            now = time.time()
+            jobs = db.execute(
+                """
+                SELECT * FROM jobs WHERE outcome IS NULL AND due<=? AND expires<=?
+                  AND (SELECT count(*) FROM jobs WHERE expires>?) < ?
+                ORDER BY CASE WHEN lint IS NULL THEN 0 WHEN lint='success' THEN 1 ELSE 2 END,
+                         CASE WHEN lint IS NULL THEN mode!='normal' END, due, repo, number
+                LIMIT 3
+                """,
+                (now, now, now, MAX_ACTIVE),
+            ).fetchall()
+        ignored = common.parse_private_ignored() if jobs else set()
+        results = list(pool.map(lambda job: probe(job, snapshots, ignored), jobs))
+    found = False
+    with closing(connect()) as db, db:
+        for job, (lint, outcome) in zip(jobs, results):
+            # Do not invalidate a new event or lease arriving during the API request.
+            cur = db.execute(
+                """
+                UPDATE jobs SET lint=?, outcome=?, due=?, expires=0, token=NULL
+                WHERE repo=? AND number=? AND due=? AND expires<=? AND outcome IS NULL
+                """,
+                (lint, outcome, time.time(), job["repo"], job["number"], job["due"], now),
+            )
+            if cur.rowcount and lint == "success":
+                found = True
+    return found
 
 
 def next_job(db, now):
@@ -75,7 +166,8 @@ def next_job(db, now):
         """
         SELECT * FROM jobs WHERE outcome IS NULL AND due<=? AND expires<=?
           AND (SELECT count(*) FROM jobs WHERE expires>?) < ?
-        ORDER BY mode != 'normal', due, repo, number LIMIT 1
+        ORDER BY CASE WHEN lint='success' THEN 0 WHEN lint IS NULL THEN 1 ELSE 2 END,
+                 mode != 'normal', due, repo, number LIMIT 1
     """,
         (now, now, now, MAX_ACTIVE),
     ).fetchone()
@@ -97,7 +189,7 @@ def reserve():
         return dict(job, token=token)
 
 
-def release(token, outcome, delay=None):
+def release(token, outcome, delay=None, *, lint=None):
     """A superseded or crashed run cannot acknowledge the replacement job."""
     now = time.time()
     if outcome == "retry":
@@ -105,10 +197,10 @@ def release(token, outcome, delay=None):
     with closing(connect()) as db, db:
         cur = db.execute(
             """
-            UPDATE jobs SET token=NULL, expires=0, outcome=?, due=?
+            UPDATE jobs SET token=NULL, expires=0, outcome=?, due=?, lint=COALESCE(?,lint)
              WHERE token=? AND expires>?
         """,
-            (outcome if delay is None else None, now + (delay or 0), token, now),
+            (outcome if delay is None else None, now + (delay or 0), lint, token, now),
         )
         if not cur.rowcount:
             raise ValueError("Stale or expired claim")
@@ -117,7 +209,7 @@ def release(token, outcome, delay=None):
 def evaluate(job):
     repo, number = job["repo"], job["number"]
     payload = precheck.fetch_item_payload(repo, "pr", number)
-    result = precheck.evaluate_precheck(
+    result = precheck.live_precheck(
         payload,
         item_type="pr",
         event=job["event"],
@@ -152,19 +244,18 @@ def claim():
 
     if verdict["action"] == "skip":
         release(token, verdict["reason"])
-    elif payload["draft"]:
-        # A ready-for-review event isn't available on every connector.
-        release(token, "draft", 1800)
-        verdict.update(action="defer", reason="draft", wait_seconds=1800)
-    elif verdict["action"] == "defer":
-        release(token, "defer", verdict["wait_seconds"])
+    elif payload["draft"] or verdict["action"] == "defer":
+        lint = "draft" if payload["draft"] else verdict["pr_lint"]
+        release(token, "defer", 0, lint=lint)
+        verdict.update(action="defer", reason=f"pr_lint_{lint}")
     elif verdict["action"] == "proceed" and job["event"] != "comment" and reviewed(payload):
         release(token, "already_reviewed")
         verdict.update(action="skip", reason="already_reviewed")
     else:
         with closing(connect()) as db, db:
             cur = db.execute(
-                "UPDATE jobs SET head=? WHERE token=? AND expires>?", (head, token, time.time())
+                "UPDATE jobs SET head=?, lint=? WHERE token=? AND expires>?",
+                (head, verdict.get("pr_lint"), token, time.time()),
             )
             if not cur.rowcount:
                 return {"action": "skip", "reason": "superseded"}
@@ -207,7 +298,11 @@ def check_publication(repo, number, token, command, ref):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="command", required=True)
-    for name in ("ready", "claim", "status"):
+    poll = subs.add_parser("ready")
+    poll.add_argument(
+        "--sync", action="store_true", help="Discover new external PR heads in all repos"
+    )
+    for name in ("claim", "status"):
         subs.add_parser(name)
     backfill = subs.add_parser("backfill", help="Queue explicitly selected PR numbers once")
     backfill.add_argument("--repo", required=True, choices=common.REPOS)
@@ -218,17 +313,16 @@ def main(argv=None):
     finish.add_argument("--outcome", choices=OUTCOMES, required=True)
     args = parser.parse_args(argv)
     if args.command == "ready":
-        if not DB.exists():
+        if not args.sync and not DB.exists():
             return 1
-        with closing(connect()) as db:
-            return 0 if next_job(db, time.time()) else 1
+        return 0 if ready(sync=args.sync) else 1
     if args.command == "status":
         with closing(connect()) as db:
             common.print_json(
                 [
                     dict(row)
                     for row in db.execute(
-                        "SELECT repo,number,event,mode,due,expires,head,outcome FROM jobs ORDER BY due"
+                        "SELECT repo,number,event,mode,due,expires,head,lint,outcome FROM jobs ORDER BY due"
                     )
                 ]
             )

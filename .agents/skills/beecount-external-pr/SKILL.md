@@ -5,7 +5,7 @@ description: 审查与收口 BeeCount 家族三仓（App/Cloud/Web）外部贡�
 
 # BeeCount 外部 PR 审查与收口
 
-默认执行 Issue Skill 的 [自动收口策略](../beecount-issue-triage/references/auto-decision-policy.md)。外部 PR 先自动判断是否值得收，再按推荐范围继续合规检查和深审。`Needs you` 只保留给安全、不可逆数据风险、证据冲突或明确真人接管。
+默认执行 Issue Skill 的 [自动收口策略](../beecount-issue-triage/references/auto-decision-policy.md)。外部 PR 的当前提交通过 GitHub PR Lint 后才开始自动评审。先判断是否值得收，再核对证据和代码。`Needs you` 只保留给安全、不可逆数据风险、证据冲突或明确真人接管。
 
 适用仓库：`app`（`TNT-Likely/BeeCount`）、`cloud`（`TNT-Likely/BeeCount-Cloud`）、`web`（`TNT-Likely/BeeCount-Website`）的**外部贡献者 PR**。维护者自家 PR 与最终 Squash Merge 走 [BeeCount PR](../beecount-pr/SKILL.md)。
 
@@ -14,43 +14,35 @@ description: 审查与收口 BeeCount 家族三仓（App/Cloud/Web）外部贡�
 ## Pre-flight：确定性预检与上下文
 
 ```sh
-python3 scripts/triage/precheck.py --repo <r> --type pr --number <N> --event <opened|pushed|comment> --debounce-seconds 240 --json
+python3 scripts/triage/precheck.py --repo <r> --type pr --number <N> --event <opened|pushed|comment> --json
 python3 scripts/triage/collect_context.py --repo <r> --type pr --number <N> --output <context_path>
 ```
 
-- `precheck.py` 退出码约定：`10`（`skip`，自家 PR / 私有接手名单 / 维护者或机器人评论）直接结束；`11`（`defer`，未满 4 分钟防抖窗口）暂缓待作者改完再查；`0` 继续处理。
+- 先执行预检。退出码 10 跳过自家 PR、私有接手名单和维护者或机器人评论。退出码 11 等待当前 PR Lint 通过。仅在退出码 0 且 `action=proceed` 时收集上下文。
 - 若 `precheck.py` 返回 `action: "escalate_human"`（已达 2 轮实质 AI 评审，或作者明确要求维护者人工介入）：**立即跳过自动评审，直达 Stage 3**。
 - 若复核期间 PR 已被维护者合并：不发任何公开评论，仅按文件 blob 核对落库内容与预期一致并留档。
 
-### Orca 自动复查
+### Orca 自动评审
 
-- 三仓事件入口给上面的预检命令加 `--queue-pr`。PR 返回 `queued`（退出码 11）即已持久化。Issue 仍即时处理。重复推送或评论会更新同一条任务，并让旧的领取凭据失效。普通只读预检不写队列。
-- 只配置一条三仓共用的定时自动化，每两分钟用 `python3 scripts/triage/pr_recheck.py ready` 做本地预检。只有返回 0 才唤醒模型，使用新会话和 `--results-to none`。每次先运行 `python3 scripts/triage/pr_recheck.py claim`，只审返回的这一条。最多两条并行，领取超过一小时可重新领取。
-- 领取时重新读取 GitHub 并执行上述预检。`idle`、`skip`、`defer` 直接结束，脚本已处理延期或跳过。`escalate_human` 转 Stage 3。`proceed` 先收集上下文，核准 `head_sha` 再执行 Stage 0–2。
-- 领取后每次调用 `publish.py --apply` 的对应子命令都必须附加 `--claim <claim> --ref <完整 head_sha>`，不得向外透露领取凭据。发布前会再次校验提交和资格。人工指定的补审范围优先，`mode=review-only` 只为核实的实质问题发正式 Review，禁止模板催促、标签、关闭或合并。`mode=internal` 仅本地留档。无问题时静默留档，不发通过评论。
+- 三仓共用一条每分钟执行的自动化。预检命令为 `python3 scripts/triage/pr_recheck.py ready --sync`，确保 PATH 能找到已登录的 gh。首次成功读取各仓只记录现有外部 PR 基线，历史 PR 仅按明确范围补录。后续发现新建、重开、草稿转正或新提交时自动入队，无需另开 PR 创建和推送会话。Issue 继续即时分流。PR 评论入口使用 `precheck.py --queue-pr` 持久化，返回 `queued` 后结束。
+- 脚本按仓库、PR 和当前提交核对 GitHub 的 `pull_request_target` 工作流 `.github/workflows/pr-lint.yml`。最新运行和其中的 `lint` 作业都必须成功。其他工作流不影响准入。缺失、未完成、取消、跳过、失败或查询异常均留队复查，作者只改标题或正文也能在通过后自动继续。没有固定等待时间。
+- 预检返回 0 才启动新会话，使用 `--results-to none`。第一步执行 `python3 scripts/triage/pr_recheck.py claim`，只处理这一条，最多两条并行，超时一小时可回收。新活动会使旧凭据失效。不要用手动运行来测试定时预检。
+- 领取时重新读取 GitHub。`idle`、`skip`、`defer` 直接结束，`escalate_human` 转 Stage 3。`proceed` 且 `pr_lint=success` 时收集上下文，核准 `head_sha` 再执行 Stage 0–2。
+- 领取后每次调用 `publish.py --apply` 的对应子命令都必须附加 `--claim <claim> --ref <完整 head_sha>`，不得向外透露领取凭据。发布前会再次校验提交、最新 PR Lint 和评审资格。人工指定的补审范围优先，`mode=review-only` 只为核实的实质问题发正式 Review，禁止模板催促、标签、关闭或合并。`mode=internal` 仅本地留档。无问题时静默留档，不发通过评论。
 - 在机器人私有目录 `reviews/<repo>-pr-<N>/` 留下针对本次提交的依据和结论。处理完运行 `python3 scripts/triage/pr_recheck.py finish --claim <claim> --outcome <结果>`。可选 `clean`、`reviewed`、`findings`（仅内部发现）、`needs-info`、`closed`、`handoff`。遇到网络异常、验证未完成或提交变化用 `retry`。旧凭据已失效则停止，保留新任务。
 - `python3 scripts/triage/pr_recheck.py status` 查看待审及处理结果。补审只针对明确选定的编号，命令为 `python3 scripts/triage/pr_recheck.py backfill --repo <r> --mode <internal|review-only> <N> ...`。重复补录不会覆盖现有任务。
 
-## Stage 0：合理性与准入审查（永远先于模板 Lint！）
+## Stage 0：通过 PR Lint 后判断合理性
 
-详规与模板见 [合理性准入闸门](references/rationality-gate.md)。先判断“值不值得收”，再谈模板规范：
+详规与模板见 [合理性准入闸门](references/rationality-gate.md)。先核对现有实现和需求范围。
 
 1. **Verdict A（明确拒绝 → 自动关闭）**：`main` 已有等价功能（须源码实证并附入口）、100% 命中 [设计守门与先例](../beecount-issue-triage/references/design-guards.md) 中已公开 `wontfix` 决策且无新论据、或明显重复/垃圾 PR → `verify_draft.py` 校验后执行 `publish.py close --type pr --reason wontfix|duplicate --body-file <draft> --apply`。
 2. **Verdict B（硬闸门 → 暂停并只问一次）**：命中现行安全漏洞、凭据泄露、不可逆数据风险、无法安全回滚的破坏性迁移、证据冲突，或维护者 / 作者明确要求真人接管 → **停止自动深审**，发布最小必要说明并创建一张决策卡。
 3. **Verdict C（自动放行 → 进入 Stage 1）**：修复已确认 Bug、实现已确认或自动规划的 `S1/S2/S3/S4` Issue，或清晰的文档/翻译/构建/小修。`S3/S4` 仍按三端契约、兼容边界和推荐范围审查，不再因为复杂度标签单独暂停。
 
-## Stage 1：外部贡献者分级合规快检（`pr_lint.py`）
+## Stage 1：按风险核对证据
 
-```sh
-python3 scripts/triage/pr_lint.py --repo <r> --number <N> --json   # 需直接生成中文缺项草稿可加 --markdown
-```
-
-按 [评审与收口规范](references/review-and-polish.md) 的 Tier S / A / B 分级标准核对，**严禁**拿内部重型 Agent 验收清单苛责外部人类作者。
-
-- 若该 PR 已有维护者正式 Review，不再挂或更新机器人缺项清单（保持一线声音），直接进 Stage 2。
-- 存在合理缺项：校验后 `publish.py comment --marker "<!-- beecount-pr-lint-bot -->" --apply`（原地幂等更新，末行 `🤖 自动分析，未人工复核`）。注：GitHub Actions `pr-lint.yml` 在 Stage 0 完成前仅输出 Check 红绿灯与 Job Summary、不抢先发评论；一旦 Stage 1 发出该标记评论，作者后续编辑 PR 标题/正文时 `pr-lint.yml` 会秒级原地刷新并在通过后自动清评摘标。
-- 作者写明了合理豁免（如纯新增页面无“旧界面”截图、单平台作者无法跑另一端模拟器）：尊重豁免并直接进入 Stage 2，将豁免前提记作深审待核项。
-- 合规通过：`publish.py comment --marker "<!-- beecount-pr-lint-bot -->" --delete-marker --apply` 清理旧清单（不发“合规通过”空评），无缝进入 Stage 2。
+GitHub PR Lint 已确认基础规范。按照 [评审与收口规范](references/review-and-polish.md) 的 Tier S / A / B 核实变更范围和自测证据。App 的本地 `pr_lint.py` 可辅助核对，Cloud 和 Web 以各自仓库的工作流为准。提示项和合理豁免不阻塞深审，不重复催模板、打标签或发通过评论。若最新检查状态发生变化，停止本轮并交回队列。
 
 ## Stage 2：分级深审、事实核验与自动发布
 
