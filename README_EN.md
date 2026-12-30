@@ -285,6 +285,7 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 
 > ⚠️ Community third-party projects — not official; evaluate before use.
 
+- [BeeFloat](https://github.com/SoNazale/BeeFloat) — Android floating-button bookkeeping companion that captures and shares screenshots directly with BeeCount, with Shizuku and MediaProjection support.
 - [BeeCount-Cloud-Worker](https://github.com/WuBarlynn/BeeCount-Cloud-Worker) — Community port of BeeCount Cloud to Cloudflare Workers; self-host your sync service with one command.
 - [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — Community category packs (100 / 181 categories, importable) and AI screenshot bookkeeping prompts.
 
