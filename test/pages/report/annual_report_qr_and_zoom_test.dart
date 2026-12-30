@@ -47,6 +47,7 @@ Future<Uint8List> _solidPng(int width, int height, Color color) async {
 class _FakeWebViewController extends PlatformWebViewController {
   _FakeWebViewController(super.params) : super.implementation();
   late JavaScriptChannelParams channel;
+  final scripts = <String>[];
 
   void emit(String message) =>
       channel.onMessageReceived(JavaScriptMessage(message: message));
@@ -64,7 +65,8 @@ class _FakeWebViewController extends PlatformWebViewController {
   @override
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {}
   @override
-  Future<void> runJavaScript(String javaScript) async {}
+  Future<void> runJavaScript(String javaScript) async =>
+      scripts.add(javaScript);
 }
 
 class _FakeDelegate extends PlatformNavigationDelegate {
@@ -413,6 +415,24 @@ void main() {
 
       platform.current.emit('ready');
       await tester.pump();
+      // App mode reveals amounts by default and bypasses the WebView keepsake
+      // modal so "Preview star map" opens our single dark preview directly.
+      expect(platform.current.scripts.single,
+          contains('applySecret(false)'));
+      expect(platform.current.scripts.single,
+          contains('closePoster'));
+      expect(platform.current.scripts.single,
+          contains('setAnnualActive(true)'));
+      // Backgrounding must NOT force-click #hide to re-mask amounts.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(platform.current.scripts.last,
+          isNot(contains("getElementById('hide').click()")));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(platform.current.scripts.last,
+          contains('__beeAppSyncSecret'));
+
       platform.current.emit(dataUrl);
       for (var i = 0;
           i < 80 && find.byType(BeeAnnualPosterPreview).evaluate().isEmpty;
