@@ -29,7 +29,7 @@ from pr_lifecycle import (
     run_lock,
     sync_run_metadata,
 )
-from qa_resources import prune_run_build_artifacts
+from qa_resources import prune_run_build_artifacts, resolve_qa_temp_dir
 from qa_scheduler import acquire_step_lease, record_metric
 
 APP_ID = 'com.tntlikely.beecount.qa.dev.debug'
@@ -193,7 +193,7 @@ def prepare_new(args, *, app_repo=None):
     reason = getattr(args, 'reason', None)
     profile = getattr(args, 'device_profile', None) or DEFAULT_PROFILE
     registry_repo = default_registry_repo(getattr(args, 'registry_repo', None))
-    root = Path(tempfile.mkdtemp(prefix='beecount-android-qa-')).resolve()
+    root = Path(tempfile.mkdtemp(prefix='beecount-android-qa-', dir=resolve_qa_temp_dir())).resolve()
     root.chmod(0o700)
     (root / '.qa-owner').write_text(root.name)
     with run_lock(root):

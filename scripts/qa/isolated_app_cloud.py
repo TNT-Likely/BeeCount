@@ -40,6 +40,7 @@ from qa_resources import (
     ios_flutter_payload_info,
     merge_external_build_dirs,
     prune_run_build_artifacts,
+    resolve_qa_temp_dir,
     sha256_file,
 )
 from qa_scheduler import acquire_step_lease, record_metric
@@ -497,7 +498,7 @@ def prepare(args):
 def prepare_new(args, *, app_repo=None):
     app_repo = Path(app_repo or getattr(args, 'app_repo', None) or PROJECT).expanduser().resolve()
     skill_source, skill_identity = read_skill_identity(args)
-    root = Path(tempfile.mkdtemp(prefix='beecount-qa-')).resolve()
+    root = Path(tempfile.mkdtemp(prefix='beecount-qa-', dir=resolve_qa_temp_dir())).resolve()
     root.chmod(0o700)
     run_id = root.name
     (root / '.qa-owner').write_text(run_id)
@@ -635,6 +636,18 @@ def prepare_cloud(args, root, run_id, skill_source, skill_identity, *,
 def resolve_device_type(profile='iphone'):
     if profile == 'iphone':
         return 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro'
+    if profile == 'iphone-duo':
+        raw = json.loads(command(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))
+        types = raw.get('devicetypes', [])
+        available = {item.get('identifier') for item in types}
+        duo = 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo'
+        if duo in available:
+            return duo
+        for item in types:
+            ident = item.get('identifier', '')
+            if 'SimDeviceType.iPhone' in ident and 'Duo' in ident:
+                return ident
+        raise ValueError('No iPhone Duo simulator device type available on this host')
     if profile == 'ipad':
         raw = json.loads(command(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))
         types = raw.get('devicetypes', [])
@@ -1592,8 +1605,8 @@ def main():
     parser.add_argument('--skill-dir', help='QA skill directory; defaults to the App project .agents/skills')
     parser.add_argument('--skill-repo', help='Legacy skill repository lookup; prefer the project default or --skill-dir')
     parser.add_argument('--runtime', default='com.apple.CoreSimulator.SimRuntime.iOS-26-5')
-    parser.add_argument('--device-profile', choices=('iphone', 'ipad'), default='iphone',
-                        help='iOS simulator profile (iphone default; ipad for iPad multitasking QA)')
+    parser.add_argument('--device-profile', choices=('iphone', 'ipad', 'iphone-duo'), default='iphone',
+                        help='iOS simulator profile (iphone default; ipad or iphone-duo for large/foldable QA)')
     parser.add_argument('--flutter', default=shutil.which('flutter'))
     add_round_arguments(parser)
     args = parser.parse_args()

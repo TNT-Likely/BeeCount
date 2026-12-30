@@ -493,7 +493,7 @@ class IsolationTests(unittest.TestCase):
                 open_app_only.assert_called_once()
                 run_fn.assert_not_called()
 
-    def test_resolve_device_type_supports_iphone_and_ipad_profiles(self):
+    def test_resolve_device_type_supports_iphone_ipad_and_duo_profiles(self):
         self.assertEqual(
             qa.resolve_device_type('iphone'),
             'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro',
@@ -501,6 +501,7 @@ class IsolationTests(unittest.TestCase):
         fake_types = json.dumps({
             'devicetypes': [
                 {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro'},
+                {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo'},
                 {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB'},
                 {'identifier': 'com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4'},
             ]
@@ -510,8 +511,33 @@ class IsolationTests(unittest.TestCase):
                 qa.resolve_device_type('ipad'),
                 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB',
             )
+            self.assertEqual(
+                qa.resolve_device_type('iphone-duo'),
+                'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo',
+            )
         with self.assertRaises(ValueError):
             qa.resolve_device_type('unknown-profile')
+
+    def test_resolve_qa_temp_dir_prefers_devssd_and_falls_back_offline(self):
+        import qa_resources
+
+        with tempfile.TemporaryDirectory() as directory:
+            fake_ssd = Path(directory) / 'DevSSD'
+            fake_ssd.mkdir()
+            with patch.dict(qa.os.environ, {'BEECOUNT_QA_TMPDIR': ''}, clear=False):
+                # Offline when anchor is absent
+                self.assertIsNone(qa_resources.resolve_qa_temp_dir(devssd_root=fake_ssd))
+                # Online when anchor exists -> temp/agent-workspaces
+                (fake_ssd / '.devssd-anchor').write_text('ok')
+                resolved = qa_resources.resolve_qa_temp_dir(devssd_root=fake_ssd)
+                self.assertEqual(resolved, str((fake_ssd / 'temp/agent-workspaces').resolve()))
+                self.assertTrue(Path(resolved).is_dir())
+            custom = Path(directory) / 'custom-tmp'
+            with patch.dict(qa.os.environ, {'BEECOUNT_QA_TMPDIR': str(custom)}, clear=False):
+                self.assertEqual(
+                    qa_resources.resolve_qa_temp_dir(devssd_root=fake_ssd),
+                    str(custom.resolve()),
+                )
 
 
 if __name__ == '__main__':

@@ -11,9 +11,30 @@ import subprocess
 import time
 
 DEFAULT_DERIVED_DATA_ROOT = Path.home() / 'Library/Developer/Xcode/DerivedData'
+DEVSSD_ROOT = Path('/Volumes/DevSSD')
+DEVSSD_ANCHOR_NAME = '.devssd-anchor'
 FRAMEWORK_RELPATH = Path('Frameworks/App.framework')
 KERNEL_BLOB_RELPATH = FRAMEWORK_RELPATH / 'flutter_assets/kernel_blob.bin'
 APP_BINARY_RELPATH = FRAMEWORK_RELPATH / 'App'
+
+
+def resolve_qa_temp_dir(
+    zone: str = 'agent-workspaces',
+    *,
+    devssd_root: Path = DEVSSD_ROOT,
+) -> str | None:
+    """Route heavy QA sandboxes to DevSSD/temp when online, falling back to OS temp."""
+    explicit = os.environ.get('BEECOUNT_QA_TMPDIR', '').strip()
+    if explicit:
+        target = Path(explicit).expanduser()
+        target.mkdir(parents=True, exist_ok=True)
+        return str(target.resolve())
+    root = Path(devssd_root)
+    if (root / DEVSSD_ANCHOR_NAME).is_file():
+        target = root / 'temp' / zone
+        target.mkdir(parents=True, exist_ok=True)
+        return str(target.resolve())
+    return None
 
 
 def sha256_file(path: Path) -> str:
