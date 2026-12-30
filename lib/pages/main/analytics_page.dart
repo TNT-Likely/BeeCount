@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/pickers/wheel_date_picker.dart';
 import '../../services/export/share_poster_service.dart';
 import '../../utils/month_range.dart';
@@ -24,6 +25,120 @@ class AnalyticsPage extends ConsumerStatefulWidget {
 class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
     with _AnalyticsActions {
   final _results = <Object, Map<String, AnalyticsResult>>{};
+  Object? _lastParallelSyncKey;
+
+  String? _parallelPeriodLabel(
+      String scope, DateTime month, AnalyticsResult data) {
+    if (scope == 'all') return null;
+    if (scope == 'year') return '${month.year}';
+    if (scope == 'custom') {
+      return formatCustomRangeLabel(
+          data.start, data.end.subtract(const Duration(days: 1)));
+    }
+    return '${month.year}.${month.month.toString().padLeft(2, '0')}';
+  }
+
+  void _scheduleParallelDefaultSync(
+    AnalyticsResult data, {
+    required int ledgerId,
+    required String scope,
+    required String type,
+    required DateTime month,
+  }) {
+    final syncKey = (ledgerId, scope, type, month, data);
+    if (_lastParallelSyncKey == syncKey) return;
+    _lastParallelSyncKey = syncKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ws = ParallelWorkspaceScope.readOf(context);
+      if (ws == null ||
+          !ws.isParallel ||
+          ws.paneRole != ParallelPaneRole.primary) {
+        return;
+      }
+      if (ledgerId != ref.read(currentLedgerIdProvider) ||
+          scope != _scope ||
+          type != _type ||
+          month != ref.read(selectedMonthProvider)) {
+        return;
+      }
+      _syncParallelDefaultSelection(
+        data,
+        ledgerId: ledgerId,
+        scope: scope,
+        type: type,
+        month: month,
+      );
+    });
+  }
+
+  void _syncParallelDefaultSelection(
+    AnalyticsResult data, {
+    required int ledgerId,
+    required String scope,
+    required String type,
+    required DateTime month,
+  }) {
+    final notifier = ref.read(parallelInsightsSelectionProvider.notifier);
+    final current = notifier.state;
+    final startDate = scope == 'all' ? null : data.start;
+    final endDate = scope == 'all' ? null : data.end;
+
+    AnalyticsCategory? top;
+    if (type != 'balance') {
+      for (final category in data.categories) {
+        if (category.id == null) continue;
+        if (top == null || category.total > top.total) {
+          top = category;
+        }
+      }
+    }
+
+    if (type == 'balance' ||
+        data.empty ||
+        data.categories.isEmpty ||
+        top == null) {
+      if (current != null &&
+          (!current.userSelected ||
+              current.ledgerId != ledgerId ||
+              current.scope != scope ||
+              current.type != type ||
+              current.startDate != startDate ||
+              current.endDate != endDate)) {
+        notifier.state = null;
+      }
+      return;
+    }
+
+    final sameContext = current != null &&
+        current.ledgerId == ledgerId &&
+        current.scope == scope &&
+        current.type == type &&
+        current.startDate == startDate &&
+        current.endDate == endDate;
+    if (sameContext) {
+      final existsInData = data.categories.any(
+        (category) =>
+            category.id == current.categoryId ||
+            category.subCategories.any((sub) => sub.id == current.categoryId),
+      );
+      if (existsInData) return;
+    }
+
+    notifier.state = ParallelInsightsSelection(
+      categoryId: top.id!,
+      categoryName: top.name,
+      ledgerId: ledgerId,
+      scope: scope,
+      type: type,
+      directOnly: false,
+      startDate: startDate,
+      endDate: endDate,
+      periodLabel: _parallelPeriodLabel(scope, month, data),
+      selectionKey: '${top.id}',
+      userSelected: false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,22 +176,14 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
         return result;
       });
     }
-    final windowLayout = BeeWindowScope.layoutOf(context);
-    final adaptiveConfig = BeeWindowScope.configOf(context);
-    final dualPane = windowLayout.resolveDualPane(
-      minPrimaryWidth: 320,
-      minSecondaryWidth: 360,
-      minHeight: 480,
-      enabled: adaptiveConfig.insightsDualPane,
-    );
+    final isParallelPrimary = ParallelWorkspaceScope.isPrimaryPaneOf(context);
+    if (!isParallelPrimary) {
+      _lastParallelSyncKey = null;
+    }
     return V4PageScaffold(
-        widthPolicy: BeePageWidthPolicy.fullWidth,
-        body: BeeActivePane(
-          avoidPartition: !dualPane.physicalSplit,
-          maxWidth: dualPane.isDualPane
-              ? (dualPane.physicalSplit ? null : dualPane.maxTotalWidth)
-              : 840,
-          child: LayoutBuilder(builder: (context, bounds) {
+        widthPolicy: BeePageWidthPolicy.comfortable,
+        maxContentWidth: 840,
+        body: LayoutBuilder(builder: (context, bounds) {
             final compact = bounds.hasBoundedWidth
                 ? bounds.maxWidth < 350
                 : MediaQuery.sizeOf(context).width < 350;
@@ -106,19 +213,18 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                             return;
                           }
                           final data = views[type];
-                          await Navigator.push(
+                          await ParallelWorkspaceScope.openDetail<void>(
                               context,
-                              MaterialPageRoute<void>(
-                                  builder: (_) => AIChatPage(view: {
-                                        if (data != null) ...{
-                                          'source': 'insights',
-                                          'ledgerId': id,
-                                          'scope': scope,
-                                          'flow': type,
-                                          'start': data.start.toIso8601String(),
-                                          'end': data.end.toIso8601String(),
-                                        }
-                                      })));
+                              (_) => AIChatPage(view: {
+                                    if (data != null) ...{
+                                      'source': 'insights',
+                                      'ledgerId': id,
+                                      'scope': scope,
+                                      'flow': type,
+                                      'start': data.start.toIso8601String(),
+                                      'end': data.end.toIso8601String(),
+                                    }
+                                  }));
                         }),
                     BeeIconButton(
                         label: l.sharePosterShare,
@@ -166,19 +272,28 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                           return const Center(
                               child: CircularProgressIndicator());
                         }
-                        final isPaged = _scope == 'month' || _scope == 'year';
-                        return AnalyticsContent(
-                            data: snapshot.requireData[_type]!,
+                        final currentData = snapshot.requireData[_type]!;
+                        if (isParallelPrimary) {
+                          _scheduleParallelDefaultSync(
+                            currentData,
+                            ledgerId: id,
                             scope: _scope,
                             type: _type,
                             month: month,
-                            dualPane: dualPane,
+                          );
+                        }
+                        final isPaged = _scope == 'month' || _scope == 'year';
+                        return AnalyticsContent(
+                            data: currentData,
+                            scope: _scope,
+                            type: _type,
+                            month: month,
                             onTypeChanged: _selectType,
-                            onAnnual: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                    builder: (_) => AnnualReportPage(
-                                        initialYear: month.year))),
+                            onAnnual: () =>
+                                ParallelWorkspaceScope.openDetail<void>(
+                                    context,
+                                    (_) => AnnualReportPage(
+                                        initialYear: month.year)),
                             onShare: _share,
                             onPeriod:
                                 _scope == 'all' ? null : _showPeriodPicker,
@@ -188,8 +303,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                             onNext: _canGoNext ? () => _movePeriod(1) : null);
                       }))
             ]);
-          }),
-        ));
+          }));
   }
 }
 

@@ -9,6 +9,97 @@ import 'package:flutter/widgets.dart';
 /// multitasking sizes.
 enum BeeWindowWidthClass { compact, medium, expanded }
 
+/// Computed layout metrics for the top-level Parallel Pages ("平行视界")
+/// workspace: Left Navigation Rail + intact Primary (Master) page + independent
+/// Secondary (Detail/Workspace) page, avoiding physical vertical hinges and
+/// collapsing cleanly to the classic single-pane phone layout on narrow or
+/// short screens.
+@immutable
+class BeeParallelLayout {
+  const BeeParallelLayout.single()
+      : isParallel = false,
+        physicalSplit = false,
+        railWidth = 0,
+        paneGap = 0,
+        outerInset = 0,
+        primaryWidth = 0,
+        secondaryWidth = 0,
+        maxTotalWidth = double.infinity,
+        railBounds = null,
+        primaryBounds = null,
+        secondaryBounds = null;
+
+  const BeeParallelLayout.continuous({
+    required this.railWidth,
+    required this.paneGap,
+    required this.outerInset,
+    required this.primaryWidth,
+    required this.secondaryWidth,
+    required this.maxTotalWidth,
+  })  : isParallel = true,
+        physicalSplit = false,
+        railBounds = null,
+        primaryBounds = null,
+        secondaryBounds = null;
+
+  const BeeParallelLayout.physical({
+    required this.railWidth,
+    required this.outerInset,
+    required Rect this.railBounds,
+    required Rect this.primaryBounds,
+    required Rect this.secondaryBounds,
+  })  : isParallel = true,
+        physicalSplit = true,
+        paneGap = 0,
+        primaryWidth = 0,
+        secondaryWidth = 0,
+        maxTotalWidth = double.infinity;
+
+  final bool isParallel;
+  final bool physicalSplit;
+  final double railWidth;
+  final double paneGap;
+  final double outerInset;
+  final double primaryWidth;
+  final double secondaryWidth;
+  final double maxTotalWidth;
+
+  /// Root-window bounds for physical vertical-hinge foldables.
+  final Rect? railBounds;
+  final Rect? primaryBounds;
+  final Rect? secondaryBounds;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BeeParallelLayout &&
+      isParallel == other.isParallel &&
+      physicalSplit == other.physicalSplit &&
+      railWidth == other.railWidth &&
+      paneGap == other.paneGap &&
+      outerInset == other.outerInset &&
+      primaryWidth == other.primaryWidth &&
+      secondaryWidth == other.secondaryWidth &&
+      maxTotalWidth == other.maxTotalWidth &&
+      railBounds == other.railBounds &&
+      primaryBounds == other.primaryBounds &&
+      secondaryBounds == other.secondaryBounds;
+
+  @override
+  int get hashCode => Object.hash(
+        isParallel,
+        physicalSplit,
+        railWidth,
+        paneGap,
+        outerInset,
+        primaryWidth,
+        secondaryWidth,
+        maxTotalWidth,
+        railBounds,
+        primaryBounds,
+        secondaryBounds,
+      );
+}
+
 /// Computed layout metrics for a primary/secondary dual-pane presentation.
 @immutable
 class BeeDualPaneMetrics {
@@ -210,6 +301,115 @@ class BeeWindowLayout {
       return activePane;
     }
     return _select(panes, anchor, activePane?.bounds, Size.zero) ?? activePane;
+  }
+
+  /// Evaluates whether the top-level app shell should render the Parallel Pages
+  /// ("平行视界") workspace: Left Navigation Rail + intact Primary page +
+  /// independent Secondary sub-page Navigator.
+  ///
+  /// - Requires [minHeight] (default 480dp) so landscape short phones keep the
+  ///   single-pane short-screen layout.
+  /// - On physical vertical-hinge foldables, anchors the rail and primary page
+  ///   strictly inside the left physical half (clear of the hinge) and the
+  ///   secondary page strictly inside the right physical half.
+  /// - On continuous wide windows (iPad portrait/landscape, unfolded iPhone Duo
+  ///   and Android foldables), activates at [minContinuousWidth] (default 680dp).
+  BeeParallelLayout resolveParallelLayout({
+    double minContinuousWidth = 680,
+    double minHeight = 480,
+    double maxTotalWidth = 1220,
+    double hingeMargin = 8,
+    bool enabled = true,
+  }) {
+    if (!enabled || windowBounds.isEmpty) {
+      return const BeeParallelLayout.single();
+    }
+    if (hasVerticalSplit) {
+      final p0 = panes[0];
+      final p1 = panes[1];
+      final c0 = hingeClearedSafeBounds(p0, hingeMargin: hingeMargin);
+      final c1 = hingeClearedSafeBounds(p1, hingeMargin: hingeMargin);
+      const railW = 56.0;
+      const inset = 6.0;
+      const railGap = 6.0;
+      final leftAvail = c0.width - inset - railW - railGap;
+      final rightAvail = c1.width - inset;
+      if (leftAvail >= 260 &&
+          rightAvail >= 280 &&
+          math.min(c0.height, c1.height) >= minHeight) {
+        final top = math.max(c0.top, c1.top) + inset;
+        final bottom = math.min(c0.bottom, c1.bottom) - inset;
+        if (bottom - top >= minHeight - inset * 2) {
+          final railRect = Rect.fromLTRB(
+            c0.left + inset,
+            top,
+            c0.left + inset + railW,
+            bottom,
+          );
+          final primaryRect = Rect.fromLTRB(
+            railRect.right + railGap,
+            top,
+            c0.right,
+            bottom,
+          );
+          final secondaryRect = Rect.fromLTRB(
+            c1.left,
+            top,
+            c1.right - inset,
+            bottom,
+          );
+          return BeeParallelLayout.physical(
+            railWidth: railW,
+            outerInset: inset,
+            railBounds: railRect,
+            primaryBounds: primaryRect,
+            secondaryBounds: secondaryRect,
+          );
+        }
+      }
+      return const BeeParallelLayout.single();
+    }
+    if (!isPartitioned && activePane != null) {
+      final safe = activePane!.safeBounds;
+      if (safe.width >= minContinuousWidth && safe.height >= minHeight) {
+        final cappedWidth = math.min(safe.width, maxTotalWidth);
+        final outerInset = cappedWidth >= 960
+            ? 12.0
+            : cappedWidth >= 780
+                ? 10.0
+                : 8.0;
+        final railW = cappedWidth >= 900
+            ? 64.0
+            : cappedWidth >= 780
+                ? 58.0
+                : 56.0;
+        final paneGap = cappedWidth >= 960
+            ? 12.0
+            : cappedWidth >= 780
+                ? 10.0
+                : 8.0;
+        final railGap = paneGap;
+        final panesAvail =
+            cappedWidth - outerInset * 2 - railW - railGap - paneGap;
+        if (panesAvail >= 560) {
+          final minPane = panesAvail >= 640 ? 320.0 : 280.0;
+          final maxLeft = math.min(420.0, panesAvail - minPane);
+          final primaryW = (panesAvail * 0.455)
+              .clamp(minPane, math.max(minPane, maxLeft))
+              .toDouble();
+          final secondaryW = panesAvail - primaryW;
+          return BeeParallelLayout.continuous(
+            railWidth: railW,
+            paneGap: paneGap,
+            outerInset: outerInset,
+            primaryWidth: primaryW,
+            secondaryWidth: secondaryW,
+            maxTotalWidth: maxTotalWidth,
+          );
+        }
+      }
+    }
+    return const BeeParallelLayout.single();
   }
 
   /// Evaluates whether a page can present a dual-pane layout either across a

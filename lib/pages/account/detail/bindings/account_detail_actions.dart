@@ -33,8 +33,10 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
   void _closeAfterDelete() {
     if (widget.embedded) {
       widget.onClose?.call();
-    } else {
+    } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop(true);
+    } else if (ref.read(parallelSelectedAccountIdProvider) == c.account.id) {
+      ref.read(parallelSelectedAccountIdProvider.notifier).state = null;
     }
   }
 

@@ -22,6 +22,7 @@ import '../../../../utils/transaction_edit_utils.dart';
 import '../../../../utils/format_money.dart';
 import 'transaction_receipt_dialog.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 import 'transaction_detail_data.dart';
 
@@ -50,12 +51,22 @@ class _TransactionDetailControlsState
           ledgerId: _movedLedgerId ?? widget.ledgerId);
   void _refresh() => ref.invalidate(transactionDetailDataProvider(request));
 
+  void _clearParallelSelectionIfMatching() {
+    final scope = ParallelWorkspaceScope.readOf(context);
+    if (scope != null &&
+        scope.isParallel &&
+        scope.paneRole == ParallelPaneRole.secondary &&
+        ref.read(parallelSelectedTransactionIdProvider) ==
+            widget.transactionId) {
+      ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+    }
+  }
+
   Future<void> _open(Widget page) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await Navigator.push(
-          context, MaterialPageRoute<void>(builder: (_) => page));
+      await ParallelWorkspaceScope.openDetail<void>(context, (_) => page);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -76,6 +87,7 @@ class _TransactionDetailControlsState
           await loadTransactionDetail(ref.read(repositoryProvider), request);
       if (!mounted) return;
       if (data == null) {
+        _clearParallelSelectionIfMatching();
         _refresh();
         return;
       }
@@ -124,11 +136,40 @@ class _TransactionDetailControlsState
               ? BeeEmptyState(title: l.aiChatTransactionNotFound)
               : _content(context, value, hidden));
     }
+    final isSecondaryPane = ParallelWorkspaceScope.isSecondaryPaneOf(context);
+    final hideBack = ParallelWorkspaceScope.shouldHideBackButton(context);
+    if (isSecondaryPane) {
+      ref.listen<AsyncValue<TransactionDetailData?>>(
+        transactionDetailDataProvider(request),
+        (previous, next) {
+          if (next is AsyncData<TransactionDetailData?> &&
+              next.value == null &&
+              ref.read(parallelSelectedTransactionIdProvider) ==
+                  widget.transactionId) {
+            ref.read(parallelSelectedTransactionIdProvider.notifier).state =
+                null;
+          }
+        },
+      );
+    }
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
           title: l.v4TransactionDetailTitle,
-          leading: const BackButton(),
+          leading: hideBack
+              ? null
+              : BackButton(
+                  onPressed: () {
+                    if (isSecondaryPane &&
+                        ref.read(parallelSelectedTransactionIdProvider) ==
+                            widget.transactionId) {
+                      ref
+                          .read(parallelSelectedTransactionIdProvider.notifier)
+                          .state = null;
+                    }
+                    Navigator.maybePop(context);
+                  },
+                ),
           actions: [
             BeeIconButton(
                 label: hidden ? l.v4AmountsShow : l.v4AmountsHide,

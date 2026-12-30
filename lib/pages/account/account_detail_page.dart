@@ -9,6 +9,7 @@ import 'detail/bindings/account_detail.dart';
 import 'detail/controllers/account_detail_controller.dart';
 import 'detail/widgets/account_detail_sections.dart';
 import 'detail/widgets/account_reconcile_sheet.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/resources/widgets/detail_period_controls.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../shared/transactions/bindings/transaction_tile.dart';
@@ -111,10 +112,13 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                       ? money(v.abs())
                       : money(v));
               final legacyNotice = c.legacyNotice;
+              final showBack = widget.showBackButton &&
+                  !ParallelWorkspaceScope.shouldHideBackButton(context);
+              final inParallel = ParallelWorkspaceScope.isParallelOf(context);
               final content = Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
-                    leading: widget.showBackButton
+                    leading: showBack
                         ? BackButton(
                             onPressed: widget.embedded
                                 ? widget.onClose
@@ -145,7 +149,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                   17,
                                   4,
                                   17,
-                                  widget.embedded
+                                  !inParallel && widget.embedded
                                       ? MediaQuery.paddingOf(context).bottom +
                                           28
                                       : 28,

@@ -8,8 +8,8 @@ class RecordingHeader extends StatelessWidget {
       required this.labels,
       required this.selectedIndex,
       required this.onChanged,
-      required this.backLabel,
-      required this.onBack,
+      this.backLabel,
+      this.onBack,
       this.moreLabel,
       this.onMore,
       this.height = 50})
@@ -18,8 +18,8 @@ class RecordingHeader extends StatelessWidget {
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
-  final String backLabel;
-  final VoidCallback onBack;
+  final String? backLabel;
+  final VoidCallback? onBack;
   final String? moreLabel;
   final VoidCallback? onMore;
   final double height;
@@ -30,10 +30,13 @@ class RecordingHeader extends StatelessWidget {
       child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            BeeIconButton(
-                label: backLabel,
-                icon: const BeeLineIcon('ChevronLeft', size: 22),
-                onPressed: onBack),
+            if (onBack == null)
+              const SizedBox(width: 44)
+            else
+              BeeIconButton(
+                  label: backLabel ?? '',
+                  icon: const BeeLineIcon('ChevronLeft', size: 22),
+                  onPressed: onBack),
             Expanded(
                 child: Align(
                     alignment: Alignment.bottomCenter,

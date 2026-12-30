@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +47,10 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
   /// 顶部可选溯源提示条（如 AI 语音原文或原始凭证快捷预览条）。
   final Widget? topBanner;
 
+  /// 常驻平行视界（Parallel Pages）Tab 0 右栏根页面时为 true：
+  /// 隐藏返回键、同步左侧账本切换、保存后原地重置并实时滚动首页列表。
+  final bool embeddedInParallelPane;
+
   /// 新建/保存成功后的异步回执（供 AI 任务中心将草稿原子标记为已确认）。
   final Future<void> Function(
     int transactionId, {
@@ -76,6 +81,7 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.initialNativeAmount,
     this.initialAttachments,
     this.topBanner,
+    this.embeddedInParallelPane = false,
     this.onTransactionSaved,
   });
 
@@ -118,7 +124,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   Category? _cardCategory;
   GlobalKey<AmountEditorSheetState> _cardEditorKey =
       GlobalKey<AmountEditorSheetState>();
-  final _transferEditorKey = GlobalKey<TransferFormState>();
+  GlobalKey<TransferFormState> _transferEditorKey =
+      GlobalKey<TransferFormState>();
   final _moreCategoriesFallback = ValueNotifier<VoidCallback?>(null);
   bool _cardReset = false;
   int? _retryTransactionId;
@@ -127,12 +134,18 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
   bool _cardInitFailed = false;
   bool _cardSaving = false;
   bool _homeScrollScheduled = false;
+  bool _draftSyncScheduled = false;
+  int _ledgerSyncGeneration = 0;
+  int? _pendingLedgerId;
   int? _cardInitialAccountId;
   late int _cardLedgerId;
   late DateTime _cardInitialDate;
 
   @override
   void dispose() {
+    if (widget.embeddedInParallelPane) {
+      FocusManager.instance.removeListener(_onFocusChanged);
+    }
     _moreCategoriesFallback.dispose();
     super.dispose();
   }
@@ -147,7 +160,96 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
             ? 2
             : 0;
     _cardLedgerId = ref.read(currentLedgerIdProvider);
+    if (widget.embeddedInParallelPane) {
+      FocusManager.instance.addListener(_onFocusChanged);
+    }
     _initializeCardEditor();
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionEditorPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.embeddedInParallelPane != widget.embeddedInParallelPane) {
+      if (widget.embeddedInParallelPane) {
+        FocusManager.instance.addListener(_onFocusChanged);
+      } else {
+        FocusManager.instance.removeListener(_onFocusChanged);
+      }
+    }
+  }
+
+  void _onFocusChanged() => _scheduleSyncParallelDraft();
+
+  void _clearParallelDraft() {
+    if (!mounted || !widget.embeddedInParallelPane) return;
+    final notifier = ref.read(parallelRecordingDraftProvider.notifier);
+    if (notifier.state != null) {
+      notifier.state = null;
+    }
+  }
+
+  void _scheduleSyncParallelDraft() {
+    if (!mounted || !widget.embeddedInParallelPane || _draftSyncScheduled) {
+      return;
+    }
+    _draftSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _draftSyncScheduled = false;
+      if (mounted) _syncParallelDraft();
+    });
+  }
+
+  void _syncParallelDraft() {
+    if (!mounted || !widget.embeddedInParallelPane) return;
+    if (widget.editingTransactionId != null || widget.isCopy) return;
+    final kind = _selectedType == 1
+        ? 'income'
+        : _selectedType == 2
+            ? 'transfer'
+            : 'expense';
+    final hasDraft = _selectedType == 2
+        ? (_transferEditorKey.currentState?.hasDraftChanges ?? false) ||
+            (_transferEditorKey.currentState?.hasContentToDiscard ?? false)
+        : _cardCategory != null ||
+            _cardDirty ||
+            (_cardEditorKey.currentState?.hasDraftChanges ?? false) ||
+            (_cardEditorKey.currentState?.hasContentToDiscard ?? false);
+    final notifier = ref.read(parallelRecordingDraftProvider.notifier);
+    if (!hasDraft) {
+      if (notifier.state != null) {
+        notifier.state = null;
+      }
+      return;
+    }
+    final nextDraft = ParallelRecordingDraft(
+      kind: kind,
+      categoryId: _selectedType == 2 ? null : _cardCategory?.id,
+      category: _selectedType == 2 ? null : _cardCategory,
+      date: _cardInitialDate,
+      accountId: _selectedType == 2 ? null : _cardInitialAccountId,
+    );
+    final prev = notifier.state;
+    if (prev == null ||
+        prev.kind != nextDraft.kind ||
+        prev.categoryId != nextDraft.categoryId ||
+        prev.date != nextDraft.date ||
+        prev.accountId != nextDraft.accountId) {
+      notifier.state = nextDraft;
+    }
+  }
+
+  void _syncLedgerIfDrifted() {
+    if (!mounted ||
+        !widget.embeddedInParallelPane ||
+        widget.editingTransactionId != null ||
+        widget.isCopy ||
+        _cardSaving) {
+      return;
+    }
+    final currentLedger = ref.read(currentLedgerIdProvider);
+    if (currentLedger != _cardLedgerId && currentLedger != _pendingLedgerId) {
+      unawaited(_changeCardLedger(currentLedger, updateProvider: false));
+    }
   }
 
   Future<void> _initializeCardEditor() async {
@@ -179,6 +281,15 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embeddedInParallelPane &&
+        widget.editingTransactionId == null &&
+        !widget.isCopy) {
+      ref.listen<int>(currentLedgerIdProvider, (previous, next) {
+        if (next == _cardLedgerId || next == _pendingLedgerId) return;
+        if (_cardSaving) return;
+        unawaited(_changeCardLedger(next, updateProvider: false));
+      });
+    }
     final theme = Theme.of(context);
     final cards = BeeCardTheme.fromBrightness(theme.brightness);
     final l10n = AppLocalizations.of(context);
@@ -232,7 +343,22 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
             body: SafeArea(
                 child: AbsorbPointer(
               absorbing: _cardSaving,
-              child: Column(children: [
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerUp: widget.embeddedInParallelPane
+                    ? (_) => _scheduleSyncParallelDraft()
+                    : null,
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: widget.embeddedInParallelPane
+                      ? (_, __) {
+                          _scheduleSyncParallelDraft();
+                          return KeyEventResult.ignored;
+                        }
+                      : null,
+                  child: Column(children: [
+                if (widget.embeddedInParallelPane) const SizedBox(height: 10),
                 RecordingHeader(
                     height: paneHeight < 720
                         ? (paneWidth <= 340 ? 44 : 46)
@@ -243,8 +369,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                       l10n.transferTitle
                     ],
                     selectedIndex: _selectedType,
-                    backLabel: l10n.commonBack,
-                    onBack: () => Navigator.maybePop(context),
+                    backLabel:
+                        widget.embeddedInParallelPane ? null : l10n.commonBack,
+                    onBack: widget.embeddedInParallelPane
+                        ? null
+                        : () => Navigator.maybePop(context),
                     moreLabel: l10n.txFlagMoreOptions,
                     onMore: kind == 'transfer'
                         ? null
@@ -269,10 +398,28 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 onSavingChanged: (saving) {
                                   if (mounted) {
                                     setState(() => _cardSaving = saving);
+                                    if (!saving) _syncLedgerIfDrifted();
                                   }
                                 },
                                 onTransferComplete: () {
                                   _showLatestAfterRecording();
+                                  if (widget.embeddedInParallelPane) {
+                                    setState(() {
+                                      _transferEditorKey =
+                                          GlobalKey<TransferFormState>();
+                                      _cardReset = true;
+                                      _cardDirty = false;
+                                      _retryTransactionId = null;
+                                      _cardInitialDate = DateTime.now();
+                                    });
+                                    _clearParallelDraft();
+                                    showBeeToast(
+                                      context,
+                                      l10n.transactionSavedNextCategory,
+                                      tone: BeeTone.success,
+                                    );
+                                    return;
+                                  }
                                   Navigator.pop(context);
                                 },
                                 onTransferSaved: widget.onTransactionSaved == null
@@ -288,22 +435,35 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                           note: note,
                                           ledgerId: ledgerId,
                                         ),
-                                initialFromAccountId: widget.initialAccountId,
-                                initialToAccountId: widget.initialToAccountId,
+                                initialFromAccountId: _cardReset
+                                    ? null
+                                    : widget.initialAccountId,
+                                initialToAccountId: _cardReset
+                                    ? null
+                                    : widget.initialToAccountId,
                                 editingTransactionId:
                                     widget.editingTransactionId,
-                                initialAmount: widget.initialAmount,
-                                initialNote: widget.initialNote,
-                                initialDate: widget.initialDate,
-                                initialTagIds: widget.initialTagIds,
-                                initialPendingAttachments:
-                                    widget.initialAttachments,
+                                initialAmount:
+                                    _cardReset ? null : widget.initialAmount,
+                                initialNote:
+                                    _cardReset ? null : widget.initialNote,
+                                initialDate:
+                                    _cardReset ? null : widget.initialDate,
+                                initialTagIds:
+                                    _cardReset ? null : widget.initialTagIds,
+                                initialPendingAttachments: _cardReset
+                                    ? null
+                                    : widget.initialAttachments,
                                 initialExcludeFromStats:
                                     widget.initialExcludeFromStats,
                                 initialExcludeFromBudget:
                                     widget.initialExcludeFromBudget,
-                                initialCurrencyCode: widget.initialCurrencyCode,
-                                initialNativeAmount: widget.initialNativeAmount,
+                                initialCurrencyCode: _cardReset
+                                    ? null
+                                    : widget.initialCurrencyCode,
+                                initialNativeAmount: _cardReset
+                                    ? null
+                                    : widget.initialNativeAmount,
                               )
                             : AmountEditorSheet(
                                 key: _cardEditorKey,
@@ -324,10 +484,13 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                     preferredColumns: preferredColumns,
                                     selectedId: _cardCategory?.id,
                                     moreInDetails: _moreCategoriesFallback,
-                                    onSelected: (category) => setState(() {
-                                          _cardCategory = category;
-                                          _cardDirty = true;
-                                        })),
+                                    onSelected: (category) {
+                                      setState(() {
+                                        _cardCategory = category;
+                                        _cardDirty = true;
+                                      });
+                                      _syncParallelDraft();
+                                    }),
                                 moreCategoriesFallback: _moreCategoriesFallback,
                                 canSubmit: _cardCategory != null,
                                 onLedgerChanged:
@@ -376,22 +539,30 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                   } finally {
                                     if (mounted) {
                                       setState(() => _cardSaving = false);
+                                      _syncLedgerIfDrifted();
                                     }
                                   }
                                 }),
               ),
             ]),
+                ),
+              ),
           )),
         );
       }),
     );
   }
 
-  Future<void> _changeCardLedger(int ledgerId) async {
+  Future<void> _changeCardLedger(
+    int ledgerId, {
+    bool updateProvider = true,
+  }) async {
+    _pendingLedgerId = ledgerId;
+    final generation = ++_ledgerSyncGeneration;
     final kind = _selectedType == 1 ? 'income' : 'expense';
     final accountId = await defaultRecordingAccount(ref, kind, ledgerId);
-    if (!mounted) return;
-    ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
+    if (!mounted || generation != _ledgerSyncGeneration) return;
+    _pendingLedgerId = null;
     _moreCategoriesFallback.value = null;
     setState(() {
       _cardLedgerId = ledgerId;
@@ -402,7 +573,12 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _cardInitialDate = DateTime.now();
       _retryTransactionId = null;
       _cardEditorKey = GlobalKey<AmountEditorSheetState>();
+      _transferEditorKey = GlobalKey<TransferFormState>();
     });
+    if (updateProvider && ref.read(currentLedgerIdProvider) != ledgerId) {
+      ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
+    }
+    _clearParallelDraft();
   }
 
   Future<void> _changeType(int index) async {
@@ -460,10 +636,21 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _cardCategory = null;
       _cardDirty = crossesTransfer ? false : hadChanges;
     });
+    if (widget.embeddedInParallelPane) {
+      if (crossesTransfer) {
+        _clearParallelDraft();
+      } else {
+        _scheduleSyncParallelDraft();
+      }
+    }
   }
 
   void _showLatestAfterRecording() {
     if (widget.editingTransactionId != null || _homeScrollScheduled) return;
+    if (widget.embeddedInParallelPane) {
+      ref.read(homeScrollToTopProvider.notifier).state++;
+      return;
+    }
     final route = ModalRoute.of(context);
     if (route == null) return;
     _homeScrollScheduled = true;
@@ -510,7 +697,8 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       updateAppWidget(ref);
     }
     _retryTransactionId = null;
-    if (res.continueAdding && mounted) {
+    final stayOpenAndReset = widget.embeddedInParallelPane || res.continueAdding;
+    if (stayOpenAndReset && mounted) {
       setState(() {
         _cardEditorKey = GlobalKey<AmountEditorSheetState>();
         _cardReset = true;
@@ -519,11 +707,14 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
         _retryTransactionId = null;
         _cardInitialDate = DateTime.now();
       });
+      if (widget.embeddedInParallelPane) {
+        _clearParallelDraft();
+      }
     }
-    if (!res.continueAdding && mounted && Navigator.of(context).canPop()) {
+    if (!stayOpenAndReset && mounted && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
-    if (res.continueAdding && mounted) {
+    if (stayOpenAndReset && mounted) {
       showBeeToast(
         context,
         AppLocalizations.of(context).transactionSavedNextCategory,

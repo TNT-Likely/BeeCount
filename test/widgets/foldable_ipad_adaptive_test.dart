@@ -600,7 +600,8 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('Home switches between single-pane, dual-pane, and p1-only rollback',
+    testWidgets(
+        'Home renders intact single-column layout on iPad and under p1-only rollback without intra-page split',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1024, 768);
@@ -613,16 +614,18 @@ void main() {
           overrides: tabOverrides(),
         ));
         await t.pumpAndSettle();
-        expect(find.byKey(const ValueKey('home-dual-pane')), findsOneWidget);
+        expect(find.byType(BeeHomeLayout), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-dual-pane')), findsNothing);
         expect(t.takeException(), isNull);
 
-        // P1-only rollback disables dual-pane on the exact same iPad viewport.
+        // P1-only rollback keeps Home intact on the exact same iPad viewport.
         await t.pumpWidget(wrapApp(
           const HomePage(),
           overrides: tabOverrides(),
           config: const BeeAdaptiveConfig.p1Only(),
         ));
         await t.pumpAndSettle();
+        expect(find.byType(BeeHomeLayout), findsOneWidget);
         expect(find.byKey(const ValueKey('home-dual-pane')), findsNothing);
         expect(t.takeException(), isNull);
       } finally {
@@ -630,7 +633,8 @@ void main() {
       }
     });
 
-    testWidgets('Insights uses dual-pane on iPad and single-pane on phone',
+    testWidgets(
+        'Insights renders intact single-column layout on iPad and phone without intra-page split',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1024, 768);
@@ -643,8 +647,7 @@ void main() {
           overrides: tabOverrides(),
         ));
         await t.pumpAndSettle();
-        expect(
-            find.byKey(const ValueKey('insights-dual-pane')), findsOneWidget);
+        expect(find.byKey(const ValueKey('insights-dual-pane')), findsNothing);
         expect(t.takeException(), isNull);
 
         t.view.physicalSize = const Size(390, 844);

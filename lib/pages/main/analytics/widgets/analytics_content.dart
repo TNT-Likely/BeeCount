@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
 import '../bindings/analytics_data.dart';
@@ -268,11 +269,10 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         foregroundColor: theme.hintColor),
                     onPressed: () async {
-                      await Navigator.push(
+                      await ParallelWorkspaceScope.openDetail<void>(
                           context,
-                          MaterialPageRoute<void>(
-                              builder: (_) => CategoryManagePage(
-                                  initialTabIndex: type == 'income' ? 1 : 0)));
+                          (_) => CategoryManagePage(
+                              initialTabIndex: type == 'income' ? 1 : 0));
                       if (context.mounted) {
                         ref.read(statsRefreshProvider.notifier).state++;
                       }
@@ -296,6 +296,7 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
                     key: ValueKey((scope, month, type, data.total)),
                     data: data,
                     scope: scope,
+                    type: type,
                     month: month),
                 action: Text(l.v4InsightsSortedByAmount,
                     style: TextStyle(fontSize: 10, color: theme.hintColor))),
@@ -325,61 +326,9 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
               onTap: onShare)
         ]));
 
-    final metrics = widget.dualPane;
-    final bottomInset = 84 + MediaQuery.paddingOf(context).bottom;
-    if (metrics != null && metrics.isDualPane && !data.empty) {
-      final leftChildren = <Widget>[
-        if (bannerWidget != null) bannerWidget,
-        summaryWidget,
-        if (foreignFootnote != null) foreignFootnote,
-        if (trendWidget != null) trendWidget,
-        footerCard,
-      ];
-      final rightChildren = <Widget>[
-        if (compositionWidget != null) compositionWidget,
-        if (pieWidget != null) pieWidget,
-        if (rankingWidget != null) rankingWidget,
-      ];
-      Widget paneScroll(List<Widget> items, EdgeInsets padding) =>
-          SingleChildScrollView(
-            padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  items[i],
-                ],
-              ],
-            ),
-          );
-      return BeeTwoPane(
-        key: const ValueKey('insights-dual-pane'),
-        metrics: metrics,
-        primaryFlex: 48,
-        secondaryFlex: 52,
-        horizontalPadding:
-            metrics.physicalSplit ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
-        primary: paneScroll(
-          leftChildren,
-          EdgeInsets.fromLTRB(
-            metrics.physicalSplit ? 16 : 0,
-            1,
-            metrics.physicalSplit ? 16 : 0,
-            bottomInset,
-          ),
-        ),
-        secondary: paneScroll(
-          rightChildren,
-          EdgeInsets.fromLTRB(
-            metrics.physicalSplit ? 16 : 0,
-            1,
-            metrics.physicalSplit ? 16 : 0,
-            bottomInset,
-          ),
-        ),
-      );
-    }
+    final bottomInset = ParallelWorkspaceScope.isParallelOf(context)
+        ? 24.0
+        : 84 + MediaQuery.paddingOf(context).bottom;
 
     final children = <Widget>[
       if (bannerWidget != null) bannerWidget,

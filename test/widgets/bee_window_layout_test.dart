@@ -414,4 +414,290 @@ void main() {
           const BeeAdaptiveConfig.all());
     });
   });
+
+  group('BeeWindowLayout.resolveParallelLayout', () {
+    test('activates continuous parallel layout on iPad Pro 11 landscape and portrait',
+        () {
+      // iPad Pro 11 landscape (1210 x 834)
+      final landscape =
+          BeeWindowLayout.resolve(windowSize: const Size(1210, 834));
+      final landscapeParallel = landscape.resolveParallelLayout();
+      expect(landscapeParallel.isParallel, isTrue);
+      expect(landscapeParallel.physicalSplit, isFalse);
+      expect(landscapeParallel.railWidth, 64);
+      expect(landscapeParallel.primaryWidth, inInclusiveRange(340, 420));
+      expect(landscapeParallel.secondaryWidth, greaterThanOrEqualTo(500));
+      expect(landscapeParallel.railBounds, isNull);
+      expect(landscapeParallel.primaryBounds, isNull);
+      expect(landscapeParallel.secondaryBounds, isNull);
+      expect(
+        landscapeParallel.outerInset * 2 +
+            landscapeParallel.railWidth +
+            landscapeParallel.paneGap * 2 +
+            landscapeParallel.primaryWidth +
+            landscapeParallel.secondaryWidth,
+        closeTo(1210, 0.001),
+      );
+      expect(landscapeParallel, landscape.resolveParallelLayout());
+      expect(
+        landscapeParallel.hashCode,
+        landscape.resolveParallelLayout().hashCode,
+      );
+
+      // iPad Pro 11 portrait (834 x 1210)
+      final portrait =
+          BeeWindowLayout.resolve(windowSize: const Size(834, 1210));
+      final portraitParallel = portrait.resolveParallelLayout();
+      expect(portraitParallel.isParallel, isTrue);
+      expect(portraitParallel.physicalSplit, isFalse);
+      expect(portraitParallel.primaryWidth, greaterThanOrEqualTo(320));
+      expect(portraitParallel.secondaryWidth, greaterThanOrEqualTo(320));
+      expect(
+        portraitParallel.outerInset * 2 +
+            portraitParallel.railWidth +
+            portraitParallel.paneGap * 2 +
+            portraitParallel.primaryWidth +
+            portraitParallel.secondaryWidth,
+        closeTo(834, 0.001),
+      );
+    });
+
+    test('respects right safe-area padding on unfolded iPhone Duo (951x669)',
+        () {
+      final duo = BeeWindowLayout.resolve(
+        windowSize: const Size(951, 669),
+        viewPadding: const EdgeInsets.only(right: 44),
+      );
+      expect(duo.activePane?.safeBounds.width, 907);
+      expect(duo.effectiveWidth, 907);
+
+      final parallel = duo.resolveParallelLayout();
+      expect(parallel.isParallel, isTrue);
+      expect(parallel.physicalSplit, isFalse);
+      expect(parallel.railWidth, 64);
+      expect(parallel.primaryWidth, greaterThanOrEqualTo(320));
+      expect(parallel.secondaryWidth, greaterThanOrEqualTo(320));
+      expect(
+        parallel.outerInset * 2 +
+            parallel.railWidth +
+            parallel.paneGap * 2 +
+            parallel.primaryWidth +
+            parallel.secondaryWidth,
+        closeTo(907, 0.001),
+      );
+    });
+
+    test('stays single-pane on compact phones and activates at 680dp boundary',
+        () {
+      for (final size in const [
+        Size(393, 852),
+        Size(600, 840),
+        Size(679, 840),
+      ]) {
+        final compact = BeeWindowLayout.resolve(windowSize: size);
+        final parallel = compact.resolveParallelLayout();
+        expect(parallel.isParallel, isFalse, reason: '$size');
+        expect(parallel.physicalSplit, isFalse, reason: '$size');
+        expect(parallel, const BeeParallelLayout.single(), reason: '$size');
+      }
+
+      final boundary =
+          BeeWindowLayout.resolve(windowSize: const Size(680, 840));
+      final boundaryParallel = boundary.resolveParallelLayout();
+      expect(boundaryParallel.isParallel, isTrue);
+      expect(boundaryParallel.physicalSplit, isFalse);
+      expect(boundaryParallel.primaryWidth, greaterThanOrEqualTo(280));
+      expect(boundaryParallel.secondaryWidth, greaterThanOrEqualTo(280));
+    });
+
+    test('disables parallel layout on short landscape screens (height < 480)',
+        () {
+      for (final size in const [
+        Size(840, 337),
+        Size(844, 390),
+        Size(840, 479),
+      ]) {
+        final shortScreen = BeeWindowLayout.resolve(windowSize: size);
+        expect(
+          shortScreen.resolveParallelLayout().isParallel,
+          isFalse,
+          reason: '$size should stay single-pane',
+        );
+      }
+
+      final minHeightOk =
+          BeeWindowLayout.resolve(windowSize: const Size(840, 480));
+      expect(minHeightOk.resolveParallelLayout().isParallel, isTrue);
+    });
+
+    test('anchors rail, primary, and secondary clear of physical vertical hinge',
+        () {
+      const verticalHinge = DisplayFeature(
+        bounds: Rect.fromLTRB(410, 0, 430, 760),
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.unknown,
+      );
+      final foldable = BeeWindowLayout.resolve(
+        windowSize: const Size(840, 760),
+        displayFeatures: const [verticalHinge],
+      );
+      expect(foldable.hasVerticalSplit, isTrue);
+
+      final parallel = foldable.resolveParallelLayout(hingeMargin: 8);
+      expect(parallel.isParallel, isTrue);
+      expect(parallel.physicalSplit, isTrue);
+      expect(parallel.railBounds, isNotNull);
+      expect(parallel.primaryBounds, isNotNull);
+      expect(parallel.secondaryBounds, isNotNull);
+
+      final rail = parallel.railBounds!;
+      final primary = parallel.primaryBounds!;
+      final secondary = parallel.secondaryBounds!;
+
+      expect(rail.right, lessThan(primary.left));
+      expect(rail.right, lessThanOrEqualTo(410 - 8));
+      expect(primary.right, lessThanOrEqualTo(410 - 8));
+      expect(secondary.left, greaterThanOrEqualTo(430 + 8));
+      expect(rail.overlaps(verticalHinge.bounds), isFalse);
+      expect(primary.overlaps(verticalHinge.bounds), isFalse);
+      expect(secondary.overlaps(verticalHinge.bounds), isFalse);
+      expect(primary.width, greaterThanOrEqualTo(260));
+      expect(secondary.width, greaterThanOrEqualTo(280));
+
+      // Narrow vertical-hinge foldable without enough room for rail + primary
+      // degrades cleanly to single-pane.
+      final narrowHinged = resolve(features: const [bookHinge]);
+      expect(narrowHinged.resolveParallelLayout().isParallel, isFalse);
+    });
+
+    test('disables parallel layout on horizontal tabletop fold', () {
+      final tabletop = resolve(features: const [tabletopFold]);
+      expect(tabletop.hasHorizontalSplit, isTrue);
+      expect(tabletop.resolveParallelLayout().isParallel, isFalse);
+
+      // Even on a wide window, a horizontal fold stays non-parallel.
+      final wideTabletop = BeeWindowLayout.resolve(
+        windowSize: const Size(960, 840),
+        displayFeatures: const [
+          DisplayFeature(
+            bounds: Rect.fromLTRB(0, 415, 960, 425),
+            type: DisplayFeatureType.hinge,
+            state: DisplayFeatureState.postureHalfOpened,
+          ),
+        ],
+      );
+      expect(wideTabletop.hasHorizontalSplit, isTrue);
+      expect(wideTabletop.resolveParallelLayout().isParallel, isFalse);
+    });
+
+    test('supports compile-time rollback via enabled flag and BeeAdaptiveConfig',
+        () {
+      final ipad = BeeWindowLayout.resolve(windowSize: const Size(1210, 834));
+      expect(ipad.resolveParallelLayout(enabled: false).isParallel, isFalse);
+      expect(
+        ipad.resolveParallelLayout(enabled: false),
+        const BeeParallelLayout.single(),
+      );
+
+      expect(BeeAdaptiveConfig.parse('none').parallelWorkspace, isFalse);
+      expect(BeeAdaptiveConfig.parse('off').parallelWorkspace, isFalse);
+      expect(BeeAdaptiveConfig.parse('').parallelWorkspace, isFalse);
+      expect(const BeeAdaptiveConfig.p1Only().parallelWorkspace, isFalse);
+      expect(BeeAdaptiveConfig.parse('home').parallelWorkspace, isTrue);
+      expect(BeeAdaptiveConfig.parse('all').parallelWorkspace, isTrue);
+      expect(const BeeAdaptiveConfig.all().parallelWorkspace, isTrue);
+
+      final empty = BeeWindowLayout.resolve(windowSize: Size.zero);
+      expect(empty.resolveParallelLayout().isParallel, isFalse);
+    });
+  });
+
+  group('BeeWindowScope', () {
+    testWidgets(
+        'availableWidthOf and availableHeightOf return pane MediaQuery size when insidePane is true',
+        (tester) async {
+      final fullLayout = BeeWindowLayout.resolve(
+        windowSize: const Size(1210, 834),
+        viewPadding: const EdgeInsets.only(top: 24, bottom: 20),
+      );
+
+      late double outerWidth;
+      late double outerHeight;
+      late double paneWidth;
+      late double paneHeight;
+      late double paddedPaneWidth;
+      late double paddedPaneHeight;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(1210, 834),
+              viewPadding: EdgeInsets.only(top: 24, bottom: 20),
+            ),
+            child: BeeWindowScope(
+              layout: fullLayout,
+              config: const BeeAdaptiveConfig.all(),
+              insidePane: false,
+              child: Builder(
+                builder: (outerCtx) {
+                  outerWidth = BeeWindowScope.availableWidthOf(outerCtx);
+                  outerHeight = BeeWindowScope.availableHeightOf(outerCtx);
+                  return Column(
+                    children: [
+                      MediaQuery(
+                        data: const MediaQueryData(size: Size(390, 760)),
+                        child: BeeWindowScope(
+                          layout: fullLayout,
+                          config: const BeeAdaptiveConfig.all(),
+                          insidePane: true,
+                          child: Builder(
+                            builder: (paneCtx) {
+                              paneWidth =
+                                  BeeWindowScope.availableWidthOf(paneCtx);
+                              paneHeight =
+                                  BeeWindowScope.availableHeightOf(paneCtx);
+                              return const SizedBox.shrink();
+                            },
+                          ),
+                        ),
+                      ),
+                      MediaQuery(
+                        data: const MediaQueryData(
+                          size: Size(390, 760),
+                          viewPadding: EdgeInsets.fromLTRB(8, 12, 8, 10),
+                        ),
+                        child: BeeWindowScope(
+                          layout: fullLayout,
+                          config: const BeeAdaptiveConfig.all(),
+                          insidePane: true,
+                          child: Builder(
+                            builder: (paddedCtx) {
+                              paddedPaneWidth =
+                                  BeeWindowScope.availableWidthOf(paddedCtx);
+                              paddedPaneHeight =
+                                  BeeWindowScope.availableHeightOf(paddedCtx);
+                              return const SizedBox.shrink();
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(outerWidth, 1210);
+      expect(outerHeight, 790);
+      expect(paneWidth, 390);
+      expect(paneHeight, 760);
+      expect(paddedPaneWidth, 374);
+      expect(paddedPaneHeight, 738);
+    });
+  });
 }

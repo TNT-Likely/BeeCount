@@ -1,4 +1,5 @@
 import 'overview/widgets/account_sections.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -107,13 +108,14 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final inParallel = ParallelWorkspaceScope.isParallelOf(context);
     final layout = BeeWindowScope.layoutOf(context);
     final adaptiveConfig = BeeWindowScope.configOf(context);
     final dualPane = layout.resolveDualPane(
       minPrimaryWidth: 320,
       minSecondaryWidth: 384,
       minHeight: 480,
-      enabled: adaptiveConfig.assetsDualPane,
+      enabled: !inParallel && adaptiveConfig.assetsDualPane,
     );
     return V4PageScaffold(
       widthPolicy: BeePageWidthPolicy.fullWidth,

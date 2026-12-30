@@ -7,6 +7,7 @@ import '../../providers/feature_highlight_providers.dart';
 import 'appearance/bindings/appearance_dialogs.dart';
 import 'appearance/skin_editor.dart';
 import '../../skins/premium_skins.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../../styles/header_skins.dart' show headerSkinById;
 import '../../utils/currencies.dart';
@@ -22,7 +23,8 @@ import 'widget_management_page.dart';
 
 /// Original preference providers and routes; only presentation is replaced.
 class AppearanceSettingsPage extends ConsumerStatefulWidget {
-  const AppearanceSettingsPage({super.key});
+  const AppearanceSettingsPage({super.key, this.showBackButton = true});
+  final bool showBackButton;
   @override
   ConsumerState<AppearanceSettingsPage> createState() =>
       _AppearanceSettingsPageState();
@@ -102,7 +104,11 @@ class _AppearanceSettingsPageState
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
-          title: l.appearanceSettingsPageTitle, leading: const BackButton()),
+          title: l.appearanceSettingsPageTitle,
+          leading: widget.showBackButton &&
+                  !ParallelWorkspaceScope.shouldHideBackButton(context)
+              ? const BackButton()
+              : null),
       Expanded(
           child: ListView(
               controller: scroll,

@@ -65,7 +65,10 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
   Widget _buildMasterHeader(BuildContext context, AppLocalizations l) =>
       BeePageHeader(
           title: widget.asTab ? l.tabAssets : l.accountsTitle,
-          leading: widget.asTab ? null : const BackButton(),
+          leading:
+              widget.asTab || ParallelWorkspaceScope.shouldHideBackButton(context)
+                  ? null
+                  : const BackButton(),
           actions: [
             DecoratedBox(
                 decoration: BoxDecoration(
@@ -90,6 +93,22 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     AppLocalizations l10n,
     BeeDualPaneMetrics dualPane,
   ) {
+    final isParallelPrimary = ParallelWorkspaceScope.isPrimaryPaneOf(context);
+    final masterColumn = KeyedSubtree(
+      key: _masterListKey,
+      child: Column(
+        children: [
+          _buildMasterHeader(context, l10n),
+          Expanded(child: _buildAccountsBody(context)),
+        ],
+      ),
+    );
+
+    if (isParallelPrimary) {
+      _syncTabPopHandler(active: false);
+      return masterColumn;
+    }
+
     final ledgerId = ref.watch(currentLedgerIdProvider);
     final accounts = ref.watch(allAccountsStreamProvider).valueOrNull;
 
@@ -115,16 +134,6 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final showNarrowEmbeddedDetail =
         !dualPane.isDualPane && selectedAccount != null;
     _syncTabPopHandler(active: showNarrowEmbeddedDetail);
-
-    final masterColumn = KeyedSubtree(
-      key: _masterListKey,
-      child: Column(
-        children: [
-          _buildMasterHeader(context, l10n),
-          Expanded(child: _buildAccountsBody(context)),
-        ],
-      ),
-    );
 
     if (dualPane.isDualPane && accounts != null && accounts.isNotEmpty) {
       final detailPane = selectedAccount != null
@@ -212,13 +221,16 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
       data: (accounts) {
         final groups = _reorderingGroups ?? _groupAccounts(accounts);
 
+        final inParallel = ParallelWorkspaceScope.isParallelOf(context);
         final topPadding = 8.0.scaled(context, ref);
-        final bottomPadding = widget.asTab
-            ? 8.0.scaled(context, ref) +
-                56 +
-                MediaQuery.of(context).padding.bottom +
-                24
-            : 24 + MediaQuery.paddingOf(context).bottom;
+        final bottomPadding = inParallel
+            ? 24.0
+            : widget.asTab
+                ? 8.0.scaled(context, ref) +
+                    56 +
+                    MediaQuery.of(context).padding.bottom +
+                    24
+                : 24 + MediaQuery.paddingOf(context).bottom;
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -828,8 +840,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
               hidden: hide,
               onSelected: (index) => setState(() => _assetTrendIndex = index),
               detailLabel: '${l.netWorthTrend6M} · $base',
-              onDetails: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const NetWorthTrendPage())));
+              onDetails: () => ParallelWorkspaceScope.openDetail(
+                  context, (_) => const NetWorthTrendPage()));
         },
         error: (_, __) => Padding(
             padding: const EdgeInsets.all(22), child: Text(l.commonError)),
@@ -870,23 +882,31 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     final isStale = !hasMissing &&
         rd != null &&
         DateTime.now().difference(rd) > const Duration(days: 7);
-    final footer = InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const ExchangeRatePage()),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Text(
-          hasMissing
-              ? l10n.convertedPartialWarning(
-                  converted.missingCurrencies.join('/'))
-              : l10n.convertedFootnote(converted.oldestRateDate ?? '-'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11,
-            color: (hasMissing || isStale)
-                ? Colors.orange
-                : BeeTokens.textTertiary(context),
+    final footer = Builder(
+      builder: (sheetContext) => InkWell(
+        onTap: () {
+          if (ParallelWorkspaceScope.isParallelOf(context)) {
+            Navigator.of(sheetContext).pop();
+          }
+          ParallelWorkspaceScope.openDetail(
+            context,
+            (_) => const ExchangeRatePage(),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+            hasMissing
+                ? l10n.convertedPartialWarning(
+                    converted.missingCurrencies.join('/'))
+                : l10n.convertedFootnote(converted.oldestRateDate ?? '-'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              color: (hasMissing || isStale)
+                  ? Colors.orange
+                  : BeeTokens.textTertiary(context),
+            ),
           ),
         ),
       ),
@@ -1067,8 +1087,10 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
               onRates: used != null && used.length >= 2
                   ? () {
                       Navigator.pop(sheet);
-                      Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => const ExchangeRatePage()));
+                      ParallelWorkspaceScope.openDetail(
+                        context,
+                        (_) => const ExchangeRatePage(),
+                      );
                     }
                   : null));
     }));
@@ -1116,31 +1138,33 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
 
   Future<void> _addAccount(
       BuildContext context, WidgetRef ref, int ledgerId) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AccountEditPage(ledgerId: ledgerId),
-      ),
+    await ParallelWorkspaceScope.openDetail(
+      context,
+      (_) => AccountEditPage(ledgerId: ledgerId),
     );
 
     // 只 bump tick:4 个 stats provider 都 ref.watch(statsRefreshProvider),
     // 自动重算且保留旧值,`when` 不会闪 loading。
     // `ref.invalidate` 会清掉 cached value 让 `.when` 走 loading 分支,资产
     // 页 spinner 闪烁 / 整页 reload 体感的根因。
-    ref.read(statsRefreshProvider.notifier).state++;
+    if (mounted) {
+      ref.read(statsRefreshProvider.notifier).state++;
+    }
   }
 
   Future<void> _editAccount(BuildContext context, WidgetRef ref,
       db.Account account, int ledgerId) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AccountEditPage(
-          account: account,
-          ledgerId: ledgerId,
-        ),
+    await ParallelWorkspaceScope.openDetail(
+      context,
+      (_) => AccountEditPage(
+        account: account,
+        ledgerId: ledgerId,
       ),
     );
 
-    ref.read(statsRefreshProvider.notifier).state++;
+    if (mounted) {
+      ref.read(statsRefreshProvider.notifier).state++;
+    }
   }
 
   void _viewAccountDetail(
@@ -1149,13 +1173,22 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
     db.Account account, {
     bool expandStatement = false,
   }) {
+    if (ParallelWorkspaceScope.isPrimaryPaneOf(context)) {
+      ref.read(parallelSelectedAccountIdProvider.notifier).state = account.id;
+      ref
+          .read(parallelSelectedAccountExpandStatementProvider.notifier)
+          .state = expandStatement;
+      ParallelWorkspaceScope.resetDetailToRoot(context, tabIndex: 2);
+      return;
+    }
+    final inParallel = ParallelWorkspaceScope.isParallelOf(context);
     final layout = BeeWindowScope.layoutOf(context);
     final config = BeeWindowScope.configOf(context);
     final dualPane = layout.resolveDualPane(
       minPrimaryWidth: 320,
       minSecondaryWidth: 384,
       minHeight: 480,
-      enabled: config.assetsDualPane,
+      enabled: !inParallel && config.assetsDualPane,
     );
     if (dualPane.isDualPane) {
       setState(() {

@@ -7,6 +7,7 @@ import '../../../../providers/theme_providers.dart';
 import '../../../../styles/header_skins.dart';
 import '../../appearance/page_skin_scope.dart';
 import '../../appearance/skin_animation_scope.dart';
+import '../../navigation/parallel_workspace.dart';
 
 /// The scene and shared material never reserve header space, change the body's
 /// constraints, or recreate its scroll/data subtree when a skin changes.
@@ -51,6 +52,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
             : HeaderSkinPageRole.detail;
     final paidSkinActive = ref.watch(headerSkinsEnabledProvider) &&
         ref.watch(premiumSkinsProvider).active;
+    final inParallelPane = ParallelWorkspaceScope.isParallelOf(context);
     final canvas = paidSkinActive
         ? Colors.transparent
         : widget.backgroundColor ?? BeeCardTheme.of(context).canvas;
@@ -135,10 +137,12 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                               opacity: ref.watch(skinCardOpacityProvider),
                               blur: ref.watch(skinCardBlurProvider),
                               child: BeeActivePane(
-                                  avoidPartition: widget.widthPolicy !=
-                                      BeePageWidthPolicy.fullWidth,
-                                  maxWidth: widget.widthPolicy ==
-                                          BeePageWidthPolicy.comfortable
+                                  avoidPartition: !inParallelPane &&
+                                      widget.widthPolicy !=
+                                          BeePageWidthPolicy.fullWidth,
+                                  maxWidth: !inParallelPane &&
+                                          widget.widthPolicy ==
+                                              BeePageWidthPolicy.comfortable
                                       ? widget.maxContentWidth
                                       : null,
                                   child: Scaffold(

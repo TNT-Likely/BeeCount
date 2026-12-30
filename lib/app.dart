@@ -10,13 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pages/main/home_page.dart';
 import 'pages/main/analytics_page.dart';
+import 'pages/main/analytics/widgets/insights_parallel_detail_host.dart';
 import 'pages/account/accounts_page.dart';
+import 'pages/account/overview/bindings/assets_parallel_detail_host.dart';
 import 'pages/budget/budget_page.dart';
 import 'pages/main/mine_page.dart';
+import 'pages/settings/appearance_settings_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
 import 'l10n/app_localizations.dart';
+import 'pages/shared/navigation/ledger_navigation_rail.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
+import 'pages/shared/navigation/parallel_workspace.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
 import 'cloud/sync_service.dart';
 import 'cloud/transactions_sync_manager.dart';
@@ -52,6 +57,22 @@ class _BeeAppState extends ConsumerState<BeeApp>
     AccountsPage(asTab: true),
     MinePage(),
   ];
+
+  final _secondaryRoots = const [
+    TransactionEditorPage(
+      initialKind: 'expense',
+      quickAdd: true,
+      embeddedInParallelPane: true,
+    ),
+    InsightsParallelDetailHost(),
+    AssetsParallelDetailHost(),
+    AppearanceSettingsPage(showBackButton: false),
+  ];
+
+  final ParallelWorkspaceController _parallelController =
+      ParallelWorkspaceController();
+  bool _wasParallel = false;
+  BeeParallelLayout _lastParallelLayout = const BeeParallelLayout.single();
 
   // 双击检测：记录最后一次点击的时间和索引
   DateTime? _lastTapTime;
@@ -606,18 +627,47 @@ class _BeeAppState extends ConsumerState<BeeApp>
         ImageBillingHelper.openCameraForBilling(context, ref);
         break;
       case AppLinkAction.aiChat:
-        nav.push(MaterialPageRoute(builder: (_) => const AIChatPage()));
+        if (_wasParallel) {
+          final activeTab = ref.read(bottomTabIndexProvider);
+          _parallelController.openDetailInTab<void>(
+            tabIndex: activeTab,
+            builder: (_) => const AIChatPage(),
+            replaceRoot: true,
+            selectionKey: 'ai_chat',
+          );
+        } else {
+          nav.push(MaterialPageRoute(builder: (_) => const AIChatPage()));
+        }
         break;
       case AppLinkAction.newTransaction:
-        // 小组件「快速记账」点分类格携带 categoryId 时,预填该分类(见
-        // TransactionEditorPage.initialCategoryId);普通「记一笔」categoryId 为 null。
-        nav.push(MaterialPageRoute(
-          builder: (_) => TransactionEditorPage(
-            initialKind: type ?? 'expense',
-            quickAdd: true,
-            initialCategoryId: categoryId,
-          ),
-        ));
+        if (_wasParallel) {
+          ref.read(bottomTabIndexProvider.notifier).state = 0;
+          ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+          if (categoryId == null && (type == null || type == 'expense')) {
+            _parallelController.resetDetailToRoot(0);
+          } else {
+            _parallelController.openDetailInTab<void>(
+              tabIndex: 0,
+              builder: (_) => TransactionEditorPage(
+                initialKind: type ?? 'expense',
+                quickAdd: true,
+                initialCategoryId: categoryId,
+              ),
+              replaceRoot: true,
+              selectionKey: 'new_tx',
+            );
+          }
+        } else {
+          // 小组件「快速记账」点分类格携带 categoryId 时,预填该分类(见
+          // TransactionEditorPage.initialCategoryId);普通「记一笔」categoryId 为 null。
+          nav.push(MaterialPageRoute(
+            builder: (_) => TransactionEditorPage(
+              initialKind: type ?? 'expense',
+              quickAdd: true,
+              initialCategoryId: categoryId,
+            ),
+          ));
+        }
         break;
       case AppLinkAction.open:
         _openPageForDeepLink(nav, page, taskId: taskId);
@@ -641,14 +691,38 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
     switch (page) {
       case 'assets':
-        nav.push(MaterialPageRoute(builder: (_) => const AccountsPage()));
+        if (_wasParallel) {
+          ref.read(bottomTabIndexProvider.notifier).state = 2;
+        } else {
+          nav.push(MaterialPageRoute(builder: (_) => const AccountsPage()));
+        }
         break;
       case 'budget':
-        nav.push(MaterialPageRoute(builder: (_) => const BudgetPage()));
+        if (_wasParallel) {
+          ref.read(bottomTabIndexProvider.notifier).state = 0;
+          _parallelController.openDetailInTab<void>(
+            tabIndex: 0,
+            builder: (_) => const BudgetPage(),
+            replaceRoot: true,
+            selectionKey: 'budget',
+          );
+        } else {
+          nav.push(MaterialPageRoute(builder: (_) => const BudgetPage()));
+        }
         break;
       case 'ai_tasks':
-        nav.push(MaterialPageRoute(
-            builder: (_) => AiTaskCenterPage(focusTaskId: taskId)));
+        if (_wasParallel) {
+          final activeTab = ref.read(bottomTabIndexProvider);
+          _parallelController.openDetailInTab<void>(
+            tabIndex: activeTab,
+            builder: (_) => AiTaskCenterPage(focusTaskId: taskId),
+            replaceRoot: true,
+            selectionKey: 'ai_tasks',
+          );
+        } else {
+          nav.push(MaterialPageRoute(
+              builder: (_) => AiTaskCenterPage(focusTaskId: taskId)));
+        }
         break;
       default:
         logger.warning('AppLink', 'open 未知 page: $page');
@@ -664,6 +738,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _aiTaskToastSub?.cancel();
     _removeOverlay();
     _expandController.dispose();
+    _parallelController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -745,6 +820,20 @@ class _BeeAppState extends ConsumerState<BeeApp>
       if (pane != null) {
         return layout.hingeClearedBounds(pane);
       }
+    }
+    if (_wasParallel && _lastParallelLayout.isParallel) {
+      if (_lastParallelLayout.physicalSplit &&
+          _lastParallelLayout.railBounds != null &&
+          _lastParallelLayout.primaryBounds != null) {
+        return _lastParallelLayout.railBounds!
+            .expandToInclude(_lastParallelLayout.primaryBounds!);
+      }
+      final leftSpan = (_lastParallelLayout.outerInset +
+              _lastParallelLayout.railWidth +
+              _lastParallelLayout.paneGap +
+              _lastParallelLayout.primaryWidth)
+          .clamp(280.0, overlaySize.width);
+      return Rect.fromLTWH(0, 0, leftSpan, overlaySize.height);
     }
     return Offset.zero & overlaySize;
   }
@@ -889,6 +978,91 @@ class _BeeAppState extends ConsumerState<BeeApp>
 
   Future<void> _updateWidget() => updateAppWidget(ref);
 
+  void _handleTabTap(int index) {
+    final now = DateTime.now();
+    if (_lastTappedIndex == index &&
+        _lastTapTime != null &&
+        now.difference(_lastTapTime!) < const Duration(milliseconds: 300)) {
+      if (index == 0) {
+        ref.read(homeScrollToTopProvider.notifier).state++;
+      }
+      _lastTapTime = null;
+      _lastTappedIndex = null;
+    } else {
+      _lastTapTime = now;
+      _lastTappedIndex = index;
+      ref.read(bottomTabIndexProvider.notifier).state = index;
+    }
+  }
+
+  void _toggleThemeMode() {
+    final isCurrentlyDark = Theme.of(context).brightness == Brightness.dark;
+    ref.read(themeModeProvider.notifier).state =
+        isCurrentlyDark ? ThemeMode.light : ThemeMode.dark;
+  }
+
+  void _handleParallelQuickAddTap() {
+    ref.read(bottomTabIndexProvider.notifier).state = 0;
+    ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+    _parallelController.resetDetailToRoot(0);
+  }
+
+  void _scheduleFoldContinuity({
+    required ParallelDetailRouteRecord? detailRecord,
+    required ParallelRecordingDraft? recordingDraft,
+  }) {
+    if (detailRecord == null && recordingDraft == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _wasParallel) return;
+      final nav = Navigator.of(context);
+      if (detailRecord != null) {
+        nav.push(MaterialPageRoute<void>(builder: detailRecord.builder));
+        return;
+      }
+      if (recordingDraft != null) {
+        ref.read(parallelRecordingDraftProvider.notifier).state = null;
+        nav.push(MaterialPageRoute<void>(
+          builder: (_) => TransactionEditorPage(
+            initialKind: recordingDraft.kind,
+            quickAdd: true,
+            initialCategoryId: recordingDraft.categoryId,
+            initialAmount: recordingDraft.amount,
+            initialNote: recordingDraft.note,
+            initialDate: recordingDraft.date,
+            initialAccountId: recordingDraft.accountId,
+            initialToAccountId: recordingDraft.toAccountId,
+            initialTagIds: recordingDraft.tagIds,
+            initialExcludeFromStats: recordingDraft.excludeFromStats,
+            initialExcludeFromBudget: recordingDraft.excludeFromBudget,
+            initialCurrencyCode: recordingDraft.currencyCode,
+            initialNativeAmount: recordingDraft.nativeAmount,
+          ),
+        ));
+      }
+    });
+  }
+
+  Future<void> _handleSystemBack(int activeTab, AppLocalizations l10n) async {
+    if (_wasParallel) {
+      final handled = await _parallelController.maybePopActiveTab(activeTab);
+      if (handled || !mounted) return;
+    }
+
+    final tabBackHandler = ref.read(tabPopHandlerProvider);
+    if (tabBackHandler != null && tabBackHandler()) {
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastBackPressTime == null ||
+        now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+      _lastBackPressTime = now;
+      showBeeToast(context, l10n.commonPressAgainToExit);
+    } else {
+      SystemNavigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final idx = ref.watch(bottomTabIndexProvider);
@@ -900,25 +1074,22 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
     final layout = BeeWindowScope.layoutOf(context);
     final adaptiveConfig = BeeWindowScope.configOf(context);
-    final physicalDualPane = switch (idx) {
-      0 => layout.resolveDualPane(
-          minPrimaryWidth: 320,
-          minSecondaryWidth: 320,
-          enabled: adaptiveConfig.homeDualPane,
-        ),
-      1 => layout.resolveDualPane(
-          minPrimaryWidth: 320,
-          minSecondaryWidth: 360,
-          enabled: adaptiveConfig.insightsDualPane,
-        ),
-      2 => layout.resolveDualPane(
-          minPrimaryWidth: 320,
-          minSecondaryWidth: 384,
-          enabled: adaptiveConfig.assetsDualPane,
-        ),
-      _ => const BeeDualPaneMetrics.single(),
-    };
-    final activeTabUsesPhysicalDualPane = physicalDualPane.physicalSplit;
+    final parallelLayout = layout.resolveParallelLayout(
+      enabled: adaptiveConfig.parallelWorkspace,
+    );
+
+    if (_wasParallel && !parallelLayout.isParallel) {
+      final detailRecord = _parallelController.detailRecordForTab(idx);
+      final recordingDraft =
+          idx == 0 ? ref.read(parallelRecordingDraftProvider) : null;
+      _parallelController.clearDetailRecord(idx);
+      _scheduleFoldContinuity(
+        detailRecord: detailRecord,
+        recordingDraft: recordingDraft,
+      );
+    }
+    _wasParallel = parallelLayout.isParallel;
+    _lastParallelLayout = parallelLayout;
 
     return PopScope(
       canPop: false,
@@ -930,112 +1101,102 @@ class _BeeAppState extends ConsumerState<BeeApp>
           return;
         }
 
-        final tabBackHandler = ref.read(tabPopHandlerProvider);
-        if (tabBackHandler != null && tabBackHandler()) {
-          return;
-        }
-
-        final now = DateTime.now();
-
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          showBeeToast(context, l10n.commonPressAgainToExit);
-        } else {
-          SystemNavigator.pop();
-        }
+        unawaited(_handleSystemBack(idx, l10n));
       },
-      child: BeeActivePane(
-        avoidPartition: !activeTabUsesPhysicalDualPane,
-        backdropColor: BeeCardTheme.of(context).canvas,
-        child: Scaffold(
-          key: _shellScaffoldKey,
-          extendBody: true, // 让页面内容延伸到底部栏后面
-          // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
-          // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
-          // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
-          //
-          // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
-          // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
-          // 暴露这个问题的,但收益覆盖所有页内动画。
-          body: IndexedStack(
-            index: idx,
-            children: [
-              for (var i = 0; i < _pages.length; i++)
-                TickerMode(enabled: i == idx, child: _pages[i]),
-            ],
-          ),
-          bottomNavigationBar: LedgerTabBar(
-            currentIndex: idx,
-            primaryColor: primaryColor,
-            isDark: isDark,
-            bottomPadding: bottomPadding,
-            l10n: l10n,
-            skin: headerSkin,
-            centerButtonKey: _centerButtonKey,
-            paneBounds: activeTabUsesPhysicalDualPane
-                ? physicalDualPane.primaryBounds
-                : null,
-            onTabTap: (index) {
-              final now = DateTime.now();
-              if (_lastTappedIndex == index &&
-                  _lastTapTime != null &&
-                  now.difference(_lastTapTime!) <
-                      const Duration(milliseconds: 300)) {
-                if (index == 0) {
-                  ref.read(homeScrollToTopProvider.notifier).state++;
-                }
-                _lastTapTime = null;
-                _lastTappedIndex = null;
-              } else {
-                _lastTapTime = now;
-                _lastTappedIndex = index;
-                ref.read(bottomTabIndexProvider.notifier).state = index;
-              }
-            },
-            onCenterTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TransactionEditorPage(
-                    initialKind: 'expense',
-                    quickAdd: true,
-                  ),
+      child: parallelLayout.isParallel
+          ? Scaffold(
+              key: _shellScaffoldKey,
+              resizeToAvoidBottomInset: false,
+              body: ParallelWorkspace(
+                layout: parallelLayout,
+                currentIndex: idx,
+                controller: _parallelController,
+                rail: LedgerNavigationRail(
+                  currentIndex: idx,
+                  primaryColor: primaryColor,
+                  isDark: isDark,
+                  l10n: l10n,
+                  skin: headerSkin,
+                  quickAddButtonKey: _centerButtonKey,
+                  onTabTap: _handleTabTap,
+                  onQuickAddTap: _handleParallelQuickAddTap,
+                  onQuickAddLongPressStart: _onLongPressStart,
+                  onQuickAddLongPressMoveUpdate: _onLongPressMoveUpdate,
+                  onQuickAddLongPressEnd: _onLongPressEnd,
+                  onQuickAddLongPressCancel: _cancelQuickAddGesture,
+                  onToggleTheme: _toggleThemeMode,
                 ),
-              );
-            },
-            onCenterLongPressStart: _onLongPressStart,
-            onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
-            onCenterLongPressEnd: _onLongPressEnd,
-            onCenterLongPressCancel: _cancelQuickAddGesture,
-          ),
-          // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
-          floatingActionButton: kDebugMode &&
-                  !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
-              ? FloatingActionButton.small(
-                  heroTag: 'themeSwitcher',
-                  backgroundColor: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white
-                      : Colors.black,
-                  onPressed: () {
-                    final current = ref.read(themeModeProvider);
-                    final next = current == ThemeMode.dark
-                        ? ThemeMode.light
-                        : ThemeMode.dark;
-                    ref.read(themeModeProvider.notifier).state = next;
+                primaryPages: _pages,
+                secondaryRoots: _secondaryRoots,
+              ),
+            )
+          : BeeActivePane(
+              avoidPartition: true,
+              backdropColor: BeeCardTheme.of(context).canvas,
+              child: Scaffold(
+                key: _shellScaffoldKey,
+                extendBody: true, // 让页面内容延伸到底部栏后面
+                // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
+                // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
+                // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
+                //
+                // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
+                // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
+                // 暴露这个问题的,但收益覆盖所有页内动画。
+                body: IndexedStack(
+                  index: idx,
+                  children: [
+                    for (var i = 0; i < _pages.length; i++)
+                      TickerMode(enabled: i == idx, child: _pages[i]),
+                  ],
+                ),
+                bottomNavigationBar: LedgerTabBar(
+                  currentIndex: idx,
+                  primaryColor: primaryColor,
+                  isDark: isDark,
+                  bottomPadding: bottomPadding,
+                  l10n: l10n,
+                  skin: headerSkin,
+                  centerButtonKey: _centerButtonKey,
+                  onTabTap: _handleTabTap,
+                  onCenterTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TransactionEditorPage(
+                          initialKind: 'expense',
+                          quickAdd: true,
+                        ),
+                      ),
+                    );
                   },
-                  child: Icon(
-                    Theme.of(context).brightness == Brightness.dark
-                        ? Icons.light_mode
-                        : Icons.dark_mode,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.black
-                        : Colors.white,
-                  ),
-                )
-              : null,
-        ),
-      ),
+                  onCenterLongPressStart: _onLongPressStart,
+                  onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
+                  onCenterLongPressEnd: _onLongPressEnd,
+                  onCenterLongPressCancel: _cancelQuickAddGesture,
+                ),
+                // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
+                floatingActionButton: kDebugMode &&
+                        !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
+                    ? FloatingActionButton.small(
+                        heroTag: 'themeSwitcher',
+                        backgroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black,
+                        onPressed: _toggleThemeMode,
+                        child: Icon(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? Icons.light_mode
+                              : Icons.dark_mode,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black
+                              : Colors.white,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
     );
   }
 }

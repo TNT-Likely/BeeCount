@@ -92,6 +92,11 @@ class BeeAdaptiveConfig {
   final bool assetsDualPane;
   final bool tabletopViewer;
 
+  /// True when the top-level Parallel Pages workspace is allowed.
+  /// Passing `--dart-define=BEECOUNT_DUAL_PANES=none` disables it cleanly.
+  bool get parallelWorkspace =>
+      homeDualPane || insightsDualPane || assetsDualPane;
+
   @override
   bool operator ==(Object other) =>
       other is BeeAdaptiveConfig &&
@@ -199,7 +204,15 @@ class BeeWindowScope extends InheritedWidget {
     BuildContext context, {
     Offset? anchorPoint,
   }) {
-    final layout = layoutOf(context);
+    final scope = maybeOf(context);
+    if (scope?.insidePane ?? false) {
+      final media = MediaQuery.maybeOf(context);
+      if (media != null && !media.size.isEmpty) {
+        return (media.size.height - media.viewPadding.vertical)
+            .clamp(0.0, media.size.height);
+      }
+    }
+    final layout = scope?.layout ?? layoutOf(context);
     final pane = layout.paneForAnchor(anchorPoint);
     if (pane != null && !pane.safeBounds.isEmpty) {
       return pane.safeBounds.height;
@@ -212,7 +225,15 @@ class BeeWindowScope extends InheritedWidget {
     BuildContext context, {
     Offset? anchorPoint,
   }) {
-    final layout = layoutOf(context);
+    final scope = maybeOf(context);
+    if (scope?.insidePane ?? false) {
+      final media = MediaQuery.maybeOf(context);
+      if (media != null && !media.size.isEmpty) {
+        return (media.size.width - media.viewPadding.horizontal)
+            .clamp(0.0, media.size.width);
+      }
+    }
+    final layout = scope?.layout ?? layoutOf(context);
     final pane = layout.paneForAnchor(anchorPoint);
     if (pane != null && !pane.safeBounds.isEmpty) {
       return pane.safeBounds.width;

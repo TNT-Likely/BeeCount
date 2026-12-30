@@ -11,6 +11,7 @@ import '../../../../utils/category_utils.dart';
 import '../../../../utils/transaction_edit_utils.dart';
 import '../transaction_list_item.dart';
 import '../../resources/category_icon_adapter.dart';
+import '../../navigation/parallel_workspace.dart';
 import '../../../transaction/search/bindings/transaction_search.dart';
 
 class TransactionTileBinding extends ConsumerWidget {
@@ -54,8 +55,7 @@ class TransactionTileBinding extends ConsumerWidget {
     final name =
         CategoryUtils.getDisplayName(row.category?.name, context, kind: t.type);
     Future<void> open(Widget page) async {
-      await Navigator.push(
-          context, MaterialPageRoute<void>(builder: (_) => page));
+      await ParallelWorkspaceScope.openDetail<void>(context, (_) => page);
       onReturned();
     }
 

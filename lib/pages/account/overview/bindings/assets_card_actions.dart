@@ -86,10 +86,8 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                           leading: const BeeLineIcon('ChartNoAxesCombined'),
                           onTap: () => next(
                               sheet,
-                              () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const NetWorthTrendPage())))),
+                              () => ParallelWorkspaceScope.openDetail<void>(
+                                  context, (_) => const NetWorthTrendPage()))),
                       BeeMenuRow(
                           title: l.assetAccounts,
                           subtitle: l.conversionDetailTitle,
@@ -154,8 +152,8 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                           leading: const BeeLineIcon('RefreshCw'),
                           onTap: () {
                             Navigator.pop(sheet);
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => const ExchangeRatePage()));
+                            ParallelWorkspaceScope.openDetail<void>(
+                                context, (_) => const ExchangeRatePage());
                           }),
                     ]))));
   }

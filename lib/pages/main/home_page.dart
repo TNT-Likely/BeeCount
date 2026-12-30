@@ -29,6 +29,7 @@ import '../calendar/calendar_page.dart';
 import '../cloud/beecount_cloud_sync_page.dart';
 import '../settings/poll_webview_page.dart';
 import '../shared/selectors/ledger_picker_sheet.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import 'ledgers_page_new.dart';
 import '../../providers/shared_ledger_providers.dart';
 import '../../providers/home_startup_preview_provider.dart';
@@ -73,11 +74,23 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
   }
 
+  void _openSubPage(WidgetBuilder builder, {String? selectionKey}) {
+    final scope = ParallelWorkspaceScope.readOf(context);
+    if (scope != null &&
+        scope.isParallel &&
+        scope.paneRole == ParallelPaneRole.primary) {
+      ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+    }
+    unawaited(ParallelWorkspaceScope.openDetail<void>(
+      context,
+      builder,
+      selectionKey: selectionKey,
+    ));
+  }
+
   void _openAIChat() {
     _transactionListKey.currentState?.switchToStreamMode();
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AIChatPage()),
-    );
+    _openSubPage((_) => const AIChatPage(), selectionKey: 'ai-chat');
   }
 
   @override
@@ -185,37 +198,36 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openJournalSearch({bool batch = false, bool filters = false}) {
     _transactionListKey.currentState?.switchToStreamMode();
-    Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => SearchPage(
-                initialBatchMode: batch, initialOpenFilter: filters)));
+    _openSubPage(
+      (_) => SearchPage(
+        initialBatchMode: batch,
+        initialOpenFilter: filters,
+      ),
+      selectionKey: 'search:$batch:$filters',
+    );
   }
 
   void _openHomeTool(String value) {
     final month = ref.read(selectedMonthProvider);
     switch (value) {
       case 'calendar':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const CalendarPage()));
+        _openSubPage((_) => const CalendarPage(), selectionKey: 'calendar');
       case 'ai-tasks':
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const AiTaskCenterPage()));
+        _openSubPage(
+            (_) => const AiTaskCenterPage(), selectionKey: 'ai-tasks');
       case 'annual':
-        Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => const AnnualReportPage()));
+        _openSubPage((_) => const AnnualReportPage(), selectionKey: 'annual');
       case 'share':
         SharePosterService.showPosterCarouselPreview(context,
             year: month.year, month: month.month);
       case 'ledgers':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const LedgersPageNew()));
+        _openSubPage((_) => const LedgersPageNew(), selectionKey: 'ledgers');
       case 'components':
         if (kDebugMode) {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const ComponentGalleryPage()));
+          _openSubPage(
+            (_) => const ComponentGalleryPage(),
+            selectionKey: 'components',
+          );
         }
       case 'theme':
         if (kDebugMode) {
@@ -287,22 +299,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     });
 
-    final windowLayout = BeeWindowScope.layoutOf(context);
-    final adaptiveConfig = BeeWindowScope.configOf(context);
-    final dualPane = windowLayout.resolveDualPane(
-      minPrimaryWidth: 320,
-      minSecondaryWidth: 320,
-      minHeight: 480,
-      enabled: adaptiveConfig.homeDualPane,
-    );
-
     return V4PageScaffold(
       locallyComposedSkin: true,
       widthPolicy: BeePageWidthPolicy.fullWidth,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor, // ⭐ 自适应背景色
       body: BeeHomeLayout(
         controller: _pageScrollController,
-        dualPane: dualPane,
         header: HomeHeaderBinding(
             key: _headerKey,
             jumping: _isJumping,
@@ -313,11 +315,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             onLedger: () {
               final ledger = ref.read(currentLedgerProvider).valueOrNull;
               if (ledger == null) {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            const LedgersPageNew(autoOpenCreateDialog: true)));
+                _openSubPage(
+                  (_) => const LedgersPageNew(autoOpenCreateDialog: true),
+                  selectionKey: 'ledgers',
+                );
               } else {
                 showLedgerPicker(context);
               }
@@ -328,19 +329,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                 context,
                 year: month.year,
                 month: month.month),
-            onAnnual: (year) => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => AnnualReportPage(initialYear: year))),
-            onBudget: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const BudgetPage())),
-            onCloudVersion: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const BeeCountCloudSyncPage())),
+            onAnnual: (year) => _openSubPage(
+                (_) => AnnualReportPage(initialYear: year),
+                selectionKey: 'annual:$year'),
+            onBudget: () =>
+                _openSubPage((_) => const BudgetPage(), selectionKey: 'budget'),
+            onCloudVersion: () => _openSubPage(
+                (_) => const BeeCountCloudSyncPage(),
+                selectionKey: 'cloud-sync'),
             onPoll: (poll) => openVoxPopPollPage(context, poll),
-            onAiTasks: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AiTaskCenterPage())),
+            onAiTasks: () => _openSubPage(
+                (_) => const AiTaskCenterPage(),
+                selectionKey: 'ai-tasks'),
             onUpdate: _openAppUpdate),
         journal: HomeJournalFrame(
             key: _journalFrameKey,
