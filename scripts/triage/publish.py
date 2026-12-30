@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
@@ -291,6 +291,18 @@ def _handle_comment(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reviewed_pull(repo_key: str, number: int, ref: Optional[str]) -> Dict[str, Any]:
+    # Resolve neither a branch nor a missing ref to a newer, unreviewed commit.
+    if not ref or not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("Review --apply requires --ref with the full reviewed head SHA")
+    pr = pr_lint_gate.read(repo_key, f"pulls/{number}")
+    if pr.get("state") != "open" or pr.get("draft"):
+        raise ValueError("PR is not open for review")
+    if (pr.get("head") or {}).get("sha") != ref:
+        raise ValueError("The reviewed commit is no longer the current PR head")
+    return pr
+
+
 def _handle_review(args: argparse.Namespace) -> int:
     repo_key = normalize_repo_key(args.repo)
     cfg = get_repo(repo_key)
@@ -298,25 +310,7 @@ def _handle_review(args: argparse.Namespace) -> int:
     body_path = Path(args.body_file)
 
     if apply_changes:
-        pr = pr_lint_gate.read(repo_key, f"pulls/{args.number}")
-        head = (pr.get("head") or {}).get("sha")
-        if not head or pr.get("state") != "open" or pr.get("draft"):
-            raise ValueError("PR is not open for review")
-        if args.ref and args.ref != head:
-            # A local branch, HEAD or short SHA must resolve to this same commit.
-            try:
-                resolved = subprocess.run(
-                    [
-                        "git", "-C", str(resolve_repo_path(repo_key)), "rev-parse",
-                        "--verify", "--end-of-options", f"{args.ref}^{{commit}}",
-                    ],
-                    capture_output=True, text=True, timeout=10, check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                raise ValueError("Unable to resolve the reviewed commit") from exc
-            if resolved.returncode or resolved.stdout.strip() != head:
-                raise ValueError("The reviewed commit is no longer the current PR head")
-        args.ref = head
+        pr = _reviewed_pull(repo_key, args.number, args.ref)
 
     try:
         body_text, verification = _read_and_verify_body(
@@ -359,6 +353,10 @@ def _handle_review(args: argparse.Namespace) -> int:
     if apply_changes:
         if pr_lint_gate.check(repo_key, pr) != "success":
             raise ValueError("The current PR Lint has not passed")
+        # A push, close or conversion to draft can race the verification and Actions lookups.
+        fresh = _reviewed_pull(repo_key, args.number, args.ref)
+        if fresh.get("updated_at") != pr.get("updated_at"):
+            raise ValueError("PR updated during verification. Recheck before publishing")
         # Bind the verified text to its exact commit. A timed-out POST may have succeeded.
         review = {
             "commit_id": args.ref,
@@ -627,7 +625,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Review event type.",
     )
     p_review.add_argument("--body-file", required=True, help="Path to review markdown body.")
-    p_review.add_argument("--ref", help="Git ref/SHA for file:line grounding verification.")
+    p_review.add_argument("--ref", help="Full reviewed head SHA (required with --apply).")
     p_review.add_argument(
         "--delete-lint-markers",
         action="store_true",

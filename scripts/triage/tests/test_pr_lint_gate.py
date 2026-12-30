@@ -183,7 +183,25 @@ class ReviewPolicyTest(unittest.TestCase):
         self.lint.return_value = "success"
         for key, value in (("draft", True), ("state", "closed")):
             self.fetch.return_value = dict(self.pr, **{key: value})
-            self.assertEqual(publish.main(self.args), 2)
+            self.assertEqual(publish.main(self.args + ["--ref", self.head]), 2)
+        self.send.assert_not_called()
+        self.audit.assert_not_called()
+
+    def test_review_requires_explicit_immutable_sha_before_network(self):
+        for ref in ([], ["--ref", "HEAD"], ["--ref", self.head[:8]], ["--ref", "z" * 40]):
+            with self.subTest(ref=ref):
+                self.assertEqual(publish.main(self.args + ref), 2)
+        self.fetch.assert_not_called()
+        self.send.assert_not_called()
+        self.audit.assert_not_called()
+
+    def test_review_rechecks_after_lint_before_post(self):
+        for change in ({"head": {"sha": "b" * 40}}, {"draft": True},
+                       {"state": "closed"}, {"updated_at": "later"}):
+            with self.subTest(change=change):
+                self.fetch.side_effect = [self.pr, dict(self.pr, **change)]
+                self.assertEqual(publish.main(self.args + ["--ref", self.head]), 2)
+        self.assertEqual(self.lint.call_count, 4)
         self.send.assert_not_called()
         self.audit.assert_not_called()
 

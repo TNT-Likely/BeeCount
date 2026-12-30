@@ -43,7 +43,7 @@ GitHub PR Lint 已确认基础规范。按照 [评审与收口规范](references
    ```sh
    python3 scripts/triage/verify_draft.py --draft <draft_path> --mode pr_review --repo <r> --ref <head_sha> --json
    ```
-3. **发布评审**。使用已核验的完整提交 SHA，发布前复核当前提交和 PR Lint。正文使用中文，末行附 `🤖 AI 辅助评审`。
+3. **发布评审**。实际发布时必须用 `--ref` 传入审查时记录的完整 40 位提交 SHA。发布前复核当前提交和 PR Lint，期间有新变更则重新预检。正文使用中文，末行附 `🤖 AI 辅助评审`。
    ```sh
    python3 scripts/triage/publish.py review --repo <r> --number <N> --event <request-changes|comment> --body-file <draft_path> --ref <head_sha> --delete-lint-markers --apply
    ```
