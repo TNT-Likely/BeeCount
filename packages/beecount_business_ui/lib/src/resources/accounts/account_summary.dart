@@ -78,20 +78,13 @@ class BeeAccountSummaryCard extends StatelessWidget {
                       onPressed: onPrivacy,
                       icon: BeeLineIcon('Eye', size: 14, color: muted))),
           ]),
-          LayoutBuilder(
-            builder: (context, bounds) {
-              final compact = bounds.hasBoundedWidth
-                  ? bounds.maxWidth <= 314
-                  : MediaQuery.sizeOf(context).width <= 380;
-              return BeeMoney(
-                  alignment: Alignment.centerLeft,
-                  amount: amount,
-                  prefix: prefix.isEmpty ? null : prefix,
-                  size: compact ? 29 : 33,
-                  prefixSize: 18,
-                  lineHeight: 1.35);
-            },
-          ),
+          BeeMoney(
+              alignment: Alignment.centerLeft,
+              amount: amount,
+              prefix: prefix.isEmpty ? null : prefix,
+              size: MediaQuery.sizeOf(context).width <= 380 ? 29 : 33,
+              prefixSize: 18,
+              lineHeight: 1.35),
           if (conversion != null) conversion!,
           const SizedBox(height: 14),
           const Divider(height: 1),

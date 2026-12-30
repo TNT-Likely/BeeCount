@@ -21,7 +21,6 @@ import 'pages/settings/appearance_settings_page.dart';
 import 'pages/transaction/transaction_editor_page.dart';
 import 'providers.dart';
 import 'l10n/app_localizations.dart';
-import 'pages/shared/navigation/ledger_navigation_rail.dart';
 import 'pages/shared/navigation/ledger_tab_bar.dart';
 import 'pages/shared/navigation/parallel_workspace.dart';
 import 'pages/shared/navigation/quick_add_actions.dart';
@@ -76,7 +75,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
   final ParallelWorkspaceController _parallelController =
       ParallelWorkspaceController();
   bool _wasParallel = false;
-  BeeParallelLayout _lastParallelLayout = const BeeParallelLayout.single();
 
   // 双击检测：记录最后一次点击的时间和索引
   DateTime? _lastTapTime;
@@ -124,7 +122,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
   OverlayEntry? _overlayEntry;
   final GlobalKey _centerButtonKey = GlobalKey();
   final GlobalKey _shellScaffoldKey = GlobalKey();
-  BeeQuickAddFanGeometry? _quickAddGeometry;
+  Offset? _quickAddOrigin;
+  OverlayState? _quickAddOverlayState;
   bool _quickAddCancelled = false;
   Timer? _pollRefreshTimer;
 
@@ -928,7 +927,8 @@ class _BeeAppState extends ConsumerState<BeeApp>
   void _removeOverlay() {
     _overlayEntry?.remove();
     _overlayEntry = null;
-    _quickAddGeometry = null;
+    _quickAddOrigin = null;
+    _quickAddOverlayState = null;
   }
 
   void _cancelQuickAddGesture() {
@@ -995,55 +995,30 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _removeOverlay();
   }
 
-  Rect _resolveQuickAddPaneBounds(Offset globalCenter, Size overlaySize) {
-    final layout = BeeWindowScope.layoutOf(context);
-    if (layout.isPartitioned) {
-      final pane = layout.paneForAnchor(globalCenter);
-      if (pane != null) {
-        return layout.hingeClearedBounds(pane);
-      }
-    }
-    if (_wasParallel && _lastParallelLayout.isParallel) {
-      if (_lastParallelLayout.physicalSplit &&
-          _lastParallelLayout.railBounds != null &&
-          _lastParallelLayout.primaryBounds != null) {
-        return _lastParallelLayout.railBounds!
-            .expandToInclude(_lastParallelLayout.primaryBounds!);
-      }
-      final leftSpan = (_lastParallelLayout.outerInset +
-              _lastParallelLayout.railWidth +
-              _lastParallelLayout.paneGap +
-              _lastParallelLayout.primaryWidth)
-          .clamp(280.0, overlaySize.width);
-      return Rect.fromLTWH(0, 0, leftSpan, overlaySize.height);
-    }
-    return Offset.zero & overlaySize;
-  }
-
   void _showOverlay() {
     final RenderBox? renderBox =
         _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
 
-    final overlayState = Overlay.of(context);
+    final overlayState = _wasParallel
+        ? (_parallelController.primaryOverlayKey.currentState ??
+            Overlay.of(context))
+        : Overlay.of(context);
     final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
     final overlaySize = overlayBox?.size ?? MediaQuery.sizeOf(context);
     final globalCenter = renderBox.localToGlobal(
       Offset(renderBox.size.width / 2, renderBox.size.height / 2),
     );
-    final localCenter =
-        overlayBox != null ? overlayBox.globalToLocal(globalCenter) : globalCenter;
-    final paneBounds = _resolveQuickAddPaneBounds(globalCenter, overlaySize);
-    final geometry = BeeQuickAddFan.resolveGeometry(
-      anchor: localCenter,
-      paneBounds: paneBounds,
-      actionCount: 3,
-    );
-    _quickAddGeometry = geometry;
+    final localCenter = overlayBox != null
+        ? overlayBox.globalToLocal(globalCenter)
+        : globalCenter;
+    final origin = BeeQuickAddFan.safeOrigin(localCenter, overlaySize);
+    _quickAddOrigin = origin;
+    _quickAddOverlayState = overlayState;
 
     _overlayEntry = OverlayEntry(
       builder: (context) => _SpeedDialOverlay(
-        geometry: geometry,
+        origin: origin,
         actions: [
           SpeedDialAction(
             icon: Icons.camera_alt_rounded,
@@ -1071,14 +1046,22 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   void _updateHoveredIndex(Offset globalPosition) {
-    final geometry = _quickAddGeometry;
-    if (geometry == null) return;
+    final origin = _quickAddOrigin;
+    if (origin == null) return;
 
-    final overlayBox = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final overlayBox =
+        _quickAddOverlayState?.context.findRenderObject() as RenderBox?;
     final localPos = overlayBox != null
         ? overlayBox.globalToLocal(globalPosition)
         : globalPosition;
-    final newHoveredIndex = geometry.hitTest(localPos);
+    int? newHoveredIndex;
+    for (var i = 0; i < BeeQuickAddFan.offsets.length; i++) {
+      final center = BeeQuickAddFan.centerFor(origin, i);
+      if ((localPos - center).distance <= 27) {
+        newHoveredIndex = i;
+        break;
+      }
+    }
 
     if (newHoveredIndex != _hoveredIndex) {
       setState(() {
@@ -1231,11 +1214,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
       if (handled || !mounted) return;
     }
 
-    final tabBackHandler = ref.read(tabPopHandlerProvider);
-    if (tabBackHandler != null && tabBackHandler()) {
-      return;
-    }
-
     final now = DateTime.now();
     if (_lastBackPressTime == null ||
         now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
@@ -1252,11 +1230,18 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final l10n = AppLocalizations.of(context);
     final primaryColor = ref.watch(displaySkinPrimaryColorProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final media = MediaQuery.of(context);
+    final bottomPadding = media.padding.bottom;
     // 头部皮肤可附带悬浮 tab 装饰层(如一周年皮肤),随皮肤选择联动。
     final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
-    final layout = BeeWindowScope.layoutOf(context);
-    final adaptiveConfig = BeeWindowScope.configOf(context);
+    final layout = BeeWindowLayout.resolve(
+      windowSize: media.size,
+      displayFeatures: media.displayFeatures,
+      viewPadding: media.viewPadding,
+      viewInsets: media.viewInsets,
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+    );
+    final adaptiveConfig = BeeAdaptiveConfig.fromEnvironment();
     final parallelLayout = layout.resolveParallelLayout(
       enabled: adaptiveConfig.parallelWorkspace,
     );
@@ -1272,7 +1257,6 @@ class _BeeAppState extends ConsumerState<BeeApp>
       );
     }
     _wasParallel = parallelLayout.isParallel;
-    _lastParallelLayout = parallelLayout;
 
     return PopScope(
       canPop: false,
@@ -1294,91 +1278,78 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 layout: parallelLayout,
                 currentIndex: idx,
                 controller: _parallelController,
-                rail: LedgerNavigationRail(
+                primaryBottomBar: LedgerTabBar(
                   currentIndex: idx,
                   primaryColor: primaryColor,
                   isDark: isDark,
+                  bottomPadding: 0,
                   l10n: l10n,
                   skin: headerSkin,
-                  quickAddButtonKey: _centerButtonKey,
+                  centerButtonKey: _centerButtonKey,
                   onTabTap: _handleTabTap,
-                  onQuickAddTap: _handleParallelQuickAddTap,
-                  onQuickAddLongPressStart: _onLongPressStart,
-                  onQuickAddLongPressMoveUpdate: _onLongPressMoveUpdate,
-                  onQuickAddLongPressEnd: _onLongPressEnd,
-                  onQuickAddLongPressCancel: _cancelQuickAddGesture,
-                  onToggleTheme: _toggleThemeMode,
+                  onCenterTap: _handleParallelQuickAddTap,
+                  onCenterLongPressStart: _onLongPressStart,
+                  onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
+                  onCenterLongPressEnd: _onLongPressEnd,
                 ),
                 primaryPages: _pages,
                 secondaryRoots: _secondaryRoots,
               ),
             )
-          : BeeActivePane(
-              avoidPartition: true,
-              backdropColor: BeeCardTheme.of(context).canvas,
-              child: Scaffold(
-                key: _shellScaffoldKey,
-                extendBody: true, // 让页面内容延伸到底部栏后面
-                // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
-                // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
-                // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
-                //
-                // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
-                // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
-                // 暴露这个问题的,但收益覆盖所有页内动画。
-                body: IndexedStack(
-                  index: idx,
-                  children: [
-                    for (var i = 0; i < _pages.length; i++)
-                      TickerMode(enabled: i == idx, child: _pages[i]),
-                  ],
-                ),
-                bottomNavigationBar: LedgerTabBar(
-                  currentIndex: idx,
-                  primaryColor: primaryColor,
-                  isDark: isDark,
-                  bottomPadding: bottomPadding,
-                  l10n: l10n,
-                  skin: headerSkin,
-                  centerButtonKey: _centerButtonKey,
-                  onTabTap: _handleTabTap,
-                  onCenterTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TransactionEditorPage(
-                          initialKind: 'expense',
-                          quickAdd: true,
-                        ),
-                      ),
-                    );
-                  },
-                  onCenterLongPressStart: _onLongPressStart,
-                  onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
-                  onCenterLongPressEnd: _onLongPressEnd,
-                  onCenterLongPressCancel: _cancelQuickAddGesture,
-                ),
-                // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
-                floatingActionButton: kDebugMode &&
-                        !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
-                    ? FloatingActionButton.small(
-                        heroTag: 'themeSwitcher',
-                        backgroundColor:
-                            Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white
-                                : Colors.black,
-                        onPressed: _toggleThemeMode,
-                        child: Icon(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? Icons.light_mode
-                              : Icons.dark_mode,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.black
-                              : Colors.white,
-                        ),
-                      )
-                    : null,
+          : Scaffold(
+              key: _shellScaffoldKey,
+              extendBody: true, // 让页面内容延伸到底部栏后面
+              // IndexedStack 靠 Offstage 藏起非当前页,而 **Offstage 不会停
+              // Ticker** —— 五个页面的 header 皮肤会同时满帧跑,在 ProMotion
+              // 机型上就是 5×120fps 的持续重绘,机器明显发烫。
+              //
+              // TickerMode 关掉后,非当前页的 AnimationController 被 mute(仍
+              // isAnimating,只是不再 tick),切回来自动恢复。动态皮肤是最先
+              // 暴露这个问题的,但收益覆盖所有页内动画。
+              body: IndexedStack(
+                index: idx,
+                children: [
+                  for (var i = 0; i < _pages.length; i++)
+                    TickerMode(enabled: i == idx, child: _pages[i]),
+                ],
               ),
+              bottomNavigationBar: LedgerTabBar(
+                currentIndex: idx,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                bottomPadding: bottomPadding,
+                l10n: l10n,
+                skin: headerSkin,
+                centerButtonKey: _centerButtonKey,
+                onTabTap: _handleTabTap,
+                onCenterTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TransactionEditorPage(
+                        initialKind: 'expense',
+                        quickAdd: true,
+                      ),
+                    ),
+                  );
+                },
+                onCenterLongPressStart: _onLongPressStart,
+                onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
+                onCenterLongPressEnd: _onLongPressEnd,
+              ),
+              // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
+              floatingActionButton: kDebugMode &&
+                      !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
+                  ? FloatingActionButton.small(
+                      heroTag: 'themeSwitcher',
+                      backgroundColor: isDark ? Colors.white : Colors.black,
+                      onPressed: _toggleThemeMode,
+                      child: Icon(
+                        isDark ? Icons.light_mode : Icons.dark_mode,
+                        color: isDark ? Colors.black : Colors.white,
+                      ),
+                    )
+                  : null,
             ),
     );
   }
@@ -1387,12 +1358,12 @@ class _BeeAppState extends ConsumerState<BeeApp>
 /// Adapts original platform actions/animation to the shared controlled fan.
 class _SpeedDialOverlay extends StatelessWidget {
   const _SpeedDialOverlay(
-      {required this.geometry,
+      {required this.origin,
       required this.actions,
       required this.animation,
       required this.hoveredIndex,
       this.onDismiss});
-  final BeeQuickAddFanGeometry geometry;
+  final Offset origin;
   final List<SpeedDialAction> actions;
   final Animation<double> animation;
   final int? hoveredIndex;
@@ -1403,8 +1374,7 @@ class _SpeedDialOverlay extends StatelessWidget {
     return AnimatedBuilder(
         animation: animation,
         builder: (context, _) => BeeQuickAddFan(
-            origin: geometry.origin,
-            paneBounds: geometry.paneBounds,
+            origin: origin,
             progress: animation.value,
             hoveredIndex: hoveredIndex,
             title: l.widgetQuickEntryTitle,

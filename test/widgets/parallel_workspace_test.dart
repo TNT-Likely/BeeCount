@@ -1,11 +1,12 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:beecount/l10n/app_localizations.dart';
-import 'package:beecount/pages/shared/branding/bee_artwork.dart';
-import 'package:beecount/pages/shared/navigation/ledger_navigation_rail.dart';
+import 'package:beecount/pages/shared/navigation/ledger_tab_bar.dart';
 import 'package:beecount/pages/shared/navigation/parallel_workspace.dart';
+import 'package:beecount/pages/shared/scaffold/widgets/page_scaffold.dart';
 import 'package:beecount/providers/avatar_providers.dart';
 import 'package:beecount/providers/theme_providers.dart';
+import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,9 +18,13 @@ const _verticalHinge = DisplayFeature(
   state: DisplayFeatureState.unknown,
 );
 
-List<Override> _railOverrides() => [
-      headerSkinsEnabledProvider.overrideWith((_) => false),
-      headerSkinProvider.overrideWith((_) => 'none'),
+List<Override> _defaultOverrides({
+  bool skinsEnabled = false,
+  String headerSkin = kHeaderSkinNone,
+}) =>
+    [
+      headerSkinsEnabledProvider.overrideWith((_) => skinsEnabled),
+      headerSkinProvider.overrideWith((_) => headerSkin),
       skinAnimationEnabledProvider.overrideWith((_) => false),
       avatarPathProvider.overrideWith((_) async => null),
     ];
@@ -29,7 +34,8 @@ Widget _wrapApp(
   Locale locale = const Locale('zh'),
   Brightness brightness = Brightness.light,
   List<DisplayFeature> displayFeatures = const [],
-  BeeAdaptiveConfig config = const BeeAdaptiveConfig.all(),
+  bool skinsEnabled = false,
+  String headerSkin = kHeaderSkinNone,
 }) {
   final theme = ThemeData(
     brightness: brightness,
@@ -40,7 +46,10 @@ Widget _wrapApp(
     extensions: [BeeCardTheme.fromBrightness(brightness)],
   );
   return ProviderScope(
-    overrides: _railOverrides(),
+    overrides: _defaultOverrides(
+      skinsEnabled: skinsEnabled,
+      headerSkin: headerSkin,
+    ),
     child: MaterialApp(
       theme: theme,
       locale: locale,
@@ -52,10 +61,7 @@ Widget _wrapApp(
         );
         return MediaQuery(
           data: mq,
-          child: BeeWindowHost(
-            config: config,
-            child: child ?? const SizedBox.shrink(),
-          ),
+          child: child ?? const SizedBox.shrink(),
         );
       },
       home: home,
@@ -63,7 +69,7 @@ Widget _wrapApp(
   );
 }
 
-class _TestWorkspaceHarness extends StatefulWidget {
+class _TestWorkspaceHarness extends ConsumerStatefulWidget {
   const _TestWorkspaceHarness({
     required this.controller,
     required this.primaryPages,
@@ -75,28 +81,43 @@ class _TestWorkspaceHarness extends StatefulWidget {
   final List<Widget> secondaryRoots;
 
   @override
-  State<_TestWorkspaceHarness> createState() => _TestWorkspaceHarnessState();
+  ConsumerState<_TestWorkspaceHarness> createState() =>
+      _TestWorkspaceHarnessState();
 }
 
-class _TestWorkspaceHarnessState extends State<_TestWorkspaceHarness> {
+class _TestWorkspaceHarnessState extends ConsumerState<_TestWorkspaceHarness> {
   int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final layout = BeeWindowScope.layoutOf(context).resolveParallelLayout();
+    final mq = MediaQuery.of(context);
+    final windowLayout = BeeWindowLayout.resolve(
+      windowSize: mq.size,
+      displayFeatures: mq.displayFeatures,
+      viewPadding: mq.viewPadding,
+      viewInsets: mq.viewInsets,
+      textDirection: Directionality.of(context),
+    );
+    final layout = windowLayout.resolveParallelLayout();
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerSkin = headerSkinById(ref.watch(displayHeaderSkinProvider));
+    final primaryColor =
+        headerSkin?.boundPrimary ?? Theme.of(context).colorScheme.primary;
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: ParallelWorkspace(
         layout: layout,
         currentIndex: _currentIndex,
         controller: widget.controller,
-        rail: LedgerNavigationRail(
+        primaryBottomBar: LedgerTabBar(
           currentIndex: _currentIndex,
-          primaryColor: const Color(0xfff8cc15),
+          primaryColor: primaryColor,
           isDark: isDark,
+          bottomPadding: 0,
           l10n: l10n,
+          skin: headerSkin,
           onTabTap: (idx) => setState(() => _currentIndex = idx),
         ),
         primaryPages: widget.primaryPages,
@@ -128,65 +149,73 @@ class _StatefulPrimaryTabState extends State<_StatefulPrimaryTab> {
   Widget build(BuildContext context) {
     final hideBack = ParallelWorkspaceScope.shouldHideBackButton(context);
     return Scaffold(
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('left-tab-${widget.tabIndex}'),
-          Text('left-counter-${widget.tabIndex}:$_counter'),
-          Text('left-hide-back-${widget.tabIndex}:$hideBack'),
-          TextButton(
-            key: ValueKey('left-inc-${widget.tabIndex}'),
-            onPressed: () => setState(() => _counter++),
-            child: const Text('inc'),
-          ),
-          TextButton(
-            key: ValueKey('left-open-1-${widget.tabIndex}'),
-            onPressed: () => widget.onOpenDetail1?.call(context),
-            child: const Text('open-1'),
-          ),
-          TextButton(
-            key: ValueKey('left-open-2-${widget.tabIndex}'),
-            onPressed: () => widget.onOpenDetail2?.call(context),
-            child: const Text('open-2'),
-          ),
-          TextButton(
-            key: ValueKey('left-push-local-${widget.tabIndex}'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  body: Center(
-                    child: Text('left-sub-${widget.tabIndex}'),
-                  ),
+      backgroundColor: Colors.transparent,
+      body: Padding(
+        padding: const EdgeInsets.only(bottom: 76),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('left-tab-${widget.tabIndex}'),
+                Text('left-counter-${widget.tabIndex}:$_counter'),
+                Text('left-hide-back-${widget.tabIndex}:$hideBack'),
+                TextButton(
+                  key: ValueKey('left-inc-${widget.tabIndex}'),
+                  onPressed: () => setState(() => _counter++),
+                  child: const Text('inc'),
                 ),
-              ),
+                TextButton(
+                  key: ValueKey('left-open-1-${widget.tabIndex}'),
+                  onPressed: () => widget.onOpenDetail1?.call(context),
+                  child: const Text('open-1'),
+                ),
+                TextButton(
+                  key: ValueKey('left-open-2-${widget.tabIndex}'),
+                  onPressed: () => widget.onOpenDetail2?.call(context),
+                  child: const Text('open-2'),
+                ),
+                TextButton(
+                  key: ValueKey('left-push-local-${widget.tabIndex}'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        body: Center(
+                          child: Text('left-sub-${widget.tabIndex}'),
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('push-local'),
+                ),
+                TextButton(
+                  key: ValueKey('left-bee-sheet-${widget.tabIndex}'),
+                  onPressed: () => showBeeSheet<void>(
+                    context,
+                    title: '左侧 BeeSheet',
+                    child: const SizedBox(
+                      height: 120,
+                      child: Center(child: Text('左侧 BeeSheet 内容')),
+                    ),
+                  ),
+                  child: const Text('open-bee-sheet'),
+                ),
+                TextButton(
+                  key: ValueKey('left-modal-sheet-${widget.tabIndex}'),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => const SizedBox(
+                      key: ValueKey('left-raw-modal-sheet'),
+                      height: 140,
+                      child: Center(child: Text('左侧 ModalSheet')),
+                    ),
+                  ),
+                  child: const Text('open-modal-sheet'),
+                ),
+              ],
             ),
-            child: const Text('push-local'),
           ),
-          TextButton(
-            key: ValueKey('left-bee-sheet-${widget.tabIndex}'),
-            onPressed: () => showBeeSheet<void>(
-              context,
-              title: '左侧 BeeSheet',
-              child: const SizedBox(
-                height: 120,
-                child: Center(child: Text('左侧 BeeSheet 内容')),
-              ),
-            ),
-            child: const Text('open-bee-sheet'),
-          ),
-          TextButton(
-            key: ValueKey('left-modal-sheet-${widget.tabIndex}'),
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (_) => const SizedBox(
-                key: ValueKey('left-raw-modal-sheet'),
-                height: 140,
-                child: Center(child: Text('左侧 ModalSheet')),
-              ),
-            ),
-            child: const Text('open-modal-sheet'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -201,36 +230,39 @@ class _SecondaryRootTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final hideBack = ParallelWorkspaceScope.shouldHideBackButton(context);
     return Scaffold(
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('right-root-$tabIndex'),
-          Text('right-root-hide-back-$tabIndex:$hideBack'),
-          TextButton(
-            key: ValueKey('right-bee-sheet-$tabIndex'),
-            onPressed: () => showBeeSheet<void>(
-              context,
-              title: '右侧 BeeSheet',
-              child: const SizedBox(
-                height: 120,
-                child: Center(child: Text('右侧 BeeSheet 内容')),
+      backgroundColor: Colors.transparent,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('right-root-$tabIndex'),
+            Text('right-root-hide-back-$tabIndex:$hideBack'),
+            TextButton(
+              key: ValueKey('right-bee-sheet-$tabIndex'),
+              onPressed: () => showBeeSheet<void>(
+                context,
+                title: '右侧 BeeSheet',
+                child: const SizedBox(
+                  height: 120,
+                  child: Center(child: Text('右侧 BeeSheet 内容')),
+                ),
               ),
+              child: const Text('open-right-bee-sheet'),
             ),
-            child: const Text('open-right-bee-sheet'),
-          ),
-          TextButton(
-            key: ValueKey('right-modal-sheet-$tabIndex'),
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (_) => const SizedBox(
-                key: ValueKey('right-raw-modal-sheet'),
-                height: 140,
-                child: Center(child: Text('右侧 ModalSheet')),
+            TextButton(
+              key: ValueKey('right-modal-sheet-$tabIndex'),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                builder: (_) => const SizedBox(
+                  key: ValueKey('right-raw-modal-sheet'),
+                  height: 140,
+                  child: Center(child: Text('右侧 ModalSheet')),
+                ),
               ),
+              child: const Text('open-right-modal-sheet'),
             ),
-            child: const Text('open-right-modal-sheet'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -241,21 +273,23 @@ Widget _detailPage(String label, {String? nestedLabel}) {
     builder: (context) {
       final hideBack = ParallelWorkspaceScope.shouldHideBackButton(context);
       return Scaffold(
-        body: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(label),
-            Text('$label-hide-back:$hideBack'),
-            if (nestedLabel != null)
-              TextButton(
-                key: ValueKey('push-$nestedLabel'),
-                onPressed: () => ParallelWorkspaceScope.openDetail<void>(
-                  context,
-                  (_) => _detailPage(nestedLabel),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label),
+              Text('$label-hide-back:$hideBack'),
+              if (nestedLabel != null)
+                TextButton(
+                  key: ValueKey('push-$nestedLabel'),
+                  onPressed: () => ParallelWorkspaceScope.openDetail<void>(
+                    context,
+                    (_) => _detailPage(nestedLabel),
+                  ),
+                  child: Text('open-$nestedLabel'),
                 ),
-                child: Text('open-$nestedLabel'),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     },
@@ -267,50 +301,7 @@ void main() {
 
   group('ParallelWorkspace layout & geometry', () {
     testWidgets(
-        'keeps rail, primary pane, and secondary pane simultaneously reachable in semantics tree',
-        (tester) async {
-      final semantics = tester.ensureSemantics();
-      try {
-        tester.view.devicePixelRatio = 1.0;
-        tester.view.physicalSize = const Size(1210, 834);
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        final controller = ParallelWorkspaceController();
-        addTearDown(controller.dispose);
-
-        await tester.pumpWidget(_wrapApp(_TestWorkspaceHarness(
-          controller: controller,
-          primaryPages: const [
-            Scaffold(body: Center(child: Text('Left Home Content'))),
-            SizedBox.shrink(),
-            SizedBox.shrink(),
-            SizedBox.shrink(),
-          ],
-          secondaryRoots: const [
-            Scaffold(body: Center(child: Text('Right Record Content'))),
-            SizedBox.shrink(),
-            SizedBox.shrink(),
-            SizedBox.shrink(),
-          ],
-        )));
-        await tester.pumpAndSettle();
-
-        expect(find.bySemanticsLabel('明细'), findsOneWidget);
-        expect(find.bySemanticsLabel('洞察'), findsOneWidget);
-        expect(find.bySemanticsLabel('资产'), findsOneWidget);
-        expect(find.bySemanticsLabel('我的'), findsOneWidget);
-        expect(find.bySemanticsLabel('Left Home Content'), findsOneWidget);
-        expect(find.bySemanticsLabel('Right Record Content'), findsOneWidget);
-      } finally {
-        semantics.dispose();
-      }
-    });
-
-    testWidgets(
-        'renders rail, primary, and secondary panes on continuous wide window (1210x834)',
+        'renders exact 50:50 panes (587dp) on iPad landscape (1210x834) with LedgerTabBar & primaryOverlay strictly inside Left pane',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1210, 834);
@@ -323,6 +314,11 @@ void main() {
       late Size primaryMediaSize;
       late Size secondaryMediaSize;
       late EdgeInsets primaryMediaPadding;
+      late EdgeInsets secondaryMediaPadding;
+      late bool primaryIsPrimary;
+      late bool primaryIsSecondary;
+      late bool secondaryIsPrimary;
+      late bool secondaryIsSecondary;
 
       await t.pumpWidget(_wrapApp(
         _TestWorkspaceHarness(
@@ -333,7 +329,14 @@ void main() {
                 ? Builder(builder: (ctx) {
                     primaryMediaSize = MediaQuery.sizeOf(ctx);
                     primaryMediaPadding = MediaQuery.paddingOf(ctx);
-                    return const Scaffold(body: Center(child: Text('primary-0')));
+                    primaryIsPrimary =
+                        ParallelWorkspaceScope.isPrimaryPaneOf(ctx);
+                    primaryIsSecondary =
+                        ParallelWorkspaceScope.isSecondaryPaneOf(ctx);
+                    return const Scaffold(
+                      backgroundColor: Colors.transparent,
+                      body: Center(child: Text('primary-0')),
+                    );
                   })
                 : Scaffold(body: Center(child: Text('primary-$i'))),
           ),
@@ -342,7 +345,15 @@ void main() {
             (i) => i == 0
                 ? Builder(builder: (ctx) {
                     secondaryMediaSize = MediaQuery.sizeOf(ctx);
-                    return const Scaffold(body: Center(child: Text('secondary-0')));
+                    secondaryMediaPadding = MediaQuery.paddingOf(ctx);
+                    secondaryIsPrimary =
+                        ParallelWorkspaceScope.isPrimaryPaneOf(ctx);
+                    secondaryIsSecondary =
+                        ParallelWorkspaceScope.isSecondaryPaneOf(ctx);
+                    return const Scaffold(
+                      backgroundColor: Colors.transparent,
+                      body: Center(child: Text('secondary-0')),
+                    );
                   })
                 : Scaffold(body: Center(child: Text('secondary-$i'))),
           ),
@@ -350,33 +361,72 @@ void main() {
       ));
       await t.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('parallel-workspace-continuous')),
-          findsOneWidget);
-      expect(find.byKey(const ValueKey('ledger-navigation-rail')),
-          findsOneWidget);
+      final primaryFinder = find.byKey(const ValueKey('parallel-primary-pane'));
+      final secondaryFinder =
+          find.byKey(const ValueKey('parallel-secondary-pane'));
+
       expect(
-          find.byKey(const ValueKey('parallel-primary-pane')), findsOneWidget);
-      expect(find.byKey(const ValueKey('parallel-secondary-pane')),
-          findsOneWidget);
+        find.byKey(const ValueKey('parallel-workspace-continuous')),
+        findsOneWidget,
+      );
+      expect(primaryFinder, findsOneWidget);
+      expect(secondaryFinder, findsOneWidget);
 
-      final railRect = t.getRect(find.byKey(const ValueKey('ledger-navigation-rail')));
-      final primaryRect = t.getRect(find.byKey(const ValueKey('parallel-primary-pane')));
-      final secondaryRect = t.getRect(find.byKey(const ValueKey('parallel-secondary-pane')));
+      final primaryRect = t.getRect(primaryFinder);
+      final secondaryRect = t.getRect(secondaryFinder);
+      final tabBarFinder = find.byType(LedgerTabBar);
+      expect(tabBarFinder, findsOneWidget);
+      expect(
+        find.descendant(of: primaryFinder, matching: tabBarFinder),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: secondaryFinder, matching: tabBarFinder),
+        findsNothing,
+      );
 
-      expect(railRect.width, 64);
-      expect(railRect.right, lessThan(primaryRect.left));
-      expect(primaryRect.right, lessThan(secondaryRect.left));
-      expect(primaryRect.width, inInclusiveRange(340, 420));
-      expect(secondaryRect.width, greaterThanOrEqualTo(500));
-      expect(secondaryRect.right, lessThanOrEqualTo(1210));
-      expect(primaryMediaSize.width, closeTo(primaryRect.width, 0.5));
-      expect(secondaryMediaSize.width, closeTo(secondaryRect.width, 0.5));
-      expect(primaryMediaPadding, EdgeInsets.zero);
+      final tabBarRect = t.getRect(tabBarFinder);
+
+      expect(primaryRect.width, closeTo(587, 0.01));
+      expect(secondaryRect.width, closeTo(587, 0.01));
+      expect(primaryRect.left, closeTo(12, 0.01));
+      expect(secondaryRect.left - primaryRect.right, closeTo(12, 0.01));
+      expect(secondaryRect.right, closeTo(1210 - 12, 0.01));
+      expect(primaryRect.height, closeTo(secondaryRect.height, 0.01));
+
+      // LedgerTabBar stays strictly inside Left pane and never crosses into Right pane.
+      expect(tabBarRect.left, greaterThanOrEqualTo(primaryRect.left - 0.5));
+      expect(tabBarRect.right, lessThanOrEqualTo(primaryRect.right + 0.5));
+      expect(tabBarRect.top, greaterThanOrEqualTo(primaryRect.top - 0.5));
+      expect(tabBarRect.bottom, lessThanOrEqualTo(primaryRect.bottom + 0.5));
+      expect(tabBarRect.overlaps(secondaryRect), isFalse);
+
+      // Pane-local primaryOverlayKey stays confined inside Left pane.
+      expect(controller.primaryOverlayKey.currentState, isNotNull);
+      final overlayRect = t.getRect(find.byKey(controller.primaryOverlayKey));
+      expect(overlayRect.left, greaterThanOrEqualTo(primaryRect.left - 0.5));
+      expect(overlayRect.right, lessThanOrEqualTo(primaryRect.right + 0.5));
+      expect(overlayRect.overlaps(secondaryRect), isFalse);
+
+      expect(primaryMediaSize.width, closeTo(587, 0.5));
+      expect(secondaryMediaSize.width, closeTo(587, 0.5));
+      // Left pane clears outer safe insets (top/left/right == 0) while its
+      // internal extendBody Scaffold reserves bottom padding for LedgerTabBar.
+      expect(primaryMediaPadding.top, 0);
+      expect(primaryMediaPadding.left, 0);
+      expect(primaryMediaPadding.right, 0);
+      expect(primaryMediaPadding.bottom, greaterThan(0));
+      // Right pane has no bottom bar, so all MediaQuery padding is zero.
+      expect(secondaryMediaPadding, EdgeInsets.zero);
+      expect(primaryIsPrimary, isTrue);
+      expect(primaryIsSecondary, isFalse);
+      expect(secondaryIsPrimary, isFalse);
+      expect(secondaryIsSecondary, isTrue);
       expect(t.takeException(), isNull);
     });
 
     testWidgets(
-        'respects right safe area (44dp) on unfolded iPhone Duo (951x669)',
+        'renders exact 50:50 panes (438.5dp) clearing 44dp right safe area on unfolded iPhone Duo (951x669)',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(951, 669);
@@ -393,35 +443,40 @@ void main() {
       await t.pumpWidget(_wrapApp(
         _TestWorkspaceHarness(
           controller: controller,
-          primaryPages: List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          primaryPages:
+              List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('parallel-workspace-continuous')),
-          findsOneWidget);
-      final railRect =
-          t.getRect(find.byKey(const ValueKey('ledger-navigation-rail')));
+      expect(
+        find.byKey(const ValueKey('parallel-workspace-continuous')),
+        findsOneWidget,
+      );
       final primaryRect =
           t.getRect(find.byKey(const ValueKey('parallel-primary-pane')));
       final secondaryRect =
           t.getRect(find.byKey(const ValueKey('parallel-secondary-pane')));
+      final tabBarRect = t.getRect(find.byType(LedgerTabBar));
 
-      expect(railRect.right, lessThan(primaryRect.left));
+      expect(primaryRect.width, closeTo(438.5, 0.01));
+      expect(secondaryRect.width, closeTo(438.5, 0.01));
       expect(primaryRect.right, lessThan(secondaryRect.left));
-      expect(primaryRect.width, greaterThanOrEqualTo(320));
-      expect(secondaryRect.width, greaterThanOrEqualTo(320));
       expect(
         secondaryRect.right,
-        lessThanOrEqualTo(951 - 44),
-        reason: 'Right pane must not extend into right safe area',
+        lessThanOrEqualTo(907),
+        reason: 'Right pane must clear the 44dp right hardware status bar',
       );
+      expect(tabBarRect.left, greaterThanOrEqualTo(primaryRect.left - 0.5));
+      expect(tabBarRect.right, lessThanOrEqualTo(primaryRect.right + 0.5));
+      expect(tabBarRect.overlaps(secondaryRect), isFalse);
       expect(t.takeException(), isNull);
     });
 
     testWidgets(
-        'renders parallel-workspace-physical on vertical-hinge foldable without overlapping hinge',
+        'renders parallel-workspace-physical on vertical-hinge foldable (840x760) with both panes & LedgerTabBar strictly clear of hinge',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(840, 760);
@@ -434,29 +489,211 @@ void main() {
       await t.pumpWidget(_wrapApp(
         _TestWorkspaceHarness(
           controller: controller,
-          primaryPages: List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          primaryPages:
+              List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
         displayFeatures: const [_verticalHinge],
       ));
       await t.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('parallel-workspace-physical')),
-          findsOneWidget);
-      final railRect =
-          t.getRect(find.byKey(const ValueKey('ledger-navigation-rail')));
-      final primaryRect =
-          t.getRect(find.byKey(const ValueKey('parallel-primary-pane')));
-      final secondaryRect =
-          t.getRect(find.byKey(const ValueKey('parallel-secondary-pane')));
+      final primaryFinder = find.byKey(const ValueKey('parallel-primary-pane'));
+      final secondaryFinder =
+          find.byKey(const ValueKey('parallel-secondary-pane'));
 
-      expect(railRect.overlaps(_verticalHinge.bounds), isFalse);
+      expect(
+        find.byKey(const ValueKey('parallel-workspace-physical')),
+        findsOneWidget,
+      );
+      final primaryRect = t.getRect(primaryFinder);
+      final secondaryRect = t.getRect(secondaryFinder);
+      final tabBarFinder = find.byType(LedgerTabBar);
+      final tabBarRect = t.getRect(tabBarFinder);
+
       expect(primaryRect.overlaps(_verticalHinge.bounds), isFalse);
       expect(secondaryRect.overlaps(_verticalHinge.bounds), isFalse);
-      expect(railRect.right, lessThan(primaryRect.left));
+      expect(primaryRect.overlaps(secondaryRect), isFalse);
       expect(primaryRect.right, lessThanOrEqualTo(410 - 8));
       expect(secondaryRect.left, greaterThanOrEqualTo(430 + 8));
+
+      expect(
+        find.descendant(of: primaryFinder, matching: tabBarFinder),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: secondaryFinder, matching: tabBarFinder),
+        findsNothing,
+      );
+      expect(tabBarRect.left, greaterThanOrEqualTo(primaryRect.left - 0.5));
+      expect(tabBarRect.right, lessThanOrEqualTo(primaryRect.right + 0.5));
+      expect(tabBarRect.overlaps(_verticalHinge.bounds), isFalse);
+      expect(tabBarRect.overlaps(secondaryRect), isFalse);
       expect(t.takeException(), isNull);
+    });
+  });
+
+  group('Unified single HeaderSkin backdrop', () {
+    testWidgets(
+        'renders parallel-unified-skin-backdrop once with exactly 1 HeaderSkinPageArtwork even when both Left and Right panes use V4PageScaffold',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1210, 834);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      final controller = ParallelWorkspaceController();
+      addTearDown(controller.dispose);
+
+      await t.pumpWidget(_wrapApp(
+        _TestWorkspaceHarness(
+          controller: controller,
+          primaryPages: const [
+            V4PageScaffold(
+              locallyComposedSkin: true,
+              body: Center(child: Text('Left Skinned Home')),
+            ),
+            V4PageScaffold(
+              body: Center(child: Text('Left Skinned Insights')),
+            ),
+            V4PageScaffold(
+              body: Center(child: Text('Left Skinned Assets')),
+            ),
+            V4PageScaffold(
+              profileHeaderSkin: true,
+              body: Center(child: Text('Left Skinned Mine')),
+            ),
+          ],
+          secondaryRoots: const [
+            V4PageScaffold(
+              body: Center(child: Text('Right Skinned Record')),
+            ),
+            V4PageScaffold(
+              body: Center(child: Text('Right Skinned Category')),
+            ),
+            V4PageScaffold(
+              body: Center(child: Text('Right Skinned Account')),
+            ),
+            V4PageScaffold(
+              body: Center(child: Text('Right Skinned Appearance')),
+            ),
+          ],
+        ),
+        skinsEnabled: true,
+        headerSkin: 'anniversary',
+      ));
+      await t.pumpAndSettle();
+
+      final backdropFinder =
+          find.byKey(const ValueKey('parallel-unified-skin-backdrop'));
+      expect(backdropFinder, findsOneWidget);
+
+      final backdropRect = t.getRect(backdropFinder);
+      expect(backdropRect.width, closeTo(1210, 0.01));
+      expect(backdropRect.height, closeTo(834, 0.01));
+
+      // Exactly 1 HeaderSkinPageArtwork in the entire widget tree — painted by
+      // the outer unified backdrop, NOT duplicated by V4PageScaffold in either pane.
+      expect(find.byType(HeaderSkinPageArtwork), findsOneWidget);
+      expect(
+        find.descendant(
+          of: backdropFinder,
+          matching: find.byType(HeaderSkinPageArtwork),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('parallel-primary-pane')),
+          matching: find.byType(HeaderSkinPageArtwork),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('parallel-secondary-pane')),
+          matching: find.byType(HeaderSkinPageArtwork),
+        ),
+        findsNothing,
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+        'V4PageScaffold still paints HeaderSkinPageArtwork outside ParallelWorkspace',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(393, 852);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      await t.pumpWidget(_wrapApp(
+        const V4PageScaffold(
+          locallyComposedSkin: true,
+          body: Center(child: Text('Compact Phone Home')),
+        ),
+        skinsEnabled: true,
+        headerSkin: 'anniversary',
+      ));
+      await t.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('parallel-unified-skin-backdrop')),
+        findsNothing,
+      );
+      expect(find.byType(HeaderSkinPageArtwork), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  group('Semantics boundary', () {
+    testWidgets(
+        'keeps Left pane content, Left LedgerTabBar tabs, and Right pane content simultaneously reachable in semantics tree',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1210, 834);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final controller = ParallelWorkspaceController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(_wrapApp(_TestWorkspaceHarness(
+          controller: controller,
+          primaryPages: const [
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: Center(child: Text('Left Home Content')),
+            ),
+            SizedBox.shrink(),
+            SizedBox.shrink(),
+            SizedBox.shrink(),
+          ],
+          secondaryRoots: const [
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              body: Center(child: Text('Right Record Content')),
+            ),
+            SizedBox.shrink(),
+            SizedBox.shrink(),
+            SizedBox.shrink(),
+          ],
+        )));
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsLabel('明细'), findsOneWidget);
+        expect(find.bySemanticsLabel('洞察'), findsOneWidget);
+        expect(find.bySemanticsLabel('资产'), findsOneWidget);
+        expect(find.bySemanticsLabel('我的'), findsOneWidget);
+        expect(find.bySemanticsLabel('Left Home Content'), findsOneWidget);
+        expect(find.bySemanticsLabel('Right Record Content'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
     });
   });
 
@@ -496,7 +733,8 @@ void main() {
               ),
             ),
           ),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
@@ -530,7 +768,7 @@ void main() {
       expect(find.text('detail-2-tab-0-hide-back:false'), findsOneWidget);
       expect(controller.detailRecordForTab(0)?.selectionKey, 'd2-0');
 
-      // Open Nested 3 from INSIDE Right pane -> pushes deeper onto Right Navigator!
+      // Open Nested 3 from INSIDE Right pane -> pushes deeper onto Right Navigator.
       await t.tap(find.byKey(const ValueKey('push-nested-3-tab-0')));
       await t.pumpAndSettle();
       expect(find.text('nested-3-tab-0'), findsOneWidget);
@@ -543,7 +781,7 @@ void main() {
       expect(find.text('detail-2-tab-0'), findsOneWidget);
       expect(find.text('nested-3-tab-0'), findsNothing);
 
-      // Second pop returns directly from Detail 2 -> Right root (Detail 1 was replaced, not stacked!).
+      // Second pop returns directly from Detail 2 -> Right root (Detail 1 was replaced, not stacked).
       expect(await controller.maybePopActiveTab(0), isTrue);
       await t.pumpAndSettle();
       expect(find.text('right-root-0'), findsOneWidget);
@@ -577,7 +815,8 @@ void main() {
               ),
             ),
           ),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
@@ -610,7 +849,7 @@ void main() {
     });
 
     testWidgets(
-        'switching tabs preserves each tab Right Navigator stack independently',
+        'switching tabs via LedgerTabBar preserves each tab Right Navigator stack independently',
         (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1210, 834);
@@ -633,10 +872,13 @@ void main() {
               ),
             ),
           ),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
+
+      final tabBarFinder = find.byType(LedgerTabBar);
 
       // Tab 0: increment Left counter and open Tab 0 detail on Right.
       await t.tap(find.byKey(const ValueKey('left-inc-0')));
@@ -645,8 +887,8 @@ void main() {
       expect(find.text('detail-for-tab-0'), findsOneWidget);
       expect(find.text('left-counter-0:1'), findsOneWidget);
 
-      // Switch to Tab 1 via rail -> Tab 1 shows its own Left & Right root.
-      await t.tap(find.byKey(const ValueKey('rail-tab-1')));
+      // Switch to Tab 1 via Left LedgerTabBar -> Tab 1 shows its own Left & Right root.
+      await t.tap(find.descendant(of: tabBarFinder, matching: find.text('洞察')));
       await t.pumpAndSettle();
       expect(find.text('left-tab-1'), findsOneWidget);
       expect(find.text('right-root-1'), findsOneWidget);
@@ -656,8 +898,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('detail-for-tab-1'), findsOneWidget);
 
-      // Switch back to Tab 0 -> Tab 0 still displays its Right detail & Left counter!
-      await t.tap(find.byKey(const ValueKey('rail-tab-0')));
+      // Switch back to Tab 0 -> Tab 0 still displays its Right detail & Left counter.
+      await t.tap(find.descendant(of: tabBarFinder, matching: find.text('明细')));
       await t.pumpAndSettle();
       expect(find.text('left-counter-0:1'), findsOneWidget);
       expect(find.text('detail-for-tab-0'), findsOneWidget);
@@ -667,7 +909,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('right-root-0'), findsOneWidget);
 
-      await t.tap(find.byKey(const ValueKey('rail-tab-1')));
+      await t.tap(find.descendant(of: tabBarFinder, matching: find.text('洞察')));
       await t.pumpAndSettle();
       expect(find.text('detail-for-tab-1'), findsOneWidget);
       expect(t.takeException(), isNull);
@@ -704,8 +946,10 @@ void main() {
       await t.pumpWidget(_wrapApp(
         _TestWorkspaceHarness(
           controller: controller,
-          primaryPages: List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          primaryPages:
+              List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
@@ -754,8 +998,10 @@ void main() {
       await t.pumpWidget(_wrapApp(
         _TestWorkspaceHarness(
           controller: controller,
-          primaryPages: List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
-          secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+          primaryPages:
+              List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
+          secondaryRoots:
+              List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
         ),
       ));
       await t.pumpAndSettle();
@@ -772,7 +1018,8 @@ void main() {
       expect(beeSheetRect.left, greaterThanOrEqualTo(secondaryRect.left - 0.5));
       expect(beeSheetRect.right, lessThanOrEqualTo(secondaryRect.right + 0.5));
       expect(beeSheetRect.top, greaterThanOrEqualTo(secondaryRect.top - 0.5));
-      expect(beeSheetRect.bottom, lessThanOrEqualTo(secondaryRect.bottom + 0.5));
+      expect(
+          beeSheetRect.bottom, lessThanOrEqualTo(secondaryRect.bottom + 0.5));
       expect(beeSheetRect.overlaps(primaryRect), isFalse);
       Navigator.of(t.element(find.byType(BeeSheet))).pop();
       await t.pumpAndSettle();
@@ -788,127 +1035,6 @@ void main() {
       expect(modalRect.bottom, lessThanOrEqualTo(secondaryRect.bottom + 0.5));
       expect(modalRect.overlaps(primaryRect), isFalse);
       expect(t.takeException(), isNull);
-    });
-  });
-
-  group('LedgerNavigationRail', () {
-    testWidgets(
-        'renders Bee logo, quick-add button, 4 tabs, theme toggle and dispatches callbacks',
-        (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(800, 720);
-      addTearDown(t.view.resetPhysicalSize);
-      addTearDown(t.view.resetDevicePixelRatio);
-
-      final quickAddKey = GlobalKey();
-      final tappedTabs = <int>[];
-      var quickAddCount = 0;
-      var themeToggleCount = 0;
-
-      await t.pumpWidget(_wrapApp(
-        Builder(
-          builder: (ctx) => Scaffold(
-            body: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: 64,
-                height: 680,
-                child: LedgerNavigationRail(
-                  currentIndex: 0,
-                  primaryColor: const Color(0xfff8cc15),
-                  isDark: false,
-                  l10n: AppLocalizations.of(ctx),
-                  quickAddButtonKey: quickAddKey,
-                  onTabTap: tappedTabs.add,
-                  onQuickAddTap: () => quickAddCount++,
-                  onToggleTheme: () => themeToggleCount++,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ));
-      await t.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('ledger-navigation-rail')),
-          findsOneWidget);
-      expect(find.byType(BeeIcon), findsOneWidget);
-      expect(find.byKey(quickAddKey), findsOneWidget);
-      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-      for (var i = 0; i < 4; i++) {
-        expect(find.byKey(ValueKey('rail-tab-$i')), findsOneWidget);
-      }
-      expect(find.byKey(const ValueKey('rail-theme-toggle')), findsOneWidget);
-
-      await t.tap(find.byKey(quickAddKey));
-      await t.tap(find.byKey(const ValueKey('rail-tab-0')));
-      await t.tap(find.byKey(const ValueKey('rail-tab-1')));
-      await t.tap(find.byKey(const ValueKey('rail-tab-2')));
-      await t.tap(find.byKey(const ValueKey('rail-tab-3')));
-      await t.tap(find.byKey(const ValueKey('rail-theme-toggle')));
-      await t.pumpAndSettle();
-
-      expect(quickAddCount, 1);
-      expect(tappedTabs, [0, 1, 2, 3]);
-      expect(themeToggleCount, 1);
-      expect(t.takeException(), isNull);
-    });
-
-    testWidgets(
-        'renders cleanly across zh, zh_TW, and en locales in light/dark modes with zero overflow',
-        (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(680, 600);
-      addTearDown(t.view.resetPhysicalSize);
-      addTearDown(t.view.resetDevicePixelRatio);
-
-      for (final (locale, brightness, railWidth) in const [
-        (Locale('zh'), Brightness.light, 56.0),
-        (Locale('zh', 'TW'), Brightness.dark, 56.0),
-        (Locale('en'), Brightness.light, 56.0),
-        (Locale('en'), Brightness.dark, 64.0),
-      ]) {
-        late AppLocalizations l10n;
-        await t.pumpWidget(_wrapApp(
-          Builder(
-            builder: (ctx) {
-              l10n = AppLocalizations.of(ctx);
-              return Scaffold(
-                body: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: railWidth,
-                    height: 520,
-                    child: LedgerNavigationRail(
-                      currentIndex: 2,
-                      primaryColor: const Color(0xfff8cc15),
-                      isDark: brightness == Brightness.dark,
-                      l10n: l10n,
-                      onTabTap: (_) {},
-                      onQuickAddTap: () {},
-                      onToggleTheme: () {},
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          locale: locale,
-          brightness: brightness,
-        ));
-        await t.pumpAndSettle();
-
-        expect(find.text(l10n.tabHome), findsOneWidget);
-        expect(find.text(l10n.tabInsights), findsOneWidget);
-        expect(find.text(l10n.tabAssets), findsOneWidget);
-        expect(find.text(l10n.tabMine), findsOneWidget);
-        expect(
-          t.takeException(),
-          isNull,
-          reason:
-              'LedgerNavigationRail overflow/error at locale=$locale brightness=$brightness width=$railWidth',
-        );
-      }
     });
   });
 }

@@ -347,13 +347,10 @@ class BeeCreditStatementCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cards = BeeCardTheme.of(context);
     final muted = theme.hintColor;
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width <= 340;
 
-    return LayoutBuilder(builder: (context, bounds) {
-      final width = bounds.hasBoundedWidth
-          ? bounds.maxWidth + 34
-          : MediaQuery.sizeOf(context).width;
-      final narrow = width <= 340;
-      return BeeSurface(
+    return BeeSurface(
       padding: EdgeInsets.symmetric(
         horizontal: narrow ? 14 : 18,
         vertical: narrow ? 14 : 16,
@@ -706,7 +703,6 @@ class BeeCreditStatementCard extends StatelessWidget {
         ],
       ),
     );
-    });
   }
 }
 
@@ -844,6 +840,9 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cards = BeeCardTheme.of(context);
     final muted = theme.hintColor;
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width <= 340;
+    final heroSize = width <= 340 ? 31.0 : (width <= 380 ? 35.0 : 39.0);
 
     Widget skelBar(double widthFactor, double height, {double radius = 8}) =>
         FractionallySizedBox(
@@ -858,13 +857,7 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
           ),
         );
 
-    return LayoutBuilder(builder: (context, bounds) {
-      final width = bounds.hasBoundedWidth
-          ? bounds.maxWidth + 34
-          : MediaQuery.sizeOf(context).width;
-      final narrow = width <= 340;
-      final heroSize = width <= 340 ? 31.0 : (width <= 380 ? 35.0 : 39.0);
-      return BeeSurface(
+    return BeeSurface(
       padding: EdgeInsets.fromLTRB(
         narrow ? 14 : 18,
         narrow ? 15 : 18,
@@ -1544,7 +1537,6 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
         ],
       ),
     );
-    });
   }
 }
 
@@ -1592,13 +1584,9 @@ class BeeCreditSecondaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cards = BeeCardTheme.of(context);
     final muted = theme.hintColor;
+    final narrow = MediaQuery.sizeOf(context).width <= 340;
 
-    return LayoutBuilder(builder: (context, bounds) {
-      final width = bounds.hasBoundedWidth
-          ? bounds.maxWidth + 34
-          : MediaQuery.sizeOf(context).width;
-      final narrow = width <= 340;
-      return BeeSurface(
+    return BeeSurface(
       padding: EdgeInsets.symmetric(
         horizontal: narrow ? 13 : 16,
         vertical: narrow ? 11 : 13,
@@ -1825,6 +1813,5 @@ class BeeCreditSecondaryCard extends StatelessWidget {
         ],
       ),
     );
-    });
   }
 }

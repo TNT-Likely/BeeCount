@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../beecount_ui.dart';
 
@@ -68,18 +67,11 @@ class BeeDialog extends StatelessWidget {
                 const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
-            child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final targetHeight =
-                      BeeWindowScope.availableHeightOf(context) * .85;
-                  final maxHeight = constraints.hasBoundedHeight
-                      ? math.min(constraints.maxHeight, targetHeight)
-                      : targetHeight;
-                  return ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxWidth: 360,
-                        maxHeight: maxHeight),
-                    child: Padding(
+            child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: 360,
+                    maxHeight: MediaQuery.sizeOf(context).height * .85),
+                child: Padding(
                     padding: const EdgeInsets.all(18),
                     child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -147,8 +139,7 @@ class BeeDialog extends StatelessWidget {
                                             ]
                                           ]))
                           ],
-                        ])));
-                })));
+                        ])))));
   }
 }
 
@@ -156,16 +147,13 @@ Future<T?> showBeeDialog<T>(BuildContext context,
     {required String title,
     required Widget child,
     List<Widget> actions = const [],
-    bool dismissible = true,
-    Offset? anchorPoint}) {
+    bool dismissible = true}) {
   // A previous editor must not regain focus and scroll the host on dismissal.
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<T>(
       context: context,
       barrierDismissible: dismissible,
       barrierColor: Colors.black.withValues(alpha: .26),
-      anchorPoint:
-          BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint),
       builder: (_) =>
           BeeDialog(title: Text(title), content: child, actions: actions));
 }
@@ -175,11 +163,9 @@ Future<bool> showBeeConfirm(BuildContext context,
         required String message,
         required String confirmLabel,
         required String cancelLabel,
-        bool danger = false,
-        Offset? anchorPoint}) async =>
+        bool danger = false}) async =>
     await showBeeDialog<bool>(context,
         title: title,
-        anchorPoint: anchorPoint,
         child: Text(message),
         actions: [
           TextButton(

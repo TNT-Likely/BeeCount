@@ -1,23 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
 /// Fixed regions share a single layout contract. Only [category] scrolls; focus,
 /// keyboard state and draft submission are supplied by the host.
-///
-/// Adapts across:
-/// - Standard portrait / tall screens: original single-column contract
-/// - Wide & short viewports (`W >= 640`, `Hbase < 480`, e.g. landscape foldable
-///   or horizontal split): two-column split (left: amount + category/transfer +
-///   details; right: keypad + pinned actions)
-/// - Narrow & short viewports (`W < 640`, bounded height too short for fixed
-///   stack): scrollable body with keypad/category toggle and pinned actions
-///
-/// Persistent [GlobalKey]s keep each slot's element & state (including inline
-/// text focus, IME selection and category draft session) mounted across layout
-/// switches without losing user input.
-class RecordingFrame extends StatefulWidget {
+class RecordingFrame extends StatelessWidget {
   const RecordingFrame(
       {super.key,
       required this.amount,
@@ -32,8 +18,7 @@ class RecordingFrame extends StatefulWidget {
       this.compactSpacing = false,
       this.transparentDock = false,
       this.fitCategory = false,
-      this.transfer = false,
-      this.safeHeight});
+      this.transfer = false});
   final Widget amount, category, details, keypad, actions;
   final Widget? authors;
   final bool compact,
@@ -43,361 +28,75 @@ class RecordingFrame extends StatefulWidget {
       transparentDock,
       fitCategory;
   final bool transfer;
-
-  /// Keyboard-independent safe pane height (`Hbase`). Prevents IME appearance
-  /// from oscillating between normal and short-screen layouts.
-  final double? safeHeight;
-
-  @override
-  State<RecordingFrame> createState() => _RecordingFrameState();
-}
-
-class _RecordingFrameState extends State<RecordingFrame> {
-  final _amountKey = GlobalKey();
-  final _categoryKey = GlobalKey();
-  final _detailsKey = GlobalKey();
-  final _keypadKey = GlobalKey();
-  final _actionsKey = GlobalKey();
-  bool _narrowShortShowKeypad = true;
-
-  Widget _buildCategorySurface(BuildContext context,
-      {required bool tightLayout}) {
-    final categorySlot =
-        KeyedSubtree(key: _categoryKey, child: widget.category);
-    final categoryContent = widget.fitCategory
-        ? LayoutBuilder(builder: (context, categoryConstraints) {
-            // 按分类区实际剩余高度隐藏作者头像并保留子树挂载，避免边界高度溢出或重复请求成员列表。
-            final hideAuthors = widget.authors != null &&
-                (tightLayout ||
-                    (categoryConstraints.hasBoundedHeight &&
-                        categoryConstraints.maxHeight < 24.0));
-            return Column(
-                key: const ValueKey('recording-content'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: categorySlot),
-                  if (widget.authors != null)
-                    Offstage(offstage: hideAuthors, child: widget.authors!)
-                ]);
-          })
-        : SingleChildScrollView(
-            key: const ValueKey('recording-content'),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  categorySlot,
-                  if (widget.authors != null)
-                    Offstage(offstage: tightLayout, child: widget.authors!)
-                ]));
-    return ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: ColoredBox(
-            color: BeeCardTheme.of(context).surface, child: categoryContent));
-  }
-
-  Widget _buildWideShort(
-    BuildContext context,
-    BoxConstraints constraints, {
-    required Widget amountSlot,
-    required Widget detailsSlot,
-    required Widget keypadSlot,
-    required Widget actionsSlot,
-  }) {
-    final h = constraints.maxHeight;
-    final veryTight = h < 210.0;
-    final gap = h < 260.0 ? 4.0 : 6.0;
-    final dockBottom = h < 260.0 ? 6.0 : 10.0;
-    final keypadGap = h < 260.0 ? 4.0 : 6.0;
-    final dockColor = widget.transparentDock
-        ? Colors.transparent
-        : BeeCardTheme.of(context).canvas;
-
-    final leftColumn = veryTight
-        ? SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                    key: const ValueKey('recording-header-gap'), height: gap),
-                amountSlot,
-                SizedBox(height: gap),
-                detailsSlot,
-                if (!widget.keyboardVisible) ...[
-                  SizedBox(height: gap),
-                  SizedBox(
-                    height: 112,
-                    child: _buildCategorySurface(context, tightLayout: true),
-                  ),
-                ],
-                SizedBox(height: dockBottom),
-              ],
-            ),
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                  key: const ValueKey('recording-header-gap'), height: gap),
-              amountSlot,
-              SizedBox(height: gap),
-              Expanded(
-                  child: _buildCategorySurface(context, tightLayout: true)),
-              SizedBox(height: gap),
-              detailsSlot,
-              SizedBox(height: dockBottom),
-            ],
-          );
-
-    final rightColumn = Material(
-      color: dockColor,
-      child: Padding(
-        key: const ValueKey('recording-dock'),
-        padding: EdgeInsets.fromLTRB(0, gap, 0, dockBottom),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!widget.keyboardVisible) ...[
-              Flexible(child: keypadSlot),
-              SizedBox(height: keypadGap),
-            ],
-            actionsSlot,
-          ],
-        ),
-      ),
-    );
-
-    return Padding(
-      key: const ValueKey('recording-wide-short-layout'),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(flex: 105, child: leftColumn),
-          const SizedBox(width: 16),
-          Expanded(flex: 95, child: rightColumn),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNarrowShort(
-    BuildContext context,
-    BoxConstraints constraints, {
-    required Widget amountSlot,
-    required Widget detailsSlot,
-    required Widget keypadSlot,
-    required Widget actionsSlot,
-  }) {
-    final h = constraints.maxHeight;
-    final showKeypad = !widget.keyboardVisible && _narrowShortShowKeypad;
-    final dockColor = widget.transparentDock
-        ? Colors.transparent
-        : BeeCardTheme.of(context).canvas;
-    // Ultra-cramped height (e.g. short landscape + 260px IME leaving < 96px):
-    // make the entire frame scrollable so focused input and Save never overflow.
-    if (h < 96.0) {
-      return SingleChildScrollView(
-        key: const ValueKey('recording-narrow-short-layout'),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            amountSlot,
-            const SizedBox(height: 6),
-            detailsSlot,
-            const SizedBox(height: 6),
-            actionsSlot,
-          ],
-        ),
-      );
-    }
-    // RecordingKeypad requires at least 4*32 + 3*5 = 143px.
-    final maxKeypadHeight = math.max(143.0, math.min(191.0, h - 148.0));
-    final theme = Theme.of(context);
-    final cards = BeeCardTheme.of(context);
-
-    return Column(
-      key: const ValueKey('recording-narrow-short-layout'),
-      children: [
-        const SizedBox(key: ValueKey('recording-header-gap'), height: 4),
-        Expanded(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                amountSlot,
-                const SizedBox(height: 6),
-                if (!showKeypad) ...[
-                  SizedBox(
-                    height: math.max(120.0, h - 180.0),
-                    child: _buildCategorySurface(context, tightLayout: true),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                detailsSlot,
-                const SizedBox(height: 6),
-              ],
-            ),
-          ),
-        ),
-        Material(
-          color: dockColor,
-          child: Padding(
-            key: const ValueKey('recording-dock'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!widget.keyboardVisible) ...[
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: SizedBox(
-                        height: 28,
-                        child: TextButton.icon(
-                          key: const ValueKey('recording-short-mode-toggle'),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 0),
-                            minimumSize: const Size(44, 28),
-                            backgroundColor: cards.surface,
-                            foregroundColor: theme.colorScheme.onSurface,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: () => setState(() {
-                            _narrowShortShowKeypad = !_narrowShortShowKeypad;
-                          }),
-                          icon: Icon(
-                            showKeypad
-                                ? Icons.grid_view_rounded
-                                : Icons.dialpad_rounded,
-                            size: 15,
-                          ),
-                          label: Icon(
-                            showKeypad
-                                ? Icons.keyboard_arrow_down_rounded
-                                : Icons.keyboard_arrow_up_rounded,
-                            size: 16,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (showKeypad) ...[
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: maxKeypadHeight),
-                      child: keypadSlot,
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                ],
-                actionsSlot,
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final baseGap = widget.transfer
+    final baseGap = transfer
         ? 8.0
-        : widget.compact && widget.narrow
+        : compact && narrow
             ? 6.0
             : 8.0;
-    final amountSlot = KeyedSubtree(key: _amountKey, child: widget.amount);
-    final detailsSlot = KeyedSubtree(key: _detailsKey, child: widget.details);
-    final keypadSlot = KeyedSubtree(key: _keypadKey, child: widget.keypad);
-    final actionsSlot = KeyedSubtree(key: _actionsKey, child: widget.actions);
-
     return LayoutBuilder(builder: (context, constraints) {
-      final hasH = constraints.hasBoundedHeight;
-      final hasW = constraints.hasBoundedWidth;
-      final h = hasH ? constraints.maxHeight : double.infinity;
-      final w = hasW ? constraints.maxWidth : double.infinity;
-      final hBase = widget.safeHeight ?? h;
-
-      // 1. Wide-short 2-column layout (e.g. 844×390, 840×337, 674×420 landscape
-      //    or horizontal foldable pane).
-      final useWideShort = hasW &&
-          hasH &&
-          w >= 640.0 &&
-          (hBase < 480.0 || (!widget.keyboardVisible && h < 395.0)) &&
-          h >= 120.0;
-      if (useWideShort) {
-        return _buildWideShort(
-          context,
-          constraints,
-          amountSlot: amountSlot,
-          detailsSlot: detailsSlot,
-          keypadSlot: keypadSlot,
-          actionsSlot: actionsSlot,
-        );
-      }
-
-      // 2. Narrow-short fallback (e.g. narrow split pane or short cover screen
-      //    where single-column fixed regions would overflow).
-      final useNarrowShort = hasH &&
-          ((!widget.keyboardVisible && h < 380.0) ||
-              (widget.keyboardVisible && h < 190.0));
-      if (useNarrowShort) {
-        return _buildNarrowShort(
-          context,
-          constraints,
-          amountSlot: amountSlot,
-          detailsSlot: detailsSlot,
-          keypadSlot: keypadSlot,
-          actionsSlot: actionsSlot,
-        );
-      }
-
-      // 3. Standard single-column contract (100% preserved for all phones,
-      //    portrait cover/unfolded screens and iPad tall screens).
       // Keep the Column structure stable so inline note fields never lose focus
       // when the IME opens; compress only non-essential vertical spacing when
       // available height is tight (both with IME open and on ultra-short viewports).
-      final tightLayout = hasH &&
-          (widget.keyboardVisible
-              ? h < (widget.compact ? 256.0 : 326.0)
-              : widget.compact && widget.compactSpacing && h < 448.0);
-      final ultraTightKeyboard = widget.keyboardVisible &&
-          hasH &&
-          h < (widget.compact ? 224.0 : 280.0);
+      final tightLayout = constraints.hasBoundedHeight &&
+          (keyboardVisible
+              ? constraints.maxHeight < (compact ? 256.0 : 326.0)
+              : compact && compactSpacing && constraints.maxHeight < 448.0);
+      final ultraTightKeyboard = keyboardVisible &&
+          constraints.hasBoundedHeight &&
+          constraints.maxHeight < (compact ? 224.0 : 280.0);
       final gap = ultraTightKeyboard ? 1.0 : (tightLayout ? 2.0 : baseGap);
       final dockTopPadding =
           ultraTightKeyboard ? 2.0 : (tightLayout ? 4.0 : 8.0);
       final dockBottomPadding = ultraTightKeyboard ? 4.0 : 12.0;
-      final keypadGap =
-          tightLayout ? 2.0 : (widget.compact && widget.narrow ? 5.0 : 7.0);
+      final keypadGap = tightLayout ? 2.0 : (compact && narrow ? 5.0 : 7.0);
+      final categoryContent = fitCategory
+          ? LayoutBuilder(builder: (context, categoryConstraints) {
+              // 按分类区实际剩余高度隐藏作者头像并保留子树挂载，避免边界高度溢出或重复请求成员列表。
+              final hideAuthors = authors != null &&
+                  (tightLayout ||
+                      (categoryConstraints.hasBoundedHeight &&
+                          categoryConstraints.maxHeight < 24.0));
+              return Column(
+                  key: const ValueKey('recording-content'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: category),
+                    if (authors != null)
+                      Offstage(offstage: hideAuthors, child: authors!)
+                  ]);
+            })
+          : SingleChildScrollView(
+              key: const ValueKey('recording-content'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    category,
+                    if (authors != null)
+                      Offstage(offstage: tightLayout, child: authors!)
+                  ]));
       return Column(children: [
         // Separate the segmented header from every amount card in both themes.
         SizedBox(key: const ValueKey('recording-header-gap'), height: gap),
         Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: amountSlot),
+            padding: const EdgeInsets.symmetric(horizontal: 16), child: amount),
         SizedBox(height: gap),
         Expanded(
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildCategorySurface(context,
-                    tightLayout: tightLayout))),
+                child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: ColoredBox(
+                        color: BeeCardTheme.of(context).surface,
+                        child: categoryContent)))),
         SizedBox(height: gap),
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: detailsSlot),
+            child: details),
         Material(
-            color: widget.transparentDock
+            color: transparentDock
                 ? Colors.transparent
                 : BeeCardTheme.of(context).canvas,
             child: Padding(
@@ -408,11 +107,11 @@ class _RecordingFrameState extends State<RecordingFrame> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!widget.keyboardVisible) ...[
-                        keypadSlot,
+                      if (!keyboardVisible) ...[
+                        keypad,
                         SizedBox(height: keypadGap),
                       ],
-                      actionsSlot
+                      actions
                     ])))
       ]);
     });

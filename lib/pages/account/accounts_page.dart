@@ -100,7 +100,6 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
 
   @override
   void dispose() {
-    _clearTabPopHandler();
     _assetListController.dispose();
     super.dispose();
   }
@@ -108,18 +107,33 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final inParallel = ParallelWorkspaceScope.isParallelOf(context);
-    final layout = BeeWindowScope.layoutOf(context);
-    final adaptiveConfig = BeeWindowScope.configOf(context);
-    final dualPane = layout.resolveDualPane(
-      minPrimaryWidth: 320,
-      minSecondaryWidth: 384,
-      minHeight: 480,
-      enabled: !inParallel && adaptiveConfig.assetsDualPane,
-    );
     return V4PageScaffold(
-      widthPolicy: BeePageWidthPolicy.fullWidth,
-      body: _buildAccountsShell(context, l, dualPane),
-    );
+        body: Column(children: [
+      BeePageHeader(
+          title: widget.asTab ? l.tabAssets : l.accountsTitle,
+          leading:
+              widget.asTab || ParallelWorkspaceScope.shouldHideBackButton(context)
+                  ? null
+                  : const BackButton(),
+          actions: [
+            DecoratedBox(
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: .12)),
+                child: BeeIconButton(
+                    label: l.accountAddTooltip,
+                    icon: const BeeLineIcon('Plus'),
+                    onPressed: () => _addAccount(
+                        context, ref, ref.read(currentLedgerIdProvider)))),
+            BeeIconButton(
+                label: l.commonSettings,
+                icon: const BeeLineIcon('Ellipsis'),
+                onPressed: _showAssetMore),
+          ]),
+      Expanded(child: _buildAccountsBody(context)),
+    ]));
   }
 }

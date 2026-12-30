@@ -1,36 +1,8 @@
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
-
-import 'package:beecount_ui/beecount_ui.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-
+import 'package:beecount_ui/beecount_ui.dart';
 import '../shared/action_menu.dart';
-
-/// Shared geometry for both painting [BeeQuickAddFan] and release hit testing.
-@immutable
-class BeeQuickAddFanGeometry {
-  const BeeQuickAddFanGeometry({
-    required this.paneBounds,
-    required this.origin,
-    required this.actionCenters,
-    required this.useListFallback,
-  });
-
-  final Rect paneBounds;
-  final Offset origin;
-  final List<Offset> actionCenters;
-  final bool useListFallback;
-
-  int? hitTest(Offset position, {double radius = 27}) {
-    if (useListFallback) return null;
-    for (var i = 0; i < actionCenters.length; i++) {
-      if ((position - actionCenters[i]).distance <= radius) {
-        return i;
-      }
-    }
-    return null;
-  }
-}
 
 /// Controlled overlay. Geometry is shared with the host's release hit testing;
 /// platform permissions and recording actions remain in the App.
@@ -47,7 +19,6 @@ class BeeQuickAddFan extends StatelessWidget {
     this.disabled = const {},
     this.hoveredIndex,
     this.progress = 1,
-    this.paneBounds,
   });
   final Offset origin;
   final List<BeeAction> actions;
@@ -58,48 +29,14 @@ class BeeQuickAddFan extends StatelessWidget {
   final int? hoveredIndex;
   final double progress;
 
-  /// Optional pane bounds in overlay coordinates (avoiding foldable hinges).
-  /// Defaults to the full viewport when omitted.
-  final Rect? paneBounds;
-
   static const offsets = [Offset(-97, -56), Offset(0, -112), Offset(97, -56)];
   static Offset centerFor(Offset origin, int index, {double progress = 1}) =>
       origin + offsets[index] * progress;
-  static Offset safeOrigin(Offset anchor, Size viewport) =>
-      safeOriginInRect(anchor, Offset.zero & viewport);
-
-  static Offset safeOriginInRect(Offset anchor, Rect bounds) {
-    final minX = bounds.left + math.min(129.0, bounds.width / 2);
-    final maxX = bounds.left + math.max(bounds.width - 129.0, bounds.width / 2);
-    final minY = bounds.top + math.min(240.0, math.max(40.0, bounds.height - 40));
-    final maxY = bounds.top + math.max(40.0, bounds.height - 40);
-    return Offset(
-      anchor.dx.clamp(minX, maxX),
-      anchor.dy.clamp(math.min(minY, maxY), math.max(minY, maxY)),
-    );
-  }
-
-  /// Resolves shared fan geometry strictly inside [paneBounds]. Falls back to a
-  /// compact vertical list when the pane cannot safely fit the 3-action fan arc.
-  static BeeQuickAddFanGeometry resolveGeometry({
-    required Offset anchor,
-    required Rect paneBounds,
-    int actionCount = 3,
-    double progress = 1,
-  }) {
-    final useListFallback = paneBounds.width < 258 || paneBounds.height < 250;
-    final resolvedOrigin = safeOriginInRect(anchor, paneBounds);
-    final count = math.min(actionCount, offsets.length);
-    return BeeQuickAddFanGeometry(
-      paneBounds: paneBounds,
-      origin: resolvedOrigin,
-      actionCenters: [
-        for (var i = 0; i < count; i++)
-          centerFor(resolvedOrigin, i, progress: progress),
-      ],
-      useListFallback: useListFallback,
-    );
-  }
+  static Offset safeOrigin(Offset anchor, Size viewport) => Offset(
+      anchor.dx.clamp(math.min(129, viewport.width / 2),
+          math.max(viewport.width - 129, viewport.width / 2)),
+      anchor.dy
+          .clamp(math.min(240, viewport.height - 40), viewport.height - 40));
 
   @override
   Widget build(BuildContext context) {
@@ -111,80 +48,6 @@ class BeeQuickAddFan extends StatelessWidget {
                 Brightness.light
             ? const Color(0xff262829)
             : Colors.white;
-    final viewport = MediaQuery.sizeOf(context);
-    final bounds = paneBounds ?? (Offset.zero & viewport);
-    final useListFallback = bounds.width < 258 || bounds.height < 250;
-
-    if (useListFallback) {
-      return Material(
-        type: MaterialType.transparency,
-        child: Stack(children: [
-          Positioned.fill(
-              child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
-                  child: ModalBarrier(
-                      color: Colors.black.withValues(alpha: .3 * p),
-                      dismissible: true,
-                      onDismiss: onDismiss,
-                      semanticsLabel: cancelLabel))),
-          Positioned.fromRect(
-            rect: bounds,
-            child: Center(
-              child: Opacity(
-                opacity: p,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.min(320.0, math.max(160.0, bounds.width - 24)),
-                    maxHeight: math.max(120.0, bounds.height - 24),
-                  ),
-                  child: Material(
-                    color: cards.overlay,
-                    borderRadius: BorderRadius.circular(18),
-                    clipBehavior: Clip.antiAlias,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(children: [
-                            Expanded(
-                                child: Text(title,
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600))),
-                            BeeIconButton(
-                                key: const ValueKey('quick-fan-dismiss'),
-                                label: cancelLabel,
-                                icon: const BeeLineIcon('X'),
-                                onPressed: onDismiss),
-                          ]),
-                          for (var i = 0; i < actions.length; i++)
-                            BeeMenuRow(
-                              key: ValueKey('quick-fan-${actions[i].id}'),
-                              title: actions[i].label,
-                              leading: actions[i].icon,
-                              selected: i == hoveredIndex,
-                              onTap: disabled.contains(actions[i].id)
-                                  ? null
-                                  : () => onSelected(actions[i].id),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ]),
-      );
-    }
-
-    final headerLeft = bounds.left + 17;
-    final headerWidth = math.max(0.0, bounds.width - 34);
-    final headerTop = math.max(bounds.top + 8, origin.dy - 199);
-
     return Material(
         type: MaterialType.transparency,
         child: Stack(children: [
@@ -197,9 +60,9 @@ class BeeQuickAddFan extends StatelessWidget {
                       onDismiss: onDismiss,
                       semanticsLabel: cancelLabel))),
           Positioned(
-              left: headerLeft,
-              width: headerWidth,
-              top: headerTop,
+              left: 17,
+              right: 17,
+              top: math.max(8, origin.dy - 199),
               child: Center(
                   child: Opacity(
                       opacity: p,

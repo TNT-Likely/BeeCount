@@ -12,7 +12,7 @@ import '../bindings/analytics_data.dart';
 import 'analytics_ranking.dart';
 import 'analytics_trend.dart';
 
-class AnalyticsContent extends ConsumerStatefulWidget {
+class AnalyticsContent extends ConsumerWidget {
   const AnalyticsContent(
       {super.key,
       required this.data,
@@ -25,8 +25,7 @@ class AnalyticsContent extends ConsumerStatefulWidget {
       required this.onRecalculate,
       this.onPeriod,
       this.onPrevious,
-      this.onNext,
-      this.dualPane});
+      this.onNext});
   final AnalyticsResult data;
   final String scope, type;
   final DateTime month;
@@ -34,32 +33,9 @@ class AnalyticsContent extends ConsumerStatefulWidget {
   final ValueChanged<int> onRecalculate;
   final VoidCallback onAnnual, onShare;
   final VoidCallback? onPeriod, onPrevious, onNext;
-  final BeeDualPaneMetrics? dualPane;
 
   @override
-  ConsumerState<AnalyticsContent> createState() => _AnalyticsContentState();
-}
-
-class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
-  final _summaryKey = GlobalKey();
-  final _trendKey = GlobalKey();
-  final _pieKey = GlobalKey();
-  final _rankingKey = GlobalKey();
-  final _compositionKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    final data = widget.data;
-    final scope = widget.scope;
-    final type = widget.type;
-    final month = widget.month;
-    final onTypeChanged = widget.onTypeChanged;
-    final onAnnual = widget.onAnnual;
-    final onShare = widget.onShare;
-    final onRecalculate = widget.onRecalculate;
-    final onPeriod = widget.onPeriod;
-    final onPrevious = widget.onPrevious;
-    final onNext = widget.onNext;
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context),
         theme = Theme.of(context),
         hide = ref.watch(hideAmountsProvider),
@@ -118,7 +94,6 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
             : l.v4InsightsDaysUnit;
     void average() => showDialog<void>(
         context: context,
-        anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
         builder: (ctx) => BeeDialog(
                 title: Text(l.v4InsightsAverageTitle),
                 content: Column(
@@ -164,8 +139,9 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
           const SizedBox(height: 16),
           child
         ]));
-    final bannerWidget = unconverted > 0
-        ? BeeSurface(
+    final children = <Widget>[
+      if (unconverted > 0)
+        BeeSurface(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Row(children: [
               const BeeLineIcon('ArrowLeftRight', size: 16),
@@ -181,11 +157,8 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       textStyle: const TextStyle(fontSize: 11)),
                   child: Text(l.v4AnalyticsRecalculate))
-            ]))
-        : null;
-    final summaryWidget = KeyedSubtree(
-      key: _summaryKey,
-      child: BeeAnalyticsSummary(
+            ])),
+      BeeAnalyticsSummary(
           period: period,
           viewLabel: label,
           onPeriod: onPeriod,
@@ -212,53 +185,58 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
           averageLabel: '$averageLabel$label',
           average: money(data.average),
           onAverage: average),
-    );
-    final foreignFootnote = foreign > 0
-        ? Text(l.statsConvertedFootnote(base),
-            style: TextStyle(fontSize: 10, color: theme.hintColor))
-        : null;
-    final trendWidget = data.empty
-        ? null
-        : KeyedSubtree(
-            key: _trendKey,
-            child: AnalyticsTrend(
-                key: ValueKey((scope, month, type, data)),
-                data: data,
-                scope: scope,
-                title: l.v4InsightsTrendTitle(label),
-                unit: scope == 'custom'
-                    ? '$customBucketLabel · ${l.v4InsightsAmountUnit(base)}'
-                    : l.v4InsightsAmountUnit(base),
-                averageLabel: '$chartAverageLabel ${money(data.chartAverage)}',
-                formatValue: money,
-                onAverage: average,
-                onPrevious: onPrevious,
-                onNext: onNext),
-          );
-    final compositionWidget = (!data.empty && type == 'balance')
-        ? KeyedSubtree(
-            key: _compositionKey,
-            child: card(
-                l.v4InsightsBalanceComposition,
-                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  BeeAnalyticsComposition(
-                      incomeLabel: l.homeIncome,
-                      expenseLabel: l.homeExpense,
-                      income: money(data.incomeTotal),
-                      expense: money(data.expenseTotal),
-                      onIncome: () => onTypeChanged('income'),
-                      onExpense: () => onTypeChanged('expense')),
-                  const SizedBox(height: 11),
-                  Text(l.v4InsightsBalanceEquation,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 10, color: theme.hintColor))
-                ])),
-          )
-        : null;
-    final pieWidget = (!data.empty && type != 'balance' && data.total > 0)
-        ? KeyedSubtree(
-            key: _pieKey,
-            child: card(
+      if (foreign > 0)
+        Text(l.statsConvertedFootnote(base),
+            style: TextStyle(fontSize: 10, color: theme.hintColor)),
+      if (data.empty)
+        BeeSurface(
+            child: BeeEmptyState(
+                title: l.commonEmpty,
+                message: l.v4InsightsNoData,
+                action: BeeButton(
+                    label: l.analyticsSwitchTo(type == 'expense'
+                        ? l.homeIncome
+                        : type == 'income'
+                            ? l.homeBalance
+                            : l.homeExpense),
+                    onPressed: () => onTypeChanged(type == 'expense'
+                        ? 'income'
+                        : type == 'income'
+                            ? 'balance'
+                            : 'expense'))))
+      else ...[
+        AnalyticsTrend(
+            key: ValueKey((scope, month, type, data)),
+            data: data,
+            scope: scope,
+            title: l.v4InsightsTrendTitle(label),
+            unit: scope == 'custom'
+                ? '$customBucketLabel · ${l.v4InsightsAmountUnit(base)}'
+                : l.v4InsightsAmountUnit(base),
+            averageLabel: '$chartAverageLabel ${money(data.chartAverage)}',
+            formatValue: money,
+            onAverage: average,
+            onPrevious: onPrevious,
+            onNext: onNext),
+        if (type == 'balance')
+          card(
+              l.v4InsightsBalanceComposition,
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                BeeAnalyticsComposition(
+                    incomeLabel: l.homeIncome,
+                    expenseLabel: l.homeExpense,
+                    income: money(data.incomeTotal),
+                    expense: money(data.expenseTotal),
+                    onIncome: () => onTypeChanged('income'),
+                    onExpense: () => onTypeChanged('expense')),
+                const SizedBox(height: 11),
+                Text(l.v4InsightsBalanceEquation,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10, color: theme.hintColor))
+              ]))
+        else ...[
+          if (data.total > 0)
+            card(
                 l.v4InsightsCategoryShare,
                 AnalyticsPie(
                     key: ValueKey((scope, month, type, data)), data: data),
@@ -285,78 +263,41 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
                               style: const TextStyle(fontSize: 10))),
                       const BeeLineIcon('ChevronRight', size: 12)
                     ]))),
-          )
-        : null;
-    final rankingWidget = (!data.empty && type != 'balance')
-        ? KeyedSubtree(
-            key: _rankingKey,
-            child: card(
-                l.analyticsCategoryRanking,
-                AnalyticsRanking(
-                    key: ValueKey((scope, month, type, data.total)),
-                    data: data,
-                    scope: scope,
-                    type: type,
-                    month: month),
-                action: Text(l.v4InsightsSortedByAmount,
-                    style: TextStyle(fontSize: 10, color: theme.hintColor))),
-          )
-        : null;
-    final footerCard = BeeSurface(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          ListTile(
-              leading: const BeeLineIcon('ChartNoAxesCombined', size: 20),
-              title: Text(l.annualReportTitle,
-                  style: const TextStyle(fontSize: 12)),
-              subtitle: Text(l.annualReportEntrySubtitle,
-                  style: const TextStyle(fontSize: 10)),
-              trailing: const BeeLineIcon('ChevronRight', size: 14),
-              onTap: onAnnual),
-          Divider(
-              height: 1,
-              indent: 17,
-              endIndent: 17,
-              color: BeeCardTheme.of(context).divider),
-          ListTile(
-              leading: const BeeLineIcon('Image', size: 20),
-              title: Text(l.annualReportShareButton,
-                  style: const TextStyle(fontSize: 12)),
-              trailing: const BeeLineIcon('ChevronRight', size: 14),
-              onTap: onShare)
-        ]));
-
-    final bottomInset = ParallelWorkspaceScope.isParallelOf(context)
-        ? 24.0
-        : 84 + MediaQuery.paddingOf(context).bottom;
-
-    final children = <Widget>[
-      if (bannerWidget != null) bannerWidget,
-      summaryWidget,
-      if (foreignFootnote != null) foreignFootnote,
-      if (data.empty)
-        BeeSurface(
-            child: BeeEmptyState(
-                title: l.commonEmpty,
-                message: l.v4InsightsNoData,
-                action: BeeButton(
-                    label: l.analyticsSwitchTo(type == 'expense'
-                        ? l.homeIncome
-                        : type == 'income'
-                            ? l.homeBalance
-                            : l.homeExpense),
-                    onPressed: () => onTypeChanged(type == 'expense'
-                        ? 'income'
-                        : type == 'income'
-                            ? 'balance'
-                            : 'expense'))))
-      else ...[
-        if (trendWidget != null) trendWidget,
-        if (compositionWidget != null) compositionWidget,
-        if (pieWidget != null) pieWidget,
-        if (rankingWidget != null) rankingWidget,
+          card(
+              l.analyticsCategoryRanking,
+              AnalyticsRanking(
+                  key: ValueKey((scope, month, type, data.total)),
+                  data: data,
+                  scope: scope,
+                  type: type,
+                  month: month),
+              action: Text(l.v4InsightsSortedByAmount,
+                  style: TextStyle(fontSize: 10, color: theme.hintColor)))
+        ]
       ],
-      footerCard,
+      BeeSurface(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            ListTile(
+                leading: const BeeLineIcon('ChartNoAxesCombined', size: 20),
+                title: Text(l.annualReportTitle,
+                    style: const TextStyle(fontSize: 12)),
+                subtitle: Text(l.annualReportEntrySubtitle,
+                    style: const TextStyle(fontSize: 10)),
+                trailing: const BeeLineIcon('ChevronRight', size: 14),
+                onTap: onAnnual),
+            Divider(
+                height: 1,
+                indent: 17,
+                endIndent: 17,
+                color: BeeCardTheme.of(context).divider),
+            ListTile(
+                leading: const BeeLineIcon('Image', size: 20),
+                title: Text(l.annualReportShareButton,
+                    style: const TextStyle(fontSize: 12)),
+                trailing: const BeeLineIcon('ChevronRight', size: 14),
+                onTap: onShare)
+          ]))
     ];
     return LayoutBuilder(
         builder: (context, bounds) => SingleChildScrollView(
@@ -364,7 +305,7 @@ class _AnalyticsContentState extends ConsumerState<AnalyticsContent> {
                 bounds.maxWidth < 350 ? 12 : 16,
                 1,
                 bounds.maxWidth < 350 ? 12 : 16,
-                bottomInset),
+                84 + MediaQuery.paddingOf(context).bottom),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

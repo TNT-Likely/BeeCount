@@ -301,7 +301,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     return V4PageScaffold(
       locallyComposedSkin: true,
-      widthPolicy: BeePageWidthPolicy.fullWidth,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor, // ⭐ 自适应背景色
       body: BeeHomeLayout(
         controller: _pageScrollController,

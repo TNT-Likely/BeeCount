@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/widgets.dart';
 
 import '../main.dart' show globalNavigatorKey;
@@ -40,22 +39,6 @@ Rect resolveSharePositionOrigin(BuildContext? context) {
         final hit = validRect(clipped);
         if (hit != null) return hit;
       }
-    }
-
-    final pointer = BeeWindowScope.readOf(ctx)?.lastPointerPosition;
-    if (pointer != null && pointer.isFinite) {
-      final rect = Rect.fromCenter(center: pointer, width: 1, height: 1);
-      final clipped = bounds != null ? rect.intersect(bounds) : rect;
-      final hit = validRect(clipped);
-      if (hit != null) return hit;
-    }
-
-    final activePane = BeeWindowScope.layoutOf(ctx).activePane;
-    if (activePane != null && !activePane.bounds.isEmpty) {
-      final hit = validRect(
-        Rect.fromCenter(center: activePane.bounds.center, width: 1, height: 1),
-      );
-      if (hit != null) return hit;
     }
 
     if (bounds != null && !bounds.isEmpty) {

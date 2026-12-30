@@ -1082,28 +1082,24 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     await showBeeSheet<void>(
       context,
       title: AppLocalizations.of(context).accountSelectTitle,
-      child: LayoutBuilder(
-          builder: (sheetCtx, constraints) => SizedBox(
-              height: constraints.hasBoundedHeight
-                  ? constraints.maxHeight.clamp(
-                      120.0, BeeWindowScope.availableHeightOf(sheetCtx) * .55)
-                  : BeeWindowScope.availableHeightOf(sheetCtx) * .55,
-              child: AccountSelector(
-                  expandedPicker: true,
-                  selectedAccountId: _selectedAccountId,
-                  ledgerId: widget.ledgerId,
-                  filterCurrency: _txCurrency(),
-                  // 无条件钉住预填账户:同时覆盖编辑态与 #757 AI 待确认草稿。
-                  pinnedAccountId: widget.initialAccountId,
-                  onAccountSelected: (id) {
-                    setState(() {
-                      _accountChoiceTouched = true;
-                      _selectedAccountId = id;
-                      _selectedAccountCurrency = null;
-                    });
-                    if (id != null) _loadAccountCurrency(id);
-                    Navigator.pop(sheetCtx);
-                  }))),
+      child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .55,
+          child: AccountSelector(
+              expandedPicker: true,
+              selectedAccountId: _selectedAccountId,
+              ledgerId: widget.ledgerId,
+              filterCurrency: _txCurrency(),
+              // 无条件钉住预填账户:同时覆盖编辑态与 #757 AI 待确认草稿。
+              pinnedAccountId: widget.initialAccountId,
+              onAccountSelected: (id) {
+                setState(() {
+                  _accountChoiceTouched = true;
+                  _selectedAccountId = id;
+                  _selectedAccountCurrency = null;
+                });
+                if (id != null) _loadAccountCurrency(id);
+                Navigator.pop(context);
+              })),
     );
   }
 
@@ -1111,7 +1107,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     await showDialog<void>(
         context: context,
-        anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
         builder: (_) => NotePickerDialog(
             useV4: true,
             ledgerId: widget.ledgerId,
@@ -1138,42 +1133,34 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final selected = await showBeeSheet<int>(
       context,
       title: l10n.homeSwitchLedger,
-      child: LayoutBuilder(
-        builder: (sheetCtx, constraints) => SizedBox(
-          height: constraints.hasBoundedHeight
-              ? constraints.maxHeight.clamp(
-                  120.0, BeeWindowScope.availableHeightOf(sheetCtx) * .55)
-              : BeeWindowScope.availableHeightOf(sheetCtx) * .55,
-          child: Consumer(
-              builder: (context, ref, _) => ref
-                  .watch(ledgersStreamProvider)
-                  .when(
-                    skipLoadingOnReload: true,
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (_, __) => Center(child: Text(l10n.commonFailed)),
-                    data: (ledgers) => BeeLedgerPicker(
-                        ledgers: ledgers
-                            .map((ledger) => BeeLedgerChoice(
-                                id: '${ledger.id}',
-                                name: ledger.name,
-                                currency: ledger.currency))
-                            .toList(),
-                        currentId: '${widget.ledgerId}',
-                        searchLabel: l10n.commonSearch,
-                        emptyLabel: l10n.ledgersEmpty,
-                        currentLabel: l10n.commonCurrent,
-                        onSelected: (id) =>
-                            Navigator.pop(sheetCtx, int.parse(id))),
-                  )),
-        ),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .55,
+        child: Consumer(
+            builder: (context, ref, _) => ref.watch(ledgersStreamProvider).when(
+                  skipLoadingOnReload: true,
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, __) => Center(child: Text(l10n.commonFailed)),
+                  data: (ledgers) => BeeLedgerPicker(
+                      ledgers: ledgers
+                          .map((ledger) => BeeLedgerChoice(
+                              id: '${ledger.id}',
+                              name: ledger.name,
+                              currency: ledger.currency))
+                          .toList(),
+                      currentId: '${widget.ledgerId}',
+                      searchLabel: l10n.commonSearch,
+                      emptyLabel: l10n.ledgersEmpty,
+                      currentLabel: l10n.commonCurrent,
+                      onSelected: (id) =>
+                          Navigator.pop(context, int.parse(id))),
+                )),
       ),
     );
     if (!mounted || selected == null || selected == widget.ledgerId) return;
     if (_hasCardDraft) {
       final discard = await showDialog<bool>(
           context: context,
-          anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
           builder: (context) => _editorDialog(
                   title: Text(
                       AppLocalizations.of(context).v4RecordingDiscardTitle),
@@ -1222,18 +1209,99 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     final attachmentCount =
         savedAttachments.length + _pendingAttachments.length;
     final amount = _calc.cardDisplayText;
+    Widget meta(String key, String icon, String label, VoidCallback onTap,
+            {Widget? child}) =>
+        RecordingMetaControl(
+            key: ValueKey(key),
+            label: label,
+            icon: icon,
+            onTap: onTap,
+            fontSize: MediaQuery.sizeOf(context).width <= 340 ? 11 : 12,
+            child: child);
     final editingText = widget.systemKeyboardVisible;
-    // Use the active pane's safe height (Hbase, keyboard-independent) so
-    // opening the IME never switches density and removes a focused inline field.
-    final paneSafeHeight = BeeWindowScope.availableHeightOf(context);
-    final compact = paneSafeHeight < 720;
-    final noteExpanded = !compact ||
-        _cardNoteExpanded ||
-        _noteCtrl.text.isNotEmpty ||
-        _noteFieldHasFocus;
+    // Use the full safe viewport, so opening the IME never switches density and
+    // removes a focused inline field on a tall phone.
+    final compact = MediaQuery.sizeOf(context).height -
+            MediaQuery.viewPaddingOf(context).vertical <
+        720;
+    final noteExpanded = !compact || _cardNoteExpanded;
     final recordedAmountHint = _recordedAmountHint(total);
     final isForeign = _txCurrency() != ref.watch(currentLedgerCurrencyProvider);
+    final narrow = MediaQuery.sizeOf(context).width <= 340;
+    final dateLabel =
+        '${narrow ? '${_date.month}.${_date.day.toString().padLeft(2, '0')}' : DateFormat.MMMd(l10n.localeName).format(_date)}${ref.watch(showTransactionTimeProvider) ? ' ${_date.hour.toString().padLeft(2, '0')}:${_date.minute.toString().padLeft(2, '0')}' : ''}';
+    Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
+          categoryAction: categoryAction,
+          noteExpanded: noteExpanded,
+          noteToggle: compact
+              ? RecordingNoteToggle(
+                  key: const ValueKey('recording-note-compact'),
+                  label: l10n.commonNoteHint,
+                  expanded: noteExpanded,
+                  onTap: () {
+                    if (noteExpanded) _noteFocusNode.unfocus();
+                    setState(() => _cardNoteExpanded = !noteExpanded);
+                    if (!noteExpanded) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _noteFocusNode.requestFocus();
+                      });
+                    }
+                  })
+              : null,
+          note: RecordingNoteField(
+              fieldKey: const ValueKey('recording-note'),
+              focusNode: _noteFocusNode,
+              controller: _noteCtrl,
+              hint: l10n.commonNoteHint,
+              onChanged: (_) => setState(() {}),
+              historyLabel: l10n.appearanceNoteHistory,
+              historyKey: const ValueKey('recording-note-history'),
+              onHistory: _pickCardHistory),
+          attachment: RecordingAttachmentControl(
+              key: const ValueKey('recording-attachments'),
+              label:
+                  '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
+              count: attachmentCount,
+              onTap: () => _handleAttachmentTap(savedAttachments)),
+          account: accountsEnabled
+              ? RecordingAccountControl(
+                  key: const ValueKey('recording-account'),
+                  label: account?.name ?? l10n.accountNone,
+                  onTap: _pickCardAccount,
+                  fontSize: narrow ? 11 : 12,
+                  icon: account == null
+                      ? null
+                      : AccountTypeIcon(type: account.type, size: 18))
+              : null,
+          date: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: narrow ? 83 : 115),
+              child: meta('recording-date', narrow ? '' : 'CalendarDays',
+                  dateLabel, _pickDate)),
+          tags: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: noteExpanded ? null : 1,
+              child: meta(
+                  'recording-tags',
+                  tags.isEmpty ? 'Tag' : '',
+                  compact && !noteExpanded ? '' : l10n.tagSelectTitle,
+                  _pickCardTags,
+                  child: tags.isEmpty
+                      ? null
+                      : RecordingTagSummary(
+                          count: tags.length,
+                          first: BeeTag(
+                              tag: _tagPresentation(tags.first),
+                              compact: true)))),
+        );
+
     final fallback = widget.moreCategoriesFallback;
+    final details = fallback == null
+        ? metadata(null)
+        : ValueListenableBuilder<VoidCallback?>(
+            valueListenable: fallback,
+            builder: (context, action, child) => metadata(action == null
+                ? null
+                : RecordingMoreCategoriesButton(onPressed: action)));
     return PopScope(
       canPop: !_isSubmitting && (_discardConfirmed || !_hasCardDraft),
       onPopInvokedWithResult: (didPop, result) {
@@ -1242,91 +1310,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       child: AbsorbPointer(
         absorbing: _isSubmitting,
         child: LayoutBuilder(builder: (context, constraints) {
-          final localWidth = constraints.hasBoundedWidth
-              ? constraints.maxWidth
-              : BeeWindowScope.availableWidthOf(context);
-          final narrow = localWidth <= 340;
-          Widget meta(String key, String icon, String label, VoidCallback onTap,
-                  {Widget? child}) =>
-              RecordingMetaControl(
-                  key: ValueKey(key),
-                  label: label,
-                  icon: icon,
-                  onTap: onTap,
-                  fontSize: narrow ? 11 : 12,
-                  child: child);
-          final dateLabel =
-              '${narrow ? '${_date.month}.${_date.day.toString().padLeft(2, '0')}' : DateFormat.MMMd(l10n.localeName).format(_date)}${ref.watch(showTransactionTimeProvider) ? ' ${_date.hour.toString().padLeft(2, '0')}:${_date.minute.toString().padLeft(2, '0')}' : ''}';
-          Widget metadata(Widget? categoryAction) => RecordingDetailsCard(
-                categoryAction: categoryAction,
-                noteExpanded: noteExpanded,
-                noteToggle: compact
-                    ? RecordingNoteToggle(
-                        key: const ValueKey('recording-note-compact'),
-                        label: l10n.commonNoteHint,
-                        expanded: noteExpanded,
-                        onTap: () {
-                          if (noteExpanded) _noteFocusNode.unfocus();
-                          setState(() => _cardNoteExpanded = !noteExpanded);
-                          if (!noteExpanded) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) _noteFocusNode.requestFocus();
-                            });
-                          }
-                        })
-                    : null,
-                note: RecordingNoteField(
-                    fieldKey: const ValueKey('recording-note'),
-                    focusNode: _noteFocusNode,
-                    controller: _noteCtrl,
-                    hint: l10n.commonNoteHint,
-                    onChanged: (_) => setState(() {}),
-                    historyLabel: l10n.appearanceNoteHistory,
-                    historyKey: const ValueKey('recording-note-history'),
-                    onHistory: _pickCardHistory),
-                attachment: RecordingAttachmentControl(
-                    key: const ValueKey('recording-attachments'),
-                    label:
-                        '${l10n.attachmentAdd}${attachmentCount == 0 ? '' : ' · $attachmentCount'}',
-                    count: attachmentCount,
-                    onTap: () => _handleAttachmentTap(savedAttachments)),
-                account: accountsEnabled
-                    ? RecordingAccountControl(
-                        key: const ValueKey('recording-account'),
-                        label: account?.name ?? l10n.accountNone,
-                        onTap: _pickCardAccount,
-                        fontSize: narrow ? 11 : 12,
-                        icon: account == null
-                            ? null
-                            : AccountTypeIcon(type: account.type, size: 18))
-                    : null,
-                date: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: narrow ? 83 : 115),
-                    child: meta('recording-date', narrow ? '' : 'CalendarDays',
-                        dateLabel, _pickDate)),
-                tags: Align(
-                    alignment: Alignment.centerRight,
-                    widthFactor: noteExpanded ? null : 1,
-                    child: meta(
-                        'recording-tags',
-                        tags.isEmpty ? 'Tag' : '',
-                        compact && !noteExpanded ? '' : l10n.tagSelectTitle,
-                        _pickCardTags,
-                        child: tags.isEmpty
-                            ? null
-                            : RecordingTagSummary(
-                                count: tags.length,
-                                first: BeeTag(
-                                    tag: _tagPresentation(tags.first),
-                                    compact: true)))),
-              );
-          final details = fallback == null
-              ? metadata(null)
-              : ValueListenableBuilder<VoidCallback?>(
-                  valueListenable: fallback,
-                  builder: (context, action, child) => metadata(action == null
-                      ? null
-                      : RecordingMoreCategoriesButton(onPressed: action)));
           // SafeArea 已消费外层 padding，直接按当前剩余高度判断是否合并辅助行，
           // 同时覆盖系统键盘弹出与短屏叠加安全区且备注展开的场景。
           final mergeThreshold = noteExpanded ? 464.0 : 415.0;
@@ -1368,7 +1351,6 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                       editingTransactionId: widget.editingTransactionId!),
               compact: compact,
               narrow: narrow,
-              safeHeight: paneSafeHeight,
               transfer: widget.transactionKind == 'transfer',
               keyboardVisible: editingText,
               compactSpacing: recordedAmountHint != null,
@@ -1678,19 +1660,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       }
     }
 
-    await showBeeSheet<void>(
-        context,
-        title: l10n.attachmentAdd,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          BeeMenuRow(
-              leading: const BeeLineIcon('Camera', size: 21),
-              title: l10n.attachmentTakePhoto,
-              divider: true,
-              onTap: camera),
-          BeeMenuRow(
-              leading: const BeeLineIcon('ImagePlus', size: 21),
-              title: l10n.attachmentChooseFromGallery,
-              onTap: gallery),
-        ]));
+    await showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                  leading: const Icon(Icons.camera_alt),
+                  title: Text(l10n.attachmentTakePhoto),
+                  onTap: camera),
+              ListTile(
+                  leading: const Icon(Icons.photo_library),
+                  title: Text(l10n.attachmentChooseFromGallery),
+                  onTap: gallery),
+            ])));
   }
 }

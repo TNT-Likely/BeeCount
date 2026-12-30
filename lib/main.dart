@@ -580,9 +580,7 @@ class MainApp extends ConsumerWidget {
           return BeeSystemBars(
               child: Stack(
             children: [
-              BeeWindowHost(
-                child: PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
-              ),
+              PremiumSkinCanvas(child: child ?? const SizedBox.shrink()),
               if (showPrivacy)
                 Positioned.fill(
                   child: BackdropFilter(

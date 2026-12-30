@@ -142,6 +142,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 350;
     final l = AppLocalizations.of(context),
         repo = ref.watch(repositoryProvider),
         id = ref.watch(currentLedgerIdProvider),
@@ -181,129 +182,116 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
       _lastParallelSyncKey = null;
     }
     return V4PageScaffold(
-        widthPolicy: BeePageWidthPolicy.comfortable,
-        maxContentWidth: 840,
-        body: LayoutBuilder(builder: (context, bounds) {
-            final compact = bounds.hasBoundedWidth
-                ? bounds.maxWidth < 350
-                : MediaQuery.sizeOf(context).width < 350;
-            return Column(children: [
-              BeePageHeader(
-                  title: l.tabInsights,
-                  compact: true,
-                  padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 17 : 20, vertical: 8),
-                  leading: widget.showBack ? const BackButton() : null,
-                  actions: [
-                    TextButton.icon(
-                        label: const Text('AI', style: TextStyle(fontSize: 13)),
-                        icon: const BeeLineIcon('Sparkles', size: 17),
-                        onPressed: () async {
-                          final type = _type,
-                              scope = _scope,
-                              customRange = _customRange;
-                          final views = await _query!
-                              .onError((_, __) => <String, AnalyticsResult>{});
-                          if (!context.mounted ||
-                              id != ref.read(currentLedgerIdProvider) ||
-                              type != _type ||
-                              scope != _scope ||
-                              customRange != _customRange ||
-                              month != ref.read(selectedMonthProvider)) {
-                            return;
-                          }
-                          final data = views[type];
-                          await ParallelWorkspaceScope.openDetail<void>(
-                              context,
-                              (_) => AIChatPage(view: {
-                                    if (data != null) ...{
-                                      'source': 'insights',
-                                      'ledgerId': id,
-                                      'scope': scope,
-                                      'flow': type,
-                                      'start': data.start.toIso8601String(),
-                                      'end': data.end.toIso8601String(),
-                                    }
-                                  }));
-                        }),
-                    BeeIconButton(
-                        label: l.sharePosterShare,
-                        icon: const BeeLineIcon('Share2'),
-                        onPressed: _share)
-                  ]),
-              Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      compact ? 15 : 19, 0, compact ? 15 : 19, 2),
-                  child: Row(children: [
-                    Expanded(
-                        child: BeeCompactTabs<String>(
-                            trackHeight: compact ? 33 : 35,
-                            fontSize: compact ? 12 : 13,
-                            value: _scope,
-                            items: [
-                              BeeSegment('month', l.analyticsMonth),
-                              BeeSegment('year', l.analyticsYear),
-                              BeeSegment('all', l.analyticsAll)
-                            ],
-                            onChanged: (v) => setState(() => _scope = v))),
-                    SizedBox(width: compact ? 6 : 8),
-                    _CustomRangeIconButton(
-                        active: _scope == 'custom',
-                        compact: compact,
-                        tooltip: l.v4InsightsCustomRangeTitle,
-                        onPressed: _showCustomRangePicker)
-                  ])),
-              Expanded(
-                  child: FutureBuilder<Map<String, AnalyticsResult>>(
-                      key: ValueKey(periodKey),
-                      initialData: _results[periodKey],
-                      future: _query,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return BeeEmptyState(
-                              title: l.commonError,
-                              message: '${snapshot.error}',
-                              action: BeeButton(
-                                  label: l.v4RecordingRetry,
-                                  onPressed: () =>
-                                      setState(() => _queryKey = null)));
-                        }
-                        if (!snapshot.hasData) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        final currentData = snapshot.requireData[_type]!;
-                        if (isParallelPrimary) {
-                          _scheduleParallelDefaultSync(
-                            currentData,
-                            ledgerId: id,
-                            scope: _scope,
-                            type: _type,
-                            month: month,
-                          );
-                        }
-                        final isPaged = _scope == 'month' || _scope == 'year';
-                        return AnalyticsContent(
-                            data: currentData,
-                            scope: _scope,
-                            type: _type,
-                            month: month,
-                            onTypeChanged: _selectType,
-                            onAnnual: () =>
-                                ParallelWorkspaceScope.openDetail<void>(
-                                    context,
-                                    (_) => AnnualReportPage(
-                                        initialYear: month.year)),
-                            onShare: _share,
-                            onPeriod:
-                                _scope == 'all' ? null : _showPeriodPicker,
-                            onRecalculate: _runRecalcForeignTx,
-                            onPrevious:
-                                isPaged ? () => _movePeriod(-1) : null,
-                            onNext: _canGoNext ? () => _movePeriod(1) : null);
-                      }))
-            ]);
-          }));
+        body: Column(children: [
+      BeePageHeader(
+          title: l.tabInsights,
+          compact: true,
+          padding:
+              EdgeInsets.symmetric(horizontal: compact ? 17 : 20, vertical: 8),
+          leading: widget.showBack ? const BackButton() : null,
+          actions: [
+            TextButton.icon(
+                label: const Text('AI', style: TextStyle(fontSize: 13)),
+                icon: const BeeLineIcon('Sparkles', size: 17),
+                onPressed: () async {
+                  final type = _type,
+                      scope = _scope,
+                      customRange = _customRange;
+                  final views = await _query!
+                      .onError((_, __) => <String, AnalyticsResult>{});
+                  if (!context.mounted ||
+                      id != ref.read(currentLedgerIdProvider) ||
+                      type != _type ||
+                      scope != _scope ||
+                      customRange != _customRange ||
+                      month != ref.read(selectedMonthProvider)) {
+                    return;
+                  }
+                  final data = views[type];
+                  await ParallelWorkspaceScope.openDetail<void>(
+                      context,
+                      (_) => AIChatPage(view: {
+                            if (data != null) ...{
+                              'source': 'insights',
+                              'ledgerId': id,
+                              'scope': scope,
+                              'flow': type,
+                              'start': data.start.toIso8601String(),
+                              'end': data.end.toIso8601String(),
+                            }
+                          }));
+                }),
+            BeeIconButton(
+                label: l.sharePosterShare,
+                icon: const BeeLineIcon('Share2'),
+                onPressed: _share)
+          ]),
+      Padding(
+          padding:
+              EdgeInsets.fromLTRB(compact ? 15 : 19, 0, compact ? 15 : 19, 2),
+          child: Row(children: [
+            Expanded(
+                child: BeeCompactTabs<String>(
+                    trackHeight: compact ? 33 : 35,
+                    fontSize: compact ? 12 : 13,
+                    value: _scope,
+                    items: [
+                      BeeSegment('month', l.analyticsMonth),
+                      BeeSegment('year', l.analyticsYear),
+                      BeeSegment('all', l.analyticsAll)
+                    ],
+                    onChanged: (v) => setState(() => _scope = v))),
+            SizedBox(width: compact ? 6 : 8),
+            _CustomRangeIconButton(
+                active: _scope == 'custom',
+                compact: compact,
+                tooltip: l.v4InsightsCustomRangeTitle,
+                onPressed: _showCustomRangePicker)
+          ])),
+      Expanded(
+          child: FutureBuilder<Map<String, AnalyticsResult>>(
+              key: ValueKey(periodKey),
+              initialData: _results[periodKey],
+              future: _query,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return BeeEmptyState(
+                      title: l.commonError,
+                      message: '${snapshot.error}',
+                      action: BeeButton(
+                          label: l.v4RecordingRetry,
+                          onPressed: () => setState(() => _queryKey = null)));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final currentData = snapshot.requireData[_type]!;
+                if (isParallelPrimary) {
+                  _scheduleParallelDefaultSync(
+                    currentData,
+                    ledgerId: id,
+                    scope: _scope,
+                    type: _type,
+                    month: month,
+                  );
+                }
+                final isPaged = _scope == 'month' || _scope == 'year';
+                return AnalyticsContent(
+                    data: currentData,
+                    scope: _scope,
+                    type: _type,
+                    month: month,
+                    onTypeChanged: _selectType,
+                    onAnnual: () => ParallelWorkspaceScope.openDetail<void>(
+                        context,
+                        (_) => AnnualReportPage(initialYear: month.year)),
+                    onShare: _share,
+                    onPeriod: _scope == 'all' ? null : _showPeriodPicker,
+                    onRecalculate: _runRecalcForeignTx,
+                    onPrevious: isPaged ? () => _movePeriod(-1) : null,
+                    onNext: _canGoNext ? () => _movePeriod(1) : null);
+              }))
+    ]));
   }
 }
 

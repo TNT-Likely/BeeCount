@@ -20,31 +20,18 @@ String skinAdjustmentTitle(BuildContext context) =>
     skinText(context, '皮肤调节', 'Skin settings');
 
 Future<void> showSkinEditor(BuildContext context, String id,
-    {required bool editingActive, Offset? anchorPoint}) {
-  final resolvedAnchor =
-      BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint);
+    {required bool editingActive}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     enableDrag: false,
-    anchorPoint: resolvedAnchor,
     backgroundColor: BeeCardTheme.of(context).overlay,
-    constraints: const BoxConstraints(maxWidth: 560),
+    constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .9, maxWidth: 560),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-    builder: (sheetCtx) => LayoutBuilder(
-      builder: (context, constraints) {
-        final availH = constraints.hasBoundedHeight
-            ? constraints.maxHeight
-            : BeeWindowScope.availableHeightOf(sheetCtx,
-                anchorPoint: resolvedAnchor);
-        return ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: availH * .9),
-          child: SkinEditor(skinId: id, editingActive: editingActive),
-        );
-      },
-    ),
+    builder: (_) => SkinEditor(skinId: id, editingActive: editingActive),
   );
 }
 
@@ -221,7 +208,7 @@ class _SkinEditorState extends ConsumerState<SkinEditor> {
         : base.colorScheme
             .copyWith(primary: palette.accent, onPrimary: palette.onAccent);
 
-    final scrollStoreLinks = BeeWindowScope.availableWidthOf(context) < 360 ||
+    final scrollStoreLinks = MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(14) > 18;
     final storeLinks = locked
         ? Wrap(
@@ -344,9 +331,9 @@ class _SkinEditorState extends ConsumerState<SkinEditor> {
                 const SizedBox(height: 8),
                 SizedBox(
                   height: skin == null
-                      ? (BeeWindowScope.availableHeightOf(context) * .29)
+                      ? (MediaQuery.sizeOf(context).height * .29)
                           .clamp(145.0, 248.0)
-                      : (BeeWindowScope.availableHeightOf(context) * .40)
+                      : (MediaQuery.sizeOf(context).height * .40)
                           .clamp(196.0, 345.0),
                   child: _sample(context, _tone ?? base.brightness, freeId),
                 ),

@@ -37,15 +37,15 @@ Future<bool> tryOpenMineUrl(Uri url) async {
 /// 显示 GitHub Star 引导弹窗
 void showMineGitHubStarGuide(BuildContext context) {
   final l10n = AppLocalizations.of(context);
+  final screenHeight = MediaQuery.of(context).size.height;
 
   showDialog(
     context: context,
-    anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
-    builder: (dialogContext) => BeeDialog(
+    builder: (context) => BeeDialog(
       title: Text(l10n.githubStarGuideTitle),
       content: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: BeeWindowScope.availableHeightOf(dialogContext) * 0.5,
+          maxHeight: screenHeight * 0.5,
         ),
         child: SingleChildScrollView(
           child: Column(

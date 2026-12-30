@@ -652,55 +652,25 @@ class BeeSheet extends StatelessWidget {
   }
 }
 
-Future<T?> showBeeSheet<T>(
-  BuildContext context, {
-  required String title,
-  required Widget child,
-  Widget? footer,
-  Offset? anchorPoint,
-}) {
+Future<T?> showBeeSheet<T>(BuildContext context,
+    {required String title, required Widget child, Widget? footer}) {
   FocusManager.instance.primaryFocus?.unfocus();
-  final resolvedAnchor =
-      BeeWindowScope.resolveAnchorPoint(context, explicit: anchorPoint);
   const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(25)));
   return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      anchorPoint: resolvedAnchor,
       backgroundColor: BeeCardTheme.of(context).overlay,
-      constraints: const BoxConstraints(maxWidth: 600),
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
       shape: shape,
       // The route keeps its opening color. Paint the current surface on its
       // Material so an already visible sheet follows the theme of its contents.
-      // Compute maxHeight dynamically inside builder so resize/fold updates the
-      // sheet cleanly without overflowing.
-      builder: (sheetContext) => LayoutBuilder(builder: (context, constraints) {
-            final paneHeight = BeeWindowScope.availableHeightOf(
-              sheetContext,
-              anchorPoint: resolvedAnchor,
-            );
-            final viewportHeight = constraints.hasBoundedHeight
-                ? constraints.maxHeight
-                : (paneHeight > 0
-                    ? paneHeight
-                    : MediaQuery.sizeOf(sheetContext).height);
-            final effectiveHeight = paneHeight > 0 &&
-                    viewportHeight > paneHeight
-                ? paneHeight
-                : viewportHeight;
-            final maxHeight = (effectiveHeight * .9)
-                .clamp(120.0, effectiveHeight > 0 ? effectiveHeight : 120.0);
-            return ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Ink(
-                    decoration: ShapeDecoration(
-                        shape: shape,
-                        color: BeeCardTheme.of(sheetContext).overlay),
-                    child:
-                        BeeSheet(title: title, footer: footer, child: child)));
-          }));
+      builder: (sheetContext) => Ink(
+          decoration: ShapeDecoration(
+              shape: shape, color: BeeCardTheme.of(sheetContext).overlay),
+          child: BeeSheet(title: title, footer: footer, child: child)));
 }
 
 /// The host keeps the selected value; a sheet can hold a draft until Confirm.
@@ -766,55 +736,47 @@ class _BeeWheelState<T> extends State<BeeWheel<T>> {
   @override
   Widget build(BuildContext context) => widget.values.isEmpty
       ? const SizedBox.shrink()
-      : LayoutBuilder(
-          builder: (context, constraints) {
-            final wheelHeight = constraints.hasBoundedHeight
-                ? constraints.maxHeight.clamp(112.0, 220.0)
-                : 220.0;
-            return SizedBox(
-                height: wheelHeight,
-                child: Focus(
-                    onKeyEvent: (_, event) {
-                      if (event is KeyDownEvent) {
-                        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-                          _move(1);
-                          return KeyEventResult.handled;
-                        }
-                        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                          _move(-1);
-                          return KeyEventResult.handled;
-                        }
-                      }
-                      return KeyEventResult.ignored;
-                    },
-                    child: CupertinoPicker(
-                        scrollController: controller,
-                        itemExtent: 44,
-                        onSelectedItemChanged: (i) {
-                          if (!_syncing && widget.values[i] != widget.value) {
-                            widget.onChanged(widget.values[i]);
-                          }
-                        },
-                        children: widget.values
-                            .asMap()
-                            .entries
-                            .map((e) => GestureDetector(
-                                onTap: () => controller.animateToItem(e.key,
-                                    duration: MediaQuery.disableAnimationsOf(
-                                            context)
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 150),
-                                    curve: Curves.easeOut),
-                                child: Center(
-                                    child: Text(widget.label(e.value),
-                                        style: TextStyle(
-                                            fontSize: 16,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurface)))))
-                            .toList())));
-          },
-        );
+      : SizedBox(
+          height: 220,
+          child: Focus(
+              onKeyEvent: (_, event) {
+                if (event is KeyDownEvent) {
+                  if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                    _move(1);
+                    return KeyEventResult.handled;
+                  }
+                  if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                    _move(-1);
+                    return KeyEventResult.handled;
+                  }
+                }
+                return KeyEventResult.ignored;
+              },
+              child: CupertinoPicker(
+                  scrollController: controller,
+                  itemExtent: 44,
+                  onSelectedItemChanged: (i) {
+                    if (!_syncing && widget.values[i] != widget.value) {
+                      widget.onChanged(widget.values[i]);
+                    }
+                  },
+                  children: widget.values
+                      .asMap()
+                      .entries
+                      .map((e) => GestureDetector(
+                          onTap: () => controller.animateToItem(e.key,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 150),
+                              curve: Curves.easeOut),
+                          child: Center(
+                              child: Text(widget.label(e.value),
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface)))))
+                      .toList())));
 }
 
 class BeeNavItem {

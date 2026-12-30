@@ -20,18 +20,7 @@ Future<T?> showBeeContextMenu<T>(BuildContext context,
     {required Offset anchor, required List<BeeMenuAction<T>> items}) {
   FocusManager.instance.primaryFocus?.unfocus();
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-  var point = overlay.globalToLocal(anchor);
-  final layout = BeeWindowScope.layoutOf(context);
-  if (layout.isPartitioned) {
-    final pane = layout.paneForAnchor(anchor);
-    if (pane != null) {
-      final bounds = layout.hingeClearedBounds(pane);
-      point = Offset(
-        point.dx.clamp(bounds.left, bounds.right),
-        point.dy.clamp(bounds.top, bounds.bottom),
-      );
-    }
-  }
+  final point = overlay.globalToLocal(anchor);
   return showMenu<T>(
       context: context,
       position: RelativeRect.fromLTRB(point.dx, point.dy,
@@ -371,31 +360,23 @@ class BeeSelectField<T> extends StatelessWidget {
               ? null
               : () => showBeeSheet<void>(context,
                   title: label,
-                  child: LayoutBuilder(
-                    builder: (sheetCtx, constraints) {
-                      final maxH = (constraints.hasBoundedHeight
-                              ? constraints.maxHeight
-                              : MediaQuery.sizeOf(sheetCtx).height * .55)
-                          .clamp(
-                              120.0, MediaQuery.sizeOf(sheetCtx).height * .55);
-                      return ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: maxH),
-                        child: ListView(
-                            shrinkWrap: true,
-                            padding: EdgeInsets.zero,
-                            children: [
-                              for (final item in items)
-                                BeeMenuRow(
-                                  title: item.label,
-                                  selected: item.value == value,
-                                  onTap: () {
-                                    onChanged!(item.value);
-                                    Navigator.pop(sheetCtx);
-                                  },
-                                )
-                            ]),
-                      );
-                    },
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * .55),
+                    child: ListView(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: [
+                          for (final item in items)
+                            BeeMenuRow(
+                              title: item.label,
+                              selected: item.value == value,
+                              onTap: () {
+                                onChanged!(item.value);
+                                Navigator.pop(context);
+                              },
+                            )
+                        ]),
                   )),
         ),
       ),

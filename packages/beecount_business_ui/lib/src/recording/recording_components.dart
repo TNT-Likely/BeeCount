@@ -558,87 +558,75 @@ class RecordingKeypad extends StatelessWidget {
       '⌫',
       '+'
     ];
-    return LayoutBuilder(builder: (context, constraints) {
-      final defaultKeyHeight = compact ? 44.0 : 46.0;
-      final keyHeight = constraints.hasBoundedHeight
-          ? ((constraints.maxHeight - 15.0) / 4.0)
-              .clamp(32.0, defaultKeyHeight)
-          : defaultKeyHeight;
-      final compactFont = keyHeight < 38.0;
-      return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(
-              4,
-              (row) => Padding(
-                    padding: EdgeInsets.only(bottom: row == 3 ? 0 : 5),
-                    child: Row(
-                        children: List.generate(4, (column) {
-                      final value = keys[row * 4 + column];
-                      final op = column == 3;
-                      return Expanded(
-                          child: Padding(
-                        padding: EdgeInsets.only(right: column == 3 ? 0 : 5),
-                        child: Semantics(
-                          label: value == '⌫' ? deleteLabel : value,
-                          excludeSemantics: true,
-                          onTap: () => value == '⌫'
-                              ? onBackspace()
-                              : op
-                                  ? onOperator(value)
-                                  : onDigit(value),
-                          onLongPress: value == '⌫' ? onClear : null,
-                          button: true,
-                          child: Material(
-                            color: op
-                                ? Color.alphaBlend(
-                                    theme.colorScheme.primary
-                                        .withValues(alpha: .12),
-                                    colors.surface)
-                                : colors.surface,
-                            elevation: .3,
-                            shadowColor: Colors.black.withValues(alpha: .08),
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(
+            4,
+            (row) => Padding(
+                  padding: EdgeInsets.only(bottom: row == 3 ? 0 : 5),
+                  child: Row(
+                      children: List.generate(4, (column) {
+                    final value = keys[row * 4 + column];
+                    final op = column == 3;
+                    return Expanded(
+                        child: Padding(
+                      padding: EdgeInsets.only(right: column == 3 ? 0 : 5),
+                      child: Semantics(
+                        label: value == '⌫' ? deleteLabel : value,
+                        excludeSemantics: true,
+                        onTap: () => value == '⌫'
+                            ? onBackspace()
+                            : op
+                                ? onOperator(value)
+                                : onDigit(value),
+                        onLongPress: value == '⌫' ? onClear : null,
+                        button: true,
+                        child: Material(
+                          color: op
+                              ? Color.alphaBlend(
+                                  theme.colorScheme.primary
+                                      .withValues(alpha: .12),
+                                  colors.surface)
+                              : colors.surface,
+                          elevation: .3,
+                          shadowColor: Colors.black.withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            key: ValueKey('recording-key-$value'),
                             borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
-                              key: ValueKey('recording-key-$value'),
-                              borderRadius: BorderRadius.circular(12),
-                              onLongPress: value == '⌫' ? onClear : null,
-                              onTap: () => value == '⌫'
-                                  ? onBackspace()
-                                  : op
-                                      ? onOperator(value)
-                                      : onDigit(value),
-                              child: SizedBox(
-                                  height: keyHeight,
-                                  child: Center(
-                                      child: value == '⌫'
-                                          ? BeeLineIcon('Delete',
-                                              size: compactFont ? 18 : 20)
-                                          : Text(value == '-' ? '−' : value,
-                                              style: TextStyle(
-                                                  color: op
-                                                      ? Color.lerp(
-                                                          theme.colorScheme
-                                                              .primary,
-                                                          theme.colorScheme
-                                                              .onSurface,
-                                                          .42)
-                                                      : theme.colorScheme
-                                                          .onSurface,
-                                                  fontSize: compactFont
-                                                      ? (op ? 21 : 19)
-                                                      : (op
-                                                          ? 25
-                                                          : compact
-                                                              ? 23
-                                                              : 24),
-                                                  fontWeight:
-                                                      FontWeight.w500)))),
-                            ),
+                            onLongPress: value == '⌫' ? onClear : null,
+                            onTap: () => value == '⌫'
+                                ? onBackspace()
+                                : op
+                                    ? onOperator(value)
+                                    : onDigit(value),
+                            child: SizedBox(
+                                height: compact ? 44 : 46,
+                                child: Center(
+                                    child: value == '⌫'
+                                        ? const BeeLineIcon('Delete', size: 20)
+                                        : Text(value == '-' ? '−' : value,
+                                            style: TextStyle(
+                                                color: op
+                                                    ? Color.lerp(
+                                                        theme.colorScheme
+                                                            .primary,
+                                                        theme.colorScheme
+                                                            .onSurface,
+                                                        .42)
+                                                    : theme
+                                                        .colorScheme.onSurface,
+                                                fontSize: op
+                                                    ? 25
+                                                    : compact
+                                                        ? 23
+                                                        : 24,
+                                                fontWeight: FontWeight.w500)))),
                           ),
                         ),
-                      ));
-                    })),
-                  )));
-    });
+                      ),
+                    ));
+                  })),
+                )));
   }
 }

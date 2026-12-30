@@ -125,22 +125,12 @@ class _PermissionsState extends ConsumerState<AIAdvancedPermissionsControls> {
       final selected = await showModalBottomSheet<AgentToolPermission>(
           context: context,
           showDragHandle: true,
-          useSafeArea: true,
-          anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
-          constraints: const BoxConstraints(maxWidth: 600),
-          backgroundColor: BeeCardTheme.of(context).overlay,
+          backgroundColor: BeeCardTheme.of(context).surface,
           isScrollControlled: true,
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-          builder: (ctx) => LayoutBuilder(
-              builder: (sheetCtx, box) => ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxHeight: (box.hasBoundedHeight
-                              ? box.maxHeight
-                              : BeeWindowScope.availableHeightOf(sheetCtx)) *
-                          .85),
-                  child: SafeArea(
-                      child: SingleChildScrollView(
+          builder: (ctx) => SafeArea(
+              child: SingleChildScrollView(
                   child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       child: Column(
@@ -171,7 +161,7 @@ class _PermissionsState extends ConsumerState<AIAdvancedPermissionsControls> {
                                   onTap: () => Navigator.pop(ctx, option)),
                               const SizedBox(height: 8)
                             ],
-                          ])))))));
+                          ])))));
       if (selected != null && selected != current && mounted) {
         await _setPermission(descriptor.toolName, selected);
       }

@@ -1,7 +1,5 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:beecount_business_ui/beecount_business_ui.dart';
-import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import '../../../../services/attachment_export_import_service.dart';
 import '../../../../utils/image_file_info.dart';
@@ -80,31 +78,21 @@ Future<void> showAttachmentLibraryItem(
   return showDialog<void>(
       context: context,
       barrierColor: Colors.black54,
-      anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
       builder: (dialog) => Dialog(
           insetPadding: const EdgeInsets.all(20),
           clipBehavior: Clip.antiAlias,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           backgroundColor: Colors.black,
-          child: LayoutBuilder(
-              builder: (context, constraints) {
-                final targetH = BeeWindowScope.availableHeightOf(dialog) * .85;
-                final h = constraints.hasBoundedHeight
-                    ? math.min(constraints.maxHeight, targetH)
-                    : targetH;
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SizedBox(
-                      height: h,
-                      width: double.infinity,
-                      child: BeeAttachmentViewer(
-                          items: [item],
-                          showHeaderLabel: false,
-                          fullScreen: true,
-                          maxScale: 2.5,
-                          onClose: () => Navigator.pop(dialog),
-                          metadataBuilder: (_) =>
-                              data.metadata(group, index, badge: false))));
-              })));
+          child: SizedBox(
+              height: MediaQuery.sizeOf(dialog).height * .85,
+              width: double.infinity,
+              child: BeeAttachmentViewer(
+                  items: [item],
+                  showHeaderLabel: false,
+                  fullScreen: true,
+                  maxScale: 2.5,
+                  onClose: () => Navigator.pop(dialog),
+                  metadataBuilder: (_) =>
+                      data.metadata(group, index, badge: false)))));
 }

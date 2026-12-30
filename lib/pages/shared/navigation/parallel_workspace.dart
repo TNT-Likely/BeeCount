@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:beecount/skins/premium_skins.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db.dart' show Category;
+import '../../../providers/theme_providers.dart';
+import '../../../styles/header_skins.dart';
+import '../appearance/skin_animation_scope.dart';
 
-/// Identifies which pane of the Parallel Pages ("平行视界") workspace a subtree
-/// currently occupies.
+/// Identifies which pane of the Parallel Pages ("真·平行视界") workspace a
+/// subtree currently occupies.
 enum ParallelPaneRole { none, primary, secondary }
 
 /// Active selection state for Left-pane highlights & Master–Detail coordination.
@@ -87,8 +91,8 @@ final parallelInsightsSelectionProvider =
     StateProvider<ParallelInsightsSelection?>((ref) => null);
 
 /// Snapshot of an unsaved recording draft inside Tab 0's docked Right editor,
-/// used to seamlessly carry unsaved input onto a single-pane route when folding
-/// from unfolded/iPad width to a compact phone width.
+/// used to carry unsaved input onto a single-pane route when folding back to a
+/// compact phone width.
 @immutable
 class ParallelRecordingDraft {
   const ParallelRecordingDraft({
@@ -150,6 +154,8 @@ class ParallelWorkspaceController extends ChangeNotifier {
           tabCount,
           (i) => GlobalKey<NavigatorState>(debugLabel: 'parallel-right-$i'),
         ),
+        primaryOverlayKey =
+            GlobalKey<OverlayState>(debugLabel: 'parallel-left-overlay'),
         _activeDetailRecords = List<ParallelDetailRouteRecord?>.filled(
           tabCount,
           null,
@@ -157,6 +163,12 @@ class ParallelWorkspaceController extends ChangeNotifier {
 
   final List<GlobalKey<NavigatorState>> primaryNavigatorKeys;
   final List<GlobalKey<NavigatorState>> secondaryNavigatorKeys;
+
+  /// Pane-local overlay hosted inside the Left 50% pane so long-press quick-add
+  /// fans anchored on [LedgerTabBar] stay strictly confined inside the Left
+  /// half without crossing the fold crease or middle gap.
+  final GlobalKey<OverlayState> primaryOverlayKey;
+
   final List<ParallelDetailRouteRecord?> _activeDetailRecords;
 
   int activeTabIndex = 0;
@@ -281,10 +293,6 @@ class ParallelWorkspaceScope extends InheritedWidget {
 
   /// Opens a detail/sub-page in the Right pane when inside Parallel Workspace,
   /// or pushes onto the local Navigator on compact phones / folded outer screen.
-  ///
-  /// When invoked from inside the Right pane itself, defaults to pushing on top
-  /// of the Right pane's navigation stack so nested flows (e.g. DataManagement ->
-  /// CategoryManagePage) preserve full back-stack semantics.
   static Future<T?> openDetail<T>(
     BuildContext context,
     WidgetBuilder builder, {
@@ -330,22 +338,23 @@ class ParallelWorkspaceScope extends InheritedWidget {
       controller != oldWidget.controller;
 }
 
-/// Top-level Parallel Pages shell:
-/// `[Left Navigation Rail] + [Primary Rounded Pane] + [Gap/Hinge] + [Secondary Rounded Pane]`.
-///
-/// Each pane hosts an `IndexedStack` of per-tab nested [Navigator]s so:
-/// - Switching tabs preserves scroll positions, detail stacks, and recording drafts.
-/// - Sheets, dialogs, and pickers opened from either pane stay strictly inside
-///   that pane's Navigator without crossing the middle gap or foldable hinge.
-/// - Both panes receive accurate pane-sized [MediaQuery] with zero duplicated
-///   outer status/home/hardware-strip padding.
+/// Top-level True Parallel Pages ("真·平行视界") shell:
+/// - **Unified single full-screen `HeaderSkin` backdrop** across the entire
+///   viewport (never duplicated across panes).
+/// - **Strict 50:50 symmetric panes** aligned with foldable creases & iPad
+///   landscape/portrait symmetry, with zero extra top bar or side rail.
+/// - **Left 50% pane** hosts the intact primary pages AND the familiar floating
+///   [LedgerTabBar] strictly within the left half (plus a pane-local [Overlay]
+///   for the long-press quick-add fan).
+/// - **Right 50% pane** hosts full-height secondary workspaces (`记一笔`,
+///   `账单详情`, `分类详情`, `账户详情`, `外观设置`) with zero bottom bar.
 class ParallelWorkspace extends ConsumerWidget {
   const ParallelWorkspace({
     super.key,
     required this.layout,
     required this.currentIndex,
     required this.controller,
-    required this.rail,
+    required this.primaryBottomBar,
     required this.primaryPages,
     required this.secondaryRoots,
   }) : assert(primaryPages.length == secondaryRoots.length);
@@ -353,7 +362,7 @@ class ParallelWorkspace extends ConsumerWidget {
   final BeeParallelLayout layout;
   final int currentIndex;
   final ParallelWorkspaceController controller;
-  final Widget rail;
+  final Widget primaryBottomBar;
   final List<Widget> primaryPages;
   final List<Widget> secondaryRoots;
 
@@ -365,9 +374,91 @@ class ParallelWorkspace extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cards = BeeCardTheme.of(context);
-    final outerBackdrop = isDark
-        ? Color.lerp(cards.canvas, Colors.black, 0.28)!
-        : Color.lerp(cards.canvas, const Color(0xFFE7E2D8), 0.36)!;
+    final skin = headerSkinById(ref.watch(displayHeaderSkinProvider));
+    final paidSkinActive = ref.watch(headerSkinsEnabledProvider) &&
+        ref.watch(premiumSkinsProvider).active;
+    final skinActive = skin != null || paidSkinActive;
+    final primaryColor =
+        skin?.boundPrimary ?? theme.colorScheme.primary;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final outerBackdrop = paidSkinActive
+        ? Colors.transparent
+        : isDark
+            ? Color.lerp(cards.canvas, Colors.black, 0.28)!
+            : Color.lerp(cards.canvas, const Color(0xFFE7E2D8), 0.36)!;
+
+    Widget buildUnifiedSkinBackdrop() {
+      if (paidSkinActive) return const SizedBox.shrink();
+      if (skin == null) {
+        return ColoredBox(color: outerBackdrop);
+      }
+      final baseCanvas = cards.canvas;
+      return ColoredBox(
+        key: const ValueKey('parallel-unified-skin-backdrop'),
+        color: baseCanvas,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    ...headerSkinPageColors(skin, primaryColor, isDark),
+                    baseCanvas,
+                  ],
+                  stops: isDark
+                      ? const [0, .36, .78, 1]
+                      : const [0, .32, .72, 1],
+                ),
+              ),
+            ),
+            SkinAnimationScope(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final geometry = HeaderSkinPageLayout(
+                    topInset: topInset,
+                    card: null,
+                  );
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (skin.id == 'anniversary' && !isDark)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: Alignment(
+                                0.56,
+                                (180 / math.max(1.0, box.maxHeight)) * 2 - 1,
+                              ),
+                              radius: 420 /
+                                  math.max(1.0, box.biggest.shortestSide),
+                              colors: const [
+                                Color(0xe8f8c91c),
+                                Color(0x7df8c91c),
+                                Color(0x00f8c91c),
+                              ],
+                              stops: const [0, .42, .92],
+                            ),
+                          ),
+                        ),
+                      HeaderSkinPageArtwork(
+                        skin: skin,
+                        primary: primaryColor,
+                        dark: isDark,
+                        role: HeaderSkinPageRole.home,
+                        layout: geometry,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget buildPaneFrame({
       required Key frameKey,
@@ -376,16 +467,14 @@ class ParallelWorkspace extends ConsumerWidget {
       required double height,
       required List<GlobalKey<NavigatorState>> navKeys,
       required List<Widget> pages,
+      Widget? bottomBar,
+      GlobalKey<OverlayState>? overlayKey,
       Rect? subScreen,
     }) {
       final parentMedia = MediaQuery.of(context);
       final baseMedia = subScreen != null
           ? parentMedia.removeDisplayFeatures(subScreen)
           : parentMedia;
-      // Outer SafeArea / physical bounds already cleared system bars and
-      // iPhone Duo's right hardware strip. Adjust bottom viewInsets by the
-      // distance between the pane's bottom edge and the window's bottom edge so
-      // inner Scaffolds & TransactionEditorPage detect the IME accurately.
       final paneBottomOffset = subScreen != null
           ? math.max(0.0, parentMedia.size.height - subScreen.bottom)
           : parentMedia.viewPadding.bottom + layout.outerInset;
@@ -399,23 +488,77 @@ class ParallelWorkspace extends ConsumerWidget {
           bottom: adjustedBottomInset,
         ),
       );
-      final windowScope = BeeWindowScope.maybeOf(context);
-      final borderColor = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.06);
+      final paneBg = skinActive
+          ? (isDark
+              ? const Color(0xFF181C20).withValues(alpha: 0.24)
+              : Colors.white.withValues(alpha: 0.14))
+          : cards.canvas;
+      final borderColor = skinActive
+          ? (isDark
+              ? Colors.white.withValues(alpha: 0.11)
+              : Colors.white.withValues(alpha: 0.52))
+          : (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06));
+
+      final stack = IndexedStack(
+        index: currentIndex,
+        children: [
+          for (var i = 0; i < pages.length; i++)
+            TickerMode(
+              enabled: i == currentIndex,
+              child: HeroControllerScope.none(
+                // Isolate each nested Navigator in its own semantics boundary
+                // so its ModalBarrier never hides the sibling pane from
+                // VoiceOver / TalkBack / accessibility tools.
+                child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Navigator(
+                    key: navKeys[i],
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => pages[i],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+
+      Widget content = bottomBar != null
+          ? Scaffold(
+              backgroundColor: Colors.transparent,
+              extendBody: true,
+              resizeToAvoidBottomInset: false,
+              body: stack,
+              bottomNavigationBar: bottomBar,
+            )
+          : stack;
+
+      if (overlayKey != null) {
+        final inner = content;
+        content = Stack(
+          fit: StackFit.expand,
+          children: [
+            inner,
+            Overlay(key: overlayKey),
+          ],
+        );
+      }
 
       return Container(
         key: frameKey,
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: cards.canvas,
+          color: paneBg,
           borderRadius: BorderRadius.circular(paneCornerRadius),
-          border: Border.all(color: borderColor, width: 0.8),
+          border: Border.all(color: borderColor, width: 0.9),
           boxShadow: isDark
               ? const [
                   BoxShadow(
-                    color: Color(0x33000000),
+                    color: Color(0x30000000),
                     blurRadius: 16,
                     offset: Offset(0, 6),
                   ),
@@ -431,97 +574,58 @@ class ParallelWorkspace extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: MediaQuery(
           data: paneMedia,
-          child: BeeWindowScope(
-            layout: windowScope?.layout ?? BeeWindowScope.layoutOf(context),
-            config: windowScope?.config ?? BeeWindowScope.configOf(context),
-            lastPointerPosition: windowScope?.lastPointerPosition,
-            insidePane: true,
-            child: ParallelWorkspaceScope(
-              isParallel: true,
-              layout: layout,
-              paneRole: role,
-              controller: controller,
-              child: IndexedStack(
-                index: currentIndex,
-                children: [
-                  for (var i = 0; i < pages.length; i++)
-                    TickerMode(
-                      enabled: i == currentIndex,
-                      child: HeroControllerScope.none(
-                        // Isolate each nested Navigator in its own semantics
-                        // boundary so its route ModalBarrier's BlockSemantics
-                        // never hides the Left Navigation Rail or sibling pane
-                        // from VoiceOver / TalkBack / accessibility tools.
-                        child: Semantics(
-                          container: true,
-                          explicitChildNodes: true,
-                          child: Navigator(
-                            key: navKeys[i],
-                            onGenerateRoute: (_) => MaterialPageRoute<void>(
-                              builder: (_) => pages[i],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          child: ParallelWorkspaceScope(
+            isParallel: true,
+            layout: layout,
+            paneRole: role,
+            controller: controller,
+            child: content,
           ),
         ),
       );
     }
 
+    Widget panesLayer;
     if (layout.physicalSplit &&
-        layout.railBounds != null &&
         layout.primaryBounds != null &&
         layout.secondaryBounds != null) {
-      final railRect = layout.railBounds!;
       final pRect = layout.primaryBounds!;
       final sRect = layout.secondaryBounds!;
-      return ColoredBox(
+      panesLayer = Stack(
         key: const ValueKey('parallel-workspace-physical'),
-        color: outerBackdrop,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fromRect(
-              rect: railRect,
-              child: rail,
+        fit: StackFit.expand,
+        children: [
+          Positioned.fromRect(
+            rect: pRect,
+            child: buildPaneFrame(
+              frameKey: const ValueKey('parallel-primary-pane'),
+              role: ParallelPaneRole.primary,
+              width: pRect.width,
+              height: pRect.height,
+              navKeys: controller.primaryNavigatorKeys,
+              pages: primaryPages,
+              bottomBar: primaryBottomBar,
+              overlayKey: controller.primaryOverlayKey,
+              subScreen: pRect,
             ),
-            Positioned.fromRect(
-              rect: pRect,
-              child: buildPaneFrame(
-                frameKey: const ValueKey('parallel-primary-pane'),
-                role: ParallelPaneRole.primary,
-                width: pRect.width,
-                height: pRect.height,
-                navKeys: controller.primaryNavigatorKeys,
-                pages: primaryPages,
-                subScreen: pRect,
-              ),
+          ),
+          Positioned.fromRect(
+            rect: sRect,
+            child: buildPaneFrame(
+              frameKey: const ValueKey('parallel-secondary-pane'),
+              role: ParallelPaneRole.secondary,
+              width: sRect.width,
+              height: sRect.height,
+              navKeys: controller.secondaryNavigatorKeys,
+              pages: secondaryRoots,
+              subScreen: sRect,
             ),
-            Positioned.fromRect(
-              rect: sRect,
-              child: buildPaneFrame(
-                frameKey: const ValueKey('parallel-secondary-pane'),
-                role: ParallelPaneRole.secondary,
-                width: sRect.width,
-                height: sRect.height,
-                navKeys: controller.secondaryNavigatorKeys,
-                pages: secondaryRoots,
-                subScreen: sRect,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
-    }
-
-    return ColoredBox(
-      key: const ValueKey('parallel-workspace-continuous'),
-      color: outerBackdrop,
-      child: SafeArea(
+    } else {
+      panesLayer = SafeArea(
+        key: const ValueKey('parallel-workspace-continuous'),
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: layout.maxTotalWidth),
@@ -531,18 +635,13 @@ class ParallelWorkspace extends ConsumerWidget {
                 builder: (context, constraints) {
                   final height = constraints.maxHeight;
                   final totalW = constraints.maxWidth;
-                  final railW = layout.railWidth;
                   final gap = layout.paneGap;
-                  final panesAvail =
-                      (totalW - railW - gap * 2).clamp(0.0, totalW);
-                  final leftW = layout.primaryWidth
-                      .clamp(0.0, panesAvail);
-                  final rightW = (panesAvail - leftW).clamp(0.0, panesAvail);
+                  final panesAvail = (totalW - gap).clamp(0.0, totalW);
+                  final leftW = panesAvail / 2;
+                  final rightW = panesAvail - leftW;
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(width: railW, child: rail),
-                      SizedBox(width: gap),
                       buildPaneFrame(
                         frameKey: const ValueKey('parallel-primary-pane'),
                         role: ParallelPaneRole.primary,
@@ -550,6 +649,8 @@ class ParallelWorkspace extends ConsumerWidget {
                         height: height,
                         navKeys: controller.primaryNavigatorKeys,
                         pages: primaryPages,
+                        bottomBar: primaryBottomBar,
+                        overlayKey: controller.primaryOverlayKey,
                       ),
                       SizedBox(width: gap),
                       buildPaneFrame(
@@ -567,7 +668,19 @@ class ParallelWorkspace extends ConsumerWidget {
             ),
           ),
         ),
-      ),
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ExcludeSemantics(child: buildUnifiedSkinBackdrop()),
+          ),
+        ),
+        Positioned.fill(child: panesLayer),
+      ],
     );
   }
 }

@@ -135,7 +135,6 @@ class AppDialog {
 
     return showDialog<T>(
       context: context,
-      anchorPoint: BeeWindowScope.resolveAnchorPoint(context),
       builder: (ctx) => BeeDialog(
         showClose: false,
         title: Text(title),

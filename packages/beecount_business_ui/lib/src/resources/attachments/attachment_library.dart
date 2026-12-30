@@ -43,23 +43,15 @@ class BeeAttachmentLibrary extends StatelessWidget {
       return BeeEmptyState(
           title: emptyLabel, icon: const BeeLineIcon('Images', size: 36));
     }
-    return LayoutBuilder(builder: (context, bounds) {
-      // Preserve exact 3-column phone contract (320 / 398dp); scale smoothly on
-      // iPad and unfolded wide screens.
-      final columns = !bounds.hasBoundedWidth || bounds.maxWidth <= 480
-          ? 3
-          : bounds.maxWidth <= 700
-              ? 4
-              : 5;
-      return GridView.builder(
-          primary: false,
-          controller: controller,
-          physics: physics,
-          shrinkWrap: shrinkWrap,
-          padding: const EdgeInsets.all(17),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns, crossAxisSpacing: 8, mainAxisSpacing: 8),
-          itemCount: items.length,
+    return GridView.builder(
+        primary: false,
+        controller: controller,
+        physics: physics,
+        shrinkWrap: shrinkWrap,
+        padding: const EdgeInsets.all(17),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
+        itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index], selected = item.id == selectedId;
           return Semantics(
@@ -112,7 +104,6 @@ class BeeAttachmentLibrary extends StatelessWidget {
                                                         sizeText: item.info)))
                                   ])))))));
         });
-    });
   }
 }
 

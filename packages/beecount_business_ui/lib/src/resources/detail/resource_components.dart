@@ -31,13 +31,10 @@ class BeeResourceHero extends StatelessWidget {
   final List<BeeResourceMetric> metrics;
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 380;
     final muted = Theme.of(context).hintColor;
-    return LayoutBuilder(builder: (context, bounds) {
-      final compact = bounds.hasBoundedWidth
-          ? bounds.maxWidth <= 346
-          : MediaQuery.sizeOf(context).width <= 380;
-      return BeeSurface(
-          padding: EdgeInsets.all(compact ? 16 : 20),
+    return BeeSurface(
+        padding: EdgeInsets.all(compact ? 16 : 20),
         child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,7 +128,6 @@ class BeeResourceHero extends StatelessWidget {
                 ]),
               ],
             ]));
-    });
   }
 }
 

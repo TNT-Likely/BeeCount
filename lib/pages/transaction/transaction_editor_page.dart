@@ -13,7 +13,9 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../data/db.dart';
 import '../../data/repositories/local/local_repository.dart';
+import '../../utils/image_billing_helper.dart';
 import '../../utils/shared_ledger_picker_filter.dart';
+import '../../utils/voice_billing_helper.dart';
 import 'recording/bindings/amount_editor_sheet.dart';
 import 'recording/bindings/transfer_form.dart';
 import 'recording/bindings/recording_category_section.dart';
@@ -329,58 +331,67 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                 .where((extension) => extension is! BeeCardTheme),
             cards
           ]),
-      child: Builder(builder: (context) {
-        final paneHeight = BeeWindowScope.availableHeightOf(context);
-        final paneWidth = BeeWindowScope.availableWidthOf(context);
-        // On wide normal-height screens (iPad / unfolded portrait), center at a
-        // comfortable 560dp editor width; on wide-short screens (Hbase < 480)
-        // allow up to 960dp so the 2-column short layout can expand cleanly.
-        final editorMaxWidth = paneHeight < 480 ? 960.0 : 560.0;
-        return V4PageScaffold(
-            backgroundColor: cards.canvas,
-            widthPolicy: BeePageWidthPolicy.comfortable,
-            maxContentWidth: editorMaxWidth,
-            body: SafeArea(
-                child: AbsorbPointer(
-              absorbing: _cardSaving,
-              child: Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerUp: widget.embeddedInParallelPane
-                    ? (_) => _scheduleSyncParallelDraft()
+      child: V4PageScaffold(
+        backgroundColor: cards.canvas,
+        body: SafeArea(
+          child: AbsorbPointer(
+            absorbing: _cardSaving,
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerUp: widget.embeddedInParallelPane
+                  ? (_) => _scheduleSyncParallelDraft()
+                  : null,
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: widget.embeddedInParallelPane
+                    ? (_, __) {
+                        _scheduleSyncParallelDraft();
+                        return KeyEventResult.ignored;
+                      }
                     : null,
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: widget.embeddedInParallelPane
-                      ? (_, __) {
-                          _scheduleSyncParallelDraft();
-                          return KeyEventResult.ignored;
-                        }
-                      : null,
-                  child: Column(children: [
-                if (widget.embeddedInParallelPane) const SizedBox(height: 10),
-                RecordingHeader(
-                    height: paneHeight < 720
-                        ? (paneWidth <= 340 ? 44 : 46)
-                        : 50,
-                    labels: [
-                      l10n.categoryExpense,
-                      l10n.categoryIncome,
-                      l10n.transferTitle
-                    ],
-                    selectedIndex: _selectedType,
-                    backLabel:
-                        widget.embeddedInParallelPane ? null : l10n.commonBack,
-                    onBack: widget.embeddedInParallelPane
-                        ? null
-                        : () => Navigator.maybePop(context),
-                    moreLabel: l10n.txFlagMoreOptions,
-                    onMore: kind == 'transfer'
-                        ? null
-                        : () => _cardEditorKey.currentState
-                            ?.showRecordingOptions(),
-                    onChanged: _changeType),
-              if (widget.topBanner != null) widget.topBanner!,
+                child: Column(children: [
+                  if (widget.embeddedInParallelPane) const SizedBox(height: 4),
+                  RecordingHeader(
+                      height: MediaQuery.sizeOf(context).height -
+                                  MediaQuery.viewPaddingOf(context).vertical <
+                              720
+                          ? (MediaQuery.sizeOf(context).width <= 340 ? 44 : 46)
+                          : 50,
+                      labels: [
+                        l10n.categoryExpense,
+                        l10n.categoryIncome,
+                        l10n.transferTitle
+                      ],
+                      selectedIndex: _selectedType,
+                      backLabel: widget.embeddedInParallelPane
+                          ? null
+                          : l10n.commonBack,
+                      onBack: widget.embeddedInParallelPane
+                          ? null
+                          : () => Navigator.maybePop(context),
+                      moreLabel: l10n.txFlagMoreOptions,
+                      onMore: kind == 'transfer'
+                          ? null
+                          : () => _cardEditorKey.currentState
+                              ?.showRecordingOptions(),
+                      onChanged: _changeType),
+                  if (widget.embeddedInParallelPane)
+                    _ParallelQuickEntryStrip(
+                      voiceLabel: l10n.fabActionVoice,
+                      cameraLabel: l10n.fabActionCamera,
+                      galleryLabel: l10n.fabActionGallery,
+                      onVoice: () => unawaited(
+                        VoiceBillingHelper.startVoiceBilling(context, ref),
+                      ),
+                      onCamera: () => unawaited(
+                        ImageBillingHelper.openCameraForBilling(context, ref),
+                      ),
+                      onGallery: () => unawaited(
+                        ImageBillingHelper.pickImageForBilling(context, ref),
+                      ),
+                    ),
+                  if (widget.topBanner != null) widget.topBanner!,
               Expanded(
                 child: _cardInitFailed
                     ? Center(
@@ -545,11 +556,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
                                 }),
               ),
             ]),
-                ),
               ),
-          )),
-        );
-      }),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -724,5 +735,112 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
     // 反馈：轻微触感 + 系统点击音
     HapticFeedback.lightImpact();
     SystemSound.play(SystemSoundType.click);
+  }
+}
+
+/// 平行视界右栏记账顶部的一行扁平快捷入口（语音 / 拍照 / 相册），
+/// 仅在 `embeddedInParallelPane == true` 时展示，手机单栏完全不受影响。
+class _ParallelQuickEntryStrip extends StatelessWidget {
+  const _ParallelQuickEntryStrip({
+    required this.voiceLabel,
+    required this.cameraLabel,
+    required this.galleryLabel,
+    required this.onVoice,
+    required this.onCamera,
+    required this.onGallery,
+  });
+
+  final String voiceLabel;
+  final String cameraLabel;
+  final String galleryLabel;
+  final VoidCallback onVoice;
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cards = BeeCardTheme.of(context);
+    final iconColor = theme.colorScheme.onSurfaceVariant;
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+      color: theme.colorScheme.onSurface,
+    );
+
+    Widget buildPill({
+      required Key key,
+      required String icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: Material(
+          color: cards.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: cards.divider, width: 0.8),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    BeeLineIcon(icon, size: 14, color: iconColor),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      key: const ValueKey('parallel-editor-quick-actions'),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      child: Row(
+        children: [
+          buildPill(
+            key: const ValueKey('parallel-quick-voice'),
+            icon: 'Mic',
+            label: voiceLabel,
+            onTap: onVoice,
+          ),
+          const SizedBox(width: 8),
+          buildPill(
+            key: const ValueKey('parallel-quick-camera'),
+            icon: 'Camera',
+            label: cameraLabel,
+            onTap: onCamera,
+          ),
+          const SizedBox(width: 8),
+          buildPill(
+            key: const ValueKey('parallel-quick-gallery'),
+            icon: 'Image',
+            label: galleryLabel,
+            onTap: onGallery,
+          ),
+        ],
+      ),
+    );
   }
 }

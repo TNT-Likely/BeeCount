@@ -18,15 +18,11 @@ class V4PageScaffold extends ConsumerStatefulWidget {
       this.backgroundColor,
       this.bottomNavigationBar,
       this.locallyComposedSkin = false,
-      this.profileHeaderSkin = false,
-      this.widthPolicy = BeePageWidthPolicy.comfortable,
-      this.maxContentWidth = 720});
+      this.profileHeaderSkin = false});
   final Widget body;
   final Color? backgroundColor;
   final Widget? bottomNavigationBar;
   final bool locallyComposedSkin, profileHeaderSkin;
-  final BeePageWidthPolicy widthPolicy;
-  final double maxContentWidth;
   @override
   ConsumerState<V4PageScaffold> createState() => _V4PageScaffoldState();
 }
@@ -53,7 +49,11 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
     final paidSkinActive = ref.watch(headerSkinsEnabledProvider) &&
         ref.watch(premiumSkinsProvider).active;
     final inParallelPane = ParallelWorkspaceScope.isParallelOf(context);
-    final canvas = paidSkinActive
+    // In parallel mode, ParallelWorkspace paints ONE continuous full-screen
+    // HeaderSkin canvas behind both 50:50 panes so artwork & watermarks are
+    // never duplicated side-by-side.
+    final paintLocalSkin = skin != null && !inParallelPane;
+    final canvas = paidSkinActive || (inParallelPane && skin != null)
         ? Colors.transparent
         : widget.backgroundColor ?? BeeCardTheme.of(context).canvas;
     scene.scheduleMeasure();
@@ -75,7 +75,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                         key: scene.canvasKey,
                         fit: StackFit.expand,
                         children: [
-                          if (skin != null)
+                          if (paintLocalSkin)
                             decoration(DecoratedBox(
                                 decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -89,7 +89,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                                         stops: dark
                                             ? const [0, .34, .76, 1]
                                             : const [0, .29, .68, 1])))),
-                          if (skin != null)
+                          if (paintLocalSkin)
                             decoration(SkinAnimationScope(
                               child: ValueListenableBuilder<Rect?>(
                                   valueListenable: scene,
@@ -136,20 +136,11 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                               enabled: skin != null,
                               opacity: ref.watch(skinCardOpacityProvider),
                               blur: ref.watch(skinCardBlurProvider),
-                              child: BeeActivePane(
-                                  avoidPartition: !inParallelPane &&
-                                      widget.widthPolicy !=
-                                          BeePageWidthPolicy.fullWidth,
-                                  maxWidth: !inParallelPane &&
-                                          widget.widthPolicy ==
-                                              BeePageWidthPolicy.comfortable
-                                      ? widget.maxContentWidth
-                                      : null,
-                                  child: Scaffold(
-                                      backgroundColor: Colors.transparent,
-                                      bottomNavigationBar:
-                                          widget.bottomNavigationBar,
-                                      body: widget.body))),
+                              child: Scaffold(
+                                  backgroundColor: Colors.transparent,
+                                  bottomNavigationBar:
+                                      widget.bottomNavigationBar,
+                                  body: widget.body)),
                         ])))));
   }
 }
