@@ -50,7 +50,10 @@ class GenericBillParser implements BillParser {
   }
 
   @override
-  Map<String, int> mapColumns(List<String> headerRow) {
+  Map<String, int> mapColumns(
+    List<String> headerRow, {
+    Iterable<List<String>> dataRows = const [],
+  }) {
     final mapping = <String, int>{};
 
     for (int i = 0; i < headerRow.length; i++) {
@@ -60,16 +63,28 @@ class GenericBillParser implements BillParser {
       }
     }
 
-    // 旧文件会用单数 Tag 代替分类。先识别明确的分类和标签列，避免
-    // 排在 Category 前面的 Tag 抢占分类。转账表可仅有转出和转入账户。
+    // 旧表用 Tag 作分类，混合账单也可能包含转出、转入账户列。
+    // 只有另有明确分类列或能确认整表都是转账时，才改作标签。
     final tag = mapping.remove('tag');
     if (tag != null) {
-      final hasCategoryOrTransfer = mapping.containsKey('category') ||
-          mapping.containsKey('from_account') ||
-          mapping.containsKey('to_account');
-      mapping[hasCategoryOrTransfer ? 'tags' : 'category'] ??= tag;
+      final asTags =
+          mapping.containsKey('category') || _isTransferOnly(mapping, dataRows);
+      mapping[asTags ? 'tags' : 'category'] ??= tag;
     }
     return mapping;
+  }
+
+  bool _isTransferOnly(
+      Map<String, int> mapping, Iterable<List<String>> dataRows) {
+    final typeIndex = mapping['type'];
+    final hasTransferAccount = mapping.containsKey('from_account') ||
+        mapping.containsKey('to_account');
+    if (!hasTransferAccount || typeIndex == null || dataRows.isEmpty) {
+      return false;
+    }
+    return dataRows.every((row) =>
+        typeIndex < row.length &&
+        BillParser.transferTypes.contains(row[typeIndex].trim().toLowerCase()));
   }
 
   @override

@@ -176,6 +176,13 @@ void main() {
     await next(t);
   }
 
+  Future<void> confirmAccountCurrencies(WidgetTester t) async {
+    expect(find.text(l.importAccountCurrencyPreview), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, l.importStartImport).last);
+    await flush(t, cycles: 20);
+    await t.pump(const Duration(seconds: 6));
+  }
+
   for (final brightness in Brightness.values) {
     scenario('纯导入组件320与1.4字号长文本无溢出 $brightness', (t) async {
       t.view.physicalSize = const Size(320, 568);
@@ -421,6 +428,37 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
+  scenario('收支和转账混合时，单数 Tag 保留旧表的收支分类', (t) async {
+    await chooseAndConfirm(t,
+        csv: 'Date,Type,Amount,Account,From Account,To Account,Tag,Note\n'
+            '2026-10-20,transfer,50,,QA 现金,QA 卡,,转账\n'
+            '2026-10-21,expense,32.5,QA 现金,,,QA 餐饮,午饭\n'
+            '2026-10-22,income,128,QA 卡,,,QA 工资,工资');
+    final categories = t.widgetList<BeeImportMappingField<int?>>(
+        find.byType(BeeImportMappingField<int?>));
+    expect(categories.map((field) => field.value), unorderedEquals([9, 10]));
+    await t.tap(find.text(l.importStartImport));
+    await flush(t);
+    await confirmAccountCurrencies(t);
+
+    final transactions = await db.select(db.transactions).get();
+    expect(transactions.map((tx) => (tx.type, tx.categoryId)),
+        unorderedEquals([('transfer', null), ('expense', 9), ('income', 10)]));
+    expect(await repo.getAllTags(), isEmpty);
+  });
+
+  scenario('纯转账表的单数 Tag 直接关联到转账交易', (t) async {
+    await chooseAndConfirm(t,
+        csv: 'Date,Type,Amount,From Account,To Account,Tag,Note\n'
+            '2026-10-20,transfer,50,QA 现金,QA 卡,调拨,转账');
+    await confirmAccountCurrencies(t);
+
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.type, 'transfer');
+    expect(tx.categoryId, isNull);
+    expect((await repo.getTagsForTransaction(tx.id)).single.name, '调拨');
+  });
+
   for (final (label, csv) in [
     (
       'Tag 在分类前',
@@ -443,9 +481,7 @@ void main() {
       await chooseAndConfirm(t, csv: csv);
       await t.tap(find.text(l.importStartImport));
       await flush(t);
-      await t.tap(find.widgetWithText(FilledButton, l.importStartImport).last);
-      await flush(t, cycles: 20);
-      await t.pump(const Duration(seconds: 6));
+      await confirmAccountCurrencies(t);
 
       final tx = (await db.select(db.transactions).get()).single;
       expect(tx.categoryId, 9);

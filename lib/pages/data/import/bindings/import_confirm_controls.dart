@@ -106,7 +106,10 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     final headers = rows[headerRow].map((e) => e.toString().trim()).toList();
 
     // 使用解析器的列映射功能
-    final detectedMapping = _billParser.mapColumns(headers);
+    final detectedMapping = _billParser.mapColumns(
+      headers,
+      dataRows: rows.skip(headerRow + 1),
+    );
 
     // 更新 mapping
     detectedMapping.forEach((key, index) {
@@ -711,8 +714,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           typeStr == 'spending' ||
           typeStr == 'expenditure') {
         type = 'expense';
-      } else if (typeStr == '转账' || typeStr == '轉帳' || typeStr == 'transfer') {
-        // 添加繁体
+      } else if (BillParser.transferTypes.contains(typeStr)) {
         type = 'transfer';
       }
 
@@ -856,8 +858,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           typeStr == 'spending' ||
           typeStr == 'expenditure') {
         type = 'expense';
-      } else if (typeStr == '转账' || typeStr == '轉帳' || typeStr == 'transfer') {
-        // 添加繁体
+      } else if (BillParser.transferTypes.contains(typeStr)) {
         type = 'transfer';
       } else {
         // 未识别的类型：记录并跳过
