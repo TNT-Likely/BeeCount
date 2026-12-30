@@ -471,6 +471,11 @@ void main() {
           '2026-10-20,expense,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
     ),
     (
+      '旧表省略类型列，同时有转入账户、Tag 和 Tags',
+      '日期,金额,账户,转入账户,Tag,Tags,备注\n'
+          '2026-10-20,32.5,QA 现金,,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+    (
       '繁体表头',
       '時間,類型,金額,分類,標籤,備註\n'
           '2026-10-20,支出,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
@@ -479,11 +484,14 @@ void main() {
     scenario('外部账单 $label 可分别匹配分类和标签并关联已有标签', (t) async {
       final existing = await repo.createTag(name: '差旅');
       await chooseAndConfirm(t, csv: csv);
+      expect(
+          find.byKey(const ValueKey('import-category-QA 餐饮')), findsOneWidget);
       await t.tap(find.text(l.importStartImport));
       await flush(t);
       await confirmAccountCurrencies(t);
 
       final tx = (await db.select(db.transactions).get()).single;
+      expect(tx.type, 'expense');
       expect(tx.categoryId, 9);
       expect(tx.amount, 32.5);
       expect(tx.note, '午饭');
