@@ -22,6 +22,15 @@ python3 scripts/triage/collect_context.py --repo <r> --type pr --number <N> --ou
 - 若 `precheck.py` 返回 `action: "escalate_human"`（已达 2 轮实质 AI 评审，或作者明确要求维护者人工介入）：**立即跳过自动评审，直达 Stage 3**。
 - 若复核期间 PR 已被维护者合并：不发任何公开评论，仅按文件 blob 核对落库内容与预期一致并留档。
 
+### Orca 自动复查
+
+- 三仓事件入口给上面的预检命令加 `--queue-pr`。PR 返回 `queued`（退出码 11）即已持久化。Issue 仍即时处理。重复推送或评论会更新同一条任务，并让旧的领取凭据失效。普通只读预检不写队列。
+- 只配置一条三仓共用的定时自动化，每两分钟用 `python3 scripts/triage/pr_recheck.py ready` 做本地预检。只有返回 0 才唤醒模型，使用新会话和 `--results-to none`。每次先运行 `python3 scripts/triage/pr_recheck.py claim`，只审返回的这一条。最多两条并行，领取超过一小时可重新领取。
+- 领取时重新读取 GitHub 并执行上述预检。`idle`、`skip`、`defer` 直接结束，脚本已处理延期或跳过。`escalate_human` 转 Stage 3。`proceed` 先收集上下文，核准 `head_sha` 再执行 Stage 0–2。
+- 领取后每次调用 `publish.py --apply` 的对应子命令都必须附加 `--claim <claim> --ref <完整 head_sha>`，不得向外透露领取凭据。发布前会再次校验提交和资格。人工指定的补审范围优先，`mode=review-only` 只为核实的实质问题发正式 Review，禁止模板催促、标签、关闭或合并。`mode=internal` 仅本地留档。无问题时静默留档，不发通过评论。
+- 在机器人私有目录 `reviews/<repo>-pr-<N>/` 留下针对本次提交的依据和结论。处理完运行 `python3 scripts/triage/pr_recheck.py finish --claim <claim> --outcome <结果>`。可选 `clean`、`reviewed`、`findings`（仅内部发现）、`needs-info`、`closed`、`handoff`。遇到网络异常、验证未完成或提交变化用 `retry`。旧凭据已失效则停止，保留新任务。
+- `python3 scripts/triage/pr_recheck.py status` 查看待审及处理结果。补审只针对明确选定的编号，命令为 `python3 scripts/triage/pr_recheck.py backfill --repo <r> --mode <internal|review-only> <N> ...`。重复补录不会覆盖现有任务。
+
 ## Stage 0：合理性与准入审查（永远先于模板 Lint！）
 
 详规与模板见 [合理性准入闸门](references/rationality-gate.md)。先判断“值不值得收”，再谈模板规范：

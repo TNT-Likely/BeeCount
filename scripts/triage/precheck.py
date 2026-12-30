@@ -42,6 +42,7 @@ else:
 EXIT_PROCEED = 0
 EXIT_SKIP = 10
 EXIT_DEFER = 11
+PR_QUIET_SECONDS = 240
 
 HUMAN_REQUEST_RE = re.compile(
     r"真人|人工看一下|人工看看|跟\s*ai\s*对接太累|不要\s*ai|别用\s*ai",
@@ -208,7 +209,7 @@ def evaluate_precheck(
     *,
     item_type: str,
     event: str = "opened",
-    debounce_seconds: int = 240,
+    debounce_seconds: int = PR_QUIET_SECONDS,
     ignored_items: Optional[Set[Tuple[str, str, int]]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
@@ -416,7 +417,7 @@ def scan_inbox(
     repo_key: str,
     *,
     limit: int = 20,
-    debounce_seconds: int = 240,
+    debounce_seconds: int = PR_QUIET_SECONDS,
     ignored_items: Optional[Set[Tuple[str, str, int]]] = None,
 ) -> Dict[str, Any]:
     """Scan open issues & PRs for a repo and evaluate precheck on each."""
@@ -525,7 +526,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--debounce-seconds",
         type=int,
-        default=240,
+        default=PR_QUIET_SECONDS,
         help="Debounce window for PR activity in seconds (default: 240).",
     )
     parser.add_argument(
@@ -535,6 +536,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Maximum open items to inspect in --scan-inbox mode (default: 20).",
     )
     parser.add_argument("--json", action="store_true", help="Output JSON.")
+    parser.add_argument(
+        "--queue-pr", action="store_true",
+        help="Orca events only: persist a PR for delayed precheck. Issues still run immediately.",
+    )
     return parser.parse_args(argv)
 
 
@@ -580,6 +585,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+
+    if args.queue_pr and args.item_type == "pr":
+        # Record delivery before any network access. The consumer always runs the
+        # full precheck against fresh data, including the private takeover list.
+        if __package__ in (None, ""):
+            from triage.pr_recheck import enqueue
+        else:
+            from .pr_recheck import enqueue
+        if args.number <= 0:
+            print("Error: PR number must be positive.", file=sys.stderr)
+            return 2
+        print_json(enqueue(repo_key, args.number, args.event))
+        return EXIT_DEFER
 
     try:
         payload = fetch_item_payload(repo_key, args.item_type, args.number)

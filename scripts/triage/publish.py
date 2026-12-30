@@ -4,17 +4,18 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from triage import verify_draft
+    from triage import pr_recheck, verify_draft
     from triage.common import (
         LABEL_SPEC,
-        PRIORITY_LABELS,
         PR_LINT_MARKER,
+        PRIORITY_LABELS,
         TRACK_LABELS,
         GhCommandError,
         append_audit_log,
@@ -25,11 +26,11 @@ if __package__ in (None, ""):
         run_gh,
     )
 else:
-    from . import verify_draft
+    from . import pr_recheck, verify_draft
     from .common import (
         LABEL_SPEC,
-        PRIORITY_LABELS,
         PR_LINT_MARKER,
+        PRIORITY_LABELS,
         TRACK_LABELS,
         GhCommandError,
         append_audit_log,
@@ -143,6 +144,7 @@ def _delete_marker_comments(github_repo: str, number: int, marker: str) -> List[
 
 
 def _add_common_exec_flags(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument("--claim", help="Active PR recheck claim, used with --ref.")
     mode_group = sub.add_mutually_exclusive_group()
     mode_group.add_argument(
         "--dry-run",
@@ -334,22 +336,26 @@ def _handle_review(args: argparse.Namespace) -> int:
     }
 
     if apply_changes:
-        event_flag = (
-            "--request-changes" if args.event == "request-changes" else "--comment"
-        )
-        run_gh(
-            [
-                "pr",
-                "review",
-                str(args.number),
-                "-R",
-                cfg.github,
-                event_flag,
-                "--body-file",
-                str(body_path),
-            ],
-            parse_json=False,
-        )
+        if args.claim:
+            # Pin the verified text and commit. Do not replay a POST on an
+            # ambiguous timeout: the next claim checks GitHub's review history.
+            endpoint = f"repos/{cfg.github}/pulls/{args.number}/reviews"
+            review = {
+                "commit_id": args.ref,
+                "body": body_text,
+                "event": args.event.upper().replace("-", "_"),
+            }
+            run_gh(
+                ["api", "-X", "POST", endpoint, "--input", "-"],
+                input_text=json.dumps(review),
+                retries=0,
+            )
+        else:
+            event_flag = "--request-changes" if args.event == "request-changes" else "--comment"
+            run_gh(
+                ["pr", "review", str(args.number), "-R", cfg.github,
+                 event_flag, "--body-file", str(body_path)]
+            )
         deleted_ids: List[int] = []
         if args.delete_lint_markers:
             deleted_ids = _delete_marker_comments(cfg.github, args.number, PR_LINT_MARKER)
@@ -619,6 +625,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # labels
     p_labels = subparsers.add_parser("labels", help="Add, remove, or set P*/S* grade labels.")
+    p_labels.add_argument("--ref", help="Full PR head SHA for a queued PR.")
     p_labels.add_argument("--repo", required=True, help="app|cloud|web")
     p_labels.add_argument("--number", required=True, type=int, help="Issue or PR number.")
     p_labels.add_argument("--add", help="Comma-separated labels to add.")
@@ -667,6 +674,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.apply:
+            mode = pr_recheck.check_publication(
+                normalize_repo_key(args.repo), args.number, args.claim, args.subcommand, args.ref
+            )
+            if mode == "review-only":
+                args.delete_lint_markers = False
         return int(args.handler(args))
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
