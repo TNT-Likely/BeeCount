@@ -7,16 +7,13 @@ from . import common
 WORKFLOW = ".github/workflows/pr-lint.yml"
 
 
-def read(repo, path, *, paginate=False):
-    args = ["api"]
-    if paginate:
-        args.append("--paginate")
-    args.append(f"repos/{common.get_repo(repo).github}/{path}")
-    return common.run_gh(args, parse_json=True, timeout=8, retries=0)
-
-
-def open_pulls(repo):
-    return read(repo, "pulls?state=open&per_page=100", paginate=True)
+def read(repo, path):
+    return common.run_gh(
+        ["api", f"repos/{common.get_repo(repo).github}/{path}"],
+        parse_json=True,
+        timeout=8,
+        retries=0,
+    )
 
 
 def matches(run, pr):

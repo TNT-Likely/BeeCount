@@ -549,10 +549,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Maximum open items to inspect in --scan-inbox mode (default: 20).",
     )
     parser.add_argument("--json", action="store_true", help="Output JSON.")
-    parser.add_argument(
-        "--queue-pr", action="store_true",
-        help="Orca events only: persist a PR until PR Lint passes. Issues still run immediately.",
-    )
     return parser.parse_args(argv)
 
 
@@ -598,19 +594,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-
-    if args.queue_pr and args.item_type == "pr":
-        # Record delivery before any network access. The consumer always runs the
-        # full precheck against fresh data, including the private takeover list.
-        if __package__ in (None, ""):
-            from triage.pr_recheck import enqueue
-        else:
-            from .pr_recheck import enqueue
-        if args.number <= 0:
-            print("Error: PR number must be positive.", file=sys.stderr)
-            return 2
-        print_json(enqueue(repo_key, args.number, args.event))
-        return EXIT_DEFER
 
     try:
         payload = fetch_item_payload(repo_key, args.item_type, args.number)

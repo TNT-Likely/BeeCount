@@ -26,7 +26,7 @@ python3 scripts/triage/sync_labels.py --repos app,cloud,web --apply
 | `S1` | 单仓 ≤ 3 个文件、≤ 80 行，语义唯一 | 无新页面、无布局重组、无产品取舍 | 无 | 单仓独立 | 标 `good first issue`（适合新贡献者） |
 | `S2` | 单仓约 4–15 个文件，模块清晰 | 复用既有组件与明确交互约定 | 无破坏性迁移 | 单仓独立 | 标 `help wanted`（欢迎社区 PR） |
 | `S3` | 任意规模，但触及交互/产品语义 | 新增独立页面、布局重组、入口移动、新增全局设置项或新皮肤目录准入 | 无底层协议变更 | 可能涉及文档/Web 对齐 | 标 `needs-design`，由值守自动选择最小风险方案并允许按该范围提交 PR |
-| `S4` | 跨模块或跨仓改动 | 可能伴随多端交互调整 | 触及 Drift/SQLite Schema 迁移、核心聚合语义或权限认证 | 触及 `SyncEngine`、Cloud API/同步字段兼容或 App+Cloud+Web 联动 | 标 `cross-repo` / `needs-design`，自动生成三端契约。命中安全或不可逆数据风险时才进入 `Needs you` |
+| `S4` | 跨模块或跨仓改动 | 可能伴随多端交互调整 | 触及 Drift/SQLite Schema 迁移、核心聚合语义或权限认证 | 触及 `SyncEngine`、Cloud API/同步字段兼容或 App+Cloud+Web 联动 | 标 `cross-repo` / `needs-design`，自动生成三端契约。命中安全或不可逆数据风险时才请维护者介入 |
 
 ### 状态与辅助标签
 
@@ -43,10 +43,10 @@ python3 scripts/triage/sync_labels.py --repos app,cloud,web --apply
 |---|---|---|---|
 | `S1` + `P2`/`P3` | `--set-grade P?,S1 --add reproduced\|accepted,"good first issue"` | 发送 **模板 E**（欢迎认领 + 目标文件与提交规范） | 归档 `开工上下文包`，**不打扰维护者** |
 | `S2` + `P2`/`P3` | `--set-grade P?,S2 --add reproduced\|accepted,"help wanted"` | 发送 **模板 E**（明确验收边界与规范要点） | 归档 `开工上下文包`，**不打扰维护者** |
-| `P1` + `S1`/`S2` | `--set-grade P1,S1\|S2 --add reproduced\|accepted` | 发送确认回执（标明已定位并纳入优先排期） | 归档 `开工上下文包`，按 `P1` 自动进入优先待办，不创建 `Needs you` |
-| 任意 `P` + `S3` | `--set-grade P?,S3 --add accepted,needs-design` | 发送 **模板 F**（说明已按推荐范围进入自动待办，作者可按范围提交 PR） | 产出 `开工上下文包` + **方案权衡卡**，条目保持 `planned` 或 `in-progress` |
-| 任意 `P` + `S4` | `--set-grade P?,S4 --add accepted,cross-repo,needs-design` | 发送 **模板 G**（说明已生成三端契约与兼容边界） | 产出 `开工上下文包` + **三端影响矩阵**，条目保持 `planned` 或 `in-progress` |
-| `P0`（崩溃 / 丢数据） | `--set-grade P0,S? --add bug,reproduced` | 简短致谢并确认已高优排查（不承诺具体发版时间） | 附最小复现证据与 `开工上下文包`，自动进入最高优先级待办。只有无法安全回滚或证据冲突时才创建 `Needs you` |
+| `P1` + `S1`/`S2` | `--set-grade P1,S1\|S2 --add reproduced\|accepted` | 发送确认回执（标明已定位并纳入优先排期） | 归档 `开工上下文包`，按 `P1` 自动进入优先待办，无需维护者确认 |
+| 任意 `P` + `S3` | `--set-grade P?,S3 --add accepted,needs-design` | 发送 **模板 F**（说明已按推荐范围进入自动待办，作者可按范围提交 PR） | 产出 `开工上下文包` + **方案权衡卡**，按已定优先级推进 |
+| 任意 `P` + `S4` | `--set-grade P?,S4 --add accepted,cross-repo,needs-design` | 发送 **模板 G**（说明已生成三端契约与兼容边界） | 产出 `开工上下文包` + **三端影响矩阵**，按已定优先级推进 |
+| `P0`（崩溃 / 丢数据） | `--set-grade P0,S? --add bug,reproduced` | 简短致谢并确认已高优排查（不承诺具体发版时间） | 附最小复现证据与 `开工上下文包`，自动进入最高优先级待办。只有无法安全回滚或证据冲突时才请维护者介入 |
 | `P0`（安全 / 漏洞） | `--set-grade P0,S? --add bug`（避免在公开标题/标签暴露利用细节） | 遵守 **模板 H**（静默或仅极简致谢，绝不公开细节） | 复现与影响分析仅写入本机私有记录，**立即私下升级维护者** |
 
 ---

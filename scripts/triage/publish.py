@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from triage import pr_recheck, verify_draft
+    from triage import pr_lint_gate, verify_draft
     from triage.common import (
         LABEL_SPEC,
         PR_LINT_MARKER,
@@ -26,7 +27,7 @@ if __package__ in (None, ""):
         run_gh,
     )
 else:
-    from . import pr_recheck, verify_draft
+    from . import pr_lint_gate, verify_draft
     from .common import (
         LABEL_SPEC,
         PR_LINT_MARKER,
@@ -144,7 +145,6 @@ def _delete_marker_comments(github_repo: str, number: int, marker: str) -> List[
 
 
 def _add_common_exec_flags(sub: argparse.ArgumentParser) -> None:
-    sub.add_argument("--claim", help="Active PR recheck claim, used with --ref.")
     mode_group = sub.add_mutually_exclusive_group()
     mode_group.add_argument(
         "--dry-run",
@@ -297,6 +297,27 @@ def _handle_review(args: argparse.Namespace) -> int:
     apply_changes = bool(args.apply)
     body_path = Path(args.body_file)
 
+    if apply_changes:
+        pr = pr_lint_gate.read(repo_key, f"pulls/{args.number}")
+        head = (pr.get("head") or {}).get("sha")
+        if not head or pr.get("state") != "open" or pr.get("draft"):
+            raise ValueError("PR is not open for review")
+        if args.ref and args.ref != head:
+            # A local branch, HEAD or short SHA must resolve to this same commit.
+            try:
+                resolved = subprocess.run(
+                    [
+                        "git", "-C", str(resolve_repo_path(repo_key)), "rev-parse",
+                        "--verify", "--end-of-options", f"{args.ref}^{{commit}}",
+                    ],
+                    capture_output=True, text=True, timeout=10, check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise ValueError("Unable to resolve the reviewed commit") from exc
+            if resolved.returncode or resolved.stdout.strip() != head:
+                raise ValueError("The reviewed commit is no longer the current PR head")
+        args.ref = head
+
     try:
         body_text, verification = _read_and_verify_body(
             body_path,
@@ -336,26 +357,19 @@ def _handle_review(args: argparse.Namespace) -> int:
     }
 
     if apply_changes:
-        if args.claim:
-            # Pin the verified text and commit. Do not replay a POST on an
-            # ambiguous timeout: the next claim checks GitHub's review history.
-            endpoint = f"repos/{cfg.github}/pulls/{args.number}/reviews"
-            review = {
-                "commit_id": args.ref,
-                "body": body_text,
-                "event": args.event.upper().replace("-", "_"),
-            }
-            run_gh(
-                ["api", "-X", "POST", endpoint, "--input", "-"],
-                input_text=json.dumps(review),
-                retries=0,
-            )
-        else:
-            event_flag = "--request-changes" if args.event == "request-changes" else "--comment"
-            run_gh(
-                ["pr", "review", str(args.number), "-R", cfg.github,
-                 event_flag, "--body-file", str(body_path)]
-            )
+        if pr_lint_gate.check(repo_key, pr) != "success":
+            raise ValueError("The current PR Lint has not passed")
+        # Bind the verified text to its exact commit. A timed-out POST may have succeeded.
+        review = {
+            "commit_id": args.ref,
+            "body": body_text,
+            "event": args.event.upper().replace("-", "_"),
+        }
+        run_gh(
+            ["api", "-X", "POST", f"repos/{cfg.github}/pulls/{args.number}/reviews", "--input", "-"],
+            input_text=json.dumps(review),
+            retries=0,
+        )
         deleted_ids: List[int] = []
         if args.delete_lint_markers:
             deleted_ids = _delete_marker_comments(cfg.github, args.number, PR_LINT_MARKER)
@@ -625,7 +639,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     # labels
     p_labels = subparsers.add_parser("labels", help="Add, remove, or set P*/S* grade labels.")
-    p_labels.add_argument("--ref", help="Full PR head SHA for a queued PR.")
     p_labels.add_argument("--repo", required=True, help="app|cloud|web")
     p_labels.add_argument("--number", required=True, type=int, help="Issue or PR number.")
     p_labels.add_argument("--add", help="Comma-separated labels to add.")
@@ -674,12 +687,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.apply:
-            mode = pr_recheck.check_publication(
-                normalize_repo_key(args.repo), args.number, args.claim, args.subcommand, args.ref
-            )
-            if mode == "review-only":
-                args.delete_lint_markers = False
         return int(args.handler(args))
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)

@@ -20,7 +20,6 @@ class RepoConfig:
     key: str
     github: str
     local_path: Path
-    orca_repo: str
     short: str
     has_cla: bool
     has_l10n: bool
@@ -40,10 +39,7 @@ REPOS: Dict[str, RepoConfig] = {
     "app": RepoConfig(
         key="app",
         github="TNT-Likely/BeeCount",
-        local_path=Path(
-            os.environ.get("BEECOUNT_APP_REPO", "/Users/sunxiao/code/mine/BeeCount")
-        ),
-        orca_repo="BeeCount",
+        local_path=Path(os.environ.get("BEECOUNT_APP_REPO", REPO_ROOT)),
         short="App",
         has_cla=True,
         has_l10n=True,
@@ -52,11 +48,8 @@ REPOS: Dict[str, RepoConfig] = {
         key="cloud",
         github="TNT-Likely/BeeCount-Cloud",
         local_path=Path(
-            os.environ.get(
-                "BEECOUNT_CLOUD_REPO", "/Users/sunxiao/code/mine/BeeCount-Cloud"
-            )
+            os.environ.get("BEECOUNT_CLOUD_REPO", REPO_ROOT.parent / "BeeCount-Cloud")
         ),
-        orca_repo="BeeCount-Cloud",
         short="Cloud",
         has_cla=True,
         has_l10n=False,
@@ -65,19 +58,18 @@ REPOS: Dict[str, RepoConfig] = {
         key="web",
         github="TNT-Likely/BeeCount-Website",
         local_path=Path(
-            os.environ.get(
-                "BEECOUNT_WEB_REPO", "/Users/sunxiao/code/mine/BeeCount-Website"
-            )
+            os.environ.get("BEECOUNT_WEB_REPO", REPO_ROOT.parent / "BeeCount-Website")
         ),
-        orca_repo="BeeCount-Website",
         short="Web",
         has_cla=False,
         has_l10n=False,
     ),
 }
 
+# Keep local decisions and audit history outside the checkout. Integrations with
+# an existing state directory can opt in via BEECOUNT_TRIAGE_STATE_DIR.
 STATE_DIR: Path = Path(
-    os.environ.get("BEECOUNT_TRIAGE_STATE_DIR", str(Path.home() / ".orca/bots/bot"))
+    os.environ.get("BEECOUNT_TRIAGE_STATE_DIR", Path.home() / ".local/state/beecount/triage")
 )
 PRIVATE_DECISIONS_PATH: Path = STATE_DIR / "memory/private-decisions.md"
 LEGACY_DECISIONS_PATH: Path = STATE_DIR / "memory/decisions.md"
@@ -212,7 +204,7 @@ def normalize_repo_key(raw: str) -> str:
     for key, cfg in REPOS.items():
         if value in {
             cfg.github.lower(),
-            cfg.orca_repo.lower(),
+            cfg.github.rsplit("/", 1)[-1].lower(),
             cfg.short.lower(),
         }:
             return key
