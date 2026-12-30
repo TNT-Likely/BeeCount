@@ -1,16 +1,26 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
+import 'package:beecount/app.dart';
+import 'package:beecount/cloud/sync_service.dart';
+import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/shared/navigation/ledger_tab_bar.dart';
 import 'package:beecount/pages/shared/navigation/parallel_workspace.dart';
 import 'package:beecount/pages/shared/scaffold/widgets/page_scaffold.dart';
+import 'package:beecount/providers.dart';
 import 'package:beecount/providers/avatar_providers.dart';
-import 'package:beecount/providers/theme_providers.dart';
 import 'package:beecount/styles/header_skins.dart';
+import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _verticalHinge = DisplayFeature(
   bounds: Rect.fromLTRB(410, 0, 430, 760),
@@ -1035,6 +1045,196 @@ void main() {
       expect(modalRect.bottom, lessThanOrEqualTo(secondaryRect.bottom + 0.5));
       expect(modalRect.overlaps(primaryRect), isFalse);
       expect(t.takeException(), isNull);
+    });
+  });
+
+  group('BeeApp center tab long-press QuickAddFan & didChangeMetrics resilience',
+      () {
+    late BeeDatabase db;
+    late LocalRepository repo;
+    late ProviderContainer container;
+    late Duration oldVisibilityInterval;
+    const quickActionsChannel =
+        MethodChannel('plugins.flutter.io/quick_actions');
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({'auto_sync': false});
+      oldVisibilityInterval = VisibilityDetectorController.instance.updateInterval;
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(quickActionsChannel, (_) async => null);
+      db = BeeDatabase.forTesting(NativeDatabase.memory());
+      repo = LocalRepository(db);
+      await db.customStatement(
+          "INSERT INTO ledgers(id,name,currency) VALUES(1,'QA QuickAdd','CNY')");
+      container = ProviderContainer(overrides: [
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+        currentLedgerIdProvider.overrideWith((ref) => 1),
+        selectedMonthProvider.overrideWith((ref) => DateTime(2026, 12)),
+        syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+        beecountCloudProviderInstance.overrideWith((ref) async => null),
+        headerSkinsEnabledProvider.overrideWith((_) => false),
+        skinAnimationEnabledProvider.overrideWith((_) => false),
+        avatarPathProvider.overrideWith((_) async => null),
+      ]);
+    });
+
+    tearDown(() async {
+      VisibilityDetectorController.instance.updateInterval =
+          oldVisibilityInterval;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(quickActionsChannel, null);
+      container.dispose();
+      await db.close();
+    });
+
+    Future<void> pumpBeeApp(WidgetTester t) async {
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: beeTheme(),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const BeeApp(),
+          ),
+        ),
+      );
+      for (var i = 0; i < 15; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    Future<void> disposeBeeApp(WidgetTester t) async {
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(seconds: 3));
+    }
+
+    testWidgets(
+        'keeps QuickAddFan open inside Left pane across spurious no-op didChangeMetrics (iOS overlay regression)',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1210, 834);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      await pumpBeeApp(t);
+      try {
+        final primaryRect =
+            t.getRect(find.byKey(const ValueKey('parallel-primary-pane')));
+        final secondaryRect =
+            t.getRect(find.byKey(const ValueKey('parallel-secondary-pane')));
+        final recordTab = find.descendant(
+          of: find.byType(LedgerTabBar),
+          matching: find.text('记账'),
+        );
+        expect(recordTab, findsOneWidget);
+
+        final gesture = await t.startGesture(t.getCenter(recordTab));
+        await t.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+        // Simulate iOS/iPadOS firing updateViewportMetrics with identical
+        // geometry right after OverlayEntry/ModalBarrier insertion.
+        WidgetsBinding.instance.handleMetricsChanged();
+        await t.pump(const Duration(milliseconds: 250));
+
+        final fanFinder = find.byType(BeeQuickAddFan);
+        expect(fanFinder, findsOneWidget);
+        final fan = t.widget<BeeQuickAddFan>(fanFinder);
+        expect(fan.progress, greaterThan(0.9));
+
+        // Fan stays strictly confined inside the Left 50% pane.
+        final fanRect = t.getRect(fanFinder);
+        expect(fanRect.left, greaterThanOrEqualTo(primaryRect.left - 0.5));
+        expect(fanRect.right, lessThanOrEqualTo(primaryRect.right + 0.5));
+        expect(fanRect.overlaps(secondaryRect), isFalse);
+
+        // Sliding upward onto the middle action (相册) highlights index 1.
+        final galleryCenter = t.getCenter(find.byKey(const ValueKey('quick-fan-1')));
+        await gesture.moveTo(galleryCenter);
+        await t.pump(const Duration(milliseconds: 50));
+        expect(t.widget<BeeQuickAddFan>(fanFinder).hoveredIndex, 1);
+
+        // Move back to neutral center and release -> dismisses cleanly.
+        await gesture.moveTo(t.getCenter(recordTab));
+        await t.pump(const Duration(milliseconds: 50));
+        await gesture.up();
+        await t.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BeeQuickAddFan), findsNothing);
+        expect(t.takeException(), isNull);
+      } finally {
+        await disposeBeeApp(t);
+      }
+    });
+
+    testWidgets(
+        'keeps QuickAddFan open in single-pane phone mode across spurious no-op didChangeMetrics',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      await pumpBeeApp(t);
+      try {
+        expect(find.byType(ParallelWorkspace), findsNothing);
+        final recordTab = find.descendant(
+          of: find.byType(LedgerTabBar),
+          matching: find.text('记账'),
+        );
+        expect(recordTab, findsOneWidget);
+
+        final gesture = await t.startGesture(t.getCenter(recordTab));
+        await t.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+        WidgetsBinding.instance.handleMetricsChanged();
+        await t.pump(const Duration(milliseconds: 250));
+
+        expect(find.byType(BeeQuickAddFan), findsOneWidget);
+        expect(
+          t.widget<BeeQuickAddFan>(find.byType(BeeQuickAddFan)).progress,
+          greaterThan(0.9),
+        );
+
+        await gesture.up();
+        await t.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BeeQuickAddFan), findsNothing);
+        expect(t.takeException(), isNull);
+      } finally {
+        await disposeBeeApp(t);
+      }
+    });
+
+    testWidgets(
+        'dismisses QuickAddFan when real window geometry changes mid-long-press',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1210, 834);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      await pumpBeeApp(t);
+      try {
+        final recordTab = find.descendant(
+          of: find.byType(LedgerTabBar),
+          matching: find.text('记账'),
+        );
+        final gesture = await t.startGesture(t.getCenter(recordTab));
+        await t.pump(kLongPressTimeout + const Duration(milliseconds: 250));
+        expect(find.byType(BeeQuickAddFan), findsOneWidget);
+
+        // Real fold/resize from 1210x834 -> 390x844 must dismiss the fan.
+        t.view.physicalSize = const Size(390, 844);
+        await t.pump(const Duration(milliseconds: 100));
+        expect(find.byType(BeeQuickAddFan), findsNothing);
+
+        await gesture.up();
+        await t.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BeeQuickAddFan), findsNothing);
+        expect(t.takeException(), isNull);
+      } finally {
+        await disposeBeeApp(t);
+      }
     });
   });
 }

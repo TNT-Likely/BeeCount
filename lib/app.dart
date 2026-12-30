@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show DisplayFeature, FlutterView;
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -124,6 +125,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   final GlobalKey _shellScaffoldKey = GlobalKey();
   Offset? _quickAddOrigin;
   OverlayState? _quickAddOverlayState;
+  _QuickAddMetricsSnapshot? _quickAddMetricsSnapshot;
   bool _quickAddCancelled = false;
   Timer? _pollRefreshTimer;
 
@@ -929,6 +931,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _overlayEntry = null;
     _quickAddOrigin = null;
     _quickAddOverlayState = null;
+    _quickAddMetricsSnapshot = null;
   }
 
   void _cancelQuickAddGesture() {
@@ -936,12 +939,27 @@ class _BeeAppState extends ConsumerState<BeeApp>
     _dismissOverlay();
   }
 
+  _QuickAddMetricsSnapshot? _currentQuickAddMetrics() {
+    final view = mounted
+        ? (View.maybeOf(context) ??
+            WidgetsBinding.instance.platformDispatcher.views.firstOrNull)
+        : WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+    return _QuickAddMetricsSnapshot.fromView(view);
+  }
+
   @override
   void didChangeMetrics() {
     super.didChangeMetrics();
-    if (_overlayEntry != null) {
-      _cancelQuickAddGesture();
+    if (_overlayEntry == null) return;
+    final previous = _quickAddMetricsSnapshot;
+    final current = _currentQuickAddMetrics();
+    // iOS/iPadOS 在插入 Overlay/ModalBarrier 时会下发无实际几何变化的
+    // updateViewportMetrics；仅当窗口尺寸、DPI、安全区、软键盘或折痕真的变化
+    // 时才取消长按扇形，避免刚弹起就被误消。
+    if (previous != null && current != null && previous == current) {
+      return;
     }
+    _cancelQuickAddGesture();
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
@@ -996,6 +1014,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
   }
 
   void _showOverlay() {
+    _removeOverlay();
     final RenderBox? renderBox =
         _centerButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
@@ -1015,6 +1034,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
     final origin = BeeQuickAddFan.safeOrigin(localCenter, overlaySize);
     _quickAddOrigin = origin;
     _quickAddOverlayState = overlayState;
+    _quickAddMetricsSnapshot = _currentQuickAddMetrics();
 
     _overlayEntry = OverlayEntry(
       builder: (context) => _SpeedDialOverlay(
@@ -1398,6 +1418,65 @@ class _SpeedDialOverlay extends StatelessWidget {
               if (action.enabled) action.onTap?.call();
             }));
   }
+}
+
+class _QuickAddMetricsSnapshot {
+  const _QuickAddMetricsSnapshot({
+    required this.physicalSize,
+    required this.devicePixelRatio,
+    required this.viewPadding,
+    required this.viewInsets,
+    required this.displayFeatures,
+  });
+
+  final Size physicalSize;
+  final double devicePixelRatio;
+  final EdgeInsets viewPadding;
+  final EdgeInsets viewInsets;
+  final List<DisplayFeature> displayFeatures;
+
+  static _QuickAddMetricsSnapshot? fromView(FlutterView? view) {
+    if (view == null) return null;
+    final pad = view.viewPadding;
+    final insets = view.viewInsets;
+    return _QuickAddMetricsSnapshot(
+      physicalSize: view.physicalSize,
+      devicePixelRatio: view.devicePixelRatio,
+      viewPadding: EdgeInsets.fromLTRB(
+        pad.left,
+        pad.top,
+        pad.right,
+        pad.bottom,
+      ),
+      viewInsets: EdgeInsets.fromLTRB(
+        insets.left,
+        insets.top,
+        insets.right,
+        insets.bottom,
+      ),
+      displayFeatures: List<DisplayFeature>.unmodifiable(view.displayFeatures),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _QuickAddMetricsSnapshot &&
+        other.physicalSize == physicalSize &&
+        other.devicePixelRatio == devicePixelRatio &&
+        other.viewPadding == viewPadding &&
+        other.viewInsets == viewInsets &&
+        listEquals(other.displayFeatures, displayFeatures);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        physicalSize,
+        devicePixelRatio,
+        viewPadding,
+        viewInsets,
+        Object.hashAll(displayFeatures),
+      );
 }
 
 /// `_triggerInitialCloudSync` Phase2 单 ledger 处理结果。
