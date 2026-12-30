@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:beecount/cloud/cloud_version_policy.dart';
 import 'package:beecount/cloud/sync/change_tracker.dart';
@@ -7,6 +8,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +75,44 @@ void main() {
   Future<List<LocalChange>> budgetChanges() =>
       (db.select(db.localChanges)..where((c) => c.entityType.equals('budget')))
           .get();
+
+  Future<Directory> useTempAttachmentsDir() async {
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final dir = await Directory.systemTemp.createTemp('beecount-backfill-att-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => dir.path);
+    addTearDown(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+    return dir;
+  }
+
+  void pushTxWithAttachment({
+    required String txSyncId,
+    required String fileName,
+    required String cloudFileId,
+    required String cloudSha256,
+  }) {
+    provider.pushFakeChange(
+      ledgerId: ledger1SyncId,
+      entityType: 'transaction',
+      entitySyncId: txSyncId,
+      payload: {
+        'type': 'expense',
+        'amount': 18.5,
+        'happenedAt': '2026-10-20T08:00:00Z',
+        'attachments': [
+          {
+            'fileName': fileName,
+            'cloudFileId': cloudFileId,
+            'cloudSha256': cloudSha256,
+          },
+        ],
+      },
+    );
+  }
 
   test('本账本总预算和分类预算多于远端且无待推变更时需要补登', () async {
     await addTotalAndCategory();
@@ -181,6 +221,130 @@ void main() {
     expect(await engine.appCursor.read(), 0);
     final errors = await engine.pullErrors.watchUnresolved().first;
     expect(errors.single.entitySyncId, 'b-invalid');
+  });
+
+  test('补登前拉取有变更时在发出刷新事件前下载附件，且后续重复下载跳过已有原图', () async {
+    final tempDir = await useTempAttachmentsDir();
+    final attBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+    final attFile = File('${tempDir.path}/attachments/receipt-1.png');
+    provider.downloadableAttachments['cloud-att-1'] = attBytes;
+
+    await addBudget('b-remote', 500);
+    provider.pushFakeChange(
+      ledgerId: ledger1SyncId,
+      entityType: 'budget',
+      entitySyncId: 'b-remote',
+      action: 'delete',
+    );
+    pushTxWithAttachment(
+      txSyncId: 'tx-att-1',
+      fileName: 'receipt-1.png',
+      cloudFileId: 'cloud-att-1',
+      cloudSha256: 'sha-att-1',
+    );
+
+    bool? fileReadyOnEvent;
+    final events = <SyncEvent>[];
+    final subscription = engine.events.listen((event) {
+      events.add(event);
+      if (event is PullCompleted) {
+        fileReadyOnEvent = attFile.existsSync();
+      }
+    });
+    addTearDown(subscription.cancel);
+
+    expect(await engine.pullBeforeBackfill(ledgerId: 1), 2);
+    expect(await db.select(db.budgets).get(), isEmpty);
+    expect(provider.downloadAttachmentCalls, ['cloud-att-1']);
+    expect(attFile.existsSync(), isTrue);
+    expect(attFile.readAsBytesSync(), attBytes);
+    expect(fileReadyOnEvent, isTrue);
+    final event = events.whereType<PullCompleted>().single;
+    expect(event.ledgerId, ledger1SyncId);
+    expect(event.applied, 2);
+
+    // 后续若进入 sync() 再调 downloadAttachments，已有原图不会重复请求下载。
+    expect(await engine.downloadAttachments(ledgerId: 1), 0);
+    expect(provider.downloadAttachmentCalls, ['cloud-att-1']);
+  });
+
+  test('补登前多页拉取后页阻塞时仍下载前页交易附件并返回 null', () async {
+    final tempDir = await useTempAttachmentsDir();
+    final attBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 4, 5, 6]);
+    final attFile = File('${tempDir.path}/attachments/page1-att.png');
+    provider.downloadableAttachments['cloud-att-page1'] = attBytes;
+
+    pushTxWithAttachment(
+      txSyncId: 'tx-page1-att',
+      fileName: 'page1-att.png',
+      cloudFileId: 'cloud-att-page1',
+      cloudSha256: 'sha-att-page1',
+    );
+    for (var i = 2; i <= 500; i++) {
+      provider.pushFakeChange(
+        ledgerId: ledger1SyncId,
+        entityType: 'transaction',
+        entitySyncId: 'tx-page1-$i',
+        payload: {
+          'type': 'expense',
+          'amount': 1,
+          'happenedAt': '2026-10-20T08:00:00Z',
+        },
+      );
+    }
+    provider.pushFakeChange(
+      ledgerId: ledger1SyncId,
+      entityType: 'budget',
+      entitySyncId: 'b-page2-invalid',
+      payload: {'ledgerSyncId': ledger1SyncId, 'amount': 'invalid'},
+    );
+
+    final events = <SyncEvent>[];
+    final subscription = engine.events.listen(events.add);
+    addTearDown(subscription.cancel);
+
+    expect(await engine.pullBeforeBackfill(ledgerId: 1), isNull);
+    expect(provider.pullCalls, hasLength(2));
+    expect(await engine.appCursor.read(), 500);
+    expect(await db.select(db.transactions).get(), hasLength(500));
+    expect(provider.downloadAttachmentCalls, ['cloud-att-page1']);
+    expect(attFile.existsSync(), isTrue);
+    expect(attFile.readAsBytesSync(), attBytes);
+    final event = events.whereType<PullCompleted>().single;
+    expect(event.ledgerId, ledger1SyncId);
+    expect(event.applied, 500);
+    final errors = await engine.pullErrors.watchUnresolved().first;
+    expect(errors.single.entitySyncId, 'b-page2-invalid');
+  });
+
+  test('补登前附件下载失败仅记日志，不阻塞拉取返回与后续补登记', () async {
+    final tempDir = await useTempAttachmentsDir();
+    final attFile = File('${tempDir.path}/attachments/missing.png');
+    await addBudget('b-local-only', 600);
+    pushTxWithAttachment(
+      txSyncId: 'tx-att-missing',
+      fileName: 'missing.png',
+      cloudFileId: 'cloud-att-missing',
+      cloudSha256: 'sha-att-missing',
+    );
+
+    final events = <SyncEvent>[];
+    final subscription = engine.events.listen(events.add);
+    addTearDown(subscription.cancel);
+
+    expect(await engine.pullBeforeBackfill(ledgerId: 1), 1);
+    expect(provider.downloadAttachmentCalls, isNotEmpty);
+    expect(attFile.existsSync(), isFalse);
+    expect(events.whereType<PullCompleted>().single.applied, 1);
+    expect(
+      await engine.backfillUntrackedEntities(
+        ledgerId: 1,
+        includeGlobalEntities: false,
+        includeBudgets: true,
+      ),
+      1,
+    );
+    expect((await budgetChanges()).single.entitySyncId, 'b-local-only');
   });
 
   test('仅补登预算不登记用户级实体，默认补登也跳过已拉取的用户级实体', () async {

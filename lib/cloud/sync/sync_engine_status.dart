@@ -183,6 +183,13 @@ extension SyncEngineHealthChecks on SyncEngine {
   Future<int?> pullBeforeBackfill({required int ledgerId}) async {
     final result = await _pullChecked(ledgerId.toString());
     if (result.pulled > 0) {
+      if (ledgerId > 0) {
+        try {
+          await downloadAttachments(ledgerId: ledgerId);
+        } catch (e, st) {
+          logger.warning('SyncEngine', '补登前拉取后下载附件失败（不阻塞补登记）: $e', st);
+        }
+      }
       final ledgerRow = await (db.select(db.ledgers)
             ..where((l) => l.id.equals(ledgerId)))
           .getSingleOrNull();
