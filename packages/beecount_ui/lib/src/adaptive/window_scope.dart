@@ -421,8 +421,15 @@ class BeeTwoPane extends StatelessWidget {
     final layout = scope?.layout ?? BeeWindowScope.layoutOf(context);
     final config = scope?.config ?? BeeAdaptiveConfig.fromEnvironment();
     final media = MediaQuery.of(context);
+    final isRtl =
+        (Directionality.maybeOf(context) ?? TextDirection.ltr) ==
+            TextDirection.rtl;
 
-    Widget wrapPane(Widget paneChild, {Rect? subScreen}) {
+    Widget wrapPane(
+      Widget paneChild, {
+      required bool isPrimary,
+      Rect? subScreen,
+    }) {
       Widget wrapped = BeeWindowScope(
         layout: layout,
         config: config,
@@ -430,13 +437,16 @@ class BeeTwoPane extends StatelessWidget {
         insidePane: true,
         child: paneChild,
       );
-      if (subScreen != null) {
-        wrapped = MediaQuery(
-          data: media.removeDisplayFeatures(subScreen),
-          child: wrapped,
-        );
-      }
-      return wrapped;
+      final baseMedia =
+          subScreen != null ? media.removeDisplayFeatures(subScreen) : media;
+      final paneMedia = baseMedia.removePadding(
+        removeLeft: isPrimary ? isRtl : !isRtl,
+        removeRight: isPrimary ? !isRtl : isRtl,
+      );
+      return MediaQuery(
+        data: paneMedia,
+        child: wrapped,
+      );
     }
 
     if (metrics.physicalSplit &&
@@ -449,11 +459,11 @@ class BeeTwoPane extends StatelessWidget {
         children: [
           Positioned.fromRect(
             rect: pRect,
-            child: wrapPane(primary, subScreen: pRect),
+            child: wrapPane(primary, isPrimary: true, subScreen: pRect),
           ),
           Positioned.fromRect(
             rect: sRect,
-            child: wrapPane(secondary, subScreen: sRect),
+            child: wrapPane(secondary, isPrimary: false, subScreen: sRect),
           ),
         ],
       );
@@ -474,11 +484,20 @@ class BeeTwoPane extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (primaryWidth != null)
-                    SizedBox(width: primaryWidth, child: wrapPane(primary))
+                    SizedBox(
+                      width: primaryWidth,
+                      child: wrapPane(primary, isPrimary: true),
+                    )
                   else
-                    Expanded(flex: primaryFlex, child: wrapPane(primary)),
+                    Expanded(
+                      flex: primaryFlex,
+                      child: wrapPane(primary, isPrimary: true),
+                    ),
                   divider ?? SizedBox(width: metrics.gap),
-                  Expanded(flex: secondaryFlex, child: wrapPane(secondary)),
+                  Expanded(
+                    flex: secondaryFlex,
+                    child: wrapPane(secondary, isPrimary: false),
+                  ),
                 ],
               ),
             ),

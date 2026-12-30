@@ -82,11 +82,12 @@ class LedgerTabBar extends ConsumerWidget {
           final targetWidth = paneBounds != null
               ? paneBounds!.width.clamp(0.0, fullWidth)
               : fullWidth;
+          final safePad = MediaQuery.paddingOf(context);
           final compactPad = targetWidth < 360;
           final barWidget = Padding(
             padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
+              left: 16 + (paneBounds == null ? safePad.left : 0.0),
+              right: 16 + (paneBounds == null ? safePad.right : 0.0),
               bottom: bottomPadding + 12,
             ),
             child: Align(

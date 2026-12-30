@@ -6,39 +6,91 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate {
   private var aiBgTaskId: UIBackgroundTaskIdentifier = .invalid
   private var aiBgChannel: FlutterMethodChannel?
+  private var flutterConfigured = false
+  private var observerInstalled = false
+  var backgroundEngine: FlutterEngine?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-
-    // 注册AppIntents桥接插件
-    if #available(iOS 13.0, *) {
-      let controller = window?.rootViewController as! FlutterViewController
-      let registrar = self.registrar(forPlugin: "AppIntentsBridge")
-      if let registrar = registrar {
-        AppIntentsBridge.register(with: registrar)
-      }
-    }
-
     // 设置通知中心代理
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self
     }
 
-    // 设置日志插件
-    let controller = window?.rootViewController as! FlutterViewController
+    installObserversIfNeeded()
+
+    if let controller = window?.rootViewController as? FlutterViewController {
+      configureFlutterIfNeeded(with: controller)
+    } else if application.applicationState == .background {
+      configureBackgroundEngineIfNeeded()
+    }
+
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    configurationForConnecting connectingSceneSession: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let config = UISceneConfiguration(
+      name: "Default Configuration",
+      sessionRole: connectingSceneSession.role
+    )
+    config.delegateClass = SceneDelegate.self
+    config.storyboard = UIStoryboard(name: "Main", bundle: nil)
+    return config
+  }
+
+  func configureFlutterIfNeeded(with controller: FlutterViewController) {
+    if flutterConfigured { return }
+    flutterConfigured = true
+
+    GeneratedPluginRegistrant.register(with: self)
+
+    if #available(iOS 13.0, *) {
+      if let registrar = self.registrar(forPlugin: "AppIntentsBridge") {
+        AppIntentsBridge.register(with: registrar)
+      }
+    }
+
+    setupPlatformChannels(messenger: controller.binaryMessenger)
+    LoggerPlugin.info(tag: "AppDelegate", message: "日志系统已初始化")
+  }
+
+  private func configureBackgroundEngineIfNeeded() {
+    if flutterConfigured { return }
+    flutterConfigured = true
+
+    let engine = FlutterEngine(name: "beecount_background_engine")
+    engine.run()
+    backgroundEngine = engine
+
+    GeneratedPluginRegistrant.register(with: engine)
+
+    if #available(iOS 13.0, *) {
+      if let registrar = engine.registrar(forPlugin: "AppIntentsBridge") {
+        AppIntentsBridge.register(with: registrar)
+      }
+    }
+
+    setupPlatformChannels(messenger: engine.binaryMessenger)
+    LoggerPlugin.info(tag: "AppDelegate", message: "后台引擎与日志系统已初始化")
+  }
+
+  private func setupPlatformChannels(messenger: FlutterBinaryMessenger) {
     let loggerChannel = FlutterMethodChannel(
       name: "com.beecount.logger",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     LoggerPlugin.setup(channel: loggerChannel)
 
     // AI 任务后台宽限期桥接（约 25-30 秒，到期前通知 Dart 保留队列回前台续跑）
     let bgChannel = FlutterMethodChannel(
       name: "com.tntlikely.beecount/ai_task_bg",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     self.aiBgChannel = bgChannel
     bgChannel.setMethodCallHandler { [weak self] call, result in
@@ -60,7 +112,7 @@ import UserNotifications
 
     FlutterMethodChannel(
       name: "com.beecount.device_time_zone",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       guard call.method == "identifier" else {
         result(FlutterMethodNotImplemented)
@@ -68,7 +120,11 @@ import UserNotifications
       }
       result(TimeZone.autoupdatingCurrent.identifier)
     }
+  }
 
+  private func installObserversIfNeeded() {
+    if observerInstalled { return }
+    observerInstalled = true
     // 监听 iCloud 日志（从插件模块发送）
     NotificationCenter.default.addObserver(
       forName: NSNotification.Name("ICloudLog"),
@@ -79,11 +135,6 @@ import UserNotifications
         LoggerPlugin.info(tag: "iCloud", message: message)
       }
     }
-
-    // 测试日志
-    LoggerPlugin.info(tag: "AppDelegate", message: "日志系统已初始化")
-
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
@@ -107,7 +158,7 @@ import UserNotifications
     }
   }
 
-  private func clearNotificationBadge() {
+  func clearNotificationBadge() {
     if #available(iOS 16.0, *) {
       UNUserNotificationCenter.current().setBadgeCount(0) { error in
         if let error = error {
@@ -143,5 +194,87 @@ import UserNotifications
   ) {
     clearNotificationBadge()
     completionHandler()
+  }
+}
+
+@available(iOS 13.0, *)
+@objc class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
+
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    guard let windowScene = scene as? UIWindowScene,
+          let appDelegate = UIApplication.shared.delegate as? AppDelegate else {
+      return
+    }
+
+    if let engine = appDelegate.backgroundEngine {
+      let window = UIWindow(windowScene: windowScene)
+      window.rootViewController = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
+      self.window = window
+      appDelegate.window = window
+      window.makeKeyAndVisible()
+    } else {
+      if self.window == nil {
+        let storyboard = UIStoryboard(name: "Main", bundle: nil)
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = storyboard.instantiateInitialViewController()
+        self.window = window
+      }
+      appDelegate.window = self.window
+      if let controller = self.window?.rootViewController as? FlutterViewController {
+        appDelegate.configureFlutterIfNeeded(with: controller)
+      }
+      self.window?.makeKeyAndVisible()
+    }
+
+    if !connectionOptions.urlContexts.isEmpty {
+      forwardOpenURLContexts(connectionOptions.urlContexts, to: appDelegate)
+    }
+    for activity in connectionOptions.userActivities {
+      _ = appDelegate.application(
+        UIApplication.shared,
+        continue: activity,
+        restorationHandler: { _ in }
+      )
+    }
+  }
+
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    (UIApplication.shared.delegate as? AppDelegate)?.clearNotificationBadge()
+  }
+
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
+    forwardOpenURLContexts(URLContexts, to: appDelegate)
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
+    _ = appDelegate.application(
+      UIApplication.shared,
+      continue: userActivity,
+      restorationHandler: { _ in }
+    )
+  }
+
+  private func forwardOpenURLContexts(
+    _ urlContexts: Set<UIOpenURLContext>,
+    to appDelegate: AppDelegate
+  ) {
+    for context in urlContexts {
+      var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+      if let sourceApp = context.options.sourceApplication {
+        options[.sourceApplication] = sourceApp
+      }
+      if let annotation = context.options.annotation {
+        options[.annotation] = annotation
+      }
+      options[.openInPlace] = context.options.openInPlace
+      _ = appDelegate.application(UIApplication.shared, open: context.url, options: options)
+    }
   }
 }
