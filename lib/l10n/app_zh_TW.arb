@@ -5521,5 +5521,18 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "annualSpecialBadge": "跨年特別企劃",
+    "annualSpecialReplayBadge": "3D 星軌回放",
+    "annualSpecialHeadline": "開啟 {year} 沉浸式三維年度旅程",
+    "@annualSpecialHeadline": {
+        "placeholders": {
+            "year": {
+                "type": "int"
+            }
+        }
+    },
+    "annualSpecialSubtitle": "帶配樂回顧全年星軌，可儲存專屬年度星圖",
+    "annualSpecialAction": "開啟",
+    "annualReportPreferences": "年度帳單偏好"
 }

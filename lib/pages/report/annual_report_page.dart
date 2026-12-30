@@ -240,6 +240,115 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
     super.dispose();
   }
 
+  void _openAnnualStory() {
+    if (!AnnualStoryPage.supported) return;
+    final ledgerId = ref.read(currentLedgerIdProvider);
+    final year = _selectedYear;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => AnnualStoryPage(year: year, ledgerId: ledgerId),
+      ),
+    );
+  }
+
+  void _openPreferencesSheet(AnnualReminder? store, int currentYear) {
+    final l = AppLocalizations.of(context);
+    final cards = BeeCardTheme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cards.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(sheetContext).hintColor.withValues(alpha: .28),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                l.annualReportPreferences,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (store != null)
+                ValueListenableBuilder<AnnualState>(
+                  valueListenable: store,
+                  builder: (context, state, _) => SwitchListTile.adaptive(
+                    key: const ValueKey('annual-reminder-switch'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l.annualInviteSetting,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    value: !state.muted,
+                    onChanged: (enabled) => store.change(
+                      enabled ? 'enable' : 'mute',
+                      currentYear - 1,
+                    ),
+                  ),
+                ),
+              if (AnnualStoryPage.supported)
+                ListTile(
+                  key: const ValueKey('annual-more-story'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: const Color(0xff10182b),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    alignment: Alignment.center,
+                    child: const BeeLineIcon(
+                      'Sparkles',
+                      size: 18,
+                      color: Color(0xffffd999),
+                    ),
+                  ),
+                  title: Text(
+                    l.annualStoryTitle,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    l.annualSpecialSubtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(sheetContext).hintColor,
+                    ),
+                  ),
+                  trailing: const BeeLineIcon('ChevronRight', size: 18),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _openAnnualStory();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -273,12 +382,22 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
     final years = {...List.generate(5, (i) => currentYear - i), _selectedYear}
         .toList()
       ..sort((a, b) => b.compareTo(a));
+    final showMoreMenu = store != null || AnnualStoryPage.supported;
+    Widget? buildSpecialCard({required bool festive}) =>
+        AnnualStoryPage.supported
+            ? _AnnualSpecialEventCard(
+                key: const ValueKey('annual-story'),
+                year: _selectedYear,
+                festive: festive,
+                onTap: _openAnnualStory,
+              )
+            : null;
     return Scaffold(
         backgroundColor: cards.canvas,
         body: SafeArea(
             child: Column(children: [
           Padding(
-              padding: const EdgeInsets.fromLTRB(8, 5, 17, 5),
+              padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
               child: Row(children: [
                 BeeIconButton(
                     key: const ValueKey('annual-close'),
@@ -293,45 +412,7 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                         child: Text(l.annualReportTitle,
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w600)))),
-                if (AnnualStoryPage.supported)
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: TextButton(
-                          key: const ValueKey('annual-story'),
-                          style: TextButton.styleFrom(
-                              backgroundColor: const Color(0xff10182b),
-                              foregroundColor: const Color(0xffffd999),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12)),
-                          onPressed: () {
-                            final ledgerId = ref.read(currentLedgerIdProvider);
-                            final year = _selectedYear;
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                    builder: (_) => AnnualStoryPage(
-                                        year: year, ledgerId: ledgerId)));
-                          },
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const BeeLineIcon('Sparkles',
-                                size: 16, color: Color(0xffffd999)),
-                            const SizedBox(width: 6),
-                            ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.sizeOf(context).width * .21),
-                                child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                        MediaQuery.sizeOf(context).width <
-                                                    360 ||
-                                                MediaQuery.textScalerOf(context)
-                                                        .scale(14) >
-                                                    16
-                                            ? '3D'
-                                            : l.annualStoryTitle,
-                                        semanticsLabel: l.annualStoryTitle))),
-                          ]))),
+                const SizedBox(width: 8),
                 Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
@@ -357,20 +438,16 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                             setState(() => _selectedYear = year);
                           }
                         })),
+                if (showMoreMenu) ...[
+                  const SizedBox(width: 4),
+                  BeeIconButton(
+                      key: const ValueKey('annual-more'),
+                      label: l.annualReportPreferences,
+                      onPressed: () =>
+                          _openPreferencesSheet(store, currentYear),
+                      icon: const BeeLineIcon('Ellipsis', size: 20)),
+                ],
               ])),
-          if (store != null)
-            ValueListenableBuilder<AnnualState>(
-              valueListenable: store,
-              builder: (context, state, _) => SwitchListTile.adaptive(
-                key: const ValueKey('annual-reminder-switch'),
-                dense: true,
-                title: Text(l.annualInviteSetting,
-                    style: const TextStyle(fontSize: 13)),
-                value: !state.muted,
-                onChanged: (enabled) =>
-                    store.change(enabled ? 'enable' : 'mute', currentYear - 1),
-              ),
-            ),
           Expanded(
               child: dataAsync.when(
                   skipLoadingOnReload: true,
@@ -403,8 +480,11 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                       return Center(child: Text(l.annualReportGenerating));
                     }
                     if (data == null) {
+                      final emptySpecial = buildSpecialCard(
+                        festive: isAnnualSpecialSeason(now, 1),
+                      );
                       return Center(
-                          child: Padding(
+                          child: SingleChildScrollView(
                               padding: const EdgeInsets.all(24),
                               child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -412,18 +492,34 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                                     const BeeLineIcon('Inbox', size: 48),
                                     const SizedBox(height: 16),
                                     Text(l.annualReportNoData(_selectedYear),
-                                        textAlign: TextAlign.center)
+                                        textAlign: TextAlign.center),
+                                    if (emptySpecial != null) ...[
+                                      const SizedBox(height: 20),
+                                      emptySpecial,
+                                    ],
                                   ])));
                     }
+                    final monthStartDay =
+                        ref.watch(currentMonthStartDayProvider);
+                    final isSpecialSeason =
+                        isAnnualSpecialSeason(now, monthStartDay);
+                    final specialCard =
+                        buildSpecialCard(festive: isSpecialSeason);
                     return Column(children: [
                       Expanded(
                           child: PageView(
                               controller: _pageController,
                               onPageChanged: (page) =>
                                   setState(() => _currentPage = page),
-                              children: annualReportSections(context, data,
-                                  monthStartDay: ref
-                                      .watch(currentMonthStartDayProvider)))),
+                              children: annualReportSections(
+                                context,
+                                data,
+                                monthStartDay: monthStartDay,
+                                firstPageFooter:
+                                    isSpecialSeason ? specialCard : null,
+                                lastPageFooter:
+                                    isSpecialSeason ? null : specialCard,
+                              ))),
                       Padding(
                           padding: const EdgeInsets.fromLTRB(17, 10, 17, 5),
                           child: Row(
@@ -749,6 +845,7 @@ class _AnnualReportPosterPreviewState
         onPrivacy: _toggleHideIncome,
         onSave: () => _savePoster(context),
         onShare: () => _sharePoster(context),
+        onShareAnchored: (anchor) => _sharePoster(context, anchor: anchor),
         onClose: () => Navigator.pop(context));
   }
 
@@ -778,13 +875,190 @@ class _AnnualReportPosterPreviewState
     }
   }
 
-  Future<void> _sharePoster(BuildContext context) async {
+  Future<void> _sharePoster(BuildContext context, {Rect? anchor}) async {
     if (_isGenerating || _isExporting) return;
     setState(() => _isExporting = true);
     try {
-      await SharePosterService.sharePoster(_imageBytes);
+      await SharePosterService.sharePoster(
+        _imageBytes,
+        sharePositionOrigin: anchor,
+      );
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
+  }
+}
+
+/// Dark-gold seasonal entry card bridging the conventional annual report and
+/// the immersive 3D "A Year in Orbit" special experience.
+class _AnnualSpecialEventCard extends StatelessWidget {
+  const _AnnualSpecialEventCard({
+    super.key,
+    required this.year,
+    required this.festive,
+    required this.onTap,
+  });
+  final int year;
+  final bool festive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    const gold = Color(0xffffd595);
+    const cream = Color(0xfffff7e6);
+    const soft = Color(0xffc5cee0);
+    return Material(
+      color: const Color(0xff080e1d),
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: gold.withValues(alpha: .28)),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: .34,
+                  child: Image.asset(
+                    'assets/year/orbit.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xff050914).withValues(alpha: .92),
+                        const Color(0xff050914).withValues(alpha: .62),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const BeeLineIcon(
+                                    'Sparkles',
+                                    size: 13,
+                                    color: gold,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      l.annualInviteName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: gold,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: gold.withValues(alpha: .16),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: gold.withValues(alpha: .36),
+                                  ),
+                                ),
+                                child: Text(
+                                  festive
+                                      ? l.annualSpecialBadge
+                                      : l.annualSpecialReplayBadge,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: gold,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            l.annualSpecialHeadline(year),
+                            style: const TextStyle(
+                              color: cream,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            l.annualSpecialSubtitle,
+                            style: const TextStyle(
+                              color: soft,
+                              fontSize: 11,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xffffe6b2), Color(0xffffc169)],
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        child: Text(
+                          '${l.annualSpecialAction} →',
+                          style: const TextStyle(
+                            color: Color(0xff281905),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
