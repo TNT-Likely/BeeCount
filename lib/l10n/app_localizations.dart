@@ -9909,8 +9909,20 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingAutoTagsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Automatically associate frequently used tags based on category'**
+  /// **'Add tags AI identifies in the content when saving a transaction'**
   String get smartBillingAutoTagsDesc;
+
+  /// No description provided for @smartBillingSourceTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag by Entry Method'**
+  String get smartBillingSourceTags;
+
+  /// No description provided for @smartBillingSourceTagsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add source tags such as “AI” and “Image”'**
+  String get smartBillingSourceTagsDesc;
 
   /// No description provided for @smartBillingAutoAttachment.
   ///

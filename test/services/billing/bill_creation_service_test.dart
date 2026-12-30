@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
 
 void main() {
@@ -653,6 +654,60 @@ void main() {
   // ============================================================
 
   group('标签自动添加', () {
+    for (final recognized in [true, false]) {
+      for (final source in [true, false]) {
+        test('识别标签 $recognized、记账方式 $source 独立控制各渠道', () async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('smartBillingAutoTags', recognized);
+          await prefs.setBool('smartBillingSourceTags', source);
+          await repo.createCategory(name: '餐饮', kind: 'expense');
+          for (final (types, names) in const [
+            (['ai'], ['AI记账']),
+            (['image', 'ai'], ['图片记账', 'AI记账']),
+            (['camera', 'ai'], ['拍照记账', 'AI记账']),
+            (['voice', 'ai'], ['语音记账', 'AI记账']),
+          ]) {
+            final id = await service.createFromBill(
+              bill: const BillInfo(
+                amount: -28,
+                category: '餐饮',
+                tags: [' 出差 ', '出差', ''],
+              ),
+              ledgerId: ledgerId,
+              billingTypes: types,
+              l10n: AppLocalizationsZh(),
+            );
+            final tags = await repo.getTagsForTransaction(id!);
+            expect(
+              tags.map((t) => t.name),
+              unorderedEquals([if (recognized) '出差', if (source) ...names]),
+              reason: types.join(','),
+            );
+          }
+          if (!source) expect(await repo.getTagByName('AI记账'), isNull);
+          if (!recognized) expect(await repo.getTagByName('出差'), isNull);
+        });
+      }
+    }
+
+    test('后台先于设置初始化时沿用旧开关，显式指定的标签优先于识别结果', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await repo.createCategory(name: '餐饮', kind: 'expense');
+      for (final legacy in [null, false, true]) {
+        if (legacy != null) await prefs.setBool('smartBillingAutoTags', legacy);
+        final id = await service.createFromBill(
+          bill: const BillInfo(amount: -28, category: '餐饮', tags: ['出差']),
+          ledgerId: ledgerId,
+          customTagNames: const ['会议'],
+          billingTypes: const ['ai'],
+          l10n: AppLocalizationsZh(),
+        );
+        final tags = await repo.getTagsForTransaction(id!);
+        expect(tags.map((t) => t.name),
+            unorderedEquals(legacy == false ? <String>[] : ['会议', 'AI记账']));
+      }
+    });
+
     test('billingTypes 自定义标签都不传 → 不挂标签', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       final txId = await service.createFromBill(
@@ -712,6 +767,8 @@ void main() {
         ),
         ledgerId: ledgerId,
         customTagNames: const ['朋友聚餐'],
+        billingTypes: const ['image', 'ai'],
+        l10n: AppLocalizationsZh(),
         autoAddTags: false,
       );
       final tags = await repo.getTagsForTransaction(txId!);

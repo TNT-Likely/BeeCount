@@ -287,7 +287,7 @@ class AiTaskEditorLauncher {
     List<String> billingTypes,
     AppLocalizations l10n,
   ) async {
-    if (!ref.read(smartBillingAutoTagsProvider) || billingTypes.isEmpty) {
+    if (!ref.read(smartBillingSourceTagsProvider) || billingTypes.isEmpty) {
       return const [];
     }
     try {

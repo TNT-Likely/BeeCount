@@ -5248,6 +5248,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartBillingAutoTagsDesc => '카테고리에 따라 자주 사용하는 태그를 자동으로 연결합니다';
 
   @override
+  String get smartBillingSourceTags => 'Tag by Entry Method';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'Add source tags such as “AI” and “Image”';
+
+  @override
   String get smartBillingAutoAttachment => '첨부파일 자동 추가';
 
   @override

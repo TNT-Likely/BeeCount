@@ -1,8 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 智能记账自动关联标签开关（默认开启）
+import '../services/billing/smart_billing_pref_keys.dart';
+
+export '../services/billing/smart_billing_pref_keys.dart';
+
+/// AI 从内容中识别出的标签。
 final smartBillingAutoTagsProvider = StateProvider<bool>((ref) => true);
+
+/// 图片、拍照、语音和 AI 等记账方式标签。
+final smartBillingSourceTagsProvider = StateProvider<bool>((ref) => true);
 
 /// 智能记账自动添加附件开关（默认开启）
 final smartBillingAutoAttachmentProvider = StateProvider<bool>((ref) => true);
@@ -14,24 +21,21 @@ final smartBillingBackgroundModeProvider = StateProvider<bool>((ref) => false);
 final smartBillingReviewBeforeSaveProvider =
     StateProvider<bool>((ref) => false);
 
-/// SharedPreferences key 常量，供后台无 WidgetRef 路径复用。
-abstract final class SmartBillingPrefKeys {
-  static const autoTags = 'smartBillingAutoTags';
-  static const autoAttachment = 'smartBillingAutoAttachment';
-  static const backgroundMode = 'smartBillingBackgroundMode';
-  static const reviewBeforeSave = 'smartBillingReviewBeforeSave';
-}
-
-/// 智能记账自动关联标签持久化初始化
+/// 从旧开关继承一次，此后修改任一开关都不会影响另一项。
 final smartBillingAutoTagsInitProvider = FutureProvider<void>((ref) async {
   final prefs = await SharedPreferences.getInstance();
-  final saved = prefs.getBool(SmartBillingPrefKeys.autoTags);
-  if (saved != null) {
-    ref.read(smartBillingAutoTagsProvider.notifier).state = saved;
-  }
+  final tags = SmartBillingPrefKeys.readTags(prefs);
+  ref.read(smartBillingAutoTagsProvider.notifier).state = tags.recognized;
+  ref.read(smartBillingSourceTagsProvider.notifier).state = tags.source;
   ref.listen<bool>(smartBillingAutoTagsProvider, (prev, next) async {
     await prefs.setBool(SmartBillingPrefKeys.autoTags, next);
   });
+  ref.listen<bool>(smartBillingSourceTagsProvider, (prev, next) async {
+    await prefs.setBool(SmartBillingPrefKeys.sourceTags, next);
+  });
+  if (!prefs.containsKey(SmartBillingPrefKeys.sourceTags)) {
+    await prefs.setBool(SmartBillingPrefKeys.sourceTags, tags.source);
+  }
 });
 
 /// 智能记账自动添加附件持久化初始化

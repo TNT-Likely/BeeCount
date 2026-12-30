@@ -40,6 +40,13 @@ class _SmartBillingPreferencesState
             onChanged: (v) =>
                 ref.read(smartBillingAutoTagsProvider.notifier).state = v),
         BeeToggleRow(
+            title: l.smartBillingSourceTags,
+            subtitle: l.smartBillingSourceTagsDesc,
+            leading: const BeeLineIcon('Tag', size: 20),
+            value: ref.watch(smartBillingSourceTagsProvider),
+            onChanged: (v) =>
+                ref.read(smartBillingSourceTagsProvider.notifier).state = v),
+        BeeToggleRow(
             title: l.smartBillingAutoAttachment,
             subtitle: l.smartBillingAutoAttachmentDesc,
             leading: const BeeLineIcon('Paperclip', size: 20),

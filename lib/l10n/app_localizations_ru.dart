@@ -5432,6 +5432,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Автоматически подбирать часто используемые теги по категории';
 
   @override
+  String get smartBillingSourceTags => 'Tag by Entry Method';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'Add source tags such as “AI” and “Image”';
+
+  @override
   String get smartBillingAutoAttachment => 'Автовложения';
 
   @override

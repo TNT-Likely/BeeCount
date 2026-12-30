@@ -5245,7 +5245,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAutoTags => 'Auto-associate Tags';
 
   @override
-  String get smartBillingAutoTagsDesc => 'Automatically associate frequently used tags based on category';
+  String get smartBillingAutoTagsDesc => 'Add tags AI identifies in the content when saving a transaction';
+
+  @override
+  String get smartBillingSourceTags => 'Tag by Entry Method';
+
+  @override
+  String get smartBillingSourceTagsDesc => 'Add source tags such as “AI” and “Image”';
 
   @override
   String get smartBillingAutoAttachment => 'Auto-add Attachment';

@@ -5233,7 +5233,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAutoTags => '自动关联标签';
 
   @override
-  String get smartBillingAutoTagsDesc => '智能记账时自动根据分类关联常用标签';
+  String get smartBillingAutoTagsDesc => '直接入账时，添加 AI 从内容中识别出的标签';
+
+  @override
+  String get smartBillingSourceTags => '记录记账方式标签';
+
+  @override
+  String get smartBillingSourceTagsDesc => '添加「AI记账」「图片记账」等来源标签';
 
   @override
   String get smartBillingAutoAttachment => '自动添加附件';
@@ -18038,7 +18044,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAutoTags => '自動關聯標籤';
 
   @override
-  String get smartBillingAutoTagsDesc => '智慧記帳時自動根據分類關聯常用標籤';
+  String get smartBillingAutoTagsDesc => '直接入帳時，新增 AI 從內容中辨識出的標籤';
+
+  @override
+  String get smartBillingSourceTags => '記錄記帳方式標籤';
+
+  @override
+  String get smartBillingSourceTagsDesc => '新增「AI記帳」「圖片記帳」等來源標籤';
 
   @override
   String get smartBillingAutoAttachment => '自動新增附件';
