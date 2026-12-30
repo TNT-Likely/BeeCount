@@ -474,7 +474,13 @@ class AIConfig {
       final bindingMap = _convertToStringDynamicMap(map['capability_binding'] as Map);
       logger.debug('AIConfig', 'capability_binding converted: $bindingMap');
       capabilityBinding = AICapabilityBinding.fromJson(bindingMap);
-      logger.debug('AIConfig', '解析到能力绑定: text=${capabilityBinding.textProviderId}, vision=${capabilityBinding.visionProviderId}');
+      logger.debug(
+        'AIConfig',
+        '解析到能力绑定: chat=${capabilityBinding.chatProviderId}(${capabilityBinding.chatModelId}), '
+        'text=${capabilityBinding.textProviderId}(${capabilityBinding.textModelId}), '
+        'vision=${capabilityBinding.visionProviderId}(${capabilityBinding.visionModelId}), '
+        'speech=${capabilityBinding.speechProviderId}(${capabilityBinding.speechModelId})',
+      );
     } else {
       logger.debug('AIConfig', 'capability_binding 为 null');
     }
@@ -1926,23 +1932,73 @@ class ConfigExportService {
         final providers = ai['providers'] as List;
         for (final p in providers) {
           final provider = p as Map<String, dynamic>;
-          buffer.writeln('    - id: "${provider['id']}"');
-          buffer.writeln('      name: "${provider['name']}"');
+          buffer.writeln('    - id: ${jsonEncode(provider['id'])}');
+          buffer.writeln('      name: ${jsonEncode(provider['name'])}');
           buffer.writeln('      isBuiltIn: ${provider['isBuiltIn']}');
-          if (provider['apiKey'] != null && (provider['apiKey'] as String).isNotEmpty) {
-            buffer.writeln('      apiKey: "${provider['apiKey']}"');
+          if (provider['apiKey'] != null &&
+              (provider['apiKey'] as String).isNotEmpty) {
+            buffer.writeln('      apiKey: ${jsonEncode(provider['apiKey'])}');
           }
-          if (provider['baseUrl'] != null && (provider['baseUrl'] as String).isNotEmpty) {
-            buffer.writeln('      baseUrl: "${provider['baseUrl']}"');
+          if (provider['baseUrl'] != null &&
+              (provider['baseUrl'] as String).isNotEmpty) {
+            buffer.writeln('      baseUrl: ${jsonEncode(provider['baseUrl'])}');
           }
-          if (provider['textModel'] != null && (provider['textModel'] as String).isNotEmpty) {
-            buffer.writeln('      textModel: "${provider['textModel']}"');
+          if (provider['textModel'] != null &&
+              (provider['textModel'] as String).isNotEmpty) {
+            buffer.writeln(
+                '      textModel: ${jsonEncode(provider['textModel'])}');
           }
-          if (provider['visionModel'] != null && (provider['visionModel'] as String).isNotEmpty) {
-            buffer.writeln('      visionModel: "${provider['visionModel']}"');
+          if (provider['visionModel'] != null &&
+              (provider['visionModel'] as String).isNotEmpty) {
+            buffer.writeln(
+                '      visionModel: ${jsonEncode(provider['visionModel'])}');
           }
-          if (provider['audioModel'] != null && (provider['audioModel'] as String).isNotEmpty) {
-            buffer.writeln('      audioModel: "${provider['audioModel']}"');
+          if (provider['audioModel'] != null &&
+              (provider['audioModel'] as String).isNotEmpty) {
+            buffer.writeln(
+                '      audioModel: ${jsonEncode(provider['audioModel'])}');
+          }
+          if (provider['templateId'] != null &&
+              (provider['templateId'] as String).isNotEmpty) {
+            buffer.writeln(
+                '      templateId: ${jsonEncode(provider['templateId'])}');
+          }
+          if (provider['protocol'] != null &&
+              (provider['protocol'] as String).isNotEmpty) {
+            buffer.writeln(
+                '      protocol: ${jsonEncode(provider['protocol'])}');
+          }
+          if (provider['savedModels'] is List &&
+              (provider['savedModels'] as List).isNotEmpty) {
+            buffer.writeln('      savedModels:');
+            for (final rawModel in provider['savedModels'] as List) {
+              final model = rawModel as Map<String, dynamic>;
+              buffer.writeln('        - id: ${jsonEncode(model['id'])}');
+              if (model['displayName'] != null) {
+                buffer.writeln(
+                    '          displayName: ${jsonEncode(model['displayName'])}');
+              }
+              if (model['capabilities'] is List) {
+                buffer.writeln(
+                    '          capabilities: ${jsonEncode(model['capabilities'])}');
+              }
+              if (model['thinkingControl'] != null) {
+                buffer.writeln(
+                    '          thinkingControl: ${jsonEncode(model['thinkingControl'])}');
+              }
+              if (model['supportedEfforts'] is List &&
+                  (model['supportedEfforts'] as List).isNotEmpty) {
+                buffer.writeln(
+                    '          supportedEfforts: ${jsonEncode(model['supportedEfforts'])}');
+              }
+              if (model['verified'] != null) {
+                buffer.writeln('          verified: ${model['verified']}');
+              }
+              if (model['verifiedAt'] != null) {
+                buffer.writeln(
+                    '          verifiedAt: ${jsonEncode(model['verifiedAt'])}');
+              }
+            }
           }
         }
       }
@@ -1950,14 +2006,37 @@ class ConfigExportService {
       if (ai.containsKey('capability_binding')) {
         buffer.writeln('  capability_binding:');
         final binding = ai['capability_binding'] as Map<String, dynamic>;
+        if (binding['chatProviderId'] != null) {
+          buffer.writeln(
+              '    chatProviderId: ${jsonEncode(binding['chatProviderId'])}');
+        }
+        if (binding['chatModelId'] != null) {
+          buffer.writeln(
+              '    chatModelId: ${jsonEncode(binding['chatModelId'])}');
+        }
         if (binding['textProviderId'] != null) {
-          buffer.writeln('    textProviderId: "${binding['textProviderId']}"');
+          buffer.writeln(
+              '    textProviderId: ${jsonEncode(binding['textProviderId'])}');
+        }
+        if (binding['textModelId'] != null) {
+          buffer.writeln(
+              '    textModelId: ${jsonEncode(binding['textModelId'])}');
         }
         if (binding['visionProviderId'] != null) {
-          buffer.writeln('    visionProviderId: "${binding['visionProviderId']}"');
+          buffer.writeln(
+              '    visionProviderId: ${jsonEncode(binding['visionProviderId'])}');
+        }
+        if (binding['visionModelId'] != null) {
+          buffer.writeln(
+              '    visionModelId: ${jsonEncode(binding['visionModelId'])}');
         }
         if (binding['speechProviderId'] != null) {
-          buffer.writeln('    speechProviderId: "${binding['speechProviderId']}"');
+          buffer.writeln(
+              '    speechProviderId: ${jsonEncode(binding['speechProviderId'])}');
+        }
+        if (binding['speechModelId'] != null) {
+          buffer.writeln(
+              '    speechModelId: ${jsonEncode(binding['speechModelId'])}');
         }
       }
       buffer.writeln();
@@ -2404,26 +2483,11 @@ class ConfigExportService {
       if (config.ai!.strategy != null) {
         await prefs.setString(AIConstants.keyAiStrategy, config.ai!.strategy!);
       }
-      if (config.ai!.enabled != null) {
-        final desiredEnabled = config.ai!.enabled!;
-        final effectiveEnabled =
-            desiredEnabled && await AiPrivacyConsentStore.isConsented();
-        if (desiredEnabled && !effectiveEnabled) {
-          logger.info(
-            'ConfigImport',
-            'AI隐私声明尚未同意，导入配置时保持 AI 开关为关闭状态',
-          );
-        }
-        await prefs.setBool(
-          AIConstants.keyAiBillExtractionEnabled,
-          effectiveEnabled,
-        );
-      }
       if (config.ai!.useVision != null) {
         await prefs.setBool(AIConstants.keyAiUseVision, config.ai!.useVision!);
       }
 
-      // 导入服务商列表
+      // 导入服务商列表（国内发行目录受限的历史配置保持原样存储，不删除也不静默替换）
       if (config.ai!.providers != null && config.ai!.providers!.isNotEmpty) {
         // 获取现有服务商
         final existingProviders = await AIProviderManager.getProviders();
@@ -2431,20 +2495,32 @@ class ConfigExportService {
         final existingNames = existingProviders.map((p) => p.name).toSet();
 
         for (final provider in config.ai!.providers!) {
+          if (provider.isOnDevice) continue;
           if (provider.isBuiltIn) {
             // 内置服务商：更新配置（如API Key）
-            final existingIndex = existingProviders.indexWhere((p) => p.id == provider.id);
+            final existingIndex =
+                existingProviders.indexWhere((p) => p.id == provider.id);
             if (existingIndex >= 0) {
+              final hasSavedModels = provider.savedModels.isNotEmpty;
               final updated = existingProviders[existingIndex].copyWith(
                 apiKey: provider.apiKey.isNotEmpty ? provider.apiKey : null,
-                textModel: provider.textModel.isNotEmpty ? provider.textModel : null,
-                visionModel: provider.visionModel.isNotEmpty ? provider.visionModel : null,
-                audioModel: provider.audioModel.isNotEmpty ? provider.audioModel : null,
+                textModel: hasSavedModels || provider.textModel.isNotEmpty
+                    ? provider.textModel
+                    : null,
+                visionModel: hasSavedModels || provider.visionModel.isNotEmpty
+                    ? provider.visionModel
+                    : null,
+                audioModel: hasSavedModels || provider.audioModel.isNotEmpty
+                    ? provider.audioModel
+                    : null,
+                templateId: provider.templateId,
+                protocol: provider.protocol,
+                savedModels: hasSavedModels ? provider.savedModels : null,
               );
               await AIProviderManager.updateProvider(updated);
             }
           } else {
-            // 自定义服务商：保留原始 ID 导入
+            // 自定义/模板服务商：保留原始 ID 导入（包含历史不可用配置，供提示重新选择）
             if (existingIds.contains(provider.id)) {
               // ID 已存在，更新配置
               await AIProviderManager.updateProvider(provider);
@@ -2457,17 +2533,64 @@ class ConfigExportService {
             }
           }
         }
-        logger.info('ConfigImport', 'AI服务商配置已导入 (${config.ai!.providers!.length}个)');
+        logger.info(
+            'ConfigImport', 'AI服务商配置已导入 (${config.ai!.providers!.length}个)');
       }
 
-      // 导入能力绑定
+      // 导入能力绑定（原样保留绑定关系，绝不将历史受限配置静默改写为其他服务商）
       if (config.ai!.capabilityBinding != null) {
         final binding = config.ai!.capabilityBinding!;
-        logger.info('ConfigImport', '准备导入AI能力绑定: text=${binding.textProviderId}, vision=${binding.visionProviderId}, speech=${binding.speechProviderId}');
+        logger.info(
+          'ConfigImport',
+          '准备导入AI能力绑定: chat=${binding.chatProviderId}(${binding.chatModelId}), '
+          'text=${binding.textProviderId}(${binding.textModelId}), '
+          'vision=${binding.visionProviderId}(${binding.visionModelId}), '
+          'speech=${binding.speechProviderId}(${binding.speechModelId})',
+        );
         await AIProviderManager.saveCapabilityBinding(binding);
         logger.info('ConfigImport', 'AI能力绑定已导入');
       } else {
         logger.warning('ConfigImport', 'AI配置中没有能力绑定');
+      }
+
+      if (config.ai!.enabled != null) {
+        final desiredEnabled = config.ai!.enabled!;
+        final importedProviders =
+            config.ai!.providers ?? const <AIServiceProviderConfig>[];
+        final importedBinding = config.ai!.capabilityBinding;
+        bool bindsLegacyUnavailable(AICapabilityType scene) {
+          final pid = importedBinding?.providerIdFor(scene);
+          if (pid == null || pid.isEmpty) return false;
+          for (final p in importedProviders) {
+            if (p.id == pid) return p.isLegacyUnavailable;
+          }
+          return false;
+        }
+
+        final blocksActivation = bindsLegacyUnavailable(AICapabilityType.text) ||
+            bindsLegacyUnavailable(AICapabilityType.chat) ||
+            (importedBinding == null &&
+                importedProviders.isNotEmpty &&
+                importedProviders.any((p) => p.isLegacyUnavailable) &&
+                !importedProviders.any((p) => p.isValid));
+        final effectiveEnabled = desiredEnabled &&
+            !blocksActivation &&
+            await AiPrivacyConsentStore.isConsented();
+        if (desiredEnabled && blocksActivation) {
+          logger.info(
+            'ConfigImport',
+            '导入的 AI 配置指向当前发行目录不可用的历史服务商，保留原配置且不自动启用',
+          );
+        } else if (desiredEnabled && !effectiveEnabled) {
+          logger.info(
+            'ConfigImport',
+            'AI隐私声明尚未同意，导入配置时保持 AI 开关为关闭状态',
+          );
+        }
+        await prefs.setBool(
+          AIConstants.keyAiBillExtractionEnabled,
+          effectiveEnabled,
+        );
       }
 
       logger.info('ConfigImport', 'AI配置已导入');

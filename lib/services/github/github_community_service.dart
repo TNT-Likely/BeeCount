@@ -33,7 +33,7 @@ class ParsedSupportersRegistry {
   final Map<String, GitHubDonationInfo> supportersByLogin;
 }
 
-/// GitHub 社区身份核验、跨 6 仓贡献汇总与捐赠名单匹配服务。
+/// GitHub 社区身份核验、核心 3 仓贡献汇总与捐赠名单匹配服务。
 class GitHubCommunityService {
   GitHubCommunityService({
     Dio? dio,
@@ -71,7 +71,7 @@ class GitHubCommunityService {
     }
   }
 
-  /// 使用用户填写的只读 PAT 校验身份并聚合 6 个关联项目贡献与捐赠记录。
+  /// 使用用户填写的只读 PAT 校验身份并聚合核心 3 仓贡献与捐赠记录。
   Future<GitHubCommunityProfile> verifyAndFetchProfile(String rawToken) async {
     final token = rawToken.trim();
     if (token.isEmpty) {

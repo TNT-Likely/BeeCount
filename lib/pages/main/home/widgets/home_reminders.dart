@@ -8,10 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../services/ai/ai_chat_run_manager.dart';
 import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../../services/polls/voxpop_poll_service.dart';
+import '../../../../utils/format_utils.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
+import '../../../ai/ai_chat_page.dart';
 import '../../../ai/task_center/ai_task_editor_launcher.dart';
 import '../../../report/annual/annual_reminder.dart';
 import 'annual_invitation.dart';
@@ -131,61 +134,122 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           DateFormat.MMMd(l10n.localeName).format(date));
     }
 
-    final aiTaskSummary =
-        widget.onAiTasks != null ? ref.watch(aiTaskSummaryProvider) : null;
+    final hideAmounts = ref.watch(hideAmountsProvider);
+    final aiAttention =
+        widget.onAiTasks != null ? ref.watch(aiAttentionSummaryProvider) : null;
     Widget? aiTaskBanner;
-    if (aiTaskSummary != null && aiTaskSummary.hasHomeBanner) {
+    if (aiAttention != null && aiAttention.hasHomeBanner) {
+      final taskSummary = aiAttention.taskSummary;
+      final chatSummary = aiAttention.chatSummary;
+      final isChatOnly = chatSummary.hasHomeBanner &&
+          !taskSummary.hasHomeBanner &&
+          chatSummary.mostUrgentRun != null;
       late final String iconName;
       late final String labelText;
       late final String detailText;
       late final String actionText;
-      if (aiTaskSummary.pendingDraftCount > 0) {
-        iconName = 'Inbox';
-        labelText =
-            l10n.aiTaskHomeBannerPendingTitle(aiTaskSummary.pendingDraftCount);
-        detailText = aiTaskSummary.activeCount > 0
-            ? l10n.aiTaskHomeBannerPendingWithRunning(aiTaskSummary.activeCount)
-            : (aiTaskSummary.anomalyCount > 0
-                ? l10n.aiTaskHomeBannerPendingWithAnomaly(
-                    aiTaskSummary.anomalyCount)
-                : l10n.aiTaskHomeBannerPendingDetail);
-        actionText = l10n.aiTaskHomeBannerGoReview;
-      } else if (aiTaskSummary.activeCount > 0) {
-        iconName = 'RefreshCw';
-        labelText =
-            l10n.aiTaskHomeBannerRunningTitle(aiTaskSummary.activeCount);
-        final src = aiTaskSummary.activeRunningTask?.sourceType;
-        detailText = l10n.aiTaskHomeBannerRunningDetail(
-          src != null
-              ? AiTaskEditorLauncher.sourceLabel(l10n, src)
-              : l10n.aiTaskCenterTitle,
-        );
-        actionText = l10n.aiTaskHomeBannerView;
+      late final VoidCallback onTapBanner;
+      if (isChatOnly) {
+        final run = chatSummary.mostUrgentRun!;
+        final ledgerDisplay = (run.ledgerName?.trim().isNotEmpty == true)
+            ? translateLedgerName(context, run.ledgerName!)
+            : l10n.aiChatAssistantName;
+        final privacySummary = l10n.aiChatRunPrivacySummary(ledgerDisplay);
+        switch (run.status) {
+          case AiChatRunStatus.awaitingConfirmation:
+            iconName = 'ShieldCheck';
+            labelText = l10n.aiChatRunStatusWait;
+            actionText = l10n.aiChatRunGoConfirm;
+          case AiChatRunStatus.running:
+            iconName = 'RefreshCw';
+            labelText = l10n.aiChatRunStatusRunning;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.interrupted:
+            iconName = 'CircleAlert';
+            labelText = l10n.aiChatRunStatusInterrupted;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.failed:
+            iconName = 'CircleAlert';
+            labelText = l10n.aiChatRunStatusFailed;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.completed:
+            iconName = 'CircleCheck';
+            labelText = l10n.aiChatRunStatusDone;
+            actionText = l10n.aiChatRunViewAnswer;
+          case AiChatRunStatus.stopped:
+            iconName = 'MessageSquare';
+            labelText = l10n.aiChatRunStatusStopped;
+            actionText = l10n.aiTaskHomeBannerView;
+        }
+        final trimmedPrompt = run.userPrompt.trim();
+        detailText = hideAmounts || trimmedPrompt.isEmpty
+            ? privacySummary
+            : '$privacySummary · $trimmedPrompt';
+        onTapBanner = () {
+          if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
+            ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AIChatPage(
+                initialConversationId: run.conversationId,
+              ),
+            ),
+          );
+        };
       } else {
-        iconName = 'CircleAlert';
-        labelText =
-            l10n.aiTaskHomeBannerFailedTitle(aiTaskSummary.anomalyCount);
-        detailText = l10n.aiTaskHomeBannerFailedDetail;
-        actionText = l10n.aiTaskHomeBannerView;
+        if (aiAttention.awaitingConfirmationCount > 0) {
+          iconName = 'Inbox';
+          labelText = l10n.aiTaskHomeBannerPendingTitle(
+              aiAttention.awaitingConfirmationCount);
+          detailText = aiAttention.runningCount > 0
+              ? l10n.aiTaskHomeBannerPendingWithRunning(
+                  aiAttention.runningCount)
+              : (aiAttention.anomalyCount > 0
+                  ? l10n.aiTaskHomeBannerPendingWithAnomaly(
+                      aiAttention.anomalyCount)
+                  : l10n.aiTaskHomeBannerPendingDetail);
+          actionText = l10n.aiTaskHomeBannerGoReview;
+        } else if (aiAttention.runningCount > 0) {
+          iconName = 'RefreshCw';
+          labelText =
+              l10n.aiTaskHomeBannerRunningTitle(aiAttention.runningCount);
+          final src = taskSummary.activeRunningTask?.sourceType;
+          detailText = l10n.aiTaskHomeBannerRunningDetail(
+            src != null
+                ? AiTaskEditorLauncher.sourceLabel(l10n, src)
+                : l10n.aiTaskCenterTitle,
+          );
+          actionText = l10n.aiTaskHomeBannerView;
+        } else {
+          iconName = 'CircleAlert';
+          labelText =
+              l10n.aiTaskHomeBannerFailedTitle(aiAttention.anomalyCount);
+          detailText = l10n.aiTaskHomeBannerFailedDetail;
+          actionText = l10n.aiTaskHomeBannerView;
+        }
+        onTapBanner = widget.onAiTasks!;
       }
       aiTaskBanner = Padding(
         key: const ValueKey('home-ai-task-banner'),
         padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
-          onTap: widget.onAiTasks,
+          onTap: onTapBanner,
           child: BeeSurface(
             padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
             child: BeeStatus(
               label: labelText,
               detail: detailText,
+              detailMaxLines: 1,
+              detailOverflow: TextOverflow.ellipsis,
               icon: BeeLineIcon(
                 iconName,
                 size: 20,
                 color: Theme.of(context).hintColor,
               ),
               action: TextButton(
-                onPressed: widget.onAiTasks,
+                onPressed: onTapBanner,
                 child: Text(actionText, style: const TextStyle(fontSize: 12)),
               ),
             ),

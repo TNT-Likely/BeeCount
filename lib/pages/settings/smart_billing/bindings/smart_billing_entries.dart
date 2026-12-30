@@ -88,27 +88,30 @@ class SmartBillingCoreSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final aiEnabled = ref.watch(aiConfigProvider.select((c) => c.enabled));
-    final summary = ref.watch(aiTaskSummaryProvider);
+    final summary = ref.watch(aiAttentionSummaryProvider);
 
     void open(Widget page) =>
         Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
     final String taskValue;
     final bool taskAccent;
-    if (summary.pendingDraftCount > 0 && summary.anomalyCount > 0) {
+    if (summary.awaitingConfirmationCount > 0 && summary.anomalyCount > 0) {
       taskValue = l.aiTaskBadgePendingAndAnomaly(
-        summary.pendingDraftCount,
+        summary.awaitingConfirmationCount,
         summary.anomalyCount,
       );
       taskAccent = true;
-    } else if (summary.pendingDraftCount > 0) {
-      taskValue = l.aiTaskBadgePending(summary.pendingDraftCount);
+    } else if (summary.awaitingConfirmationCount > 0) {
+      taskValue = l.aiTaskBadgePending(summary.awaitingConfirmationCount);
       taskAccent = true;
-    } else if (summary.activeCount > 0) {
-      taskValue = l.aiTaskBadgeRunning(summary.activeCount);
+    } else if (summary.runningCount > 0) {
+      taskValue = l.aiTaskBadgeRunning(summary.runningCount);
       taskAccent = false;
     } else if (summary.anomalyCount > 0) {
       taskValue = l.aiTaskBadgeFailed(summary.anomalyCount);
+      taskAccent = true;
+    } else if (summary.completedUnreadChatCount > 0) {
+      taskValue = l.aiChatRunStatusDone;
       taskAccent = true;
     } else {
       taskValue = l.aiTaskBadgeHistory;

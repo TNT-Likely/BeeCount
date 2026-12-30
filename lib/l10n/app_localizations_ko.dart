@@ -8779,7 +8779,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appLinkOpenCameraBilling => 'Open camera billing';
 
   @override
-  String get appLinkOpenAiAssistant => 'Open AI assistant';
+  String get appLinkOpenAiAssistant => 'Launch AI assistant';
 
   @override
   String get appLinkOpenManualBilling => 'Open manual billing';
@@ -10372,7 +10372,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiChatStartNoModelDetail => 'Connect a text service so the assistant can understand your questions and use ledger tools.';
 
   @override
-  String get aiChatStartModelSettings => 'Open AI service settings';
+  String get aiChatStartModelSettings => 'Go to AI service settings';
 
   @override
   String get aiChatStartLoadError => 'The ledger overview could not load';
@@ -10707,7 +10707,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubTokenCreateAction => 'Create';
 
   @override
-  String get githubTokenSecurityNote => 'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.';
+  String get githubTokenSecurityNote => 'Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.';
 
   @override
   String get githubTokenInvalidError => 'Invalid or expired token (HTTP 401/403). Please check and try again.';
@@ -10731,10 +10731,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubBenefitQuotaTitle => 'Update check API quota';
 
   @override
-  String get githubBenefitReposTitle => 'Ecosystem contributions';
+  String get githubBenefitReposTitle => 'Core repo contributions';
 
   @override
-  String get githubBenefitReposValue => '6 linked repos';
+  String get githubBenefitReposValue => '3 core repos';
 
   @override
   String get githubBenefitDonationTitle => 'Donation recognition';
@@ -10758,7 +10758,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubApiQuotaLabel => 'API Rate Limit (resets hourly)';
 
   @override
-  String get githubContributionsTitle => 'Ecosystem Contributions';
+  String get githubContributionsTitle => 'Core Repository Contributions';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -10775,7 +10775,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubStatIssues => 'Issues';
 
   @override
-  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across BeeCount repositories.';
+  String get githubContributionsEmpty => 'No commits, PRs, or issues found yet across the 3 core BeeCount repositories.';
 
   @override
   String get githubDonationTitle => 'Project Support';
@@ -10827,7 +10827,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubRewardPosterChopPreview => 'Preview on exported posters';
 
   @override
-  String get githubCurrentTokenLabel => 'Saved Token (Local Only)';
+  String get githubCurrentTokenLabel => 'Saved Read-Only Token (Cloud Sync)';
 
   @override
   String get githubUnbindAction => 'Unlink';
@@ -10836,7 +10836,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubUnbindTitle => 'Unlink GitHub Token';
 
   @override
-  String get githubUnbindMessage => 'This removes the locally saved token and resets any active community skins or honor decorations.';
+  String get githubUnbindMessage => 'This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.';
 
   @override
   String get githubUnbindConfirm => 'Unlink';
@@ -10922,10 +10922,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get githubHonorRuleStargazer => 'Star the main repo TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)';
+  String get githubHonorRuleBuilder => '≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 repos';
+  String get githubHonorRuleCoreContributor => '≥5 merged PRs, ≥20 commits, or code across ≥2 core repos';
 
   @override
   String get githubHonorRuleSupporter => 'Total support > ¥0 (matched in supporters registry)';
@@ -12228,4 +12228,683 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => 'Select Adjustment Category';
+
+  @override
+  String get aiSceneSectionTitle => 'Models by Scenario';
+
+  @override
+  String get aiSceneChat => 'AI Chat';
+
+  @override
+  String get aiSceneTextBookkeeping => 'Text Bookkeeping';
+
+  @override
+  String get aiSceneImageBookkeeping => 'Image Bookkeeping';
+
+  @override
+  String get aiSceneSpeechToText => 'Speech to Text';
+
+  @override
+  String get aiRouteLocalTag => 'On-Device';
+
+  @override
+  String get aiRouteCloudTag => 'Cloud';
+
+  @override
+  String get aiSpeechPipelineAllLocalNote => 'Speech is transcribed and then parsed by the text bookkeeping model—both steps run on-device.';
+
+  @override
+  String aiSpeechPipelineMixedNote(String speechTarget, String textTarget) {
+    return 'Speech is transcribed via $speechTarget, then bills are extracted via $textTarget.';
+  }
+
+  @override
+  String get aiSettingsTaskCenterTitle => 'AI Task Center';
+
+  @override
+  String get aiSettingsTaskCenterSubtitle => 'View bookkeeping tasks and chat progress';
+
+  @override
+  String aiSettingsTaskCenterActiveCount(int count) {
+    return '$count conversation(s) need attention';
+  }
+
+  @override
+  String get aiSettingsProviderManageSubtitle => 'Discover models and test connections';
+
+  @override
+  String aiSettingsProviderConfiguredCount(int count) {
+    return '$count configured';
+  }
+
+  @override
+  String get aiScenePickerChatNote => 'Ledger queries require tool calling. On-device models may respond more slowly.';
+
+  @override
+  String get aiScenePickerTextNote => 'Used for quick text bookkeeping, notifications, and bill extraction after transcription.';
+
+  @override
+  String get aiScenePickerVisionNote => 'Used for gallery, camera, and screenshot recognition.';
+
+  @override
+  String get aiScenePickerSpeechNote => 'Transcribed text is then passed to Text Bookkeeping for bill extraction.';
+
+  @override
+  String get aiSceneManageProvidersAction => 'Manage Providers & Models';
+
+  @override
+  String get aiSceneModelCapLedgerTools => 'Ledger Tools';
+
+  @override
+  String get aiSceneModelCapThinking => 'Adjustable Thinking';
+
+  @override
+  String get aiSceneModelCapUnverified => 'Capabilities Unverified';
+
+  @override
+  String get aiSceneModelCapChatOnly => 'Chat only, no ledger queries';
+
+  @override
+  String aiSceneModelSelectedToast(String scene, String model) {
+    return '$scene set to $model';
+  }
+
+  @override
+  String aiSceneConsentTitle(String provider, String scene) {
+    return 'Use $provider for $scene?';
+  }
+
+  @override
+  String get aiSceneConsentChatBody => 'Your questions and the ledger data needed to answer them will be sent to this provider. Data is processed by this provider and may incur charges.';
+
+  @override
+  String get aiSceneConsentTextBody => 'Text to be extracted—including transcribed speech—will be sent to this provider. Data is processed by this provider and may incur charges.';
+
+  @override
+  String get aiSceneConsentVisionBody => 'Images selected for recognition will be sent and may contain personal information. Data is processed by this provider and may incur charges.';
+
+  @override
+  String get aiSceneConsentSpeechBody => 'Audio recordings for transcription will be sent to this provider. Data is processed by this provider and may incur charges.';
+
+  @override
+  String get aiSceneConsentIncludeHistoryTitle => 'Include existing conversation';
+
+  @override
+  String get aiSceneConsentIncludeHistorySubtitle => 'When off, starts a fresh context from this message';
+
+  @override
+  String get aiSceneConsentNoFallbackNote => 'Will not automatically fall back to another provider. Declining keeps your current setting.';
+
+  @override
+  String get aiSceneConsentAgreeUse => 'Agree & Use';
+
+  @override
+  String get aiSceneConsentAllowOnce => 'Allow Once';
+
+  @override
+  String get aiProviderManageIntro => 'Save multiple models under one provider and assign them by scenario.';
+
+  @override
+  String aiProviderConfiguredSection(int count) {
+    return 'Configured · $count';
+  }
+
+  @override
+  String get aiProviderBuiltInSection => 'Built-in';
+
+  @override
+  String aiProviderModelsCount(int count) {
+    return '$count model(s)';
+  }
+
+  @override
+  String get aiProviderUnassigned => 'Not assigned';
+
+  @override
+  String get aiProviderGoConfigure => 'Configure';
+
+  @override
+  String get aiProviderAddAction => 'Add Provider';
+
+  @override
+  String get aiProviderPostAddNote => 'After adding a provider, assign a scenario before it is used for chat or bookkeeping.';
+
+  @override
+  String get aiProviderHelpAction => 'How to configure a provider';
+
+  @override
+  String get aiProviderHelpTitle => 'How to Configure a Provider';
+
+  @override
+  String get aiProviderHelpStep1Title => 'Choose a Provider';
+
+  @override
+  String get aiProviderHelpStep1Body => 'Pick a built-in template or enter the endpoint URL of your self-hosted service.';
+
+  @override
+  String get aiProviderHelpStep2Title => 'Enter API Key';
+
+  @override
+  String get aiProviderHelpStep2Body => 'Get an API Key from your chosen platform, verify the URL, and test the connection.';
+
+  @override
+  String get aiProviderHelpStep3Title => 'Discover & Test Models';
+
+  @override
+  String get aiProviderHelpStep3Body => 'Filter by capability. For ledger queries, pick a model that supports tool calling.';
+
+  @override
+  String get aiProviderHelpStep4Title => 'Assign Scenarios';
+
+  @override
+  String get aiProviderHelpStep4Body => 'After saving, assign models separately for chat and the three bookkeeping scenarios.';
+
+  @override
+  String get aiProviderHelpPrivacyNote => 'Connection tests never send ledger data. Review what will be shared before using a cloud model.';
+
+  @override
+  String get aiProviderLegacyBannerTitle => 'A legacy configuration is unavailable';
+
+  @override
+  String get aiProviderLegacyBannerSubtitle => 'Original settings kept; no requests were sent';
+
+  @override
+  String get aiProviderLegacyDialogTitle => 'Legacy Configuration Unavailable';
+
+  @override
+  String get aiProviderLegacyDialogBody => 'This service is unavailable in the current version. Your original configuration and chat history are preserved, no requests were made, and no provider was switched automatically.';
+
+  @override
+  String get aiProviderLegacyChooseOther => 'Choose Another Model';
+
+  @override
+  String get aiProviderLibraryTitle => 'Add Provider';
+
+  @override
+  String get aiProviderLibrarySearchHint => 'Search by name, e.g. Qwen, Kimi';
+
+  @override
+  String get aiProviderCustomName => 'Custom Provider';
+
+  @override
+  String get aiProviderCustomSubtitle => 'Standard chat API or self-hosted service';
+
+  @override
+  String aiProviderPresetSection(int count) {
+    return 'Built-in Templates · $count';
+  }
+
+  @override
+  String get aiProviderSectionDomestic => 'Domestic Providers';
+
+  @override
+  String get aiProviderSectionInternational => 'International Providers';
+
+  @override
+  String get aiProviderAlreadyAdded => 'Added';
+
+  @override
+  String get aiProviderNoMatchTitle => 'No matching templates';
+
+  @override
+  String get aiProviderNoMatchSubtitle => 'Use Custom Provider below instead';
+
+  @override
+  String get aiProviderTemplateNote => 'Templates prefill endpoint URLs only and do not include API keys or free quotas.';
+
+  @override
+  String get aiProviderTextModelHint => 'Enter text model ID';
+
+  @override
+  String get aiProviderVisionModelHint => 'Enter image model ID';
+
+  @override
+  String get aiProviderSpeechModelHint => 'Enter speech model ID';
+
+  @override
+  String get aiProviderTestConnection => 'Test Connection';
+
+  @override
+  String get aiProviderTestingConnection => 'Testing…';
+
+  @override
+  String get aiProviderConnectSuccess => 'Connected. You can now discover and test models.';
+
+  @override
+  String get aiProviderConnectFailed => 'Connection failed. Check the endpoint URL, API key, or network.';
+
+  @override
+  String get aiProviderSyntheticTestNote => 'Connection tests send a synthetic request (small usage fee may apply) and never send ledger data.';
+
+  @override
+  String get aiProviderSavedTitle => 'Saved to Provider Management';
+
+  @override
+  String aiProviderSavedSummary(int count) {
+    return 'Saved $count model(s). Scenario assignments are unchanged.';
+  }
+
+  @override
+  String get aiProviderAssignLater => 'Assign Later';
+
+  @override
+  String get aiProviderChooseUsage => 'Choose Scenarios';
+
+  @override
+  String get aiProviderInUseTitle => 'Model In Use';
+
+  @override
+  String get aiProviderInUseBody => 'Reassign the scenario in AI Assistant first. Removing a model will never automatically redirect data to another provider.';
+
+  @override
+  String aiProviderDeleteConfirmTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get aiProviderDeleteConfirmBody => 'This provider and its saved models will be removed. Existing chat history will be kept.';
+
+  @override
+  String get aiModelDiscoveryTitle => 'Discover Models';
+
+  @override
+  String get aiModelDiscoveryEntrySubtitle => 'Fetch model list or enter an ID manually';
+
+  @override
+  String aiModelDiscoverySelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get aiModelDiscoverySearchHint => 'Search by name or model ID';
+
+  @override
+  String get aiModelFilterAll => 'All';
+
+  @override
+  String get aiModelFilterTools => 'Ledger Tools';
+
+  @override
+  String get aiModelFilterThinking => 'Thinking';
+
+  @override
+  String get aiModelFilterVision => 'Image';
+
+  @override
+  String get aiModelFilterSpeech => 'Speech';
+
+  @override
+  String get aiModelDiscoveryFetching => 'Fetching models…';
+
+  @override
+  String get aiModelDiscoveryFresh => 'Updated just now';
+
+  @override
+  String aiModelDiscoveryLastUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get aiModelDiscoveryEndpointHint => 'You can enter an endpoint ID manually';
+
+  @override
+  String get aiModelDiscoveryCachedFallback => 'Using cached list';
+
+  @override
+  String get aiModelDiscoveryRefresh => 'Refresh';
+
+  @override
+  String get aiModelDiscoveryUnavailableNotice => 'Model list is temporarily unavailable. Retry or tap the top-right button to add a model manually.';
+
+  @override
+  String get aiModelDiscoveryEmptyTitle => 'No matching models';
+
+  @override
+  String get aiModelDiscoveryNote => 'Ledger queries require tool calling. A listed model may not be enabled for your key—test it before assigning.';
+
+  @override
+  String get aiModelDiscoveryDone => 'Done';
+
+  @override
+  String aiModelDiscoveryDoneCount(int count) {
+    return 'Done · $count';
+  }
+
+  @override
+  String get aiModelManualAddTitle => 'Add Model Manually';
+
+  @override
+  String get aiModelManualAddAction => 'Enter Model ID Manually';
+
+  @override
+  String get aiModelManualIdLabel => 'Model or Endpoint ID';
+
+  @override
+  String get aiModelManualIdHint => 'Enter full ID, e.g. ep-…';
+
+  @override
+  String get aiModelManualTypeLabel => 'Model Type';
+
+  @override
+  String get aiModelManualTypeText => 'Text Chat';
+
+  @override
+  String get aiModelManualTypeVision => 'Image Recognition';
+
+  @override
+  String get aiModelManualTypeSpeech => 'Speech Transcription';
+
+  @override
+  String get aiModelManualNote => 'For unlisted or private models. Test capabilities after adding—tests never access real ledger data.';
+
+  @override
+  String get aiModelManualSubmit => 'Add to Selected';
+
+  @override
+  String get aiModelManualInvalidId => 'Please enter a valid model ID';
+
+  @override
+  String get aiModelDiagTitle => 'Model Diagnostics';
+
+  @override
+  String get aiModelDiagRunning => 'Sending synthetic test request…';
+
+  @override
+  String get aiModelDiagText => 'Text Request';
+
+  @override
+  String get aiModelDiagStream => 'Streaming Reply';
+
+  @override
+  String get aiModelDiagTools => 'Ledger Tool Calling';
+
+  @override
+  String get aiModelDiagThinking => 'Model Thinking';
+
+  @override
+  String get aiModelDiagVision => 'Image Recognition';
+
+  @override
+  String get aiModelDiagSpeech => 'Speech Recognition';
+
+  @override
+  String get aiModelDiagPass => 'Passed';
+
+  @override
+  String get aiModelDiagUnverified => 'Unverified';
+
+  @override
+  String get aiModelDiagUnavailable => 'Unavailable';
+
+  @override
+  String aiModelDiagLatency(String seconds) {
+    return 'First token received in $seconds s';
+  }
+
+  @override
+  String get aiModelDiagNoToolsNotice => 'Tool calling unverified. Plain chat works; verify before running ledger queries.';
+
+  @override
+  String get aiModelDiagNote => 'Tests only use synthetic data. Actual response speed depends on your network and model.';
+
+  @override
+  String get aiModelDiagRetest => 'Test Again';
+
+  @override
+  String get aiModelTagChatOnly => 'Text Only';
+
+  @override
+  String get aiModelTagPending => 'Pending';
+
+  @override
+  String get aiModelTagInUseTest => 'In Use · Tap to test';
+
+  @override
+  String get aiModelTagClickTest => 'Tap to test capabilities';
+
+  @override
+  String get aiChatSettingsTitle => 'Chat Settings';
+
+  @override
+  String get aiChatDefaultModelSection => 'Default Chat Model';
+
+  @override
+  String get aiChatLocalSlowSubtitle => 'Runs on-device; responses may be slower';
+
+  @override
+  String get aiChatCanCallTools => 'Supports ledger tools';
+
+  @override
+  String get aiChatOnlyPlainChat => 'Plain chat only';
+
+  @override
+  String get aiThinkingTitle => 'Model Thinking';
+
+  @override
+  String get aiThinkingOff => 'Off';
+
+  @override
+  String get aiThinkingFollowModel => 'Follow Model';
+
+  @override
+  String get aiThinkingOn => 'On';
+
+  @override
+  String get aiThinkingFastLabel => 'Fast';
+
+  @override
+  String get aiThinkingModelDefaultLabel => 'Model Default';
+
+  @override
+  String get aiThinkingActiveLabel => 'Thinking';
+
+  @override
+  String get aiThinkingNotAdjustable => 'Not Adjustable';
+
+  @override
+  String get aiThinkingUnsupportedSubtitle => 'Not adjustable on this model';
+
+  @override
+  String get aiThinkingFixedOnSubtitle => 'Thinking is always enabled on this model';
+
+  @override
+  String get aiThinkingOffSubtitle => 'Prioritize speed for everyday queries';
+
+  @override
+  String get aiThinkingOnSubtitle => 'Complex questions may take longer';
+
+  @override
+  String get aiThinkingOffDesc => 'Disables extra reasoning. Best for everyday bookkeeping and quick lookups.';
+
+  @override
+  String get aiThinkingFollowDesc => 'Uses the provider\'s default behavior, which may enable thinking.';
+
+  @override
+  String get aiThinkingOnDesc => 'Better for complex financial reviews; may increase wait time and cost.';
+
+  @override
+  String get aiThinkingDepthNote => 'Only adjusts model reasoning. The number of ledger query rounds is controlled by Execution Depth.';
+
+  @override
+  String get aiThinkingEffortTitle => 'Thinking Effort';
+
+  @override
+  String get aiThinkingEffortSubtitle => 'Applies only when thinking is enabled';
+
+  @override
+  String get aiThinkingEffortLow => 'Low';
+
+  @override
+  String get aiThinkingEffortHigh => 'High';
+
+  @override
+  String get aiThinkingEffortMax => 'Max';
+
+  @override
+  String get aiThinkingBookkeepingTitle => 'Text Bookkeeping Thinking Mode';
+
+  @override
+  String get aiThinkingBookkeepingSubtitle => 'For quick text, notifications, and post-transcription extraction';
+
+  @override
+  String get aiChatOnceTip => 'Temporarily switch model or thinking mode above the input bar—affects only your next message.';
+
+  @override
+  String get aiChatOnceTitle => 'Next Message Only';
+
+  @override
+  String get aiChatOnceNote => 'Reverts to your defaults after sending. Bookkeeping models stay unchanged.';
+
+  @override
+  String get aiChatOncePrefix => 'Once · ';
+
+  @override
+  String get aiChatOnceApply => 'Use Once';
+
+  @override
+  String get aiChatOnceReset => 'Reset to Default';
+
+  @override
+  String get aiChatOnceSettingsLabel => 'This Message';
+
+  @override
+  String get aiChatSpeedBannerText => 'On-device replies may be slow. You can choose a separate chat model.';
+
+  @override
+  String get aiChatSpeedBannerAction => 'Settings';
+
+  @override
+  String get aiContextWindowTitle => 'Conversation History';
+
+  @override
+  String get aiContextWindowSubtitle => 'Controls how much past chat is sent with each question';
+
+  @override
+  String get aiContextWindowNote => 'Only controls sent context; local messages are never deleted. Auto mode compresses longer chats.';
+
+  @override
+  String get aiContextWindowOnlyCurrent => 'Current Only';
+
+  @override
+  String get aiContextWindowLast3 => 'Last 3 Turns';
+
+  @override
+  String get aiContextWindowLast6 => 'Last 6 Turns';
+
+  @override
+  String get aiContextWindowAuto => 'Auto';
+
+  @override
+  String get aiGenOptionsTitle => 'Generation Options';
+
+  @override
+  String get aiGenOptionsSubtitle => 'Streaming, reply length, and timeout';
+
+  @override
+  String get aiGenOptionsNote => 'Applies only to future chat replies. Unsupported options are hidden automatically.';
+
+  @override
+  String get aiGenStreamTitle => 'Streaming Output';
+
+  @override
+  String get aiGenStreamSubtitle => 'Display text incrementally as it generates when supported';
+
+  @override
+  String get aiGenMaxTokensTitle => 'Max Final Reply · Tokens';
+
+  @override
+  String get aiGenTimeoutTitle => 'Response Timeout';
+
+  @override
+  String aiGenTimeoutSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get aiGenTimeoutNote => 'Auto timeout is recommended for extended thinking and on-device inference. Too short a limit may cut replies off.';
+
+  @override
+  String get aiChatBookkeepingScopeNote => 'Bookkeeping requests made in chat use the chat model. Quick bookkeeping is configured separately.';
+
+  @override
+  String get aiChatRunBackgroundHint => 'Continues if you leave this chat; come back anytime to view the result.';
+
+  @override
+  String get aiChatRunBackHome => 'Back to Home';
+
+  @override
+  String get aiChatRunViewTasks => 'View Tasks';
+
+  @override
+  String get aiChatRunReturnToChat => 'Return to Chat';
+
+  @override
+  String get aiChatRunGoConfirm => 'Review';
+
+  @override
+  String get aiChatRunViewAnswer => 'View Answer';
+
+  @override
+  String get aiChatRunStopAction => 'Stop';
+
+  @override
+  String get aiChatRunRetryAction => 'Regenerate';
+
+  @override
+  String get aiChatRunStatusRunning => 'Generating answer';
+
+  @override
+  String get aiChatRunStatusDone => 'Answer ready';
+
+  @override
+  String get aiChatRunStatusWait => '1 bookkeeping entry to confirm';
+
+  @override
+  String get aiChatRunStatusStopped => 'Answer stopped';
+
+  @override
+  String get aiChatRunStatusInterrupted => 'Interrupted · tap to regenerate';
+
+  @override
+  String get aiChatRunStatusFailed => 'Failed · tap to regenerate';
+
+  @override
+  String get aiChatRunStoppedNotice => 'Stopped. Content received so far has been kept.';
+
+  @override
+  String get aiChatRunInterruptedNotice => 'Task interrupted. Your question and partial answer were kept and will not be resent automatically.';
+
+  @override
+  String get aiChatRunWriteWaitNote => 'Stays pending if you leave and will never be saved automatically.';
+
+  @override
+  String get aiChatRunOsKillNote => 'If the system suspends or terminates the app, unfinished answers will be marked interrupted.';
+
+  @override
+  String get aiChatRunClearActiveConfirm => 'An answer is currently generating in this conversation. Clearing will stop the task. Continue?';
+
+  @override
+  String aiChatRunPrivacySummary(String ledger) {
+    return 'AI Assistant · $ledger';
+  }
+
+  @override
+  String get annualSpecialBadge => 'New Year Special';
+
+  @override
+  String get annualSpecialReplayBadge => '3D Replay';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return 'Launch $year 3D orbit journey';
+  }
+
+  @override
+  String get annualSpecialSubtitle => 'Revisit your year in 3D with music and a star map';
+
+  @override
+  String get annualSpecialAction => 'Explore';
+
+  @override
+  String get annualReportPreferences => 'Annual report preferences';
 }

@@ -1,5 +1,16 @@
 import 'dart:io';
+import 'package:beecount/agent/runtime/agent_execution_settings.dart';
+import 'package:beecount/ai/core/ai_extraction_context.dart';
+import 'package:beecount/ai/privacy/ai_privacy_consent.dart';
+import 'package:beecount/ai/providers/ai_provider_config.dart';
+import 'package:beecount/ai/providers/ai_provider_manager.dart';
+import 'package:beecount/pages/ai/chat/widgets/agent_write_confirmation.dart';
+import 'package:beecount/providers/ai_config_providers.dart';
 import 'package:beecount/providers/font_scale_provider.dart';
+import 'package:beecount/services/ai/ai_chat_request_options.dart';
+import 'package:beecount/services/ai/ai_chat_run_manager.dart';
+import 'package:beecount/services/ai/task_center/ai_task_background_bridge.dart';
+import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -15,8 +26,11 @@ import 'package:beecount/agent/tools/local_agent_tools.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/pages/ai/ai_chat_page.dart';
+import 'package:beecount/pages/ai/chat/bindings/ai_chat_controls.dart';
+import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
 import 'package:beecount/providers/database_providers.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
@@ -26,7 +40,7 @@ import 'package:beecount/services/billing/bill_creation_service.dart';
 import 'package:beecount/pages/ai/chat/bindings/agent_execution_timeline.dart';
 import 'package:beecount/pages/ai/chat/widgets/agent_markdown_text.dart';
 import 'package:beecount/pages/ai/chat/widgets/bill_card_widget.dart';
-import 'package:drift/drift.dart' hide Column, isNull;
+import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1334,6 +1348,1165 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });
+
+  ProviderContainer createLifecycleContainer({
+    core.AgentModel? model,
+    AiExtractionEngine? extractionEngine,
+    double scale = 1,
+    bool? configured,
+    ResolvedAIModelSelection? resolvedSelection,
+    List<Override> extraOverrides = const [],
+  }) {
+    final memory = LocalAgentMemoryRepository(database);
+    final bookkeeper = AiBookkeeper(
+      repository: repository,
+      engine: extractionEngine ?? const DefaultAiExtractionEngine(),
+      persister: BillCreationService(repository),
+    );
+    final chatService = AIChatService(
+      repo: repository,
+      agentFacade: AgentAppFacade(
+        model: model,
+        conversationHistoryLoader: (id) async =>
+            (await repository.watchMessages(id).first)
+                .map((row) =>
+                    <String, Object?>{'role': row.role, 'content': row.content})
+                .toList(),
+        memoryRepository: memory,
+        toolGateway: BeeCountLocalAgentToolGateway(
+          repository: repository,
+          database: database,
+          bookkeeper: bookkeeper,
+          memoryRepository: memory,
+        ),
+        permissionStore: SharedPreferencesAgentToolPermissionStore(
+          getPreferences: SharedPreferences.getInstance,
+        ),
+      ),
+    );
+    return ProviderContainer(
+      overrides: [
+        customFontScaleProvider.overrideWith((ref) => scale),
+        databaseProvider.overrideWithValue(database),
+        repositoryProvider.overrideWithValue(repository),
+        aiChatServiceProvider.overrideWithValue(chatService),
+        aiTaskBackgroundBridgeProvider.overrideWithValue(
+          AiTaskBackgroundBridge(enabled: false),
+        ),
+        if (configured != null || model != null)
+          aiChatTextModelConfiguredProvider.overrideWith(
+            (ref) async => configured ?? true,
+          ),
+        if (resolvedSelection != null)
+          aiResolvedSceneSelectionProvider(AICapabilityType.chat).overrideWith(
+            (ref) async => resolvedSelection,
+          ),
+        ...extraOverrides,
+      ],
+    );
+  }
+
+  Widget wrapWithContainer(
+    ProviderContainer container, {
+    required Widget home,
+    double scale = 1,
+    Brightness brightness = Brightness.light,
+    Locale locale = const Locale('zh'),
+    List<NavigatorObserver> navigatorObservers = const [],
+  }) {
+    return UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: locale,
+        navigatorObservers: navigatorObservers,
+        theme: beeTheme(brightness: brightness),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home,
+      ),
+    );
+  }
+
+  testWidgets('离开 AI 对话页不中断流式回答，后台完成仅写库一次且标记未读，重进后可见并清除未读',
+      (tester) async {
+    await repository.createLedger(name: '退出保活');
+    final model = _StreamingQueryModel();
+    addTearDown(() {
+      if (!model.answer.isCompleted) {
+        model.answer.complete(const core.AgentTurn.finalText('兜底回答'));
+      }
+    });
+    final container = createLifecycleContainer(model: model);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      wrapWithContainer(container, home: const _NavigatorChatShell()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPage), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () =>
+          model.answeringRequest != null &&
+          find.byKey(const ValueKey('agent-live-answer')).evaluate().isNotEmpty,
+    );
+
+    final runManager = container.read(aiChatRunManagerProvider);
+    final conversationId = container.read(currentConversationIdProvider)!;
+    final activeBeforePop = runManager.activeRunForConversation(conversationId);
+    expect(activeBeforePop, isNotNull);
+    expect(activeBeforePop!.status, AiChatRunStatus.running);
+    final runId = activeBeforePop.runId;
+
+    // 离开 AI 对话页（Navigator pop）时运行保持 running，不得标记 cancelled
+    await tester.tap(find.byKey(const ValueKey('agent-chat-back')));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AIChatPage), findsNothing);
+    expect(find.byKey(const ValueKey('open-ai-chat')), findsOneWidget);
+    expect(runManager.isConversationAttached(conversationId), isFalse);
+    expect(
+      runManager.activeRunForConversation(conversationId)?.status,
+      AiChatRunStatus.running,
+    );
+    expect(runManager.runById(runId)?.status, AiChatRunStatus.running);
+    final dbRunWhileAway = await (database.select(database.agentRuns)
+          ..where((r) => r.runId.equals(runId)))
+        .getSingle();
+    expect(dbRunWhileAway.status, 'running');
+    expect(dbRunWhileAway.status, isNot('cancelled'));
+
+    // 离页期间模型完成输出 -> 落库一次且标记 unread == true
+    model.answer.complete(const core.AgentTurn.finalText('后台完成回答：本月支出 0 元。'));
+    final finished = await tester.runAsync(() => runManager.waitForRun(runId));
+    await tester.pumpAndSettle();
+
+    expect(finished, isNotNull);
+    expect(finished!.status, AiChatRunStatus.completed);
+    expect(finished.unread, isTrue);
+    expect(runManager.runById(runId)?.unread, isTrue);
+    expect(runManager.summary.completedUnreadCount, 1);
+
+    final assistantMessagesAfterComplete =
+        await (database.select(database.messages)
+              ..where((m) =>
+                  m.conversationId.equals(conversationId) &
+                  m.role.equals('assistant')))
+            .get();
+    expect(assistantMessagesAfterComplete, hasLength(1));
+    expect(assistantMessagesAfterComplete.single.content, '后台完成回答：本月支出 0 元。');
+
+    // 重新进入 AI 对话页 -> 展示已完成回答并清除未读，不重复落库
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AIChatPage), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) =>
+          w is AgentMarkdownText && w.data == '后台完成回答：本月支出 0 元。'),
+      findsOneWidget,
+    );
+    expect(runManager.runById(runId)?.unread, isFalse);
+    expect(runManager.summary.completedUnreadCount, 0);
+    final assistantMessagesAfterReopen =
+        await (database.select(database.messages)
+              ..where((m) =>
+                  m.conversationId.equals(conversationId) &
+                  m.role.equals('assistant')))
+            .get();
+    expect(assistantMessagesAfterReopen, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('待确认记账离开聊天页不自动入账，重进后仍可见确认卡且仅可批准一次',
+      (tester) async {
+    final ledgerId = await repository.createLedger(name: '待确认保活');
+    await repository.createCategory(name: '餐饮', kind: 'expense');
+    final engine = _StubBookkeepingExtractionEngine(
+      bills: [
+        BillInfo(
+          amount: -28,
+          type: BillType.expense,
+          category: '餐饮',
+          time: DateTime(2026, 12, 28, 12, 30),
+          note: '午餐',
+        ),
+      ],
+    );
+    final model = _BookingMessageModel();
+    final container = createLifecycleContainer(
+      model: model,
+      extractionEngine: engine,
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      wrapWithContainer(container, home: const _NavigatorChatShell()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+
+    const prompt = '午餐花了 28 元，现金付的';
+    await tester.enterText(find.byType(TextField).first, prompt);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () => find.byType(AgentWriteConfirmation).evaluate().isNotEmpty,
+    );
+
+    final runManager = container.read(aiChatRunManagerProvider);
+    final conversationId = container.read(currentConversationIdProvider)!;
+    final pendingRun = runManager.activeRunForConversation(conversationId);
+    expect(pendingRun, isNotNull);
+    expect(pendingRun!.status, AiChatRunStatus.awaitingConfirmation);
+    expect(
+      pendingRun.pendingAuthorization?.toolName,
+      'record_transaction_from_text',
+    );
+    final runId = pendingRun.runId;
+    expect(await database.select(database.transactions).get(), isEmpty);
+
+    // 处于 awaitingConfirmation 时离开页面
+    await tester.tap(find.byKey(const ValueKey('agent-chat-back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPage), findsNothing);
+
+    // 停留等待确认不会超时自动入账
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      runManager.activeRunForConversation(conversationId)?.status,
+      AiChatRunStatus.awaitingConfirmation,
+    );
+    expect(
+      runManager
+          .activeRunForConversation(conversationId)
+          ?.pendingAuthorization
+          ?.toolName,
+      'record_transaction_from_text',
+    );
+    expect(await database.select(database.transactions).get(), isEmpty);
+    expect(engine.extractCalls, 0);
+
+    // 重新打开 AI 对话页，确认卡片仍在且可批准一次
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AgentWriteConfirmation), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-write-confirm')), findsOneWidget);
+    expect(
+      find.text(AppLocalizationsZh().aiChatRunWriteWaitNote),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('agent-write-confirm')),
+    );
+    await tester.tap(find.byKey(const ValueKey('agent-write-confirm')));
+    final finished = await tester.runAsync(() => runManager.waitForRun(runId));
+    await tester.pumpAndSettle();
+
+    expect(finished?.status, AiChatRunStatus.completed);
+    expect(find.byType(AgentWriteConfirmation), findsNothing);
+    expect(find.byType(BillCardWidget), findsOneWidget);
+
+    final txs = await database.select(database.transactions).get();
+    expect(txs, hasLength(1));
+    expect(txs.single.ledgerId, ledgerId);
+    expect(txs.single.amount, closeTo(28, 0.001));
+    expect(engine.extractCalls, 1);
+
+    // 无法二次批准同一授权
+    expect(
+      runManager.resolveAuthorization(
+        runId,
+        AgentToolAuthorizationChoice.allowOnce,
+        currentLedgerId: ledgerId,
+      ),
+      isFalse,
+    );
+    expect(await database.select(database.transactions).get(), hasLength(1));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('输入栏快捷切换打开「仅下一条消息」并应用单次覆盖，发送入队后恢复默认',
+      (tester) async {
+    final l = AppLocalizationsZh();
+    const dsGrantKey = 'chat|deepseek|https://api.deepseek.com';
+    SharedPreferences.setMockInitialValues({
+      'ai_privacy_consent_version': 1,
+      AiPrivacyConsentStore.sceneGrantsPrefsKey: jsonEncode({
+        dsGrantKey: {
+          'scene': 'chat',
+          'providerId': 'deepseek',
+          'endpoint': 'https://api.deepseek.com',
+          'grantedAt': '2026-12-01T00:00:00.000Z',
+        },
+      }),
+      'ai_capability_binding_v2': jsonEncode({
+        'chatProviderId': 'deepseek',
+        'chatModelId': 'deepseek-chat',
+        'textProviderId': 'deepseek',
+        'textModelId': 'deepseek-chat',
+      }),
+      'ai_providers_v2': jsonEncode([
+        {
+          'id': 'deepseek',
+          'name': 'DeepSeek',
+          'templateId': 'deepseek',
+          'apiKey': 'offline-ds-key',
+          'baseUrl': 'https://api.deepseek.com',
+          'textModel': 'deepseek-chat',
+          'savedModels': [
+            {
+              'id': 'deepseek-chat',
+              'displayName': 'DeepSeek Chat',
+              'capabilities': ['text', 'chatTools', 'thinking'],
+              'thinkingControl': 'toggle',
+              'verified': true,
+            },
+          ],
+        },
+        {
+          'id': 'aliyun_bailian',
+          'name': '阿里云百炼',
+          'templateId': 'aliyun_bailian',
+          'apiKey': 'offline-qwen-key',
+          'baseUrl': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+          'textModel': 'qwen-plus',
+          'savedModels': [
+            {
+              'id': 'qwen-plus',
+              'displayName': 'Qwen Plus',
+              'capabilities': ['text', 'chatTools', 'thinking'],
+              'thinkingControl': 'toggle',
+              'verified': true,
+            },
+          ],
+        },
+      ]),
+    });
+
+    await repository.createLedger(name: '快捷切换');
+    final model = _StreamingQueryModel();
+    addTearDown(() {
+      if (!model.answer.isCompleted) {
+        model.answer.complete(const core.AgentTurn.finalText('已完成'));
+      }
+    });
+    final container = createLifecycleContainer(model: model, configured: true);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      wrapWithContainer(container, home: const AIChatPage()),
+    );
+    await tester.pumpAndSettle();
+
+    final quickBar = find.byKey(const ValueKey('chat-composer-quick-bar'));
+    final modelChip = find.byKey(const ValueKey('chat-quick-model-chip'));
+    final thinkingChip = find.byKey(const ValueKey('chat-quick-thinking-chip'));
+    expect(quickBar, findsOneWidget);
+    expect(modelChip, findsOneWidget);
+    expect(thinkingChip, findsOneWidget);
+    expect(
+      find.descendant(of: modelChip, matching: find.text('DeepSeek Chat')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: thinkingChip,
+        matching: find.text(l.aiThinkingModelDefaultLabel),
+      ),
+      findsOneWidget,
+    );
+
+    // 1. 点击模型芯片选择一次性的其他模型（跨服务商需仅本次授权）
+    await tester.tap(modelChip);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('scene-model-aliyun_bailian-qwen-plus')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-scene-consent-agree')));
+    await tester.pumpAndSettle();
+
+    final runManager = container.read(aiChatRunManagerProvider);
+    final conversationId = container.read(currentConversationIdProvider)!;
+    expect(
+      find.descendant(
+        of: modelChip,
+        matching: find.text('${l.aiChatOncePrefix}Qwen Plus'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      runManager.nextOverrideFor(conversationId)?.selection.modelId,
+      'qwen-plus',
+    );
+    // 默认聊天场景绑定保持不变
+    expect(
+      (await AIProviderManager.resolveSceneSelection(AICapabilityType.chat))
+          ?.modelId,
+      'deepseek-chat',
+    );
+
+    // 2. 点击思考芯片打开「仅下一条消息」面板，切换思考模式并应用
+    await tester.tap(thinkingChip);
+    await tester.pumpAndSettle();
+    expect(find.text(l.aiChatOnceTitle), findsOneWidget);
+    expect(find.text(l.aiChatOnceNote), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-once-pick-model')), findsOneWidget);
+
+    await tester.tap(find.text(l.aiThinkingOn));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-once-apply')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.aiChatOnceTitle), findsNothing);
+    expect(
+      find.descendant(
+        of: modelChip,
+        matching: find.text('${l.aiChatOncePrefix}Qwen Plus'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: thinkingChip,
+        matching: find.text(l.aiThinkingActiveLabel),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      runManager.nextOverrideFor(conversationId)?.thinkingMode,
+      AgentThinkingMode.on,
+    );
+
+    // 3. 发送消息入队后，一次性覆盖立即消耗并恢复默认
+    await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(tester, () => model.answeringRequest != null);
+
+    expect(runManager.nextOverrideFor(conversationId), isNull);
+    final activeRun = runManager.activeRunForConversation(conversationId);
+    expect(activeRun, isNotNull);
+    expect(activeRun!.isOneOff, isTrue);
+    expect(activeRun.modelId, 'qwen-plus');
+    expect(activeRun.thinkingMode, AgentThinkingMode.on);
+    final runId = activeRun.runId;
+
+    model.answer.complete(const core.AgentTurn.finalText('单次切换后的回答。'));
+    await tester.runAsync(() => runManager.waitForRun(runId));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: modelChip, matching: find.text('DeepSeek Chat')),
+      findsOneWidget,
+    );
+    expect(find.textContaining(l.aiChatOncePrefix), findsNothing);
+    expect(
+      find.descendant(
+        of: thinkingChip,
+        matching: find.text(l.aiThinkingModelDefaultLabel),
+      ),
+      findsOneWidget,
+    );
+    final savedReply = (await (database.select(database.messages)
+              ..where((m) =>
+                  m.conversationId.equals(conversationId) &
+                  m.role.equals('assistant')))
+            .get())
+        .single;
+    final replyMeta = jsonDecode(savedReply.metadata!) as Map<String, dynamic>;
+    expect(replyMeta['modelId'], 'qwen-plus');
+    expect(replyMeta['thinkingMode'], 'on');
+    expect(replyMeta['isOneOff'], isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('本机模型聊天场景渲染速度轻提示横幅并支持关闭', (tester) async {
+    final l = AppLocalizationsZh();
+    await repository.createLedger(name: '本机轻提示');
+    final onDeviceSelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig.onDevice('Qwen3.5 2B'),
+      modelId: 'Qwen3.5 2B',
+    );
+    final container = createLifecycleContainer(
+      configured: true,
+      resolvedSelection: onDeviceSelection,
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      wrapWithContainer(container, home: const AIChatPage()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('chat-speed-banner')), findsOneWidget);
+    expect(find.text(l.aiChatSpeedBannerText), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('chat-speed-banner-action')),
+      findsOneWidget,
+    );
+    expect(find.text(l.aiChatSpeedBannerAction), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('chat-speed-banner-dismiss')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('chat-speed-banner')), findsNothing);
+    expect(find.text(l.aiChatSpeedBannerText), findsNothing);
+    expect(
+      find.byKey(const ValueKey('chat-composer-quick-bar')),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('320px 窄屏深色 1.4x 字号下 AI 对话页及输入栏快捷切换无溢出',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await repository.createLedger(name: '窄屏验收');
+    final convId = await repository.createConversation(
+      ConversationsCompanion.insert(title: const Value('窄屏会话')),
+    );
+    await repository.createMessage(
+      MessagesCompanion.insert(
+        conversationId: convId,
+        role: 'user',
+        content: '帮我看看本月开销',
+        messageType: 'text',
+      ),
+    );
+    await repository.createMessage(
+      MessagesCompanion.insert(
+        conversationId: convId,
+        role: 'assistant',
+        content: '本月支出情况稳定，餐饮占比最高。',
+        messageType: 'text',
+      ),
+    );
+
+    // 1. 本机模型（同时展示速度提示横幅 + 快捷栏）
+    final onDeviceSelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig.onDevice('Qwen3.5 2B'),
+      modelId: 'Qwen3.5 2B',
+    );
+    final localContainer = createLifecycleContainer(
+      scale: 1.4,
+      configured: true,
+      resolvedSelection: onDeviceSelection,
+    );
+    addTearDown(localContainer.dispose);
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        localContainer,
+        home: const AIChatPage(),
+        scale: 1.4,
+        brightness: Brightness.dark,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-speed-banner')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('chat-composer-quick-bar')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    // 2. 长模型名 + 仅本次覆盖 + 思考强度（简中 / 繁中 / 英文）
+    final longEffortProvider = AIServiceProviderConfig(
+      id: 'deepseek',
+      name: 'DeepSeek',
+      templateId: 'deepseek',
+      apiKey: 'offline-key',
+      baseUrl: 'https://api.deepseek.com',
+      textModel: 'deepseek-chat',
+      savedModels: const [
+        AIModelEntry(
+          id: 'deepseek-chat',
+          displayName: 'DeepSeek Chat Ultra Long Model Name',
+          capabilities: {
+            AIModelCapability.text,
+            AIModelCapability.chatTools,
+            AIModelCapability.thinking,
+          },
+          thinkingControl: AIModelThinkingControl.effortLevels,
+          supportedEfforts: AIThinkingEffort.values,
+          verified: true,
+        ),
+      ],
+      createdAt: DateTime.utc(2026),
+    );
+    final cloudSelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: longEffortProvider,
+      modelId: 'deepseek-chat',
+      modelEntry: longEffortProvider.findSavedModel('deepseek-chat'),
+    );
+
+    // 2. 长模型名 + 仅本次覆盖（简中 / 繁中含思考强度；英文验证快速模式与面板）
+    for (final (locale, mode) in const [
+      (Locale('zh'), AgentThinkingMode.on),
+      (
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        AgentThinkingMode.on,
+      ),
+      (Locale('en'), AgentThinkingMode.off),
+    ]) {
+      final cloudContainer = createLifecycleContainer(
+        scale: 1.4,
+        configured: true,
+        resolvedSelection: cloudSelection,
+      );
+      addTearDown(cloudContainer.dispose);
+      cloudContainer.read(aiChatRunManagerProvider).setNextOverride(
+            convId,
+            AiChatNextMessageOverride(
+              selection: cloudSelection,
+              thinkingMode: mode,
+              thinkingEffort: AIThinkingEffort.max,
+            ),
+          );
+
+      await tester.pumpWidget(
+        wrapWithContainer(
+          cloudContainer,
+          home: const AIChatPage(),
+          scale: 1.4,
+          brightness: Brightness.dark,
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('chat-composer-quick-bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('chat-quick-model-chip')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('chat-quick-thinking-chip')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // 打开「仅下一条消息」面板同样无溢出
+      await tester.tap(find.byKey(const ValueKey('chat-quick-thinking-chip')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      '聊天页打开任务中心时进入遮挡态(detach)，期间完成标记未读并发提醒，点返回对话仅 pop 回到原聊天页不叠栈',
+      (tester) async {
+    await repository.createLedger(name: '遮挡态验收');
+    final model = _StreamingQueryModel();
+    addTearDown(() {
+      if (!model.answer.isCompleted) {
+        model.answer.complete(const core.AgentTurn.finalText('兜底完成'));
+      }
+    });
+    final container = createLifecycleContainer(model: model);
+    addTearDown(container.dispose);
+
+    final routeObserver = container.read(aiChatRouteObserverProvider);
+    final runManager = container.read(aiChatRunManagerProvider);
+    final toasts = <AiChatBackgroundToastEvent>[];
+    final toastSub = runManager.toastEvents.listen(toasts.add);
+    addTearDown(toastSub.cancel);
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container,
+        home: const _NavigatorChatShell(),
+        navigatorObservers: [routeObserver],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPage), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () =>
+          model.answeringRequest != null &&
+          find
+              .byKey(const ValueKey('chat-run-view-tasks'))
+              .evaluate()
+              .isNotEmpty,
+    );
+
+    final conversationId = container.read(currentConversationIdProvider)!;
+    final activeRun = runManager.activeRunForConversation(conversationId)!;
+    expect(runManager.isConversationAttached(conversationId), isTrue);
+
+    // 从聊天页点击「查看任务」打开任务中心 -> 底层聊天页应 detach
+    await tester.ensureVisible(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.tap(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+    expect(runManager.isConversationAttached(conversationId), isFalse);
+
+    // 在任务中心停留期间任务完成 -> 必须标 unread 且发提醒 toast
+    model.answer.complete(const core.AgentTurn.finalText('任务中心期间完成的回答。'));
+    final done =
+        await tester.runAsync(() => runManager.waitForRun(activeRun.runId));
+    await tester.pumpAndSettle();
+
+    expect(done?.status, AiChatRunStatus.completed);
+    expect(done?.unread, isTrue);
+    expect(runManager.summary.completedUnreadCount, 1);
+    expect(
+      toasts.any((e) =>
+          e.runId == activeRun.runId && e.status == AiChatRunStatus.completed),
+      isTrue,
+    );
+
+    // 切到「已处理」点击「查看回答」-> 仅 pop 回原聊天页，绝不叠推第二个 AIChatPage
+    final l = AppLocalizationsZh();
+    await tester.tap(find.text('${l.aiTaskTabDone} 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('chat-run-open-${activeRun.runId}')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+    expect(runManager.isConversationAttached(conversationId), isTrue);
+    expect(runManager.runById(activeRun.runId)?.unread, isFalse);
+    expect(runManager.summary.completedUnreadCount, 0);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      '任务中心遮挡期触发工具授权不越层弹窗，返回仅弹单层授权，外部停止自动关窗；跨账本失败重置后切回可重弹',
+      (tester) async {
+    final ledger1 = await repository.createLedger(name: '主账本');
+    final ledger2 = await repository.createLedger(name: '次账本');
+    final l = AppLocalizationsZh();
+
+    // 场景 1：聊天页 -> 任务中心遮挡 -> 触发 save_explicit_memory 授权 -> 返回仅弹单层 -> 外部 stopRun 自动关窗
+    final gate = Completer<void>();
+    final memModel = _GatedMemoryToolModel(gate: gate);
+    final container = createLifecycleContainer(model: memModel);
+    addTearDown(container.dispose);
+
+    final routeObserver = container.read(aiChatRouteObserverProvider);
+    final runManager = container.read(aiChatRunManagerProvider);
+    final toasts = <AiChatBackgroundToastEvent>[];
+    final toastSub = runManager.toastEvents.listen(toasts.add);
+    addTearDown(toastSub.cancel);
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container,
+        home: const _NavigatorChatShell(),
+        navigatorObservers: [routeObserver],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open-ai-chat')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '请记住我每周五吃火锅');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('chat-run-view-tasks'))
+          .evaluate()
+          .isNotEmpty,
+    );
+
+    final convId = container.read(currentConversationIdProvider)!;
+    final runId = runManager.activeRunForConversation(convId)!.runId;
+
+    // 打开任务中心遮挡聊天页
+    await tester.ensureVisible(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.tap(find.byKey(const ValueKey('chat-run-view-tasks')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AiTaskCenterPage), findsOneWidget);
+    expect(runManager.isConversationAttached(convId), isFalse);
+
+    // 释放门闸：任务进入 awaitingConfirmation（save_explicit_memory）
+    gate.complete();
+    await _pumpUntil(
+      tester,
+      () =>
+          runManager.runById(runId)?.status ==
+          AiChatRunStatus.awaitingConfirmation,
+    );
+    await tester.pump();
+
+    // 在任务中心期间绝不越层弹出授权对话框，且发出待确认提醒
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(
+      toasts.any((e) =>
+          e.runId == runId &&
+          e.status == AiChatRunStatus.awaitingConfirmation),
+      isTrue,
+    );
+
+    // 切到待确认并点「去确认」-> pop 回到既有聊天页，仅弹出一层授权弹窗
+    await tester.tap(find.text('${l.aiTaskTabPending} 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('chat-run-open-$runId')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AiTaskCenterPage), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    // 外部停止运行 -> 已打开的陈旧授权弹窗自动关闭，聊天页仍保持挂载
+    unawaited(runManager.stopRun(runId));
+    await _pumpUntil(
+      tester,
+      () =>
+          runManager.runById(runId)?.status == AiChatRunStatus.stopped &&
+          find.text(l.agentAuthorizationTitle).evaluate().isEmpty,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(find.byType(AIChatPage), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    // 场景 2：账本变化导致 resolveAuthorization 返回 false 后重置 _dialogAuthId，切回原账本能再次唤起弹窗
+    final gate2 = Completer<void>()..complete();
+    final memModel2 = _GatedMemoryToolModel(gate: gate2);
+    final container2 = createLifecycleContainer(model: memModel2);
+    addTearDown(container2.dispose);
+    container2.read(currentLedgerIdProvider.notifier).state = ledger1;
+
+    await tester.pumpWidget(
+      wrapWithContainer(
+        container2,
+        home: const AIChatControls(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, '请记住我喜欢喝美式');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await _pumpUntil(
+      tester,
+      () => find.text(l.agentAuthorizationTitle).evaluate().isNotEmpty,
+    );
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    final runManager2 = container2.read(aiChatRunManagerProvider);
+    final conv2 = container2.read(currentConversationIdProvider)!;
+    final run2Id = runManager2.activeRunForConversation(conv2)!.runId;
+
+    // 弹窗打开期间切换账本 -> 点击允许一次将因跨账本校验返回 false 并重置 _dialogAuthId
+    container2.read(currentLedgerIdProvider.notifier).state = ledger2;
+    await tester.pump();
+    await tester.tap(find.text(l.agentAuthorizationAllowOnce));
+    await tester.pumpAndSettle();
+
+    // 在 ledger2 上不重复死循环弹窗，授权仍处于挂起状态
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+    expect(
+      runManager2.runById(run2Id)?.pendingAuthorization,
+      isNotNull,
+    );
+
+    // 切回原账本 ledger1 -> 弹窗可再次唤起并成功批准
+    container2.read(currentLedgerIdProvider.notifier).state = ledger1;
+    await tester.pumpAndSettle();
+    expect(find.text(l.agentAuthorizationTitle), findsOneWidget);
+
+    await tester.tap(find.text(l.agentAuthorizationAllowOnce));
+    final finished2 =
+        await tester.runAsync(() => runManager2.waitForRun(run2Id));
+    await tester.pumpAndSettle();
+    expect(finished2?.status, AiChatRunStatus.completed);
+    expect(find.text(l.agentAuthorizationTitle), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('本机模型实时运行头部在简中 / 繁中 / 英文下按语言渲染路由标签且剥离旧「本机 · 」前缀',
+      (tester) async {
+    final ledgerId = await repository.createLedger(name: '多语言本机头部');
+    final convId = await repository.createConversation(
+      ConversationsCompanion.insert(
+        ledgerId: Value(ledgerId),
+        title: const Value('本机会话'),
+      ),
+    );
+    final onDeviceSelection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: AIServiceProviderConfig.onDevice('Qwen3.5 0.8B'),
+      modelId: 'Qwen3.5 0.8B',
+    );
+
+    for (final (locale, expectedTag, expectNoSimplified) in [
+      (const Locale('zh'), AppLocalizationsZh().aiRouteLocalTag, false),
+      (
+        const Locale('zh', 'TW'),
+        AppLocalizationsZhTw().aiRouteLocalTag,
+        true,
+      ),
+      (const Locale('en'), AppLocalizationsEn().aiRouteLocalTag, true),
+    ]) {
+      final model = _StreamingQueryModel();
+      addTearDown(() {
+        if (!model.answer.isCompleted) {
+          model.answer.complete(const core.AgentTurn.finalText('ok'));
+        }
+      });
+      final container = createLifecycleContainer(
+        model: model,
+        configured: true,
+        resolvedSelection: onDeviceSelection,
+      );
+      addTearDown(container.dispose);
+
+      // 预置一条带历史旧前缀「本机 · Qwen3.5 0.8B」的活跃或终态快照测试剥离兼容性
+      await tester.pumpWidget(
+        wrapWithContainer(
+          container,
+          home: AIChatPage(initialConversationId: convId),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, '本月支出多少？');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await _pumpUntil(
+        tester,
+        () =>
+            model.answeringRequest != null &&
+            find.byKey(const ValueKey('agent-live-answer')).evaluate().isNotEmpty,
+      );
+
+      final liveHeader = find.byKey(const ValueKey('agent-live-answer'));
+      expect(
+        find.descendant(of: liveHeader, matching: find.text(expectedTag)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.text('Qwen3.5 0.8B')),
+        findsOneWidget,
+      );
+      if (expectNoSimplified) {
+        expect(
+          find.descendant(
+            of: liveHeader,
+            matching: find.textContaining('本机'),
+          ),
+          findsNothing,
+        );
+      }
+
+      final active = container
+          .read(aiChatRunManagerProvider)
+          .activeRunForConversation(convId);
+      if (active != null) {
+        unawaited(
+          container.read(aiChatRunManagerProvider).stopRun(active.runId),
+        );
+        await _pumpUntil(
+          tester,
+          () =>
+              container
+                  .read(aiChatRunManagerProvider)
+                  .runById(active.runId)
+                  ?.status ==
+              AiChatRunStatus.stopped,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+
+    // 同时验证历史已落库的旧前缀「本机 · Qwen3.5 0.8B」在繁中/英文 live 气泡头部被剥离
+    for (final (locale, expectedTag) in [
+      (const Locale('zh', 'TW'), AppLocalizationsZhTw().aiRouteLocalTag),
+      (const Locale('en'), AppLocalizationsEn().aiRouteLocalTag),
+    ]) {
+      final legacyConv = await repository.createConversation(
+        ConversationsCompanion.insert(
+          ledgerId: Value(ledgerId),
+          title: const Value('Legacy local header'),
+        ),
+      );
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'ai_privacy_consent_version': 1,
+        AiChatRunManager.activeRunsPrefsKey: jsonEncode([
+          AiChatRunRecord(
+            runId: 'legacy-header-${locale.languageCode}',
+            ledgerId: ledgerId,
+            ledgerName: 'Default Ledger',
+            conversationId: legacyConv,
+            userPrompt: 'Check monthly summary',
+            modelLabel: '本机 · Qwen3.5 0.8B',
+            isOnDevice: true,
+            status: AiChatRunStatus.stopped,
+            startedAt: now,
+            finishedAt: now,
+          ).toSnapshotJson(),
+        ]),
+      });
+      final legacyContainer = createLifecycleContainer(
+        configured: true,
+        resolvedSelection: onDeviceSelection,
+      );
+      addTearDown(legacyContainer.dispose);
+      await legacyContainer
+          .read(aiChatRunManagerProvider)
+          .recoverInterruptedRuns();
+
+      await tester.pumpWidget(
+        wrapWithContainer(
+          legacyContainer,
+          home: AIChatPage(initialConversationId: legacyConv),
+          locale: locale,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final liveHeader = find.byKey(const ValueKey('agent-live-answer'));
+      expect(liveHeader, findsOneWidget);
+      expect(
+        find.descendant(of: liveHeader, matching: find.text(expectedTag)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.text('Qwen3.5 0.8B')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: liveHeader, matching: find.textContaining('本机')),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+}
+
+final class _NavigatorChatShell extends StatelessWidget {
+  const _NavigatorChatShell();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: ElevatedButton(
+          key: const ValueKey('open-ai-chat'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AIChatPage()),
+          ),
+          child: const Text('打开 AI 助手'),
+        ),
+      ),
+    );
+  }
+}
+
+final class _StubBookkeepingExtractionEngine implements AiExtractionEngine {
+  _StubBookkeepingExtractionEngine({required this.bills});
+
+  final List<BillInfo> bills;
+  int extractCalls = 0;
+
+  @override
+  Future<AudioExtractionResult> extractFromAudio(
+    File audio,
+    AiExtractionContext ctx,
+  ) async =>
+      const AudioExtractionResult();
+
+  @override
+  Future<List<BillInfo>> extractFromImage(
+    File image,
+    AiExtractionContext ctx, {
+    String billGuard = '',
+  }) async =>
+      const [];
+
+  @override
+  Future<List<BillInfo>> extractFromText(
+    String text,
+    AiExtractionContext ctx, {
+    String billGuard = '',
+  }) async {
+    extractCalls++;
+    return bills;
+  }
+
+  @override
+  Future<String?> speechToText(File audio) async => null;
 }
 
 final class _StreamingQueryModel implements core.AgentModel {
@@ -1426,4 +2599,24 @@ final class _BookingMessageModel implements core.AgentModel {
                   arguments: {'sourceText': r.text, 'receiptOnly': true})
             ])
           : core.AgentFinalTextTurn(withQuery ? '已查询本期收支' : '操作已结束');
+}
+
+final class _GatedMemoryToolModel implements core.AgentModel {
+  _GatedMemoryToolModel({required this.gate});
+  final Completer<void> gate;
+
+  @override
+  Future<core.AgentTurn> nextTurn(core.AgentRequest r) async {
+    if (r.toolData.isEmpty) {
+      await gate.future;
+      return core.AgentTurn.toolCalls([
+        core.AgentToolCall(
+          id: 'mem-1',
+          name: 'save_explicit_memory',
+          arguments: const {'content': '每周五吃火锅'},
+        ),
+      ]);
+    }
+    return const core.AgentFinalTextTurn('已为你记住。');
+  }
 }

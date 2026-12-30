@@ -41,14 +41,20 @@ final class OpenAiCompatibleNativeToolTransport
     String? systemPrompt,
   }) : _delegate = core.OpenAiCompatibleNativeToolTransport(
           toolStream: toolStream ??
-              ({required messages, required tools, logTag}) =>
-                  AIProviderFactory.chatWithToolsStream(
-                    messages: messages,
-                    tools: tools,
-                    logTag: logTag,
-                    onDeviceSystemPrompt: systemPrompt ??
-                        AgentPromptBuilder.nativeOnDeviceSystemPrompt,
-                  ),
+              ({required messages, required tools, logTag}) {
+                final options = AIProviderManager.currentChatRequestOptions;
+                return AIProviderFactory.chatWithToolsStream(
+                  messages: messages,
+                  tools: tools,
+                  logTag: logTag,
+                  onDeviceSystemPrompt: systemPrompt ??
+                      AgentPromptBuilder.nativeOnDeviceSystemPrompt,
+                  requestOptions: options,
+                  thinkingMode: options?.thinkingMode,
+                  thinkingEffort: options?.thinkingEffort,
+                  generationOptions: options?.generationOptions,
+                );
+              },
           toolDefinitions: toolDefinitions ?? LocalAgentToolCatalog.definitions,
           systemPrompt: systemPrompt ?? AgentPromptBuilder.nativeSystemPrompt,
           logSink: _log,
@@ -93,29 +99,90 @@ final class NativeToolAgentModel
     AgentPromptBuilder promptBuilder = const AgentPromptBuilder(),
     Duration toolTurnTimeout = const Duration(seconds: 45),
     String? emptyFinalText,
-  }) : _delegate = core.NativeToolAgentModel(
-          transport: transport,
-          promptBuilder: (request) => AIProviderManager.isOnDeviceTextRequest()
-              ? promptBuilder.buildOnDevice(request)
-              : promptBuilder.buildNative(request),
-          ledgerScopedToolNames: _ledgerScopedTools,
-          toolTurnTimeout: toolTurnTimeout,
-          // 缺省按语言解析(测试可经 localeTestValue 固定),不再硬编码中文。
-          emptyFinalText: emptyFinalText ??
-              resolveAppLocalizations(null).agentEmptyFinalReply,
-        );
+  })  : _transport = transport,
+        _promptBuilder = promptBuilder,
+        _defaultToolTurnTimeout = toolTurnTimeout,
+        _emptyFinalText = emptyFinalText ??
+            resolveAppLocalizations(null).agentEmptyFinalReply {
+    _delegate = _createDelegate(
+      toolTurnTimeout: _defaultToolTurnTimeout,
+      maximumToolTurnDuration: const Duration(minutes: 2),
+    );
+  }
 
-  final core.NativeToolAgentModel _delegate;
+  final core.AgentNativeToolTransport _transport;
+  final AgentPromptBuilder _promptBuilder;
+  final Duration _defaultToolTurnTimeout;
+  final String _emptyFinalText;
+  late final core.NativeToolAgentModel _delegate;
+  final Map<String, core.NativeToolAgentModel> _runDelegates = {};
+
+  core.NativeToolAgentModel _createDelegate({
+    required Duration toolTurnTimeout,
+    required Duration maximumToolTurnDuration,
+  }) =>
+      core.NativeToolAgentModel(
+        transport: _transport,
+        promptBuilder: (request) => _isOnDeviceRequest()
+            ? _promptBuilder.buildOnDevice(request)
+            : _promptBuilder.buildNative(request),
+        ledgerScopedToolNames: _ledgerScopedTools,
+        toolTurnTimeout: toolTurnTimeout,
+        maximumToolTurnDuration: maximumToolTurnDuration,
+        // 缺省按语言解析(测试可经 localeTestValue 固定),不再硬编码中文。
+        emptyFinalText: _emptyFinalText,
+      );
+
+  static bool _isOnDeviceRequest() {
+    final selection = AIProviderManager.currentChatRequestOptions?.selection;
+    if (selection != null) return selection.isOnDevice;
+    return AIProviderManager.isOnDeviceTextRequest();
+  }
+
+  core.NativeToolAgentModel _delegateForRun(String runId) {
+    final existing = _runDelegates[runId];
+    if (existing != null) return existing;
+    final timeoutSeconds = AIProviderManager
+        .currentChatRequestOptions?.generationOptions.responseTimeoutSeconds;
+    if (timeoutSeconds == null || timeoutSeconds <= 0) {
+      return _delegate;
+    }
+    final idleTimeout = Duration(seconds: timeoutSeconds);
+    final doubleIdle = Duration(seconds: timeoutSeconds * 2);
+    final maxDuration = doubleIdle > const Duration(minutes: 2)
+        ? doubleIdle
+        : const Duration(minutes: 2);
+    final custom = _createDelegate(
+      toolTurnTimeout: idleTimeout,
+      maximumToolTurnDuration: maxDuration,
+    );
+    _runDelegates[runId] = custom;
+    return custom;
+  }
 
   @override
   Future<core.AgentTurn> nextTurn(core.AgentRequest request) async {
-    if (!AIProviderManager.isOnDeviceTextRequest()) {
-      return _delegate.nextTurn(request);
+    final runId = request.scope.id;
+    final delegate = _delegateForRun(runId);
+    if (!_isOnDeviceRequest()) {
+      try {
+        final turn = await delegate.nextTurn(request);
+        if (turn is core.AgentFinalTextTurn) {
+          _runDelegates.remove(runId);
+        }
+        return turn;
+      } catch (_) {
+        _runDelegates.remove(runId);
+        rethrow;
+      }
     }
     final clock = Stopwatch()..start();
     logger.onDeviceAi(OnDeviceAiLogEvent.inferenceStarted);
     try {
-      final turn = await _delegate.nextTurn(request);
+      final turn = await delegate.nextTurn(request);
+      if (turn is core.AgentFinalTextTurn) {
+        _runDelegates.remove(runId);
+      }
       logger.onDeviceAi(
         turn is core.AgentToolCallsTurn
             ? OnDeviceAiLogEvent.inferenceTools
@@ -130,6 +197,7 @@ final class NativeToolAgentModel
       }
       return turn;
     } catch (error) {
+      _runDelegates.remove(runId);
       final event = switch (error) {
         core.AgentNativeToolRunCancelledException() =>
           OnDeviceAiLogEvent.inferenceCancelled,
@@ -173,7 +241,14 @@ final class NativeToolAgentModel
   }
 
   @override
-  void disposeRun(String runId) => _delegate.disposeRun(runId);
+  void disposeRun(String runId) {
+    final custom = _runDelegates.remove(runId);
+    if (custom != null) {
+      custom.disposeRun(runId);
+    } else {
+      _delegate.disposeRun(runId);
+    }
+  }
 
   static const _ledgerScopedTools = <String>{
     'query_transactions',

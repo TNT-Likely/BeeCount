@@ -1531,6 +1531,7 @@ class AiTaskQueueService {
       final isOnDevice = await AIProviderManager.isOnDeviceSelected(capability);
       if (isOnDevice) {
         return switch (capability) {
+          AICapabilityType.chat => '本机 · Qwen3.5 2B',
           AICapabilityType.speech => '本机 · SenseVoice Small',
           AICapabilityType.vision => '本机 · Qwen3.5 2B',
           AICapabilityType.text => '本机 · Qwen3.5 2B',

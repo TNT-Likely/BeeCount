@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from triage import pr_lint_gate
     from triage.common import (
         AI_REVIEW_SIGNATURE,
         GhCommandError,
@@ -26,6 +27,7 @@ if __package__ in (None, ""):
         utc_now,
     )
 else:
+    from . import pr_lint_gate
     from .common import (
         AI_REVIEW_SIGNATURE,
         GhCommandError,
@@ -208,7 +210,7 @@ def evaluate_precheck(
     *,
     item_type: str,
     event: str = "opened",
-    debounce_seconds: int = 240,
+    debounce_seconds: int = 0,
     ignored_items: Optional[Set[Tuple[str, str, int]]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
@@ -406,17 +408,29 @@ def fetch_item_payload(
         payload["pr_updated_at"] = pr_data.get("updated_at")
         payload["latest_commit_at"] = latest_commit_at
         payload["reviews"] = reviews
-        payload["head_sha"] = (pr_data.get("head") or {}).get("sha")
+        payload["head"] = pr_data.get("head") or {}
+        payload["head_sha"] = payload["head"].get("sha")
         payload["draft"] = bool(pr_data.get("draft", False))
 
     return payload
+
+
+def live_precheck(payload, *, item_type, **kwargs):
+    """Keep the pure policy checks separate from the GitHub Actions lookup."""
+    verdict = evaluate_precheck(payload, item_type=item_type, **kwargs)
+    if item_type == "pr" and verdict["action"] == "proceed":
+        lint = pr_lint_gate.check(payload["repo"], payload)
+        verdict["pr_lint"] = lint
+        if lint != "success":
+            verdict.update(action="defer", reason=f"pr_lint_{lint}", exit_code=EXIT_DEFER)
+    return verdict
 
 
 def scan_inbox(
     repo_key: str,
     *,
     limit: int = 20,
-    debounce_seconds: int = 240,
+    debounce_seconds: int = 0,
     ignored_items: Optional[Set[Tuple[str, str, int]]] = None,
 ) -> Dict[str, Any]:
     """Scan open issues & PRs for a repo and evaluate precheck on each."""
@@ -472,7 +486,7 @@ def scan_inbox(
         else:
             full_payload = fetch_item_payload(cfg.key, item_type, number)
             event = "comment" if full_payload.get("comments") else "opened"
-            verdict = evaluate_precheck(
+            verdict = live_precheck(
                 full_payload,
                 item_type=item_type,
                 event=event,
@@ -525,8 +539,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--debounce-seconds",
         type=int,
-        default=240,
-        help="Debounce window for PR activity in seconds (default: 240).",
+        default=0,
+        help="Optional manual quiet period in seconds (default: off).",
     )
     parser.add_argument(
         "--limit",
@@ -590,19 +604,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Error fetching item metadata: {exc}", file=sys.stderr)
         return 1
 
-    result = evaluate_precheck(
-        payload,
-        item_type=args.item_type,
-        event=args.event,
-        debounce_seconds=args.debounce_seconds,
-        ignored_items=ignored,
-    )
+    try:
+        result = live_precheck(
+            payload,
+            item_type=args.item_type,
+            event=args.event,
+            debounce_seconds=args.debounce_seconds,
+            ignored_items=ignored,
+        )
+    except GhCommandError as exc:
+        print(f"Error checking PR Lint: {exc}", file=sys.stderr)
+        return 1
 
     if args.json:
         print_json(result)
     else:
         extra = ""
-        if result["action"] == "defer":
+        if "wait_seconds" in result:
             extra = f" wait_seconds={result.get('wait_seconds')}"
         elif result["action"] == "escalate_human":
             extra = f" ai_review_rounds={result.get('ai_review_rounds')}"

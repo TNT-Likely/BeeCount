@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai/providers/ai_domestic_compliance.dart';
 import 'app.dart';
 import 'skins/premium_skin_canvas.dart';
 import 'skins/premium_skins.dart';
@@ -27,6 +28,7 @@ import 'services/platform/screenshot_monitor_service.dart';
 import 'services/platform/image_share_handler_service.dart';
 import 'services/platform/app_link_service.dart';
 import 'services/ai/task_center/ai_task_providers.dart';
+import 'providers/ai_chat_providers.dart';
 import 'services/system/logger_service.dart';
 import 'l10n/app_localizations.dart';
 import 'widget/widget_manager.dart';
@@ -45,6 +47,9 @@ Future<void> main() => runBeeCount();
 
 Future<void> runBeeCount({PremiumSkins? premiumSkins}) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 非阻塞初始化 iOS StoreKit 区域策略（Local-First：先读本地缓存，再异步刷新 Storefront）
+  unawaited(AiDomesticCompliance.initializeRegionPolicy());
 
   // Edge-to-edge:让 Flutter 自己把内容(PrimaryHeader/皮肤)画到状态栏底下,
   // 而不是请求系统给状态栏刷色 —— 后者在部分 OEM(华为 EMUI/鸿蒙)上会被无视,
@@ -347,6 +352,15 @@ void _setupUrlListener(ProviderContainer container) {
 
     Future<void> dispatch(Uri uri) async {
       try {
+        final parsedAction = AppLinkService.parseAction(uri);
+        if (parsedAction == AppLinkAction.aiChat ||
+            (parsedAction == AppLinkAction.open &&
+                uri.queryParameters['page'] == 'ai_chat')) {
+          container.read(pendingAiChatConversationIdProvider.notifier).state =
+              int.tryParse(uri.queryParameters['conversationId'] ?? '');
+          container.read(pendingAiChatLedgerIdProvider.notifier).state =
+              int.tryParse(uri.queryParameters['ledgerId'] ?? '');
+        }
         final result = await appLinkService.handleUrl(uri);
         // 失败/拦截(参数不全、分类不存在等)→ toast 提醒用户。具体原因
         // _handleAddTransaction 里已记 warning 日志,这里再弹一层。
@@ -369,7 +383,7 @@ void _setupUrlListener(ProviderContainer container) {
       }
     }
 
-    // app 变 ready 时,flush 冷启动期间暂存的 URL，并恢复 AI 任务中心中断队列
+    // app 变 ready 时,flush 冷启动期间暂存的 URL，并恢复 AI 任务中心与聊天中断队列
     container.listen<AppInitState>(appInitStateProvider, (prev, next) {
       if (next == AppInitState.ready) {
         flushPendingUris();
@@ -377,6 +391,8 @@ void _setupUrlListener(ProviderContainer container) {
         unawaited(container
             .read(aiTaskQueueServiceProvider)
             .recoverInterruptedOnStartup());
+        unawaited(
+            container.read(aiChatRunManagerProvider).recoverInterruptedRuns());
       }
     });
 

@@ -4918,7 +4918,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiCloudApiKeyHintCustom => '输入API Key';
 
   @override
-  String get aiCloudApiKeyHelper => 'GLM-*-Flash模型完全免费';
+  String get aiCloudApiKeyHelper => '请从对应服务商获取 API Key，资费与额度由各平台决定';
 
   @override
   String get aiCloudApiGetKey => '获取API Key';
@@ -6418,7 +6418,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get aiCustomBaseUrlHelper => '标准聊天补全API地址，例如 https://api.example.com/v1';
+  String get aiCustomBaseUrlHelper => '标准聊天接口或自建服务地址，例如 https://api.example.com/v1';
 
   @override
   String get aiTextModelTitle => '文本模型';
@@ -10627,7 +10627,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubTokenCreateAction => '去生成';
 
   @override
-  String get githubTokenSecurityNote => '令牌仅保存于本机，无需勾选任何写权限，绝不上传云同步、导出配置或写入日志。';
+  String get githubTokenSecurityNote => '零写权限只读令牌，保存在本机并在开启 BeeCount Cloud 时随个人账号多端同步，绝不写入配置导出文件或日志。';
 
   @override
   String get githubTokenInvalidError => 'Token 无效或已过期（HTTP 401/403），请检查后重试。';
@@ -10651,10 +10651,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubBenefitQuotaTitle => '检查更新 API 速率配额';
 
   @override
-  String get githubBenefitReposTitle => '生态项目贡献聚合';
+  String get githubBenefitReposTitle => '核心仓库贡献聚合';
 
   @override
-  String get githubBenefitReposValue => '6 个关联仓库';
+  String get githubBenefitReposValue => '3 个核心仓库';
 
   @override
   String get githubBenefitDonationTitle => '项目捐赠支持核验';
@@ -10678,7 +10678,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubApiQuotaLabel => 'API 速率配额（每小时重置）';
 
   @override
-  String get githubContributionsTitle => '生态项目贡献统计';
+  String get githubContributionsTitle => '核心仓库贡献统计';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -10695,7 +10695,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubStatIssues => 'Issues 反馈';
 
   @override
-  String get githubContributionsEmpty => '暂未在 BeeCount 及关联仓库中检索到代码或 Issue 记录。';
+  String get githubContributionsEmpty => '暂未在 BeeCount 核心 3 仓中检索到代码或 Issue 记录。';
 
   @override
   String get githubDonationTitle => '项目捐赠支持';
@@ -10747,7 +10747,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubRewardPosterChopPreview => '导出分享卡片时落款示意';
 
   @override
-  String get githubCurrentTokenLabel => '当前令牌（仅本机）';
+  String get githubCurrentTokenLabel => '当前只读令牌（支持云同步）';
 
   @override
   String get githubUnbindAction => '解绑';
@@ -10756,7 +10756,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubUnbindTitle => '解除 GitHub 关联';
 
   @override
-  String get githubUnbindMessage => '解绑后将清除本机保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。';
+  String get githubUnbindMessage => '解绑后将同步清除本机与云端保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。';
 
   @override
   String get githubUnbindConfirm => '确认解绑';
@@ -10842,10 +10842,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubHonorRuleStargazer => 'Star 主仓库 TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
+  String get githubHonorRuleBuilder => '核心 3 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个生态仓库';
+  String get githubHonorRuleCoreContributor => '≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个核心仓库';
 
   @override
   String get githubHonorRuleSupporter => '累计支持 > ¥0（匹配支持者名单）';
@@ -12148,6 +12148,685 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountReconcileSelectCategory => '选择平账分类';
+
+  @override
+  String get aiSceneSectionTitle => '按场景选择模型';
+
+  @override
+  String get aiSceneChat => 'AI 聊天';
+
+  @override
+  String get aiSceneTextBookkeeping => '文字记账';
+
+  @override
+  String get aiSceneImageBookkeeping => '图片记账';
+
+  @override
+  String get aiSceneSpeechToText => '语音转文字';
+
+  @override
+  String get aiRouteLocalTag => '本机';
+
+  @override
+  String get aiRouteCloudTag => '云端';
+
+  @override
+  String get aiSpeechPipelineAllLocalNote => '语音转写后交给文字记账模型，两步都在本机完成。';
+
+  @override
+  String aiSpeechPipelineMixedNote(String speechTarget, String textTarget) {
+    return '语音先用 $speechTarget 转写，再由 $textTarget 提取账单。';
+  }
+
+  @override
+  String get aiSettingsTaskCenterTitle => 'AI 任务中心';
+
+  @override
+  String get aiSettingsTaskCenterSubtitle => '查看记账任务和对话进度';
+
+  @override
+  String aiSettingsTaskCenterActiveCount(int count) {
+    return '有 $count 条对话需要查看';
+  }
+
+  @override
+  String get aiSettingsProviderManageSubtitle => '检索模型和测试连接';
+
+  @override
+  String aiSettingsProviderConfiguredCount(int count) {
+    return '$count 个已配置';
+  }
+
+  @override
+  String get aiScenePickerChatNote => '查账需要工具调用能力。选择本机模型时，回复可能较慢。';
+
+  @override
+  String get aiScenePickerTextNote => '用于快捷文字记账、通知和语音转写后的账单提取。';
+
+  @override
+  String get aiScenePickerVisionNote => '用于相册、拍照和截图识别。';
+
+  @override
+  String get aiScenePickerSpeechNote => '转写后的文字还会交给「文字记账」提取账单。';
+
+  @override
+  String get aiSceneManageProvidersAction => '管理服务商和模型';
+
+  @override
+  String get aiSceneModelCapLedgerTools => '可查账';
+
+  @override
+  String get aiSceneModelCapThinking => '可调思考';
+
+  @override
+  String get aiSceneModelCapUnverified => '能力待检测';
+
+  @override
+  String get aiSceneModelCapChatOnly => '仅对话，不可查账';
+
+  @override
+  String aiSceneModelSelectedToast(String scene, String model) {
+    return '$scene已选用 $model';
+  }
+
+  @override
+  String aiSceneConsentTitle(String provider, String scene) {
+    return '使用 $provider 处理$scene？';
+  }
+
+  @override
+  String get aiSceneConsentChatBody => '将发送你的问题和回答所需的账本数据。数据由该服务商处理，可能产生费用。';
+
+  @override
+  String get aiSceneConsentTextBody => '将发送待提取文字，包括语音转写后的内容。数据由该服务商处理，可能产生费用。';
+
+  @override
+  String get aiSceneConsentVisionBody => '将发送用于识别的图片，图片可能包含个人信息。数据由该服务商处理，可能产生费用。';
+
+  @override
+  String get aiSceneConsentSpeechBody => '将发送用于转写的录音。数据由该服务商处理，可能产生费用。';
+
+  @override
+  String get aiSceneConsentIncludeHistoryTitle => '带入已有对话';
+
+  @override
+  String get aiSceneConsentIncludeHistorySubtitle => '关闭时，从本条开始新上下文';
+
+  @override
+  String get aiSceneConsentNoFallbackNote => '不会自动切换其他服务商。拒绝后保留原设置。';
+
+  @override
+  String get aiSceneConsentAgreeUse => '同意并使用';
+
+  @override
+  String get aiSceneConsentAllowOnce => '仅允许这次';
+
+  @override
+  String get aiProviderManageIntro => '一个服务商可以保存多个模型，按场景分别使用。';
+
+  @override
+  String aiProviderConfiguredSection(int count) {
+    return '已配置 · $count';
+  }
+
+  @override
+  String get aiProviderBuiltInSection => '内置';
+
+  @override
+  String aiProviderModelsCount(int count) {
+    return '$count 个模型';
+  }
+
+  @override
+  String get aiProviderUnassigned => '未分配用途';
+
+  @override
+  String get aiProviderGoConfigure => '去配置';
+
+  @override
+  String get aiProviderAddAction => '添加服务商';
+
+  @override
+  String get aiProviderPostAddNote => '添加服务商后，需选择用途才会用于聊天或记账。';
+
+  @override
+  String get aiProviderHelpAction => '如何配置服务商';
+
+  @override
+  String get aiProviderHelpTitle => '如何配置服务商';
+
+  @override
+  String get aiProviderHelpStep1Title => '选择服务商';
+
+  @override
+  String get aiProviderHelpStep1Body => '选择已有模板，或填写自建服务的接口地址。';
+
+  @override
+  String get aiProviderHelpStep2Title => '填写密钥';
+
+  @override
+  String get aiProviderHelpStep2Body => '从所选平台获取密钥，确认地址后测试连接。';
+
+  @override
+  String get aiProviderHelpStep3Title => '检索和测试模型';
+
+  @override
+  String get aiProviderHelpStep3Body => '按用途筛选，查账请选支持工具调用的模型。';
+
+  @override
+  String get aiProviderHelpStep4Title => '选择用途';
+
+  @override
+  String get aiProviderHelpStep4Body => '保存后分别选择聊天和三类记账模型。';
+
+  @override
+  String get aiProviderHelpPrivacyNote => '连接测试不会发送账本数据。使用云端模型前，请确认要发送的内容。';
+
+  @override
+  String get aiProviderLegacyBannerTitle => '有一项旧配置不可用';
+
+  @override
+  String get aiProviderLegacyBannerSubtitle => '已保留原配置，未发送任何请求';
+
+  @override
+  String get aiProviderLegacyDialogTitle => '旧配置不可用';
+
+  @override
+  String get aiProviderLegacyDialogBody => '此服务在当前版本中不可用。原配置和聊天记录已保留，未发起请求，也不会自动切换服务商。';
+
+  @override
+  String get aiProviderLegacyChooseOther => '选择其他模型';
+
+  @override
+  String get aiProviderLibraryTitle => '添加服务商';
+
+  @override
+  String get aiProviderLibrarySearchHint => '搜索名称，如千问、Kimi';
+
+  @override
+  String get aiProviderCustomName => '自定义服务商';
+
+  @override
+  String get aiProviderCustomSubtitle => '标准聊天接口或自建服务';
+
+  @override
+  String aiProviderPresetSection(int count) {
+    return '内置模板 · $count';
+  }
+
+  @override
+  String get aiProviderSectionDomestic => '国内服务商';
+
+  @override
+  String get aiProviderSectionInternational => '国际服务商';
+
+  @override
+  String get aiProviderAlreadyAdded => '已添加';
+
+  @override
+  String get aiProviderNoMatchTitle => '没有找到匹配的模板';
+
+  @override
+  String get aiProviderNoMatchSubtitle => '可以使用下方的自定义服务商';
+
+  @override
+  String get aiProviderTemplateNote => '模板预填接口地址，不包含密钥或免费额度。';
+
+  @override
+  String get aiProviderTextModelHint => '输入文本模型 ID';
+
+  @override
+  String get aiProviderVisionModelHint => '输入图片模型 ID';
+
+  @override
+  String get aiProviderSpeechModelHint => '输入语音模型 ID';
+
+  @override
+  String get aiProviderTestConnection => '测试连接';
+
+  @override
+  String get aiProviderTestingConnection => '正在测试…';
+
+  @override
+  String get aiProviderConnectSuccess => '连接成功，可继续检索和测试模型。';
+
+  @override
+  String get aiProviderConnectFailed => '连接失败，请检查接口地址、密钥或网络。';
+
+  @override
+  String get aiProviderSyntheticTestNote => '连接测试使用合成请求，可能产生少量费用，不会发送账本数据。';
+
+  @override
+  String get aiProviderSavedTitle => '已保存到服务商管理';
+
+  @override
+  String aiProviderSavedSummary(int count) {
+    return '已保存 $count 个模型，尚未更改模型分配。';
+  }
+
+  @override
+  String get aiProviderAssignLater => '暂不分配';
+
+  @override
+  String get aiProviderChooseUsage => '选择用途';
+
+  @override
+  String get aiProviderInUseTitle => '此模型正在使用';
+
+  @override
+  String get aiProviderInUseBody => '请先到「AI 小助手」更换对应场景的模型。移除后不会自动将数据发给其他服务商。';
+
+  @override
+  String aiProviderDeleteConfirmTitle(String name) {
+    return '删除 $name？';
+  }
+
+  @override
+  String get aiProviderDeleteConfirmBody => '将移除这个服务商和已保存的模型。原有对话记录会保留。';
+
+  @override
+  String get aiModelDiscoveryTitle => '检索模型';
+
+  @override
+  String get aiModelDiscoveryEntrySubtitle => '获取列表或手填模型 ID';
+
+  @override
+  String aiModelDiscoverySelectedCount(int count) {
+    return '$count 个已选';
+  }
+
+  @override
+  String get aiModelDiscoverySearchHint => '搜索名称或模型 ID';
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterTools => '可查账';
+
+  @override
+  String get aiModelFilterThinking => '可思考';
+
+  @override
+  String get aiModelFilterVision => '图片';
+
+  @override
+  String get aiModelFilterSpeech => '语音';
+
+  @override
+  String get aiModelDiscoveryFetching => '正在获取模型…';
+
+  @override
+  String get aiModelDiscoveryFresh => '刚刚更新';
+
+  @override
+  String aiModelDiscoveryLastUpdated(String time) {
+    return '上次更新 $time';
+  }
+
+  @override
+  String get aiModelDiscoveryEndpointHint => '可手动输入接入点 ID';
+
+  @override
+  String get aiModelDiscoveryCachedFallback => '仍可使用上次列表';
+
+  @override
+  String get aiModelDiscoveryRefresh => '刷新';
+
+  @override
+  String get aiModelDiscoveryUnavailableNotice => '模型列表暂时不可用。可以重试，或点右上角手动添加。';
+
+  @override
+  String get aiModelDiscoveryEmptyTitle => '没有匹配的模型';
+
+  @override
+  String get aiModelDiscoveryNote => '查账需要工具调用能力。模型可见不代表当前密钥可用，请测试后再选择。';
+
+  @override
+  String get aiModelDiscoveryDone => '完成选择';
+
+  @override
+  String aiModelDiscoveryDoneCount(int count) {
+    return '完成选择 · $count 个';
+  }
+
+  @override
+  String get aiModelManualAddTitle => '手动添加模型';
+
+  @override
+  String get aiModelManualAddAction => '手动输入模型 ID';
+
+  @override
+  String get aiModelManualIdLabel => '模型或接入点 ID';
+
+  @override
+  String get aiModelManualIdHint => '输入完整 ID，例如 ep-…';
+
+  @override
+  String get aiModelManualTypeLabel => '模型类型';
+
+  @override
+  String get aiModelManualTypeText => '文本对话';
+
+  @override
+  String get aiModelManualTypeVision => '图片识别';
+
+  @override
+  String get aiModelManualTypeSpeech => '语音转写';
+
+  @override
+  String get aiModelManualNote => '用于未列出或私有部署的模型。添加后先测试能力，测试不会使用真实账本。';
+
+  @override
+  String get aiModelManualSubmit => '添加到已选';
+
+  @override
+  String get aiModelManualInvalidId => '请输入有效的模型 ID';
+
+  @override
+  String get aiModelDiagTitle => '模型测试';
+
+  @override
+  String get aiModelDiagRunning => '正在发送合成请求…';
+
+  @override
+  String get aiModelDiagText => '文本请求';
+
+  @override
+  String get aiModelDiagStream => '流式回复';
+
+  @override
+  String get aiModelDiagTools => '账本工具调用';
+
+  @override
+  String get aiModelDiagThinking => '模型思考';
+
+  @override
+  String get aiModelDiagVision => '图片识别';
+
+  @override
+  String get aiModelDiagSpeech => '语音识别';
+
+  @override
+  String get aiModelDiagPass => '通过';
+
+  @override
+  String get aiModelDiagUnverified => '未验证';
+
+  @override
+  String get aiModelDiagUnavailable => '不可用';
+
+  @override
+  String aiModelDiagLatency(String seconds) {
+    return '收到首段文字用时 $seconds 秒';
+  }
+
+  @override
+  String get aiModelDiagNoToolsNotice => '未确认工具能力。普通对话可用，查账前需验证。';
+
+  @override
+  String get aiModelDiagNote => '测试只发合成数据，真实响应速度取决于网络和模型。';
+
+  @override
+  String get aiModelDiagRetest => '重新测试';
+
+  @override
+  String get aiModelTagChatOnly => '仅文本';
+
+  @override
+  String get aiModelTagPending => '待验证';
+
+  @override
+  String get aiModelTagInUseTest => '使用中 · 点击测试';
+
+  @override
+  String get aiModelTagClickTest => '点击测试能力';
+
+  @override
+  String get aiChatSettingsTitle => '聊天设置';
+
+  @override
+  String get aiChatDefaultModelSection => '默认聊天模型';
+
+  @override
+  String get aiChatLocalSlowSubtitle => '本机处理，响应可能较慢';
+
+  @override
+  String get aiChatCanCallTools => '可调用账本工具';
+
+  @override
+  String get aiChatOnlyPlainChat => '仅支持普通对话';
+
+  @override
+  String get aiThinkingTitle => '模型思考';
+
+  @override
+  String get aiThinkingOff => '关闭';
+
+  @override
+  String get aiThinkingFollowModel => '跟随模型';
+
+  @override
+  String get aiThinkingOn => '开启';
+
+  @override
+  String get aiThinkingFastLabel => '快速';
+
+  @override
+  String get aiThinkingModelDefaultLabel => '模型默认';
+
+  @override
+  String get aiThinkingActiveLabel => '思考';
+
+  @override
+  String get aiThinkingNotAdjustable => '不可调';
+
+  @override
+  String get aiThinkingUnsupportedSubtitle => '此模型暂不支持调节';
+
+  @override
+  String get aiThinkingFixedOnSubtitle => '此模型固定开启思考，无法关闭';
+
+  @override
+  String get aiThinkingOffSubtitle => '日常查账优先响应速度';
+
+  @override
+  String get aiThinkingOnSubtitle => '复杂问题可能需要更多时间';
+
+  @override
+  String get aiThinkingOffDesc => '关闭额外推理，适合日常记账和简单查账。';
+
+  @override
+  String get aiThinkingFollowDesc => '使用服务商的默认设置，可能会开启思考。';
+
+  @override
+  String get aiThinkingOnDesc => '更适合复杂复盘，可能增加等待时间和费用。';
+
+  @override
+  String get aiThinkingDepthNote => '只调整模型的推理方式，助手可以查询几轮账由执行深度控制。';
+
+  @override
+  String get aiThinkingEffortTitle => '思考强度';
+
+  @override
+  String get aiThinkingEffortSubtitle => '仅对开启思考的请求生效';
+
+  @override
+  String get aiThinkingEffortLow => '低';
+
+  @override
+  String get aiThinkingEffortHigh => '高';
+
+  @override
+  String get aiThinkingEffortMax => '最高';
+
+  @override
+  String get aiThinkingBookkeepingTitle => '文字记账思考模式';
+
+  @override
+  String get aiThinkingBookkeepingSubtitle => '快捷文字、通知与语音转写后的账单提取';
+
+  @override
+  String get aiChatOnceTip => '在输入框上方可以临时切换模型和思考模式，只影响下一条消息。';
+
+  @override
+  String get aiChatOnceTitle => '仅下一条消息';
+
+  @override
+  String get aiChatOnceNote => '发送后恢复默认设置，记账模型保持不变。';
+
+  @override
+  String get aiChatOncePrefix => '仅本次 · ';
+
+  @override
+  String get aiChatOnceApply => '仅本次使用';
+
+  @override
+  String get aiChatOnceReset => '恢复默认';
+
+  @override
+  String get aiChatOnceSettingsLabel => '本次设置';
+
+  @override
+  String get aiChatSpeedBannerText => '本机回复可能较慢，可单独改聊天模型。';
+
+  @override
+  String get aiChatSpeedBannerAction => '去设置';
+
+  @override
+  String get aiContextWindowTitle => '带入的历史对话';
+
+  @override
+  String get aiContextWindowSubtitle => '控制随问题发送的历史消息';
+
+  @override
+  String get aiContextWindowNote => '仅控制对话历史，不删除本地消息。自动模式会压缩较长的历史。';
+
+  @override
+  String get aiContextWindowOnlyCurrent => '仅本条';
+
+  @override
+  String get aiContextWindowLast3 => '最近 3 轮';
+
+  @override
+  String get aiContextWindowLast6 => '最近 6 轮';
+
+  @override
+  String get aiContextWindowAuto => '自动';
+
+  @override
+  String get aiGenOptionsTitle => '生成选项';
+
+  @override
+  String get aiGenOptionsSubtitle => '流式输出、回复长度和超时';
+
+  @override
+  String get aiGenOptionsNote => '只影响之后的聊天回复。模型不支持的参数会自动隐藏。';
+
+  @override
+  String get aiGenStreamTitle => '流式输出';
+
+  @override
+  String get aiGenStreamSubtitle => '支持时边生成边显示';
+
+  @override
+  String get aiGenMaxTokensTitle => '最终回复上限 · Token';
+
+  @override
+  String get aiGenTimeoutTitle => '等待响应超时';
+
+  @override
+  String aiGenTimeoutSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get aiGenTimeoutNote => '长时间思考和本机推理更适合自动超时。设置过短可能使回答中断。';
+
+  @override
+  String get aiChatBookkeepingScopeNote => '聊天中发出的记账指令也会交给聊天模型。快捷记账单独设置。';
+
+  @override
+  String get aiChatRunBackgroundHint => '离开聊天后仍会继续，完成后可回到这里查看。';
+
+  @override
+  String get aiChatRunBackHome => '先返回首页';
+
+  @override
+  String get aiChatRunViewTasks => '查看任务';
+
+  @override
+  String get aiChatRunReturnToChat => '回到对话';
+
+  @override
+  String get aiChatRunGoConfirm => '去确认';
+
+  @override
+  String get aiChatRunViewAnswer => '查看回答';
+
+  @override
+  String get aiChatRunStopAction => '停止生成';
+
+  @override
+  String get aiChatRunRetryAction => '重新生成';
+
+  @override
+  String get aiChatRunStatusRunning => '正在生成回答';
+
+  @override
+  String get aiChatRunStatusDone => '回答已完成';
+
+  @override
+  String get aiChatRunStatusWait => '有一笔记账待确认';
+
+  @override
+  String get aiChatRunStatusStopped => '已停止回答';
+
+  @override
+  String get aiChatRunStatusInterrupted => '回答中断，可重新生成';
+
+  @override
+  String get aiChatRunStatusFailed => '回答失败，可重新生成';
+
+  @override
+  String get aiChatRunStoppedNotice => '已停止，保留了收到的内容。';
+
+  @override
+  String get aiChatRunInterruptedNotice => '任务已中断。已保留问题和部分回答，不会自动重发。';
+
+  @override
+  String get aiChatRunWriteWaitNote => '离开后将保留待确认状态，不会自动入账。';
+
+  @override
+  String get aiChatRunOsKillNote => '若应用被系统挂起或终止，未完成的回答会标记为中断。';
+
+  @override
+  String get aiChatRunClearActiveConfirm => '当前对话有正在进行的回答，清空将会停止任务。确定继续吗？';
+
+  @override
+  String aiChatRunPrivacySummary(String ledger) {
+    return 'AI 助手 · $ledger';
+  }
+
+  @override
+  String get annualSpecialBadge => '跨年特别企划';
+
+  @override
+  String get annualSpecialReplayBadge => '3D 星轨回放';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return '开启 $year 沉浸式三维年度旅程';
+  }
+
+  @override
+  String get annualSpecialSubtitle => '带配乐回顾全年星轨，可保存专属年度星图';
+
+  @override
+  String get annualSpecialAction => '开启';
+
+  @override
+  String get annualReportPreferences => '年度账单偏好';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -17064,7 +17743,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiCloudApiKeyHintCustom => '輸入 API Key';
 
   @override
-  String get aiCloudApiKeyHelper => 'GLM-*-Flash 模型完全免費';
+  String get aiCloudApiKeyHelper => '請從對應服務商取得 API Key，資費與額度由各平台決定';
 
   @override
   String get aiCloudApiGetKey => '取得 API Key';
@@ -18564,7 +19243,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get aiCustomBaseUrlHelper => '標準聊天補全API位址，例如 https://api.example.com/v1';
+  String get aiCustomBaseUrlHelper => '標準聊天介面或自建服務位址，例如 https://api.example.com/v1';
 
   @override
   String get aiTextModelTitle => '文字模型';
@@ -22773,7 +23452,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubTokenCreateAction => '前往產生';
 
   @override
-  String get githubTokenSecurityNote => '權杖僅儲存於本機，無須勾選任何寫入權限，絕不上傳雲端同步、匯出設定或寫入日誌。';
+  String get githubTokenSecurityNote => '零寫入權限唯讀權杖，儲存於本機並在開啟 BeeCount Cloud 時隨個人帳號多端同步，絕不寫入設定匯出檔案或日誌。';
 
   @override
   String get githubTokenInvalidError => 'Token 無效或已過期（HTTP 401/403），請檢查後重試。';
@@ -22797,10 +23476,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubBenefitQuotaTitle => '檢查更新 API 速率配額';
 
   @override
-  String get githubBenefitReposTitle => '生態專案貢獻彙整';
+  String get githubBenefitReposTitle => '核心倉庫貢獻彙整';
 
   @override
-  String get githubBenefitReposValue => '6 個關聯倉庫';
+  String get githubBenefitReposValue => '3 個核心倉庫';
 
   @override
   String get githubBenefitDonationTitle => '專案贊助支持核驗';
@@ -22824,7 +23503,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubApiQuotaLabel => 'API 速率配額（每小時重置）';
 
   @override
-  String get githubContributionsTitle => '生態專案貢獻統計';
+  String get githubContributionsTitle => '核心倉庫貢獻統計';
 
   @override
   String githubReposCoverage(int active, int total) {
@@ -22841,7 +23520,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubStatIssues => 'Issues 回饋';
 
   @override
-  String get githubContributionsEmpty => '暫未在 BeeCount 及關聯倉庫中檢索到程式碼或 Issue 紀錄。';
+  String get githubContributionsEmpty => '暫未在 BeeCount 核心 3 倉中檢索到程式碼或 Issue 紀錄。';
 
   @override
   String get githubDonationTitle => '專案贊助支持';
@@ -22893,7 +23572,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubRewardPosterChopPreview => '匯出分享卡片時落款示意';
 
   @override
-  String get githubCurrentTokenLabel => '目前權杖（僅本機）';
+  String get githubCurrentTokenLabel => '目前唯讀權杖（支援雲端同步）';
 
   @override
   String get githubUnbindAction => '解除連結';
@@ -22902,7 +23581,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubUnbindTitle => '解除 GitHub 連結';
 
   @override
-  String get githubUnbindMessage => '解除後將清除本機儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。';
+  String get githubUnbindMessage => '解除後將同步清除本機與雲端儲存的 Token，已啟用的社群典藏皮膚與榮譽裝飾將自動恢復預設。';
 
   @override
   String get githubUnbindConfirm => '確認解除';
@@ -22988,10 +23667,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get githubHonorRuleStargazer => 'Star 主倉庫 TNT-Likely/BeeCount';
 
   @override
-  String get githubHonorRuleBuilder => '生態 6 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
+  String get githubHonorRuleBuilder => '核心 3 倉 ≥1 次 Commit 或 ≥1 個已合併 PR（不含 Issue）';
 
   @override
-  String get githubHonorRuleCoreContributor => '≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個生態倉庫';
+  String get githubHonorRuleCoreContributor => '≥5 個已合併 PR / ≥20 次 Commit / 跨 ≥2 個核心倉庫';
 
   @override
   String get githubHonorRuleSupporter => '累計支持 > ¥0（比對支持者名單）';
@@ -24294,4 +24973,683 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountReconcileSelectCategory => '選擇平帳分類';
+
+  @override
+  String get aiSceneSectionTitle => '按場景選擇模型';
+
+  @override
+  String get aiSceneChat => 'AI 聊天';
+
+  @override
+  String get aiSceneTextBookkeeping => '文字記帳';
+
+  @override
+  String get aiSceneImageBookkeeping => '圖片記帳';
+
+  @override
+  String get aiSceneSpeechToText => '語音轉文字';
+
+  @override
+  String get aiRouteLocalTag => '本機';
+
+  @override
+  String get aiRouteCloudTag => '雲端';
+
+  @override
+  String get aiSpeechPipelineAllLocalNote => '語音轉寫後交給文字記帳模型，兩步都在本機完成。';
+
+  @override
+  String aiSpeechPipelineMixedNote(String speechTarget, String textTarget) {
+    return '語音先用 $speechTarget 轉寫，再由 $textTarget 提取帳單。';
+  }
+
+  @override
+  String get aiSettingsTaskCenterTitle => 'AI 任務中心';
+
+  @override
+  String get aiSettingsTaskCenterSubtitle => '查看記帳任務與對話進度';
+
+  @override
+  String aiSettingsTaskCenterActiveCount(int count) {
+    return '有 $count 則對話需要查看';
+  }
+
+  @override
+  String get aiSettingsProviderManageSubtitle => '檢索模型與測試連線';
+
+  @override
+  String aiSettingsProviderConfiguredCount(int count) {
+    return '$count 個已設定';
+  }
+
+  @override
+  String get aiScenePickerChatNote => '查帳需要工具呼叫能力。選擇本機模型時，回覆可能較慢。';
+
+  @override
+  String get aiScenePickerTextNote => '用於快捷文字記帳、通知與語音轉寫後的帳單提取。';
+
+  @override
+  String get aiScenePickerVisionNote => '用於相簿、拍照與截圖辨識。';
+
+  @override
+  String get aiScenePickerSpeechNote => '轉寫後的文字還會交給「文字記帳」提取帳單。';
+
+  @override
+  String get aiSceneManageProvidersAction => '管理服務商與模型';
+
+  @override
+  String get aiSceneModelCapLedgerTools => '可查帳';
+
+  @override
+  String get aiSceneModelCapThinking => '可調思考';
+
+  @override
+  String get aiSceneModelCapUnverified => '能力待檢測';
+
+  @override
+  String get aiSceneModelCapChatOnly => '僅對話，不可查帳';
+
+  @override
+  String aiSceneModelSelectedToast(String scene, String model) {
+    return '$scene已選用 $model';
+  }
+
+  @override
+  String aiSceneConsentTitle(String provider, String scene) {
+    return '使用 $provider 處理$scene？';
+  }
+
+  @override
+  String get aiSceneConsentChatBody => '將傳送你的問題與回答所需的帳本資料。資料由該服務商處理，可能產生費用。';
+
+  @override
+  String get aiSceneConsentTextBody => '將傳送待提取文字，包含語音轉寫後的內容。資料由該服務商處理，可能產生費用。';
+
+  @override
+  String get aiSceneConsentVisionBody => '將傳送用於辨識的圖片，圖片可能包含個人資訊。資料由該服務商處理，可能產生費用。';
+
+  @override
+  String get aiSceneConsentSpeechBody => '將傳送用於轉寫的錄音。資料由該服務商處理，可能產生費用。';
+
+  @override
+  String get aiSceneConsentIncludeHistoryTitle => '帶入已有對話';
+
+  @override
+  String get aiSceneConsentIncludeHistorySubtitle => '關閉時，從本則訊息開始新上下文';
+
+  @override
+  String get aiSceneConsentNoFallbackNote => '不會自動切換其他服務商。拒絕後保留原設定。';
+
+  @override
+  String get aiSceneConsentAgreeUse => '同意並使用';
+
+  @override
+  String get aiSceneConsentAllowOnce => '僅允許這次';
+
+  @override
+  String get aiProviderManageIntro => '一個服務商可以儲存多個模型，按場景分別使用。';
+
+  @override
+  String aiProviderConfiguredSection(int count) {
+    return '已設定 · $count';
+  }
+
+  @override
+  String get aiProviderBuiltInSection => '內建';
+
+  @override
+  String aiProviderModelsCount(int count) {
+    return '$count 個模型';
+  }
+
+  @override
+  String get aiProviderUnassigned => '未分配用途';
+
+  @override
+  String get aiProviderGoConfigure => '去設定';
+
+  @override
+  String get aiProviderAddAction => '新增服務商';
+
+  @override
+  String get aiProviderPostAddNote => '新增服務商後，需選擇用途才會用於聊天或記帳。';
+
+  @override
+  String get aiProviderHelpAction => '如何設定服務商';
+
+  @override
+  String get aiProviderHelpTitle => '如何設定服務商';
+
+  @override
+  String get aiProviderHelpStep1Title => '選擇服務商';
+
+  @override
+  String get aiProviderHelpStep1Body => '選擇現有範本，或填寫自建服務的介面位址。';
+
+  @override
+  String get aiProviderHelpStep2Title => '填寫金鑰';
+
+  @override
+  String get aiProviderHelpStep2Body => '從所選平台取得金鑰，確認位址後測試連線。';
+
+  @override
+  String get aiProviderHelpStep3Title => '檢索與測試模型';
+
+  @override
+  String get aiProviderHelpStep3Body => '按用途篩選，查帳請選支援工具呼叫的模型。';
+
+  @override
+  String get aiProviderHelpStep4Title => '選擇用途';
+
+  @override
+  String get aiProviderHelpStep4Body => '儲存後分別選擇聊天與三類記帳模型。';
+
+  @override
+  String get aiProviderHelpPrivacyNote => '連線測試不會傳送帳本資料。使用雲端模型前，請確認要傳送的內容。';
+
+  @override
+  String get aiProviderLegacyBannerTitle => '有一項舊設定無法使用';
+
+  @override
+  String get aiProviderLegacyBannerSubtitle => '已保留原設定，未傳送任何請求';
+
+  @override
+  String get aiProviderLegacyDialogTitle => '舊設定無法使用';
+
+  @override
+  String get aiProviderLegacyDialogBody => '此服務在目前版本中無法使用。原設定與聊天紀錄已保留，未發起請求，也不會自動切換服務商。';
+
+  @override
+  String get aiProviderLegacyChooseOther => '選擇其他模型';
+
+  @override
+  String get aiProviderLibraryTitle => '新增服務商';
+
+  @override
+  String get aiProviderLibrarySearchHint => '搜尋名稱，如千問、Kimi';
+
+  @override
+  String get aiProviderCustomName => '自訂服務商';
+
+  @override
+  String get aiProviderCustomSubtitle => '標準聊天介面或自建服務';
+
+  @override
+  String aiProviderPresetSection(int count) {
+    return '內建範本 · $count';
+  }
+
+  @override
+  String get aiProviderSectionDomestic => '國內服務商';
+
+  @override
+  String get aiProviderSectionInternational => '國際服務商';
+
+  @override
+  String get aiProviderAlreadyAdded => '已新增';
+
+  @override
+  String get aiProviderNoMatchTitle => '沒有找到符合的範本';
+
+  @override
+  String get aiProviderNoMatchSubtitle => '可以使用下方的自訂服務商';
+
+  @override
+  String get aiProviderTemplateNote => '範本預填介面位址，不包含金鑰或免費額度。';
+
+  @override
+  String get aiProviderTextModelHint => '輸入文字模型 ID';
+
+  @override
+  String get aiProviderVisionModelHint => '輸入圖片模型 ID';
+
+  @override
+  String get aiProviderSpeechModelHint => '輸入語音模型 ID';
+
+  @override
+  String get aiProviderTestConnection => '測試連線';
+
+  @override
+  String get aiProviderTestingConnection => '正在測試…';
+
+  @override
+  String get aiProviderConnectSuccess => '連線成功，可繼續檢索與測試模型。';
+
+  @override
+  String get aiProviderConnectFailed => '連線失敗，請檢查介面位址、金鑰或網路。';
+
+  @override
+  String get aiProviderSyntheticTestNote => '連線測試使用合成請求，可能產生少量費用，不會傳送帳本資料。';
+
+  @override
+  String get aiProviderSavedTitle => '已儲存至服務商管理';
+
+  @override
+  String aiProviderSavedSummary(int count) {
+    return '已儲存 $count 個模型，尚未變更模型分配。';
+  }
+
+  @override
+  String get aiProviderAssignLater => '暫不分配';
+
+  @override
+  String get aiProviderChooseUsage => '選擇用途';
+
+  @override
+  String get aiProviderInUseTitle => '此模型正在使用';
+
+  @override
+  String get aiProviderInUseBody => '請先到「AI 小助手」更換對應場景的模型。移除後不會自動將資料傳給其他服務商。';
+
+  @override
+  String aiProviderDeleteConfirmTitle(String name) {
+    return '刪除 $name？';
+  }
+
+  @override
+  String get aiProviderDeleteConfirmBody => '將移除這個服務商與已儲存的模型。原有對話紀錄會保留。';
+
+  @override
+  String get aiModelDiscoveryTitle => '檢索模型';
+
+  @override
+  String get aiModelDiscoveryEntrySubtitle => '取得清單或手填模型 ID';
+
+  @override
+  String aiModelDiscoverySelectedCount(int count) {
+    return '$count 個已選';
+  }
+
+  @override
+  String get aiModelDiscoverySearchHint => '搜尋名稱或模型 ID';
+
+  @override
+  String get aiModelFilterAll => '全部';
+
+  @override
+  String get aiModelFilterTools => '可查帳';
+
+  @override
+  String get aiModelFilterThinking => '可思考';
+
+  @override
+  String get aiModelFilterVision => '圖片';
+
+  @override
+  String get aiModelFilterSpeech => '語音';
+
+  @override
+  String get aiModelDiscoveryFetching => '正在取得模型…';
+
+  @override
+  String get aiModelDiscoveryFresh => '剛剛更新';
+
+  @override
+  String aiModelDiscoveryLastUpdated(String time) {
+    return '上次更新 $time';
+  }
+
+  @override
+  String get aiModelDiscoveryEndpointHint => '可手動輸入接入點 ID';
+
+  @override
+  String get aiModelDiscoveryCachedFallback => '仍可使用上次清單';
+
+  @override
+  String get aiModelDiscoveryRefresh => '重新整理';
+
+  @override
+  String get aiModelDiscoveryUnavailableNotice => '模型清單暫時無法使用。可以重試，或點右上角手動新增。';
+
+  @override
+  String get aiModelDiscoveryEmptyTitle => '沒有符合的模型';
+
+  @override
+  String get aiModelDiscoveryNote => '查帳需要工具呼叫能力。模型可見不代表目前金鑰可用，請測試後再選擇。';
+
+  @override
+  String get aiModelDiscoveryDone => '完成選擇';
+
+  @override
+  String aiModelDiscoveryDoneCount(int count) {
+    return '完成選擇 · $count 個';
+  }
+
+  @override
+  String get aiModelManualAddTitle => '手動新增模型';
+
+  @override
+  String get aiModelManualAddAction => '手動輸入模型 ID';
+
+  @override
+  String get aiModelManualIdLabel => '模型或接入點 ID';
+
+  @override
+  String get aiModelManualIdHint => '輸入完整 ID，例如 ep-…';
+
+  @override
+  String get aiModelManualTypeLabel => '模型類型';
+
+  @override
+  String get aiModelManualTypeText => '文字對話';
+
+  @override
+  String get aiModelManualTypeVision => '圖片辨識';
+
+  @override
+  String get aiModelManualTypeSpeech => '語音轉寫';
+
+  @override
+  String get aiModelManualNote => '用於未列出或私有部署的模型。新增後先測試能力，測試不會使用真實帳本。';
+
+  @override
+  String get aiModelManualSubmit => '加入已選';
+
+  @override
+  String get aiModelManualInvalidId => '請輸入有效的模型 ID';
+
+  @override
+  String get aiModelDiagTitle => '模型測試';
+
+  @override
+  String get aiModelDiagRunning => '正在傳送合成請求…';
+
+  @override
+  String get aiModelDiagText => '文字請求';
+
+  @override
+  String get aiModelDiagStream => '串流回覆';
+
+  @override
+  String get aiModelDiagTools => '帳本工具呼叫';
+
+  @override
+  String get aiModelDiagThinking => '模型思考';
+
+  @override
+  String get aiModelDiagVision => '圖片辨識';
+
+  @override
+  String get aiModelDiagSpeech => '語音辨識';
+
+  @override
+  String get aiModelDiagPass => '通過';
+
+  @override
+  String get aiModelDiagUnverified => '未驗證';
+
+  @override
+  String get aiModelDiagUnavailable => '不可用';
+
+  @override
+  String aiModelDiagLatency(String seconds) {
+    return '收到首段文字用時 $seconds 秒';
+  }
+
+  @override
+  String get aiModelDiagNoToolsNotice => '未確認工具能力。一般對話可用，查帳前需驗證。';
+
+  @override
+  String get aiModelDiagNote => '測試僅傳送合成資料，實際回應速度取決於網路與模型。';
+
+  @override
+  String get aiModelDiagRetest => '重新測試';
+
+  @override
+  String get aiModelTagChatOnly => '僅文字';
+
+  @override
+  String get aiModelTagPending => '待驗證';
+
+  @override
+  String get aiModelTagInUseTest => '使用中 · 點擊測試';
+
+  @override
+  String get aiModelTagClickTest => '點擊測試能力';
+
+  @override
+  String get aiChatSettingsTitle => '聊天設定';
+
+  @override
+  String get aiChatDefaultModelSection => '預設聊天模型';
+
+  @override
+  String get aiChatLocalSlowSubtitle => '本機處理，回應可能較慢';
+
+  @override
+  String get aiChatCanCallTools => '可呼叫帳本工具';
+
+  @override
+  String get aiChatOnlyPlainChat => '僅支援一般對話';
+
+  @override
+  String get aiThinkingTitle => '模型思考';
+
+  @override
+  String get aiThinkingOff => '關閉';
+
+  @override
+  String get aiThinkingFollowModel => '跟隨模型';
+
+  @override
+  String get aiThinkingOn => '開啟';
+
+  @override
+  String get aiThinkingFastLabel => '快速';
+
+  @override
+  String get aiThinkingModelDefaultLabel => '模型預設';
+
+  @override
+  String get aiThinkingActiveLabel => '思考';
+
+  @override
+  String get aiThinkingNotAdjustable => '不可調';
+
+  @override
+  String get aiThinkingUnsupportedSubtitle => '此模型暫不支援調整';
+
+  @override
+  String get aiThinkingFixedOnSubtitle => '此模型固定開啟思考，無法關閉';
+
+  @override
+  String get aiThinkingOffSubtitle => '日常查帳優先回應速度';
+
+  @override
+  String get aiThinkingOnSubtitle => '複雜問題可能需要更多時間';
+
+  @override
+  String get aiThinkingOffDesc => '關閉額外推理，適合日常記帳與簡單查帳。';
+
+  @override
+  String get aiThinkingFollowDesc => '使用服務商的預設設定，可能會開啟思考。';
+
+  @override
+  String get aiThinkingOnDesc => '更適合複雜回顧，可能增加等待時間與費用。';
+
+  @override
+  String get aiThinkingDepthNote => '只調整模型的推理方式，助手可以查詢幾輪帳由執行深度控制。';
+
+  @override
+  String get aiThinkingEffortTitle => '思考強度';
+
+  @override
+  String get aiThinkingEffortSubtitle => '僅對開啟思考的請求生效';
+
+  @override
+  String get aiThinkingEffortLow => '低';
+
+  @override
+  String get aiThinkingEffortHigh => '高';
+
+  @override
+  String get aiThinkingEffortMax => '最高';
+
+  @override
+  String get aiThinkingBookkeepingTitle => '文字記帳思考模式';
+
+  @override
+  String get aiThinkingBookkeepingSubtitle => '快捷文字、通知與語音轉寫後的帳單提取';
+
+  @override
+  String get aiChatOnceTip => '在輸入框上方可以臨時切換模型與思考模式，只影響下一則訊息。';
+
+  @override
+  String get aiChatOnceTitle => '僅下一則訊息';
+
+  @override
+  String get aiChatOnceNote => '傳送後恢復預設設定，記帳模型保持不變。';
+
+  @override
+  String get aiChatOncePrefix => '僅本次 · ';
+
+  @override
+  String get aiChatOnceApply => '僅本次使用';
+
+  @override
+  String get aiChatOnceReset => '恢復預設';
+
+  @override
+  String get aiChatOnceSettingsLabel => '本次設定';
+
+  @override
+  String get aiChatSpeedBannerText => '本機回覆可能較慢，可單獨更換聊天模型。';
+
+  @override
+  String get aiChatSpeedBannerAction => '去設定';
+
+  @override
+  String get aiContextWindowTitle => '帶入的歷史對話';
+
+  @override
+  String get aiContextWindowSubtitle => '控制隨問題傳送的歷史訊息';
+
+  @override
+  String get aiContextWindowNote => '僅控制對話歷史，不刪除本機訊息。自動模式會壓縮較長的歷史。';
+
+  @override
+  String get aiContextWindowOnlyCurrent => '僅本則';
+
+  @override
+  String get aiContextWindowLast3 => '最近 3 輪';
+
+  @override
+  String get aiContextWindowLast6 => '最近 6 輪';
+
+  @override
+  String get aiContextWindowAuto => '自動';
+
+  @override
+  String get aiGenOptionsTitle => '生成選項';
+
+  @override
+  String get aiGenOptionsSubtitle => '串流輸出、回覆長度與逾時';
+
+  @override
+  String get aiGenOptionsNote => '只影響之後的聊天回覆。模型不支援的參數會自動隱藏。';
+
+  @override
+  String get aiGenStreamTitle => '串流輸出';
+
+  @override
+  String get aiGenStreamSubtitle => '支援時邊生成邊顯示';
+
+  @override
+  String get aiGenMaxTokensTitle => '最終回覆上限 · Token';
+
+  @override
+  String get aiGenTimeoutTitle => '等待回應逾時';
+
+  @override
+  String aiGenTimeoutSeconds(int seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get aiGenTimeoutNote => '長時間思考與本機推理更適合自動逾時。設定過短可能導致回答中斷。';
+
+  @override
+  String get aiChatBookkeepingScopeNote => '聊天中發出的記帳指令也會交給聊天模型。快捷記帳單獨設定。';
+
+  @override
+  String get aiChatRunBackgroundHint => '離開聊天後仍會繼續，完成後可回到這裡查看。';
+
+  @override
+  String get aiChatRunBackHome => '先返回首頁';
+
+  @override
+  String get aiChatRunViewTasks => '查看任務';
+
+  @override
+  String get aiChatRunReturnToChat => '回到對話';
+
+  @override
+  String get aiChatRunGoConfirm => '去確認';
+
+  @override
+  String get aiChatRunViewAnswer => '查看回答';
+
+  @override
+  String get aiChatRunStopAction => '停止生成';
+
+  @override
+  String get aiChatRunRetryAction => '重新生成';
+
+  @override
+  String get aiChatRunStatusRunning => '正在生成回答';
+
+  @override
+  String get aiChatRunStatusDone => '回答已完成';
+
+  @override
+  String get aiChatRunStatusWait => '有一筆記帳待確認';
+
+  @override
+  String get aiChatRunStatusStopped => '已停止回答';
+
+  @override
+  String get aiChatRunStatusInterrupted => '回答中斷，可重新生成';
+
+  @override
+  String get aiChatRunStatusFailed => '回答失敗，可重新生成';
+
+  @override
+  String get aiChatRunStoppedNotice => '已停止，保留了收到的內容。';
+
+  @override
+  String get aiChatRunInterruptedNotice => '任務已中斷。已保留問題與部分回答，不會自動重送。';
+
+  @override
+  String get aiChatRunWriteWaitNote => '離開後將保留待確認狀態，不會自動入帳。';
+
+  @override
+  String get aiChatRunOsKillNote => '若應用程式被系統暫停或終止，未完成的回答會標記為中斷。';
+
+  @override
+  String get aiChatRunClearActiveConfirm => '目前對話有正在進行的回答，清空將會停止任務。確定繼續嗎？';
+
+  @override
+  String aiChatRunPrivacySummary(String ledger) {
+    return 'AI 助手 · $ledger';
+  }
+
+  @override
+  String get annualSpecialBadge => '跨年特別企劃';
+
+  @override
+  String get annualSpecialReplayBadge => '3D 星軌回放';
+
+  @override
+  String annualSpecialHeadline(int year) {
+    return '開啟 $year 沉浸式三維年度旅程';
+  }
+
+  @override
+  String get annualSpecialSubtitle => '帶配樂回顧全年星軌，可儲存專屬年度星圖';
+
+  @override
+  String get annualSpecialAction => '開啟';
+
+  @override
+  String get annualReportPreferences => '年度帳單偏好';
 }

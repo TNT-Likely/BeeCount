@@ -138,7 +138,9 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
     int? visionSampleColor;
     String? visionExpected;
     String defaultInputLabel() => switch (type) {
-          AICapabilityType.text => OnDeviceText.testPrompt,
+          AICapabilityType.chat ||
+          AICapabilityType.text =>
+            OnDeviceText.testPrompt,
           AICapabilityType.vision => OnDeviceVision.testPrompt,
           AICapabilityType.speech =>
             l.aiOnDeviceSpeechTestInput(OnDeviceModel.speechSampleDisplayName),
@@ -146,6 +148,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
     _ModelTestDisplay display;
     try {
       switch (type) {
+        case AICapabilityType.chat:
         case AICapabilityType.text:
           final res = await (widget.testText?.call() ??
               OnDeviceText.shared.test());
@@ -226,7 +229,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
       OnDeviceModel model, AICapabilityType type, String label) async {
     final l = AppLocalizations.of(context);
     final detail = switch (type) {
-      AICapabilityType.text => _projector.supported
+      AICapabilityType.chat || AICapabilityType.text => _projector.supported
           ? l.aiOnDeviceBaseRemoveConfirm
           : l.aiOnDeviceRemoveConfirm,
       AICapabilityType.vision => l.aiOnDeviceVisionRemoveConfirm,
@@ -359,7 +362,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
         _base.phase != OnDeviceModelPhase.ready;
     final (icon, title, size, downloadLabel, testLabel, removeLabel) =
         switch (type) {
-      AICapabilityType.text => (
+      AICapabilityType.chat || AICapabilityType.text => (
           'Smartphone',
           OnDeviceModel.displayName,
           _projector.supported

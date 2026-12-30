@@ -9,7 +9,7 @@ name: PR Lint
 #   - 维护者（OWNER / MEMBER / COLLABORATOR）、Bot 与草稿 PR 在 Job 顶层直接跳过（0 Runner 消耗、0 失败邮件）
 #   - 仅检出受信任的 base 分支（github.event.pull_request.base.ref），绝不检出或执行不受信任的 PR head 代码
 #   - 通过 Node execFileSync 数组传参调用 scripts/triage/pr_lint.py，绝不在 shell 字符串中插值 PR 标题/正文
-#   - 失败时输出红灯 Check 与中文 Job Summary；不抢先在 Stage 0 合理性审查前发首条评论，
+#   - 失败时输出红灯 Check 与中文 Job Summary，不主动发首条评论。
 #     若已存在 <!-- beecount-pr-lint-bot --> 评论则原地更新，校验通过时自动清理旧评论与 needs-info 标签
 on:
   pull_request_target:
@@ -71,7 +71,7 @@ jobs:
 
             const lintScript = 'scripts/triage/pr_lint.py';
             if (!fs.existsSync(lintScript)) {
-              core.warning(`${lintScript} not found on base branch; skipping PR lint.`);
+              core.setFailed(`${lintScript} not found on base branch. Cannot verify PR lint.`);
               return;
             }
 
@@ -215,8 +215,7 @@ jobs:
             // 始终在 GitHub Actions Job Summary 中展示完整中文整改指引
             await core.summary.addRaw(`### ❌ PR Lint 未通过${tierLabel}\n\n${markdown}\n`).write();
 
-            // 仅当已有 bot 缺项评论（由值守过完 Stage 0 后创建）且维护者未提交 CHANGES_REQUESTED 时，
-            // 原地刷新该评论，避免在 Stage 0 合理性审查前抢发评论导致与拒绝/暂挂结论冲突。
+            // 维护者未要求修改时，仅原地刷新旧版 bot 留下的缺项评论。
             if (primaryBotComment) {
               const reviews = await github.paginate(
                 github.rest.pulls.listReviews,
@@ -243,7 +242,7 @@ jobs:
                 });
               }
             } else {
-              core.info('No existing lint comment yet; reporting via Check + Job Summary so Stage 0 rationality review runs first.');
+              core.info('Reporting via Check and Job Summary.');
             }
 
             const errorCount = errors.length;

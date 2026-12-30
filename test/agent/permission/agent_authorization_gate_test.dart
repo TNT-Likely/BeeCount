@@ -177,9 +177,12 @@ void main() {
   });
 
   testWidgets(
-    'broker denies an unanswered authorization after exactly two minutes',
+    'broker denies an unanswered authorization after its configured timeout',
     (tester) async {
-      final broker = AgentToolAuthorizationBroker(onRequest: (_) {});
+      final broker = AgentToolAuthorizationBroker(
+        onRequest: (_) {},
+        timeout: const Duration(minutes: 2),
+      );
       var isComplete = false;
       final result = broker.request(
         runId: 'run-1',

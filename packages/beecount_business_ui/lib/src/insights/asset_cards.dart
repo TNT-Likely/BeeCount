@@ -321,8 +321,6 @@ class BeeCompactAccountRow extends StatelessWidget {
                                                 borderRadius:
                                                     BorderRadius.circular(4)),
                                             child: Text(badge!,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
                                                     fontSize: 9))),
                                       if (subtitle.isNotEmpty)

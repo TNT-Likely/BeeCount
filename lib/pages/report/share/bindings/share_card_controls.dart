@@ -32,14 +32,14 @@ class ShareCardDialog extends StatelessWidget {
         backgroundColor: BeeCardTheme.of(context).overlay,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final targetH = BeeWindowScope.availableHeightOf(context) * .85;
+                final targetH = BeeWindowScope.availableHeightOf(context) * .92;
                 final h = constraints.hasBoundedHeight
                     ? math.min(constraints.maxHeight, targetH)
                     : targetH;

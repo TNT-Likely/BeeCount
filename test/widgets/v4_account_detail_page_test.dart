@@ -612,6 +612,86 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('全部时间段分类环形图在 statsRefresh 与 syncGeneration 递增后原地刷新且不串账户',
+      (tester) async {
+    final first = await tx(
+      type: 'expense',
+      amount: 30,
+      from: cash,
+      category: food,
+      at: DateTime(currentMonth.year - 1, 5, 10),
+    );
+    await open(tester, cash);
+    final l =
+        AppLocalizations.of(tester.element(find.byType(AccountDetailPage)));
+    await tester.tap(find.text(l.analyticsAll));
+    await tester.pumpAndSettle();
+    await waitLoaded(tester);
+    expect(model(tester).period, 'all');
+    expect(model(tester).start, isNull);
+    expect(model(tester).endExclusive, isNull);
+
+    await tester.ensureVisible(find.text(l.accountCategoryBreakdown));
+    await tester.tap(find.text(l.accountCategoryBreakdown));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).centerLabel,
+      '${l.analyticsTotalAmount}\n30.00',
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // 1. 编辑交易 + statsRefreshProvider++（模拟本地改动）
+    await repo.updateTransaction(id: first, type: 'expense', amount: 75);
+    container.read(statsRefreshProvider.notifier).state++;
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).centerLabel,
+      '${l.analyticsTotalAmount}\n75.00',
+    );
+
+    // 2. 新增交易 + syncGenerationProvider++（模拟云同步拉取）
+    await tx(
+      type: 'expense',
+      amount: 25,
+      from: cash,
+      category: food,
+      at: DateTime(currentMonth.year, currentMonth.month, 12),
+    );
+    container.read(syncGenerationProvider.notifier).state++;
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).centerLabel,
+      '${l.analyticsTotalAmount}\n100.00',
+    );
+
+    // 3. 删除交易 + statsRefreshProvider++
+    await repo.deleteTransaction(first);
+    container.read(statsRefreshProvider.notifier).state++;
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).centerLabel,
+      '${l.analyticsTotalAmount}\n25.00',
+    );
+
+    // 4. 其他账户交易改动不串入当前账户环形图
+    await tx(type: 'expense', amount: 999, from: bank, category: food);
+    container.read(statsRefreshProvider.notifier).state++;
+    container.read(syncGenerationProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).centerLabel,
+      '${l.analyticsTotalAmount}\n25.00',
+    );
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
   testWidgets('统一校准弹窗保存后立即刷新详情页与全局余额缓存', (tester) async {
     final loan = await repo.createAccount(
         ledgerId: 1, name: '住房贷款', type: 'loan', initialBalance: -200);

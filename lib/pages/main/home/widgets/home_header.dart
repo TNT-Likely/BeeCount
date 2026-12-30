@@ -106,9 +106,25 @@ class HomeHeaderBinding extends ConsumerWidget {
     final style = ref.watch(homeSummaryStyleProvider);
     ref.watch(headerStyleProvider);
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
+    final aiAttention = ref.watch(aiAttentionSummaryProvider);
     final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
         ref.watch(smartBillingReviewBeforeSaveProvider) ||
-        ref.watch(aiTaskSummaryProvider).totalCount > 0;
+        aiAttention.totalTrackedCount > 0;
+    final String? aiTasksBadge = aiAttention.awaitingConfirmationCount > 0 &&
+            aiAttention.anomalyCount > 0
+        ? l.aiTaskBadgePendingAndAnomaly(
+            aiAttention.awaitingConfirmationCount,
+            aiAttention.anomalyCount,
+          )
+        : aiAttention.awaitingConfirmationCount > 0
+            ? l.aiTaskBadgePending(aiAttention.awaitingConfirmationCount)
+            : aiAttention.runningCount > 0
+                ? l.aiTaskBadgeRunning(aiAttention.runningCount)
+                : aiAttention.anomalyCount > 0
+                    ? l.aiTaskBadgeFailed(aiAttention.anomalyCount)
+                    : aiAttention.completedUnreadChatCount > 0
+                        ? l.aiChatRunStatusDone
+                        : null;
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
@@ -156,7 +172,15 @@ class HomeHeaderBinding extends ConsumerWidget {
                       BeeMenuAction(
                           value: 'ai-tasks',
                           label: l.aiTaskCenterTitle,
-                          icon: const BeeLineIcon('Inbox', size: 20)),
+                          icon: const BeeLineIcon('Inbox', size: 20),
+                          trailing: aiTasksBadge == null
+                              ? null
+                              : Text(
+                                  aiTasksBadge,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Theme.of(context).hintColor),
+                                )),
                     BeeMenuAction(
                         value: 'share',
                         label: l.v4HomeMonthShare,

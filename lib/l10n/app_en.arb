@@ -2319,7 +2319,7 @@
   },
   "aiCloudApiKeyHint": "Enter your Zhipu AI API Key",
   "aiCloudApiKeyHintCustom": "Enter API Key",
-  "aiCloudApiKeyHelper": "GLM-*-Flash model is completely free",
+  "aiCloudApiKeyHelper": "Get an API Key from your chosen provider; pricing and quotas are set by the provider",
   "aiCloudApiGetKey": "Get API Key",
   "aiCloudApiTutorial": "Tutorial",
   "aiCloudApiTestKey": "Test Connection",
@@ -3066,7 +3066,7 @@
       }
     }
   },
-  "aiCustomBaseUrlHelper": "Standard chat completion API URL, e.g. https://api.example.com/v1",
+  "aiCustomBaseUrlHelper": "Standard chat API or self-hosted service URL, e.g. https://api.example.com/v1",
   "aiTextModelTitle": "Text Model",
   "aiAudioModelTitle": "Audio Model",
   "tagManageTitle": "Tags",
@@ -4383,7 +4383,7 @@
   "appLinkOpenVoiceBilling": "Open voice billing",
   "appLinkOpenImageBilling": "Open image billing",
   "appLinkOpenCameraBilling": "Open camera billing",
-  "appLinkOpenAiAssistant": "Open AI assistant",
+  "appLinkOpenAiAssistant": "Launch AI assistant",
   "appLinkOpenManualBilling": "Open manual billing",
   "appLinkNoTargetPage": "No target page provided",
   "appLinkOpenPage": "Open page: {page}",
@@ -5505,7 +5505,7 @@
   "aiChatStartNoBillsDetail": "This ledger has no transactions yet. Enter an amount and what it was for to record your first expense.",
   "aiChatStartNoModel": "Select a text model first",
   "aiChatStartNoModelDetail": "Connect a text service so the assistant can understand your questions and use ledger tools.",
-  "aiChatStartModelSettings": "Open AI service settings",
+  "aiChatStartModelSettings": "Go to AI service settings",
   "aiChatStartLoadError": "The ledger overview could not load",
   "aiChatStartLoading": "Loading your ledger…",
   "aiChatStartQuickActions": "Quick actions",
@@ -5802,7 +5802,7 @@
   "githubTokenVerifying": "Verifying...",
   "githubTokenVerifySuccess": "GitHub account verified",
   "githubTokenCreateAction": "Create",
-  "githubTokenSecurityNote": "Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.",
+  "githubTokenSecurityNote": "Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.",
   "githubTokenInvalidError": "Invalid or expired token (HTTP 401/403). Please check and try again.",
   "githubRateLimitedError": "GitHub API rate limit reached. Please try again later.",
   "githubNetworkError": "Unable to reach GitHub. Please check your network and try again.",
@@ -5810,8 +5810,8 @@
   "githubRefreshSuccess": "Community stats & quota refreshed",
   "githubBenefitsTitle": "What You Unlock",
   "githubBenefitQuotaTitle": "Update check API quota",
-  "githubBenefitReposTitle": "Ecosystem contributions",
-  "githubBenefitReposValue": "6 linked repos",
+  "githubBenefitReposTitle": "Core repo contributions",
+  "githubBenefitReposValue": "3 core repos",
   "githubBenefitDonationTitle": "Donation recognition",
   "githubBenefitDonationValue": "Matched via supporters list",
   "githubBenefitRewardsTitle": "Community honors & skins",
@@ -5819,7 +5819,7 @@
   "githubStarredMain": "Starred BeeCount",
   "githubNotStarredMain": "Not starred yet",
   "githubApiQuotaLabel": "API Rate Limit (resets hourly)",
-  "githubContributionsTitle": "Ecosystem Contributions",
+  "githubContributionsTitle": "Core Repository Contributions",
   "githubReposCoverage": "{active} / {total} repos",
   "@githubReposCoverage": {
     "placeholders": {
@@ -5834,7 +5834,7 @@
   "githubStatCommits": "Commits",
   "githubStatMergedPrs": "Merged PRs",
   "githubStatIssues": "Issues",
-  "githubContributionsEmpty": "No commits, PRs, or issues found yet across BeeCount repositories.",
+  "githubContributionsEmpty": "No commits, PRs, or issues found yet across the 3 core BeeCount repositories.",
   "githubDonationTitle": "Project Support",
   "githubDonationVerified": "Verified",
   "githubDonationThanks": "Thank you for supporting BeeCount — every contribution helps the project grow steadily.",
@@ -5864,10 +5864,10 @@
   "githubRewardPosterChopTitle": "Share Poster Ink Seal",
   "githubRewardPosterChopDesc": "Stamp your minimalist woodblock seal onto exported share cards & annual reports",
   "githubRewardPosterChopPreview": "Preview on exported posters",
-  "githubCurrentTokenLabel": "Saved Token (Local Only)",
+  "githubCurrentTokenLabel": "Saved Read-Only Token (Cloud Sync)",
   "githubUnbindAction": "Unlink",
   "githubUnbindTitle": "Unlink GitHub Token",
-  "githubUnbindMessage": "This removes the locally saved token and resets any active community skins or honor decorations.",
+  "githubUnbindMessage": "This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.",
   "githubUnbindConfirm": "Unlink",
   "githubUnboundToast": "GitHub token cleared",
   "githubSkinLockedHintIOS": "Community Honor Exclusive",
@@ -5927,8 +5927,8 @@
   "githubHonorTierCurrent": "Current Tier",
   "githubHonorTierUnlocked": "Unlocked",
   "githubHonorRuleStargazer": "Star the main repo TNT-Likely/BeeCount",
-  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)",
-  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 repos",
+  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)",
+  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 core repos",
   "githubHonorRuleSupporter": "Total support > ¥0 (matched in supporters registry)",
   "githubHonorRuleGoldPatron": "Total support ≥ ¥50",
   "githubHonorRuleHiveGuardian": "Total support ≥ ¥150",
@@ -6883,5 +6883,348 @@
   "aiOnDeviceVisionTestImageLabel": "224×224 solid color test image",
   "accountReconcileLedgerLabel": "Target Ledger",
   "accountReconcileCategoryLabel": "Adjustment Category",
-  "accountReconcileSelectCategory": "Select Adjustment Category"
+  "accountReconcileSelectCategory": "Select Adjustment Category",
+  "aiSceneSectionTitle": "Models by Scenario",
+  "aiSceneChat": "AI Chat",
+  "aiSceneTextBookkeeping": "Text Bookkeeping",
+  "aiSceneImageBookkeeping": "Image Bookkeeping",
+  "aiSceneSpeechToText": "Speech to Text",
+  "aiRouteLocalTag": "On-Device",
+  "aiRouteCloudTag": "Cloud",
+  "aiSpeechPipelineAllLocalNote": "Speech is transcribed and then parsed by the text bookkeeping model—both steps run on-device.",
+  "aiSpeechPipelineMixedNote": "Speech is transcribed via {speechTarget}, then bills are extracted via {textTarget}.",
+  "@aiSpeechPipelineMixedNote": {
+    "placeholders": {
+      "speechTarget": {
+        "type": "String"
+      },
+      "textTarget": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSettingsTaskCenterTitle": "AI Task Center",
+  "aiSettingsTaskCenterSubtitle": "View bookkeeping tasks and chat progress",
+  "aiSettingsTaskCenterActiveCount": "{count} conversation(s) need attention",
+  "@aiSettingsTaskCenterActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSettingsProviderManageSubtitle": "Discover models and test connections",
+  "aiSettingsProviderConfiguredCount": "{count} configured",
+  "@aiSettingsProviderConfiguredCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiScenePickerChatNote": "Ledger queries require tool calling. On-device models may respond more slowly.",
+  "aiScenePickerTextNote": "Used for quick text bookkeeping, notifications, and bill extraction after transcription.",
+  "aiScenePickerVisionNote": "Used for gallery, camera, and screenshot recognition.",
+  "aiScenePickerSpeechNote": "Transcribed text is then passed to Text Bookkeeping for bill extraction.",
+  "aiSceneManageProvidersAction": "Manage Providers & Models",
+  "aiSceneModelCapLedgerTools": "Ledger Tools",
+  "aiSceneModelCapThinking": "Adjustable Thinking",
+  "aiSceneModelCapUnverified": "Capabilities Unverified",
+  "aiSceneModelCapChatOnly": "Chat only, no ledger queries",
+  "aiSceneModelSelectedToast": "{scene} set to {model}",
+  "@aiSceneModelSelectedToast": {
+    "placeholders": {
+      "scene": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentTitle": "Use {provider} for {scene}?",
+  "@aiSceneConsentTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "scene": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentChatBody": "Your questions and the ledger data needed to answer them will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentTextBody": "Text to be extracted—including transcribed speech—will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentVisionBody": "Images selected for recognition will be sent and may contain personal information. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentSpeechBody": "Audio recordings for transcription will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentIncludeHistoryTitle": "Include existing conversation",
+  "aiSceneConsentIncludeHistorySubtitle": "When off, starts a fresh context from this message",
+  "aiSceneConsentNoFallbackNote": "Will not automatically fall back to another provider. Declining keeps your current setting.",
+  "aiSceneConsentAgreeUse": "Agree & Use",
+  "aiSceneConsentAllowOnce": "Allow Once",
+  "aiProviderManageIntro": "Save multiple models under one provider and assign them by scenario.",
+  "aiProviderConfiguredSection": "Configured · {count}",
+  "@aiProviderConfiguredSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderBuiltInSection": "Built-in",
+  "aiProviderModelsCount": "{count} model(s)",
+  "@aiProviderModelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderUnassigned": "Not assigned",
+  "aiProviderGoConfigure": "Configure",
+  "aiProviderAddAction": "Add Provider",
+  "aiProviderPostAddNote": "After adding a provider, assign a scenario before it is used for chat or bookkeeping.",
+  "aiProviderHelpAction": "How to configure a provider",
+  "aiProviderHelpTitle": "How to Configure a Provider",
+  "aiProviderHelpStep1Title": "Choose a Provider",
+  "aiProviderHelpStep1Body": "Pick a built-in template or enter the endpoint URL of your self-hosted service.",
+  "aiProviderHelpStep2Title": "Enter API Key",
+  "aiProviderHelpStep2Body": "Get an API Key from your chosen platform, verify the URL, and test the connection.",
+  "aiProviderHelpStep3Title": "Discover & Test Models",
+  "aiProviderHelpStep3Body": "Filter by capability. For ledger queries, pick a model that supports tool calling.",
+  "aiProviderHelpStep4Title": "Assign Scenarios",
+  "aiProviderHelpStep4Body": "After saving, assign models separately for chat and the three bookkeeping scenarios.",
+  "aiProviderHelpPrivacyNote": "Connection tests never send ledger data. Review what will be shared before using a cloud model.",
+  "aiProviderLegacyBannerTitle": "A legacy configuration is unavailable",
+  "aiProviderLegacyBannerSubtitle": "Original settings kept; no requests were sent",
+  "aiProviderLegacyDialogTitle": "Legacy Configuration Unavailable",
+  "aiProviderLegacyDialogBody": "This service is unavailable in the current version. Your original configuration and chat history are preserved, no requests were made, and no provider was switched automatically.",
+  "aiProviderLegacyChooseOther": "Choose Another Model",
+  "aiProviderLibraryTitle": "Add Provider",
+  "aiProviderLibrarySearchHint": "Search by name, e.g. Qwen, Kimi",
+  "aiProviderCustomName": "Custom Provider",
+  "aiProviderCustomSubtitle": "Standard chat API or self-hosted service",
+  "aiProviderPresetSection": "Built-in Templates · {count}",
+  "@aiProviderPresetSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderSectionDomestic": "Domestic Providers",
+  "aiProviderSectionInternational": "International Providers",
+  "aiProviderAlreadyAdded": "Added",
+  "aiProviderNoMatchTitle": "No matching templates",
+  "aiProviderNoMatchSubtitle": "Use Custom Provider below instead",
+  "aiProviderTemplateNote": "Templates prefill endpoint URLs only and do not include API keys or free quotas.",
+  "aiProviderTextModelHint": "Enter text model ID",
+  "aiProviderVisionModelHint": "Enter image model ID",
+  "aiProviderSpeechModelHint": "Enter speech model ID",
+  "aiProviderTestConnection": "Test Connection",
+  "aiProviderTestingConnection": "Testing…",
+  "aiProviderConnectSuccess": "Connected. You can now discover and test models.",
+  "aiProviderConnectFailed": "Connection failed. Check the endpoint URL, API key, or network.",
+  "aiProviderSyntheticTestNote": "Connection tests send a synthetic request (small usage fee may apply) and never send ledger data.",
+  "aiProviderSavedTitle": "Saved to Provider Management",
+  "aiProviderSavedSummary": "Saved {count} model(s). Scenario assignments are unchanged.",
+  "@aiProviderSavedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderAssignLater": "Assign Later",
+  "aiProviderChooseUsage": "Choose Scenarios",
+  "aiProviderInUseTitle": "Model In Use",
+  "aiProviderInUseBody": "Reassign the scenario in AI Assistant first. Removing a model will never automatically redirect data to another provider.",
+  "aiProviderDeleteConfirmTitle": "Delete {name}?",
+  "@aiProviderDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiProviderDeleteConfirmBody": "This provider and its saved models will be removed. Existing chat history will be kept.",
+  "aiModelDiscoveryTitle": "Discover Models",
+  "aiModelDiscoveryEntrySubtitle": "Fetch model list or enter an ID manually",
+  "aiModelDiscoverySelectedCount": "{count} selected",
+  "@aiModelDiscoverySelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelDiscoverySearchHint": "Search by name or model ID",
+  "aiModelFilterAll": "All",
+  "aiModelFilterTools": "Ledger Tools",
+  "aiModelFilterThinking": "Thinking",
+  "aiModelFilterVision": "Image",
+  "aiModelFilterSpeech": "Speech",
+  "aiModelDiscoveryFetching": "Fetching models…",
+  "aiModelDiscoveryFresh": "Updated just now",
+  "aiModelDiscoveryLastUpdated": "Updated {time}",
+  "@aiModelDiscoveryLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiscoveryEndpointHint": "You can enter an endpoint ID manually",
+  "aiModelDiscoveryCachedFallback": "Using cached list",
+  "aiModelDiscoveryRefresh": "Refresh",
+  "aiModelDiscoveryUnavailableNotice": "Model list is temporarily unavailable. Retry or tap the top-right button to add a model manually.",
+  "aiModelDiscoveryEmptyTitle": "No matching models",
+  "aiModelDiscoveryNote": "Ledger queries require tool calling. A listed model may not be enabled for your key—test it before assigning.",
+  "aiModelDiscoveryDone": "Done",
+  "aiModelDiscoveryDoneCount": "Done · {count}",
+  "@aiModelDiscoveryDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelManualAddTitle": "Add Model Manually",
+  "aiModelManualAddAction": "Enter Model ID Manually",
+  "aiModelManualIdLabel": "Model or Endpoint ID",
+  "aiModelManualIdHint": "Enter full ID, e.g. ep-…",
+  "aiModelManualTypeLabel": "Model Type",
+  "aiModelManualTypeText": "Text Chat",
+  "aiModelManualTypeVision": "Image Recognition",
+  "aiModelManualTypeSpeech": "Speech Transcription",
+  "aiModelManualNote": "For unlisted or private models. Test capabilities after adding—tests never access real ledger data.",
+  "aiModelManualSubmit": "Add to Selected",
+  "aiModelManualInvalidId": "Please enter a valid model ID",
+  "aiModelDiagTitle": "Model Diagnostics",
+  "aiModelDiagRunning": "Sending synthetic test request…",
+  "aiModelDiagText": "Text Request",
+  "aiModelDiagStream": "Streaming Reply",
+  "aiModelDiagTools": "Ledger Tool Calling",
+  "aiModelDiagThinking": "Model Thinking",
+  "aiModelDiagVision": "Image Recognition",
+  "aiModelDiagSpeech": "Speech Recognition",
+  "aiModelDiagPass": "Passed",
+  "aiModelDiagUnverified": "Unverified",
+  "aiModelDiagUnavailable": "Unavailable",
+  "aiModelDiagLatency": "First token received in {seconds} s",
+  "@aiModelDiagLatency": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiagNoToolsNotice": "Tool calling unverified. Plain chat works; verify before running ledger queries.",
+  "aiModelDiagNote": "Tests only use synthetic data. Actual response speed depends on your network and model.",
+  "aiModelDiagRetest": "Test Again",
+  "aiModelTagChatOnly": "Text Only",
+  "aiModelTagPending": "Pending",
+  "aiModelTagInUseTest": "In Use · Tap to test",
+  "aiModelTagClickTest": "Tap to test capabilities",
+  "aiChatSettingsTitle": "Chat Settings",
+  "aiChatDefaultModelSection": "Default Chat Model",
+  "aiChatLocalSlowSubtitle": "Runs on-device; responses may be slower",
+  "aiChatCanCallTools": "Supports ledger tools",
+  "aiChatOnlyPlainChat": "Plain chat only",
+  "aiThinkingTitle": "Model Thinking",
+  "aiThinkingOff": "Off",
+  "aiThinkingFollowModel": "Follow Model",
+  "aiThinkingOn": "On",
+  "aiThinkingFastLabel": "Fast",
+  "aiThinkingModelDefaultLabel": "Model Default",
+  "aiThinkingActiveLabel": "Thinking",
+  "aiThinkingNotAdjustable": "Not Adjustable",
+  "aiThinkingUnsupportedSubtitle": "Not adjustable on this model",
+  "aiThinkingFixedOnSubtitle": "Thinking is always enabled on this model",
+  "aiThinkingOffSubtitle": "Prioritize speed for everyday queries",
+  "aiThinkingOnSubtitle": "Complex questions may take longer",
+  "aiThinkingOffDesc": "Disables extra reasoning. Best for everyday bookkeeping and quick lookups.",
+  "aiThinkingFollowDesc": "Uses the provider's default behavior, which may enable thinking.",
+  "aiThinkingOnDesc": "Better for complex financial reviews; may increase wait time and cost.",
+  "aiThinkingDepthNote": "Only adjusts model reasoning. The number of ledger query rounds is controlled by Execution Depth.",
+  "aiThinkingEffortTitle": "Thinking Effort",
+  "aiThinkingEffortSubtitle": "Applies only when thinking is enabled",
+  "aiThinkingEffortLow": "Low",
+  "aiThinkingEffortHigh": "High",
+  "aiThinkingEffortMax": "Max",
+  "aiThinkingBookkeepingTitle": "Text Bookkeeping Thinking Mode",
+  "aiThinkingBookkeepingSubtitle": "For quick text, notifications, and post-transcription extraction",
+  "aiChatOnceTip": "Temporarily switch model or thinking mode above the input bar—affects only your next message.",
+  "aiChatOnceTitle": "Next Message Only",
+  "aiChatOnceNote": "Reverts to your defaults after sending. Bookkeeping models stay unchanged.",
+  "aiChatOncePrefix": "Once · ",
+  "aiChatOnceApply": "Use Once",
+  "aiChatOnceReset": "Reset to Default",
+  "aiChatOnceSettingsLabel": "This Message",
+  "aiChatSpeedBannerText": "On-device replies may be slow. You can choose a separate chat model.",
+  "aiChatSpeedBannerAction": "Settings",
+  "aiContextWindowTitle": "Conversation History",
+  "aiContextWindowSubtitle": "Controls how much past chat is sent with each question",
+  "aiContextWindowNote": "Only controls sent context; local messages are never deleted. Auto mode compresses longer chats.",
+  "aiContextWindowOnlyCurrent": "Current Only",
+  "aiContextWindowLast3": "Last 3 Turns",
+  "aiContextWindowLast6": "Last 6 Turns",
+  "aiContextWindowAuto": "Auto",
+  "aiGenOptionsTitle": "Generation Options",
+  "aiGenOptionsSubtitle": "Streaming, reply length, and timeout",
+  "aiGenOptionsNote": "Applies only to future chat replies. Unsupported options are hidden automatically.",
+  "aiGenStreamTitle": "Streaming Output",
+  "aiGenStreamSubtitle": "Display text incrementally as it generates when supported",
+  "aiGenMaxTokensTitle": "Max Final Reply · Tokens",
+  "aiGenTimeoutTitle": "Response Timeout",
+  "aiGenTimeoutSeconds": "{seconds} s",
+  "@aiGenTimeoutSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiGenTimeoutNote": "Auto timeout is recommended for extended thinking and on-device inference. Too short a limit may cut replies off.",
+  "aiChatBookkeepingScopeNote": "Bookkeeping requests made in chat use the chat model. Quick bookkeeping is configured separately.",
+  "aiChatRunBackgroundHint": "Continues if you leave this chat; come back anytime to view the result.",
+  "aiChatRunBackHome": "Back to Home",
+  "aiChatRunViewTasks": "View Tasks",
+  "aiChatRunReturnToChat": "Return to Chat",
+  "aiChatRunGoConfirm": "Review",
+  "aiChatRunViewAnswer": "View Answer",
+  "aiChatRunStopAction": "Stop",
+  "aiChatRunRetryAction": "Regenerate",
+  "aiChatRunStatusRunning": "Generating answer",
+  "aiChatRunStatusDone": "Answer ready",
+  "aiChatRunStatusWait": "1 bookkeeping entry to confirm",
+  "aiChatRunStatusStopped": "Answer stopped",
+  "aiChatRunStatusInterrupted": "Interrupted · tap to regenerate",
+  "aiChatRunStatusFailed": "Failed · tap to regenerate",
+  "aiChatRunStoppedNotice": "Stopped. Content received so far has been kept.",
+  "aiChatRunInterruptedNotice": "Task interrupted. Your question and partial answer were kept and will not be resent automatically.",
+  "aiChatRunWriteWaitNote": "Stays pending if you leave and will never be saved automatically.",
+  "aiChatRunOsKillNote": "If the system suspends or terminates the app, unfinished answers will be marked interrupted.",
+  "aiChatRunClearActiveConfirm": "An answer is currently generating in this conversation. Clearing will stop the task. Continue?",
+  "aiChatRunPrivacySummary": "AI Assistant · {ledger}",
+  "@aiChatRunPrivacySummary": {
+    "placeholders": {
+      "ledger": {
+        "type": "String"
+      }
+    }
+  },
+  "annualSpecialBadge": "New Year Special",
+  "annualSpecialReplayBadge": "3D Replay",
+  "annualSpecialHeadline": "Launch {year} 3D orbit journey",
+  "@annualSpecialHeadline": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "annualSpecialSubtitle": "Revisit your year in 3D with music and a star map",
+  "annualSpecialAction": "Explore",
+  "annualReportPreferences": "Annual report preferences"
 }

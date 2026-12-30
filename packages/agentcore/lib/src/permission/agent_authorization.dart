@@ -79,12 +79,16 @@ abstract interface class AgentToolAuthorizationRequester {
 
 final class AgentToolAuthorizationBroker
     implements AgentToolAuthorizationRequester {
-  AgentToolAuthorizationBroker({required this.onRequest});
+  AgentToolAuthorizationBroker({
+    required this.onRequest,
+    this.timeout = authorizationTimeout,
+  });
 
-  static const Duration authorizationTimeout = Duration(minutes: 2);
+  static const Duration authorizationTimeout = Duration(minutes: 10);
   static int _nextAuthorizationNonce = 0;
 
   final void Function(AgentToolAuthorizationRequest request) onRequest;
+  final Duration timeout;
   final Map<String, _PendingAuthorization> _pending = {};
 
   @override
@@ -111,7 +115,7 @@ final class AgentToolAuthorizationBroker
     }
     return pending.completer.future
         .timeout(
-          authorizationTimeout,
+          timeout,
           onTimeout: () => AgentToolAuthorizationChoice.deny,
         )
         .whenComplete(() => _removePending(pending));

@@ -147,6 +147,7 @@ flutter:
     - assets/bee.svg
     - assets/logo2.png
     - assets/icons/
+    - assets/icons/ai/
     - assets/icons/social/
     - assets/images/
     - assets/header_skins/

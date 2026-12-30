@@ -113,6 +113,8 @@ final accountTransactionsPaginatedProvider = StateNotifierProvider.family
 final accountCategoryStatsProvider = FutureProvider.family.autoDispose<
     List<({int? id, String name, String? icon, double total})>,
     ({int accountId, String type})>((ref, params) async {
+  ref.watch(statsRefreshProvider);
+  ref.watch(syncGenerationProvider);
   final repo = ref.watch(repositoryProvider);
   return repo.getAccountCategoryStats(params.accountId, type: params.type);
 });

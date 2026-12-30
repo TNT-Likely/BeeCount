@@ -199,6 +199,7 @@ final class OpenAiCompatibleNativeToolTransport
     void Function()? onProgress,
   }) {
     final text = StringBuffer();
+    final reasoningContent = StringBuffer();
     final calls = <int, _StreamToolCall>{};
     final response = Completer<AgentNativeModelResponse>();
     StreamSubscription<Map<String, dynamic>>? subscription;
@@ -210,9 +211,16 @@ final class OpenAiCompatibleNativeToolTransport
         final toolCalls = calls.entries.toList()
           ..sort((left, right) => left.key.compareTo(right.key));
         final rawCalls = toolCalls.map((entry) => entry.value.toRaw()).toList();
+        final capturedReasoning = reasoningContent.toString();
         messages.add({
           'role': 'assistant',
           'content': null,
+          // DeepSeek-compatible thinking + multi-turn tool protocols require
+          // echoing reasoning_content back on in-flight assistant tool-call
+          // turns within the same run. It lives strictly in memory in
+          // `_sessions[runId]` and is never emitted to UI or persisted.
+          if (capturedReasoning.trim().isNotEmpty)
+            'reasoning_content': capturedReasoning,
           'tool_calls': rawCalls,
         });
         return AgentNativeModelResponse.toolCalls(
@@ -258,10 +266,15 @@ final class OpenAiCompatibleNativeToolTransport
       final choice = choices.first as Map;
       final delta = choice['delta'];
       if (delta is Map) {
-        // Only report observed provider activity, never retain or forward its
-        // private reasoning. Ordinary models remain in awaitingResponse until
-        // answer content or a tool call actually arrives.
-        final hasReasoning = [delta['reasoning_content'], delta['reasoning']]
+        // Only report observed provider activity to the host, never forward or
+        // persist private reasoning. Retain `reasoning_content` strictly in
+        // memory for the current run's assistant tool-call message history.
+        final rawReasoningContent = delta['reasoning_content'];
+        final rawReasoning = delta['reasoning'];
+        if (rawReasoningContent is String && rawReasoningContent.isNotEmpty) {
+          reasoningContent.write(rawReasoningContent);
+        }
+        final hasReasoning = [rawReasoningContent, rawReasoning]
             .any((value) => value is String && value.trim().isNotEmpty);
         var hasProgress = hasReasoning;
         if (!reportedThinking && !reportedGenerating && hasReasoning) {

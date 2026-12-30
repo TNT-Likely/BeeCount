@@ -186,6 +186,56 @@ void main() {
       await db.close();
     }
   });
+  test('monthStartDay 更新后即使未递增 statsRefreshProvider 也会重算年度账单', () async {
+    final db = BeeDatabase.forTesting(NativeDatabase.memory());
+    final repo = LocalRepository(db);
+    final ledgerId = await repo.createLedger(name: '周期测试', currency: 'CNY');
+    await repo.addTransaction(
+      ledgerId: ledgerId,
+      type: 'expense',
+      amount: 100,
+      happenedAt: DateTime(2025, 1, 9),
+    );
+    await repo.addTransaction(
+      ledgerId: ledgerId,
+      type: 'expense',
+      amount: 200,
+      happenedAt: DateTime(2025, 1, 15),
+    );
+    final c = ProviderContainer(overrides: [
+      repositoryProvider.overrideWithValue(repo),
+      currentLedgerIdProvider.overrideWith((ref) => ledgerId),
+    ]);
+    final monthStartDaySub = c.listen(currentMonthStartDayProvider, (_, __) {});
+    final reportSub = c.listen(annualReportDataProvider(2025), (_, __) {});
+    try {
+      await c.read(currentLedgerProvider.future);
+      expect(c.read(currentMonthStartDayProvider), 1);
+      final before = (await c.read(annualReportDataProvider(2025).future))!;
+      expect(before.totalExpense, 300);
+      expect(before.totalRecords, 2);
+
+      final dayUpdated = Completer<int>();
+      final waitDay = c.listen<int>(currentMonthStartDayProvider, (_, next) {
+        if (next == 10 && !dayUpdated.isCompleted) {
+          dayUpdated.complete(next);
+        }
+      });
+      await repo.updateLedger(id: ledgerId, monthStartDay: 10);
+      await dayUpdated.future.timeout(const Duration(seconds: 5));
+      waitDay.close();
+      await Future<void>.delayed(Duration.zero);
+
+      final after = (await c.read(annualReportDataProvider(2025).future))!;
+      expect(after.totalExpense, 200);
+      expect(after.totalRecords, 1);
+    } finally {
+      reportSub.close();
+      monthStartDaySub.close();
+      c.dispose();
+      await db.close();
+    }
+  });
   testWidgets(
       'old initial year, empty result and loading retain accessible controls',
       (tester) async {

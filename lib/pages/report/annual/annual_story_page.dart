@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:beecount_business_ui/annual_report.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,8 +16,76 @@ import '../../../providers.dart';
 import '../../../services/export/share_poster_service.dart';
 import 'annual_reminder.dart';
 import 'bindings/annual_story_data.dart';
+import 'bindings/annual_story_poster_qr.dart';
 
 const annualStoryAsset = 'assets/year/player.html';
+
+/// App-side host customization injected into the pinned offline 3D player:
+/// 1. Shows amounts by default inside the app (while keeping the top-right
+///    eye button functional and preserving the user's manual toggle across
+///    replays and app background/foreground switches).
+/// 2. Routes "Preview star map" (`poster()`) directly to the native dark
+///    preview dialog (with centered QR, zoom, save, and share) so users do
+///    not go through two consecutive preview modals.
+const annualStoryAppBootstrapScript = r'''
+(function(){
+  if (window.__beeAppHostConfigured) return;
+  window.__beeAppHostConfigured = true;
+  let userSecret = false;
+  const applySecret = (next) => {
+    if (typeof secret === 'undefined' || secret === next) return;
+    secret = next;
+    if (typeof label === 'function') label();
+    if (typeof txn === 'undefined' || !txn) {
+      if (typeof markup === 'function' && typeof idx !== 'undefined') {
+        markup(idx, false);
+      }
+    }
+    if (typeof render === 'function') render();
+  };
+  window.__beeAppSyncSecret = () => applySecret(userSecret);
+  const hideBtn = document.getElementById('hide');
+  if (hideBtn) {
+    const origHideClick = hideBtn.onclick;
+    hideBtn.onclick = function (e) {
+      if (origHideClick) origHideClick.call(this, e);
+      if (typeof secret !== 'undefined') userSecret = !!secret;
+    };
+  }
+  const privacy = document.getElementById('privacy');
+  if (privacy && typeof L === 'function') {
+    privacy.textContent = L(
+      'Use the eye icon to hide amounts anytime. Only this ledger\u2019s annual summary is used on this device. Check the days, entries and wish on your star map before sharing.',
+      '右上角眼睛可随时隐藏金额。播放器只使用当前账本的年度汇总，不会上传数据。分享前请检查星图中的笔数、天数和心愿。',
+      '右上角眼睛可隨時隱藏金額。播放器只使用當前帳本的年度匯總，不會上傳資料。分享前請檢查星圖中的筆數、天數和心願。',
+    );
+  }
+  if (typeof resetTrip === 'function') {
+    const origResetTrip = resetTrip;
+    resetTrip = function () {
+      origResetTrip();
+      applySecret(userSecret);
+    };
+  }
+  if (typeof poster === 'function') {
+    const origPoster = poster;
+    poster = function () {
+      if ((typeof txn !== 'undefined' && txn) || (typeof idx !== 'undefined' && idx !== 9)) return;
+      origPoster();
+      const art = document.getElementById('art');
+      const src = art && art.src;
+      if (typeof closePoster === 'function') closePoster();
+      if (src && window.YearPoster) window.YearPoster.postMessage(src);
+    };
+    const makeCard = document.getElementById('makeCard');
+    if (makeCard) makeCard.onclick = poster;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) applySecret(userSecret);
+  });
+  applySecret(false);
+})();
+''';
 
 String annualStoryDocument(String template, Map<String, Object?> story) {
   final year = story['year'];
@@ -81,6 +150,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
   static const _background = Color(0xff02050c);
   WebViewController? _player;
   bool _ready = false;
+  bool _bootstrapped = false;
   Timer? _timeout;
   AnnualReminder? _session;
   bool _empty = false, _failed = false, _covered = false, _sharing = false;
@@ -114,9 +184,11 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
 
   void _setActive(bool active) {
     if (!_ready) return;
+    final prefix = !_bootstrapped ? annualStoryAppBootstrapScript : '';
+    _bootstrapped = true;
     final script = active
-        ? 'window.setAnnualActive(true);'
-        : "window.setAnnualActive(false); if (!secret) document.getElementById('hide').click();";
+        ? '${prefix}if (window.__beeAppSyncSecret) window.__beeAppSyncSecret(); window.setAnnualActive(true);'
+        : '${prefix}window.setAnnualActive(false);';
     unawaited(_player?.runJavaScript(script).catchError((_) {}));
   }
 
@@ -126,6 +198,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
       _setActive(false);
       setState(() {
         _ready = false;
+        _bootstrapped = false;
         _player = null;
         _failed = true;
       });
@@ -202,6 +275,7 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
         return;
       }
       loading = controller;
+      _bootstrapped = false;
       setState(() => _player = controller);
       _timeout = Timer(const Duration(seconds: 15), _fail);
       await controller.loadHtmlString(annualStoryDocument(template, story));
@@ -230,17 +304,22 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
     }
     final image = annualStoryPoster(message);
     if (image == null) return;
-    final box = context.findRenderObject() as RenderBox;
     _sharing = true;
     try {
-      await SharePosterService.sharePoster(image,
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-          onError: (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(AppLocalizations.of(context).commonFailed)));
-        }
-      });
+      final stamped = await stampAnnualStoryPosterQr(image);
+      if (!mounted ||
+          _covered ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          ref.read(currentLedgerIdProvider) != widget.ledgerId) {
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xCC02040A),
+        builder: (dialogContext) => _AnnualStoryPosterPreviewDialog(
+          imageBytes: stamped,
+        ),
+      );
     } finally {
       _sharing = false;
     }
@@ -317,5 +396,87 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
             if (_covered) const ColoredBox(color: _background),
           ])),
         ])));
+  }
+}
+
+class _AnnualStoryPosterPreviewDialog extends StatefulWidget {
+  const _AnnualStoryPosterPreviewDialog({required this.imageBytes});
+  final Uint8List imageBytes;
+
+  @override
+  State<_AnnualStoryPosterPreviewDialog> createState() =>
+      _AnnualStoryPosterPreviewDialogState();
+}
+
+class _AnnualStoryPosterPreviewDialogState
+    extends State<_AnnualStoryPosterPreviewDialog> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l = AppLocalizations.of(context);
+    try {
+      final result =
+          await SharePosterService.savePosterToGallery(widget.imageBytes);
+      if (!mounted) return;
+      switch (result) {
+        case SavePosterResult.success:
+          showBeeToast(context, l.annualReportSaveSuccess,
+              tone: BeeTone.success);
+          Navigator.pop(context);
+        case SavePosterResult.accessDenied:
+          showBeeToast(context, l.sharePosterPermissionDenied,
+              tone: BeeTone.warning);
+        case SavePosterResult.failed:
+          showBeeToast(context, l.sharePosterSaveFailed, tone: BeeTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _share(Rect anchor) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l = AppLocalizations.of(context);
+    try {
+      await SharePosterService.sharePoster(
+        widget.imageBytes,
+        sharePositionOrigin: anchor,
+        onError: (_) {
+          if (mounted) {
+            showBeeToast(context, l.commonFailed, tone: BeeTone.error);
+          }
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Theme(
+      data: beeTheme(
+        brightness: Brightness.dark,
+        accent: const Color(0xffffcf87),
+      ),
+      child: BeeAnnualPosterPreview(
+        title: l.annualStoryTitle,
+        closeLabel: l.commonClose,
+        saveLabel: l.sharePosterSave,
+        shareLabel: l.sharePosterShare,
+        preview: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+        busy: _busy,
+        surfaceColor: const Color(0xff080d1a),
+        canvasColor: const Color(0xff03060e),
+        onSave: _save,
+        onShare: null,
+        onShareAnchored: _share,
+        onClose: () => Navigator.pop(context),
+      ),
+    );
   }
 }

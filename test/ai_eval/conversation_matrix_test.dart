@@ -21,6 +21,16 @@ class _FixedDepth implements AgentExecutionSettingsStore {
   @override
   Future<void> setMaximumModelTurns(int value) =>
       throw UnsupportedError('Fixture');
+  @override
+  Future<void> setThinkingMode(AgentThinkingMode mode) async {}
+  @override
+  Future<void> setThinkingEffort(AIThinkingEffort effort) async {}
+  @override
+  Future<void> setBookkeepingThinkingMode(AgentThinkingMode mode) async {}
+  @override
+  Future<void> setContextWindowMode(AgentContextWindowMode mode) async {}
+  @override
+  Future<void> setGenerationOptions(AgentGenerationOptions options) async {}
 }
 
 void main() {

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/providers/ai_constants.dart';
+import '../ai/providers/ai_domestic_compliance.dart';
+import '../ai/providers/ai_model_discovery_service.dart';
 import '../ai/providers/ai_provider_config.dart';
 import '../ai/providers/ai_provider_manager.dart';
 import '../ai/local/on_device_model.dart';
@@ -190,6 +192,20 @@ final aiCapabilityBindingProvider =
   return AIProviderManager.getEffectiveCapabilityBinding();
 });
 
+/// 当前是否处于 Apple App Store 国区隔离模式（监听 iOS StoreKit 异步解析变化）
+final aiDomesticOnlyProvider = Provider<bool>((ref) {
+  final current = AiDomesticCompliance.isDomesticOnly;
+  void changed() {
+    ref.invalidateSelf();
+  }
+
+  AiDomesticCompliance.policyVersion.addListener(changed);
+  ref.onDispose(() {
+    AiDomesticCompliance.policyVersion.removeListener(changed);
+  });
+  return current;
+});
+
 /// 服务商列表刷新 Provider (供能力选择使用)
 final aiProviderListForCapabilityRefreshProvider =
     StateProvider<int>((ref) => 0);
@@ -197,6 +213,7 @@ final aiProviderListForCapabilityRefreshProvider =
 /// 服务商列表 Provider (供能力选择使用)
 final aiProviderListForCapabilityProvider =
     FutureProvider<List<AIServiceProviderConfig>>((ref) async {
+  ref.watch(aiDomesticOnlyProvider);
   ref.watch(aiProviderListForCapabilityRefreshProvider);
   ref.watch(aiCapabilityBindingRefreshProvider);
   final providers = await AIProviderManager.getProviders();
@@ -207,6 +224,52 @@ final aiProviderListForCapabilityProvider =
         await AIProviderManager.hasOnDeviceBinding())
       AIProviderManager.onDeviceConfig,
   ];
+});
+
+/// 模型目录发现与本机测速缓存服务（非 autoDispose，纯本机状态）
+final aiModelDiscoveryServiceProvider = Provider<AIModelDiscoveryService>(
+  (ref) => const AIModelDiscoveryService(),
+);
+
+/// 单个场景解析后的服务商与具体模型快照（非 autoDispose，响应绑定与本机就绪态变化）
+final aiResolvedSceneSelectionProvider =
+    FutureProvider.family<ResolvedAIModelSelection?, AICapabilityType>(
+  (ref, scene) async {
+    ref.watch(aiDomesticOnlyProvider);
+    ref.watch(aiCapabilityBindingRefreshProvider);
+    ref.watch(aiProviderListForCapabilityRefreshProvider);
+    switch (scene) {
+      case AICapabilityType.chat:
+      case AICapabilityType.text:
+        ref.watch(aiOnDeviceModelPhaseProvider);
+      case AICapabilityType.vision:
+        ref.watch(aiOnDeviceModelPhaseProvider);
+        ref.watch(aiOnDeviceVisionPhaseProvider);
+      case AICapabilityType.speech:
+        ref.watch(aiOnDeviceSpeechPhaseProvider);
+    }
+    return AIProviderManager.resolveSceneSelection(scene);
+  },
+);
+
+/// 语音记账两段流水线（语音转文字 -> 文字记账）解析信息
+final aiSpeechPipelineInfoProvider =
+    FutureProvider<SpeechPipelineInfo?>((ref) async {
+  ref.watch(aiDomesticOnlyProvider);
+  ref.watch(aiCapabilityBindingRefreshProvider);
+  ref.watch(aiProviderListForCapabilityRefreshProvider);
+  ref.watch(aiOnDeviceModelPhaseProvider);
+  ref.watch(aiOnDeviceSpeechPhaseProvider);
+  return AIProviderManager.resolveSpeechPipeline();
+});
+
+/// 当前发行目录中受限、保留原配置但不可发起请求的历史服务商列表
+final aiLegacyUnavailableProvidersProvider =
+    FutureProvider<List<AIServiceProviderConfig>>((ref) async {
+  ref.watch(aiDomesticOnlyProvider);
+  ref.watch(aiProviderListForCapabilityRefreshProvider);
+  ref.watch(aiCapabilityBindingRefreshProvider);
+  return AIProviderManager.getLegacyUnavailableProviders();
 });
 
 final aiOnDeviceModelPhaseProvider = Provider<OnDeviceModelPhase>(

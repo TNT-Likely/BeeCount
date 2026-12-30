@@ -20,7 +20,6 @@ class RepoConfig:
     key: str
     github: str
     local_path: Path
-    orca_repo: str
     short: str
     has_cla: bool
     has_l10n: bool
@@ -40,10 +39,7 @@ REPOS: Dict[str, RepoConfig] = {
     "app": RepoConfig(
         key="app",
         github="TNT-Likely/BeeCount",
-        local_path=Path(
-            os.environ.get("BEECOUNT_APP_REPO", "/Users/sunxiao/code/mine/BeeCount")
-        ),
-        orca_repo="BeeCount",
+        local_path=Path(os.environ.get("BEECOUNT_APP_REPO", REPO_ROOT)),
         short="App",
         has_cla=True,
         has_l10n=True,
@@ -52,11 +48,8 @@ REPOS: Dict[str, RepoConfig] = {
         key="cloud",
         github="TNT-Likely/BeeCount-Cloud",
         local_path=Path(
-            os.environ.get(
-                "BEECOUNT_CLOUD_REPO", "/Users/sunxiao/code/mine/BeeCount-Cloud"
-            )
+            os.environ.get("BEECOUNT_CLOUD_REPO", REPO_ROOT.parent / "BeeCount-Cloud")
         ),
-        orca_repo="BeeCount-Cloud",
         short="Cloud",
         has_cla=True,
         has_l10n=False,
@@ -65,19 +58,18 @@ REPOS: Dict[str, RepoConfig] = {
         key="web",
         github="TNT-Likely/BeeCount-Website",
         local_path=Path(
-            os.environ.get(
-                "BEECOUNT_WEB_REPO", "/Users/sunxiao/code/mine/BeeCount-Website"
-            )
+            os.environ.get("BEECOUNT_WEB_REPO", REPO_ROOT.parent / "BeeCount-Website")
         ),
-        orca_repo="BeeCount-Website",
         short="Web",
         has_cla=False,
         has_l10n=False,
     ),
 }
 
+# Keep local decisions and audit history outside the checkout. Integrations with
+# an existing state directory can opt in via BEECOUNT_TRIAGE_STATE_DIR.
 STATE_DIR: Path = Path(
-    os.environ.get("BEECOUNT_TRIAGE_STATE_DIR", str(Path.home() / ".orca/bots/bot"))
+    os.environ.get("BEECOUNT_TRIAGE_STATE_DIR", Path.home() / ".local/state/beecount/triage")
 )
 PRIVATE_DECISIONS_PATH: Path = STATE_DIR / "memory/private-decisions.md"
 LEGACY_DECISIONS_PATH: Path = STATE_DIR / "memory/decisions.md"
@@ -102,16 +94,20 @@ LABEL_SPEC: Dict[str, Tuple[str, str]] = {
     # Execution tracks
     "S1": ("0e8a16", "单点微修：单仓≤3文件≤80行、语义唯一，不碰DB/同步/大UI"),
     "S2": ("1d76db", "单仓常规：单仓4-15文件、不改DB与跨端同步契约，语义清晰"),
-    "S3": ("5319e7", "需设计/拍板：涉新页面/布局重组或产品语义多解，待维护者定稿"),
-    "S4": ("b60205", "跨端/核心底座：触及DB迁移/同步协议/多仓联动/安全底座，由维护者主导"),
+    "S3": ("5319e7", "自动规划：涉及页面/布局或产品语义，按推荐范围进入待办"),
+    "S4": ("b60205", "跨端/核心底座：自动生成契约与兼容边界，安全或不可逆风险才升级"),
     # Status / Workflow
     "accepted": ("0e8a16", "需求评估合理，已纳入待办"),
     "reproduced": ("0e8a16", "Bug 已复现或代码实锤"),
     "needs-repro": ("ededed", "暂未复现，需补充环境或复现步骤"),
     "needs-info": ("ededed", "信息不足或规范缺项，需补充"),
-    "needs-discussion": ("d4c5f9", "存在产品取舍或设计冲突，待维护者讨论拍板"),
-    "needs-design": ("c2e0c6", "涉及实质 UI 改动，需先确认 HTML 设计稿"),
+    "needs-discussion": ("d4c5f9", "需要补充设计背景；只有硬闸门命中才等待维护者"),
+    "needs-design": ("c2e0c6", "涉及实质 UI 改动，已记录设计边界并按推荐范围推进"),
     "cross-repo": ("0052cc", "涉及 App / Cloud / Web 跨仓联动"),
+    "community-signal-high": (
+        "ff9f1c",
+        "社区反馈热度高：用于同一优先级内排序，不阻塞自动处理",
+    ),
     "duplicate": ("cfd3d7", "与已有 Issue 或 PR 重复"),
     "wontfix": ("ffffff", "经评估暂不采纳或维持现有设计"),
     "invalid": ("e4e669", "信息无效、非本仓库范围或前提不成立"),
@@ -208,7 +204,7 @@ def normalize_repo_key(raw: str) -> str:
     for key, cfg in REPOS.items():
         if value in {
             cfg.github.lower(),
-            cfg.orca_repo.lower(),
+            cfg.github.rsplit("/", 1)[-1].lower(),
             cfg.short.lower(),
         }:
             return key

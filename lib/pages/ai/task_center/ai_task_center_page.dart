@@ -10,6 +10,8 @@ import 'package:intl/intl.dart';
 import '../../../data/db.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
+import '../../../providers/ai_chat_providers.dart';
+import '../../../services/ai/ai_chat_run_manager.dart';
 import '../../../services/ai/task_center/ai_task_models.dart';
 import '../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../services/ai/task_center/ai_task_queue_service.dart';
@@ -20,6 +22,7 @@ import '../../../utils/format_utils.dart';
 import '../../settings/smart_billing_page.dart';
 import '../../shared/scaffold/widgets/page_scaffold.dart';
 import '../../transaction/transaction_detail_page.dart';
+import '../ai_chat_page.dart';
 import 'ai_task_editor_launcher.dart';
 
 enum AiTaskCenterTab { pending, running, anomaly, done }
@@ -29,10 +32,12 @@ class AiTaskCenterPage extends ConsumerStatefulWidget {
     super.key,
     this.initialTab,
     this.focusTaskId,
+    this.openedFromChat = false,
   });
 
   final AiTaskCenterTab? initialTab;
   final String? focusTaskId;
+  final bool openedFromChat;
 
   @override
   ConsumerState<AiTaskCenterPage> createState() => _AiTaskCenterPageState();
@@ -67,11 +72,23 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     super.dispose();
   }
 
-  void _resolveInitialTabIfNeeded(List<AiTaskWithDrafts> items) {
+  void _resolveInitialTabIfNeeded(
+    List<AiTaskWithDrafts> items,
+    AiChatRunsSummary chatSummary,
+  ) {
     if (_initialTabResolved) return;
     _initialTabResolved = true;
     final focusId = widget.focusTaskId;
     if (focusId != null) {
+      if (focusId.startsWith('chat:')) {
+        final runId = focusId.substring(5);
+        for (final run in chatSummary.allTrackedRuns) {
+          if (run.runId == runId) {
+            _tab = _tabForChatRunStatus(run.status);
+            return;
+          }
+        }
+      }
       for (final item in items) {
         if (item.task.id == focusId) {
           _tab = _tabForStatus(item.task.status);
@@ -80,16 +97,30 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
       }
     }
     final summary = AiTaskQueueService.computeSummary(items);
-    if (summary.pendingDraftCount > 0) {
+    if (summary.pendingDraftCount + chatSummary.awaitingConfirmationCount > 0) {
       _tab = AiTaskCenterTab.pending;
-    } else if (summary.activeCount > 0) {
+    } else if (summary.activeCount + chatSummary.runningCount > 0) {
       _tab = AiTaskCenterTab.running;
-    } else if (summary.anomalyCount > 0) {
+    } else if (summary.anomalyCount + chatSummary.anomalyCount > 0) {
       _tab = AiTaskCenterTab.anomaly;
+    } else if (chatSummary.completedUnreadCount > 0) {
+      _tab = AiTaskCenterTab.done;
     } else {
       _tab = AiTaskCenterTab.pending;
     }
   }
+
+  static AiTaskCenterTab _tabForChatRunStatus(AiChatRunStatus status) =>
+      switch (status) {
+        AiChatRunStatus.awaitingConfirmation => AiTaskCenterTab.pending,
+        AiChatRunStatus.running => AiTaskCenterTab.running,
+        AiChatRunStatus.interrupted ||
+        AiChatRunStatus.failed =>
+          AiTaskCenterTab.anomaly,
+        AiChatRunStatus.completed ||
+        AiChatRunStatus.stopped =>
+          AiTaskCenterTab.done,
+      };
 
   static AiTaskCenterTab _tabForStatus(String status) {
     if (status == AiTaskStatus.pendingReview) return AiTaskCenterTab.pending;
@@ -102,6 +133,8 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final tasksAsync = ref.watch(aiTasksStreamProvider);
+    final chatSummary = ref.watch(aiChatRunsSummaryProvider);
+    final hideAmounts = ref.watch(hideAmountsProvider);
 
     return V4PageScaffold(
       body: Column(
@@ -132,7 +165,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                 ),
               ),
               data: (items) {
-                _resolveInitialTabIfNeeded(items);
+                _resolveInitialTabIfNeeded(items, chatSummary);
                 final summary = AiTaskQueueService.computeSummary(items);
                 final pendingItems = items
                     .where((e) =>
@@ -161,6 +194,28 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                     .where((e) => AiTaskStatus.isDone(e.task.status))
                     .toList();
 
+                final chatPendingRuns = chatSummary.allTrackedRuns
+                    .where((r) =>
+                        r.status == AiChatRunStatus.awaitingConfirmation)
+                    .toList();
+                final chatRunningRuns = chatSummary.allTrackedRuns
+                    .where((r) => r.status == AiChatRunStatus.running)
+                    .toList();
+                final chatAnomalyRuns = chatSummary.allTrackedRuns
+                    .where((r) => r.status.isAnomaly)
+                    .toList();
+                final chatDoneRuns = chatSummary.allTrackedRuns
+                    .where((r) => r.status.isDone)
+                    .toList();
+
+                final pendingBadgeCount =
+                    summary.pendingDraftCount + chatPendingRuns.length;
+                final runningBadgeCount =
+                    summary.activeCount + chatRunningRuns.length;
+                final anomalyBadgeCount =
+                    summary.anomalyCount + chatAnomalyRuns.length;
+                final doneBadgeCount = doneItems.length + chatDoneRuns.length;
+
                 final selectedPendingDraftIds = <String>{
                   for (final item in pendingItems)
                     for (final d in item.pendingDrafts)
@@ -177,36 +232,57 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                         items: [
                           BeeSegment(
                             AiTaskCenterTab.pending,
-                            summary.pendingDraftCount > 0
-                                ? '${l.aiTaskTabPending} ${summary.pendingDraftCount}'
+                            pendingBadgeCount > 0
+                                ? '${l.aiTaskTabPending} $pendingBadgeCount'
                                 : l.aiTaskTabPending,
                           ),
                           BeeSegment(
                             AiTaskCenterTab.running,
-                            summary.activeCount > 0
-                                ? '${l.aiTaskTabRunning} ${summary.activeCount}'
+                            runningBadgeCount > 0
+                                ? '${l.aiTaskTabRunning} $runningBadgeCount'
                                 : l.aiTaskTabRunning,
                           ),
                           BeeSegment(
                             AiTaskCenterTab.anomaly,
-                            summary.anomalyCount > 0
-                                ? '${l.aiTaskTabAnomaly} ${summary.anomalyCount}'
+                            anomalyBadgeCount > 0
+                                ? '${l.aiTaskTabAnomaly} $anomalyBadgeCount'
                                 : l.aiTaskTabAnomaly,
                           ),
-                          BeeSegment(AiTaskCenterTab.done, l.aiTaskTabDone),
+                          BeeSegment(
+                            AiTaskCenterTab.done,
+                            doneBadgeCount > 0
+                                ? '${l.aiTaskTabDone} $doneBadgeCount'
+                                : l.aiTaskTabDone,
+                          ),
                         ],
                       ),
                     ),
                     Expanded(
                       child: switch (_tab) {
                         AiTaskCenterTab.pending => _buildPendingList(
-                            context, pendingItems),
+                            context,
+                            pendingItems,
+                            chatPendingRuns,
+                            hideAmounts: hideAmounts,
+                          ),
                         AiTaskCenterTab.running => _buildRunningList(
-                            context, runningItems),
+                            context,
+                            runningItems,
+                            chatRunningRuns,
+                            hideAmounts: hideAmounts,
+                          ),
                         AiTaskCenterTab.anomaly => _buildAnomalyList(
-                            context, anomalyItems),
-                        AiTaskCenterTab.done =>
-                          _buildDoneList(context, doneItems),
+                            context,
+                            anomalyItems,
+                            chatAnomalyRuns,
+                            hideAmounts: hideAmounts,
+                          ),
+                        AiTaskCenterTab.done => _buildDoneList(
+                            context,
+                            doneItems,
+                            chatDoneRuns,
+                            hideAmounts: hideAmounts,
+                          ),
                       },
                     ),
                     if (_tab == AiTaskCenterTab.pending &&
@@ -229,9 +305,11 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   Widget _buildPendingList(
     BuildContext context,
     List<AiTaskWithDrafts> items,
-  ) {
+    List<AiChatRunRecord> chatRuns, {
+    required bool hideAmounts,
+  }) {
     final l = AppLocalizations.of(context);
-    if (items.isEmpty) {
+    if (items.isEmpty && chatRuns.isEmpty) {
       final reviewOn = ref.watch(smartBillingReviewBeforeSaveProvider);
       return Center(
         child: Padding(
@@ -245,11 +323,21 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         ),
       );
     }
+    final total = chatRuns.length + items.length;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
-      itemCount: items.length,
+      itemCount: total,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
-      itemBuilder: (ctx, i) => _buildPendingCard(ctx, items[i]),
+      itemBuilder: (ctx, i) {
+        if (i < chatRuns.length) {
+          return _buildChatRunCard(
+            ctx,
+            chatRuns[i],
+            hideAmounts: hideAmounts,
+          );
+        }
+        return _buildPendingCard(ctx, items[i - chatRuns.length]);
+      },
     );
   }
 
@@ -575,11 +663,13 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   Widget _buildRunningList(
     BuildContext context,
     List<AiTaskWithDrafts> items,
-  ) {
+    List<AiChatRunRecord> chatRuns, {
+    required bool hideAmounts,
+  }) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final cards = BeeCardTheme.of(context);
-    if (items.isEmpty) {
+    if (items.isEmpty && chatRuns.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -590,12 +680,48 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         ),
       );
     }
+    final hasOsKillNote = chatRuns.isNotEmpty;
+    final total = chatRuns.length + items.length + (hasOsKillNote ? 1 : 0);
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
-      itemCount: items.length,
+      itemCount: total,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
       itemBuilder: (ctx, i) {
-        final task = items[i].task;
+        if (i < chatRuns.length) {
+          return _buildChatRunCard(
+            ctx,
+            chatRuns[i],
+            hideAmounts: hideAmounts,
+          );
+        }
+        final taskIndex = i - chatRuns.length;
+        if (hasOsKillNote && taskIndex == items.length) {
+          return Padding(
+            key: const ValueKey('chat-run-os-kill-note'),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: BeeLineIcon('Info', size: 15, color: theme.hintColor),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.aiChatRunOsKillNote,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: theme.hintColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final task = items[taskIndex].task;
         final isRunning = task.status == AiTaskStatus.running;
         final elapsedSec = isRunning && task.startedAt != null
             ? DateTime.now().difference(task.startedAt!).inSeconds.clamp(0, 9999)
@@ -604,7 +730,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         final secs = (elapsedSec % 60).toString().padLeft(2, '0');
         final stageLabel = isRunning
             ? _stageLabel(l, task.stage)
-            : l.aiTaskStageQueued(i);
+            : l.aiTaskStageQueued(taskIndex);
         return BeeSurface(
           padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
           child: Column(
@@ -675,10 +801,12 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
   Widget _buildAnomalyList(
     BuildContext context,
     List<AiTaskWithDrafts> items,
-  ) {
+    List<AiChatRunRecord> chatRuns, {
+    required bool hideAmounts,
+  }) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    if (items.isEmpty) {
+    if (items.isEmpty && chatRuns.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -691,10 +819,17 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
-      itemCount: items.length,
+      itemCount: chatRuns.length + items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 11),
       itemBuilder: (ctx, i) {
-        final item = items[i];
+        if (i < chatRuns.length) {
+          return _buildChatRunCard(
+            ctx,
+            chatRuns[i],
+            hideAmounts: hideAmounts,
+          );
+        }
+        final item = items[i - chatRuns.length];
         final task = item.task;
         final isFailed = task.status == AiTaskStatus.failed;
         final reason = isFailed
@@ -774,10 +909,15 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     );
   }
 
-  Widget _buildDoneList(BuildContext context, List<AiTaskWithDrafts> items) {
+  Widget _buildDoneList(
+    BuildContext context,
+    List<AiTaskWithDrafts> items,
+    List<AiChatRunRecord> chatRuns, {
+    required bool hideAmounts,
+  }) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    if (items.isEmpty) {
+    if (items.isEmpty && chatRuns.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -790,7 +930,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(17, 4, 17, 16),
-      itemCount: items.length + 1,
+      itemCount: 1 + chatRuns.length + items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (ctx, i) {
         if (i == 0) {
@@ -812,7 +952,15 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
             ],
           );
         }
-        final item = items[i - 1];
+        final entryIndex = i - 1;
+        if (entryIndex < chatRuns.length) {
+          return _buildChatRunCard(
+            ctx,
+            chatRuns[entryIndex],
+            hideAmounts: hideAmounts,
+          );
+        }
+        final item = items[entryIndex - chatRuns.length];
         final task = item.task;
         final confirmedDrafts = item.drafts
             .where((d) => d.confirmedTransactionId != null)
@@ -1352,10 +1500,187 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     }
   }
 
+  Widget _buildChatRunCard(
+    BuildContext context,
+    AiChatRunRecord run, {
+    required bool hideAmounts,
+  }) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final ledgerDisplay = (run.ledgerName?.trim().isNotEmpty == true)
+        ? translateLedgerName(context, run.ledgerName!)
+        : l.aiChatAssistantName;
+    final promptText = hideAmounts
+        ? l.aiChatRunPrivacySummary(ledgerDisplay)
+        : run.userPrompt.trim();
+    final modelDisplay = run.isOnDevice
+        ? () {
+            final cleanModel = AiChatRunManager.stripLegacyLocalModelPrefix(
+              run.modelLabel,
+              currentLocaleLocalTag: l.aiRouteLocalTag,
+            );
+            return cleanModel.isEmpty
+                ? l.aiRouteLocalTag
+                : '${l.aiRouteLocalTag} · $cleanModel';
+          }()
+        : (run.modelLabel ?? '').trim();
+    final subtitleParts = <String>[
+      ledgerDisplay,
+      if (modelDisplay.isNotEmpty) modelDisplay,
+    ];
+    final statusLabel = switch (run.status) {
+      AiChatRunStatus.running => l.aiChatRunStatusRunning,
+      AiChatRunStatus.awaitingConfirmation => l.aiChatRunStatusWait,
+      AiChatRunStatus.interrupted => l.aiChatRunStatusInterrupted,
+      AiChatRunStatus.failed => l.aiChatRunStatusFailed,
+      AiChatRunStatus.completed => l.aiChatRunStatusDone,
+      AiChatRunStatus.stopped => l.aiChatRunStatusStopped,
+    };
+    final statusTone = switch (run.status) {
+      AiChatRunStatus.running ||
+      AiChatRunStatus.awaitingConfirmation =>
+        BeeTone.warning,
+      AiChatRunStatus.interrupted ||
+      AiChatRunStatus.failed =>
+        BeeTone.error,
+      AiChatRunStatus.completed => BeeTone.success,
+      AiChatRunStatus.stopped => BeeTone.neutral,
+    };
+    final primaryLabel = switch (run.status) {
+      AiChatRunStatus.awaitingConfirmation => l.aiChatRunGoConfirm,
+      AiChatRunStatus.completed => l.aiChatRunViewAnswer,
+      _ => l.aiChatRunReturnToChat,
+    };
+    final timestamp = DateFormat('MM-dd HH:mm')
+        .format(run.finishedAt ?? run.startedAt);
+
+    return BeeSurface(
+      key: ValueKey('chat-run-task-card-${run.runId}'),
+      padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              BeeLineIcon('MessageSquare', size: 16, color: theme.hintColor),
+              const SizedBox(width: 6),
+              Text(
+                l.aiSceneChat,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: BeeStatusPill(
+                    label: statusLabel,
+                    tone: statusTone,
+                    busy: run.status == AiChatRunStatus.running,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                timestamp,
+                style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (promptText.isNotEmpty)
+            Text(
+              promptText,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+          if (subtitleParts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitleParts.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Divider(height: 1, thickness: 0.6, color: theme.dividerColor),
+          const SizedBox(height: 10),
+          if (run.status == AiChatRunStatus.running)
+            Row(
+              children: [
+                Expanded(
+                  child: BeeButton(
+                    key: ValueKey('chat-run-stop-${run.runId}'),
+                    label: l.aiChatRunStopAction,
+                    kind: BeeButtonKind.secondary,
+                    compact: true,
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(
+                              ref
+                                  .read(aiChatRunManagerProvider)
+                                  .stopRun(run.runId),
+                            ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: BeeButton(
+                    key: ValueKey('chat-run-open-${run.runId}'),
+                    label: l.aiChatRunReturnToChat,
+                    kind: BeeButtonKind.primary,
+                    compact: true,
+                    onPressed: () => _openChatForRun(run),
+                  ),
+                ),
+              ],
+            )
+          else
+            BeeButton(
+              key: ValueKey('chat-run-open-${run.runId}'),
+              label: primaryLabel,
+              kind: BeeButtonKind.primary,
+              compact: true,
+              onPressed: () => _openChatForRun(run),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openChatForRun(AiChatRunRecord run) {
+    if (widget.openedFromChat && Navigator.of(context).canPop()) {
+      ref.read(pendingAiChatConversationIdProvider.notifier).state =
+          run.conversationId;
+      if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
+        ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
+      }
+      Navigator.of(context).pop();
+      return;
+    }
+    if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
+      ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AIChatPage(initialConversationId: run.conversationId),
+      ),
+    );
+  }
+
   Future<void> _clearDoneHistory() async {
     setState(() => _busy = true);
     try {
       await ref.read(aiTaskQueueServiceProvider).clearHistory();
+      await ref.read(aiChatRunManagerProvider).clearCompletedRuns();
       if (mounted) {
         showBeeToast(
             context, AppLocalizations.of(context).aiTaskToastDoneCleared);

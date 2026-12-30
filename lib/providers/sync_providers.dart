@@ -27,11 +27,15 @@ import 'ai_config_providers.dart';
 import 'recording_category_sort_provider.dart';
 import 'voice_billing_providers.dart';
 import '../services/attachment_service.dart' show attachmentListRefreshProvider;
+import '../services/github/github_community_models.dart'
+    show kAllCommunitySkinIds;
+import '../services/github/github_token_store.dart';
 import '../services/system/logger_service.dart';
 import '../services/ui/avatar_service.dart';
 import '../models/note_history.dart';
 import '../styles/header_skins.dart'
     show boundPrimaryOf, headerSkinById, kHeaderSkinNone;
+import 'github_community_provider.dart';
 import 'theme_providers.dart';
 import 'budget_providers.dart';
 import 'calendar_providers.dart';
@@ -385,6 +389,10 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
       return;
     }
 
+    if (old?.syncEngine != null) {
+      await GitHubTokenStore.setSyncedWithCloud(false);
+    }
+
     state = const AsyncLoading();
     _runtime = null;
     try {
@@ -498,6 +506,366 @@ final authServiceProvider = FutureProvider<CloudAuthService>((ref) async {
 // 防重入锁：避免 Provider 重建导致多个自动同步并发执行
 bool _autoSyncInProgress = false;
 
+/// `ai_config` 远端下行事件的处理结果。
+enum AiConfigRemoteApplyOutcome {
+  /// 本地非 dirty 且无在途推送，已将远端 `ai_config` 应用到本地并触发刷新回调。
+  applied,
+
+  /// 当前存在在途推送（或会话已切换），跳过远端旧快照覆盖。
+  skippedInFlight,
+
+  /// 存在持久化本地未同步修改，跳过远端旧快照覆盖并立即触发本机最新快照补推。
+  skippedDirty,
+}
+
+/// `ai_config` 同步协调器：维护本地持久化离线脏标记与在途推送保护。
+///
+/// 职责边界：
+/// - 本地 `AIProviderManager.onConfigChanged` 触发时，同步递增变更代数
+///   [_localMutationGen]、持久化 [dirtyPrefsKey] 为 `true` 并串行推送最新快照；
+/// - 仅在推送成功且推送结束后 `_localMutationGen` 未再次递增（无并发新修改）、
+///   且未发生登出/切号时，才将 [dirtyPrefsKey] 置为 `false`；
+/// - 远端 `ProfileField.aiConfig` 下行到达时，若存在在途推送或本地 dirty，
+///   严禁用远端旧快照覆盖本机修改；若非在途则立即补推本机最新快照。
+class AiConfigSyncCoordinator {
+  AiConfigSyncCoordinator({
+    required Future<bool> Function(Map<String, dynamic> snapshot) pushAiConfig,
+    Future<SharedPreferences> Function()? getPreferences,
+    Future<Map<String, dynamic>> Function()? snapshotForSync,
+    Future<void> Function(Map<String, dynamic> config)? applyFromServer,
+    void Function()? onRemoteApplied,
+    String? Function()? readAccountScope,
+  })  : _pushAiConfig = pushAiConfig,
+        _getPreferences = getPreferences ?? SharedPreferences.getInstance,
+        _snapshotForSync = snapshotForSync ?? AIProviderManager.snapshotForSync,
+        _applyFromServer = applyFromServer ?? AIProviderManager.applyFromServer,
+        _onRemoteApplied = onRemoteApplied,
+        _readAccountScope = readAccountScope;
+
+  /// 本地持久化脏标记 key（`bool`）。
+  static const String dirtyPrefsKey = 'ai_config_sync_dirty_v1';
+
+  /// 脏标记归属账号范围 key（避免账号 A 离线修改在切号后污染账号 B）。
+  static const String dirtyAccountPrefsKey = 'ai_config_sync_dirty_account_v1';
+
+  final Future<bool> Function(Map<String, dynamic> snapshot) _pushAiConfig;
+  final Future<SharedPreferences> Function() _getPreferences;
+  final Future<Map<String, dynamic>> Function() _snapshotForSync;
+  final Future<void> Function(Map<String, dynamic> config) _applyFromServer;
+  final void Function()? _onRemoteApplied;
+  final String? Function()? _readAccountScope;
+
+  int _localMutationGen = 0;
+  int _sessionEpoch = 0;
+  bool _pushInFlight = false;
+  Object? _activePushToken;
+  Future<bool>? _activePushFuture;
+  bool? _dirtyInMemory;
+  String? _dirtyInMemoryScope;
+  Future<void> _prefsWriteQueue = Future<void>.value();
+
+  /// 当前本地变更代数（仅递增）。
+  int get localMutationGen => _localMutationGen;
+
+  /// 当前是否存在正在推送到云端的 `ai_config` 请求。
+  bool get isPushInFlight => _pushInFlight;
+
+  Future<void> _enqueuePrefsWrite(Future<void> Function() op) {
+    final next = _prefsWriteQueue.then((_) => op());
+    _prefsWriteQueue =
+        next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return next;
+  }
+
+  bool _accountChanged(String? expectedScope) {
+    final reader = _readAccountScope;
+    if (reader == null) return false;
+    return reader() != expectedScope;
+  }
+
+  Future<void> _clearStaleAccountDirty() {
+    _dirtyInMemory = false;
+    _dirtyInMemoryScope = null;
+    final epoch = _sessionEpoch;
+    final gen = _localMutationGen;
+    return _enqueuePrefsWrite(() async {
+      if (_sessionEpoch != epoch || _localMutationGen != gen) return;
+      try {
+        final prefs = await _getPreferences();
+        await prefs.setBool(dirtyPrefsKey, false);
+        await prefs.remove(dirtyAccountPrefsKey);
+      } catch (e, st) {
+        logger.warning('CloudSync', 'AI 配置清理跨账号脏标记失败: $e', st);
+      }
+    });
+  }
+
+  /// 检查当前账号下是否存在未推送的本地 `ai_config` 修改。
+  ///
+  /// 若持久化脏标记归属其他账号/云实例，自动清理并返回 `false`。
+  Future<bool> isDirty() async {
+    await _prefsWriteQueue;
+    final currentScope = _readAccountScope?.call();
+    if (_dirtyInMemory == true) {
+      if (_dirtyInMemoryScope != null &&
+          currentScope != null &&
+          _dirtyInMemoryScope != currentScope) {
+        await _clearStaleAccountDirty();
+        return false;
+      }
+      return true;
+    }
+    final prefs = await _getPreferences();
+    if (prefs.getBool(dirtyPrefsKey) != true) return false;
+    final storedScope = prefs.getString(dirtyAccountPrefsKey);
+    if (storedScope != null &&
+        storedScope.isNotEmpty &&
+        currentScope != null &&
+        storedScope != currentScope) {
+      await _clearStaleAccountDirty();
+      return false;
+    }
+    return true;
+  }
+
+  /// 若持久化脏标记归属其他账号/云实例，立即清理以免跨账号污染。
+  Future<void> clearDirtyIfAccountMismatch() async {
+    final currentScope = _readAccountScope?.call();
+    if (currentScope == null) return;
+    await _prefsWriteQueue;
+    final prefs = await _getPreferences();
+    if (prefs.getBool(dirtyPrefsKey) != true) return;
+    final storedScope = prefs.getString(dirtyAccountPrefsKey);
+    if (storedScope != null &&
+        storedScope.isNotEmpty &&
+        storedScope != currentScope) {
+      await _clearStaleAccountDirty();
+    }
+  }
+
+  /// 登出或切号时清理本地脏标记，并使上一会话的在途推送脱离当前协调器状态。
+  Future<void> clearDirty() {
+    _sessionEpoch++;
+    _dirtyInMemory = false;
+    _dirtyInMemoryScope = null;
+    _pushInFlight = false;
+    _activePushToken = null;
+    _activePushFuture = null;
+    final epoch = _sessionEpoch;
+    final gen = _localMutationGen;
+    return _enqueuePrefsWrite(() async {
+      if (_sessionEpoch != epoch || _localMutationGen != gen) return;
+      try {
+        final prefs = await _getPreferences();
+        await prefs.setBool(dirtyPrefsKey, false);
+        await prefs.remove(dirtyAccountPrefsKey);
+      } catch (e, st) {
+        logger.warning('CloudSync', 'AI 配置清除脏标记失败: $e', st);
+      }
+    });
+  }
+
+  /// 本地 `ai_config` 发生变化时调用：
+  /// 同步递增 [_localMutationGen]、持久化 dirty=true 并触发推送。
+  Future<bool> onLocalConfigChanged() {
+    final scope = _readAccountScope?.call();
+    if (_readAccountScope != null && scope == null) {
+      return Future<bool>.value(false);
+    }
+    final gen = ++_localMutationGen;
+    final epoch = _sessionEpoch;
+    _dirtyInMemory = true;
+    _dirtyInMemoryScope = scope;
+    final dirtyWritten = _enqueuePrefsWrite(() async {
+      if (_sessionEpoch != epoch || _localMutationGen < gen) return;
+      try {
+        final prefs = await _getPreferences();
+        await prefs.setBool(dirtyPrefsKey, true);
+        if (scope != null && scope.isNotEmpty) {
+          await prefs.setString(dirtyAccountPrefsKey, scope);
+        } else {
+          await prefs.remove(dirtyAccountPrefsKey);
+        }
+      } catch (e, st) {
+        logger.warning('CloudSync', 'AI 配置写入脏标记失败: $e', st);
+      }
+    });
+    final existing = _activePushFuture;
+    if (existing != null) {
+      return Future.wait<Object?>([dirtyWritten, existing])
+          .then((results) => results[1] as bool);
+    }
+    return _startPushDrain(epoch: epoch, expectedScope: scope);
+  }
+
+  /// 补推本地最新 `snapshotForSync()` 到云端。
+  ///
+  /// 默认仅在本地为 dirty 时推送；[force] 为 true 时用于服务端 `ai_config` 为空的
+  /// 首次对账上传。若已有在途推送，直接复用在途 Future 避免并发乱序覆盖。
+  Future<bool> pushPending({bool force = false}) async {
+    final existing = _activePushFuture;
+    if (existing != null) {
+      return existing;
+    }
+    if (!force && !await isDirty()) {
+      return false;
+    }
+    final concurrent = _activePushFuture;
+    if (concurrent != null) {
+      return concurrent;
+    }
+    final scope = _readAccountScope?.call();
+    if (_readAccountScope != null && scope == null) {
+      return false;
+    }
+    return _startPushDrain(epoch: _sessionEpoch, expectedScope: scope);
+  }
+
+  Future<bool> _startPushDrain({
+    required int epoch,
+    required String? expectedScope,
+  }) {
+    final token = Object();
+    _pushInFlight = true;
+    _activePushToken = token;
+    final future = _drainPush(
+      epoch: epoch,
+      expectedScope: expectedScope,
+      token: token,
+    );
+    _activePushFuture = future;
+    return future;
+  }
+
+  Future<bool> _drainPush({
+    required int epoch,
+    required String? expectedScope,
+    required Object token,
+  }) async {
+    try {
+      while (true) {
+        await _prefsWriteQueue;
+        if (_sessionEpoch != epoch || _accountChanged(expectedScope)) {
+          return false;
+        }
+        final genAtStart = _localMutationGen;
+        final snapshot = await _snapshotForSync();
+        if (_sessionEpoch != epoch || _accountChanged(expectedScope)) {
+          return false;
+        }
+        final pushed = await _pushAiConfig(snapshot);
+        if (!pushed) {
+          return false;
+        }
+        if (_sessionEpoch != epoch || _accountChanged(expectedScope)) {
+          return false;
+        }
+        if (_localMutationGen != genAtStart) {
+          // 推送在途期间发生新的本地修改：不清除 dirty，继续串行补推最新快照。
+          continue;
+        }
+        _dirtyInMemory = false;
+        _dirtyInMemoryScope = null;
+        await _enqueuePrefsWrite(() async {
+          if (_sessionEpoch != epoch || _localMutationGen != genAtStart) {
+            return;
+          }
+          try {
+            final prefs = await _getPreferences();
+            await prefs.setBool(dirtyPrefsKey, false);
+            await prefs.remove(dirtyAccountPrefsKey);
+          } catch (e, st) {
+            logger.warning('CloudSync', 'AI 配置清除脏标记失败: $e', st);
+          }
+        });
+        if (_localMutationGen != genAtStart &&
+            _sessionEpoch == epoch &&
+            !_accountChanged(expectedScope)) {
+          continue;
+        }
+        return true;
+      }
+    } catch (e, st) {
+      logger.warning('CloudSync', 'AI 配置推送失败 (non-blocking): $e', st);
+      return false;
+    } finally {
+      if (identical(_activePushToken, token)) {
+        _pushInFlight = false;
+        _activePushToken = null;
+        _activePushFuture = null;
+      }
+    }
+  }
+
+  /// 处理来自 `syncMyProfile` 或 WS `profile_change` 的远端 `ai_config` 下行。
+  Future<AiConfigRemoteApplyOutcome> handleRemoteAiConfig(
+    Map<String, dynamic> remoteConfig,
+  ) async {
+    if (isPushInFlight) {
+      logger.info(
+        'CloudSync',
+        'skip server ai_config while local push is in flight',
+      );
+      return AiConfigRemoteApplyOutcome.skippedInFlight;
+    }
+    final genBefore = _localMutationGen;
+    final epochBefore = _sessionEpoch;
+    final dirty = await isDirty();
+
+    if (isPushInFlight) {
+      logger.info(
+        'CloudSync',
+        'skip server ai_config: local push started during dirty check',
+      );
+      return AiConfigRemoteApplyOutcome.skippedInFlight;
+    }
+    if (dirty || _dirtyInMemory == true || _localMutationGen != genBefore) {
+      logger.info(
+        'CloudSync',
+        'skip server ai_config because local ai_config is dirty; pushing local snapshot',
+      );
+      await pushPending();
+      return AiConfigRemoteApplyOutcome.skippedDirty;
+    }
+    if (_sessionEpoch != epochBefore) {
+      return AiConfigRemoteApplyOutcome.skippedInFlight;
+    }
+
+    await _applyFromServer(remoteConfig);
+    try {
+      _onRemoteApplied?.call();
+    } catch (e, st) {
+      logger.warning('CloudSync', 'AI 配置 apply 后 UI bump 失败: $e', st);
+    }
+    return AiConfigRemoteApplyOutcome.applied;
+  }
+}
+
+AiConfigSyncCoordinator? _activeAiConfigSyncCoordinator;
+BeeCountCloudProvider? _activeAiConfigCloudProvider;
+
+String? _aiConfigAccountScopeForCloud(
+  BeeCountCloudProvider cloud, {
+  String? fallbackUserId,
+}) {
+  final auth = cloud.auth;
+  final authUserId =
+      auth is BeeCountCloudAuthService ? auth.currentUserId : null;
+  final userId = (authUserId != null && authUserId.isNotEmpty)
+      ? authUserId
+      : (fallbackUserId != null && fallbackUserId.isNotEmpty
+          ? fallbackUserId
+          : null);
+  if (userId == null) return null;
+  final base = (cloud.baseUrl ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  final prefix = (cloud.apiPrefix ?? '/api/v1')
+      .split('/')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .join('/');
+  return sha256.convert(utf8.encode('$base/$prefix#$userId')).toString();
+}
+
 final syncServiceProvider = Provider<SyncService>((ref) {
   final runtimeAsync = ref.watch(activeCloudRuntimeProvider);
   if (!runtimeAsync.hasValue || runtimeAsync.value == null) {
@@ -507,6 +875,59 @@ final syncServiceProvider = Provider<SyncService>((ref) {
   final engine = runtime.syncEngine;
   if (engine != null) {
     final db = ref.read(databaseProvider);
+    var closed = false;
+
+    final aiConfigCoordinator = AiConfigSyncCoordinator(
+      pushAiConfig: (snapshot) async {
+        if (closed) return false;
+        final cloud = await ref.read(beecountCloudProviderInstance.future);
+        if (cloud == null || closed) return false;
+        await cloud.updateMyProfileAiConfig(aiConfig: snapshot);
+        logger.info('CloudSync', 'AI 配置已推送到 server');
+        return true;
+      },
+      onRemoteApplied: () {
+        if (closed) return;
+        ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
+        ref
+            .read(aiProviderListForCapabilityRefreshProvider.notifier)
+            .state++;
+        ref.read(aiProviderListRefreshProvider.notifier).state++;
+        ref.invalidate(aiConfigProvider);
+        ref.invalidate(aiAssistantEnabledProvider);
+        // 用 reload() 重读本地 prefs 而非 invalidate：后者会重建 notifier,
+        // 期间设置页会短暂闪回默认值；reload 原地刷新更平滑。
+        ref.read(voiceBillingSettingsProvider.notifier).reload();
+      },
+      readAccountScope: () => _aiConfigAccountScopeForCloud(engine.provider),
+    );
+    _activeAiConfigSyncCoordinator = aiConfigCoordinator;
+    _activeAiConfigCloudProvider = engine.provider;
+
+    // 登出/切号清理 ai_config 脏标记与 GitHub 云同步标记，避免账号 A 状态污染账号 B。
+    var githubPushInFlight = 0;
+    var githubSessionEpoch = 0;
+    Future<void> githubPushQueue = Future<void>.value();
+    Future<void> pendingGitHubRemoteApply = Future<void>.value();
+
+    final cloudAuth = runtime.auth;
+    var lastAuthUserId = cloudAuth is BeeCountCloudAuthService
+        ? cloudAuth.currentUserId
+        : null;
+    final authStateSub = cloudAuth.authStateChanges.listen((user) {
+      final nextUserId = user?.id;
+      if (lastAuthUserId != null && nextUserId != lastAuthUserId) {
+        githubSessionEpoch++;
+        unawaited(aiConfigCoordinator.clearDirty());
+        unawaited(GitHubTokenStore.setSyncedWithCloud(false));
+      } else if (nextUserId == null) {
+        githubSessionEpoch++;
+        unawaited(GitHubTokenStore.setSyncedWithCloud(false));
+      } else {
+        unawaited(aiConfigCoordinator.clearDirtyIfAccountMismatch());
+      }
+      lastAuthUserId = nextUserId;
+    });
 
     // 版本匹配守护：仅在触发必须档（低于 min 版本）时暂停云同步，本地记账不受影响。
     engine.versionGuard = () async {
@@ -611,25 +1032,23 @@ final syncServiceProvider = Provider<SyncService>((ref) {
             case ProfileField.primaryCurrency:
               unawaited(_applyBaseCurrencyFromServer(ref, value as String));
             case ProfileField.aiConfig:
-              unawaited(() async {
-                await AIProviderManager.applyFromServer(
-                    value as Map<String, dynamic>);
-                try {
-                  ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
-                  ref
-                      .read(aiProviderListForCapabilityRefreshProvider.notifier)
-                      .state++;
-                  ref.read(aiProviderListRefreshProvider.notifier).state++;
-                  ref.invalidate(aiConfigProvider);
-                  ref.invalidate(aiAssistantEnabledProvider);
-                  // 用 reload() 重读本地 prefs 而非 invalidate：后者会重建 notifier,
-                  // 期间设置页会短暂闪回默认值；reload 原地刷新更平滑。
-                  ref.read(voiceBillingSettingsProvider.notifier).reload();
-                } catch (e, st) {
-                  logger.warning(
-                      'CloudSync', 'AI 配置 apply 后 UI bump 失败: $e', st);
-                }
-              }());
+              unawaited(aiConfigCoordinator.handleRemoteAiConfig(
+                  value as Map<String, dynamic>));
+            case ProfileField.githubCommunity:
+              if (githubPushInFlight > 0) {
+                logger.info(
+                  'CloudSync',
+                  'skip server github_community while local push is in flight',
+                );
+                break;
+              }
+              final applyFuture = ref
+                  .read(githubCommunityProvider.notifier)
+                  .applyFromServer(value as Map<String, dynamic>?);
+              pendingGitHubRemoteApply = pendingGitHubRemoteApply
+                  .catchError((_) {})
+                  .then((_) => applyFuture);
+              unawaited(applyFuture);
           }
       }
     });
@@ -640,21 +1059,56 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       return id > 0 ? id.toString() : '';
     };
 
-    // AI 配置变更时推到 server。包含 providers / binding / custom_prompt /
-    // strategy 等;调用在 AIProviderManager 的 save 点。
-    AIProviderManager.onConfigChanged = () {
-      unawaited(() async {
+    // AI 配置变更时标记本地持久化脏状态并推到 server（含在途保护与并发修改代数校验）。
+    // 包含 providers / binding / custom_prompt / strategy / 语音 / 思考偏好等；
+    // 调用在 AIProviderManager / 思考设置 / 语音设置的 save 点。
+    void onAiConfigChanged() {
+      unawaited(aiConfigCoordinator.onLocalConfigChanged());
+    }
+
+    AIProviderManager.onConfigChanged = onAiConfigChanged;
+
+    // GitHub 社区只读令牌 / 荣誉档案 / 展示偏好变更时，异步串行推送到 BeeCount Cloud。
+    void onGitHubCommunityChanged({required bool cleared}) {
+      if (closed) return;
+      final epoch = githubSessionEpoch;
+      githubPushInFlight++;
+      githubPushQueue = githubPushQueue.catchError((_) {}).then((_) async {
         try {
+          if (closed || githubSessionEpoch != epoch) return;
           final cloud = await ref.read(beecountCloudProviderInstance.future);
-          if (cloud == null) return;
-          final snapshot = await AIProviderManager.snapshotForSync();
-          await cloud.updateMyProfileAiConfig(aiConfig: snapshot);
-          logger.info('CloudSync', 'AI 配置已推送到 server');
+          if (cloud == null || closed || githubSessionEpoch != epoch) return;
+          if (cleared) {
+            await cloud.updateMyProfileGitHubCommunity(
+              githubCommunity: const <String, dynamic>{},
+            );
+            if (closed || githubSessionEpoch != epoch) return;
+            await GitHubTokenStore.setSyncedWithCloud(true);
+            logger.info('CloudSync', 'GitHub 社区配置已从云端清空');
+            return;
+          }
+          final snapshot = await GitHubTokenStore.snapshotForSync();
+          if (snapshot == null || closed || githubSessionEpoch != epoch) return;
+          await cloud.updateMyProfileGitHubCommunity(
+            githubCommunity: snapshot,
+          );
+          if (closed || githubSessionEpoch != epoch) return;
+          await GitHubTokenStore.setSyncedWithCloud(true);
+          logger.info('CloudSync', 'GitHub 社区配置已推送到 server');
         } catch (e, st) {
-          logger.warning('CloudSync', 'AI 配置推送失败 (non-blocking): $e', st);
+          logger.warning(
+            'CloudSync',
+            'GitHub 社区配置推送失败 (non-blocking): $e',
+            st,
+          );
+        } finally {
+          githubPushInFlight--;
         }
-      }());
-    };
+      });
+      unawaited(githubPushQueue);
+    }
+
+    GitHubCommunityNotifier.onCommunityChanged = onGitHubCommunityChanged;
 
     engine.startListeningRealtime();
 
@@ -691,19 +1145,33 @@ final syncServiceProvider = Provider<SyncService>((ref) {
       connectivityDebounce = Timer(const Duration(milliseconds: 500), () {
         logger.info('SyncProvider', 'connectivity 恢复, 触发 auto sync');
         engine.triggerAutoSync(reason: 'connectivity_restored');
+        unawaited(aiConfigCoordinator.pushPending());
       });
     });
 
     // Runtime 关闭时先停止触发源，再关闭 engine 和 provider。
-    var closed = false;
     Future<void>? closeFuture;
     Future<void> closeBindings() => closeFuture ??= () async {
           if (closed) return;
           closed = true;
+          if (identical(_activeAiConfigSyncCoordinator, aiConfigCoordinator)) {
+            _activeAiConfigSyncCoordinator = null;
+            _activeAiConfigCloudProvider = null;
+          }
+          if (identical(AIProviderManager.onConfigChanged, onAiConfigChanged)) {
+            AIProviderManager.onConfigChanged = null;
+          }
+          if (identical(
+            GitHubCommunityNotifier.onCommunityChanged,
+            onGitHubCommunityChanged,
+          )) {
+            GitHubCommunityNotifier.onCommunityChanged = null;
+          }
           connectivityDebounce?.cancel();
           coordinator.dispose();
           await Future.wait<void>([
             eventSub.cancel(),
+            authStateSub.cancel(),
             connectivitySubscription.cancel(),
           ]);
         }();
@@ -721,10 +1189,15 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     // 字段补推上去(theme / income / appearance / ai_config) —— 用户之前
     // 一直用 A,升级到带同步的版本时本地早就有配置,server 却是空的。
     Future(() async {
+      await aiConfigCoordinator.clearDirtyIfAccountMismatch();
+      if (closed) return;
       // avatar bump 走 engine.onAvatarChanged 回调,不再用 changed 兜底
       // (changed=true 包含 theme/income/appearance/ai 等任意字段被 apply,
       // 不只是头像,会引发头像组件无谓重渲)。
       await engine.syncMyProfile();
+      if (closed) return;
+      await pendingGitHubRemoteApply.catchError((_) {});
+      if (closed) return;
       await reconcileProfileToServer(
         cloudProviderFuture: ref.read(beecountCloudProviderInstance.future),
         currentThemeColor: ref.read(primaryColorProvider),
@@ -740,6 +1213,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
         currentNoteHistoryLimit: ref.read(noteHistoryLimitProvider),
         currentRecordingCategorySort:
             ref.read(recordingCategorySortProvider.notifier).configuredSort?.name,
+        aiConfigCoordinator: aiConfigCoordinator,
       );
     });
 
@@ -1047,6 +1521,7 @@ Future<void> reconcileProfileToServer({
   required String currentNoteHistorySort,
   required int currentNoteHistoryLimit,
   String? currentRecordingCategorySort,
+  AiConfigSyncCoordinator? aiConfigCoordinator,
 }) async {
   try {
     final cloud = await cloudProviderFuture;
@@ -1057,8 +1532,8 @@ Future<void> reconcileProfileToServer({
     if (profile.themePrimaryColor == null ||
         profile.themePrimaryColor!.isEmpty) {
       try {
-        // ignore: deprecated_member_use
         final hex =
+            // ignore: deprecated_member_use
             '#${currentThemeColor.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
         await cloud.updateMyProfileThemeColor(hex: hex);
         logger.info('CloudSync', 'reconcile: pushed theme_primary_color=$hex');
@@ -1119,8 +1594,34 @@ Future<void> reconcileProfileToServer({
     }
 
     // ai_config
-    if (profile.aiConfig == null || profile.aiConfig!.isEmpty) {
-      try {
+    // 两种情况需要补推：
+    // 1. 本地存在未推送的离线修改（ai_config_sync_dirty_v1 == true）：即使服务端
+    //    aiConfig 非空也必须将本机最新快照推送到服务端，成功后清除 dirty 标记；
+    // 2. 服务端 aiConfig 为空且本地有有效服务商配置（首次开启同步兼容兜底）。
+    try {
+      final coordinator = aiConfigCoordinator ??
+          (identical(_activeAiConfigCloudProvider, cloud)
+              ? _activeAiConfigSyncCoordinator
+              : null) ??
+          AiConfigSyncCoordinator(
+            pushAiConfig: (snapshot) async {
+              await cloud.updateMyProfileAiConfig(aiConfig: snapshot);
+              return true;
+            },
+            readAccountScope: () => _aiConfigAccountScopeForCloud(
+              cloud,
+              fallbackUserId: profile.userId,
+            ),
+          );
+      final isLocalDirty =
+          coordinator.isPushInFlight || await coordinator.isDirty();
+      if (isLocalDirty) {
+        final pushed = await coordinator.pushPending();
+        if (pushed) {
+          logger.info(
+              'CloudSync', 'reconcile: pushed dirty ai_config and cleared dirty');
+        }
+      } else if (profile.aiConfig == null || profile.aiConfig!.isEmpty) {
         final snapshot = await AIProviderManager.snapshotForSync();
         // 只在本地有实际内容时推 —— 新用户 providers 里只有默认 GLM 且
         // apiKey 为空,推上去也是空壳子,跳过避免污染。
@@ -1128,12 +1629,38 @@ Future<void> reconcileProfileToServer({
         final hasAnyValidProvider = providers.any(
             (p) => p is Map && (p['apiKey'] as String?)?.isNotEmpty == true);
         if (hasAnyValidProvider) {
-          await cloud.updateMyProfileAiConfig(aiConfig: snapshot);
-          logger.info('CloudSync',
-              'reconcile: pushed ai_config (providers=${providers.length})');
+          final pushed = await coordinator.pushPending(force: true);
+          if (pushed) {
+            logger.info('CloudSync',
+                'reconcile: pushed ai_config (providers=${providers.length})');
+          }
+        }
+      }
+    } catch (e, st) {
+      logger.warning('CloudSync', 'reconcile ai_config 推送失败: $e', st);
+    }
+
+    // github_community：服务端支持该字段（hasGitHubCommunityField == true）、
+    // 服务端为空、且本机尚未与云端同步过（防止误将对端解绑的旧 Token 重新推回）
+    // 且本机已有 Token 时，自动补推上云并置 hasSyncedWithCloud = true。
+    if (profile.hasGitHubCommunityField &&
+        (profile.githubCommunity == null ||
+            profile.githubCommunity!.isEmpty)) {
+      try {
+        final alreadySynced = await GitHubTokenStore.hasSyncedWithCloud();
+        if (!alreadySynced) {
+          final snapshot = await GitHubTokenStore.snapshotForSync();
+          if (snapshot != null && snapshot.isNotEmpty) {
+            await cloud.updateMyProfileGitHubCommunity(
+              githubCommunity: snapshot,
+            );
+            await GitHubTokenStore.setSyncedWithCloud(true);
+            logger.info('CloudSync', 'reconcile: pushed github_community');
+          }
         }
       } catch (e, st) {
-        logger.warning('CloudSync', 'reconcile ai_config 推送失败: $e', st);
+        logger.warning(
+            'CloudSync', 'reconcile github_community 推送失败: $e', st);
       }
     }
 
@@ -1349,6 +1876,11 @@ void _applyAppearanceFields(Ref ref, Map<String, dynamic> appearance) {
     if (skin != kHeaderSkinNone && headerSkinById(skin) == null) {
       logger.info(
           'profile_sync', 'ignore unknown header_skin from server: $skin');
+    } else if (kAllCommunitySkinIds.contains(skin) &&
+        ref.read(githubCommunityProvider).initialized &&
+        !ref.read(githubCommunityProvider).isCommunitySkinUnlocked(skin)) {
+      logger.info(
+          'profile_sync', 'ignore locked community header_skin from server: $skin');
     } else if (current != skin) {
       // 这里**只换皮肤 + 登记颜色意图**,颜色本身交给 _scheduleThemeSettle
       // 统一结算 —— 直接调 applyHeaderSkinWith 会和同批的 theme_color 事件

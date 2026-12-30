@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -89,6 +90,7 @@ class CommonTests(unittest.TestCase):
             "needs-discussion",
             "needs-design",
             "cross-repo",
+            "community-signal-high",
             "duplicate",
             "wontfix",
             "invalid",
@@ -129,6 +131,299 @@ class CommonTests(unittest.TestCase):
         self.assertNotIn(("app", "issue", 737), ignored)
         self.assertNotIn(("app", "pr", 653), ignored)
         self.assertNotIn(("app", "pr", 763), ignored)
+
+
+def _candidate(repo_key, number, title, *, item_type="issue", state="open", labels=(), body=None):
+    """Build one `similar_candidates` row the way `_search_candidates` emits it."""
+    candidate = {
+        "repo": repo_key,
+        "github": common.REPOS[repo_key].github,
+        "type": item_type,
+        "number": number,
+        "title": title,
+        "state": state,
+        "labels": list(labels),
+    }
+    if body is not None:
+        candidate["body"] = body
+    return candidate
+
+
+# App Issue #815 / #99 / #820 的线上上下文（2026-12-29 由 collect_context.py 采集），只保留
+# summarize_community_signal 的输入：标题、作者、评论人与召回候选原样；正文只保留带 #编号 引用的行
+# （其余行不参与判定）；现场 reactions 均为 0。recall 行为 (repo, number, type, state, title, labels)。
+# "before" 是修复前口径（所有开放 Issue）会计入的数量，"expected" 是 (外部评论人数, level)。
+_LIVE_REPLAYS = {
+    815: {
+        "before": 8,
+        "expected": (0, "low"),
+        "item": {
+            "github": "TNT-Likely/BeeCount",
+            "number": 815,
+            "title": "[Feature] 建议优化AI记账交互体验",
+            "author": "SoftBunny",
+            "body": "",  # 原文没有任何 #编号 引用
+        },
+        "comments": [
+            {"author": "TNT-Likely", "author_association": "OWNER", "user_type": "User"},
+        ],
+        "recall": [
+            ("app", 814, "issue", "open",
+             "[Bug] 单实例下刷新响应丢失或本地写入失败后，开启 2FA 的云同步会丢失登录状态",
+             ["bug", "P2", "reproduced", "needs-discussion", "S4", "cross-repo"]),
+            ("app", 559, "issue", "open", "[Feature] 关于“明细”中点击条目触发行为的优化建议", ["enhancement"]),
+            ("app", 85, "issue", "open", "[Feature] 添加金额数据时优化建议", ["enhancement"]),
+            ("app", 739, "issue", "open",
+             "[Feature] ios端AI记账，建议利用ios快捷指令中的“从图像中提取文本”功能由ios将截图中的文本提取出来，然后交给蜜蜂记账中的AI配置来实现自动记账",
+             ["enhancement"]),
+            ("app", 652, "issue", "open", "[Feature] 记账性能问题", ["enhancement"]),
+            ("app", 357, "issue", "open", "[Feature] 语音记账新增大模型调用协议", ["enhancement"]),
+            ("app", 179, "issue", "open", "[Feature]记账或是修改账单信息的界面优化", ["enhancement"]),
+            ("app", 817, "pr", "open", "feat(ui): 适配折叠屏（P0–P3）与 iPad 自适应布局", []),
+            ("cloud", 100, "issue", "open",
+             "[Feature] MCP 批量对账与 Agent 协作：完整转账、幂等导入、游标分页及可追溯统计",
+             ["enhancement"]),
+            ("cloud", 78, "issue", "closed",
+             "[Bug] v1.6.3 通过 MCP 创建的账户/交易/类别在 Web 端\"资产/分类\"页完全不可见（账户卡片余额全0、整个账户缺失、分类计数全 0 笔），但\"净资产\"总额正确",
+             ["bug"]),
+            ("cloud", 73, "issue", "closed",
+             "[Bug] Web 首屏并发请求耗尽 SQLAlchemy 连接池，导致空 UI 约 30 秒", []),
+            ("cloud", 101, "issue", "closed", "[Bug] Web 重命名父分类后子分类消失", ["bug"]),
+        ],
+    },
+    99: {
+        "before": 3,
+        "expected": (2, "medium"),
+        "item": {
+            "github": "TNT-Likely/BeeCount",
+            "number": 99,
+            "title": "[Feature] 数字键盘顺序调整",
+            "author": "dsmOfficial",
+            "body": "",  # 原文没有任何 #编号 引用
+        },
+        "comments": [
+            {"author": "dy228a", "author_association": "NONE", "user_type": "User"},
+            {"author": "dmtspoint", "author_association": "NONE", "user_type": "User"},
+            {"author": "TNT-Likely", "author_association": "OWNER", "user_type": "User"},
+        ],
+        "recall": [
+            ("app", 811, "issue", "open",
+             "[Feature] 加减乘除移到键盘左边", ["enhancement", "needs-discussion", "P3", "S3"]),
+            ("app", 736, "issue", "open", "[Feature] 记账时分类选择太少了", ["enhancement"]),
+            ("app", 179, "issue", "open", "[Feature]记账或是修改账单信息的界面优化", ["enhancement"]),
+            ("app", 774, "issue", "closed", "[Bug] 【UI错误】记账的二级分类显示不全", ["question"]),
+            ("app", 339, "issue", "closed",
+             "[Feature] 存在二级分类的情况下仍可以直接用一级分类记账", ["enhancement"]),
+            ("app", 245, "issue", "closed", "[Feature] 数字键盘支持加减乘除", ["enhancement"]),
+            ("app", 817, "pr", "open", "feat(ui): 适配折叠屏（P0–P3）与 iPad 自适应布局", []),
+            ("cloud", 115, "issue", "closed", "[Feature] MCP create_transaction 支持添加交易附件", []),
+        ],
+    },
+    820: {
+        "before": 5,
+        "expected": (0, "low"),
+        "item": {
+            "github": "TNT-Likely/BeeCount",
+            "number": 820,
+            "title": "[Feature] 拆分「自动关联标签」：支持只关闭「AI记账 / 图片记账」等来源标签，保留 AI 识别标签",
+            "author": "H-Elden",
+            "body": "把来源标签拆成独立开关，与现有「自动关联标签」互不影响（类似 #683 的思路）：",
+        },
+        "comments": [],
+        "recall": [
+            ("app", 666, "issue", "open", "[Feature] 报销单：多笔打包提交与部分可报金额", ["enhancement"]),
+            ("app", 510, "issue", "open", "[Feature] 支持记录消费税,并在统计中单独展示税额", []),
+            ("app", 623, "issue", "open",
+             "[Feature] Group multi-currency accounts of one bank card / 多币种银行卡账户分组显示", []),
+            ("app", 414, "issue", "open", "[Bug] mimo模型会出现错误异常", ["bug"]),
+            ("app", 776, "issue", "closed",
+             "[Bug] 备注含孤立回车符时 CSV 导出断行，重新导入会生成日期时间分类", ["bug", "P2"]),
+            ("app", 799, "issue", "closed",
+             "[Feature] 报销单：多笔打包结算 + 到账登记 + 多币种（延续 #666，已有完整实现，愿意提 PR）",
+             ["duplicate", "enhancement", "P2", "S4", "cross-repo"]),
+            ("app", 87, "issue", "open", "[Feature] 增强信用卡账户支持", ["enhancement"]),
+            ("app", 821, "pr", "open", "fix(account): 修复同账户兼任默认收支时丢失收入徽标", []),
+            ("app", 817, "pr", "open", "feat(ui): 适配折叠屏（P0–P3）与 iPad 自适应布局", []),
+        ],
+    },
+}
+
+
+class CommunitySignalTests(unittest.TestCase):
+    def test_high_signal_uses_external_feedback_and_open_duplicates(self) -> None:
+        signal = collect_context.summarize_community_signal(
+            item_meta={"author": "reporter"},
+            comments=[
+                {"author": "alice", "author_association": "NONE", "user_type": "User"},
+                {"author": "bob", "author_association": "NONE", "user_type": "User"},
+                {"author": "carol", "author_association": "NONE", "user_type": "User"},
+            ],
+            reactions={"+1": 2, "heart": 1},
+            similar_candidates=[
+                {"type": "issue", "state": "open", "labels": ["duplicate"]},
+                {"type": "issue", "state": "open", "labels": ["duplicate"]},
+            ],
+        )
+        self.assertEqual(signal["level"], "high")
+        self.assertEqual(signal["external_commenters"], 3)
+        self.assertEqual(signal["related_open_issues"], 2)
+
+    def test_keyword_recall_without_real_link_is_not_counted(self) -> None:
+        # 关键词召回的开放 Issue：没有 duplicate 标签、标题不相近、正文也没有互相引用
+        item_meta = {
+            "github": "TNT-Likely/BeeCount",
+            "number": 815,
+            "title": "[Feature] 建议优化AI记账交互体验",
+            "author": "reporter",
+            "body": "每次使用AI记账时路径偏长，不太方便",
+        }
+        recalled = [
+            _candidate("app", 652, "[Feature] 记账性能问题"),
+            _candidate("app", 179, "[Feature]记账或是修改账单信息的界面优化"),
+            _candidate("app", 739, "[Feature] ios端AI记账，建议利用ios快捷指令识别截图"),
+            _candidate("app", 357, "[Feature] 语音记账新增大模型调用协议"),
+            _candidate("cloud", 100, "[Feature] MCP 批量对账与 Agent 协作：完整转账、幂等导入、游标分页及可追溯统计"),
+        ]
+        signal = collect_context.summarize_community_signal(
+            item_meta=item_meta, comments=[], reactions={}, similar_candidates=recalled
+        )
+        self.assertEqual(signal["related_open_issues"], 0)
+        self.assertEqual(signal["related_open_issue_refs"], [])
+        self.assertEqual(signal["level"], "low")
+
+        # 只有一条外部评论时仍由评论决定为 medium，不因召回数量升到 high
+        signal = collect_context.summarize_community_signal(
+            item_meta=item_meta,
+            comments=[{"author": "reader", "author_association": "NONE", "user_type": "User"}],
+            reactions={},
+            similar_candidates=recalled,
+        )
+        self.assertEqual(signal["external_commenters"], 1)
+        self.assertEqual(signal["external_comment_count"], 1)
+        self.assertEqual(signal["related_open_issues"], 0)
+        self.assertEqual(signal["level"], "medium")
+
+    def test_duplicate_label_and_same_title_open_issues_are_counted(self) -> None:
+        item_meta = {
+            "github": "TNT-Likely/BeeCount",
+            "number": 99,
+            "title": "[Feature] 数字键盘顺序调整",
+            "author": "reporter",
+            "body": "希望支持数字键盘顺序调整。",
+        }
+        signal = collect_context.summarize_community_signal(
+            item_meta=item_meta,
+            comments=[],
+            reactions={},
+            similar_candidates=[
+                _candidate("app", 201, "[Feature] 支持自定义键盘布局", labels=["duplicate"]),
+                _candidate("app", 202, "[feature] 数字键盘 顺序调整。"),
+                _candidate("app", 203, "[Feature] 数字键盘顺序调整的设置入口"),
+                _candidate("app", 204, "[Feature] 键盘布局", state="closed", labels=["duplicate"]),
+                _candidate("app", 205, "[Feature] 数字键盘顺序调整", item_type="pr"),
+            ],
+        )
+        self.assertEqual(signal["related_open_issues"], 3)
+        self.assertEqual(signal["related_open_issue_refs"], [201, 202, 203])
+        self.assertEqual(signal["level"], "high")
+
+    def test_tag_only_title_is_not_contained_in_every_same_type_issue(self) -> None:
+        # 线上仍有只写了模板前缀的开放 Issue（#713「[Bug]」、#676 与 #416「[Question]」）。
+        # 归一化后只剩 bug / question，按「一方包含另一方」会被同类型任何标题命中，不能算重复。
+        signal = collect_context.summarize_community_signal(
+            item_meta={
+                "github": "TNT-Likely/BeeCount",
+                "number": 604,
+                "title": "[Question] 鸿蒙手机同步问题",
+                "author": "reporter",
+                "body": "",
+            },
+            comments=[],
+            reactions={},
+            similar_candidates=[_candidate("app", 676, "[Question]"), _candidate("app", 416, "[Question]")],
+        )
+        self.assertEqual(signal["related_open_issues"], 0)
+        self.assertEqual(signal["level"], "low")
+
+        signal = collect_context.summarize_community_signal(
+            item_meta={
+                "github": "TNT-Likely/BeeCount",
+                "number": 713,
+                "title": "[Bug]",
+                "author": "reporter",
+                "body": "",
+            },
+            comments=[],
+            reactions={},
+            similar_candidates=[_candidate("app", 671, "[Bug] 快捷方式菜单无法展示")],
+        )
+        self.assertEqual(signal["related_open_issues"], 0)
+        self.assertEqual(signal["level"], "low")
+
+    def test_body_cross_references_count_as_related(self) -> None:
+        item_meta = {
+            "github": "TNT-Likely/BeeCount",
+            "number": 900,
+            "title": "[Bug] 记账页偶现闪退",
+            "author": "reporter",
+            "body": (
+                "<!-- 完整解决默认分支问题用 Closes #123 -->\n"
+                "升级后仍会闪退，现象与 #101 一致；Cloud 侧 TNT-Likely/BeeCount-Cloud#7 也有同样报告，另见 #102。"
+            ),
+        }
+        signal = collect_context.summarize_community_signal(
+            item_meta=item_meta,
+            comments=[],
+            reactions={},
+            similar_candidates=[
+                _candidate("app", 101, "[Bug] 设置页无法打开"),  # 本单正文用 #101 引用
+                _candidate("app", 102, "[Bug] 导出失败"),  # 同上
+                _candidate("cloud", 7, "[Bug] 登录接口 500"),  # 本单正文写了 owner/repo#7 全称
+                _candidate("cloud", 102, "[Bug] 备份失败"),  # 同号不同仓，正文没有写全称
+                _candidate("app", 123, "[Bug] 标签页空白"),  # 只出现在模板 HTML 注释里
+                _candidate("app", 104, "[Bug] 小组件不刷新", body="和 #900 是同一个问题"),
+                _candidate("cloud", 8, "[Bug] 分享链接失效", body="TNT-Likely/BeeCount#900 的服务端部分"),
+                _candidate("cloud", 9, "[Bug] 导出乱码", body="同 #900"),  # 指向 Cloud 仓库自己的 #900
+                _candidate("app", 105, "[Bug] 通知延迟"),  # 候选不带正文，跳过互引判断
+            ],
+        )
+        self.assertEqual(signal["related_open_issues"], 5)
+        self.assertEqual(signal["related_open_issue_refs"], [101, 102, 7, 104, 8])
+        self.assertEqual(signal["level"], "high")
+
+    def test_replay_live_contexts_815_99_820_ignore_unrelated_recall(self) -> None:
+        for number, live in _LIVE_REPLAYS.items():
+            with self.subTest(issue=number):
+                # 夹具自检：这些候选在修复前的口径（所有开放 Issue）下确实会被计入
+                open_issues = [row for row in live["recall"] if row[2] == "issue" and row[3] == "open"]
+                self.assertEqual(len(open_issues), live["before"])
+
+                signal = collect_context.summarize_community_signal(
+                    item_meta=live["item"],
+                    comments=live["comments"],
+                    reactions={},
+                    similar_candidates=[
+                        _candidate(repo, num, title, item_type=kind, state=state, labels=labels)
+                        for repo, num, kind, state, title, labels in live["recall"]
+                    ],
+                )
+                self.assertEqual(signal["related_open_issues"], 0)
+                self.assertEqual(signal["related_open_issue_refs"], [])
+                self.assertEqual(signal["external_commenters"], live["expected"][0])
+                self.assertEqual(signal["level"], live["expected"][1])
+
+    def test_maintainer_and_bot_feedback_does_not_raise_signal(self) -> None:
+        signal = collect_context.summarize_community_signal(
+            item_meta={"author": "reporter"},
+            comments=[
+                {"author": "TNT-Likely", "author_association": "OWNER", "user_type": "User"},
+                {"author": "orca-bots", "author_association": "NONE", "user_type": "Bot"},
+            ],
+            reactions={},
+            similar_candidates=[],
+        )
+        self.assertEqual(signal["level"], "low")
+        self.assertEqual(signal["external_comment_count"], 0)
 
 
 class SyncLabelsTests(unittest.TestCase):
@@ -655,7 +950,36 @@ class PrecheckTests(unittest.TestCase):
         self.assertEqual(res_fixed["reason"], "needs_info_resolved")
 
 
+GRADING_MATRIX_PATH = (
+    WORKTREE_ROOT / ".agents/skills/beecount-issue-triage/references/grading-matrix.md"
+)
+
+
+def _public_template(letter):
+    """Return the fenced body of public reply template `letter` in grading-matrix.md."""
+    match = re.search(
+        rf"^### 模板 {letter}[：:][^\n]*\n+```markdown\n(.*?)\n```",
+        GRADING_MATRIX_PATH.read_text(encoding="utf-8"),
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"grading-matrix.md 中找不到模板 {letter} 的 markdown 代码块")
+    return match.group(1)
+
+
 class VerifyDraftTests(unittest.TestCase):
+    def test_public_templates_f_and_g_pass_verification(self) -> None:
+        # 模板 F / G 必须能逐字使用：不含内部词；把 <…> 占位符换成中性文字后整篇通过公开评论校验
+        for letter in ("F", "G"):
+            template = _public_template(letter)
+            for draft in (template, re.sub(r"<[^<>\n]+>", "示例", template)):
+                self.assertEqual(verify_draft.find_forbidden_leaks(draft), [], f"模板 {letter} 含禁用词")
+                result = verify_draft.verify_draft_text(draft, "public_comment")
+                self.assertEqual(
+                    [e for e in result["errors"] if e["check"] == "internal_leak"], [], f"模板 {letter}: {result}"
+                )
+                self.assertTrue(result["passed"], f"模板 {letter}: {result}")
+
     def test_forbidden_leak_words_blocked(self) -> None:
         for term in ("条目", "Needs you", "worker-start", "NO_REPLY", "private-decisions", "值守", "主人", "handoff"):
             draft = f"感谢反馈！已在内部 {term} 记录此事。\n\n🤖 自动分析，未人工复核"

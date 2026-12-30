@@ -12,6 +12,7 @@ import '../../data/repositories/local/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../system/logger_service.dart';
 import 'agent_app_facade.dart';
+import 'ai_chat_request_options.dart';
 import 'frozen_query_answer.dart';
 
 /// UI adapter for a single Agent conversation path. Recommended questions and
@@ -41,13 +42,17 @@ class AIChatService {
   /// Local configuration validation only; does not call the provider.
   static Future<AIConfigValidationResult> validateTextService({
     AppLocalizations? l10n,
+    ResolvedAIModelSelection? selection,
   }) async {
     final l = l10n ?? resolveAppLocalizations(null);
-    final config = await AIProviderManager.getProviderForCapability(
-      AICapabilityType.text,
-    );
-    if (config == null) {
+    final resolved = selection ??
+        await AIProviderManager.resolveSceneSelection(AICapabilityType.chat);
+    if (resolved == null) {
       return AIConfigValidationResult.invalid(l.aiProviderNotConfiguredText);
+    }
+    final config = resolved.provider;
+    if (config.isLegacyUnavailable) {
+      return AIConfigValidationResult.invalid(l.aiProviderLegacyDialogBody);
     }
     if (config.isOnDevice) {
       return await OnDeviceModel.shared.ready()
@@ -59,11 +64,14 @@ class AIChatService {
     if (!config.isValid) {
       return AIConfigValidationResult.invalid(l.aiProviderNoApiKey);
     }
-    if (!config.supportsText) {
+    if (!config.supportsChat || resolved.modelId.trim().isEmpty) {
       return AIConfigValidationResult.invalid(
           l.aiProviderMissingTextModelFor(config.name));
     }
-    if (!await AiPrivacyConsentStore.isConsented()) {
+    if (!await AiPrivacyConsentStore.hasEffectiveSceneConsent(
+      scene: resolved.scene,
+      provider: config,
+    )) {
       return AIConfigValidationResult.invalid(l.aiCloudConsentRequired);
     }
     return AIConfigValidationResult.valid();
@@ -79,6 +87,7 @@ class AIChatService {
     int? sourceMessageId,
     Map<String, Object?> view = const {},
     bool review = false,
+    AiChatRequestOptions? requestOptions,
   }) async {
     try {
       final result = await _agentFacade.processMessage(
@@ -89,6 +98,7 @@ class AIChatService {
             ledgerId, languageCode, sourceMessageId, view, review),
         l10n: l10n,
         readOnly: readOnly,
+        requestOptions: requestOptions,
       );
       return result.response;
     } catch (error, stackTrace) {
@@ -112,6 +122,7 @@ class AIChatService {
     List<Map<String, Object?>> repeatQueries = const [],
     Map<String, Object?>? continueQueryContext,
     bool Function()? isCancelled,
+    AiChatRequestOptions? requestOptions,
   }) async* {
     final context =
         await _context(ledgerId, languageCode, sourceMessageId, view, review);
@@ -143,6 +154,7 @@ class AIChatService {
       context: context,
       l10n: l10n,
       readOnly: readOnly,
+      requestOptions: requestOptions,
     );
   }
 
