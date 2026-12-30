@@ -5345,6 +5345,14 @@
   "aiTaskStatusCancelledBadge": "已取消",
   "aiTaskNoBillReason": "未检测到有效支付账单（可能是非账单截图或录音不清）",
   "aiTaskDoneRetentionHint": "本地保留 7 天，过期自动清理暂存文件",
+  "aiTaskBookedBills": "本次入账 · {count} 笔",
+  "@aiTaskBookedBills": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aiTaskEmptyPendingTitle": "暂无待确认账单",
   "aiTaskEmptyPendingDescReview": "新的 AI 识别完成后会出现在这里，核对后可一键入账或进完整记账页修改。",
   "aiTaskEmptyPendingDescAuto": "当前为默认自动记账模式；如需先核对再入账，可在智能记账设置中开启待确认区。",

@@ -12258,6 +12258,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiTaskDoneRetentionHint => 'Kept locally for 7 days, then cleaned automatically';
 
   @override
+  String aiTaskBookedBills(int count) {
+    return 'Transactions saved · $count';
+  }
+
+  @override
   String get aiTaskEmptyPendingTitle => 'Nothing to review';
 
   @override

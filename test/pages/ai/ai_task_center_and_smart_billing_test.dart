@@ -21,6 +21,7 @@ import 'package:beecount/pages/ai/task_center/ai_task_center_page.dart';
 import 'package:beecount/pages/main/home/widgets/home_reminders.dart';
 import 'package:beecount/pages/main/mine_page.dart';
 import 'package:beecount/pages/settings/smart_billing_page.dart';
+import 'package:beecount/pages/transaction/transaction_detail_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
 import 'package:beecount/providers/ai_config_providers.dart';
@@ -31,6 +32,7 @@ import 'package:beecount/services/ai/ai_chat_run_manager.dart';
 import 'package:beecount/services/ai/ai_chat_service.dart';
 import 'package:beecount/services/ai/task_center/ai_task_background_bridge.dart';
 import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
+import 'package:beecount/services/ai/task_center/ai_task_models.dart';
 import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount/services/ai/task_center/ai_task_queue_service.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
@@ -265,6 +267,128 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  group('已处理任务的入账明细', () {
+    Future<void> seed(String status, {int count = 2}) async {
+      final automatic = status == AiTaskStatus.autoBooked;
+      await db.into(db.aiRecognitionTasks).insert(
+            AiRecognitionTasksCompanion.insert(
+              id: status,
+              sourceType: AiTaskSourceType.image,
+              status: status,
+              landingMode: automatic
+                  ? AiTaskLandingMode.autoBook
+                  : AiTaskLandingMode.review,
+              targetLedgerId: ledgerId,
+            ),
+          );
+      final otherLedger = status == AiTaskStatus.confirmed && count > 1
+          ? await repo.createLedger(name: '差旅账本')
+          : ledgerId;
+      // 逆序写入并混入未入账行，确保按任务顺序而非交易 ID 展示。
+      for (var i = count; i >= 0; i--) {
+        final time = DateTime(2026, 12, 29, 10, i);
+        final note = i == 0 ? '略过这笔' : '车票 $i';
+        final type = i == 2 ? 'income' : 'expense';
+        final billLedger = i == 2 ? otherLedger : ledgerId;
+        final txId = i == 0
+            ? null
+            : await repo.addTransaction(
+                ledgerId: billLedger,
+                type: type,
+                amount: i.toDouble(),
+                happenedAt: time,
+                note: note,
+              );
+        await db.into(db.aiRecognitionDrafts).insert(
+              AiRecognitionDraftsCompanion.insert(
+                id: '$status-$i',
+                taskId: status,
+                sortIndex: Value(i),
+                status: txId == null ? AiDraftStatus.discarded : status,
+                type: type,
+                amount: i.toDouble(),
+                happenedAt: time,
+                note: Value(note),
+                ledgerId: billLedger,
+                categoryName: const Value('交通'),
+                accountName: const Value('零钱'),
+                confirmedTransactionId: Value(txId),
+              ),
+            );
+      }
+    }
+
+    for (final status in [AiTaskStatus.autoBooked, AiTaskStatus.confirmed]) {
+      testWidgets('$status 多笔逐项打开对应交易，返回后可继续查看', (tester) async {
+        await seed(status);
+        final saved = await db.select(db.transactions).get();
+        await tester.pumpWidget(wrap(
+          const AiTaskCenterPage(initialTab: AiTaskCenterTab.done),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('车票 1'));
+        await tester.pumpAndSettle();
+        expect(find.text('本次入账 · 2 笔'), findsOneWidget);
+        expect(find.textContaining('略过这笔'), findsNothing);
+        expect(find.text('12-29 10:02 · 零钱'), findsOneWidget);
+        expect(find.text('-1.00'), findsOneWidget);
+        expect(find.text('+2.00'), findsOneWidget);
+        final first = find.text('交通（车票 1）');
+        final second = find.text('交通（车票 2）');
+        expect(tester.getTopLeft(first).dy,
+            lessThan(tester.getTopLeft(second).dy));
+        for (final i in [2, 1]) {
+          await tester.tap(i == 2 ? second : first);
+          await tester.pumpAndSettle();
+          final page = tester.widget<TransactionDetailPage>(
+              find.byType(TransactionDetailPage));
+          final bill = saved.singleWhere((t) => t.note == '车票 $i');
+          expect(page.transactionId, bill.id);
+          expect(page.ledgerId, bill.ledgerId);
+          expect(find.text('车票 $i'), findsWidgets);
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+          expect(find.byType(BeeSheet), findsOneWidget);
+        }
+        container.read(hideAmountsProvider.notifier).state = true;
+        await tester.pumpAndSettle();
+        expect(find.text('+2.00'), findsNothing);
+        await tester.tap(find.byType(CloseButton));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('2.00'), findsNothing);
+        expect(await db.select(db.transactions).get(), saved);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 3));
+      });
+    }
+
+    testWidgets('单笔直达详情，已忽略和已取消任务没有跳转入口', (tester) async {
+      await seed(AiTaskStatus.confirmed, count: 1);
+      await seed(AiTaskStatus.discarded, count: 0);
+      await seed(AiTaskStatus.cancelled, count: 0);
+      await tester.pumpWidget(wrap(
+        const AiTaskCenterPage(initialTab: AiTaskCenterTab.done),
+      ));
+      await tester.pumpAndSettle();
+      for (final status in ['已忽略', '已取消']) {
+        await tester.tap(find.text(status).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(BeeSheet), findsNothing);
+        expect(find.byType(TransactionDetailPage), findsNothing);
+      }
+      await tester.tap(find.textContaining('车票 1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeSheet, skipOffstage: false), findsNothing);
+      expect(
+          tester
+              .widget<TransactionDetailPage>(find.byType(TransactionDetailPage))
+              .transactionId,
+          (await db.select(db.transactions).getSingle()).id);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 3));
+    });
   });
 
   testWidgets('首页、我的与智能记账入口的异常与待确认计数与任务中心严格一致并实时刷新',

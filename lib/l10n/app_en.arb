@@ -6518,6 +6518,14 @@
   "aiTaskStatusCancelledBadge": "Cancelled",
   "aiTaskNoBillReason": "No valid payment bill was detected in this input",
   "aiTaskDoneRetentionHint": "Kept locally for 7 days, then cleaned automatically",
+  "aiTaskBookedBills": "Transactions saved · {count}",
+  "@aiTaskBookedBills": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aiTaskEmptyPendingTitle": "Nothing to review",
   "aiTaskEmptyPendingDescReview": "Recognized AI drafts will appear here for quick confirmation or editing.",
   "aiTaskEmptyPendingDescAuto": "Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.",

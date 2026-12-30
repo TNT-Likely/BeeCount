@@ -21816,6 +21816,12 @@ abstract class AppLocalizations {
   /// **'Kept locally for 7 days, then cleaned automatically'**
   String get aiTaskDoneRetentionHint;
 
+  /// No description provided for @aiTaskBookedBills.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions saved · {count}'**
+  String aiTaskBookedBills(int count);
+
   /// No description provided for @aiTaskEmptyPendingTitle.
   ///
   /// In en, this message translates to:

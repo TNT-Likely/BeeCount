@@ -11804,6 +11804,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get aiTaskDoneRetentionHint => 'Conservate sul dispositivo per 7 giorni, poi eliminate in automatico';
 
   @override
+  String aiTaskBookedBills(int count) {
+    return 'Transactions saved · $count';
+  }
+
+  @override
   String get aiTaskEmptyPendingTitle => 'Niente da controllare';
 
   @override
