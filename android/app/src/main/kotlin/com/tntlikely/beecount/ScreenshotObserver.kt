@@ -49,9 +49,13 @@ class ScreenshotObserver(
     private var lastProcessTime = 0L
     private val minProcessInterval = 500L // 最小处理间隔500ms
 
-    // 被防抖挡下的事件延迟补查，避免 .pending- 临时文件转正后的真实事件被丢弃
+    // 被防抖挡下的通知延迟补查，避免 .pending- 临时文件转正后的真实事件被丢弃。
+    // 窗口内可能有多个不同 URI（如连续截图、缩略图通知），全部缓存，统一补查。
     private val deferredHandler = Handler(Looper.getMainLooper())
+    private val pendingDeferredUris = LinkedHashSet<Uri>()
+    private var pendingFallbackCheck = false
     private var deferredRunnable: Runnable? = null
+    private var released = false
 
     init {
         // 从SharedPreferences加载已处理的路径
@@ -61,6 +65,7 @@ class ScreenshotObserver(
 
     override fun onChange(selfChange: Boolean, uri: Uri?) {
         super.onChange(selfChange, uri)
+        if (released) return
 
         val startTime = System.currentTimeMillis()
         try {
@@ -69,13 +74,20 @@ class ScreenshotObserver(
                 val interval = startTime - lastProcessTime
                 Log.d(TAG, "⏭️ 防抖跳过：距离上次处理仅 ${interval}ms")
                 LoggerPlugin.debug(TAG, "防抖跳过：距离上次处理仅 ${interval}ms")
-                // 不直接丢弃：延迟到防抖窗口结束后补查一次。
+                // 不直接丢弃：缓存该通知，延迟到防抖窗口结束后统一补查。
                 // 典型场景：.pending- 临时文件事件先到（被 isScreenshot 过滤），
                 // 转正后的真实事件落在 500ms 窗口内，直接 return 会让截图永久丢失。
-                scheduleDeferredCheck(uri, minProcessInterval - interval + 50)
+                enqueueDeferredCheck(uri, minProcessInterval - interval + 50)
                 return
             }
             lastProcessTime = startTime
+
+            // 该通知即将被正常处理，从待补查集合中移除它（其他 URI 仍按计划补查）
+            if (uri != null) {
+                pendingDeferredUris.remove(uri)
+            } else {
+                pendingFallbackCheck = false
+            }
 
             Log.d(TAG, "⏱️ [性能] onChange触发: uri=$uri, 时间=${startTime}")
             LoggerPlugin.info(TAG, "ContentObserver检测到媒体库变化: uri=$uri")
@@ -98,31 +110,60 @@ class ScreenshotObserver(
     }
 
     /**
-     * 延迟补查：防抖窗口内被跳过的事件在窗口结束后补处理一次。
+     * 延迟补查：把防抖窗口内被跳过的通知缓存起来，窗口结束后统一补查一次。
      * 避免 .pending- 临时文件事件占掉窗口后，把转正后的真实事件吞掉。
+     * 窗口内可能收到多个不同 URI（连续截图、缩略图通知等），全部缓存不覆盖。
      */
-    private fun scheduleDeferredCheck(uri: Uri?, delayMs: Long) {
+    private fun enqueueDeferredCheck(uri: Uri?, delayMs: Long) {
+        if (released) return
+        if (uri != null) {
+            pendingDeferredUris.add(uri)
+        } else {
+            pendingFallbackCheck = true
+        }
         deferredRunnable?.let { deferredHandler.removeCallbacks(it) }
         val runnable = Runnable {
             deferredRunnable = null
-            val now = System.currentTimeMillis()
-            if (now - lastProcessTime < minProcessInterval) {
-                return@Runnable // 窗口内已有新处理，交给它
-            }
-            lastProcessTime = now
-            try {
-                if (uri != null) {
-                    checkImageUri(uri)
-                } else {
-                    checkForNewScreenshot()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "延迟补查失败", e)
-                LoggerPlugin.error(TAG, "延迟补查失败: ${e.message}")
-            }
+            flushDeferredChecks()
         }
         deferredRunnable = runnable
         deferredHandler.postDelayed(runnable, delayMs.coerceAtLeast(50L))
+    }
+
+    /**
+     * 执行所有待补查的通知。不因窗口内已有其他处理而丢弃：
+     * 正常 onChange 只会把被它处理的那一个 URI 移出集合，其余仍在这里补查。
+     */
+    private fun flushDeferredChecks() {
+        if (released) return
+        val uris = pendingDeferredUris.toList()
+        val fallback = pendingFallbackCheck
+        pendingDeferredUris.clear()
+        pendingFallbackCheck = false
+        lastProcessTime = System.currentTimeMillis()
+        try {
+            for (u in uris) {
+                checkImageUri(u)
+            }
+            if (fallback) {
+                checkForNewScreenshot()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "延迟补查失败", e)
+            LoggerPlugin.error(TAG, "延迟补查失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 停止监听时调用：取消待执行的延迟补查并清空待查集合，
+     * 避免观察器注销（关闭开关 / 重启监听 / Activity 销毁）后仍访问媒体库与回调。
+     */
+    fun release() {
+        released = true
+        deferredRunnable?.let { deferredHandler.removeCallbacks(it) }
+        deferredRunnable = null
+        pendingDeferredUris.clear()
+        pendingFallbackCheck = false
     }
 
     /**

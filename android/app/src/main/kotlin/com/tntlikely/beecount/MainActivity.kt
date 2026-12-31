@@ -575,6 +575,7 @@ class MainActivity: FlutterFragmentActivity() {
             // 停止ContentObserver
             screenshotObserver?.let {
                 contentResolver.unregisterContentObserver(it)
+                it.release()
                 screenshotObserver = null
                 android.util.Log.d("MainActivity", "✅ ContentObserver已注销")
             }
