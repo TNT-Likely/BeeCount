@@ -169,7 +169,7 @@ void main() {
     );
     expect(find.text('系统自动化触发'), findsOneWidget);
     expect(find.text('记账偏好'), findsOneWidget);
-    expect(find.text('自动关联标签'), findsOneWidget);
+    expect(find.text('添加记账方式标签'), findsOneWidget);
     expect(find.text('语音触发方式'), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -186,37 +186,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
   });
-
-  for (final source in [true, false]) {
-    testWidgets('待确认区打开记账页仅由记账方式开关决定预填标签 $source', (tester) async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('smartBillingAutoTags', !source);
-      await prefs.setBool('smartBillingSourceTags', source);
-      await container.read(smartBillingAutoTagsInitProvider.future);
-      final id = await queue.enqueueText(
-        text: '松林面馆 36.8',
-        ledgerId: ledgerId,
-        ledgerName: '默认账本',
-        billingTypes: const ['ai'],
-        reviewBeforeSave: true,
-      );
-      await queue.waitForTask(id);
-      await tester.pumpWidget(wrap(const AiTaskCenterPage()));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('修改'));
-      await tester.pumpAndSettle();
-
-      final tags = find.byKey(const ValueKey('recording-tags'));
-      expect(tags, findsOneWidget);
-      expect(find.descendant(of: tags, matching: find.text('AI记账')),
-          source ? findsOneWidget : findsNothing);
-      expect((await repo.getAllTags()).map((t) => t.name),
-          source ? ['AI记账'] : isEmpty);
-      expect(await db.select(db.transactions).get(), isEmpty);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 3));
-    });
-  }
 
   testWidgets('HomeReminders 无任务时不显示 AI 条，有待确认任务时显示并可点击',
       (tester) async {

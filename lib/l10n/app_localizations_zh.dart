@@ -5230,16 +5230,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → AI 设置」中配置';
 
   @override
-  String get smartBillingAutoTags => '自动关联标签';
+  String get smartBillingAutoTags => '添加记账方式标签';
 
   @override
-  String get smartBillingAutoTagsDesc => '直接入账时，添加 AI 从内容中识别出的标签';
-
-  @override
-  String get smartBillingSourceTags => '记录记账方式标签';
-
-  @override
-  String get smartBillingSourceTagsDesc => '添加「AI记账」「图片记账」等来源标签';
+  String get smartBillingAutoTagsDesc => '添加「AI记账」「图片记账」等标签。关闭后仍保留 AI 识别出的标签。';
 
   @override
   String get smartBillingAutoAttachment => '自动添加附件';
@@ -18041,16 +18035,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → AI 設定」中配置';
 
   @override
-  String get smartBillingAutoTags => '自動關聯標籤';
+  String get smartBillingAutoTags => '加入記帳方式標籤';
 
   @override
-  String get smartBillingAutoTagsDesc => '直接入帳時，新增 AI 從內容中辨識出的標籤';
-
-  @override
-  String get smartBillingSourceTags => '記錄記帳方式標籤';
-
-  @override
-  String get smartBillingSourceTagsDesc => '新增「AI記帳」「圖片記帳」等來源標籤';
+  String get smartBillingAutoTagsDesc => '加入「AI 記帳」「圖片記帳」等標籤。關閉後仍保留 AI 辨識出的標籤。';
 
   @override
   String get smartBillingAutoAttachment => '自動新增附件';

@@ -12,7 +12,6 @@ import '../../utils/shared_ledger_picker_filter.dart';
 import '../data/tag_seed_service.dart';
 import '../system/logger_service.dart';
 import 'category_matcher.dart';
-import 'smart_billing_pref_keys.dart';
 
 /// 账单交易创建服务。
 ///
@@ -210,7 +209,7 @@ class BillCreationService {
       currencyCode: txCurrency,
     );
 
-    // 6. 调用方可整体禁用自动标签，否则两类标签各自遵循本机偏好。
+    // 6. 调用方可禁用全部标签，用户偏好只控制记账方式标签。
     final addedTags = autoAddTags
         ? await _addTags(
             transactionId,
@@ -693,12 +692,12 @@ class BillCreationService {
     AppLocalizations? l10n,
   }) async {
     try {
-      final tags =
-          SmartBillingPrefKeys.readTags(await SharedPreferences.getInstance());
+      final prefs = await SharedPreferences.getInstance();
+      final addSourceTags = prefs.getBool('smartBillingAutoTags') ?? true;
       final names = <String>{
-        if (tags.source && billingTypes != null && l10n != null)
+        if (addSourceTags && billingTypes != null && l10n != null)
           ...TagSeedService.getBillingTagNames(billingTypes, l10n),
-        if (tags.recognized && customTagNames != null)
+        if (customTagNames != null)
           ...customTagNames.map((n) => n.trim()).where((n) => n.isNotEmpty),
       };
 

@@ -5242,16 +5242,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.';
 
   @override
-  String get smartBillingAutoTags => 'Auto-associate Tags';
+  String get smartBillingAutoTags => 'Add entry method tags';
 
   @override
-  String get smartBillingAutoTagsDesc => 'Add tags AI identifies in the content when saving a transaction';
-
-  @override
-  String get smartBillingSourceTags => 'Tag by Entry Method';
-
-  @override
-  String get smartBillingSourceTagsDesc => 'Add source tags such as “AI” and “Image”';
+  String get smartBillingAutoTagsDesc => 'Add tags such as “AI” and “Image”. Turning this off keeps tags recognized by AI.';
 
   @override
   String get smartBillingAutoAttachment => 'Auto-add Attachment';

@@ -5248,12 +5248,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get smartBillingAutoTagsDesc => 'Collega in automatico i tag più usati in base alla categoria';
 
   @override
-  String get smartBillingSourceTags => 'Tag by Entry Method';
-
-  @override
-  String get smartBillingSourceTagsDesc => 'Add source tags such as “AI” and “Image”';
-
-  @override
   String get smartBillingAutoAttachment => 'Aggiungi allegato in automatico';
 
   @override

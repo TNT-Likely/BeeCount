@@ -25,10 +25,6 @@ class LiveSmartBillingPreview extends ConsumerWidget {
                 value: ref.watch(smartBillingAutoTagsProvider),
                 onChanged: null),
             BeeToggleRow(
-                title: l.smartBillingSourceTags,
-                value: ref.watch(smartBillingSourceTagsProvider),
-                onChanged: null),
-            BeeToggleRow(
                 title: l.smartBillingAutoAttachment,
                 value: ref.watch(smartBillingAutoAttachmentProvider),
                 onChanged: null),

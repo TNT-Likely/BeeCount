@@ -104,44 +104,9 @@ void main() {
         const SmartBillingAvailability(android: true, googlePlay: false));
     await initialize();
     expect(c.read(smartBillingAutoTagsProvider), false);
-    expect(c.read(smartBillingSourceTagsProvider), true);
     expect(c.read(smartBillingAutoAttachmentProvider), true);
     expect(c.read(attachmentKeepOriginalProvider).valueOrNull, true);
   });
-  for (final legacy in [null, false]) {
-    testWidgets('标签偏好继承旧值 $legacy，仅修改一项后可独立恢复', (t) async {
-      c.dispose();
-      await prefs.clear();
-      if (legacy != null) await prefs.setBool('smartBillingAutoTags', legacy);
-      const policy = SmartBillingAvailability(android: true, googlePlay: false);
-      c = container(policy);
-      await initialize();
-      final initial = legacy ?? true;
-      expect(c.read(smartBillingAutoTagsProvider), initial);
-      expect(c.read(smartBillingSourceTagsProvider), initial);
-
-      await open(t);
-      final x = l(t);
-      final recognized =
-          find.widgetWithText(BeeToggleRow, x.smartBillingAutoTags);
-      final source =
-          find.widgetWithText(BeeToggleRow, x.smartBillingSourceTags);
-      expect(t.getTopLeft(source).dy, greaterThan(t.getTopLeft(recognized).dy));
-      expect(find.text(x.smartBillingSourceTagsDesc), findsOneWidget);
-      await tapVisible(t, initial ? source : recognized);
-      expect(t.widget<BeeToggleRow>(recognized).value, isTrue);
-      expect(t.widget<BeeToggleRow>(source).value, isFalse);
-      expect(configChanges, 0);
-      await close(t);
-
-      c.dispose();
-      c = container(policy);
-      await initialize();
-      expect(c.read(smartBillingAutoTagsProvider), isTrue);
-      expect(c.read(smartBillingSourceTagsProvider), isFalse);
-    });
-  }
-
   testWidgets('四种引导保持弹窗，完整原描述/AI要求/操作提示，不改变滚动位置', (t) async {
     await open(t);
     final x = l(t);

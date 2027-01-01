@@ -150,6 +150,38 @@ void main() {
     expect(await stagedDir.exists(), isFalse);
   });
 
+  for (final review in [false, true]) {
+    test('关闭记账方式标签后仍保留识别标签和分类，待确认=$review', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('smartBillingAutoTags', false);
+      engine.onText = (_) async => [
+            const BillInfo(
+              amount: -28,
+              category: '餐饮',
+              type: BillType.expense,
+              tags: ['出差'],
+            ),
+          ];
+      final taskId = await service.enqueueText(
+        text: '出差午饭28元',
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['ai'],
+        reviewBeforeSave: review,
+      );
+      final draft = (await service.waitForTask(taskId))!.drafts.single;
+      final id = review
+          ? await service.confirmDraft(draft.id)
+          : draft.confirmedTransactionId;
+      final tx = await repo.getTransactionById(id!);
+      final category = await repo.getCategoryById(tx!.categoryId!);
+      expect(category!.name, '餐饮');
+      final tags = await repo.getTagsForTransaction(id);
+      expect(tags.map((tag) => tag.name), ['出差']);
+      expect(await repo.getTagByName('AI记账'), isNull);
+    });
+  }
+
   test('待确认模式：暂不写账本，生成风险标签，并发双击 confirmDraft 仅写入 1 笔', () async {
     // 先插入一笔同日同金额记录以触发疑似重复预警
     await repo.addTransaction(
