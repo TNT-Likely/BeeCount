@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync/sync_engine.dart';
 import 'package:beecount/data/db.dart';
@@ -903,6 +904,165 @@ void main() {
     cloud.pullErrorInjector = null;
     await tap(t, l.v4RecordingRetry);
     expect(find.text(l.syncHealthInSync), findsOneWidget);
+  });
+  scenario('共享成员预算差异只触发常规同步，不额外预拉取或补登记', (t) async {
+    await (db.update(db.ledgers)..where((l) => l.id.equals(ledger))).write(
+        const LedgersCompanion(isShared: Value(true), myRole: Value('editor')));
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        ledgerId: ledger, syncId: const Value('b-stale'), amount: 500));
+    healthStats = {'budget_count': 0, 'budget_total': 0};
+
+    await show(t, const BeeCountCloudSyncPage());
+    expect(cloud.pullCalls, hasLength(1));
+    await t.tap(find.byTooltip(l.v4RecordingRetry));
+    await flush(t);
+    expect(cloud.pullCalls, hasLength(2));
+    expect(cloud.pushedBatches, isEmpty);
+    expect(await db.select(db.localChanges).get(), isEmpty);
+  });
+  scenario('同步页补登前拉取消除计数差时仍下载已拉取交易原图', (t) async {
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    final tempDir =
+        Directory.systemTemp.createTempSync('beecount-sync-page-att-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, (call) async => tempDir.path);
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, null);
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        ledgerId: ledger,
+        syncId: const Value('b-stale'),
+        type: const Value('total'),
+        amount: 500));
+    healthStats = {
+      'transaction_count': 1,
+      'transaction_total': 1,
+      'attachment_count': 1,
+      'attachment_total': 1,
+      'budget_count': 0,
+      'budget_total': 0,
+    };
+    final attBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 7, 8, 9]);
+    cloud.downloadableAttachments['cloud-att-1'] = attBytes;
+    cloud.pushFakeChange(
+      ledgerId: 'book-own',
+      entityType: 'budget',
+      entitySyncId: 'b-stale',
+      action: 'delete',
+    );
+    cloud.pushFakeChange(
+      ledgerId: 'book-own',
+      entityType: 'transaction',
+      entitySyncId: 'tx-att-1',
+      payload: {
+        'type': 'expense',
+        'amount': 24.0,
+        'happenedAt': '2026-10-20T08:00:00Z',
+        'attachments': [
+          {
+            'fileName': 'receipt-1.png',
+            'cloudFileId': 'cloud-att-1',
+            'cloudSha256': 'sha-att-1',
+          },
+        ],
+      },
+    );
+
+    await show(t, const BeeCountCloudSyncPage());
+    expect(find.text(l.syncHealthInSync), findsOneWidget);
+    expect(calls('/read/ledgers/book-own/stats'), 2);
+    expect(cloud.pushedBatches, isEmpty);
+    expect(await db.select(db.budgets).get(), isEmpty);
+    expect(cloud.downloadAttachmentCalls, ['cloud-att-1']);
+    final attFile = File('${tempDir.path}/attachments/receipt-1.png');
+    expect(attFile.existsSync(), isTrue);
+    expect(attFile.readAsBytesSync(), attBytes);
+
+    // 再次刷新计数已对齐，仅对账不重复下载。
+    await t.tap(find.byTooltip(l.v4RecordingRetry));
+    await flush(t);
+    expect(calls('/read/ledgers/book-own/stats'), 3);
+    expect(cloud.downloadAttachmentCalls, ['cloud-att-1']);
+  });
+  scenario('同步页补登前多页拉取后页阻塞时仍下载前页已应用交易原图', (t) async {
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    final tempDir =
+        Directory.systemTemp.createTempSync('beecount-sync-page-att-p2-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, (call) async => tempDir.path);
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, null);
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        ledgerId: ledger,
+        syncId: const Value('b-stale'),
+        type: const Value('total'),
+        amount: 500));
+    healthStats = {'budget_count': 0, 'budget_total': 0};
+    final attBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 10, 11, 12]);
+    cloud.downloadableAttachments['cloud-att-p1'] = attBytes;
+    cloud.pushFakeChange(
+      ledgerId: 'book-own',
+      entityType: 'transaction',
+      entitySyncId: 'tx-page1-att',
+      payload: {
+        'type': 'expense',
+        'amount': 32.0,
+        'happenedAt': '2026-10-20T08:00:00Z',
+        'attachments': [
+          {
+            'fileName': 'page1.png',
+            'cloudFileId': 'cloud-att-p1',
+            'cloudSha256': 'sha-att-p1',
+          },
+        ],
+      },
+    );
+    for (var i = 2; i <= 500; i++) {
+      cloud.pushFakeChange(
+        ledgerId: 'book-own',
+        entityType: 'transaction',
+        entitySyncId: 'tx-page1-$i',
+        payload: {
+          'type': 'expense',
+          'amount': 1.0,
+          'happenedAt': '2026-10-20T08:00:00Z',
+        },
+      );
+    }
+    cloud.pushFakeChange(
+      ledgerId: 'book-own',
+      entityType: 'budget',
+      entitySyncId: 'b-page2-invalid',
+      payload: {'ledgerSyncId': 'book-own', 'amount': 'invalid'},
+    );
+
+    final attFile = File('${tempDir.path}/attachments/page1.png');
+    await show(t, const BeeCountCloudSyncPage());
+    for (var i = 0; i < 40; i++) {
+      if (cloud.pullCalls.length >= 2 && attFile.existsSync()) break;
+      await flush(t, n: 2);
+    }
+    await flush(t, n: 5);
+
+    expect(cloud.pullCalls, hasLength(2));
+    expect(cloud.pushedBatches, isEmpty);
+    expect(await db.select(db.localChanges).get(), isEmpty);
+    expect(await db.select(db.budgets).get(), hasLength(1));
+    expect(await db.select(db.transactions).get(), hasLength(500));
+    expect(cloud.downloadAttachmentCalls, ['cloud-att-p1']);
+    expect(attFile.existsSync(), isTrue);
+    expect(attFile.readAsBytesSync(), attBytes);
+    final errors = await (db.select(db.syncPullErrors)
+          ..where((e) => e.resolvedAt.isNull()))
+        .get();
+    expect(errors.single.entitySyncId, 'b-page2-invalid');
   });
   scenario('重新登录失败保留重试入口', (t) async {
     auth.user = null;

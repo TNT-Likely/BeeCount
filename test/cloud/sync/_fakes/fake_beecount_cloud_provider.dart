@@ -299,6 +299,7 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
     pullCalls.clear();
     pullErrorInjector = null;
     storageListError = null;
+    downloadAttachmentCalls.clear();
     _fakeStorage.ledgerSnapshots.clear();
   }
 
@@ -310,6 +311,8 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
   final Map<String, Uint8List> downloadableAttachments = {};
   /// 记录每次 uploadAttachment 调用(并发场景断言用)
   final List<String> uploadAttachmentCalls = [];
+  /// 记录每次 downloadAttachment 调用(附件下载断言用)
+  final List<String> downloadAttachmentCalls = [];
 
   @override
   Future<BeeCountCloudAttachmentUploadResult> uploadAttachment({
@@ -334,6 +337,7 @@ class FakeBeeCountCloudProvider extends BeeCountCloudProvider {
 
   @override
   Future<Uint8List> downloadAttachment({required String fileId}) async {
+    downloadAttachmentCalls.add(fileId);
     final bytes = downloadableAttachments[fileId] ?? uploadedAttachments[fileId];
     if (bytes == null) {
       throw CloudStorageException(
