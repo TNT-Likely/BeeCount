@@ -209,6 +209,10 @@
   "voiceRecordingTitle": "语音记账",
   "voiceRecordingPreparing": "准备录音...",
   "voiceRecordingInProgress": "正在录音...",
+  "voiceRecordingPreview": "云端转写预览",
+  "voiceRecordingReleaseButton": "松手结束",
+  "voiceRecordingHoldWaiting": "按住下方按钮开始录音",
+  "voiceRecordingHoldHint": "松手后自动识别",
   "voiceRecordingProcessing": "正在识别...",
   "voiceRecordingDuration": "录音时长: {duration}秒",
   "@voiceRecordingDuration": {
@@ -258,7 +262,7 @@
     }
   },
   "voiceRecordingNoSpeech": "未检测到语音输入",
-  "voiceRecordingHoldToTalk": "按住 说话",
+  "voiceRecordingHoldToTalk": "按住说话",
   "voiceRecordingReleaseToFinish": "松手结束录音",
   "voiceRecordingTooShort": "录音时间过短",
   "voiceRecordingResultLabel": "识别结果：",

@@ -24,6 +24,7 @@ import 'package:beecount/services/billing/bill_creation_service.dart';
 class _ProgrammableEngine implements AiExtractionEngine {
   Future<List<BillInfo>> Function(File image)? onImage;
   Future<AudioExtractionResult> Function(File audio)? onAudio;
+  String? transcript;
   Future<List<BillInfo>> Function(String text)? onText;
 
   @override
@@ -37,9 +38,14 @@ class _ProgrammableEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext ctx,
-  ) async =>
-      onAudio != null ? await onAudio!(audio) : const AudioExtractionResult();
+    AiExtractionContext ctx, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async {
+    if (transcript != null) await onTranscribed?.call(transcript!);
+    return onAudio != null
+        ? await onAudio!(audio)
+        : const AudioExtractionResult();
+  }
 
   @override
   Future<List<BillInfo>> extractFromText(
@@ -109,6 +115,32 @@ void main() {
     await f.writeAsString(content);
     return f;
   }
+
+  test('完整转写立即更新当前语音任务，提取完成前不入账', () async {
+    final gate = Completer<AudioExtractionResult>();
+    final inferring = Completer<void>();
+    engine.transcript = '午饭花了二十八元';
+    engine.onAudio = (_) {
+      inferring.complete();
+      return gate.future;
+    };
+    final id = await service.enqueueAudio(
+      audioFile: await makeTempFile('voice.wav', 'RIFF'),
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['voice', 'ai'],
+      reviewBeforeSave: true,
+    );
+    final done = service.waitForTask(id);
+    await inferring.future;
+    final running = (await service.getTaskWithDrafts(id))!;
+    expect(running.task.status, AiTaskStatus.running);
+    expect(running.task.stage, AiTaskStage.inferring);
+    expect(running.task.rawText, engine.transcript);
+    expect(running.drafts, isEmpty);
+    gate.complete(AudioExtractionResult(recognizedText: engine.transcript));
+    expect((await done)!.task.rawText, engine.transcript);
+  });
 
   test('默认 auto_book 模式：自动写入正式账本、生成历史并回收暂存图', () async {
     engine.onImage = (_) async => [

@@ -40,10 +40,12 @@ abstract class AiExtractionEngine {
   });
 
   /// 从音频提取账单信息(语音转文字 → 文本提取)。
+  /// [onTranscribed] 仅在整段录音转写成功后、提取账单之前触发。
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext context,
-  );
+    AiExtractionContext context, {
+    Future<void> Function(String text)? onTranscribed,
+  });
 
   /// 仅语音转文字,不提取账单。
   Future<String?> speechToText(File audio);
@@ -103,7 +105,6 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
         ocrText: text,
       );
       logger.debug(_tag, '文本 prompt 长度: ${prompt.length}');
-      logger.debug(_tag, '完整 prompt:\n$prompt');
 
       final hasCustomPrompt = context.customPromptTemplate != null &&
           context.customPromptTemplate!.trim().isNotEmpty;
@@ -189,8 +190,9 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext context,
-  ) async {
+    AiExtractionContext context, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async {
     if (!await audio.exists()) {
       logger.warning(_tag, '音频文件不存在');
       return const AudioExtractionResult();
@@ -203,12 +205,12 @@ class DefaultAiExtractionEngine implements AiExtractionEngine {
         logTag: _tag,
       );
       recognizedText = recognition.text;
-      logger.info(_tag, '识别结果: $recognizedText');
       if (recognizedText.trim().isEmpty) {
         logger.warning(_tag, '语音识别结果为空');
         return const AudioExtractionResult();
       }
 
+      await onTranscribed?.call(recognizedText);
       final amounts = recognition.onDevice
           ? SpokenAmounts.fromTranscript(recognizedText)
           : null;

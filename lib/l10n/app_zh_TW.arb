@@ -2382,6 +2382,10 @@
         }
     },
     "voiceRecordingInProgress": "正在錄音...",
+    "voiceRecordingPreview": "雲端轉寫預覽",
+    "voiceRecordingReleaseButton": "鬆手結束",
+    "voiceRecordingHoldWaiting": "按住下方按鈕開始錄音",
+    "voiceRecordingHoldHint": "鬆手後自動辨識",
     "voiceRecordingNoInfo": "未識別到記帳資訊",
     "voiceRecordingNoInfoDetected": "未能識別帳單資訊: {text}",
     "@voiceRecordingNoInfoDetected": {
@@ -2393,7 +2397,7 @@
     },
     "voiceRecordingNoLedger": "未找到當前帳本",
     "voiceRecordingNoSpeech": "未檢測到語音輸入",
-    "voiceRecordingHoldToTalk": "按住 說話",
+    "voiceRecordingHoldToTalk": "按住說話",
     "voiceRecordingReleaseToFinish": "鬆手結束錄音",
     "voiceRecordingTooShort": "錄音時間過短",
     "voiceRecordingResultLabel": "識別結果：",

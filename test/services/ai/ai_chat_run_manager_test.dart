@@ -122,8 +122,9 @@ class _StubExtractionEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     audio,
-    AiExtractionContext ctx,
-  ) async =>
+    AiExtractionContext ctx, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async =>
       const AudioExtractionResult();
 
   @override

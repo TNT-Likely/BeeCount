@@ -2483,8 +2483,9 @@ final class _StubBookkeepingExtractionEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext ctx,
-  ) async =>
+    AiExtractionContext ctx, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async =>
       const AudioExtractionResult();
 
   @override
