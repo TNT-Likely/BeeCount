@@ -98,6 +98,15 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
     });
   }
 
+  Color _chipColor(BuildContext context, bool highlighted) {
+    final soft = BeeCardTheme.of(context).soft;
+    if (!highlighted) return soft;
+    // The host customizes primary, while primaryContainer can retain the
+    // Material default even when a different skin is active.
+    return Color.alphaBlend(
+        Theme.of(context).colorScheme.primary.withValues(alpha: .16), soft);
+  }
+
   Widget _chip(
           BuildContext context, String label, Widget icon, VoidCallback onTap,
           {bool highlighted = false, String? detail}) =>
@@ -117,11 +126,7 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                       heightFactor: 1,
                       child: ExcludeSemantics(
                           child: Material(
-                              color: highlighted
-                                  ? Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer
-                                  : BeeCardTheme.of(context).soft,
+                              color: _chipColor(context, highlighted),
                               borderRadius: BorderRadius.circular(11),
                               child: Padding(
                                   padding: const EdgeInsets.symmetric(

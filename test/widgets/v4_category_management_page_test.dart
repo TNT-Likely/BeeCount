@@ -10,6 +10,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/category/category_edit_page.dart';
 import 'package:beecount/pages/category/category_manage_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/theme.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -134,6 +135,7 @@ void main() {
       Locale locale = const Locale('zh'),
       Size size = const Size(398, 844),
       Brightness brightness = Brightness.light,
+      ThemeData? theme,
       double textScale = 1}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -142,7 +144,7 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-            theme: beeTheme(brightness: brightness),
+            theme: theme ?? beeTheme(brightness: brightness),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -280,6 +282,39 @@ void main() {
     expect(await repo.getTransactionsByLedger(1), before);
     await close(tester);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('新子分类在 $brightness 下用当前主题色短暂定位，结束后仍展开', (tester) async {
+      final theme = brightness == Brightness.light
+          ? BeeTheme.lightTheme()
+          : BeeTheme.darkTheme();
+      final root = await repo.createCategory(name: '餐饮', kind: 'expense');
+      await repo.createSubCategory(parentId: root, name: '午餐', kind: 'expense');
+      await open(tester, theme: theme);
+      final l = strings(tester);
+      await tester.tap(find.byKey(ValueKey('category-add-$root')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '早餐');
+      await tester.tap(find.text(l.commonSave));
+      await tester.pumpAndSettle();
+
+      Color? chipColor(String name) => tester
+          .widget<Material>(find
+              .ancestor(of: find.text(name), matching: find.byType(Material))
+              .first)
+          .color;
+      final soft = BeeCardTheme.ofTheme(theme).soft;
+      expect(chipColor('午餐'), soft);
+      expect(
+          chipColor('早餐'),
+          Color.alphaBlend(
+              theme.colorScheme.primary.withValues(alpha: .16), soft));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(chipColor('早餐'), soft);
+      await close(tester);
+    });
+  }
 
   testWidgets('组内拖动子分类把手后保存，重新进入仍按新顺序且不改变归属', (tester) async {
     final root = await repo.createCategory(name: '餐饮', kind: 'expense');
