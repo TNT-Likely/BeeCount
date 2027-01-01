@@ -52,7 +52,8 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
 
   List<Account> _accounts = [];
   List<int> _lruOrder = [];
-  final Map<int, double> _balances = {};
+  final _balances = ValueNotifier<Map<int, double>>(const {});
+  int _loadVersion = 0;
   late LRUCache _lruCache;
   bool _isLoading = true;
 
@@ -68,6 +69,12 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   }
 
   @override
+  void dispose() {
+    _balances.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant AccountSelector oldWidget) {
     super.didUpdateWidget(oldWidget);
     final needsReload = oldWidget.filterCurrency != widget.filterCurrency ||
@@ -78,7 +85,14 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
             !_accounts.any((a) => a.id == widget.selectedAccountId));
     if (needsReload) {
       if (oldWidget.ledgerId != widget.ledgerId) {
-        _lruCache = LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
+        _initialSelectedAccountId = widget.selectedAccountId;
+        _lruCache =
+            LRUCache(key: 'account_lru_${widget.ledgerId}', maxSize: 20);
+      }
+      if (oldWidget.ledgerId != widget.ledgerId ||
+          oldWidget.filterCurrency != widget.filterCurrency) {
+        _accounts = [];
+        _isLoading = true;
       }
       _loadAccounts();
     }
@@ -104,17 +118,20 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   }
 
   Future<void> _loadAccounts() async {
+    final version = ++_loadVersion;
+    bool current() => mounted && version == _loadVersion;
+    final ledgerId = widget.ledgerId;
     try {
       final repo = ref.read(repositoryProvider);
 
       // 使用 provider 查询账本信息
-      final ledger = await ref.read(ledgerByIdProvider(widget.ledgerId).future);
+      final ledger = await ref.read(ledgerByIdProvider(ledgerId).future);
+      if (!current()) return;
       if (ledger == null) {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
+        setState(() {
+          _accounts = [];
+          _isLoading = false;
+        });
         return;
       }
 
@@ -125,11 +142,12 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
       // 单人账本 / Owner 视角 → 排除 mirror 账户(只看自己 user-global)
       LedgerPickerContext? ctx;
       if (repo is LocalRepository) {
-        ctx = await repo.db.loadLedgerPickerContext(widget.ledgerId);
+        ctx = await repo.db.loadLedgerPickerContext(ledgerId);
         allAccounts = await repo.db.filterAccountsForLedger(allAccounts, ctx);
       }
-      final isEditorInShared =
-          ctx?.isEditorInShared ?? (ledger.isShared && ledger.myRole != 'owner');
+      if (!current()) return;
+      final isEditorInShared = ctx?.isEditorInShared ??
+          (ledger.isShared && ledger.myRole != 'owner');
       final ledgerSyncId = ctx?.ledgerSyncId ?? ledger.syncId;
 
       // v30:过滤币种 = 显式传入(记账所选币种)?? 账本本位币(旧行为)
@@ -163,36 +181,26 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
         }
       }
 
-      // 单次 SQL GROUP BY 批量算余额（零 N+1）；共享账本 synthetic 账户(id < 0)
-      // 不查不展示余额，保护 Owner 资产隐私。
+      // 先显示按权限、币种和历史选择过滤的账户，余额算好后再填入。
+      final lruOrder = await _lruCache.getOrderedIds();
+      if (!current()) return;
+      if (_isLoading) _balances.value = const {};
+      setState(() {
+        _accounts = accounts;
+        _lruOrder = lruOrder;
+        _isLoading = false;
+      });
+
+      // 共享镜像账户不查询余额。一次批量查询同时供完整选择器和「更多账户」使用。
       final localIds =
           accounts.where((a) => a.id >= 0).map((a) => a.id).toList();
-      final batchBalances = localIds.isEmpty
-          ? const <int, double>{}
-          : await repo.getAccountBalancesBatch(accountIds: localIds);
-
-      // 获取 LRU 排序
-      final lruOrder = await _lruCache.getOrderedIds();
-
-      logger.debug('AccountSelector',
-          '加载账户完成，初始选中: $_initialSelectedAccountId, LRU顺序: $lruOrder');
-
-      if (mounted) {
-        setState(() {
-          _accounts = accounts;
-          _balances
-            ..clear()
-            ..addAll(batchBalances);
-          _lruOrder = lruOrder;
-          _isLoading = false;
-        });
-      }
+      if (localIds.isEmpty) return;
+      final balances = await repo.getAccountBalancesBatch(accountIds: localIds);
+      if (current()) _balances.value = balances;
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (!current()) return;
+      if (_isLoading) setState(() => _isLoading = false);
+      logger.warning('AccountSelector', '读取账户或余额失败: ${e.runtimeType}');
     }
   }
 
@@ -246,7 +254,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   String _formatBalance(Account account, {required bool hideAmounts}) {
     if (account.id < 0) return '';
     if (hideAmounts) return '••••';
-    final bal = _balances[account.id];
+    final bal = _balances.value[account.id];
     if (bal == null) return '';
     final sign = bal < 0 ? '-' : '';
     return '$sign${getCurrencySymbol(account.currency)}${bal.abs().toStringAsFixed(2)}';
@@ -314,47 +322,57 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
   }
 
   Widget _buildGroupedPicker(
-    BuildContext context,
     List<Account> sortedAccounts, {
-    required bool hideAmounts,
     required ValueChanged<String?> onSelected,
   }) {
-    final l10n = AppLocalizations.of(context);
-    return BeeAccountPicker(
-      accounts: _buildGroupedChoices(
-        context,
-        sortedAccounts,
-        hideAmounts: hideAmounts,
-      ),
-      currency: widget.filterCurrency ?? '',
-      // All filtering and historical/AI draft pinning has already happened above.
-      filterByCurrency: false,
-      selected: widget.selectedAccountId?.toString(),
-      searchLabel: l10n.commonSearch,
-      emptyLabel: l10n.accountsEmptyMessage,
-      unsetLabel: l10n.accountNone,
-      onSelected: onSelected,
-    );
+    final currency = widget.filterCurrency ?? '';
+    final selected = widget.selectedAccountId?.toString();
+    // 弹层有独立的路由，父页面 setState 无法更新已打开的弹层。
+    return Consumer(builder: (context, ref, _) {
+      final l10n = AppLocalizations.of(context);
+      final hideAmounts = ref.watch(hideAmountsProvider);
+      return ListenableBuilder(
+        listenable: _balances,
+        builder: (context, _) => BeeAccountPicker(
+          accounts: _buildGroupedChoices(
+            context,
+            sortedAccounts,
+            hideAmounts: hideAmounts,
+          ),
+          currency: currency,
+          filterByCurrency: false,
+          selected: selected,
+          searchLabel: l10n.commonSearch,
+          emptyLabel: l10n.accountsEmptyMessage,
+          unsetLabel: l10n.accountNone,
+          onSelected: onSelected,
+        ),
+      );
+    });
   }
 
   Future<void> _openMoreAccountsSheet(List<Account> sortedAccounts) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context);
-    final hideAmounts = ref.read(hideAmountsProvider);
+    final ledgerId = widget.ledgerId;
+    final currency = widget.filterCurrency;
     final result = await showBeeSheet<String?>(
       context,
       title: l10n.accountSelectTitle,
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * .55,
         child: _buildGroupedPicker(
-          context,
           sortedAccounts,
-          hideAmounts: hideAmounts,
           onSelected: (id) => Navigator.pop(context, id ?? _unsetSentinel),
         ),
       ),
     );
-    if (!mounted || result == null) return;
+    if (!mounted ||
+        result == null ||
+        ledgerId != widget.ledgerId ||
+        currency != widget.filterCurrency) {
+      return;
+    }
     if (result == _unsetSentinel) {
       _onAccountTap(null);
     } else {
@@ -370,7 +388,6 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     ref.listen<int>(sharedResourceRefreshProvider, (prev, next) {
       if (prev != next) _loadAccounts();
     });
-    final hideAmounts = ref.watch(hideAmountsProvider);
     if (_isLoading) {
       final l10n = AppLocalizations.of(context);
       return BeeAccountStrip(
@@ -386,9 +403,7 @@ class _AccountSelectorState extends ConsumerState<AccountSelector> {
     final sortedAccounts = _getSortedAccounts();
     if (widget.expandedPicker) {
       return _buildGroupedPicker(
-        context,
         sortedAccounts,
-        hideAmounts: hideAmounts,
         onSelected: (id) => _onAccountTap(id == null ? null : int.parse(id)),
       );
     }
