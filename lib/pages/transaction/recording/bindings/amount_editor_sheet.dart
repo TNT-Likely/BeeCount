@@ -740,14 +740,19 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         .v4RecordingActualAmount('$symbol$amount');
   }
 
+  void _playKeyFeedback() {
+    HapticFeedback.selectionClick();
+    SystemSound.play(SystemSoundType.click);
+  }
+
   void _append(String s) {
     setState(() => _calc.append(s));
-    SystemSound.play(SystemSoundType.click);
+    _playKeyFeedback();
   }
 
   void _backspace() {
     setState(() => _calc.backspace());
-    SystemSound.play(SystemSoundType.click);
+    _playKeyFeedback();
   }
 
   Future<void> _submit({required bool continueAdding}) async {
@@ -862,16 +867,14 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
     void applyOp(String op) {
       _calc.applyOperator(op);
-      HapticFeedback.selectionClick();
-      SystemSound.play(SystemSoundType.click);
+      _playKeyFeedback();
       setState(() {});
     }
 
     // 计算等号：完成当前运算，将结果存入输入串，清空运算状态
     void applyEquals() {
       if (!_calc.applyEquals()) return; // 没有运算符，不执行
-      HapticFeedback.selectionClick();
-      SystemSound.play(SystemSoundType.click);
+      _playKeyFeedback();
       setState(() {});
     }
 
