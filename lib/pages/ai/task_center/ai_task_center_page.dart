@@ -464,21 +464,6 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final cards = BeeCardTheme.of(context);
-    final amountColor = draft.type == 'income'
-        ? BeeTokens.incomeColor(context, ref)
-        : (draft.type == 'transfer'
-            ? theme.colorScheme.onSurface
-            : BeeTokens.expenseColor(context, ref));
-    final sign = draft.type == 'income'
-        ? '+'
-        : (draft.type == 'transfer' ? '' : '-');
-    final currency = (draft.currencyCode?.isNotEmpty == true)
-        ? draft.currencyCode!.toUpperCase()
-        : 'CNY';
-    final sym = currency == 'CNY' ? '' : getCurrencySymbol(currency);
-    final amountText =
-        '$sign$sym${formatMoneyCompact(draft.amount, trimZeros: false)}';
-
     final categoryText = draft.categoryName?.isNotEmpty == true
         ? draft.categoryName!
         : (draft.type == 'transfer' ? l.transferTitle : l.aiTaskWarningFallbackCategory);
@@ -597,14 +582,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                amountText,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: amountColor,
-                ),
-              ),
+              _draftAmount(context, ref, draft),
               if (isMulti) ...[
                 const SizedBox(width: 6),
                 InkWell(
@@ -962,45 +940,34 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         }
         final item = items[entryIndex - chatRuns.length];
         final task = item.task;
-        final confirmedDrafts = item.drafts
-            .where((d) => d.confirmedTransactionId != null)
-            .toList();
-        final firstTxId = confirmedDrafts.isNotEmpty
-            ? confirmedDrafts.first.confirmedTransactionId
-            : null;
+        final booked = task.status == AiTaskStatus.confirmed ||
+            task.status == AiTaskStatus.autoBooked;
+        final confirmedDrafts = booked
+            ? item.drafts
+                .where((d) => d.confirmedTransactionId != null)
+                .toList(growable: false)
+            : const <AiRecognitionDraft>[];
         final badgeText = switch (task.status) {
           AiTaskStatus.autoBooked => l.aiTaskStatusAutoBookedBadge,
           AiTaskStatus.confirmed => l.aiTaskStatusConfirmedBadge,
           AiTaskStatus.discarded => l.aiTaskStatusDiscardedBadge,
           _ => l.aiTaskStatusCancelledBadge,
         };
-        final badgeTone = (task.status == AiTaskStatus.confirmed ||
-                task.status == AiTaskStatus.autoBooked)
-            ? BeeTone.success
-            : BeeTone.neutral;
+        final badgeTone = booked ? BeeTone.success : BeeTone.neutral;
         final summaryText = confirmedDrafts.isNotEmpty
             ? confirmedDrafts.map((d) {
-                final cat = d.categoryName?.isNotEmpty == true
-                    ? d.categoryName!
-                    : l.aiTaskCenterTitle;
-                final note =
-                    d.note?.isNotEmpty == true ? '（${d.note!}）' : '';
-                return '$cat$note · ${formatMoneyCompact(d.amount, trimZeros: false)}';
+                final amount = hideAmounts
+                    ? '••••'
+                    : formatMoneyCompact(d.amount, trimZeros: false);
+                return '${_bookedBillLabel(l, d)} · $amount';
               }).join(' / ')
             : badgeText;
 
         return InkWell(
           borderRadius: BorderRadius.circular(22),
-          onTap: firstTxId == null
+          onTap: confirmedDrafts.isEmpty
               ? null
-              : () => Navigator.of(ctx).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TransactionDetailPage(
-                        transactionId: firstTxId,
-                        ledgerId: task.targetLedgerId,
-                      ),
-                    ),
-                  ),
+              : () => _openBookedBills(ctx, confirmedDrafts),
           child: BeeSurface(
             padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
             child: Column(
@@ -1032,7 +999,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                         ),
                       ),
                     ),
-                    if (firstTxId != null)
+                    if (confirmedDrafts.isNotEmpty)
                       BeeLineIcon('ChevronRight',
                           size: 16, color: theme.hintColor),
                   ],
@@ -1042,6 +1009,23 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
           ),
         );
       },
+    );
+  }
+
+  void _openBookedBills(BuildContext context, List<AiRecognitionDraft> bills) {
+    if (bills.length == 1) {
+      _openBookedBill(context, bills.single);
+      return;
+    }
+    showBeeSheet<void>(
+      context,
+      title: AppLocalizations.of(context).aiTaskBookedBills(bills.length),
+      child: ListView.separated(
+        shrinkWrap: true,
+        itemCount: bills.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, index) => _BookedBillRow(bills[index]),
+      ),
     );
   }
 
@@ -1714,4 +1698,104 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         AiDraftWarning.ledgerMissing => l.aiTaskWarningLedgerMissing,
         _ => code,
       };
+}
+
+String _bookedBillLabel(AppLocalizations l, AiRecognitionDraft draft) {
+  final category = draft.categoryName?.trim() ?? '';
+  final label = category.isNotEmpty
+      ? category
+      : (draft.type == 'transfer'
+          ? l.transferTitle
+          : l.aiTaskWarningFallbackCategory);
+  final note = draft.note?.trim() ?? '';
+  return note.isEmpty ? label : '$label（$note）';
+}
+
+void _openBookedBill(BuildContext context, AiRecognitionDraft draft) {
+  // 在当前路由上方打开详情，返回时保留账单列表和滚动位置。
+  Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => TransactionDetailPage(
+        transactionId: draft.confirmedTransactionId!,
+        ledgerId: draft.ledgerId,
+      ),
+    ),
+  );
+}
+
+Widget _draftAmount(
+    BuildContext context, WidgetRef ref, AiRecognitionDraft draft,
+    {bool hidden = false}) {
+  final (sign, color) = switch (draft.type) {
+    'income' => ('+', BeeTokens.incomeColor(context, ref)),
+    'transfer' => ('', Theme.of(context).colorScheme.onSurface),
+    _ => ('-', BeeTokens.expenseColor(context, ref)),
+  };
+  final currency = draft.currencyCode?.toUpperCase() ?? '';
+  final symbol =
+      currency.isEmpty || currency == 'CNY' ? '' : getCurrencySymbol(currency);
+  return Text(
+    hidden
+        ? '••••'
+        : '$sign$symbol${formatMoneyCompact(draft.amount, trimZeros: false)}',
+    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
+  );
+}
+
+class _BookedBillRow extends ConsumerWidget {
+  const _BookedBillRow(this.draft);
+
+  final AiRecognitionDraft draft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final hint = Theme.of(context).hintColor;
+    final time = DateFormat('MM-dd HH:mm').format(draft.happenedAt);
+    final account = draft.accountName?.trim() ?? '';
+    return InkWell(
+      onTap: () => _openBookedBill(context, draft),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _bookedBillLabel(l, draft),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '$time · ${account.isEmpty ? l.aiTaskAccountUnmatched : account}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: hint),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _draftAmount(context, ref, draft,
+                    hidden: ref.watch(hideAmountsProvider)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            BeeLineIcon('ChevronRight', size: 16, color: hint),
+          ],
+        ),
+      ),
+    );
+  }
 }

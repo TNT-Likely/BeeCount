@@ -11724,6 +11724,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskDoneRetentionHint => '本地保留 7 天，过期自动清理暂存文件';
 
   @override
+  String aiTaskBookedBills(int count) {
+    return '本次入账 · $count 笔';
+  }
+
+  @override
   String get aiTaskEmptyPendingTitle => '暂无待确认账单';
 
   @override
@@ -24547,6 +24552,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get aiTaskDoneRetentionHint => '本機保留 7 天，過期自動清理暫存檔案';
+
+  @override
+  String aiTaskBookedBills(int count) {
+    return '本次入帳 · $count 筆';
+  }
 
   @override
   String get aiTaskEmptyPendingTitle => '暫無待確認帳單';

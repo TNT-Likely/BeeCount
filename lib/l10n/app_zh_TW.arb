@@ -4663,6 +4663,14 @@
     "aiTaskStatusCancelledBadge": "已取消",
     "aiTaskNoBillReason": "未偵測到有效支付帳單（可能是非帳單截圖或錄音不清）",
     "aiTaskDoneRetentionHint": "本機保留 7 天，過期自動清理暫存檔案",
+    "aiTaskBookedBills": "本次入帳 · {count} 筆",
+    "@aiTaskBookedBills": {
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
     "aiTaskEmptyPendingTitle": "暫無待確認帳單",
     "aiTaskEmptyPendingDescReview": "新的 AI 辨識完成後會出現在這裡，核對後可一鍵入帳或進完整記帳頁修改。",
     "aiTaskEmptyPendingDescAuto": "目前為預設自動記帳模式；如需先核對再入帳，可在智慧記帳設定中開啟待確認區。",
