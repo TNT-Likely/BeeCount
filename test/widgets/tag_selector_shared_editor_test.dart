@@ -142,6 +142,30 @@ void main() {
     expect(find.text('共享账本标签由所有者管理'), findsNothing);
   });
 
+  testWidgets('新建标签预填当前搜索词，取消后再新建读取最新输入', (tester) async {
+    await tester.pumpWidget(host(role: 'owner', isShared: false));
+    await tester.pumpAndSettle();
+
+    Future<void> checkPrefill(String query, String expected) async {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('新建标签'));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, expected);
+      await tester.enterText(find.byType(TextFormField), '未保存的修改');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      final search = tester.widget<TextField>(find.byType(TextField));
+      expect(search.controller!.text, query);
+    }
+
+    await checkPrefill('  Trip 上海  ', 'Trip 上海');
+    await checkPrefill('0123456789012345678👩‍💻多', '0123456789012345678👩‍💻');
+    await checkPrefill('   ', '');
+    await checkPrefill('', '');
+  });
+
   testWidgets('Editor 确认时会移除不可见的历史个人标签 ID', (tester) async {
     final ownerTag = tag(id: -101, name: 'Owner Tag');
     List<int>? result;
