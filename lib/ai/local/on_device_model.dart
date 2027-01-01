@@ -75,10 +75,12 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
   OnDeviceModel({
     required this.runtime,
     required Future<Directory> Function() cacheDirectory,
+    ModelArtifact artifact = _candidate,
+    this.projector,
     ModelDownloadSourceStore? sources,
   })  : _cacheDirectory = cacheDirectory,
         _recognizer = null,
-        _artifact = _candidate,
+        _artifact = artifact,
         _sources = sources ?? downloadSources,
         _client = Dio.new;
 
@@ -90,28 +92,31 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     required Future<Directory> Function() cacheDirectory,
     required ModelDownloadSourceStore sources,
     required Dio Function(BaseOptions options) client,
-  })  : _cacheDirectory = cacheDirectory,
+  })  : projector = null,
+        _cacheDirectory = cacheDirectory,
         _recognizer = null,
         _artifact = artifact,
         _sources = sources,
         _client = client;
 
-  OnDeviceModel._projector(this.runtime)
-      : _cacheDirectory = getApplicationCacheDirectory,
-        _recognizer = null,
-        _artifact = _visionArtifact,
-        _sources = downloadSources,
-        _client = Dio.new;
-
   OnDeviceModel._speech(this._recognizer)
       : runtime = null,
+        projector = null,
         _cacheDirectory = getApplicationCacheDirectory,
         _artifact = _speechArtifact,
         _sources = downloadSources,
         _client = Dio.new;
 
-  static final shared = _createMobileModel();
-  static final visionProjector = _createProjector();
+  static final _mobileModels = _createMobileModels();
+  static final _catalogKey = Object();
+  static List<OnDeviceModel> get models =>
+      Zone.current[_catalogKey] as List<OnDeviceModel>? ?? _mobileModels;
+
+  @visibleForTesting
+  static T withModels<T>(List<OnDeviceModel> models, T Function() run) =>
+      runZoned(run, zoneValues: {_catalogKey: models});
+
+  static OnDeviceModel get shared => models.first;
   static final speechModel = _createSpeechModel();
   static final downloadSources = ModelDownloadSourceStore();
 
@@ -127,28 +132,61 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     return model;
   }
 
-  static OnDeviceModel _createProjector() {
-    final model = OnDeviceModel._projector(
-        _candidate == _base2b && shared.runtime?.supportsVision == true
-            ? shared.runtime
-            : null);
-    unawaited(model.refresh());
-    return model;
-  }
-
-  static OnDeviceModel _createMobileModel() {
-    final model = OnDeviceModel(
+  static List<OnDeviceModel> _createMobileModels() {
+    final models = createCatalog(
       runtime: const bool.fromEnvironment('BEECOUNT_LOCAL_AI')
           ? NativeLocalModel.openMobile()
           : null,
       cacheDirectory: getApplicationCacheDirectory,
     );
-    if (model.supported) {
-      WidgetsBinding.instance.addObserver(model);
-      unawaited(model.refresh());
+    if (models.first.supported) {
+      // 原生运行时串行加载权重，整个目录共用一个生命周期监听。
+      WidgetsBinding.instance.addObserver(models.first);
+      _refreshModels(models);
     }
-    return model;
+    return models;
   }
+
+  static void _refreshModels(Iterable<OnDeviceModel> models) {
+    for (final model in models) {
+      unawaited(model.refresh());
+      unawaited(model.projector?.refresh());
+    }
+  }
+
+  /// 每个基础模型配对自己的视觉扩展，原生桥接在换模型时释放上一个模型。
+  static List<OnDeviceModel> createCatalog({
+    required NativeLocalModel? runtime,
+    required Future<Directory> Function() cacheDirectory,
+  }) {
+    OnDeviceModel build(ModelArtifact base, ModelArtifact? vision) =>
+        OnDeviceModel(
+          runtime: runtime,
+          cacheDirectory: cacheDirectory,
+          artifact: base,
+          projector: vision == null
+              ? null
+              : OnDeviceModel(
+                  runtime: runtime?.supportsVision == true ? runtime : null,
+                  cacheDirectory: cacheDirectory,
+                  artifact: vision,
+                ),
+        );
+    return List.unmodifiable([
+      build(_candidate, _smallBuild ? null : _visionArtifact),
+      if (!_smallBuild) build(_miniCpm, _miniCpmVision),
+    ]);
+  }
+
+  static OnDeviceModel? find(String modelId) {
+    for (final model in models) {
+      if (model.name == modelId) return model;
+    }
+    return null;
+  }
+
+  static OnDeviceModel require(String modelId) =>
+      find(modelId) ?? (throw LocalInferenceError.modelUnavailable);
 
   // 每个模型先从 Hugging Face 下载，连不上时改用魔搭上的同一份文件。
   // 两边内容逐字节相同，下载后按同一个 SHA-256 校验。
@@ -187,6 +225,44 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
         size: 668227264,
         hash:
             '7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7',
+      ),
+    ],
+  );
+  static const ModelArtifact _miniCpm = (
+    name: 'MiniCPM-V 4.7 1B',
+    sizeLabel: '672 MB',
+    huggingFace: (
+      repository: 'openbmb/MiniCPM-V-4.7-1B-gguf',
+      revision: 'e81247fa2eac0d99e43aeac55da199221959af15',
+    ),
+    modelScope: [
+      (
+        repository: 'OpenBMB/MiniCPM-V-4.7-1B-gguf',
+        revision: '09e8653c42269381b9c5a3921dac6ec72585e230',
+      ),
+    ],
+    files: [
+      (
+        sourceName: 'MiniCPM-V-4_7-1B-Q4_K_M.gguf',
+        cacheName: 'MiniCPM-V-4_7-1B-Q4_K_M-e81247f.gguf',
+        size: 672003680,
+        hash:
+            'f18f594747e5317ab490cff9c06339c9cfb89acbe2f02ebc48a4e167bc23576d',
+      ),
+    ],
+  );
+  static final ModelArtifact _miniCpmVision = (
+    name: _miniCpm.name,
+    sizeLabel: '901 MB',
+    huggingFace: _miniCpm.huggingFace,
+    modelScope: _miniCpm.modelScope,
+    files: [
+      (
+        sourceName: 'mmproj-model-f16-4x.gguf',
+        cacheName: 'MiniCPM-V-4_7-1B-mmproj-F16-4x-e81247f.gguf',
+        size: 901033888,
+        hash:
+            '1e0ab439877e6896ded59ff24cdd242fdffb236394f6fc4a5b019cbd60bb5f4a',
       ),
     ],
   );
@@ -231,40 +307,41 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     ],
     files: [_speechWeights, _speechTokens, _speechSample],
   );
-  static const ModelArtifact _candidate =
-      String.fromEnvironment('BEECOUNT_LOCAL_AI_MODEL') == '0.8b'
-          ? (
-              name: 'Qwen3.5 0.8B',
-              sizeLabel: '533 MB',
-              huggingFace: (
-                repository: 'unsloth/Qwen3.5-0.8B-GGUF',
-                revision: '5aea8824cba95d22990acc6ea66c2c1909530650',
-              ),
-              modelScope: [
-                (
-                  repository: 'unsloth/Qwen3.5-0.8B-GGUF',
-                  revision: '88467eb7c8e3b6e7894c794f373050d4dbc6ae8a',
-                ),
-              ],
-              files: [
-                (
-                  sourceName: 'Qwen3.5-0.8B-Q4_K_M.gguf',
-                  cacheName: 'Qwen3.5-0.8B-5aea882.gguf',
-                  size: 532517120,
-                  hash:
-                      'bd258782e35f7f458f8aced1adc035e6e92e89bc735ba3be3d8d38a06121dc517',
-                ),
-              ],
-            )
-          : _base2b;
-  static String get displayName => _candidate.name;
-  static String get displaySize => _candidate.sizeLabel;
-  static int get fileSize => _candidate.files.single.size;
-  static String get visionDisplaySize => _visionArtifact.sizeLabel;
+  static const _smallBuild =
+      String.fromEnvironment('BEECOUNT_LOCAL_AI_MODEL') == '0.8b';
+  static const ModelArtifact _candidate = _smallBuild
+      ? (
+          name: 'Qwen3.5 0.8B',
+          sizeLabel: '533 MB',
+          huggingFace: (
+            repository: 'unsloth/Qwen3.5-0.8B-GGUF',
+            revision: '5aea8824cba95d22990acc6ea66c2c1909530650',
+          ),
+          modelScope: [
+            (
+              repository: 'unsloth/Qwen3.5-0.8B-GGUF',
+              revision: '88467eb7c8e3b6e7894c794f373050d4dbc6ae8a',
+            ),
+          ],
+          files: [
+            (
+              sourceName: 'Qwen3.5-0.8B-Q4_K_M.gguf',
+              cacheName: 'Qwen3.5-0.8B-5aea882.gguf',
+              size: 532517120,
+              hash:
+                  'bd258782e35f7f458f8aced1adc035e6e92e89bc735ba3be3d8d38a06121dc517',
+            ),
+          ],
+        )
+      : _base2b;
+  String get name => _artifact.name;
+  String get sizeLabel => _artifact.sizeLabel;
+  bool get isMiniCpm => _artifact == _miniCpm;
   static String get speechDisplayName => _speechArtifact.name;
   static String get speechDisplaySize => _speechArtifact.sizeLabel;
 
   final NativeLocalModel? runtime;
+  final OnDeviceModel? projector;
   final NativeLocalSpeech? _recognizer;
   final ModelArtifact _artifact;
   final Future<Directory> Function() _cacheDirectory;
@@ -581,14 +658,18 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     await _download;
   }
 
+  static Iterable<OnDeviceModel> get _packages sync* {
+    for (final model in models) {
+      yield model;
+      if (model.projector case final vision?) yield vision;
+    }
+    yield speechModel;
+  }
+
   static Future<void> prepareForStorageCleanup() async {
     _clearingStorage = true;
     try {
-      await Future.wait([
-        shared._stopDownload(),
-        visionProjector._stopDownload(),
-        speechModel._stopDownload(),
-      ]);
+      await Future.wait(_packages.map((model) => model._stopDownload()));
       await shared.runtime?.unload();
       await speechModel._recognizer?.waitForIdle();
     } catch (_) {
@@ -599,8 +680,7 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
 
   static Future<void> finishStorageCleanup() async {
     _clearingStorage = false;
-    await Future.wait(
-        [shared.refresh(), visionProjector.refresh(), speechModel.refresh()]);
+    await Future.wait(_packages.map((model) => model.refresh()));
   }
 
   Future<void> remove() async {
@@ -608,7 +688,7 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     _removing = true;
     try {
       await _stopDownload();
-      await runtime?.unload();
+      await runtime?.unload(removingFile: (await _file).path);
       await _recognizer?.waitForIdle();
       for (final spec in _artifact.files) {
         final file = await _fileFor(spec);
@@ -647,8 +727,8 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  static Future<bool> visionReady() async =>
-      await visionProjector.ready() && await shared.ready();
+  Future<bool> visionReady() async =>
+      await projector?.ready() == true && await ready();
 
   static Future<String> transcribeSpeech(File audio) =>
       speechModel._transcribeSpeech(audio);
@@ -714,23 +794,24 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  static Future<LocalTextGeneration> generateVision({
+  Future<LocalTextGeneration> generateVision({
     required LocalImagePixels image,
     required String prompt,
     String grammar = '',
     int maxTokens = 512,
   }) async {
     if (!await visionReady()) throw LocalInferenceError.modelUnavailable;
-    final base = await shared._file;
-    final projector = await visionProjector._file;
-    if (shared._blocked || visionProjector._blocked) {
+    final base = await _file;
+    final vision = projector!;
+    final projection = await vision._file;
+    if (_blocked || vision._blocked) {
       throw LocalInferenceError.modelUnavailable;
     }
-    return shared.runtime!.generate(
+    return runtime!.generate(
       model: base.path,
       prompt: prompt,
       grammar: grammar,
-      vision: (projector: projector.path, image: image),
+      vision: (projector: projection.path, image: image),
       context: prompt.length > 2000 ? 4096 : 2048,
       maxTokens: maxTokens,
       timeout: const Duration(seconds: 120),
@@ -749,8 +830,11 @@ class OnDeviceModel extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) unawaited(runtime?.unload());
     if (state == AppLifecycleState.resumed) {
-      unawaited(refresh());
-      if (runtime != null) unawaited(visionProjector.refresh());
+      if (_recognizer != null) {
+        unawaited(refresh());
+        return;
+      }
+      _refreshModels(models);
     }
   }
 }

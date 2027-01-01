@@ -30,7 +30,8 @@ class OnDeviceTextTestResult {
 class OnDeviceText {
   const OnDeviceText(this._generate);
 
-  static final shared = OnDeviceText(OnDeviceModel.shared.generate);
+  factory OnDeviceText.forModel(String modelId) =>
+      OnDeviceText(OnDeviceModel.require(modelId).generate);
 
   final LocalGenerate _generate;
 

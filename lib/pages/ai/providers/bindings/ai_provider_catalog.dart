@@ -36,7 +36,7 @@ class AIProviderCatalog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final phase = ref.watch(aiOnDeviceModelPhaseProvider);
+    final phases = ref.watch(aiOnDeviceModelPhasesProvider);
     final speechPhase = ref.watch(aiOnDeviceSpeechPhaseProvider);
     final selected = ref.watch(aiCapabilityBindingProvider).valueOrNull;
     final legacyProviders = ref
@@ -45,23 +45,25 @@ class AIProviderCatalog extends ConsumerWidget {
         const <AIServiceProviderConfig>[];
 
     const localId = AIServiceProviderConfig.onDeviceId;
-    final showOnDevice = phase != OnDeviceModelPhase.unavailable ||
-        speechPhase != OnDeviceModelPhase.unavailable ||
-        selected?.chatProviderId == localId ||
-        selected?.textProviderId == localId ||
-        selected?.visionProviderId == localId ||
-        selected?.speechProviderId == localId;
+    final showOnDevice =
+        phases.values.any((p) => p != OnDeviceModelPhase.unavailable) ||
+            speechPhase != OnDeviceModelPhase.unavailable ||
+            selected?.chatProviderId == localId ||
+            selected?.textProviderId == localId ||
+            selected?.visionProviderId == localId ||
+            selected?.speechProviderId == localId;
     final localModels = [
-      if (phase != OnDeviceModelPhase.unavailable ||
-          selected?.chatProviderId == localId ||
-          selected?.textProviderId == localId ||
-          selected?.visionProviderId == localId)
-        '${OnDeviceModel.displayName} · ${phase.label(l)}',
+      for (final entry in phases.entries)
+        if (entry.value != OnDeviceModelPhase.unavailable ||
+            AICapabilityType.values.any((scene) =>
+                selected?.providerIdFor(scene) == localId &&
+                selected?.modelIdFor(scene) == entry.key))
+          '${entry.key} · ${entry.value.label(l)}',
       if (speechPhase != OnDeviceModelPhase.unavailable ||
           selected?.speechProviderId == localId)
         '${OnDeviceModel.speechDisplayName} · ${speechPhase.label(l)}',
     ];
-    final localReady = phase == OnDeviceModelPhase.ready ||
+    final localReady = phases.containsValue(OnDeviceModelPhase.ready) ||
         speechPhase == OnDeviceModelPhase.ready;
 
     return ref.watch(aiProvidersProvider).when(

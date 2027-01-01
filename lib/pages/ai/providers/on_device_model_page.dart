@@ -49,9 +49,8 @@ extension on ModelDownloadSource {
 }
 
 class OnDeviceModelPage extends StatefulWidget {
-  const OnDeviceModelPage({super.key})
-      : base = null,
-        projector = null,
+  const OnDeviceModelPage({super.key, this.base})
+      : projector = null,
         speech = null,
         sources = null,
         testText = null,
@@ -107,12 +106,17 @@ class _ModelTestDisplay {
 }
 
 class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
-  late final _base = widget.base ?? OnDeviceModel.shared;
-  late final _projector = widget.projector ?? OnDeviceModel.visionProjector;
+  late final _bases =
+      widget.base == null ? OnDeviceModel.models : [widget.base!];
+  OnDeviceModel? _projectorFor(OnDeviceModel base) =>
+      widget.projector ?? base.projector;
   late final _speech = widget.speech ?? OnDeviceModel.speechModel;
   late final _sources = widget.sources ?? OnDeviceModel.downloadSources;
-  late final _packages =
-      Listenable.merge([_base, _projector, _speech, _sources]);
+  late final _packages = Listenable.merge([
+    for (final base in _bases) ...[base, _projectorFor(base)],
+    _speech,
+    _sources,
+  ]);
   OnDeviceModel? _testing;
   OnDeviceModel? _removing;
   final _testResults = <OnDeviceModel, _ModelTestDisplay>{};
@@ -123,12 +127,15 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
   void initState() {
     super.initState();
     unawaited(_sources.load());
-    _base.refresh();
-    _projector.refresh();
+    for (final base in _bases) {
+      unawaited(base.refresh());
+      unawaited(_projectorFor(base)?.refresh());
+    }
     _speech.refresh();
   }
 
-  Future<void> _test(OnDeviceModel model, AICapabilityType type) async {
+  Future<void> _test(
+      OnDeviceModel model, AICapabilityType type, OnDeviceModel? base) async {
     final l = AppLocalizations.of(context);
     setState(() {
       _testing = model;
@@ -151,7 +158,7 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
         case AICapabilityType.chat:
         case AICapabilityType.text:
           final res = await (widget.testText?.call() ??
-              OnDeviceText.shared.test());
+              OnDeviceText(model.generate).test());
           display = _ModelTestDisplay(
             type: type,
             passed: true,
@@ -167,7 +174,8 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
           }
           final res = await (widget.testVision != null
               ? widget.testVision!(onSamplePrepared: onPrepared)
-              : OnDeviceVision.shared.test(onSamplePrepared: onPrepared));
+              : OnDeviceVision.forModel(base!)
+                  .test(onSamplePrepared: onPrepared));
           display = _ModelTestDisplay(
             type: type,
             passed: true,
@@ -229,9 +237,11 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
       OnDeviceModel model, AICapabilityType type, String label) async {
     final l = AppLocalizations.of(context);
     final detail = switch (type) {
-      AICapabilityType.chat || AICapabilityType.text => _projector.supported
-          ? l.aiOnDeviceBaseRemoveConfirm
-          : l.aiOnDeviceRemoveConfirm,
+      AICapabilityType.chat ||
+      AICapabilityType.text =>
+        _projectorFor(model)?.supported == true
+            ? l.aiOnDeviceBaseRemoveConfirm
+            : l.aiOnDeviceRemoveConfirm,
       AICapabilityType.vision => l.aiOnDeviceVisionRemoveConfirm,
       AICapabilityType.speech => l.aiOnDeviceSpeechRemoveConfirm,
     };
@@ -257,7 +267,9 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
     setState(() {
       _removing = model;
       _testResults.remove(model);
-      if (type == AICapabilityType.text) _testResults.remove(_projector);
+      if (type == AICapabilityType.text) {
+        _testResults.remove(_projectorFor(model));
+      }
     });
     try {
       await model.remove();
@@ -279,28 +291,32 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
             child: ListenableBuilder(
               listenable: _packages,
               builder: (context, _) => BeePageBody(children: [
-                _packageCard(context, _base, AICapabilityType.text),
-                if (_base.supported)
-                  Text(
-                    _base.phase == OnDeviceModelPhase.ready
-                        ? l.aiOnDeviceChooseHint
-                        : l.aiOnDeviceDownloadHint,
-                    style: hintStyle,
-                  ),
-                if (_projector.supported) ...[
-                  _packageCard(context, _projector, AICapabilityType.vision),
-                  Text(
-                    _base.phase != OnDeviceModelPhase.ready
-                        ? l.aiOnDeviceVisionNeedsBase
-                        : l.aiOnDeviceVisionChooseHint,
-                    style: hintStyle,
-                  ),
+                for (final base in _bases) ...[
+                  _packageCard(context, base, AICapabilityType.text),
+                  if (base.supported)
+                    Text(
+                      base.phase == OnDeviceModelPhase.ready
+                          ? l.aiOnDeviceChooseHint
+                          : l.aiOnDeviceDownloadHint,
+                      style: hintStyle,
+                    ),
+                  if (_projectorFor(base) case final projector?
+                      when projector.supported) ...[
+                    _packageCard(context, projector, AICapabilityType.vision,
+                        base: base),
+                    Text(
+                      base.phase != OnDeviceModelPhase.ready
+                          ? l.aiOnDeviceVisionNeedsBase
+                          : l.aiOnDeviceVisionChooseHint,
+                      style: hintStyle,
+                    ),
+                  ],
                 ],
                 if (_speech.supported) ...[
                   _packageCard(context, _speech, AICapabilityType.speech),
                   Text(l.aiOnDeviceSpeechChooseHint, style: hintStyle),
                 ],
-                if (_base.supported) _sourceRow(context),
+                if (_bases.first.supported) _sourceRow(context),
               ]),
             ),
           ),
@@ -355,27 +371,29 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
   }
 
   Widget _packageCard(
-      BuildContext context, OnDeviceModel model, AICapabilityType type) {
+      BuildContext context, OnDeviceModel model, AICapabilityType type,
+      {OnDeviceModel? base}) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final baseNeeded = type == AICapabilityType.vision &&
-        _base.phase != OnDeviceModelPhase.ready;
+    final baseNeeded = base != null && base.phase != OnDeviceModelPhase.ready;
     final (icon, title, size, downloadLabel, testLabel, removeLabel) =
         switch (type) {
       AICapabilityType.chat || AICapabilityType.text => (
           'Smartphone',
-          OnDeviceModel.displayName,
-          _projector.supported
-              ? l.aiOnDeviceBaseSize(OnDeviceModel.displaySize)
-              : l.aiOnDeviceModelSize(OnDeviceModel.displaySize),
+          model.name,
+          _projectorFor(model)?.supported == true
+              ? l.aiOnDeviceBaseSize(model.sizeLabel)
+              : l.aiOnDeviceModelSize(model.sizeLabel),
           l.aiOnDeviceDownload,
           l.aiOnDeviceTest,
           l.aiOnDeviceRemove,
         ),
       AICapabilityType.vision => (
           'Images',
-          l.aiOnDeviceVisionTitle,
-          l.aiOnDeviceVisionSize(OnDeviceModel.visionDisplaySize),
+          _bases.length > 1
+              ? '${base!.name} · ${l.aiOnDeviceVisionTitle}'
+              : l.aiOnDeviceVisionTitle,
+          l.aiOnDeviceVisionSize(model.sizeLabel),
           l.aiOnDeviceVisionDownload,
           l.aiOnDeviceVisionTest,
           l.aiOnDeviceVisionRemove,
@@ -449,8 +467,9 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
                   BeeButton(
                     label: testLabel,
                     loading: _testing == model,
-                    onPressed:
-                        _busy || baseNeeded ? null : () => _test(model, type),
+                    onPressed: _busy || baseNeeded
+                        ? null
+                        : () => _test(model, type, base),
                   )
                 else if (downloading)
                   BeeButton(

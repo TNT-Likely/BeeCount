@@ -55,7 +55,8 @@ class AIChatService {
       return AIConfigValidationResult.invalid(l.aiProviderLegacyDialogBody);
     }
     if (config.isOnDevice) {
-      return await OnDeviceModel.shared.ready()
+      return await AIProviderManager.isOnDeviceReady(AICapabilityType.chat,
+              modelId: resolved.modelId)
           ? AIConfigValidationResult.valid()
           : AIConfigValidationResult.invalid(OnDeviceModel.shared.supported
               ? l.aiOnDeviceRecovery

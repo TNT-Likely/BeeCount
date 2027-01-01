@@ -226,7 +226,7 @@ class NativeLocalModel {
 
   final String libraryPath;
   final DynamicLibrary _library;
-  final _active = <LocalTextGeneration>{};
+  final _active = <LocalTextGeneration, ({String model, String? projector})>{};
   Timer? _idleTimer;
   Future<void>? _unloading;
 
@@ -313,17 +313,22 @@ class NativeLocalModel {
     generation = LocalTextGeneration(run(), () {
       if (!finished) cancel(job);
     });
-    _active.add(generation);
+    _active[generation] = (model: model, projector: vision?.projector);
     return generation;
   }
 
-  Future<void> unload() {
+  /// 单独移除权重时只取消使用该文件的请求，让其他模型的推理正常结束。
+  Future<void> unload({String? removingFile}) {
+    for (final entry in _active.entries) {
+      if (removingFile == null ||
+          entry.value.model == removingFile ||
+          entry.value.projector == removingFile) {
+        entry.key.cancel();
+      }
+    }
     if (_unloading != null) return _unloading!;
     _idleTimer?.cancel();
-    final active = _active.toList(growable: false);
-    for (final generation in active) {
-      generation.cancel();
-    }
+    final active = _active.keys.toList(growable: false);
     final result = _unload(active).whenComplete(() => _unloading = null);
     _unloading = result;
     return result;

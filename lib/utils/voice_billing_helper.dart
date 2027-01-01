@@ -71,7 +71,8 @@ class VoiceBillingHelper {
       );
       final localText = textProvider?.isOnDevice == true;
       final textReady = localText
-          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.text)
+          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.text,
+              modelId: textProvider!.textModel)
           : textProvider?.isValid == true;
       if (!textReady) {
         if (!context.mounted) return;

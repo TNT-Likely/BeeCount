@@ -365,6 +365,27 @@ void main() {
       findsOneWidget,
     );
     await tapFinder(t, find.byKey(const Key('ai-scene-row-text')));
+    if (const String.fromEnvironment('BEECOUNT_LOCAL_AI_MODEL') != '0.8b') {
+      const mini = 'MiniCPM-V 4.7 1B';
+      final miniRow =
+          find.byKey(const ValueKey('scene-model-beecount_on_device-$mini'));
+      expect(
+          find.descendant(
+              of: miniRow,
+              matching: find
+                  .text('${s.aiRouteLocalTag} · ${s.aiOnDeviceUnsupported}')),
+          findsOneWidget);
+      await tapFinder(t, miniRow);
+      expect(find.text(mini), findsOneWidget);
+      expect(find.text('Qwen3.5 2B'), findsNothing);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(
+          (await AIProviderManager.resolveSceneSelection(AICapabilityType.text))
+              ?.modelId,
+          'Qwen3.5 2B');
+      await tapFinder(t, find.byKey(const Key('ai-scene-row-text')));
+    }
     await tapFinder(
         t, find.byKey(const ValueKey('scene-model-beecount_on_device-Qwen3.5 2B')));
     expect(find.text(s.aiOnDeviceUnsupported), findsOneWidget);

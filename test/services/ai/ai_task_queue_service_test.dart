@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
-import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -492,6 +491,10 @@ void main() {
   });
 
   test('语音任务在语音与文本服务商不同时合并展示双阶段 providerLabel', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('ai_speech_on_device_v1', true);
+    await prefs.setBool('ai_text_on_device_v1', true);
+    await prefs.setString('ai_text_on_device_model_v1', 'MiniCPM-V 4.7 1B');
     final dualService = AiTaskQueueService(
       db: db,
       repository: repo,
@@ -503,12 +506,6 @@ void main() {
       mediaStore: mediaStore,
       backgroundBridge: AiTaskBackgroundBridge(enabled: false),
       l10nResolver: () => AppLocalizationsZh(),
-      providerLabelResolver: (cap) async => switch (cap) {
-        AICapabilityType.chat => '本机 · Qwen3.5 2B',
-        AICapabilityType.speech => '本机 · SenseVoice Small',
-        AICapabilityType.text => '本机 · Qwen3.5 2B',
-        AICapabilityType.vision => '本机 · Qwen3.5 2B',
-      },
       now: () => clock,
     );
     addTearDown(dualService.dispose);
@@ -537,7 +534,7 @@ void main() {
 
     final done = await dualService.waitForTask(taskId);
     expect(done, isNotNull);
-    expect(done!.task.providerLabel, '本机 · SenseVoice Small + Qwen3.5 2B');
+    expect(done!.task.providerLabel, '本机 · SenseVoice Small + MiniCPM-V 4.7 1B');
   });
 
   test('waitForTask(suppressForegroundToast: false) 保留前台 Toast 事件供分享/自动渠道使用',
