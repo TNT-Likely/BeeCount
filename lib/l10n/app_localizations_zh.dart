@@ -419,6 +419,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingInProgress => '正在录音...';
 
   @override
+  String get voiceRecordingPreview => '云端转写预览';
+
+  @override
+  String get voiceRecordingReleaseButton => '松手结束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按钮开始录音';
+
+  @override
+  String get voiceRecordingHoldHint => '松手后自动识别';
+
+  @override
   String get voiceRecordingProcessing => '正在识别...';
 
   @override
@@ -471,7 +483,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingNoSpeech => '未检测到语音输入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 说话';
+  String get voiceRecordingHoldToTalk => '按住说话';
 
   @override
   String get voiceRecordingReleaseToFinish => '松手结束录音';
@@ -13249,6 +13261,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingInProgress => '正在錄音...';
 
   @override
+  String get voiceRecordingPreview => '雲端轉寫預覽';
+
+  @override
+  String get voiceRecordingReleaseButton => '鬆手結束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按鈕開始錄音';
+
+  @override
+  String get voiceRecordingHoldHint => '鬆手後自動辨識';
+
+  @override
   String get voiceRecordingProcessing => '正在識別...';
 
   @override
@@ -13301,7 +13325,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingNoSpeech => '未檢測到語音輸入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 說話';
+  String get voiceRecordingHoldToTalk => '按住說話';
 
   @override
   String get voiceRecordingReleaseToFinish => '鬆手結束錄音';

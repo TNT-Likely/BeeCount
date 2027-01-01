@@ -822,6 +822,30 @@ abstract class AppLocalizations {
   /// **'Recording...'**
   String get voiceRecordingInProgress;
 
+  /// No description provided for @voiceRecordingPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud transcription preview'**
+  String get voiceRecordingPreview;
+
+  /// No description provided for @voiceRecordingReleaseButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get voiceRecordingReleaseButton;
+
+  /// No description provided for @voiceRecordingHoldWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the button below to start recording'**
+  String get voiceRecordingHoldWaiting;
+
+  /// No description provided for @voiceRecordingHoldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to recognize speech'**
+  String get voiceRecordingHoldHint;
+
   /// No description provided for @voiceRecordingProcessing.
   ///
   /// In en, this message translates to:

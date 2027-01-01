@@ -419,6 +419,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingInProgress => 'Recording...';
 
   @override
+  String get voiceRecordingPreview => 'Cloud transcription preview';
+
+  @override
+  String get voiceRecordingReleaseButton => 'Release';
+
+  @override
+  String get voiceRecordingHoldWaiting => 'Hold the button below to start recording';
+
+  @override
+  String get voiceRecordingHoldHint => 'Release to recognize speech';
+
+  @override
   String get voiceRecordingProcessing => 'Recognizing...';
 
   @override

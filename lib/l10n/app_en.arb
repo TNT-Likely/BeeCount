@@ -331,6 +331,10 @@
   "voiceRecordingTitle": "Voice Billing",
   "voiceRecordingPreparing": "Preparing...",
   "voiceRecordingInProgress": "Recording...",
+  "voiceRecordingPreview": "Cloud transcription preview",
+  "voiceRecordingReleaseButton": "Release",
+  "voiceRecordingHoldWaiting": "Hold the button below to start recording",
+  "voiceRecordingHoldHint": "Release to recognize speech",
   "voiceRecordingProcessing": "Recognizing...",
   "voiceRecordingDuration": "Duration: {duration}s",
   "@voiceRecordingDuration": {
