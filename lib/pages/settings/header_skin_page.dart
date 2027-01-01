@@ -168,7 +168,8 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
         Expanded(
           child: SingleChildScrollView(
             key: const ValueKey('skin-picker-scroll'),
-            padding: const EdgeInsets.fromLTRB(17, 8, 17, 17),
+            padding: EdgeInsets.fromLTRB(
+                17, 8, 17, 17 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -58,7 +58,10 @@ class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
                     ref.read(hideAmountsProvider.notifier).state = !hidden),
           ]),
       Expanded(
-          child: ListView(padding: const EdgeInsets.all(17), children: [
+          child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
+              children: [
         BeeFilterBar(
             filters: [for (final v in NetWorthRange.values) v.label(l)],
             selected: _range.label(l),

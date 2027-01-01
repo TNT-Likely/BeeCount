@@ -113,7 +113,8 @@ class _RecurringBillsControlsState
                           label: l.recurringTransactionAdd,
                           onPressed: openEditor))
                   : ListView.separated(
-                      padding: const EdgeInsets.all(17),
+                      padding: EdgeInsets.fromLTRB(17, 17, 17,
+                          17 + MediaQuery.paddingOf(context).bottom),
                       itemCount: records.length + 1,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (_, index) {

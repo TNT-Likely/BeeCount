@@ -26,7 +26,10 @@ class FontSettingsPage extends ConsumerWidget {
         body: Column(children: [
       BeePageHeader(title: l.mineDisplayScale, leading: const BackButton()),
       Expanded(
-          child: ListView(padding: const EdgeInsets.all(17), children: [
+          child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
+              children: [
         Text(l.fontSettingsCurrentScale(effective.toStringAsFixed(2)),
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         const SizedBox(height: 12),

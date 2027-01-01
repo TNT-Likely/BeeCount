@@ -62,7 +62,8 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
       Expanded(
           child: ListView(
               controller: scroll,
-              padding: const EdgeInsets.all(17),
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
               children: [
             if (locked) ...[
               BeeSurface(

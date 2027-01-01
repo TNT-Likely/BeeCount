@@ -198,7 +198,10 @@ class _CloudRecurringPageState extends ConsumerState<CloudRecurringPage>
       final drafts = ref
           .watch(_storedCloudDraftsProvider(activeBook.draftKey))
           .valueOrNull;
-      return ListView(padding: const EdgeInsets.all(17), children: [
+      return ListView(
+          padding: EdgeInsets.fromLTRB(
+              17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
+          children: [
         BeeRecurringUsageNotice(
             title: activeBook.ledger.name,
             description: activeBook.offline

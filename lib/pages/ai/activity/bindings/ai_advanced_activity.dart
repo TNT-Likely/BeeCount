@@ -78,7 +78,8 @@ class _ActivityState extends ConsumerState<AIAdvancedActivityControls> {
                   onRefresh: _load,
                   child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(17, 16, 17, 28),
+                      padding: EdgeInsets.fromLTRB(17, 16, 17,
+                          28 + MediaQuery.paddingOf(context).bottom),
                       children: [
                         BeeAIAdvancedNotice(
                             text: l.agentActivityIntro,
