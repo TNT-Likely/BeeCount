@@ -7588,16 +7588,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get syncPullImpact => 'Incoming updates are paused for all ledgers. You can still record transactions on this device.';
 
   @override
-  String syncPullFeedback(String path) {
-    return 'If this continues, go to $path and include the details below.';
-  }
-
-  @override
-  String syncPullReference(int changeId, String time) {
-    return 'Sync reference #$changeId · Last failed $time';
-  }
-
-  @override
   String get syncHealthTitle => 'Stato della sincronizzazione';
 
   @override

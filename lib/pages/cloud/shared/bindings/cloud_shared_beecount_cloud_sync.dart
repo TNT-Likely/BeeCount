@@ -536,12 +536,6 @@ class _CloudSharedSyncControlsState
         Text(location, style: secondary),
         const SizedBox(height: 6),
         Text(l.syncPullImpact, style: secondary),
-        Text(
-            l.syncPullFeedback('${l.tabMine} → ${l.about} → ${l.mineFeedback}'),
-            style: secondary),
-        const SizedBox(height: 4),
-        Text(l.syncPullReference(block.changeId, localTime(block.failedAt)),
-            style: secondary),
       ],
     );
   }

@@ -3336,8 +3336,6 @@
   "syncPullTransaction": "账单",
   "syncPullTransactionTime": "账单时间 {time}",
   "syncPullImpact": "所有账本暂时收不到云端更新，你仍可在本机记账。",
-  "syncPullFeedback": "若仍未恢复，请在「{path}」附上编号。",
-  "syncPullReference": "同步编号 #{changeId} · 最近失败 {time}",
   "syncHealthTitle": "同步状态",
   "cloudSyncHelpTitle": "同步说明 · 为什么有时同步不动？",
   "cloudSyncHelpModesTitle": "三种同步方式",

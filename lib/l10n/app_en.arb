@@ -3689,25 +3689,6 @@
     }
   },
   "syncPullImpact": "Incoming updates are paused for all ledgers. You can still record transactions on this device.",
-  "syncPullFeedback": "If this continues, go to {path} and include the details below.",
-  "@syncPullFeedback": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "syncPullReference": "Sync reference #{changeId} · Last failed {time}",
-  "@syncPullReference": {
-    "placeholders": {
-      "changeId": {
-        "type": "int"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",

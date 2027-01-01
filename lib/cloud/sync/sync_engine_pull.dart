@@ -60,8 +60,7 @@ class SyncPullBlock {
   const SyncPullBlock._(
     this.changeId,
     this.entityType,
-    this.reason,
-    this.failedAt, {
+    this.reason, {
     this.field,
     this.transactionAt,
     String? ledgerKey,
@@ -70,7 +69,6 @@ class SyncPullBlock {
   final int changeId;
   final String entityType;
   final PullBlockReason reason;
-  final DateTime failedAt;
   final PullBlockField? field;
   final DateTime? transactionAt;
   final String? _ledgerKey;
@@ -93,7 +91,6 @@ class SyncPullBlock {
       change.changeId,
       change.entityType,
       reason,
-      DateTime.now().toUtc(),
       field: error is TypeError || reason == PullBlockReason.multipleMatches
           ? PullBlockField._failedField[error]
           : null,
@@ -106,7 +103,6 @@ class SyncPullBlock {
         'changeId': changeId,
         'entityType': entityType,
         'reason': reason.name,
-        'failedAt': failedAt.millisecondsSinceEpoch,
         if (field != null) 'field': field!.name,
         if (transactionAt != null)
           'transactionAt': transactionAt!.millisecondsSinceEpoch,
@@ -121,8 +117,6 @@ class SyncPullBlock {
         data['changeId'] as int,
         data['entityType'] as String,
         PullBlockReason.values.byName(data['reason'] as String),
-        DateTime.fromMillisecondsSinceEpoch(data['failedAt'] as int,
-            isUtc: true),
         field: PullBlockField.values.asNameMap()[data['field']],
         transactionAt: time is int
             ? DateTime.fromMillisecondsSinceEpoch(time, isUtc: true)

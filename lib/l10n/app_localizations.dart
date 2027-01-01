@@ -14340,18 +14340,6 @@ abstract class AppLocalizations {
   /// **'Incoming updates are paused for all ledgers. You can still record transactions on this device.'**
   String get syncPullImpact;
 
-  /// No description provided for @syncPullFeedback.
-  ///
-  /// In en, this message translates to:
-  /// **'If this continues, go to {path} and include the details below.'**
-  String syncPullFeedback(String path);
-
-  /// No description provided for @syncPullReference.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync reference #{changeId} · Last failed {time}'**
-  String syncPullReference(int changeId, String time);
-
   /// No description provided for @syncHealthTitle.
   ///
   /// In en, this message translates to:

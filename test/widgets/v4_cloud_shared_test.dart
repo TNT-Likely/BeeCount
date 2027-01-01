@@ -919,9 +919,8 @@ void main() {
           contains(strings.syncPullTransactionTime(
               '${format.formatShortDate(local)} $time')));
       expect(find.text(strings.syncPullImpact), findsOneWidget);
-      expect(find.textContaining(strings.mineFeedback), findsOneWidget);
-      final reference = t.widget<Text>(find.textContaining('#3')).data!;
-      expect(reference, matches(RegExp(r'\d{1,2}:\d{2}')));
+      expect(find.textContaining(strings.mineFeedback), findsNothing);
+      expect(find.textContaining('#3'), findsNothing);
       expect(find.textContaining('categoryId'), findsNothing);
       expect(find.textContaining('2938.57'), findsNothing);
       expect(find.text(strings.syncHealthValue(0, 0)), findsWidgets);
@@ -952,7 +951,7 @@ void main() {
       expect(find.text(strings.syncPullBlocked), findsNothing);
       expect(find.text(strings.syncHealthInSync), findsOneWidget);
       expect(find.textContaining('Other book'), findsNothing);
-      expect(find.textContaining('#3'), findsNothing);
+      expect(find.text(strings.syncPullImpact), findsNothing);
     });
   }
 

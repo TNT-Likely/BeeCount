@@ -2758,8 +2758,6 @@
     "syncPullTransaction": "帳單",
     "syncPullTransactionTime": "帳單時間 {time}",
     "syncPullImpact": "所有帳本暫時收不到雲端更新，你仍可在本機記帳。",
-    "syncPullFeedback": "若仍未恢復，請在「{path}」附上編號。",
-    "syncPullReference": "同步編號 #{changeId} · 最近失敗 {time}",
     "syncHealthTitle": "同步狀態",
     "cloudSyncHelpTitle": "同步說明 · 為什麼有時同步不動？",
     "cloudSyncHelpModesTitle": "三種同步方式",

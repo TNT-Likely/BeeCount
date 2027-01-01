@@ -7570,16 +7570,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncPullImpact => '所有账本暂时收不到云端更新，你仍可在本机记账。';
 
   @override
-  String syncPullFeedback(String path) {
-    return '若仍未恢复，请在「$path」附上编号。';
-  }
-
-  @override
-  String syncPullReference(int changeId, String time) {
-    return '同步编号 #$changeId · 最近失败 $time';
-  }
-
-  @override
   String get syncHealthTitle => '同步状态';
 
   @override
@@ -20441,16 +20431,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get syncPullImpact => '所有帳本暫時收不到雲端更新，你仍可在本機記帳。';
-
-  @override
-  String syncPullFeedback(String path) {
-    return '若仍未恢復，請在「$path」附上編號。';
-  }
-
-  @override
-  String syncPullReference(int changeId, String time) {
-    return '同步編號 #$changeId · 最近失敗 $time';
-  }
 
   @override
   String get syncHealthTitle => '同步狀態';
