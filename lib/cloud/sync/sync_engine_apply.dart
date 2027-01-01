@@ -796,7 +796,9 @@ extension SyncEngineApplyExt on SyncEngine {
           ..where((b) => b.syncId.equals(syncId)))
         .getSingleOrNull();
 
+    final int localId;
     if (existing != null) {
+      localId = existing.id;
       await (db.update(db.budgets)..where((b) => b.id.equals(existing.id)))
           .write(BudgetsCompanion(
         ledgerId: d.Value(localLedgerId),
@@ -810,7 +812,7 @@ extension SyncEngineApplyExt on SyncEngine {
       ));
       logger.debug('SyncEngine', 'pull: 更新预算 $syncId');
     } else {
-      await db.into(db.budgets).insert(BudgetsCompanion.insert(
+      localId = await db.into(db.budgets).insert(BudgetsCompanion.insert(
             ledgerId: localLedgerId,
             type: d.Value(type),
             categoryId: d.Value(localCategoryId),
@@ -822,6 +824,15 @@ extension SyncEngineApplyExt on SyncEngine {
           ));
       logger.debug('SyncEngine', 'pull: 新增预算 $syncId');
     }
+
+    // 登记"已从 server 拉到本地"标记，避免 backfillUntrackedEntities
+    // 误把云端已同步预算当成历史未登记预算补写 create（防止对端删除后复活）。
+    await changeTracker.recordPulledFromServer(
+      entityType: 'budget',
+      entityId: localId,
+      entitySyncId: syncId,
+      ledgerId: localLedgerId,
+    );
   }
 
   /// 按币对收敛:双端离线各建同币对会产生两个 syncId,按 syncId insert 会撞

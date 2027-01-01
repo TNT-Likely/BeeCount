@@ -364,6 +364,24 @@ void main() {
     });
   }
 
+  recordingTest('金额键盘的数字、小数点、退格和运算符每次点击只触发一次轻触反馈', (tester) async {
+    await open(tester);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final haptics = <Object?>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    for (final keyLabel in ['1', '.', '5', '⌫', '2', '+', '3']) {
+      haptics.clear();
+      await key(tester, keyLabel);
+      expect(haptics, ['HapticFeedbackType.selectionClick'], reason: keyLabel);
+    }
+  });
+
   recordingTest('真实录入：二级分类、四则运算、备注、连续保存和正常退出', (tester) async {
     await open(tester);
     expect(

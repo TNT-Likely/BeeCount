@@ -2,9 +2,16 @@
 
 本机功能需要原生桥接产物和 Dart 构建开关。正式 App Release 默认包含原生桥接和本机模型下载入口，普通源码构建仍沿用现有服务商目录。权重由 App 在用户点击下载时获取，校验通过后才可选择本机服务商。
 
-验收构建默认使用 Qwen3.5 2B Q4_K_M，约 1.28 GB。对照构建可追加 `--dart-define=BEECOUNT_LOCAL_AI_MODEL=0.8b`，使用约 533 MB 的 0.8B Q4_K_M。两个候选的下载地址和校验值均固定。 [2B 权重](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf) · [0.8B 权重](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/5aea8824cba95d22990acc6ea66c2c1909530650/Qwen3.5-0.8B-Q4_K_M.gguf)
+打开「AI小助手 → 服务商管理 → 本机」下载基础模型。聊天、文字记账和图片记账可在「按场景选择模型」中分别绑定。旧版本的本机绑定默认沿用 Qwen3.5 2B，模型选择仅保存在当前设备。
 
-2B 构建的「本机」页提供约 668 MB 的可选 F16 视觉扩展，与基础权重共用同一版本。安装后在「能力绑定 → 图片理解」选择本机，已有的图片记账入口通过 `libmtmd` 直接编码图像。两份权重可独立清理。0.8B 对照构建的 Qwen 模型支持文本。 [F16 投影器](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf)
+| 模型 | 基础权重 | 图片记账另需 | 合计 |
+| --- | --- | --- | --- |
+| Qwen3.5 2B | [Q4_K_M，1.28 GB](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf) | [F16，668 MB](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf) | 1.95 GB |
+| MiniCPM-V 4.7 1B | [Q4_K_M，672 MB](https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-gguf/blob/e81247fa2eac0d99e43aeac55da199221959af15/MiniCPM-V-4_7-1B-Q4_K_M.gguf) | [F16 4x，901 MB](https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-gguf/blob/e81247fa2eac0d99e43aeac55da199221959af15/mmproj-model-f16-4x.gguf) | 1.57 GB |
+
+图片记账通过 `libmtmd` 编码图片，每个模型只加载配套的视觉扩展。基础权重与扩展均可独立清理。MiniCPM-V 4.7 1B 使用 OpenBMB 发布的 [GGUF 文件](https://modelscope.cn/models/OpenBMB/MiniCPM-V-4.7-1B-gguf)，按原宽高比将解码面积限制在 448 × 448 像素以内，避免 4x 投影器额外切片。
+
+对照构建可追加 `--dart-define=BEECOUNT_LOCAL_AI_MODEL=0.8b`，只启用约 533 MB 的 [Qwen3.5 0.8B Q4_K_M 文本模型](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/5aea8824cba95d22990acc6ea66c2c1909530650/Qwen3.5-0.8B-Q4_K_M.gguf)。
 
 构建语音桥接后，「本机」页提供约 240 MB 的 SenseVoice Small INT8，可独立于文本权重安装、试转写和移除。安装后在「能力绑定 → 语音转文字」选择本机。将文本对话也选为本机时，原有语音记账流程在设备上完成转写、提取与保存。本机录音使用单声道 16 kHz PCM WAV。
 

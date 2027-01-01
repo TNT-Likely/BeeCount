@@ -13,15 +13,19 @@ import '../../services/billing/post_processor.dart';
 import '../../services/data/tag_seed_service.dart';
 
 class TagEditPage extends ConsumerStatefulWidget {
-  const TagEditPage({super.key, this.tag});
+  const TagEditPage({super.key, this.tag, this.initialName = ''});
   final Tag? tag;
+  final String initialName;
   @override
   ConsumerState<TagEditPage> createState() => _TagEditPageState();
 }
 
 class _TagEditPageState extends ConsumerState<TagEditPage> {
+  static const _maxNameLength = 20;
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.tag?.name ?? '');
+  late final _name = TextEditingController(
+      text: widget.tag?.name ??
+          widget.initialName.trim().characters.take(_maxNameLength).toString());
   late String _color = widget.tag?.color ?? TagSeedService.getRandomColor();
   bool _saving = false;
   @override
@@ -80,7 +84,8 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
           child: Form(
               key: _form,
               child: ListView(
-                  padding: const EdgeInsets.fromLTRB(17, 4, 17, 28),
+                  padding: EdgeInsets.fromLTRB(
+                      17, 4, 17, 28 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     BeeSurface(
                         child: Padding(
@@ -103,7 +108,7 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
                             label: l.tagNameLabel,
                             hint: l.tagNameHint,
                             controller: _name,
-                            maxLength: 20,
+                            maxLength: _maxNameLength,
                             onChanged: (_) => setState(() {}),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty

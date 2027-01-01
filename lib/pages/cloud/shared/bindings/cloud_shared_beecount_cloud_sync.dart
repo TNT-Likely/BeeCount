@@ -153,8 +153,22 @@ class _CloudSharedSyncControlsState
       setState(() => _latestReport = report);
 
       if (report.needsBackfill) {
-        final backfilled =
-            await engine.backfillUntrackedEntities(ledgerId: ledgerId);
+        // 先应用对端删除，避免旧版本拉取过但未登记的预算被补写上传。
+        final pulled = await engine.pullBeforeBackfill(ledgerId: ledgerId);
+        if (pulled == null || !active()) return;
+        if (pulled > 0) {
+          report = await engine.checkSyncHealth(ledgerId: ledgerId);
+          if (!active()) return;
+          setState(() => _latestReport = report);
+        }
+      }
+
+      if (report.needsBackfill) {
+        final backfilled = await engine.backfillUntrackedEntities(
+          ledgerId: ledgerId,
+          includeGlobalEntities: report.needsGlobalBackfill,
+          includeBudgets: report.needsBudgetBackfill,
+        );
         logger.info('CloudSyncPage',
             '_onRefresh: backfill 补写 $backfilled 条 sync_change');
         if (backfilled > 0 && active()) {
@@ -259,7 +273,8 @@ class _CloudSharedSyncControlsState
                 data: (user) => RefreshIndicator(
                     onRefresh: _onRefresh,
                     child: ListView(
-                        padding: const EdgeInsets.all(17),
+                        padding: EdgeInsets.fromLTRB(17, 17, 17,
+                            17 + MediaQuery.paddingOf(context).bottom),
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           _buildAccountSection(context, user),

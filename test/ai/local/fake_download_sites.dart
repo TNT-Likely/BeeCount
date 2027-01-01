@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeRuntime extends Fake implements NativeLocalModel {
   @override
-  Future<void> unload() async {}
+  Future<void> unload({String? removingFile}) async {}
 }
 
 /// 一个假下载站点，按文件名提供 [files]。默认按请求的 Range 返回对应部分，

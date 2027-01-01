@@ -37,7 +37,7 @@ class BeeTagPicker extends StatefulWidget {
   final String Function(int) countLabel;
   final ValueChanged<Set<String>> onConfirm;
   final ValueChanged<Set<String>>? onSelectionChanged;
-  final VoidCallback? onCreate;
+  final ValueChanged<String>? onCreate;
   final String? createLabel, selectionLabel, recentLabel, allLabel;
   final Widget? placeholder, footer;
   final bool confirmEnabled, compact;
@@ -154,11 +154,11 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
   }
 
   List<Widget> get _footer => [
-        if (widget.onCreate != null)
+        if (widget.onCreate case final create?)
           BeeMenuRow(
               title: widget.createLabel ?? '',
               leading: const BeeLineIcon('Plus'),
-              onTap: widget.onCreate),
+              onTap: () => create(query)),
         if (widget.footer != null) widget.footer!,
       ];
 }

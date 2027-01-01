@@ -114,7 +114,8 @@ class _CloudSharedStatsControlsState
     final currency = stats.ledgerCurrency;
     final symbol = _currencySymbol(currency);
     return ListView(
-      padding: const EdgeInsets.all(17),
+      padding: EdgeInsets.fromLTRB(
+          17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
       children: [
         BeeCloudSharedStatsSummary(
           incomeLabel: l10n.sharedMembersStatsIncome,

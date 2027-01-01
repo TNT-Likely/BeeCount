@@ -126,8 +126,12 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                             : ListView.builder(
                                 key: const ValueKey('account-detail-content'),
                                 controller: _scroll,
-                                padding:
-                                    const EdgeInsets.fromLTRB(17, 4, 17, 28),
+                                padding: EdgeInsets.fromLTRB(
+                                  17,
+                                  4,
+                                  17,
+                                  28 + MediaQuery.paddingOf(context).bottom,
+                                ),
                                 itemCount: c.rows.length + 2,
                                 itemBuilder: (context, index) {
                                   if (index == 0) {

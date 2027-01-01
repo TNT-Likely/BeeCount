@@ -30,7 +30,8 @@ class BeeTagLibrary extends StatelessWidget {
     final line = MediaQuery.textScalerOf(context).scale(14) / 14;
     return CustomScrollView(controller: controller, slivers: [
       SliverPadding(
-          padding: const EdgeInsets.fromLTRB(17, 4, 17, 12),
+          padding: EdgeInsets.fromLTRB(17, 4, 17,
+              footer == null ? 12 + MediaQuery.paddingOf(context).bottom : 12),
           sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 240,
@@ -91,7 +92,8 @@ class BeeTagLibrary extends StatelessWidget {
               }, childCount: items.length))),
       if (footer != null)
         SliverPadding(
-            padding: const EdgeInsets.fromLTRB(17, 0, 17, 24),
+            padding: EdgeInsets.fromLTRB(
+                17, 0, 17, 24 + MediaQuery.paddingOf(context).bottom),
             sliver: SliverToBoxAdapter(child: footer)),
     ]);
   }

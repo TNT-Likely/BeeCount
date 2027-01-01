@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 智能记账自动关联标签开关（默认开启）
+/// 自动添加记账方式标签（默认开启），不影响识别出的标签。
 final smartBillingAutoTagsProvider = StateProvider<bool>((ref) => true);
 
 /// 智能记账自动添加附件开关（默认开启）
@@ -22,7 +22,7 @@ abstract final class SmartBillingPrefKeys {
   static const reviewBeforeSave = 'smartBillingReviewBeforeSave';
 }
 
-/// 智能记账自动关联标签持久化初始化
+/// 记账方式标签偏好初始化
 final smartBillingAutoTagsInitProvider = FutureProvider<void>((ref) async {
   final prefs = await SharedPreferences.getInstance();
   final saved = prefs.getBool(SmartBillingPrefKeys.autoTags);

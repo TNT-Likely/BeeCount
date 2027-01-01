@@ -57,6 +57,7 @@ extension SyncEngineHealthChecks on SyncEngine {
       return SyncHealthReport.error('本地找不到 ledger=$ledgerId');
     }
     final serverLedgerId = ledger.syncId ?? ledger.id.toString();
+    final canBackfillBudgets = !ledger.isShared || ledger.myRole == 'owner';
 
     // ---------- 本地 per-ledger ----------
     // 只数有 syncId 的行,跟服务端口径对齐 —— 没 syncId 的行无法 push,
@@ -83,7 +84,7 @@ extension SyncEngineHealthChecks on SyncEngine {
     }
     final localLedgerBudgets = (await (db.select(db.budgets)
               ..where((b) => b.ledgerId.equals(ledgerId))
-              ..where((b) => b.syncId.isNotNull()))
+              ..where((b) => b.syncId.isNotNull() & b.syncId.equals('').not()))
             .get())
         .length;
 
@@ -99,7 +100,7 @@ extension SyncEngineHealthChecks on SyncEngine {
             .toSet()
             .length;
     final localTotalBudgets = (await (db.select(db.budgets)
-              ..where((b) => b.syncId.isNotNull()))
+              ..where((b) => b.syncId.isNotNull() & b.syncId.equals('').not()))
             .get())
         .length;
 
@@ -153,6 +154,7 @@ extension SyncEngineHealthChecks on SyncEngine {
             SyncCountPair(local: localCategories, remote: stats.categoryTotal),
         tags: SyncCountPair(local: localTags, remote: stats.tagTotal),
         unpushedChanges: unpushed,
+        canBackfillBudgets: canBackfillBudgets,
         recentConflicts: _receiptScope == receiptScope ? conflicts : 0,
       );
     } catch (e, st) {
@@ -172,10 +174,35 @@ extension SyncEngineHealthChecks on SyncEngine {
         categories: SyncCountPair(local: localCategories, remote: -1),
         tags: SyncCountPair(local: localTags, remote: -1),
         unpushedChanges: unpushed,
+        canBackfillBudgets: canBackfillBudgets,
         recentConflicts: _receiptScope == receiptScope ? conflicts : 0,
         error: e.toString(),
       );
     }
+  }
+
+  /// 补登前先执行一次完整拉取，确保对端删除已落本地后再判断缺口。
+  /// 拉取未完整完成（版本阻塞或整页 apply 失败）时返回 null，避免误补登复活。
+  Future<int?> pullBeforeBackfill({required int ledgerId}) async {
+    final result = await _pullChecked(ledgerId.toString());
+    if (result.pulled > 0) {
+      if (ledgerId > 0) {
+        try {
+          await downloadAttachments(ledgerId: ledgerId);
+        } catch (e, st) {
+          logger.warning('SyncEngine', '补登前拉取后下载附件失败（不阻塞补登记）: $e', st);
+        }
+      }
+      final ledgerRow = await (db.select(db.ledgers)
+            ..where((l) => l.id.equals(ledgerId)))
+          .getSingleOrNull();
+      clearStatusCache(ledgerId: ledgerId);
+      _emit(PullCompleted(
+        ledgerId: ledgerRow?.syncId ?? ledgerId.toString(),
+        applied: result.pulled,
+      ));
+    }
+    return result.complete ? result.pulled : null;
   }
 
   /// 为"绕过 changeTracker 插入"的本地 tag / account / category / budget
@@ -187,78 +214,110 @@ extension SyncEngineHealthChecks on SyncEngine {
   /// 调这个方法 backfill 一次,再触发 sync 就能把种子标签送上云。
   ///
   /// 幂等:只对没有对应 sync_change 记录的实体补写 create。重复调用是安全的。
-  Future<int> backfillUntrackedEntities({required int ledgerId}) async {
-    final allUnpushed =
-        await changeTracker.getUnpushedChangesForLedger(ledgerId);
-    final allPushedIds =
-        <String>{}; // syncId 集合 —— unpushed 的先留着,判断"从未写过 change"用的是下面的专用查询
-    for (final c in allUnpushed) {
-      allPushedIds.add(c.entitySyncId);
-    }
-    // 用 change_tracker 的 hasAnyChangeForEntity(若有) / 直接查 local_changes 表。
-    // 这里用更稳妥的方式:对每个 entity 调 recordChange,recordChange 自身会
-    // 判断"同 entitySyncId + action 是否已经存在",不会造成重复(依赖
-    // ChangeTracker 的 upsert 语义,若没有就是直接 insert,重复的会被 unique
-    // 约束拦住 —— 重复 insert catch 住 = 无害重复)。
+  Future<int> backfillUntrackedEntities({
+    required int ledgerId,
+    bool includeGlobalEntities = true,
+    bool includeBudgets = true,
+  }) async {
     int backfilled = 0;
 
-    // Tags
-    final tags = await db.select(db.tags).get();
-    for (final tag in tags) {
-      if (tag.syncId == null || tag.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(tag.syncId)) continue;
-      try {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'tag',
-          entityId: tag.id,
-          entitySyncId: tag.syncId!,
-          action: 'create',
-        );
-        backfilled++;
-      } catch (e) {
-        // 已存在的 change 会撞唯一约束,忽略即可。
-        logger.debug('SyncEngine', 'backfill tag ${tag.syncId} skip: $e');
+    if (includeGlobalEntities) {
+      final changes = db.localChanges;
+      final rows = await (db.selectOnly(changes, distinct: true)
+            ..addColumns([changes.entitySyncId])
+            ..where(changes.entityType.isIn(['tag', 'account', 'category'])))
+          .get();
+      final existingGlobalIds = <String>{
+        for (final row in rows) row.read(changes.entitySyncId)!,
+      };
+
+      // Tags
+      final tags = await db.select(db.tags).get();
+      for (final tag in tags) {
+        if (tag.syncId == null || tag.syncId!.isEmpty) continue;
+        if (existingGlobalIds.contains(tag.syncId)) continue;
+        try {
+          await changeTracker.recordUserGlobalChange(
+            entityType: 'tag',
+            entityId: tag.id,
+            entitySyncId: tag.syncId!,
+            action: 'create',
+          );
+          backfilled++;
+        } catch (e) {
+          logger.debug('SyncEngine', 'backfill tag ${tag.syncId} skip: $e');
+        }
+      }
+
+      // Accounts
+      final accounts = await db.select(db.accounts).get();
+      for (final acc in accounts) {
+        if (acc.syncId == null || acc.syncId!.isEmpty) continue;
+        if (existingGlobalIds.contains(acc.syncId)) continue;
+        try {
+          await changeTracker.recordUserGlobalChange(
+            entityType: 'account',
+            entityId: acc.id,
+            entitySyncId: acc.syncId!,
+            action: 'create',
+          );
+          backfilled++;
+        } catch (e) {
+          logger.debug('SyncEngine', 'backfill account ${acc.syncId} skip: $e');
+        }
+      }
+
+      // Categories（按 level 升序回填，确保一级父分类先于二级子分类推送）
+      final categories = await db.select(db.categories).get()
+        ..sort((a, b) {
+          final cmp = a.level.compareTo(b.level);
+          return cmp != 0 ? cmp : a.id.compareTo(b.id);
+        });
+      for (final cat in categories) {
+        if (cat.syncId == null || cat.syncId!.isEmpty) continue;
+        if (existingGlobalIds.contains(cat.syncId)) continue;
+        try {
+          await changeTracker.recordUserGlobalChange(
+            entityType: 'category',
+            entityId: cat.id,
+            entitySyncId: cat.syncId!,
+            action: 'create',
+          );
+          backfilled++;
+        } catch (e) {
+          logger.debug('SyncEngine', 'backfill category ${cat.syncId} skip: $e');
+        }
       }
     }
 
-    // Accounts
-    final accounts = await db.select(db.accounts).get();
-    for (final acc in accounts) {
-      if (acc.syncId == null || acc.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(acc.syncId)) continue;
-      try {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'account',
-          entityId: acc.id,
-          entitySyncId: acc.syncId!,
-          action: 'create',
-        );
-        backfilled++;
-      } catch (e) {
-        logger.debug('SyncEngine', 'backfill account ${acc.syncId} skip: $e');
-      }
-    }
-
-    // Categories（按 level 升序回填，确保一级父分类先于二级子分类推送）
-    final categories = await db.select(db.categories).get()
-      ..sort((a, b) {
-        final cmp = a.level.compareTo(b.level);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    // Budgets（仅当前账本，已推、未推和拉取标记均视为已登记）
+    if (includeBudgets && ledgerId > 0) {
+      await db.transaction(() async {
+        final budgets = await _budgetsForSync(ledgerId);
+        if (budgets.isEmpty) return;
+        final changes = db.localChanges;
+        final rows = await (db.selectOnly(changes)
+              ..addColumns([changes.entitySyncId])
+              ..where(changes.entityType.equals('budget') &
+                  changes.ledgerId.equals(ledgerId)))
+            .get();
+        final existingBudgetSyncIds = <String>{
+          for (final row in rows) row.read(changes.entitySyncId)!,
+        };
+        for (final budget in budgets) {
+          final syncId = budget.syncId!;
+          if (existingBudgetSyncIds.contains(syncId)) continue;
+          await changeTracker.recordLedgerChange(
+            entityType: 'budget',
+            entityId: budget.id,
+            entitySyncId: syncId,
+            ledgerId: ledgerId,
+            action: 'create',
+          );
+          existingBudgetSyncIds.add(syncId);
+          backfilled++;
+        }
       });
-    for (final cat in categories) {
-      if (cat.syncId == null || cat.syncId!.isEmpty) continue;
-      if (allPushedIds.contains(cat.syncId)) continue;
-      try {
-        await changeTracker.recordUserGlobalChange(
-          entityType: 'category',
-          entityId: cat.id,
-          entitySyncId: cat.syncId!,
-          action: 'create',
-        );
-        backfilled++;
-      } catch (e) {
-        logger.debug('SyncEngine', 'backfill category ${cat.syncId} skip: $e');
-      }
     }
 
     logger.info('SyncEngine',

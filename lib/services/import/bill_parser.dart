@@ -1,5 +1,8 @@
 /// 账单解析器抽象接口
 abstract class BillParser {
+  /// 自动映射与入账共用的转账类型，匹配前去掉首尾空白并转为小写。
+  static const transferTypes = {'转账', '轉帳', 'transfer'};
+
   /// 解析器名称
   String get name;
 
@@ -7,9 +10,11 @@ abstract class BillParser {
   /// 返回表头行索引，如果未找到返回 -1
   int findHeaderRow(List<List<String>> rows);
 
-  /// 自动映射列到字段
-  /// 返回列索引到字段名的映射
-  Map<String, int> mapColumns(List<String> headerRow);
+  /// 返回字段名到列索引的映射。表头有歧义时可参考表头之后的数据行。
+  Map<String, int> mapColumns(
+    List<String> headerRow, {
+    Iterable<List<String>> dataRows = const [],
+  });
 
   /// 解析单行数据
   /// 返回解析后的交易数据 Map

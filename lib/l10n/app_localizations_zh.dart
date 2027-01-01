@@ -419,6 +419,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingInProgress => '正在录音...';
 
   @override
+  String get voiceRecordingPreview => '云端转写预览';
+
+  @override
+  String get voiceRecordingReleaseButton => '松手结束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按钮开始录音';
+
+  @override
+  String get voiceRecordingHoldHint => '松手后自动识别';
+
+  @override
   String get voiceRecordingProcessing => '正在识别...';
 
   @override
@@ -471,7 +483,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingNoSpeech => '未检测到语音输入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 说话';
+  String get voiceRecordingHoldToTalk => '按住说话';
 
   @override
   String get voiceRecordingReleaseToFinish => '松手结束录音';
@@ -5230,10 +5242,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → AI 设置」中配置';
 
   @override
-  String get smartBillingAutoTags => '自动关联标签';
+  String get smartBillingAutoTags => '添加记账方式标签';
 
   @override
-  String get smartBillingAutoTagsDesc => '智能记账时自动根据分类关联常用标签';
+  String get smartBillingAutoTagsDesc => '添加「AI记账」「图片记账」等标签。关闭后仍保留 AI 识别出的标签。';
 
   @override
   String get smartBillingAutoAttachment => '自动添加附件';
@@ -13282,6 +13294,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingInProgress => '正在錄音...';
 
   @override
+  String get voiceRecordingPreview => '雲端轉寫預覽';
+
+  @override
+  String get voiceRecordingReleaseButton => '鬆手結束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按鈕開始錄音';
+
+  @override
+  String get voiceRecordingHoldHint => '鬆手後自動辨識';
+
+  @override
   String get voiceRecordingProcessing => '正在識別...';
 
   @override
@@ -13334,7 +13358,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingNoSpeech => '未檢測到語音輸入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 說話';
+  String get voiceRecordingHoldToTalk => '按住說話';
 
   @override
   String get voiceRecordingReleaseToFinish => '鬆手結束錄音';
@@ -18093,10 +18117,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → AI 設定」中配置';
 
   @override
-  String get smartBillingAutoTags => '自動關聯標籤';
+  String get smartBillingAutoTags => '加入記帳方式標籤';
 
   @override
-  String get smartBillingAutoTagsDesc => '智慧記帳時自動根據分類關聯常用標籤';
+  String get smartBillingAutoTagsDesc => '加入「AI 記帳」「圖片記帳」等標籤。關閉後仍保留 AI 辨識出的標籤。';
 
   @override
   String get smartBillingAutoAttachment => '自動新增附件';

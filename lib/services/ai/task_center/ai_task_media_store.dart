@@ -128,18 +128,32 @@ class AiTaskMediaStore {
   }
 
   /// 回收孤儿目录（数据库里不再存在或已终态的无引用暂存目录）。
-  Future<void> cleanupOrphanDirs(Set<String> protectedTaskIds) async {
+  ///
+  /// 当传入 [resolveProtectedTaskIds] 时，先枚举磁盘目录再解析受保护 ID 集合，
+  /// 避免「先查受保护集合 → 并发入队新建目录 → 枚举磁盘误删新目录」的竞态。
+  Future<void> cleanupOrphanDirs(
+    Set<String> protectedTaskIds, {
+    Future<Set<String>> Function()? resolveProtectedTaskIds,
+  }) async {
     final root = await rootDir();
     if (!await root.exists()) return;
+    final candidates = <Directory>[];
     await for (final entity in root.list(followLinks: false)) {
       if (entity is Directory) {
-        final name = p.basename(entity.path);
-        if (protectedTaskIds.contains(name)) continue;
-        try {
-          await entity.delete(recursive: true);
-        } catch (e) {
-          logger.debug(_tag, '清理孤儿任务目录失败(忽略): $name, $e');
-        }
+        candidates.add(entity);
+      }
+    }
+    if (candidates.isEmpty) return;
+    final effectiveProtected = resolveProtectedTaskIds == null
+        ? protectedTaskIds
+        : {...protectedTaskIds, ...await resolveProtectedTaskIds()};
+    for (final dir in candidates) {
+      final name = p.basename(dir.path);
+      if (effectiveProtected.contains(name)) continue;
+      try {
+        await dir.delete(recursive: true);
+      } catch (e) {
+        logger.debug(_tag, '清理孤儿任务目录失败(忽略): $name, $e');
       }
     }
   }

@@ -248,7 +248,7 @@ final aiChatTextModelConfiguredProvider =
     FutureProvider.autoDispose<bool>((ref) async {
   ref.watch(aiCapabilityBindingRefreshProvider);
   ref.watch(aiProviderListForCapabilityRefreshProvider);
-  ref.watch(aiOnDeviceModelPhaseProvider);
+  ref.watch(aiOnDeviceModelPhasesProvider);
   ref.watch(aiPrivacyConsentProvider);
   if (!await AIProviderManager.isSceneConfigured(AICapabilityType.chat)) {
     return false;

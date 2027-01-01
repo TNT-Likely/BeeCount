@@ -41,6 +41,8 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
 
   /// 音频文件（可选，用于GLM-4语音识别）
   final File? audioFile;
+  final String baseUrl;
+  final CancelToken? cancelToken;
 
   late final Dio _dio;
 
@@ -59,6 +61,8 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
     this.temperature = 0.1,
     this.imageFile,
     this.audioFile,
+    this.baseUrl = 'https://open.bigmodel.cn/api/paas/v4',
+    this.cancelToken,
     this.connectTimeout = const Duration(seconds: 30),
     this.receiveTimeout = const Duration(seconds: 60),
     this.sendTimeout = const Duration(seconds: 60),
@@ -122,7 +126,8 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
       print('🔍 [GLM] 请求: model=$model, messages=${simplifiedMessages.length}条, temperature=$temperature');
 
       final response = await _dio.post(
-        'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+        '$baseUrl/chat/completions',
+        cancelToken: cancelToken,
         options: Options(headers: {
           'Authorization': 'Bearer $apiKey',
           'Content-Type': 'application/json',
@@ -134,7 +139,10 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
         },
       );
 
-      print('📦 [GLM] 响应数据: ${jsonEncode(response.data)}');
+      // 语音包含用户口述内容，录音预览及正式转写都不输出响应正文。
+      if (audioFile == null) {
+        print('📦 [GLM] 响应数据: ${jsonEncode(response.data)}');
+      }
 
       final content = response.data['choices'][0]['message']['content'];
       final tokens = response.data['usage']['total_tokens'];
@@ -150,7 +158,7 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
       );
     } on DioException catch (e) {
       print('❌ [GLM] DioException: ${e.type} - ${e.message}');
-      if (e.response != null) {
+      if (audioFile == null && e.response != null) {
         print('❌ [GLM] 响应状态码: ${e.response?.statusCode}');
         print('❌ [GLM] 响应数据: ${e.response?.data}');
       }
@@ -193,7 +201,6 @@ class ZhipuGLMProvider implements AIProvider<String, String> {
   /// 准备消息内容（支持图片和音频上传）
   Future<dynamic> _prepareMessageContent(String text) async {
     print('📝 [GLM] 准备消息内容，文本长度: ${text.length}');
-    print('📝 [GLM] 音频文件: ${audioFile?.path ?? "无"}');
     print('📝 [GLM] 图片文件: ${imageFile?.path ?? "无"}');
 
     final List<Map<String, dynamic>> content = [];

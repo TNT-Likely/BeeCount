@@ -264,6 +264,7 @@ class AIServiceProviderConfig {
 
   static AIServiceProviderConfig onDevice(
     String model, {
+    Iterable<String> additionalModels = const [],
     bool vision = false,
     String audioModel = '',
   }) =>
@@ -275,10 +276,10 @@ class AIServiceProviderConfig {
         audioModel: audioModel,
         protocol: AIProviderProtocol.onDevice,
         savedModels: [
-          if (model.isNotEmpty)
+          for (final name
+              in [model, ...additionalModels].where((id) => id.isNotEmpty))
             AIModelEntry(
-              id: model,
-              displayName: model,
+              id: name,
               capabilities: {
                 AIModelCapability.text,
                 AIModelCapability.chatTools,

@@ -9,6 +9,7 @@ class RecordingProgressCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
+    this.descriptionMaxLines,
     required this.mark,
     required this.contextLabel,
     this.contextIcon = const BeeLineIcon('Image', size: 12),
@@ -17,6 +18,7 @@ class RecordingProgressCard extends StatelessWidget {
     this.footer,
   });
   final String title, description, contextLabel;
+  final int? descriptionMaxLines;
   final Widget mark, contextIcon;
   final String? waitHint;
   final double? progress;
@@ -58,6 +60,10 @@ class RecordingProgressCard extends StatelessWidget {
                               fontWeight: FontWeight.w600))),
                   const SizedBox(height: 8),
                   Text(description,
+                      maxLines: descriptionMaxLines,
+                      overflow: descriptionMaxLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 12, height: 1.7, color: theme.hintColor)),

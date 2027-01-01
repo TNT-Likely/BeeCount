@@ -128,7 +128,12 @@ class SearchResults extends ConsumerWidget {
       const SizedBox(height: 12),
     ]);
     return ListView.builder(
-        padding: const EdgeInsets.fromLTRB(17, 0, 17, 24),
+        padding: EdgeInsets.fromLTRB(
+          17,
+          0,
+          17,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: c.results.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) return header;

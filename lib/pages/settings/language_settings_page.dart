@@ -44,7 +44,10 @@ class _LanguageSettingsPageState extends ConsumerState<LanguageSettingsPage> {
         body: Column(children: [
       BeePageHeader(title: l.languageTitle, leading: const BackButton()),
       Expanded(
-          child: ListView(padding: const EdgeInsets.all(17), children: [
+          child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
+              children: [
         BeeSurface(
             padding: const EdgeInsets.all(7),
             child: Column(children: [

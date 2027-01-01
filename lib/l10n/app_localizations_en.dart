@@ -419,6 +419,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordingInProgress => 'Recording...';
 
   @override
+  String get voiceRecordingPreview => 'Cloud transcription preview';
+
+  @override
+  String get voiceRecordingReleaseButton => 'Release';
+
+  @override
+  String get voiceRecordingHoldWaiting => 'Hold the button below to start recording';
+
+  @override
+  String get voiceRecordingHoldHint => 'Release to recognize speech';
+
+  @override
   String get voiceRecordingProcessing => 'Recognizing...';
 
   @override
@@ -5242,10 +5254,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartBillingAIRequired => 'Voice billing requires an AI speech service. Set it up in \"Me → AI Settings\" first.';
 
   @override
-  String get smartBillingAutoTags => 'Auto-associate Tags';
+  String get smartBillingAutoTags => 'Add entry method tags';
 
   @override
-  String get smartBillingAutoTagsDesc => 'Automatically associate frequently used tags based on category';
+  String get smartBillingAutoTagsDesc => 'Add tags such as “AI” and “Image”. Turning this off keeps tags recognized by AI.';
 
   @override
   String get smartBillingAutoAttachment => 'Auto-add Attachment';

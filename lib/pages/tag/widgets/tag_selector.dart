@@ -132,9 +132,9 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
             )));
   }
 
-  Future<void> _createNewTag() async {
-    final tag = await Navigator.push<Tag>(
-        context, MaterialPageRoute(builder: (_) => const TagEditPage()));
+  Future<void> _createNewTag(String query) async {
+    final tag = await Navigator.push<Tag>(context,
+        MaterialPageRoute(builder: (_) => TagEditPage(initialName: query)));
     if (!mounted) return;
     if (tag != null) setState(() => _selectedIds.add(tag.id));
     ref.read(tagListRefreshProvider.notifier).state++;

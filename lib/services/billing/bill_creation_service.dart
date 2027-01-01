@@ -209,20 +209,15 @@ class BillCreationService {
       currencyCode: txCurrency,
     );
 
-    // 6. 自动标签:受「智能记账自动关联标签」开关控制(默认开启,关闭后不挂任何标签)。
-    //    与账户功能开关一致直接读 prefs;入参 autoAddTags 作为代码级强制开关,二者取「与」。
-    if (autoAddTags) {
-      final prefs = await SharedPreferences.getInstance();
-      final autoTagsEnabled = prefs.getBool('smartBillingAutoTags') ?? true;
-      if (autoTagsEnabled) {
-        await _addTags(
-          transactionId,
-          billingTypes: billingTypes,
-          customTagNames: customTagNames ?? bill.tags,
-          l10n: l10n,
-        );
-      }
-    }
+    // 6. 调用方可禁用全部标签，用户偏好只控制记账方式标签。
+    final addedTags = autoAddTags
+        ? await _addTags(
+            transactionId,
+            billingTypes: billingTypes,
+            customTagNames: customTagNames ?? bill.tags,
+            l10n: l10n,
+          )
+        : const <String>{};
 
     // 7. 汇总日志
     final categoryName = category?.name;
@@ -230,16 +225,12 @@ class BillCreationService {
     final typeStr = transactionType == 'income'
         ? '收入'
         : (transactionType == 'transfer' ? '转账' : '支出');
-    final tagSources = <String>[
-      ...?billingTypes,
-      ...?(customTagNames ?? bill.tags),
-    ];
     logger.info(
       _tag,
       '[自动记账] 成功 | ID:$transactionId | ${amount.abs()}元 | $typeStr | '
       '分类:${categoryName ?? '未设置'} | 账户:${accountName ?? '未设置'} | '
       '时间:${_formatDateTime(happenedAt)} | 备注:${bill.note ?? '无'} | '
-      '标签:${tagSources.isNotEmpty ? tagSources.join(',') : '无'}',
+      '标签:${addedTags.isNotEmpty ? addedTags.join(',') : '无'}',
     );
 
     return transactionId;
@@ -694,23 +685,21 @@ class BillCreationService {
   }
 
   /// 自动添加标签(记账方式 + 自定义)
-  Future<void> _addTags(
+  Future<Set<String>> _addTags(
     int transactionId, {
     List<String>? billingTypes,
     List<String>? customTagNames,
     AppLocalizations? l10n,
   }) async {
     try {
-      final names = <String>{};
-      if (billingTypes != null && billingTypes.isNotEmpty && l10n != null) {
-        names.addAll(TagSeedService.getBillingTagNames(billingTypes, l10n));
-      }
-      if (customTagNames != null && customTagNames.isNotEmpty) {
-        names.addAll(customTagNames
-            .map((n) => n.trim())
-            .where((n) => n.isNotEmpty));
-      }
-      if (names.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      final addSourceTags = prefs.getBool('smartBillingAutoTags') ?? true;
+      final names = <String>{
+        if (addSourceTags && billingTypes != null && l10n != null)
+          ...TagSeedService.getBillingTagNames(billingTypes, l10n),
+        if (customTagNames != null)
+          ...customTagNames.map((n) => n.trim()).where((n) => n.isNotEmpty),
+      };
 
       final tagIds = <int>[];
       for (final name in names) {
@@ -727,8 +716,10 @@ class BillCreationService {
         await repo.addTagsToTransaction(
             transactionId: transactionId, tagIds: tagIds);
       }
+      return names;
     } catch (e, st) {
       logger.error(_tag, '[标签] 添加失败', e, st);
+      return const {};
     }
   }
 

@@ -789,7 +789,7 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                         confirmLabel: '使用所选标签',
                         countLabel: (n) => '已选 $n 个标签',
                         emptyLabel: '没有匹配标签',
-                        onCreate: () => record('新建标签'),
+                        onCreate: (_) => record('新建标签'),
                         createLabel: '新建标签',
                         onConfirm: (v) {
                           setState(() => tags = v);

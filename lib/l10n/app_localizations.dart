@@ -822,6 +822,30 @@ abstract class AppLocalizations {
   /// **'Recording...'**
   String get voiceRecordingInProgress;
 
+  /// No description provided for @voiceRecordingPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud transcription preview'**
+  String get voiceRecordingPreview;
+
+  /// No description provided for @voiceRecordingReleaseButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get voiceRecordingReleaseButton;
+
+  /// No description provided for @voiceRecordingHoldWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the button below to start recording'**
+  String get voiceRecordingHoldWaiting;
+
+  /// No description provided for @voiceRecordingHoldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to recognize speech'**
+  String get voiceRecordingHoldHint;
+
   /// No description provided for @voiceRecordingProcessing.
   ///
   /// In en, this message translates to:
@@ -9903,13 +9927,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingAutoTags.
   ///
   /// In en, this message translates to:
-  /// **'Auto-associate Tags'**
+  /// **'Add entry method tags'**
   String get smartBillingAutoTags;
 
   /// No description provided for @smartBillingAutoTagsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Automatically associate frequently used tags based on category'**
+  /// **'Add tags such as “AI” and “Image”. Turning this off keeps tags recognized by AI.'**
   String get smartBillingAutoTagsDesc;
 
   /// No description provided for @smartBillingAutoAttachment.

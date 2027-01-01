@@ -455,15 +455,8 @@ extension SyncEngineSerializationExt on SyncEngine {
       final accounts = {
         for (final a in await db.select(db.accounts).get()) a.id: a
       };
-      final budgets = await (db.select(db.budgets)
-            ..where((b) => b.ledgerId.equals(ledger.id)))
-          .get();
-      for (final budget in budgets) {
-        final key = budget.syncId ?? _uuid.v4();
-        if (budget.syncId == null) {
-          await (db.update(db.budgets)..where((b) => b.id.equals(budget.id)))
-              .write(BudgetsCompanion(syncId: d.Value(key)));
-        }
+      for (final budget in await _budgetsForSync(ledger.id)) {
+        final key = budget.syncId!;
         await stage([
           (
             id: budget.id,
@@ -587,6 +580,41 @@ extension SyncEngineSerializationExt on SyncEngine {
     return outcome;
   }
 
+  /// 在调用方的本地事务内重新核对角色，避免拉取期间权限已变。
+  /// 补登记、快照及逐条推送使用同一份预算 ID。
+  Future<List<Budget>> _budgetsForSync(int ledgerId) async {
+    final ledger = await (db.select(db.ledgers)
+          ..where((l) => l.id.equals(ledgerId)))
+        .getSingleOrNull();
+    if (ledger == null || (ledger.isShared && ledger.myRole != 'owner')) {
+      return const [];
+    }
+    final rows = await (db.select(db.budgets)
+          ..where((b) => b.ledgerId.equals(ledgerId))
+          ..orderBy([
+            (b) => d.OrderingTerm.desc(b.syncId),
+            (b) => d.OrderingTerm.desc(b.id),
+          ]))
+        .get();
+    final result = <Budget>[];
+    final categories = <int>{};
+    for (final row in rows) {
+      final duplicate = row.type == 'category' &&
+          row.categoryId != null &&
+          !categories.add(row.categoryId!);
+      if (row.syncId?.isNotEmpty == true) {
+        result.add(row);
+      } else if (!duplicate) {
+        // 同类中无 ID 的旧副本只留在本机，防止新 UUID 排在有效预算之前。
+        final key = _uuid.v4();
+        await (db.update(db.budgets)..where((b) => b.id.equals(row.id)))
+            .write(BudgetsCompanion(syncId: d.Value(key)));
+        result.add(row.copyWith(syncId: d.Value(key)));
+      }
+    }
+    return result..sort((a, b) => a.id.compareTo(b.id));
+  }
+
   Future<String> _exportLedgerJson(Ledger ledger) async {
     final transactions = await (db.select(db.transactions)
           ..where((t) => t.ledgerId.equals(ledger.id))
@@ -634,6 +662,8 @@ extension SyncEngineSerializationExt on SyncEngine {
       ));
     }
 
+    final budgets = await db.transaction(() => _budgetsForSync(ledger.id));
+
     return jsonEncode({
       'version': 6,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
@@ -664,6 +694,12 @@ extension SyncEngineSerializationExt on SyncEngine {
             parentName: parentName, parentSyncId: parentSyncId);
       }).toList(),
       'tags': tags.map((t) => EntitySerializer.serializeTag(t)).toList(),
+      'budgets': [
+        for (final budget in budgets)
+          EntitySerializer.serializeBudget(budget,
+              ledgerSyncId: ledger.syncId,
+              categorySyncId: categoriesById[budget.categoryId]?.syncId),
+      ],
       'items': items,
     });
   }

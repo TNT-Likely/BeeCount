@@ -241,10 +241,10 @@ final aiResolvedSceneSelectionProvider =
     switch (scene) {
       case AICapabilityType.chat:
       case AICapabilityType.text:
-        ref.watch(aiOnDeviceModelPhaseProvider);
+        ref.watch(aiOnDeviceModelPhasesProvider);
       case AICapabilityType.vision:
-        ref.watch(aiOnDeviceModelPhaseProvider);
-        ref.watch(aiOnDeviceVisionPhaseProvider);
+        ref.watch(aiOnDeviceModelPhasesProvider);
+        ref.watch(aiOnDeviceVisionPhasesProvider);
       case AICapabilityType.speech:
         ref.watch(aiOnDeviceSpeechPhaseProvider);
     }
@@ -258,7 +258,7 @@ final aiSpeechPipelineInfoProvider =
   ref.watch(aiDomesticOnlyProvider);
   ref.watch(aiCapabilityBindingRefreshProvider);
   ref.watch(aiProviderListForCapabilityRefreshProvider);
-  ref.watch(aiOnDeviceModelPhaseProvider);
+  ref.watch(aiOnDeviceModelPhasesProvider);
   ref.watch(aiOnDeviceSpeechPhaseProvider);
   return AIProviderManager.resolveSpeechPipeline();
 });
@@ -272,11 +272,18 @@ final aiLegacyUnavailableProvidersProvider =
   return AIProviderManager.getLegacyUnavailableProviders();
 });
 
-final aiOnDeviceModelPhaseProvider = Provider<OnDeviceModelPhase>(
-    (ref) => _watchModelPhase(ref, OnDeviceModel.shared));
+final aiOnDeviceModelPhasesProvider =
+    Provider<Map<String, OnDeviceModelPhase>>((ref) => {
+          for (final model in OnDeviceModel.models)
+            model.name: _watchModelPhase(ref, model),
+        });
 
-final aiOnDeviceVisionPhaseProvider = Provider<OnDeviceModelPhase>(
-    (ref) => _watchModelPhase(ref, OnDeviceModel.visionProjector));
+final aiOnDeviceVisionPhasesProvider =
+    Provider<Map<String, OnDeviceModelPhase>>((ref) => {
+          for (final model in OnDeviceModel.models)
+            if (model.projector case final projector?)
+              model.name: _watchModelPhase(ref, projector),
+        });
 
 final aiOnDeviceSpeechPhaseProvider = Provider<OnDeviceModelPhase>(
     (ref) => _watchModelPhase(ref, OnDeviceModel.speechModel));

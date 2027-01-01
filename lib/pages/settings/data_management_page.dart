@@ -72,7 +72,8 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
           title: l.dataManagementPageTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
-              padding: const EdgeInsets.fromLTRB(17, 8, 17, 24),
+              padding: EdgeInsets.fromLTRB(
+                  17, 8, 17, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
             Text(l.dataManagementAttachmentHint,
                 style: TextStyle(
