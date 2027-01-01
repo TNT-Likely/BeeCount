@@ -59,6 +59,7 @@ class AiTaskQueueService {
   final Map<String, Completer<AiTaskWithDrafts?>> _waiters = {};
   final Set<String> _waitersWantingForegroundToast = {};
   final Set<String> _cancelledIds = {};
+  final Set<String> _stagingTaskIds = {};
   final StreamController<AiTaskToastEvent> _toastController =
       StreamController<AiTaskToastEvent>.broadcast();
 
@@ -115,26 +116,35 @@ class AiTaskQueueService {
         status: Value(AiDraftStatus.pending),
       ));
 
-      // 2. 恢复异常中断的 running 任务
+      // 2. 恢复异常中断的 running 任务（跳过当前进程冷启动抢先入队并正在执行的任务）
+      final runningBefore = _runningTaskId;
       final stuck = await (_db.select(_db.aiRecognitionTasks)
             ..where((t) => t.status.equals(AiTaskStatus.running)))
           .get();
       for (final task in stuck) {
+        if (task.id == runningBefore || task.id == _runningTaskId) continue;
         final nextRetries = task.retryCount + 1;
         if (nextRetries <= maxAutoRetries) {
-          await (_db.update(_db.aiRecognitionTasks)
-                ..where((t) => t.id.equals(task.id)))
+          final updated = await (_db.update(_db.aiRecognitionTasks)
+                ..where((t) =>
+                    t.id.equals(task.id) &
+                    t.status.equals(AiTaskStatus.running)))
               .write(AiRecognitionTasksCompanion(
             status: const Value(AiTaskStatus.queued),
             stage: const Value(null),
             retryCount: Value(nextRetries),
             updatedAt: Value(now),
           ));
-          logger.info(_tag, '冷启动恢复中断任务回队列: ${task.id} (retry=$nextRetries)');
+          if (updated > 0) {
+            logger.info(
+                _tag, '冷启动恢复中断任务回队列: ${task.id} (retry=$nextRetries)');
+          }
         } else {
           final l10n = _l10nResolver();
-          await (_db.update(_db.aiRecognitionTasks)
-                ..where((t) => t.id.equals(task.id)))
+          final updated = await (_db.update(_db.aiRecognitionTasks)
+                ..where((t) =>
+                    t.id.equals(task.id) &
+                    t.status.equals(AiTaskStatus.running)))
               .write(AiRecognitionTasksCompanion(
             status: const Value(AiTaskStatus.failed),
             stage: const Value(null),
@@ -143,7 +153,9 @@ class AiTaskQueueService {
             finishedAt: Value(now),
             updatedAt: Value(now),
           ));
-          logger.warning(_tag, '中断任务超过重试上限，标记失败: ${task.id}');
+          if (updated > 0) {
+            logger.warning(_tag, '中断任务超过重试上限，标记失败: ${task.id}');
+          }
         }
       }
 
@@ -163,12 +175,15 @@ class AiTaskQueueService {
     _kickWorker();
   }
 
-  /// 返回当前所有受保护（活跃/待确认/异常可重跑）任务的 ID 集合，供存储清理防护。
+  /// 返回当前所有受保护（活跃/待确认/异常可重跑/正在暂存落盘）任务的 ID 集合，供存储清理防护。
   Future<Set<String>> protectedMediaTaskIds() async {
+    final stagingBefore = Set<String>.of(_stagingTaskIds);
     final rows = await _db.select(_db.aiRecognitionTasks).get();
     return {
+      ...stagingBefore,
       for (final row in rows)
         if (AiTaskStatus.protectsMedia(row.status)) row.id,
+      ..._stagingTaskIds,
     };
   }
 
@@ -195,8 +210,10 @@ class AiTaskQueueService {
             .go();
         await _mediaStore.deleteTaskDir(task.id);
       }
-      final protected = await protectedMediaTaskIds();
-      await _mediaStore.cleanupOrphanDirs(protected);
+      await _mediaStore.cleanupOrphanDirs(
+        const {},
+        resolveProtectedTaskIds: protectedMediaTaskIds,
+      );
     } catch (e) {
       logger.debug(_tag, '清理过期 AI 任务失败(忽略): $e');
     }
@@ -218,31 +235,39 @@ class AiTaskQueueService {
     required bool keepOriginal,
   }) async {
     final id = _uuid.v4();
-    final staged = await _mediaStore.stageImage(
-      taskId: id,
-      originalFile: originalFile,
-      recognitionFile: recognitionFile,
-    );
-    final now = _now();
-    await _db.into(_db.aiRecognitionTasks).insert(
-          AiRecognitionTasksCompanion.insert(
-            id: id,
-            sourceType: sourceType,
-            status: AiTaskStatus.queued,
-            landingMode: reviewBeforeSave
-                ? AiTaskLandingMode.review
-                : AiTaskLandingMode.autoBook,
-            targetLedgerId: ledgerId,
-            targetLedgerName: Value(ledgerName),
-            autoAddAttachment: Value(autoAddAttachment),
-            keepOriginal: Value(keepOriginal),
-            stagedMediaPath: Value(staged.originalPath),
-            recognitionMediaPath: Value(staged.recognitionPath),
-            billingTypesJson: Value(jsonEncode(billingTypes)),
-            createdAt: Value(now),
-            updatedAt: Value(now),
-          ),
-        );
+    _stagingTaskIds.add(id);
+    try {
+      final staged = await _mediaStore.stageImage(
+        taskId: id,
+        originalFile: originalFile,
+        recognitionFile: recognitionFile,
+      );
+      final now = _now();
+      await _db.into(_db.aiRecognitionTasks).insert(
+            AiRecognitionTasksCompanion.insert(
+              id: id,
+              sourceType: sourceType,
+              status: AiTaskStatus.queued,
+              landingMode: reviewBeforeSave
+                  ? AiTaskLandingMode.review
+                  : AiTaskLandingMode.autoBook,
+              targetLedgerId: ledgerId,
+              targetLedgerName: Value(ledgerName),
+              autoAddAttachment: Value(autoAddAttachment),
+              keepOriginal: Value(keepOriginal),
+              stagedMediaPath: Value(staged.originalPath),
+              recognitionMediaPath: Value(staged.recognitionPath),
+              billingTypesJson: Value(jsonEncode(billingTypes)),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+    } catch (_) {
+      await _mediaStore.deleteTaskDir(id);
+      rethrow;
+    } finally {
+      _stagingTaskIds.remove(id);
+    }
     logger.info(_tag,
         '图片任务入队: id=$id, source=$sourceType, landing=${reviewBeforeSave ? "review" : "auto_book"}');
     _kickWorker();
@@ -257,29 +282,37 @@ class AiTaskQueueService {
     required bool reviewBeforeSave,
   }) async {
     final id = _uuid.v4();
-    final stagedPath = await _mediaStore.stageAudio(
-      taskId: id,
-      audioFile: audioFile,
-    );
-    final now = _now();
-    await _db.into(_db.aiRecognitionTasks).insert(
-          AiRecognitionTasksCompanion.insert(
-            id: id,
-            sourceType: AiTaskSourceType.voice,
-            status: AiTaskStatus.queued,
-            landingMode: reviewBeforeSave
-                ? AiTaskLandingMode.review
-                : AiTaskLandingMode.autoBook,
-            targetLedgerId: ledgerId,
-            targetLedgerName: Value(ledgerName),
-            autoAddAttachment: const Value(false),
-            keepOriginal: const Value(false),
-            stagedMediaPath: Value(stagedPath),
-            billingTypesJson: Value(jsonEncode(billingTypes)),
-            createdAt: Value(now),
-            updatedAt: Value(now),
-          ),
-        );
+    _stagingTaskIds.add(id);
+    try {
+      final stagedPath = await _mediaStore.stageAudio(
+        taskId: id,
+        audioFile: audioFile,
+      );
+      final now = _now();
+      await _db.into(_db.aiRecognitionTasks).insert(
+            AiRecognitionTasksCompanion.insert(
+              id: id,
+              sourceType: AiTaskSourceType.voice,
+              status: AiTaskStatus.queued,
+              landingMode: reviewBeforeSave
+                  ? AiTaskLandingMode.review
+                  : AiTaskLandingMode.autoBook,
+              targetLedgerId: ledgerId,
+              targetLedgerName: Value(ledgerName),
+              autoAddAttachment: const Value(false),
+              keepOriginal: const Value(false),
+              stagedMediaPath: Value(stagedPath),
+              billingTypesJson: Value(jsonEncode(billingTypes)),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+    } catch (_) {
+      await _mediaStore.deleteTaskDir(id);
+      rethrow;
+    } finally {
+      _stagingTaskIds.remove(id);
+    }
     logger.info(_tag,
         '语音任务入队: id=$id, landing=${reviewBeforeSave ? "review" : "auto_book"}');
     _kickWorker();
