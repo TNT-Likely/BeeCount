@@ -456,6 +456,83 @@ void main() {
       expect(legacy.matchesLedger('L1'), isFalse);
     });
 
+    test('同名标签导致两本账的修改一起回滚，重试保留原因，明确标签后才恢复', () async {
+      for (final id in ['travel', 'daily']) {
+        await db
+            .into(db.ledgers)
+            .insert(LedgersCompanion.insert(name: id, syncId: Value(id)));
+      }
+
+      void edit(String book, int amount, {bool withTagId = false}) {
+        provider
+            .pushFakeChange(ledgerId: book, entitySyncId: 'tx-$book', payload: {
+          'type': 'expense',
+          'amount': amount,
+          'happenedAt': '2027-01-01T02:00:00Z',
+          if (book == 'daily') 'tags': 'private-tag',
+          if (book == 'daily') 'tagIds': [if (withTagId) 'tag-b'],
+        });
+      }
+
+      void history() {
+        for (final id in ['tag-a', 'tag-b']) {
+          provider.pushFakeChange(
+              ledgerId: '__user_global__',
+              entityType: 'tag',
+              entitySyncId: id,
+              payload: {'syncId': id, 'name': 'private-tag'});
+        }
+        edit('travel', 10);
+        edit('daily', 20, withTagId: true);
+      }
+
+      Future<void> checkBooks(int travel, int daily) async {
+        final rows = await db.select(db.transactions).get();
+        expect(rows, hasLength(2));
+        expect({for (final tx in rows) tx.syncId: tx.amount},
+            {'tx-travel': travel, 'tx-daily': daily});
+        final tags = await db.select(db.tags).get();
+        expect(tags.map((t) => t.syncId), unorderedEquals(['tag-a', 'tag-b']));
+        expect(tags.map((t) => t.name), everyElement('private-tag'));
+        final link = await db.select(db.transactionTags).getSingle();
+        expect(link.transactionId,
+            rows.singleWhere((t) => t.syncId == 'tx-daily').id);
+        expect(link.tagId, tags.singleWhere((t) => t.syncId == 'tag-b').id);
+      }
+
+      history();
+      expect(await engine.pull(''), 4);
+      expect(await engine.appCursor.readBlock(), isNull);
+      await checkBooks(10, 20);
+
+      edit('travel', 11);
+      edit('daily', 22); // 只带名称，无法确定是哪个标签。
+      for (var attempt = 0; attempt < 2; attempt++) {
+        expect(await engine.pull(''), 0);
+        expect(provider.pullCalls.last.since, 4);
+        final cursor = AppCursorStore(provider);
+        expect(await cursor.read(), 4);
+        final block = (await cursor.readBlock())!;
+        expect(block.reason, PullBlockReason.multipleMatches);
+        expect(block.field, PullBlockField.tags);
+        expect(block.matchesLedger('daily'), isTrue);
+        expect(block.matchesLedger('travel'), isFalse);
+        expect(block.transactionAt?.toUtc(), DateTime.utc(2027, 1, 1, 2));
+        await checkBooks(10, 20);
+      }
+
+      // 只替换测试响应中的失败页，不清本地数据，也不跳过任何变更。
+      provider.reset();
+      history();
+      edit('travel', 11);
+      edit('daily', 22, withTagId: true);
+      expect(await engine.pull(''), 2);
+      expect(provider.pullCalls.single.since, 4);
+      expect(await engine.appCursor.read(), 6);
+      expect(await engine.appCursor.readBlock(), isNull);
+      await checkBooks(11, 22);
+    });
+
     test('按名称查到多个分类仍整页回滚，只标明分类，不归因为标签', () async {
       await db.into(db.ledgers).insert(
           LedgersCompanion.insert(name: 'L', syncId: const Value('L1')));
