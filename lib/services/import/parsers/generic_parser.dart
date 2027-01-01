@@ -63,13 +63,28 @@ class GenericBillParser implements BillParser {
       }
     }
 
-    // 旧表用 Tag 作分类，混合账单也可能包含转出、转入账户列。
-    // 只有另有明确分类列或能确认整表都是转账时，才改作标签。
+    // 微信的「收/支」表示方向，「交易类型」才可作分类。通用表若没有
+    // 单独的方向列，则按类型读取，避免把收入当分类并默认记成支出。
+    final transactionType = mapping.remove('transaction_type');
+    if (transactionType != null) {
+      mapping[mapping.containsKey('type') ? 'category' : 'type'] ??=
+          transactionType;
+    }
+
+    // 旧表用 Tag 作分类，Tags 作标签。整列空白的 Category 不能挤掉旧分类。
     final tag = mapping.remove('tag');
     if (tag != null) {
-      final asTags =
-          mapping.containsKey('category') || _isTransferOnly(mapping, dataRows);
-      mapping[asTags ? 'tags' : 'category'] ??= tag;
+      final category = mapping['category'];
+      if (category != null &&
+          mapping.containsKey('tags') &&
+          dataRows.isNotEmpty &&
+          dataRows.every((row) =>
+              category >= row.length || row[category].trim().isEmpty)) {
+        mapping['category'] = tag;
+      } else {
+        final asTags = category != null || _isTransferOnly(mapping, dataRows);
+        mapping[asTags ? 'tags' : 'category'] ??= tag;
+      }
     }
     return mapping;
   }
@@ -159,7 +174,6 @@ class GenericBillParser implements BillParser {
     if (_containsAny(s, ['币种', '幣種', '货币', '貨幣'])) {
       return 'currency';
     }
-    // 先匹配"交易类型"等更具体的分类字段（避免被"类型"匹配为type）
     // 优先匹配二级分类相关字段（注意：必须先匹配更长的字符串，避免被短字符串提前匹配）
     if (_containsAny(s, [
       '二级分类',
@@ -173,8 +187,7 @@ class GenericBillParser implements BillParser {
     ])) {
       return 'sub_category';
     }
-    if (_containsAny(
-        s, ['分类', '分類', '类别', '類別', '账目名称', '帳目名稱', '科目', '交易类型', '交易類型'])) {
+    if (_containsAny(s, ['分类', '分類', '类别', '類別', '账目名称', '帳目名稱', '科目'])) {
       return 'category';
     }
     // 标签匹配（注意：不要和分类混淆，"标签"单独作为tags字段）
@@ -184,6 +197,9 @@ class GenericBillParser implements BillParser {
     // 附件匹配
     if (noSpace == 'attachments' || _containsAny(s, ['附件', 'Attachments'])) {
       return 'attachments';
+    }
+    if (_containsAny(s, ['交易类型', '交易類型'])) {
+      return 'transaction_type';
     }
     // 再匹配收支类型字段
     if (_containsAny(s, ['类型', '類型', '收支', '收/支', '方向'])) {

@@ -428,6 +428,19 @@ void main() {
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
+  scenario('繁体交易類型为收入时保留金额、分类和标签', (t) async {
+    await chooseAndConfirm(t,
+        csv: '時間,交易類型,金額,分類,標籤,備註\n'
+            '2026-10-21,收入,128,QA 工资,稿費,工资');
+    await t.tap(find.text(l.importStartImport));
+    await flush(t);
+    await confirmAccountCurrencies(t);
+
+    final tx = (await db.select(db.transactions).get()).single;
+    expect((tx.type, tx.amount, tx.categoryId), ('income', 128.0, 10));
+    expect((await repo.getTagsForTransaction(tx.id)).single.name, '稿費');
+  });
+
   scenario('收支和转账混合时，单数 Tag 保留旧表的收支分类', (t) async {
     await chooseAndConfirm(t,
         csv: 'Date,Type,Amount,Account,From Account,To Account,Tag,Note\n'
@@ -469,6 +482,11 @@ void main() {
       'Tag 在分类后',
       'Time,Type,Amount,Category,TAG,Note\n'
           '2026-10-20,expense,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+    (
+      '旧表的 Category 整列空白，Tag 和 Tags 分别保存分类和标签',
+      'Date,Type,Amount,Tag,Category,Tags,Note\n'
+          '2026-10-20,expense,32.5,QA 餐饮, ,"差旅,报销,差旅",午饭'
     ),
     (
       '旧表省略类型列，同时有转入账户、Tag 和 Tags',

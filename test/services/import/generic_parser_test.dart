@@ -37,6 +37,24 @@ void main() {
     expect(parser.mapColumns(['Tag', '标签']), {'category': 0, 'tags': 1});
   });
 
+  test('收支和分类的明确列优先，微信交易类型仍可作分类', () {
+    expect(parser.mapColumns(['交易时间', '交易类型', '收/支']),
+        {'date': 0, 'category': 1, 'type': 2});
+    expect(parser.mapColumns(['交易類型', 'Category', 'Type', 'Tag']),
+        {'category': 1, 'type': 2, 'tags': 3});
+    expect(parser.mapColumns(['分類', '交易類型']), {'category': 0, 'type': 1});
+    expect(parser.mapColumns(['交易类型', 'Tag']), {'type': 0, 'category': 1});
+  });
+
+  test('分类列只在部分行为空时仍保留明确的分类映射', () {
+    const headers = ['Tag', 'Category', 'Tags'];
+    final mapping = parser.mapColumns(headers, dataRows: [
+      ['差旅', ' ', '报销'],
+      ['差旅', '餐饮', '午餐'],
+    ]);
+    expect(mapping, {'category': 1, 'tags': 2});
+  });
+
   test('仅凭转账账户列不能把旧表的 Tag 从分类改成标签', () {
     expect(parser.mapColumns(['From Account', 'To Account', 'Tag']),
         {'from_account': 0, 'to_account': 1, 'category': 2});
