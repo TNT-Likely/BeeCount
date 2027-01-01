@@ -122,10 +122,14 @@ class _StorageState extends ConsumerState<MaintenanceStorageControls> {
       );
       if (confirmed != true || !mounted) return;
       final queue = ref.read(aiTaskQueueServiceProvider);
-      final protected = await queue.protectedMediaTaskIds();
-      await queue.mediaStore.cleanupOrphanDirs(protected);
+      await queue.mediaStore.cleanupOrphanDirs(
+        const {},
+        resolveProtectedTaskIds: queue.protectedMediaTaskIds,
+      );
+      // 任务目录已按最新保护名单处理。旧扫描结果只用于清理根目录散文件。
+      final root = await queue.mediaStore.rootDir();
       for (final file in List<File>.of(_aiTaskFiles)) {
-        if (await file.exists()) {
+        if (file.parent.path == root.path && await file.exists()) {
           await _access.deleteFile(file);
         }
       }

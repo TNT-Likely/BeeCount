@@ -58,6 +58,31 @@ class _ProgrammableEngine implements AiExtractionEngine {
   Future<String?> speechToText(File audio) async => null;
 }
 
+class _GatedStageMediaStore extends AiTaskMediaStore {
+  _GatedStageMediaStore({required super.supportDirectory});
+
+  final Completer<String> imageStaged = Completer<String>();
+  final Completer<void> allowStageReturn = Completer<void>();
+
+  @override
+  Future<({String originalPath, String? recognitionPath})> stageImage({
+    required String taskId,
+    required File originalFile,
+    File? recognitionFile,
+  }) async {
+    final result = await super.stageImage(
+      taskId: taskId,
+      originalFile: originalFile,
+      recognitionFile: recognitionFile,
+    );
+    if (!imageStaged.isCompleted) {
+      imageStaged.complete(taskId);
+    }
+    await allowStageReturn.future;
+    return result;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -604,5 +629,172 @@ void main() {
         await toastReceived.future.timeout(const Duration(seconds: 5));
     expect(event.taskId, taskId);
     expect(event.status, AiTaskStatus.pendingReview);
+  });
+
+  test('冷启动并发竞态：enqueueImage 落盘未入库时 recoverInterruptedOnStartup 不误删暂存图',
+      () async {
+    final gatedStore = _GatedStageMediaStore(
+      supportDirectory: () async => tempRoot,
+    );
+    final racedService = AiTaskQueueService(
+      db: db,
+      repository: repo,
+      bookkeeper: AiBookkeeper(
+        repository: repo,
+        engine: engine,
+        persister: BillCreationService(repo),
+      ),
+      mediaStore: gatedStore,
+      backgroundBridge: AiTaskBackgroundBridge(enabled: false),
+      l10nResolver: () => AppLocalizationsZh(),
+      providerLabelResolver: (_) async => '本机 · Qwen3.5 2B',
+      now: () => clock,
+    );
+    addTearDown(racedService.dispose);
+
+    engine.onImage = (_) async => [
+          BillInfo(
+            amount: -4.00,
+            type: BillType.expense,
+            category: '餐饮',
+            account: '微信零钱',
+            time: clock,
+            note: '冷启动自动截图',
+          ),
+        ];
+
+    // 预先制造一个真正的孤儿目录，验证正常孤儿清理仍然生效
+    final orphanDir = Directory('${tempRoot.path}/ai_tasks/real-orphan');
+    await orphanDir.create(recursive: true);
+    await File('${orphanDir.path}/stale.jpg').writeAsString('old');
+
+    final orig = await makeTempFile('shortcut_orig.jpg', 'orig-bytes');
+    final rec = await makeTempFile('shortcut_rec.jpg', 'rec-bytes');
+
+    final enqueueFuture = racedService.enqueueImage(
+      originalFile: orig,
+      recognitionFile: rec,
+      sourceType: AiTaskSourceType.screenshot,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['image', 'ai'],
+      reviewBeforeSave: false,
+      autoAddAttachment: false,
+      keepOriginal: false,
+    );
+
+    // 等待截图文件已落盘但尚未写入 SQLite 时，并发触发冷启动恢复与孤儿清理
+    final stagingTaskId = await gatedStore.imageStaged.future;
+    await racedService.recoverInterruptedOnStartup();
+
+    expect(await orphanDir.exists(), isFalse);
+    expect(
+      await Directory('${tempRoot.path}/ai_tasks/$stagingTaskId').exists(),
+      isTrue,
+    );
+
+    // 放行入库与执行，任务应正常自动入账而非报“原始图片或录音文件已不存在”
+    gatedStore.allowStageReturn.complete();
+    final taskId = await enqueueFuture;
+    final done = await racedService.waitForTask(taskId);
+    expect(done, isNotNull);
+    expect(done!.task.status, AiTaskStatus.autoBooked);
+    expect(done.task.errorMessage, isNull);
+
+    final txs = await db.select(db.transactions).get();
+    expect(txs.length, 1);
+    expect(txs.first.note, '冷启动自动截图');
+  });
+
+  test('cleanupOrphanDirs 在列完目录后再解析受保护集合，避免快照过期误删新目录', () async {
+    final orphanDir = Directory('${tempRoot.path}/ai_tasks/orphan-1');
+    final freshDir = Directory('${tempRoot.path}/ai_tasks/fresh-1');
+    final lateDir = Directory('${tempRoot.path}/ai_tasks/created-during-resolve');
+    await orphanDir.create(recursive: true);
+    await freshDir.create(recursive: true);
+
+    await mediaStore.cleanupOrphanDirs(
+      const <String>{},
+      resolveProtectedTaskIds: () async {
+        // 模拟枚举完成后并发新建的目录（即便不在返回集合里，也不应被本次清理误删）
+        await lateDir.create(recursive: true);
+        return {'fresh-1'};
+      },
+    );
+
+    expect(await orphanDir.exists(), isFalse);
+    expect(await freshDir.exists(), isTrue);
+    expect(await lateDir.exists(), isTrue);
+  });
+
+  test('冷启动恢复不重置当前进程已启动并正在执行的 running 任务', () async {
+    final inferStarted = Completer<void>();
+    final allowInferFinish = Completer<void>();
+    engine.onImage = (_) async {
+      if (!inferStarted.isCompleted) inferStarted.complete();
+      await allowInferFinish.future;
+      return [
+        BillInfo(
+          amount: -15.00,
+          type: BillType.expense,
+          category: '餐饮',
+          account: '微信零钱',
+          time: clock,
+          note: '冷启动进行中任务',
+        ),
+      ];
+    };
+    engine.onText = (_) async => [
+          BillInfo(
+            amount: -9.00,
+            type: BillType.expense,
+            category: '餐饮',
+            time: clock,
+            note: '上次残留中断任务',
+          ),
+        ];
+
+    // 插入一条上次进程残留的 running 任务
+    const staleRunningId = 'prev-crashed-running';
+    await db.into(db.aiRecognitionTasks).insert(
+          AiRecognitionTasksCompanion.insert(
+            id: staleRunningId,
+            sourceType: AiTaskSourceType.shortcutText,
+            status: AiTaskStatus.running,
+            landingMode: AiTaskLandingMode.review,
+            targetLedgerId: ledgerId,
+            rawText: const Value('奶茶9元'),
+          ),
+        );
+
+    final img = await makeTempFile('cold_running.jpg', 'img-bytes');
+    final liveTaskId = await service.enqueueImage(
+      originalFile: img,
+      sourceType: AiTaskSourceType.screenshot,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['image', 'ai'],
+      reviewBeforeSave: false,
+      autoAddAttachment: false,
+      keepOriginal: false,
+    );
+
+    await inferStarted.future;
+    await service.recoverInterruptedOnStartup();
+
+    final liveMid = await service.getTaskWithDrafts(liveTaskId);
+    expect(liveMid!.task.status, AiTaskStatus.running);
+    expect(liveMid.task.retryCount, 0);
+
+    final staleMid = await service.getTaskWithDrafts(staleRunningId);
+    expect(staleMid!.task.status, AiTaskStatus.queued);
+    expect(staleMid.task.retryCount, 1);
+
+    allowInferFinish.complete();
+    final liveDone = await service.waitForTask(liveTaskId);
+    final staleDone = await service.waitForTask(staleRunningId);
+    expect(liveDone!.task.status, AiTaskStatus.autoBooked);
+    expect(liveDone.task.retryCount, 0);
+    expect(staleDone!.task.status, AiTaskStatus.pendingReview);
   });
 }

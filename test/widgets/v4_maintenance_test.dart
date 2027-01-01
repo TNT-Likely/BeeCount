@@ -16,6 +16,9 @@ import 'package:beecount/dev/component_gallery/bindings/maintenance_preview.dart
 import 'package:beecount/dev/component_gallery/maintenance_sample.dart';
 import 'package:beecount/providers/database_providers.dart';
 import 'package:beecount/providers/maintenance_providers.dart';
+import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
+import 'package:beecount/services/ai/task_center/ai_task_models.dart';
+import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount/services/maintenance/orphan_scanner.dart';
 import 'package:beecount/services/maintenance/orphan_cleaner.dart';
 import 'package:beecount/services/maintenance/orphan_record.dart';
@@ -198,6 +201,8 @@ void main() {
       ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
+            aiTaskMediaStoreProvider.overrideWithValue(
+                AiTaskMediaStore(supportDirectory: () async => docs)),
             repositoryProvider.overrideWithValue(repo),
             orphanScannerProvider.overrideWithValue(scanner),
             orphanCleanerProvider.overrideWithValue(cleaner),
@@ -743,6 +748,33 @@ void main() {
     expect(find.text('3 B'), findsOneWidget);
     expect(find.text(l.storageAPKFiles), findsOneWidget);
     expect(await io(t, snapshot), before);
+  });
+  scenario('手动清理 AI 缓存保留扫描后已入队的截图，清除孤儿目录和根目录散文件', (t) async {
+    final root = '${docs.path}/ai_tasks';
+    final image = File('$root/fresh/orig/screenshot.jpg');
+    final orphan = File('$root/orphan/audio.wav');
+    final loose = File('$root/loose.jpg');
+    await t.runAsync(() async {
+      for (final file in [image, orphan, loose]) {
+        await file.create(recursive: true);
+        await file.writeAsString('data');
+      }
+    });
+    await show(t, const StorageManagementPage());
+    await tap(t, l.storageAiTaskCache);
+    await db
+        .into(db.aiRecognitionTasks)
+        .insert(AiRecognitionTasksCompanion.insert(
+          id: 'fresh',
+          sourceType: AiTaskSourceType.screenshot,
+          status: AiTaskStatus.queued,
+          landingMode: AiTaskLandingMode.review,
+          targetLedgerId: 1,
+        ));
+    await tap(t, l.commonConfirm);
+    expect(await io(t, image.exists), isTrue);
+    expect(await io(t, orphan.parent.exists), isFalse);
+    expect(await io(t, loose.exists), isFalse);
   });
   scenario('iOS存储不扫描或显示APK', (t) async {
     await show(t, const StorageManagementPage(), platform: TargetPlatform.iOS);
