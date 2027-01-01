@@ -3041,6 +3041,11 @@ class ConfigExportService {
         // 分类预算只针对支出一级分类,按 (name, kind) 映射
         final catKeyToId = {for (var c in categories) '${c.name.toLowerCase()}|${c.kind}': c.id};
 
+        // 导入只新增，不能像用户在编辑器中重新设置那样启用已停用的预算。
+        final disabled = {
+          for (final b in await repository.getAllBudgetsForExport())
+            if (b.type == 'category' && !b.enabled) (b.ledgerId, b.categoryId),
+        };
         for (final item in items) {
           // 通过名称查找账本 ID
           int? targetLedgerId = ledgerId; // 优先使用指定的账本
@@ -3065,6 +3070,10 @@ class ConfigExportService {
             }
           }
 
+          if (categoryId != null && disabled.contains((targetLedgerId, categoryId))) {
+            skippedCount++;
+            continue;
+          }
           try {
             await repository.createBudget(
               ledgerId: targetLedgerId,

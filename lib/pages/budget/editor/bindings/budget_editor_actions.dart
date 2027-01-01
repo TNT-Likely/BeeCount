@@ -64,12 +64,9 @@ mixin _BudgetEditorActions on ConsumerState<BudgetEditPage> {
     try {
       // 打开编辑页之后也可能有预算同步到本机，每次选分类时读当前账本。
       final budgets =
-          await ref.read(repositoryProvider).getAllBudgets(_ledgerId);
+          await ref.read(repositoryProvider).getCategoryBudgets(_ledgerId);
       if (!mounted || _saving) return;
-      final assigned = {
-        for (final b in budgets)
-          if (b.type == 'category') b.categoryId,
-      };
+      final assigned = {for (final budget in budgets) budget.categoryId};
       final selected = await showBeeSheet<Category>(context,
           title: l.budgetCategoryLabel,
           child: BeeChoicePicker<Category>(

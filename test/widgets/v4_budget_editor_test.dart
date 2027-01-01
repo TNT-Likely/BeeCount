@@ -278,6 +278,23 @@ void main() {
     expect(picker.items.map((choice) => choice.value.id), [other]);
     await close(t);
   });
+  testWidgets('可重新选择停用的分类，新金额写回同一条预算', (t) async {
+    final id = await repo.createBudget(
+        ledgerId: 1, type: 'category', categoryId: parent, amount: 80);
+    await repo.updateBudget(id, enabled: false);
+    await open(t, category: true);
+    await t.tap(find.byType(BeeMenuRow));
+    await ready(t, find.text('合成咖啡'));
+    await t.tap(find.text('合成咖啡'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '500.25');
+    await save(t);
+    final saved = (await repo.getAllBudgets(1)).single;
+    expect(saved.id, id);
+    expect(saved.enabled, isTrue);
+    expect(saved.amount, 500.25);
+    await close(t);
+  });
   testWidgets('点击保存后同步落入同分类预算时阻止重复、保留金额并刷新选择器', (t) async {
     await open(t, category: true);
     await t.tap(find.byType(BeeMenuRow));

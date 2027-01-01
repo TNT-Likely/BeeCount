@@ -1,3 +1,4 @@
+import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/exceptions.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -52,6 +53,62 @@ void main() {
     await repo.updateBudget(winner.id, enabled: false);
     expect(await repo.getCategoryBudgets(ledger), isEmpty);
     expect(await repo.getBudgetByCategory(ledger, category), isNull);
+  });
+
+  test('删除生效的重复预算不复活旧金额，重新设置保留同步身份并更新输入', () async {
+    repo = LocalRepository(db, changeTracker: ChangeTracker(db));
+    for (final key in ['a', 'z']) {
+      await db.customStatement(
+          "INSERT INTO budgets(ledger_id,type,category_id,amount,sync_id) VALUES(?,'category',?,?,?)",
+          [ledger, category, key == 'z' ? 200 : 100, key]);
+    }
+    final active = (await repo.getCategoryBudgets(ledger)).single;
+    await repo.deleteBudget(active.id);
+    expect(await repo.getCategoryBudgets(ledger), isEmpty);
+    final history = await repo.getAllBudgets(ledger);
+    expect(history, hasLength(2));
+    expect(history.singleWhere((b) => b.syncId == 'a').amount, 100);
+    expect(history.singleWhere((b) => b.syncId == 'z').enabled, isFalse);
+
+    final id = await repo.createBudget(
+        ledgerId: ledger,
+        type: 'category',
+        categoryId: category,
+        amount: 320.50,
+        period: 'weekly',
+        startDay: 4);
+    final current = (await repo.getCategoryBudgets(ledger)).single;
+    expect(id, active.id);
+    expect(current.syncId, 'z');
+    expect(current.amount, 320.50);
+    expect(current.period, 'weekly');
+    expect(current.startDay, 4);
+    expect(await repo.getAllBudgets(ledger), hasLength(2));
+    final changes = await db.select(db.localChanges).get();
+    expect(changes.map((c) => (c.entitySyncId, c.action)),
+        [('z', 'update'), ('z', 'update')]);
+  });
+
+  test('停用的分类预算不因导入覆盖，且共享成员不能重新启用', () async {
+    Future<int> create() => repo.createBudget(
+        ledgerId: ledger, type: 'category', categoryId: category, amount: 80);
+    final id = await create();
+    await repo.updateBudget(id, enabled: false);
+    await ConfigExportService.importFromYaml("""
+budgets:
+  items:
+    - ledger_name: 日常
+      type: category
+      category_name: 餐饮
+      amount: 90
+""", repository: repo, ledgerId: ledger);
+    expect((await repo.getAllBudgets(ledger)).single.amount, 80);
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='editor' WHERE id=?",
+        [ledger]);
+    await expectLater(create(), throwsStateError);
+    await expectLater(repo.deleteBudget(id), throwsStateError);
+    expect((await repo.getAllBudgets(ledger)).single.enabled, isFalse);
   });
 
   test('配置导入遇到已有分类预算时保留原值，继续导入后续分类', () async {

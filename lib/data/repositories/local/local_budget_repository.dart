@@ -41,6 +41,29 @@ class LocalBudgetRepository implements BudgetRepository {
     required double amount,
     String period = 'monthly',
     int startDay = 1,
+  }) async =>
+      (await createOrRestoreBudget(
+          ledgerId: ledgerId,
+          type: type,
+          categoryId: categoryId,
+          amount: amount,
+          period: period,
+          startDay: startDay)).id;
+
+  Future<void> _checkCategoryOwner(int ledgerId) async {
+    final ledger = await _budgetLedger(ledgerId);
+    if (ledger == null || (ledger.isShared && ledger.myRole != 'owner')) {
+      throw StateError('Budget is owner-only');
+    }
+  }
+
+  Future<({int id, bool restored})> createOrRestoreBudget({
+    required int ledgerId,
+    required String type,
+    required int? categoryId,
+    required double amount,
+    required String period,
+    required int startDay,
   }) async {
     // 每条新建预算分配一个 UUID,跨设备 LWW 用。syncId 在 DB schema 上允许
     // NULL,只是为了 v22 migration 对老数据兼容;新建走这里永远填。
@@ -54,15 +77,37 @@ class LocalBudgetRepository implements BudgetRepository {
       syncId: d.Value(_uuid.v4()),
     );
     if (type != 'category' || categoryId == null) {
-      return db.into(db.budgets).insert(row);
+      return (id: await db.into(db.budgets).insert(row), restored: false);
     }
-    // 选择分类后可能又收到同步数据。检查和插入在同一事务里完成。
+    // 选择分类后可能又收到同步数据。检查和写入在同一事务里完成。
     return db.transaction(() async {
-      if (await _categoryBudget(ledgerId, categoryId) != null) {
-        throw const DuplicateCategoryBudgetException();
+      await _checkCategoryOwner(ledgerId);
+      final current = await _categoryBudget(ledgerId, categoryId);
+      if (current == null) {
+        return (id: await db.into(db.budgets).insert(row), restored: false);
       }
-      return db.into(db.budgets).insert(row);
+      if (current.enabled) throw const DuplicateCategoryBudgetException();
+      // 同步端按分类唯一。重新设置时复用停用项，并写入本次输入的值。
+      await (db.update(db.budgets)..where((b) => b.id.equals(current.id)))
+          .write(row.copyWith(
+        enabled: const d.Value(true),
+        syncId: current.syncId?.isNotEmpty == true
+            ? d.Value(current.syncId)
+            : row.syncId,
+        updatedAt: d.Value(DateTime.now()),
+      ));
+      return (id: current.id, restored: true);
     });
+  }
+
+  /// 只在删除生效行会使历史副本重新出现时保留停用标记。
+  Future<bool> hasHiddenCategoryBudgets(Budget budget) async {
+    await _checkCategoryOwner(budget.ledgerId);
+    final rows = await (_categoryQuery(budget.ledgerId)
+          ..where((b) => b.categoryId.equals(budget.categoryId!))
+          ..limit(2))
+        .get();
+    return rows.length > 1 && rows.first.id == budget.id;
   }
 
   @override
