@@ -4,6 +4,19 @@ import '../../l10n/app_localizations.dart';
 import '../system/logger_service.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+
+typedef DefaultCategoryEntry = ({
+  String name,
+  String icon,
+  String syncId,
+  int order,
+  String? parent
+});
+typedef DefaultCategoryPlan = ({
+  List<DefaultCategoryEntry> entries,
+  List<String> skipped
+});
 
 /// 种子数据服务
 /// 负责生成应用初始化时的默认数据（账本、账户、分类等）
@@ -667,138 +680,126 @@ class SeedService {
     }
   }
 
-  /// 按指定类型和层级补充默认分类，已存在的 seed ID 或名称会被跳过。
+  /// Preview and apply share the same ID/name checks, including renamed seeds.
+  static DefaultCategoryPlan planDefaults(List<Category> all,
+      AppLocalizations l10n, String kind, bool hierarchical) {
+    if (kind != 'expense' && kind != 'income') {
+      throw ArgumentError.value(kind, 'kind');
+    }
+    final categories = all.where((c) => c.kind == kind).toList();
+    final bySyncId = {
+      for (final c in categories)
+        if (c.syncId != null) c.syncId!: c
+    };
+    final byName = {for (final c in categories) c.name: c};
+    final paths = {for (final c in categories) c.id: c.name};
+    final names = byName.keys.toSet();
+    final orders = <int?, int>{};
+    for (final c in categories) {
+      if (c.sortOrder >= (orders[c.parentId] ?? 0)) {
+        orders[c.parentId] = c.sortOrder + 1;
+      }
+    }
+    final entries = <DefaultCategoryEntry>[];
+    final skipped = <String>[];
+    final groups = hierarchical
+        ? (kind == 'expense'
+            ? hierarchicalExpenseCategories
+            : hierarchicalIncomeCategories)
+        : {
+            for (final key in kind == 'expense'
+                ? flatExpenseCategoryKeys
+                : flatIncomeCategoryKeys)
+              key: const <String>[]
+          };
+    for (final group in groups.entries) {
+      final key = group.key;
+      final name = hierarchical
+          ? _getTranslatedParentCategoryName(key, kind, l10n)
+          : _getTranslatedCategoryName(key, kind, l10n);
+      final syncId =
+          deterministicCategorySyncId(kind: kind, level: 1, key: key);
+      final parent = bySyncId[syncId] ?? byName[name];
+      if (parent != null) {
+        skipped.add([
+          if (paths[parent.parentId] != null) paths[parent.parentId]!,
+          parent.name
+        ].join(' › '));
+        if (parent.level != 1) continue;
+      } else {
+        if (!names.add(name)) continue;
+        final order = orders[null] ?? 0;
+        entries.add((
+          name: name,
+          icon: getDefaultIcon(key),
+          syncId: syncId,
+          order: order,
+          parent: null
+        ));
+        orders[null] = order + 1;
+      }
+      var order = parent == null ? 0 : orders[parent.id] ?? 0;
+      for (final childKey in group.value) {
+        final child = _getTranslatedSubCategoryName(childKey, kind, l10n);
+        final id =
+            deterministicCategorySyncId(kind: kind, level: 2, key: childKey);
+        final existing = bySyncId[id] ?? byName[child];
+        if (existing != null) {
+          skipped.add([
+            if (paths[existing.parentId] != null) paths[existing.parentId]!,
+            existing.name
+          ].join(' › '));
+          continue;
+        }
+        if (names.add(child)) {
+          entries.add((
+            name: child,
+            icon: getDefaultIcon(childKey),
+            syncId: id,
+            order: order++,
+            parent: parent?.name ?? name
+          ));
+        }
+      }
+    }
+    return (entries: entries, skipped: skipped);
+  }
+
   static Future<int> addDefaultCategories({
     required CategoryRepository repository,
     required AppLocalizations l10n,
     required String kind,
     required bool hierarchical,
+    DefaultCategoryPlan? approved,
   }) async {
-    if (kind != 'expense' && kind != 'income') {
-      throw ArgumentError.value(kind, 'kind', 'Expected expense or income');
+    final categories = await repository.getAllCategories();
+    final plan = planDefaults(categories, l10n, kind, hierarchical);
+    if (approved != null && !listEquals(plan.entries, approved.entries)) {
+      throw StateError('Category selection changed');
     }
-
-    final categories = (await repository.getAllCategories())
-        .where((category) => category.kind == kind)
-        .toList();
-    final bySyncId = <String, Category>{
-      for (final category in categories)
-        if (category.syncId != null) category.syncId!: category,
+    final ids = {
+      for (final c in categories)
+        if (c.kind == kind && c.level == 1) c.name: c.id
     };
-    final byName = <String, Category>{
-      for (final category in categories) category.name: category,
-    };
-    var nextTopLevelOrder = categories
-            .where((category) => category.level == 1)
-            .fold<int>(
-              -1,
-              (maxOrder, category) => category.sortOrder > maxOrder
-                  ? category.sortOrder
-                  : maxOrder,
-            ) +
-        1;
-    var createdCount = 0;
-
-    if (!hierarchical) {
-      final keys = kind == 'expense'
-          ? flatExpenseCategoryKeys
-          : flatIncomeCategoryKeys;
-      for (final key in keys) {
-        final name = _getTranslatedCategoryName(key, kind, l10n);
-        final syncId = deterministicCategorySyncId(
-          kind: kind,
-          level: 1,
-          key: key,
-        );
-        if (bySyncId.containsKey(syncId) || byName.containsKey(name)) continue;
-
-        final id = await repository.createCategory(
-          name: name,
-          kind: kind,
-          icon: getDefaultIcon(key),
-          sortOrder: nextTopLevelOrder++,
-          syncId: syncId,
-        );
-        final category = await repository.getCategoryById(id);
-        if (category != null) {
-          if (category.syncId != null) bySyncId[category.syncId!] = category;
-          byName[category.name] = category;
-        }
-        createdCount++;
-      }
-      return createdCount;
-    }
-
-    final groups = kind == 'expense'
-        ? hierarchicalExpenseCategories
-        : hierarchicalIncomeCategories;
-    for (final entry in groups.entries) {
-      final parentKey = entry.key;
-      final parentName =
-          _getTranslatedParentCategoryName(parentKey, kind, l10n);
-      final parentSyncId = deterministicCategorySyncId(
-        kind: kind,
-        level: 1,
-        key: parentKey,
-      );
-
-      var parent = bySyncId[parentSyncId] ?? byName[parentName];
-      if (parent != null && parent.level != 1) {
-        // 不将已存在的二级分类转换为一级分类。
-        continue;
-      }
-      if (parent == null) {
-        final id = await repository.createCategory(
-          name: parentName,
-          kind: kind,
-          icon: getDefaultIcon(parentKey),
-          sortOrder: nextTopLevelOrder++,
-          syncId: parentSyncId,
-        );
-        parent = await repository.getCategoryById(id);
-        if (parent == null) continue;
-        if (parent.syncId != null) bySyncId[parent.syncId!] = parent;
-        byName[parent.name] = parent;
-        createdCount++;
-      }
-
-      final existingChildren = await repository.getSubCategories(parent.id);
-      var nextChildOrder = existingChildren
-              .fold<int>(
-                -1,
-                (maxOrder, category) => category.sortOrder > maxOrder
-                    ? category.sortOrder
-                    : maxOrder,
-              ) +
-          1;
-      for (final childKey in entry.value) {
-        final childName = _getTranslatedSubCategoryName(childKey, kind, l10n);
-        final childSyncId = deterministicCategorySyncId(
-          kind: kind,
-          level: 2,
-          key: childKey,
-        );
-        if (bySyncId.containsKey(childSyncId) || byName.containsKey(childName)) {
-          continue;
-        }
-
-        final id = await repository.createSubCategory(
-          parentId: parent.id,
-          name: childName,
-          kind: kind,
-          icon: getDefaultIcon(childKey),
-          sortOrder: nextChildOrder++,
-          syncId: childSyncId,
-        );
-        final category = await repository.getCategoryById(id);
-        if (category != null) {
-          if (category.syncId != null) bySyncId[category.syncId!] = category;
-          byName[category.name] = category;
-        }
-        createdCount++;
+    for (final entry in plan.entries) {
+      if (entry.parent == null) {
+        ids[entry.name] = await repository.createCategory(
+            name: entry.name,
+            kind: kind,
+            icon: entry.icon,
+            sortOrder: entry.order,
+            syncId: entry.syncId);
+      } else {
+        await repository.createSubCategory(
+            parentId: ids[entry.parent]!,
+            name: entry.name,
+            kind: kind,
+            icon: entry.icon,
+            sortOrder: entry.order,
+            syncId: entry.syncId);
       }
     }
-    return createdCount;
+    return plan.entries.length;
   }
 
   /// 生成默认分类（二级分类模式）

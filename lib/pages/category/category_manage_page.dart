@@ -18,6 +18,13 @@ import '../../services/system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/category_utils.dart';
 import 'category_edit_page.dart';
+import 'category_quick_add.dart';
+import 'category_migration_page.dart';
+import '../../services/data/category_library.dart';
+import '../../data/recording_category_usage.dart';
+import '../../providers/recording_category_sort_provider.dart';
+import '../transaction/search_page.dart';
+import '../transaction/search/bindings/transaction_search.dart';
 
 part 'manage/bindings/category_management_actions.dart';
 part 'manage/bindings/category_management_bindings.dart';
@@ -25,7 +32,9 @@ part 'manage/bindings/category_management_bindings.dart';
 class CategoryManagePage extends ConsumerStatefulWidget {
   final int initialTabIndex; // 0: 支出, 1: 收入
 
+  final int? focusParentId;
   const CategoryManagePage({
+    this.focusParentId,
     super.key,
     this.initialTabIndex = 0,
   });
@@ -85,6 +94,9 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           _CategoryGridView(
             categoriesWithCount: categoriesWithCount,
             kind: 'expense',
+            sorting: _sorting,
+            search: _query,
+            focusParentId: widget.focusParentId,
             tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
             transferSetting:
                 _buildTransferIconSetting(context, l10n, primaryColor),
@@ -93,6 +105,9 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           _CategoryGridView(
             categoriesWithCount: categoriesWithCount,
             kind: 'income',
+            sorting: _sorting,
+            search: _query,
+            focusParentId: widget.focusParentId,
             tools: _buildMoreMenu(context, l10n, primaryColor, guide: true),
             transferSetting:
                 _buildTransferIconSetting(context, l10n, primaryColor),
@@ -108,13 +123,30 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
           BeePageHeader(
             title: l10n.categoryTitle,
             leading: const BackButton(),
-            actions: [
-              BeeIconButton(
-                  label: l10n.categoryNew,
-                  icon: const BeeLineIcon('Plus'),
-                  onPressed: _addCategory),
-              _buildMoreMenu(context, l10n, primaryColor),
-            ],
+            actions: _sorting
+                ? [
+                    TextButton(
+                        onPressed: () => setState(() => _sorting = false),
+                        child: Text(l10n.commonFinish,
+                            style: TextStyle(
+                                color:
+                                    Theme.of(context).colorScheme.onSurface)))
+                  ]
+                : [
+                    BeeIconButton(
+                        label: l10n.commonSearch,
+                        selected: _searching,
+                        icon: const BeeLineIcon('Search', size: 20),
+                        onPressed: () => setState(() {
+                              _searching = !_searching;
+                              _query = '';
+                            })),
+                    BeeIconButton(
+                        label: l10n.categoryNew,
+                        icon: const BeeLineIcon('Plus'),
+                        onPressed: _addCategory),
+                    _buildMoreMenu(context, l10n, primaryColor),
+                  ],
           ),
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
@@ -125,6 +157,21 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
                   ],
                   value: _tabController.index,
                   onChanged: (v) => _tabController.animateTo(v))),
+          if (_searching)
+            Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 4),
+                child: BeeSearchField(
+                    hint: l10n.searchCategoryHint,
+                    autofocus: true,
+                    onChanged: (v) =>
+                        setState(() => _query = v.trim().toLowerCase()))),
+          if (_sorting)
+            Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
+                child: Text(_sortHint(ref, l10n),
+                    style: Theme.of(context).textTheme.bodySmall)),
           Expanded(
             child: categoriesWithCountAsync.when(
               skipLoadingOnReload: true,

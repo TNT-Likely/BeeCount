@@ -19,11 +19,13 @@ class BeeCategoryPicker extends StatefulWidget {
       required this.onCancel,
       this.useParentLabelBuilder,
       this.initialParent,
+      this.parentAction,
       this.immediate = false,
       this.expandAllChildren = false});
   final List<BeeCategoryChoice> items;
   final String? selected;
   final String? initialParent;
+  final Widget Function(BeeCategoryChoice parent)? parentAction;
   final String searchLabel, emptyLabel, confirmLabel, cancelLabel;
   final String Function(String parentLabel)? useParentLabelBuilder;
   final ValueChanged<String> onConfirm;
@@ -192,6 +194,14 @@ class _BeeCategoryPickerState extends State<BeeCategoryPicker> {
                                 // even when many later parents fill the popup.
                                 if (parent != null && row.contains(parent)) {
                                   rows.addAll(childBlock(parent));
+                                  if (widget.parentAction != null &&
+                                      parent.enabled &&
+                                      (parent.id == draft ||
+                                          parent.id == browseParent ||
+                                          parent.children
+                                              .any((c) => c.id == draft))) {
+                                    rows.add(widget.parentAction!(parent));
+                                  }
                                 }
                               }
                               return Column(

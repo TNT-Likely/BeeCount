@@ -223,6 +223,39 @@ void main() {
     });
   }
 
+  recordingTest('更多分类直接添加并选中，只改草稿，保存账单后保留金额和子分类', (tester) async {
+    await open(tester);
+    await category(tester, foodId);
+    for (final digit in ['1', '8']) {
+      await tester.tap(find.byKey(ValueKey('recording-key-$digit')));
+      await tester.pumpAndSettle();
+    }
+    await tester
+        .tap(find.byKey(const ValueKey('recording-more-categories')).first);
+    await tester.pumpAndSettle();
+    final add = find.byKey(ValueKey('picker-add-$foodId'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '早茶');
+    await tester.pump();
+    final l = AppLocalizations.of(tester.element(find.byType(BeeSheet).last));
+    await tester.tap(find.text(l.categoryQuickUse));
+    await tester.pumpAndSettle();
+    final child = (await repo.getSubCategories(foodId))
+        .singleWhere((c) => c.name == '早茶');
+    expect(
+        tester
+            .widget<AmountEditorSheet>(find.byType(AmountEditorSheet))
+            .categoryId,
+        child.id);
+    expect(await repo.getTransactionsByLedger(1), isEmpty);
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final saved = (await repo.getTransactionsByLedger(1)).single;
+    expect(saved.categoryId, child.id);
+    expect(saved.amount, 18);
+  });
   for (final kind in ['expense', 'income']) {
     recordingTest('$kind 父类可直接保存，切换父子与折叠保留选中项', (tester) async {
       final parent = kind == 'expense' ? foodId : incomeId;
@@ -1191,6 +1224,17 @@ void main() {
     expect(find.text('餐饮'), findsNothing);
     await category(tester, syntheticIdForSyncId('parent'));
     expect(find.text('共享午餐'), findsOneWidget);
+    final l = AppLocalizations.of(
+        tester.element(find.byType(RecordingCategorySection).first));
+    await tester
+        .tap(find.byKey(const ValueKey('recording-more-categories')).first);
+    await tester.pumpAndSettle();
+    expect(find.text(l.mineCategoryManagement), findsNothing);
+    expect(find.text(l.categoryQuickOwner), findsOneWidget);
+    expect(find.byKey(ValueKey('picker-add-${syntheticIdForSyncId('parent')}')),
+        findsNothing);
+    await tester.tap(find.byType(CloseButton).last);
+    await tester.pumpAndSettle();
     await category(tester, syntheticIdForSyncId('child'));
     await key(tester, '5');
     await press(tester, 'recording-save');

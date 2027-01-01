@@ -25,6 +25,15 @@ class BeeCategoryManagementList extends StatefulWidget {
       required this.onReorder,
       required this.manageLabel,
       required this.reorderLabel,
+      this.onAddChild,
+      this.addLabel,
+      this.editLabel,
+      this.upLabel,
+      this.downLabel,
+      this.sorting = false,
+      this.expandedActions,
+      this.reveal,
+      this.search = '',
       this.empty,
       this.footer});
   final List<BeeManagedCategory> items;
@@ -32,6 +41,13 @@ class BeeCategoryManagementList extends StatefulWidget {
   final ReorderCallback onReorder;
   final String manageLabel, reorderLabel;
   final Widget? empty, footer;
+  final ValueChanged<String>? onAddChild;
+  final String Function(String name)? addLabel;
+  final String? editLabel, upLabel, downLabel;
+  final bool sorting;
+  final List<Widget> Function(String id)? expandedActions;
+  final ({String parent, Set<String> children})? reveal;
+  final String search;
   @override
   State<BeeCategoryManagementList> createState() =>
       _BeeCategoryManagementListState();
@@ -39,11 +55,55 @@ class BeeCategoryManagementList extends StatefulWidget {
 
 class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
   final _expanded = <String>{};
-  Widget _chip(BuildContext context, String label, Widget icon,
-          VoidCallback onTap) =>
+  late final _scroll = ScrollController();
+  String? _pending;
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant BeeCategoryManagementList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.search != oldWidget.search && _scroll.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
+    }
+    if (widget.reveal != oldWidget.reveal) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _reveal() {
+    final requested = widget.reveal;
+    if (requested == null) {
+      _pending = null;
+      return;
+    }
+    _expanded.add(requested.parent);
+    _pending = requested.parent;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pending == null || !_scroll.hasClients) return;
+      final index = widget.items.indexWhere((c) => c.id == _pending);
+      if (index >= 0) {
+        _scroll
+            .jumpTo((index * 71.0).clamp(0, _scroll.position.maxScrollExtent));
+      }
+    });
+  }
+
+  Widget _chip(
+          BuildContext context, String label, Widget icon, VoidCallback onTap,
+          {bool highlighted = false, String? detail}) =>
       Semantics(
           button: true,
-          label: label,
+          label: detail == null ? label : '$label, $detail',
           onTap: onTap,
           child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -57,7 +117,11 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                       heightFactor: 1,
                       child: ExcludeSemantics(
                           child: Material(
-                              color: BeeCardTheme.of(context).soft,
+                              color: highlighted
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer
+                                  : BeeCardTheme.of(context).soft,
                               borderRadius: BorderRadius.circular(11),
                               child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -73,13 +137,26 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                    fontSize: 12)))
+                                                    fontSize: 12))),
+                                        if (detail != null) ...[
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                              child: Text(detail,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: Theme.of(context)
+                                                          .hintColor)))
+                                        ]
                                       ]))))))));
 
   @override
   Widget build(BuildContext context) => ReorderableListView.builder(
       padding: EdgeInsets.fromLTRB(
           17, 8, 17, 24 + MediaQuery.paddingOf(context).bottom),
+      scrollController: _scroll,
       buildDefaultDragHandles: false,
       itemCount: widget.items.length,
       onReorder: widget.onReorder,
@@ -87,129 +164,235 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
       footer: widget.footer,
       itemBuilder: (context, index) {
         final item = widget.items[index];
-        final expanded = _expanded.contains(item.id);
+        final matches = widget.search.isNotEmpty &&
+            item.children
+                .any((c) => c.name.toLowerCase().contains(widget.search));
+        final expanded =
+            !widget.sorting && (_expanded.contains(item.id) || matches);
+        final editable = widget.onAddChild != null;
+        void toggle() {
+          if (widget.sorting) return;
+          if (!editable && item.children.isEmpty) {
+            widget.onEdit(item.id);
+            return;
+          }
+          setState(() =>
+              expanded ? _expanded.remove(item.id) : _expanded.add(item.id));
+        }
+
         final color = Theme.of(context).colorScheme.onSurface;
         return Padding(
             key: ValueKey(item.id),
             padding: EdgeInsets.zero,
-            child: BeeSurface(
-                borderRadius: BorderRadius.vertical(
-                    top: index == 0 ? const Radius.circular(22) : Radius.zero,
-                    bottom: index == widget.items.length - 1
-                        ? const Radius.circular(22)
-                        : Radius.zero),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Row(children: [
-                    Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                                color: BeeCardTheme.of(context).soft,
-                                borderRadius: BorderRadius.circular(12)),
-                            child: Center(child: item.icon))),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: InkWell(
-                            onTap: item.children.isEmpty
-                                ? () => widget.onEdit(item.id)
-                                : () => setState(() => expanded
-                                    ? _expanded.remove(item.id)
-                                    : _expanded.add(item.id)),
-                            child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Flexible(
-                                            child: Text(item.name,
-                                                style: TextStyle(
-                                                    fontSize: 14,
-                                                    color: color))),
-                                        if (item.children.isNotEmpty) ...[
-                                          const SizedBox(width: 6),
-                                          BeeLineIcon(
-                                              expanded
-                                                  ? 'ChevronUp'
-                                                  : 'ChevronDown',
-                                              size: 14)
-                                        ]
-                                      ]),
-                                      const SizedBox(height: 3),
-                                      Text(item.detail,
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              color:
-                                                  Theme.of(context).hintColor)),
-                                    ])))),
-                    if (item.isDefault) const BeeLineIcon('Check', size: 15),
-                    IconButton(
-                        onPressed: () => widget.onEdit(item.id),
-                        icon: const BeeLineIcon('ChevronRight', size: 17)),
-                    Semantics(
-                        label: '${widget.reorderLabel} ${item.name}',
-                        child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: ReorderableDragStartListener(
-                                key: ValueKey('category-reorder-${item.id}'),
-                                index: index,
-                                // The complete trailing area accepts a drag.
-                                // Do not add a long-press Tooltip here: it
-                                // competes with holding and moving the handle.
-                                child: SizedBox(
-                                    width: 48,
-                                    height: 60,
-                                    child: ColoredBox(
-                                        color: Colors.transparent,
-                                        child: Center(
-                                            child: Container(
-                                                width: 32,
-                                                height: 38,
-                                                decoration: BoxDecoration(
-                                                    color:
-                                                        BeeCardTheme.of(context)
+            child: Builder(builder: (anchor) {
+              if (_pending == item.id &&
+                  (widget.reveal?.children.isEmpty == true ||
+                      item.children.any(
+                          (c) => widget.reveal!.children.contains(c.id)))) {
+                _pending = null;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!anchor.mounted || !_scroll.hasClients) return;
+                  final target = anchor.findRenderObject();
+                  if (target != null && target.attached) {
+                    _scroll.position.ensureVisible(target,
+                        alignment: .15,
+                        duration: const Duration(milliseconds: 200));
+                  }
+                });
+              }
+              return BeeSurface(
+                  borderRadius: BorderRadius.vertical(
+                      top: index == 0 ? const Radius.circular(22) : Radius.zero,
+                      bottom: index == widget.items.length - 1
+                          ? const Radius.circular(22)
+                          : Radius.zero),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      InkWell(
+                          onTap: toggle,
+                          excludeFromSemantics: true,
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                      color: BeeCardTheme.of(context).soft,
+                                      borderRadius: BorderRadius.circular(12)),
+                                  child: Center(child: item.icon)))),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: InkWell(
+                              onTap: widget.sorting ? null : toggle,
+                              child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 10),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(children: [
+                                          Flexible(
+                                              child: Text(item.name,
+                                                  style: TextStyle(
+                                                      fontSize: 14,
+                                                      color: color))),
+                                          if (!widget.sorting &&
+                                              (editable ||
+                                                  item.children
+                                                      .isNotEmpty)) ...[
+                                            const SizedBox(width: 6),
+                                            BeeLineIcon(
+                                                expanded
+                                                    ? 'ChevronUp'
+                                                    : 'ChevronDown',
+                                                size: 14)
+                                          ]
+                                        ]),
+                                        const SizedBox(height: 3),
+                                        Text(item.detail,
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: Theme.of(context)
+                                                    .hintColor)),
+                                      ])))),
+                      if (item.isDefault) const BeeLineIcon('Check', size: 15),
+                      if (!widget.sorting) ...[
+                        if (editable)
+                          IconButton(
+                              key: ValueKey('category-add-${item.id}'),
+                              tooltip: widget.addLabel?.call(item.name),
+                              constraints: const BoxConstraints(
+                                  minWidth: 44, minHeight: 44),
+                              onPressed: () => widget.onAddChild!(item.id),
+                              padding: EdgeInsets.zero,
+                              icon: Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                      color: BeeCardTheme.of(context).soft,
+                                      borderRadius: BorderRadius.circular(11)),
+                                  child: const Center(
+                                      child: BeeLineIcon('Plus', size: 18)))),
+                        IconButton(
+                            tooltip: widget.editLabel == null
+                                ? null
+                                : '${widget.editLabel} ${item.name}',
+                            onPressed: () => widget.onEdit(item.id),
+                            icon: BeeLineIcon(
+                                editable ? 'PencilLine' : 'ChevronRight',
+                                size: 17)),
+                      ] else ...[
+                        IconButton(
+                            tooltip: widget.upLabel,
+                            onPressed: index > 0
+                                ? () => widget.onReorder(index, index - 1)
+                                : null,
+                            icon: const BeeLineIcon('ArrowUp', size: 17)),
+                        IconButton(
+                            tooltip: widget.downLabel,
+                            onPressed: index < widget.items.length - 1
+                                ? () => widget.onReorder(index, index + 2)
+                                : null,
+                            icon: const BeeLineIcon('ArrowDown', size: 17)),
+                      ],
+                      if (widget.sorting || !editable)
+                        Semantics(
+                            label: '${widget.reorderLabel} ${item.name}',
+                            child: MouseRegion(
+                                cursor: SystemMouseCursors.grab,
+                                child: ReorderableDragStartListener(
+                                    key:
+                                        ValueKey('category-reorder-${item.id}'),
+                                    index: index,
+                                    // The complete trailing area accepts a drag.
+                                    // Do not add a long-press Tooltip here: it
+                                    // competes with holding and moving the handle.
+                                    child: SizedBox(
+                                        width: 48,
+                                        height: 60,
+                                        child: ColoredBox(
+                                            color: Colors.transparent,
+                                            child: Center(
+                                                child: Container(
+                                                    width: 32,
+                                                    height: 38,
+                                                    decoration: BoxDecoration(
+                                                        color: BeeCardTheme.of(
+                                                                context)
                                                             .soft,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            10)),
-                                                child: Center(
-                                                    child: BeeLineIcon(
-                                                        'GripVertical',
-                                                        size: 20,
-                                                        color: Theme.of(context)
-                                                            .hintColor))))))))),
-                  ]),
-                  if (expanded)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(42, 0, 0, 10),
-                        child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Wrap(spacing: 6, runSpacing: 6, children: [
-                              ...item.children.map((child) => _chip(
-                                  context,
-                                  child.name,
-                                  child.icon,
-                                  () => widget.onEdit(child.id))),
-                              _chip(
-                                  context,
-                                  widget.manageLabel,
-                                  const BeeLineIcon('Settings2', size: 15),
-                                  () => widget.onManageChildren(item.id)),
-                            ]))),
-                  if (index < widget.items.length - 1)
-                    Padding(
-                        padding: const EdgeInsets.only(left: 46),
-                        child: Divider(
-                            height: 1,
-                            thickness: .6,
-                            color: Theme.of(context).dividerColor)),
-                ])));
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10)),
+                                                    child: Center(
+                                                        child: BeeLineIcon(
+                                                            'GripVertical',
+                                                            size: 20,
+                                                            color: Theme.of(context)
+                                                                .hintColor))))))))),
+                    ]),
+                    if (expanded)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(42, 0, 0, 10),
+                          child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (item.children.isNotEmpty)
+                                      Wrap(
+                                          spacing: 6,
+                                          runSpacing: 2,
+                                          children: [
+                                            ...item.children.map((child) => _chip(
+                                                context,
+                                                child.name,
+                                                child.icon,
+                                                () => widget.onEdit(child.id),
+                                                detail: editable
+                                                    ? child.detail
+                                                    : null,
+                                                highlighted: widget
+                                                            .reveal?.children
+                                                            .contains(
+                                                                child.id) ==
+                                                        true ||
+                                                    (widget.search.isNotEmpty &&
+                                                        child.name
+                                                            .toLowerCase()
+                                                            .contains(
+                                                                widget.search)))),
+                                          ]),
+                                    Wrap(
+                                        spacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          ...?widget.expandedActions
+                                              ?.call(item.id),
+                                          if (!editable ||
+                                              item.children.isNotEmpty)
+                                            _chip(
+                                                context,
+                                                widget.manageLabel,
+                                                const BeeLineIcon('Settings2',
+                                                    size: 15),
+                                                () => widget
+                                                    .onManageChildren(item.id)),
+                                        ])
+                                  ]))),
+                    if (index < widget.items.length - 1)
+                      Padding(
+                          padding: const EdgeInsets.only(left: 46),
+                          child: Divider(
+                              height: 1,
+                              thickness: .6,
+                              color: Theme.of(context).dividerColor)),
+                  ]));
+            }));
       });
 }
 

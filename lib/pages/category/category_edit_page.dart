@@ -12,7 +12,8 @@ import 'editor/bindings/category_icon_draft.dart';
 import 'editor/bindings/category_line_icon_names.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../shared/resources/bindings/recording_category_icon.dart';
-import '../../services/billing/post_processor.dart';
+import 'category_quick_add.dart';
+import '../../services/data/category_library.dart';
 import '../../services/system/logger_service.dart';
 import '../../utils/category_utils.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -87,11 +88,14 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                           textInputAction: TextInputAction.done,
                           validator: (v) => (v?.trim().isEmpty ?? true)
                               ? l.categoryNameRequired
-                              : v!.trim().length > 10
+                              : v!.trim().characters.length > 10
                                   ? l.categoryNameTooLong
                                   : _duplicate
                                       ? l.categoryNameDuplicate
                                       : null),
+                      if (_duplicate && _conflictPath != null)
+                        Text(l.categoryQuickExisting(_conflictPath!),
+                            style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 10),
                       BeeMenuRow(
                           title: widget.kind == 'expense'
@@ -108,20 +112,53 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                               size: 20),
                           trailing: const SizedBox.shrink()),
                       const Divider(height: 1),
-                      BeeToggleRow(
-                          title: l.categorySubCategoryTitle,
-                          subtitle: _isSubCategory
-                              ? l.categorySubCategoryDescriptionEnabled
-                              : l.categorySubCategoryDescriptionDisabled,
-                          value: _isSubCategory,
-                          onChanged: _busy ||
-                                  isEditing ||
-                                  widget.parentCategory != null
-                              ? null
-                              : (v) => setState(() {
-                                    _isSubCategory = v;
-                                    if (!v) _parent = null;
-                                  })),
+                      if (widget.kind != 'transfer' &&
+                          (!isEditing || widget.category!.level == 2))
+                        BeeToggleRow(
+                            title: l.categorySubCategoryTitle,
+                            subtitle: _isSubCategory
+                                ? l.categorySubCategoryDescriptionEnabled
+                                : l.categorySubCategoryDescriptionDisabled,
+                            value: _isSubCategory,
+                            onChanged: _busy ||
+                                    isEditing ||
+                                    widget.parentCategory != null
+                                ? null
+                                : (v) => setState(() {
+                                      _isSubCategory = v;
+                                      if (!v) _parent = null;
+                                    })),
+                      if (isEditing &&
+                          widget.kind != 'transfer' &&
+                          widget.category!.level == 1)
+                        BeeMenuRow(
+                            title: l.categoryChildTitle,
+                            leading: const BeeLineIcon('Plus', size: 20),
+                            onTap: _busy
+                                ? null
+                                : () async {
+                                    final saved = await showCategoryQuickAdd(
+                                        context, widget.category!);
+                                    if (context.mounted && saved.isNotEmpty) {
+                                      showBeeToast(context,
+                                          l.categoryQuickSaved(saved.length),
+                                          tone: BeeTone.success);
+                                    }
+                                  }),
+                      if (isEditing && widget.category!.level == 2)
+                        BeeMenuRow(
+                            title: l.categoryMoveOut,
+                            leading: const BeeLineIcon('ArrowUp', size: 20),
+                            trailing: Checkbox(
+                                value: !_isSubCategory,
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => setState(
+                                        () => _isSubCategory = v != true)),
+                            onTap: _busy
+                                ? null
+                                : () => setState(
+                                    () => _isSubCategory = !_isSubCategory)),
                       if (_isSubCategory)
                         BeeMenuRow(
                             title: l.categoryParentCategoryTitle,

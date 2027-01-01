@@ -1,5 +1,8 @@
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import '../../../../services/data/category_library.dart';
+import '../../category_quick_add.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart' as db;
 import '../../../../l10n/app_localizations.dart';
@@ -89,17 +92,37 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
             l.categoryMigrationCannotTitle, l.categoryMigrationCannotMessage);
         return;
       }
+      final library = categoryLibrary(ref);
+      final rows = await library.usage(from.id);
+      final all = {for (final c in await repo.getAllCategories()) c.id: c};
+      if (!mounted) return;
+      if (from.kind != to.kind ||
+          !CategoryLibrary.same(all[from.id], from) ||
+          !CategoryLibrary.same(all[to.id], to) ||
+          rows.isEmpty ||
+          rows.fold<int>(0, (n, r) => n + r.count) != info.transactionCount) {
+        throw const CategoryChanged();
+      }
       final confirmed = await showBeeConfirm(context,
           title: l.categoryMigrationConfirmTitle,
-          message: l.categoryMigrationConfirmMessage(
-              info.transactionCount.toString(),
-              CategoryUtils.getDisplayName(from.name, context),
-              CategoryUtils.getDisplayName(to.name, context)),
+          message: [
+            l.categoryMigrationConfirmMessage(info.transactionCount.toString(),
+                categoryPath(from, all, l), categoryPath(to, all, l)),
+            l.categoryActionScope,
+            categoryUsageText(rows, l)
+          ].join('\n\n'),
           confirmLabel: l.categoryMigrationConfirmOk,
           cancelLabel: l.commonCancel);
       if (!confirmed || !mounted) return;
-      final count = await repo.migrateCategory(
-          fromCategoryId: from.id, toCategoryId: to.id);
+      final count = await library.db.transaction(() async {
+        if (!listEquals(rows, await library.usage(from.id)) ||
+            !CategoryLibrary.same(await repo.getCategoryById(from.id), from) ||
+            !CategoryLibrary.same(await repo.getCategoryById(to.id), to)) {
+          throw const CategoryChanged();
+        }
+        return repo.migrateCategory(
+            fromCategoryId: from.id, toCategoryId: to.id);
+      });
       if (!mounted) return;
       await migrationMessage(
           l.categoryMigrationCompleteTitle,
@@ -112,8 +135,11 @@ mixin CategoryMigrationActions<T extends ConsumerStatefulWidget>
       Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
-        await migrationMessage(l.categoryMigrationFailedTitle,
-            l.categoryMigrationFailedMessage(error.toString()));
+        await migrationMessage(
+            l.categoryMigrationFailedTitle,
+            error is CategoryChanged
+                ? l.categoryQuickChanged
+                : l.categoryMigrationFailedMessage(error.toString()));
       }
     } finally {
       if (mounted) setState(() => migrationWorking = false);

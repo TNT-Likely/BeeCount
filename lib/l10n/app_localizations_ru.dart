@@ -13378,4 +13378,111 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get annualReportPreferences => 'Annual report preferences';
+
+  @override
+  String get categoryChildTitle => 'Add subcategory';
+
+  @override
+  String categoryAddUnder(String name) {
+    return 'Add a subcategory to $name';
+  }
+
+  @override
+  String categoryChildCount(int count) {
+    return 'Subcategories · $count';
+  }
+
+  @override
+  String categoryQuickHint(String name) {
+    return 'Existing entries stay where they are. You can still record directly under $name.';
+  }
+
+  @override
+  String get categoryQuickContinue => 'Save & add more';
+
+  @override
+  String get categoryQuickUse => 'Save & select';
+
+  @override
+  String categoryQuickAddMany(int count) {
+    return 'Add $count';
+  }
+
+  @override
+  String categoryQuickSaved(int count) {
+    return 'Added $count';
+  }
+
+  @override
+  String categoryQuickExisting(String path) {
+    return 'Already exists in $path';
+  }
+
+  @override
+  String get categoryQuickDiscard => 'Discard unsaved changes?';
+
+  @override
+  String get categoryQuickDiscardHint => 'Saved categories will be kept.';
+
+  @override
+  String get categoryQuickDiscardAction => 'Discard';
+
+  @override
+  String get categoryQuickChanged => 'Categories or usage changed. Check your selection again.';
+
+  @override
+  String get categoryQuickOwner => 'The ledger owner manages these categories.';
+
+  @override
+  String get categoryMoveExisting => 'Move existing category here';
+
+  @override
+  String get categoryMoveOut => 'Make independent';
+
+  @override
+  String get categoryMoveTitle => 'Move category';
+
+  @override
+  String get categoryMoveHint => 'Entries stay linked. Past totals and budget usage may change.';
+
+  @override
+  String get categoryMoveBlocked => 'Check subcategories, budgets, recurring entries or pending drafts first.';
+
+  @override
+  String get categoryActionScope => 'All personal ledgers · direct entries only, excluding subcategories';
+
+  @override
+  String get categoryHistoryPick => 'Select entries in this ledger';
+
+  @override
+  String get categoryHistoryAll => 'Move all direct entries';
+
+  @override
+  String get categoryClearScope => 'This type only, across all personal ledgers. Selecting a parent also selects its children.';
+
+  @override
+  String get categoryProtected => 'Protected by budgets, recurring entries or pending drafts';
+
+  @override
+  String get categoryPendingDraft => 'Pending drafts';
+
+  @override
+  String get categoryImportPreview => 'Review category changes';
+
+  @override
+  String get categoryPreviewSkip => 'Keep existing';
+
+  @override
+  String get categoryPreviewAdd => 'Add';
+
+  @override
+  String categorySortHint(String mode) {
+    return 'Edit custom order. Recording currently uses $mode.';
+  }
+
+  @override
+  String get categorySortUp => 'Move up';
+
+  @override
+  String get categorySortDown => 'Move down';
 }
