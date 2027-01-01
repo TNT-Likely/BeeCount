@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/l10n/app_localizations_zh.dart';
 import 'package:beecount/services/billing/bill_creation_service.dart';
 
 void main() {
@@ -653,6 +654,24 @@ void main() {
   // ============================================================
 
   group('标签自动添加', () {
+    test('默认添加来源标签，关闭后仅保留指定的内容标签', () async {
+      await repo.createCategory(name: '餐饮', kind: 'expense');
+      final prefs = await SharedPreferences.getInstance();
+      for (final enabled in [true, false]) {
+        if (!enabled) await prefs.setBool('smartBillingAutoTags', false);
+        final id = await service.createFromBill(
+          bill: const BillInfo(amount: -28, category: '餐饮', tags: ['出差']),
+          ledgerId: ledgerId,
+          customTagNames: const ['会议'],
+          billingTypes: const ['image', 'ai'],
+          l10n: AppLocalizationsZh(),
+        );
+        final tags = await repo.getTagsForTransaction(id!);
+        expect(tags.map((t) => t.name),
+            unorderedEquals(['会议', if (enabled) ...['图片记账', 'AI记账']]));
+      }
+    });
+
     test('billingTypes 自定义标签都不传 → 不挂标签', () async {
       await repo.createCategory(name: '餐饮', kind: 'expense');
       final txId = await service.createFromBill(

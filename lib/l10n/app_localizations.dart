@@ -9927,13 +9927,13 @@ abstract class AppLocalizations {
   /// No description provided for @smartBillingAutoTags.
   ///
   /// In en, this message translates to:
-  /// **'Auto-associate Tags'**
+  /// **'Add entry method tags'**
   String get smartBillingAutoTags;
 
   /// No description provided for @smartBillingAutoTagsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Automatically associate frequently used tags based on category'**
+  /// **'Add tags such as “AI” and “Image”. Turning this off keeps tags recognized by AI.'**
   String get smartBillingAutoTagsDesc;
 
   /// No description provided for @smartBillingAutoAttachment.

@@ -172,7 +172,7 @@ void main() {
     );
     expect(find.text('系统自动化触发'), findsOneWidget);
     expect(find.text('记账偏好'), findsOneWidget);
-    expect(find.text('自动关联标签'), findsOneWidget);
+    expect(find.text('添加记账方式标签'), findsOneWidget);
     expect(find.text('语音触发方式'), findsOneWidget);
 
     await tester.scrollUntilVisible(
