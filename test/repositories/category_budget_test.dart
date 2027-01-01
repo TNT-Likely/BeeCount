@@ -33,6 +33,7 @@ void main() {
     final other = await repo.createLedger(name: '旅行');
     await create(other);
     expect(await repo.getCategoryBudgets(other), hasLength(1));
+    expect(await repo.getAllBudgetsForExport(), hasLength(2));
   });
 
   test('历史重复分类预算在列表、单项和用量中选择相同的最大同步 ID，保留原始行', () async {
@@ -130,5 +131,69 @@ budgets:
     expect(await repo.getAllBudgets(ledger), hasLength(2));
     expect((await repo.getBudgetByCategory(ledger, category))?.amount, 80);
     expect((await repo.getBudgetByCategory(ledger, other))?.amount, 60);
+  });
+
+  test('账本查询失败不能绕过分类预算权限检查', () async {
+    await db.customStatement('ALTER TABLE ledgers RENAME TO offline_ledgers');
+    await expectLater(
+      repo.createBudget(
+          ledgerId: ledger, type: 'category', categoryId: category, amount: 80),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(await repo.getAllBudgets(ledger), isEmpty);
+  });
+
+  test('导入按实际目标账本跳过共享非所有者和不存在的账本，继续处理个人账本', () async {
+    final shared = await repo.createLedger(name: '共享');
+    await db.customStatement(
+        "UPDATE ledgers SET is_shared=1, my_role='editor' WHERE id=?",
+        [shared]);
+    const yaml = '''
+budgets:
+  items:
+    - {ledger_name: 共享, type: total, amount: 1000}
+    - {ledger_name: 共享, type: category, category_name: 餐饮, amount: 200}
+    - {ledger_name: 不存在, type: total, amount: 3000}
+    - {ledger_name: 日常, type: category, category_name: 餐饮, amount: 80}
+''';
+    await ConfigExportService.importFromYaml(yaml, repository: repo);
+    expect(await repo.getAllBudgets(shared), isEmpty);
+    expect((await repo.getAllBudgets(ledger)).single.amount, 80);
+    await ConfigExportService.importFromYaml(yaml,
+        repository: repo, ledgerId: 999);
+    expect(await repo.getAllBudgets(999), isEmpty);
+  });
+
+  test('总预算仍按创建时间导出，不受分类预算同步 ID 排序影响', () async {
+    await db.customStatement(
+        "INSERT INTO budgets(ledger_id,amount,sync_id,created_at) VALUES(?,200,'z',2),(?,100,'a',1)",
+        [ledger, ledger]);
+    final budgets = await repo.getAllBudgetsForExport();
+    expect(budgets.map((b) => b.amount), [100, 200]);
+  });
+
+  test('配置往返只保留每个账本生效的分类预算，删除后不复活历史行', () async {
+    for (final key in ['a', 'z']) {
+      await db.customStatement(
+          "INSERT INTO budgets(ledger_id,type,category_id,amount,sync_id) VALUES(?,'category',?,?,?)",
+          [ledger, category, key == 'z' ? 200 : 100, key]);
+    }
+    const options =
+        ExportOptions(ai: false, appSettings: false, categories: false);
+    final active = await ConfigExportService.exportToYaml(
+        repository: repo, options: options);
+    await repo.deleteBudget((await repo.getCategoryBudgets(ledger)).single.id);
+    final deleted = await ConfigExportService.exportToYaml(
+        repository: repo, options: options);
+    expect(await repo.getAllBudgets(ledger), hasLength(2));
+
+    final before = await repo.createLedger(name: '删除前');
+    final after = await repo.createLedger(name: '删除后');
+    await ConfigExportService.importFromYaml(active,
+        repository: repo, ledgerId: before);
+    await ConfigExportService.importFromYaml(deleted,
+        repository: repo, ledgerId: after);
+    expect((await repo.getAllBudgets(before)).single.amount, 200);
+    expect(await repo.getAllBudgets(after), isEmpty);
   });
 }

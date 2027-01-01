@@ -51,8 +51,11 @@ class LocalBudgetRepository implements BudgetRepository {
           startDay: startDay)).id;
 
   Future<void> _checkCategoryOwner(int ledgerId) async {
-    final ledger = await _budgetLedger(ledgerId);
-    if (ledger == null || (ledger.isShared && ledger.myRole != 'owner')) {
+    // 兼容没有账本记录的旧数据，但写入鉴权时不能吞掉查询异常。
+    final ledger = await (db.select(db.ledgers)
+          ..where((l) => l.id.equals(ledgerId)))
+        .getSingleOrNull();
+    if (ledger != null && ledger.isShared && ledger.myRole != 'owner') {
       throw StateError('Budget is owner-only');
     }
   }
@@ -158,17 +161,19 @@ class LocalBudgetRepository implements BudgetRepository {
   }
 
   // 与 Cloud 预算列表及用量接口一致，重复项取 syncId 字典序最大的一条。
-  // 旧库缺失 syncId 时以本地 id 稳定排序，原始行仍供同步和导出使用。
+  // 旧库缺失 syncId 时以本地 id 稳定排序，原始行仍供全量同步使用。
+  static final _categoryOrder = <d.OrderingTerm Function($BudgetsTable)>[
+    (b) => d.OrderingTerm.desc(b.syncId),
+    (b) => d.OrderingTerm.desc(b.id),
+  ];
+
   d.SimpleSelectStatement<$BudgetsTable, Budget> _categoryQuery(int ledgerId) =>
       db.select(db.budgets)
         ..where((b) =>
             b.ledgerId.equals(ledgerId) &
             b.type.equals('category') &
             b.categoryId.isNotNull())
-        ..orderBy([
-          (b) => d.OrderingTerm.desc(b.syncId),
-          (b) => d.OrderingTerm.desc(b.id),
-        ]);
+        ..orderBy(_categoryOrder);
 
   Future<Budget?> _categoryBudget(int ledgerId, int categoryId) =>
       (_categoryQuery(ledgerId)
@@ -205,13 +210,24 @@ class LocalBudgetRepository implements BudgetRepository {
 
   @override
   Future<List<Budget>> getAllBudgetsForExport() async {
-    return await (db.select(db.budgets)
+    final rows = await (db.select(db.budgets)
           ..orderBy([
             (b) => d.OrderingTerm(expression: b.ledgerId),
             (b) => d.OrderingTerm(expression: b.type),
-            (b) => d.OrderingTerm(expression: b.createdAt),
+            (b) => d.OrderingTerm.asc(b.type.caseMatch(
+                  when: {const d.Constant('total'): b.createdAt},
+                )),
+            ..._categoryOrder,
           ]))
         .get();
+    // 先按账本和分类去重，保留胜出行的停用状态供配置导入判重。
+    final seen = <(int, int?)>{};
+    return [
+      for (final b in rows)
+        if (b.type != 'category' ||
+            (b.categoryId != null && seen.add((b.ledgerId, b.categoryId))))
+          b,
+    ];
   }
 
   // ============================================
