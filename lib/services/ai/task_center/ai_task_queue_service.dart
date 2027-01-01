@@ -582,10 +582,21 @@ class AiTaskQueueService {
         if (audioPath == null || !await File(audioPath).exists()) {
           throw StateError(_l10nResolver().aiTaskErrorMediaMissing);
         }
-        await _updateStage(task.id, AiTaskStage.inferring);
         final audioResult = await _bookkeeper.extractAudioBills(
           audio: File(audioPath),
           ledgerId: task.targetLedgerId,
+          onTranscribed: (text) async {
+            // 只发布完整转写。取消或删除后，迟到的结果不得改写任务。
+            await (_db.update(_db.aiRecognitionTasks)
+                  ..where((t) =>
+                      t.id.equals(task.id) &
+                      t.status.equals(AiTaskStatus.running)))
+                .write(AiRecognitionTasksCompanion(
+              stage: const Value(AiTaskStage.inferring),
+              rawText: Value(text),
+              updatedAt: Value(_now()),
+            ));
+          },
         );
         bills = audioResult.bills;
         recognizedText = audioResult.recognizedText;

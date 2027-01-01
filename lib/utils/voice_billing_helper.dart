@@ -374,7 +374,6 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         }
         return;
       }
-      if (_hasSpoken) _preview?.tick();
     });
   }
 
@@ -400,15 +399,21 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           _levels.setRange(0, _levels.length - 1, _levels, 1);
           _levels.last = normalizedAmplitude;
         });
-        if (normalizedAmplitude > _kSoundThreshold) {
+        // 按住说话由用户主动控制结束，短句无需连续半秒大声说话。
+        // 自动模式的开口、停顿阈值保持不变。
+        final audible = _isHoldToTalk
+            ? current > -35
+            : normalizedAmplitude > _kSoundThreshold;
+        if (audible) {
           _consecutiveSoundCount++;
-
-          if (_consecutiveSoundCount >= _kConsecutiveSoundFrames) {
+          if (_consecutiveSoundCount >=
+              (_isHoldToTalk ? 3 : _kConsecutiveSoundFrames)) {
             _lastSoundTime = DateTime.now();
             if (!_hasSpoken) {
               setState(() {
                 _hasSpoken = true;
               });
+              _preview?.start();
               logger.info('VoiceRecording', '检测到用户开始说话');
             }
           }
@@ -843,11 +848,23 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (_isProcessing) {
+      final taskId = _activeTaskId;
+      final transcript = taskId == null
+          ? null
+          : ref.watch(aiTasksStreamProvider.select((tasks) => tasks.valueOrNull
+              ?.where((item) =>
+                  item.task.id == taskId &&
+                  item.task.status == AiTaskStatus.running &&
+                  item.task.stage != AiTaskStage.transcribing)
+              .firstOrNull
+              ?.task
+              .rawText));
       return RecordingProgressDialog(
         saving: _saving,
         sourceLabel: l10n.voiceRecordingTitle,
         ledgerName: ref.watch(currentLedgerProvider).valueOrNull?.name,
         voice: true,
+        voiceTranscript: transcript,
         onMoveToBackground: _activeTaskId == null
             ? null
             : () {

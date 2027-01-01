@@ -15,6 +15,7 @@ class RecordingProgressDialog extends StatefulWidget {
     required this.sourceLabel,
     this.ledgerName,
     this.voice = false,
+    this.voiceTranscript,
     this.onMoveToBackground,
     this.backgroundActionDelay = const Duration(seconds: 5),
   });
@@ -22,6 +23,7 @@ class RecordingProgressDialog extends StatefulWidget {
   final String sourceLabel;
   final String? ledgerName;
   final bool voice;
+  final String? voiceTranscript;
 
   /// 前台识别等待超过 [backgroundActionDelay] 后允许用户点「转入后台继续」。
   final VoidCallback? onMoveToBackground;
@@ -90,6 +92,12 @@ class _RecordingProgressDialogState extends State<RecordingProgressDialog> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final transcript = widget.voiceTranscript?.trim();
+    final detail = !widget.voice
+        ? l.recordingProgressRecognizingDetail
+        : transcript == null || transcript.isEmpty
+            ? l.aiTaskStageTranscribing
+            : l.aiTaskEditorBannerVoice(transcript);
     return PopScope(
         canPop: false,
         child: Dialog(
@@ -109,7 +117,8 @@ class _RecordingProgressDialogState extends State<RecordingProgressDialog> {
                                   : l.recordingProgressRecognizing,
                               description: saving
                                   ? l.recordingProgressSavingDetail
-                                  : l.recordingProgressRecognizingDetail,
+                                  : detail,
+                              descriptionMaxLines: widget.voice ? 4 : null,
                               contextLabel: [
                                 widget.sourceLabel,
                                 if (widget.ledgerName?.isNotEmpty == true)

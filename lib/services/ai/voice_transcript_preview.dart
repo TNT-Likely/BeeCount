@@ -33,21 +33,31 @@ class VoiceTranscriptPreview {
   final ValueChanged<String> onText;
   final VoicePreviewTranscriber transcribe;
 
-  int _spokenSeconds = 0;
+  Timer? _timer;
+  int _attempts = 0;
   CancelToken? _request;
   bool _stopped = false;
 
-  /// Called by the recorder's existing one-second clock after speech begins.
-  void tick() {
-    if (_stopped || provider.isOnDevice) return;
-    final seconds = ++_spokenSeconds;
-    if (seconds > 60 || seconds % 5 != 3 || _request != null) return;
+  /// Arm once after the first sustained sound, independently of the display
+  /// clock. A short utterance should get a chance to return before release.
+  void start() {
+    if (_stopped || provider.isOnDevice || _timer != null) return;
+    _timer = Timer(const Duration(milliseconds: 1200), _requestPreview);
+  }
+
+  void _requestPreview() {
+    if (_stopped) return;
+    if (++_attempts < 12) {
+      _timer = Timer(const Duration(seconds: 5), _requestPreview);
+    }
+    if (_request != null) return;
     final token = _request = CancelToken();
     unawaited(_preview(token));
   }
 
   void stop() {
     _stopped = true;
+    _timer?.cancel();
     if (_request?.isCancelled == false) _request!.cancel();
   }
 

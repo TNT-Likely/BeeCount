@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:beecount/ai/providers/ai_constants.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_manager.dart';
-import 'package:beecount/data/db.dart' show Ledger;
+import 'package:beecount/data/db.dart' show AiRecognitionTask, Ledger;
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/providers/database_providers.dart'
     show currentLedgerProvider;
@@ -45,12 +45,17 @@ void main() {
   late List<Map<Object?, Object?>> starts;
   late _Queue queue;
   late int cancels;
+  late double volume;
+  late StreamController<List<AiTaskWithDrafts>> tasks;
   Completer<void>? startGate;
   late List<CancelToken> requests;
   late VoicePreviewTranscriber preview;
   setUp(() {
     starts = [];
     cancels = 0;
+    volume = -15;
+    tasks = StreamController<List<AiTaskWithDrafts>>.broadcast();
+    addTearDown(tasks.close);
     startGate = null;
     queue = _Queue();
     requests = [];
@@ -105,7 +110,7 @@ void main() {
       const MethodChannel('com.llfbandit.record/messages'),
       (call) async {
         if (call.method == 'getAmplitude') {
-          return {'current': -15.0, 'max': -10.0};
+          return {'current': volume, 'max': -10.0};
         }
         if (call.method == 'create') {
           final id = call.arguments['recorderId'];
@@ -127,6 +132,7 @@ void main() {
       overrides: [
         voicePreviewTranscriberProvider.overrideWithValue(preview),
         aiTaskQueueServiceProvider.overrideWithValue(queue),
+        aiTasksStreamProvider.overrideWith((ref) => tasks.stream),
         currentLedgerProvider.overrideWith((ref) => Stream.value(Ledger(
               id: 1,
               name: '体验账本',
@@ -152,7 +158,11 @@ void main() {
       ),
     ));
     await tester.tap(find.text('录音'));
-    await tester.pumpAndSettle();
+    // 等弹窗入场，勿让循环的波形动画提前消耗测试中的录音时长。
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   for (final mode in ['auto', 'hold_to_talk']) {
@@ -167,9 +177,9 @@ void main() {
       final before = tester.getCenter(button);
       final gesture = hold ? await tester.startGesture(before) : null;
       await tester.pump();
-      await advance(tester, 2);
+      await advance(tester, 1);
       expect(requests, isEmpty);
-      await advance(tester, 2);
+      await advance(tester, 1);
       expect(find.text('午饭吃了碗牛肉面，二十八块'), findsOneWidget);
       expect(tester.getCenter(button).dy, closeTo(before.dy, 1));
       await advance(tester, 6);
@@ -185,6 +195,85 @@ void main() {
       await close(tester);
     });
   }
+
+  for (final ms in [2948, 3848]) {
+    testWidgets('轻声短句 ${ms}ms，网络耗时 900ms，松手前已见预览', (tester) async {
+      volume = -32;
+      preview = (file, config, token) async {
+        requests.add(token);
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        return '午饭二十八';
+      };
+      await open(tester, 'hold_to_talk');
+      final gesture =
+          await tester.startGesture(tester.getCenter(find.byIcon(Icons.mic)));
+      await tester.pump();
+      await advance(tester, 1);
+      expect(requests, isEmpty);
+      await tester.pump(Duration(milliseconds: ms - 1000));
+      await tester.pump();
+      expect(requests, hasLength(1));
+      expect(find.text('午饭二十八'), findsOneWidget);
+      await gesture.cancel();
+      await close(tester);
+    });
+  }
+
+  testWidgets('按住但保持安静时不上传预览', (tester) async {
+    volume = -60;
+    await open(tester, 'hold_to_talk');
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.byIcon(Icons.mic)));
+    await advance(tester, 8);
+    expect(requests, isEmpty);
+    await gesture.cancel();
+    await close(tester);
+  });
+
+  testWidgets('没等到预览就结束，进度卡在提取账单前展示当前任务的完整转写', (tester) async {
+    AiTaskWithDrafts item(String id, String text, String stage) =>
+        AiTaskWithDrafts(
+          task: AiRecognitionTask(
+            id: id,
+            sourceType: AiTaskSourceType.voice,
+            status: AiTaskStatus.running,
+            stage: stage,
+            rawText: text,
+            landingMode: AiTaskLandingMode.review,
+            targetLedgerId: 1,
+            targetLedgerName: '体验账本',
+            autoAddAttachment: false,
+            keepOriginal: false,
+            billingTypesJson: '[]',
+            retryCount: 0,
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+          drafts: const [],
+        );
+    await open(tester, 'auto');
+    await advance(tester, 1);
+    await tester.tap(find.text('完成'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(requests, isEmpty);
+    expect(find.text('正在将语音转为文字…'), findsOneWidget);
+    tasks.add([
+      item('other', '其他录音', AiTaskStage.inferring),
+      item('voice-task', '旧转写', AiTaskStage.transcribing)
+    ]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('其他录音'), findsNothing);
+    expect(find.textContaining('旧转写'), findsNothing);
+    tasks.add([item('voice-task', '午饭二十八块', AiTaskStage.inferring)]);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('语音原文：午饭二十八块'), findsOneWidget);
+    expect(find.text('正在将语音转为文字…'), findsNothing);
+    expect(queue.files.single.path, starts.single['path']);
+    await close(tester);
+  });
 
   testWidgets('按住误触不产生预览请求', (tester) async {
     await open(tester, 'hold_to_talk');

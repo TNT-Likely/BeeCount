@@ -1013,8 +1013,9 @@ final class _StaticExtractionEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext context,
-  ) async =>
+    AiExtractionContext context, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async =>
       AudioExtractionResult(bills: bills);
 
   @override

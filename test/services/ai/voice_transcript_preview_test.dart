@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:beecount/ai/core/ai_extraction_context.dart';
+import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/speech_wav.dart';
 import 'package:beecount/ai/privacy/ai_privacy_consent.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/services/ai/voice_transcript_preview.dart';
+import 'package:beecount/ai/providers/ai_provider_manager.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,10 +51,13 @@ void main() {
         onText: texts.add,
         transcribe: (_, __, ___) async => '  ${++calls}  ',
       );
-      for (var i = 0; i < 100; i++) {
-        preview.tick();
-        await tester.pump();
-      }
+      preview.start();
+      preview.start();
+      await tester.pump(const Duration(milliseconds: 1199));
+      expect(calls, provider.isOnDevice ? 12 : 0);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(calls, provider.isOnDevice ? 12 : 1);
+      await tester.pump(const Duration(seconds: 100));
       preview.stop();
       expect(texts, List.generate(12, (i) => '${i + 1}'));
     }
@@ -71,28 +77,21 @@ void main() {
         return calls.length == 1 ? await delayed.future : '恢复';
       },
     );
-    for (var i = 0; i < 3; i++) {
-      preview.tick();
-    }
+    preview.start();
+    await tester.pump(const Duration(milliseconds: 1200));
     expect(calls.single.isCancelled, isFalse);
     await tester.pump(const Duration(seconds: 4));
     expect(calls.single.isCancelled, isTrue);
-    for (var i = 0; i < 5; i++) {
-      preview.tick();
-    }
+    await tester.pump(const Duration(seconds: 5));
     expect(calls, hasLength(1));
     delayed.complete('迟到');
     await tester.pump();
     expect(texts, isEmpty);
-    for (var i = 0; i < 5; i++) {
-      preview.tick();
-    }
+    await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     expect(texts, ['恢复']);
     preview.stop();
-    for (var i = 0; i < 5; i++) {
-      preview.tick();
-    }
+    await tester.pump(const Duration(seconds: 5));
     expect(calls, hasLength(2));
   });
 
@@ -203,6 +202,45 @@ void main() {
                 (e) => e.code, 'code', AIExceptionCode.cloudConsentRequired)));
         expect(paths, ['/api/paas/v4/chat/completions']);
         expect(dir.listSync().single.path, file.path);
+      }, _LoopbackOnly());
+    });
+
+    test('整段录音只转写一次，先发布原文再请求文字记账', () async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final config = _provider(server.port);
+        await AIProviderManager.addProviderWithConfig(config);
+        for (final scene in [AICapabilityType.speech, AICapabilityType.text]) {
+          await AIProviderManager.setSceneSelection(scene,
+              providerId: config.id);
+          await AiPrivacyConsentStore.acceptForScene(
+              scene: scene, providerId: config.id, endpoint: config.baseUrl);
+        }
+        final events = <String>[];
+        await file.writeAsBytes(createSpeechWav(second * 2));
+        server.listen((request) async {
+          events.add(request.uri.path);
+          await request.drain<void>();
+          request.response
+            ..headers.contentType = ContentType.json
+            ..write(jsonEncode(request.uri.path.endsWith('/transcriptions')
+                ? {'text': '午饭二十八元'}
+                : {
+                    'choices': [
+                      {
+                        'message': {'role': 'assistant', 'content': '[]'}
+                      }
+                    ]
+                  }));
+          await request.response.close();
+        });
+        final result = await const DefaultAiExtractionEngine().extractFromAudio(
+            file, AiExtractionContext.fallback,
+            onTranscribed: (text) async => events.add(text));
+        expect(result.recognizedText, '午饭二十八元');
+        expect(events,
+            ['/v1/audio/transcriptions', '午饭二十八元', '/v1/chat/completions']);
       }, _LoopbackOnly());
     });
 

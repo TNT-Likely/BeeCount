@@ -90,13 +90,15 @@ class AiBookkeeper {
   Future<AudioExtractionResult> extractAudioBills({
     required File audio,
     required int ledgerId,
+    Future<void> Function(String text)? onTranscribed,
   }) =>
       AIProviderManager.withTextProvider(() async {
         final context = await AiExtractionContext.forLedger(
           repository: _repo,
           ledgerId: ledgerId,
         );
-        return _engine.extractFromAudio(audio, context);
+        return _engine.extractFromAudio(audio, context,
+            onTranscribed: onTranscribed);
       });
 
   /// 按当前账本规则预解析待确认草稿（只读本地库、零网络请求）。
