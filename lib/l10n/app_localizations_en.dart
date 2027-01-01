@@ -7558,20 +7558,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPullBlocked => 'Cloud updates blocked';
 
   @override
-  String get syncPullInvalidFormat => 'A field has an unexpected format, so this change could not be saved locally.';
+  String syncPullInvalidField(String field) {
+    return 'Couldn’t read the $field for this transaction';
+  }
 
   @override
-  String get syncPullMultipleMatches => 'Several records matched. The app could not determine which one to link.';
+  String syncPullAmbiguousName(String field) {
+    return 'Several $field have the same name. We can’t tell which one this transaction uses.';
+  }
 
   @override
-  String get syncPullUnknownError => 'This device could not apply a cloud change.';
+  String get syncPullInvalidFormat => 'This device couldn’t read part of the cloud update';
+
+  @override
+  String get syncPullMultipleMatches => 'Several records match. We can’t tell which one to use.';
+
+  @override
+  String get syncPullUnknownError => 'This device couldn’t save the cloud update. The cause is unknown.';
 
   @override
   String get syncPullTransaction => 'Transaction';
 
   @override
-  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
-    return '$reason Updates are delayed for all ledgers on this account. You can still record transactions locally.\n$type · Change #$changeId · Last failed $time';
+  String syncPullTransactionTime(String time) {
+    return 'Transaction time $time';
+  }
+
+  @override
+  String get syncPullImpact => 'Incoming updates are paused for all ledgers. You can still record transactions on this device.';
+
+  @override
+  String syncPullFeedback(String path) {
+    return 'If this continues, go to $path and include the details below.';
+  }
+
+  @override
+  String syncPullReference(int changeId, String time) {
+    return 'Sync reference #$changeId · Last failed $time';
   }
 
   @override

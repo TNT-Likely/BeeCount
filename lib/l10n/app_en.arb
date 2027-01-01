@@ -3660,19 +3660,46 @@
     }
   },
   "syncPullBlocked": "Cloud updates blocked",
-  "syncPullInvalidFormat": "A field has an unexpected format, so this change could not be saved locally.",
-  "syncPullMultipleMatches": "Several records matched. The app could not determine which one to link.",
-  "syncPullUnknownError": "This device could not apply a cloud change.",
-  "syncPullTransaction": "Transaction",
-  "syncPullBlockDetails": "{reason} Updates are delayed for all ledgers on this account. You can still record transactions locally.\n{type} · Change #{changeId} · Last failed {time}",
-  "@syncPullBlockDetails": {
+  "syncPullInvalidField": "Couldn’t read the {field} for this transaction",
+  "@syncPullInvalidField": {
     "placeholders": {
-      "reason": {
+      "field": {
         "type": "String"
-      },
-      "type": {
+      }
+    }
+  },
+  "syncPullAmbiguousName": "Several {field} have the same name. We can’t tell which one this transaction uses.",
+  "@syncPullAmbiguousName": {
+    "placeholders": {
+      "field": {
         "type": "String"
-      },
+      }
+    }
+  },
+  "syncPullInvalidFormat": "This device couldn’t read part of the cloud update",
+  "syncPullMultipleMatches": "Several records match. We can’t tell which one to use.",
+  "syncPullUnknownError": "This device couldn’t save the cloud update. The cause is unknown.",
+  "syncPullTransaction": "Transaction",
+  "syncPullTransactionTime": "Transaction time {time}",
+  "@syncPullTransactionTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncPullImpact": "Incoming updates are paused for all ledgers. You can still record transactions on this device.",
+  "syncPullFeedback": "If this continues, go to {path} and include the details below.",
+  "@syncPullFeedback": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "syncPullReference": "Sync reference #{changeId} · Last failed {time}",
+  "@syncPullReference": {
+    "placeholders": {
       "changeId": {
         "type": "int"
       },

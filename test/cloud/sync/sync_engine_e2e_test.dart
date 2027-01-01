@@ -4,6 +4,8 @@
 // 链路。Day 1:smoke test 验证 fake provider 能跟 SyncEngine 兜上,跑通空 pull
 // 路径。Day 2 加更多场景(脏数据 / 单飞 / web 新建账本 / busy retry 等)。
 
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
@@ -335,6 +337,11 @@ void main() {
       expect(errors.first.entityType, 'transaction');
       expect(errors.first.entitySyncId, 'tx-2');
       expect(errors.first.errorClass, contains('TypeError'));
+      final block = (await engine.appCursor.readBlock())!;
+      expect(block.field, PullBlockField.category);
+      expect(block.transactionAt, DateTime.utc(2026, 5, 1, 10));
+      expect(block.matchesLedger('L1'), isTrue);
+      expect(block.matchesLedger('L2'), isFalse);
     });
 
     test('上传已确认且首批成功，次页受阻保留成果，只有失败页提交后清除提示', () async {
@@ -377,8 +384,11 @@ void main() {
       final key = prefs.getKeys().singleWhere((k) => k.endsWith('.block'));
       expect(prefs.getString(key), isNot(contains('private-note')));
       expect(prefs.getString(key), isNot(contains('categoryId')));
+      expect(prefs.getString(key), isNot(contains('12345')));
+      expect(prefs.getString(key), isNot(contains('L1')));
       final reopened = AppCursorStore(cloud);
       expect((await reopened.readBlock())?.changeId, 3);
+      expect((await reopened.readBlock())?.field, PullBlockField.category);
       final auth = cloud.auth as FakeBeeCountCloudAuthService;
       auth.setLoggedIn(userId: 'other');
       expect(await reopened.readBlock(), isNull);
@@ -418,6 +428,54 @@ void main() {
       expect(await db.select(db.transactions).get(), hasLength(5));
     });
 
+    test('只说明实际读错的项目，兼容旧版仅有编号和原因的提示', () async {
+      await db.into(db.ledgers).insert(LedgersCompanion.insert(
+          name: 'Private ledger', syncId: const Value('L1')));
+      provider.pushFakeChange(ledgerId: 'L1', entitySyncId: 'tx-1', payload: {
+        'amount': 'private-amount',
+        'categoryId': 12345,
+        'happenedAt': 'not-a-date',
+      });
+      expect(await engine.pull(''), 0);
+      final block = (await engine.appCursor.readBlock())!;
+      expect(block.field, PullBlockField.amount);
+      expect(block.transactionAt, isNull);
+      final prefs = await SharedPreferences.getInstance();
+      final key = prefs.getKeys().singleWhere((k) => k.endsWith('.block'));
+      final raw = prefs.getString(key)!;
+      expect(raw, isNot(contains('private-amount')));
+      expect(raw, isNot(contains('Private ledger')));
+      final old = jsonDecode(raw) as Map<String, dynamic>
+        ..remove('ledgerKey')
+        ..remove('field');
+      await prefs.setString(key, jsonEncode(old));
+      final legacy = (await engine.appCursor.readBlock())!;
+      expect(legacy.reason, PullBlockReason.invalidFormat);
+      expect(legacy.changeId, 1);
+      expect(legacy.field, isNull);
+      expect(legacy.matchesLedger('L1'), isFalse);
+    });
+
+    test('按名称查到多个分类仍整页回滚，只标明分类，不归因为标签', () async {
+      await db.into(db.ledgers).insert(
+          LedgersCompanion.insert(name: 'L', syncId: const Value('L1')));
+      for (final id in ['cat-a', 'cat-b']) {
+        await db.into(db.categories).insert(CategoriesCompanion.insert(
+            name: 'private-category', kind: 'expense', syncId: Value(id)));
+      }
+      provider.pushFakeChange(ledgerId: 'L1', entitySyncId: 'tx-1', payload: {
+        'categoryName': 'private-category',
+        'tags': 'private-tag',
+      });
+      expect(await engine.pull(''), 0);
+      final block = (await engine.appCursor.readBlock())!;
+      expect(block.reason, PullBlockReason.multipleMatches);
+      expect(block.field, PullBlockField.category);
+      expect(await engine.appCursor.read(), 0);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.categories).get(), hasLength(2));
+    });
+
     test('多条匹配和无法识别的异常只返回安全的原因分类', () {
       final change = provider.pushFakeChange(entitySyncId: 'private-id');
       PullBlockReason reason(Object e) =>
@@ -427,6 +485,10 @@ void main() {
       expect(reason(const FormatException('secret')),
           PullBlockReason.invalidFormat);
       expect(reason(StateError('private-note')), PullBlockReason.unknown);
+      expect(
+          SyncPullBlock.fromFailure(change, StateError('Too many elements'))
+              .field,
+          isNull);
     });
 
     test('修复后 server 推同 change_id 新版本 → markResolved', () async {

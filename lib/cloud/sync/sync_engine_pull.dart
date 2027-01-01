@@ -22,18 +22,67 @@ part of 'sync_engine.dart';
 
 enum PullBlockReason { invalidFormat, multipleMatches, unknown }
 
-/// 只保留可展示的定位信息。异常原文和变更内容仅由 SyncErrorStore 记录。
+/// 在实际读取失败处标注用户认识的项目，不保存字段值，也不解析异常文本或堆栈。
+/// 标注随异常对象一起回收。原异常继续抛出，回滚、重试和错误记录保持原样。
+enum PullBlockField {
+  category,
+  account,
+  amount,
+  date,
+  note,
+  currency,
+  tags,
+  type;
+
+  static final _failedField = Expando<PullBlockField>();
+
+  T? _read<T>(Object? value) {
+    try {
+      return value as T?;
+    } on TypeError catch (error) {
+      _failedField[error] = this;
+      rethrow;
+    }
+  }
+
+  Future<T?> _byName<T extends Object>(d.Selectable<T> query) async {
+    try {
+      return await query.getSingleOrNull();
+    } on StateError catch (error) {
+      _failedField[error] = this;
+      rethrow;
+    }
+  }
+}
+
+/// 只保留可展示的定位信息。账本名称从本机读取，不缓存名称或账单原文。
 class SyncPullBlock {
   const SyncPullBlock._(
-      this.changeId, this.entityType, this.reason, this.failedAt);
+    this.changeId,
+    this.entityType,
+    this.reason,
+    this.failedAt, {
+    this.field,
+    this.transactionAt,
+    String? ledgerKey,
+  }) : _ledgerKey = ledgerKey;
 
   final int changeId;
   final String entityType;
   final PullBlockReason reason;
   final DateTime failedAt;
+  final PullBlockField? field;
+  final DateTime? transactionAt;
+  final String? _ledgerKey;
+
+  static String _key(String id) => sha256.convert(utf8.encode(id)).toString();
+
+  bool matchesLedger(String? syncId) =>
+      _ledgerKey != null && syncId != null && _ledgerKey == _key(syncId);
 
   factory SyncPullBlock.fromFailure(
-      BeeCountCloudSyncChange change, Object error) {
+      BeeCountCloudSyncChange change, Object error,
+      {DateTime? transactionAt}) {
     final reason = switch (error) {
       TypeError() || FormatException() => PullBlockReason.invalidFormat,
       StateError(message: 'Too many elements') =>
@@ -41,7 +90,16 @@ class SyncPullBlock {
       _ => PullBlockReason.unknown,
     };
     return SyncPullBlock._(
-        change.changeId, change.entityType, reason, DateTime.now().toUtc());
+      change.changeId,
+      change.entityType,
+      reason,
+      DateTime.now().toUtc(),
+      field: error is TypeError || reason == PullBlockReason.multipleMatches
+          ? PullBlockField._failedField[error]
+          : null,
+      transactionAt: transactionAt,
+      ledgerKey: change.ledgerId.isEmpty ? null : _key(change.ledgerId),
+    );
   }
 
   String _encode() => jsonEncode({
@@ -49,17 +107,27 @@ class SyncPullBlock {
         'entityType': entityType,
         'reason': reason.name,
         'failedAt': failedAt.millisecondsSinceEpoch,
+        if (field != null) 'field': field!.name,
+        if (transactionAt != null)
+          'transactionAt': transactionAt!.millisecondsSinceEpoch,
+        if (_ledgerKey != null) 'ledgerKey': _ledgerKey,
       });
 
   static SyncPullBlock? _decode(String raw) {
     try {
       final data = jsonDecode(raw) as Map<String, dynamic>;
+      final time = data['transactionAt'];
       return SyncPullBlock._(
         data['changeId'] as int,
         data['entityType'] as String,
         PullBlockReason.values.byName(data['reason'] as String),
         DateTime.fromMillisecondsSinceEpoch(data['failedAt'] as int,
             isUtc: true),
+        field: PullBlockField.values.asNameMap()[data['field']],
+        transactionAt: time is int
+            ? DateTime.fromMillisecondsSinceEpoch(time, isUtc: true)
+            : null,
+        ledgerKey: data['ledgerKey'] as String?,
       );
     } catch (_) {
       // 损坏的展示缓存不能影响游标和下一次拉取。

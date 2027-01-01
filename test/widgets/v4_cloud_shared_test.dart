@@ -881,10 +881,11 @@ void main() {
   void blockedPage() {
     for (var i = 1; i <= 5; i++) {
       cloud.pushFakeChange(
-          ledgerId: i == 1 ? 'book-other' : 'book-own',
+          ledgerId: i == 3 ? 'book-other' : 'book-own',
           entitySyncId: 'tx-$i',
           payload: {
-            'amount': 10.0,
+            'amount': 2938.57,
+            'happenedAt': '2026-12-01T02:12:00Z',
             'note': 'private-note',
             if (i == 3) 'categoryId': 12345,
           });
@@ -902,10 +903,27 @@ void main() {
       await flush(t);
       expect(find.text(strings.syncPullBlocked), findsOneWidget);
       expect(find.text(strings.syncHealthInSync), findsNothing);
-      final summary = t.widget<Text>(find.textContaining('#3')).data!;
-      expect(summary, contains(strings.syncPullInvalidFormat));
-      expect(summary, contains(strings.syncPullTransaction));
-      expect(summary, matches(RegExp(r'\d{1,2}:\d{2}')));
+      expect(
+          find.text(strings
+              .syncPullInvalidField(strings.importFieldCategory.toLowerCase())),
+          findsOneWidget);
+      expect(find.text(strings.syncPullInvalidFormat), findsNothing);
+      final location = t.widget<Text>(find.textContaining('Other book')).data!;
+      final context = t.element(find.textContaining('Other book'));
+      final format = MaterialLocalizations.of(context);
+      final local = DateTime.utc(2026, 12, 1, 2, 12).toLocal();
+      final time = format.formatTimeOfDay(TimeOfDay.fromDateTime(local),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+      expect(
+          location,
+          contains(strings.syncPullTransactionTime(
+              '${format.formatShortDate(local)} $time')));
+      expect(find.text(strings.syncPullImpact), findsOneWidget);
+      expect(find.textContaining(strings.mineFeedback), findsOneWidget);
+      final reference = t.widget<Text>(find.textContaining('#3')).data!;
+      expect(reference, matches(RegExp(r'\d{1,2}:\d{2}')));
+      expect(find.textContaining('categoryId'), findsNothing);
+      expect(find.textContaining('2938.57'), findsNothing);
       expect(find.text(strings.syncHealthValue(0, 0)), findsWidgets);
       expect(find.textContaining('private-note'), findsNothing);
       expect(find.textContaining('TypeError'), findsNothing);
@@ -915,6 +933,7 @@ void main() {
       auth.events.add(auth.user);
       await flush(t);
       expect(find.text(strings.syncPullBlocked), findsNothing);
+      expect(find.textContaining('Other book'), findsNothing);
       auth.user = const CloudUser(id: 'owner');
       auth.events.add(auth.user);
       await flush(t);
@@ -924,7 +943,7 @@ void main() {
       cloud.reset();
       for (var i = 1; i <= 5; i++) {
         cloud.pushFakeChange(
-            ledgerId: i == 1 ? 'book-other' : 'book-own',
+            ledgerId: i == 3 ? 'book-other' : 'book-own',
             entitySyncId: 'tx-$i',
             payload: {'amount': 10.0});
       }
@@ -932,8 +951,33 @@ void main() {
       await flush(t);
       expect(find.text(strings.syncPullBlocked), findsNothing);
       expect(find.text(strings.syncHealthInSync), findsOneWidget);
+      expect(find.textContaining('Other book'), findsNothing);
+      expect(find.textContaining('#3'), findsNothing);
     });
   }
+
+  scenario('按名称匹配标签失败时说明同名，不显示具体名称或猜测账本', (t) async {
+    await t.runAsync(() async {
+      for (final id in ['tag-a', 'tag-b']) {
+        await db.into(db.tags).insert(
+            TagsCompanion.insert(name: 'private-tag', syncId: Value(id)));
+      }
+      cloud.pushFakeChange(
+          ledgerId: 'missing-book',
+          entitySyncId: 'tx-1',
+          payload: {'tags': 'private-tag'});
+      expect(await engine.pull(''), 0);
+    });
+    await show(t, const BeeCountCloudSyncPage());
+    expect(find.text(l.syncPullAmbiguousName(l.syncHealthRowTag.toLowerCase())),
+        findsOneWidget);
+    expect(find.text(l.syncPullTransaction), findsOneWidget);
+    expect(find.textContaining('private-tag'), findsNothing);
+    expect(find.textContaining('missing-book'), findsNothing);
+    expect(find.textContaining('Own book'), findsNothing);
+    expect(find.textContaining('Too many elements'), findsNothing);
+    expect(await engine.appCursor.read(), 0);
+  });
 
   scenario('数量不同触发自动同步时保留对比，不弹出原始错误或新增重试', (t) async {
     healthStats = {'transaction_count': 4, 'transaction_total': 5};

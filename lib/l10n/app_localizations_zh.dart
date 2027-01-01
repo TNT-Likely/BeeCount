@@ -7540,20 +7540,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncPullBlocked => '云端更新受阻';
 
   @override
-  String get syncPullInvalidFormat => '这条变更的字段格式不符合预期，暂时无法写入本机。';
+  String syncPullInvalidField(String field) {
+    return '无法识别这笔账单的$field';
+  }
 
   @override
-  String get syncPullMultipleMatches => '找到了多条匹配记录，无法确定要关联哪一条。';
+  String syncPullAmbiguousName(String field) {
+    return '有多个同名$field，无法确定这笔账单用的是哪一个';
+  }
 
   @override
-  String get syncPullUnknownError => '本机处理这条云端变更时出错。';
+  String get syncPullInvalidFormat => '本机无法读取云端发来的部分内容';
+
+  @override
+  String get syncPullMultipleMatches => '找到了多条相符的记录，无法确定该用哪一条';
+
+  @override
+  String get syncPullUnknownError => '这次云端更新未能保存到本机，原因暂时不明';
 
   @override
   String get syncPullTransaction => '账单';
 
   @override
-  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
-    return '$reason此账号下所有账本的更新都会延迟，你仍可在本机记账。\n$type变更 #$changeId · 最近失败时间 $time';
+  String syncPullTransactionTime(String time) {
+    return '账单时间 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有账本暂时收不到云端更新，你仍可在本机记账。';
+
+  @override
+  String syncPullFeedback(String path) {
+    return '若仍未恢复，请在「$path」附上编号。';
+  }
+
+  @override
+  String syncPullReference(int changeId, String time) {
+    return '同步编号 #$changeId · 最近失败 $time';
   }
 
   @override
@@ -20390,20 +20413,43 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get syncPullBlocked => '雲端更新受阻';
 
   @override
-  String get syncPullInvalidFormat => '這筆變更的欄位格式不符預期，暫時無法寫入本機。';
+  String syncPullInvalidField(String field) {
+    return '無法辨識這筆帳單的$field';
+  }
 
   @override
-  String get syncPullMultipleMatches => '找到多筆相符的紀錄，無法確定要關聯哪一筆。';
+  String syncPullAmbiguousName(String field) {
+    return '有多個同名$field，無法確定這筆帳單用的是哪一個';
+  }
 
   @override
-  String get syncPullUnknownError => '本機處理這筆雲端變更時發生錯誤。';
+  String get syncPullInvalidFormat => '本機無法讀取雲端傳來的部分內容';
+
+  @override
+  String get syncPullMultipleMatches => '找到多筆相符的紀錄，無法確定該用哪一筆';
+
+  @override
+  String get syncPullUnknownError => '這次雲端更新未能儲存到本機，原因暫時不明';
 
   @override
   String get syncPullTransaction => '帳單';
 
   @override
-  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
-    return '$reason此帳號下所有帳本的更新都會延遲，你仍可在本機記帳。\n$type變更 #$changeId · 最近失敗時間 $time';
+  String syncPullTransactionTime(String time) {
+    return '帳單時間 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有帳本暫時收不到雲端更新，你仍可在本機記帳。';
+
+  @override
+  String syncPullFeedback(String path) {
+    return '若仍未恢復，請在「$path」附上編號。';
+  }
+
+  @override
+  String syncPullReference(int changeId, String time) {
+    return '同步編號 #$changeId · 最近失敗 $time';
   }
 
   @override

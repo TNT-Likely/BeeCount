@@ -108,23 +108,32 @@ extension SyncEngineApplyExt on SyncEngine {
         -1;
 
     // 解析 payload 字段
-    final type = payload['type'] as String? ?? 'expense';
-    final amount = (payload['amount'] as num?)?.toDouble() ?? 0.0;
-    final happenedAtStr = payload['happenedAt'] as String?;
+    final type =
+        PullBlockField.type._read<String>(payload['type']) ?? 'expense';
+    final amount =
+        PullBlockField.amount._read<num>(payload['amount'])?.toDouble() ?? 0.0;
+    final happenedAtStr =
+        PullBlockField.date._read<String>(payload['happenedAt']);
     // Older SQLite servers can return a materialized UTC timestamp without its offset.
     final happenedAt = _remoteTime(happenedAtStr)?.toLocal() ?? DateTime.now();
-    final note = payload['note'] as String?;
-    final categoryName = payload['categoryName'] as String?;
-    final categoryKind = payload['categoryKind'] as String?;
+    final note = PullBlockField.note._read<String>(payload['note']);
+    final categoryName =
+        PullBlockField.category._read<String>(payload['categoryName']);
+    final categoryKind =
+        PullBlockField.category._read<String>(payload['categoryKind']);
     // web 端创建转账时 account_name/account_id 是 null,只填 from_account_*。
     // mobile 模型用 accountId 表示 from 账户,所以转账 payload 转换:
     //   - account_name = accountName ?? fromAccountName
     //   - accountId = payload.accountId ?? payload.fromAccountId
     // 否则 B 同步 A 转账 tx 时 accountId=null,picker 显示无账户。
     final isTransfer = type == 'transfer';
-    final accountName = (payload['accountName'] as String?) ??
-        (isTransfer ? payload['fromAccountName'] as String? : null);
-    final toAccountName = payload['toAccountName'] as String?;
+    final accountName = PullBlockField.account
+            ._read<String>(payload['accountName']) ??
+        (isTransfer
+            ? PullBlockField.account._read<String>(payload['fromAccountName'])
+            : null);
+    final toAccountName =
+        PullBlockField.account._read<String>(payload['toAccountName']);
 
     // 解析关联实体 ID —— 优先用 syncId 映射（跨设备稳定），fallback 到名字。
     // §7 v25:server payload.categoryId / accountId / toAccountId 是 syncId。
@@ -140,7 +149,8 @@ extension SyncEngineApplyExt on SyncEngine {
           ledger != null && ledger.isShared && ledger.myRole != 'owner';
     }
 
-    final rawCategoryId = payload['categoryId'] as String?;
+    final rawCategoryId =
+        PullBlockField.category._read<String>(payload['categoryId']);
     int? categoryId;
     String? categorySyncIdOverride;
     if (isEditorSharedLedger == true) {
@@ -175,8 +185,11 @@ extension SyncEngineApplyExt on SyncEngine {
       }
     }
 
-    final rawAccountId = (payload['accountId'] as String?) ??
-        (isTransfer ? payload['fromAccountId'] as String? : null);
+    final rawAccountId =
+        PullBlockField.account._read<String>(payload['accountId']) ??
+            (isTransfer
+                ? PullBlockField.account._read<String>(payload['fromAccountId'])
+                : null);
     int? accountId = await _resolveAccountIdBySyncId(rawAccountId) ??
         await _resolveAccountId(
           accountName: accountName,
@@ -190,7 +203,8 @@ extension SyncEngineApplyExt on SyncEngine {
       if (shared != null) accountSyncIdOverride = shared.syncId;
     }
 
-    final rawToAccountId = payload['toAccountId'] as String?;
+    final rawToAccountId =
+        PullBlockField.account._read<String>(payload['toAccountId']);
     int? toAccountId = await _resolveAccountIdBySyncId(rawToAccountId) ??
         await _resolveAccountId(
           accountName: toAccountName,
@@ -244,10 +258,12 @@ extension SyncEngineApplyExt on SyncEngine {
     // 退化 =amount(1:1,L11 横幅可按当前汇率捞回,好过错值)。
     final hasCurrencyKey = payload.containsKey('currencyCode');
     final hasNativeKey = payload.containsKey('nativeAmount');
-    final payloadCurrency =
-        hasCurrencyKey ? (payload['currencyCode'] as String?) : null;
-    final payloadNative =
-        hasNativeKey ? (payload['nativeAmount'] as num?)?.toDouble() : null;
+    final payloadCurrency = hasCurrencyKey
+        ? PullBlockField.currency._read<String>(payload['currencyCode'])
+        : null;
+    final payloadNative = hasNativeKey
+        ? PullBlockField.amount._read<num>(payload['nativeAmount'])?.toDouble()
+        : null;
 
     if (existingId != null) {
       // 更新 — createdByUserId 走"本地为 null 就回填,否则保持"的策略。
@@ -973,7 +989,7 @@ extension SyncEngineApplyExt on SyncEngine {
     final rawNames = payload['tags'];
     final names = rawNames is List
         ? rawNames.whereType<String>()
-        : (rawNames as String? ?? '').split(',');
+        : (PullBlockField.tags._read<String>(rawNames) ?? '').split(',');
     final tagNamesFromStr =
         names.map((name) => name.trim()).where((name) => name.isNotEmpty).toList();
 
@@ -1008,8 +1024,8 @@ extension SyncEngineApplyExt on SyncEngine {
         // 都 miss → name fallback(老协议),建本地 tag
         if (i < tagNamesFromStr.length) {
           final name = tagNamesFromStr[i];
-          tag = await (db.select(db.tags)..where((t) => t.name.equals(name)))
-              .getSingleOrNull();
+          tag = await PullBlockField.tags
+              ._byName(db.select(db.tags)..where((t) => t.name.equals(name)));
           if (tag != null && (tag.syncId ?? '').isEmpty) {
             await (db.update(db.tags)..where((t) => t.id.equals(tag!.id)))
                 .write(TagsCompanion(syncId: d.Value(syncId)));
@@ -1023,8 +1039,8 @@ extension SyncEngineApplyExt on SyncEngine {
     } else {
       // 完全没 tagIds 的老 payload:按 name 查,没有就建个带 syncId 的新 tag
       for (final name in tagNamesFromStr) {
-        var tag = await (db.select(db.tags)..where((t) => t.name.equals(name)))
-            .getSingleOrNull();
+        var tag = await PullBlockField.tags
+            ._byName(db.select(db.tags)..where((t) => t.name.equals(name)));
         if (tag == null) {
           final newSyncId = _uuid.v4();
           final id = await db.into(db.tags).insert(

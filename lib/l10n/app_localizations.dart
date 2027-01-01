@@ -14292,22 +14292,34 @@ abstract class AppLocalizations {
   /// **'Cloud updates blocked'**
   String get syncPullBlocked;
 
+  /// No description provided for @syncPullInvalidField.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the {field} for this transaction'**
+  String syncPullInvalidField(String field);
+
+  /// No description provided for @syncPullAmbiguousName.
+  ///
+  /// In en, this message translates to:
+  /// **'Several {field} have the same name. We can’t tell which one this transaction uses.'**
+  String syncPullAmbiguousName(String field);
+
   /// No description provided for @syncPullInvalidFormat.
   ///
   /// In en, this message translates to:
-  /// **'A field has an unexpected format, so this change could not be saved locally.'**
+  /// **'This device couldn’t read part of the cloud update'**
   String get syncPullInvalidFormat;
 
   /// No description provided for @syncPullMultipleMatches.
   ///
   /// In en, this message translates to:
-  /// **'Several records matched. The app could not determine which one to link.'**
+  /// **'Several records match. We can’t tell which one to use.'**
   String get syncPullMultipleMatches;
 
   /// No description provided for @syncPullUnknownError.
   ///
   /// In en, this message translates to:
-  /// **'This device could not apply a cloud change.'**
+  /// **'This device couldn’t save the cloud update. The cause is unknown.'**
   String get syncPullUnknownError;
 
   /// No description provided for @syncPullTransaction.
@@ -14316,11 +14328,29 @@ abstract class AppLocalizations {
   /// **'Transaction'**
   String get syncPullTransaction;
 
-  /// No description provided for @syncPullBlockDetails.
+  /// No description provided for @syncPullTransactionTime.
   ///
   /// In en, this message translates to:
-  /// **'{reason} Updates are delayed for all ledgers on this account. You can still record transactions locally.\n{type} · Change #{changeId} · Last failed {time}'**
-  String syncPullBlockDetails(String reason, String type, int changeId, String time);
+  /// **'Transaction time {time}'**
+  String syncPullTransactionTime(String time);
+
+  /// No description provided for @syncPullImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming updates are paused for all ledgers. You can still record transactions on this device.'**
+  String get syncPullImpact;
+
+  /// No description provided for @syncPullFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'If this continues, go to {path} and include the details below.'**
+  String syncPullFeedback(String path);
+
+  /// No description provided for @syncPullReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync reference #{changeId} · Last failed {time}'**
+  String syncPullReference(int changeId, String time);
 
   /// No description provided for @syncHealthTitle.
   ///

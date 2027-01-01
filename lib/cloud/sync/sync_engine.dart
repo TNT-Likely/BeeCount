@@ -1335,7 +1335,13 @@ class SyncEngine implements app.SyncService {
           st);
       final ch = failingChange;
       if (ch != null) {
-        final block = SyncPullBlock.fromFailure(ch, e);
+        final time = ch.payload?['happenedAt'];
+        final block = SyncPullBlock.fromFailure(ch, e,
+            transactionAt: ch.entityType == 'transaction' &&
+                    ch.action != 'delete' &&
+                    time is String
+                ? _remoteTime(time)
+                : null);
         await pullErrors.record(change: ch, error: e, stackTrace: st);
         await appCursor._storeBlock(scope, block);
       }

@@ -15,6 +15,7 @@ import 'package:beecount_business_ui/cloud_shared.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import 'cloud_shared_user.dart';
 import '../../../../styles/tokens.dart';
+import '../../../../utils/format_utils.dart' show translateLedgerName;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../cloud/sync/sync_engine.dart';
 import '../../../../services/system/logger_service.dart';
@@ -467,11 +468,28 @@ class _CloudSharedSyncControlsState
     );
   }
 
-  String _pullBlockDetails(BuildContext context, SyncPullBlock block) {
+  Widget _pullBlockDetails(BuildContext context, SyncPullBlock block) {
     final l = AppLocalizations.of(context);
+    final field = switch (block.field) {
+      PullBlockField.category => block.reason == PullBlockReason.multipleMatches
+          ? l.syncHealthRowCategory
+          : l.importFieldCategory,
+      PullBlockField.account => l.importFieldAccount,
+      PullBlockField.amount => l.importFieldAmount,
+      PullBlockField.date => l.importFieldDate,
+      PullBlockField.note => l.importFieldNote,
+      PullBlockField.currency => l.importFieldCurrency,
+      PullBlockField.tags => l.syncHealthRowTag,
+      PullBlockField.type => l.importFieldType,
+      null => null,
+    }
+        ?.toLowerCase();
     final reason = switch (block.reason) {
-      PullBlockReason.invalidFormat => l.syncPullInvalidFormat,
-      PullBlockReason.multipleMatches => l.syncPullMultipleMatches,
+      PullBlockReason.invalidFormat =>
+        field == null ? l.syncPullInvalidFormat : l.syncPullInvalidField(field),
+      PullBlockReason.multipleMatches => field == null
+          ? l.syncPullMultipleMatches
+          : l.syncPullAmbiguousName(field),
       PullBlockReason.unknown => l.syncPullUnknownError,
     };
     final type = switch (block.entityType) {
@@ -484,12 +502,48 @@ class _CloudSharedSyncControlsState
       'exchange_rate_override' => l.txRateLabel,
       _ => l.commonOther,
     };
-    final local = block.failedAt.toLocal();
     final format = MaterialLocalizations.of(context);
-    final time = format.formatTimeOfDay(TimeOfDay.fromDateTime(local),
-        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
-    return l.syncPullBlockDetails(
-        reason, type, block.changeId, '${format.formatShortDate(local)} $time');
+    String localTime(DateTime date) {
+      final local = date.toLocal();
+      final time = format.formatTimeOfDay(TimeOfDay.fromDateTime(local),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+      return '${format.formatShortDate(local)} $time';
+    }
+
+    // 所有账本共用一条拉取流，不能用当前选中的账本代替出错的账本。
+    final ledger = ref
+        .watch(ledgersStreamProvider)
+        .valueOrNull
+        ?.where((book) => block.matchesLedger(book.syncId))
+        .firstOrNull;
+    final location = [
+      if (ledger != null) translateLedgerName(context, ledger.name),
+      if (block.transactionAt != null)
+        l.syncPullTransactionTime(localTime(block.transactionAt!))
+      else
+        type,
+    ].join(' · ');
+    final secondary = TextStyle(
+        fontSize: 12, height: 1.45, color: BeeTokens.textSecondary(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(reason,
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: BeeTokens.textPrimary(context))),
+        Text(location, style: secondary),
+        const SizedBox(height: 6),
+        Text(l.syncPullImpact, style: secondary),
+        Text(
+            l.syncPullFeedback('${l.tabMine} → ${l.about} → ${l.mineFeedback}'),
+            style: secondary),
+        const SizedBox(height: 4),
+        Text(l.syncPullReference(block.changeId, localTime(block.failedAt)),
+            style: secondary),
+      ],
+    );
   }
 
   Widget _buildHealthSection(BuildContext context) {
@@ -537,14 +591,14 @@ class _CloudSharedSyncControlsState
         children: [
           title,
           const SizedBox(height: 8),
-          Text(
-            block != null
-                ? _pullBlockDetails(context, block)
-                : l10n.syncHealthCheckFailed(
-                    _checkError ?? effective.error ?? ''),
-            style: TextStyle(
-                color: Theme.of(context).colorScheme.error, fontSize: 12),
-          ),
+          if (block != null)
+            _pullBlockDetails(context, block)
+          else
+            Text(
+              l10n.syncHealthCheckFailed(_checkError ?? effective.error ?? ''),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.error, fontSize: 12),
+            ),
           if (effective.recentConflicts > 0) _recentConflictHint(context, effective.recentConflicts),
           const SizedBox(height: 12),
           BeeButton(
@@ -555,29 +609,27 @@ class _CloudSharedSyncControlsState
       );
     }
 
-    final summary = block != null
-        ? _pullBlockDetails(context, block)
-        : report == null
-            ? l10n.mineCloudServiceLoading
-            : effective.hasDiff
-                ? l10n.syncHealthHasDiff
-                : l10n.syncHealthInSync;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title,
         const SizedBox(height: 6),
-        Text(
-          summary,
-          style: TextStyle(
-            fontSize: 12,
-            color: block != null
-                ? Theme.of(context).colorScheme.error
+        if (block != null)
+          _pullBlockDetails(context, block)
+        else
+          Text(
+            report == null
+                ? l10n.mineCloudServiceLoading
                 : effective.hasDiff
-                    ? Colors.orange
-                    : BeeTokens.textSecondary(context),
+                    ? l10n.syncHealthHasDiff
+                    : l10n.syncHealthInSync,
+            style: TextStyle(
+              fontSize: 12,
+              color: effective.hasDiff
+                  ? Colors.orange
+                  : BeeTokens.textSecondary(context),
+            ),
           ),
-        ),
         const SizedBox(height: 8),
         // 当前账本口径:tx / 附件 / 预算随 ledger 走
         _groupHeader(context, l10n.syncHealthGroupCurrentLedger),

@@ -62,7 +62,7 @@ extension _SyncEngineResolvers on SyncEngine {
     if (categoryKind != null) {
       query.where((c) => c.kind.equals(categoryKind));
     }
-    final cat = await query.getSingleOrNull();
+    final cat = await PullBlockField.category._byName(query);
     return cat?.id;
   }
 
