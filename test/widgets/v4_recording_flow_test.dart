@@ -870,13 +870,13 @@ void main() {
     await capture(tester, 'category-sort-options');
     await chooseSort(l10n.v4RecordingCategorySortCount);
     expect(parents().take(3), ['购物', '餐饮', '交通']);
-    expect(children(), ['午餐', '咖啡']);
+    expect(children(), ['午餐', '咖啡', l10n.commonAdd]);
     await capture(tester, 'category-sort-count');
 
     await showOptions();
     await chooseSort(l10n.v4RecordingCategorySortRecent);
     expect(parents().take(3), ['交通', '餐饮', '购物']);
-    expect(children(), ['咖啡', '午餐']);
+    expect(children(), ['咖啡', '午餐', l10n.commonAdd]);
     expect(tester.widget<AmountEditorSheet>(editor).categoryId, lunchId);
     expect(tester.widget<Text>(amount).data, '32.00');
     expect(tester.widget<TextField>(note).controller!.text, '分类排序前的草稿');

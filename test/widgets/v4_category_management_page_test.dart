@@ -274,6 +274,47 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('组内拖动子分类把手后保存，重新进入仍按新顺序且不改变归属', (tester) async {
+    final root = await repo.createCategory(name: '餐饮', kind: 'expense');
+    for (final entry in ['早餐', '午餐', '晚餐'].asMap().entries) {
+      await repo.createSubCategory(
+          parentId: root,
+          name: entry.value,
+          kind: 'expense',
+          sortOrder: entry.key);
+    }
+    await open(tester);
+    final l = strings(tester);
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.categoryDetailSortTitle));
+    await tester.pumpAndSettle();
+    final handle = find.byType(ReorderableDragStartListener).first;
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await tester.pump(const Duration(milliseconds: 20));
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(0, 6));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect((await repo.getSubCategories(root)).map((c) => c.name),
+        ['午餐', '早餐', '晚餐']);
+    await close(tester);
+    await open(tester);
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    final lunch = tester.getTopLeft(find.text('午餐'));
+    final breakfast = tester.getTopLeft(find.text('早餐'));
+    expect(
+        lunch.dy < breakfast.dy ||
+            (lunch.dy == breakfast.dy && lunch.dx < breakfast.dx),
+        isTrue);
+    await close(tester);
+  });
+
   testWidgets('收入分组搜索子项，重名显示路径，取消与返回保留草稿', (tester) async {
     final root = await repo.createCategory(name: '工资', kind: 'income');
     await repo.createSubCategory(parentId: root, name: '底薪', kind: 'income');
