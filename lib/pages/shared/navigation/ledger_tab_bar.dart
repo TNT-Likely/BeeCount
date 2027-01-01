@@ -122,7 +122,8 @@ class LedgerTabBar extends ConsumerWidget {
   }
 
   EdgeInsets get _tabPadding => EdgeInsets.symmetric(
-      horizontal: l10n.localeName == 'ru' ? 4 : 18, vertical: 6);
+      horizontal: (l10n.localeName == 'ru' || l10n.localeName == 'it') ? 4 : 18,
+      vertical: 6);
 
   Widget _buildTabItem(int index, IconData icon, IconData activeIcon,
       String label, Color inactiveColor,

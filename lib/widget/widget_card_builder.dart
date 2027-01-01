@@ -158,7 +158,11 @@ class WidgetCardBuilder {
         redForIncome: redForIncome,
         dark: dark,
         budgetLabel: l.budgetMonthlyBudget,
-        monthLabel: spec.size == HWSize.medium ? month : null,
+        monthLabel: spec.size == HWSize.medium
+            ? (overview.totalBudget != null && overview.daysRemaining > 0
+                ? '$month · ${l.widgetBudgetDaysLeft(overview.daysRemaining)}'
+                : month)
+            : null,
         usedLabel: l.budgetUsed,
         totalLabel: l.widgetBudgetTotal,
         remainingLabel: l.budgetRemaining,
@@ -194,6 +198,11 @@ class WidgetCardBuilder {
         uncategorizedLabel: l.commonUncategorized,
         emptyLabel: l.widgetNoTransactions,
         titleLabel: l.widgetRecentTransactions,
+        countLabel: rows.isEmpty
+            ? null
+            : l.widgetRecentCount(
+                rows.take(spec.size == HWSize.large ? 6 : 3).length,
+              ),
         width: canvas.width,
         height: canvas.height,
       );
@@ -233,6 +242,8 @@ class WidgetCardBuilder {
         increaseLabel: l.widgetConsumptionRhythmIncrease,
         decreaseLabel: l.widgetConsumptionRhythmDecrease,
         emptyLabel: l.widgetConsumptionRhythmEmpty,
+        lessLabel: l.widgetRhythmLess,
+        moreLabel: l.widgetRhythmMore,
         width: canvas.width,
         height: canvas.height,
       );
@@ -245,6 +256,7 @@ class WidgetCardBuilder {
         streakSuffix: l.widgetBeeTrailStreakSuffix,
         completionLabel: l.widgetBeeTrailCompletion,
         emptyLabel: l.widgetBeeTrailEmpty,
+        activeBadgeLabel: l.widgetBeeTrailActive,
         width: canvas.width,
         height: canvas.height,
       );

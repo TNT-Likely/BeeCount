@@ -12,6 +12,7 @@ import 'mine/bindings/mine_actions.dart';
 import '../../providers/github_star_provider.dart';
 import '../../providers/app_update_providers.dart';
 import '../../providers/voxpop_poll_providers.dart';
+import '../../services/ai/task_center/ai_task_providers.dart';
 import '../../services/export/share_poster_service.dart';
 import '../../utils/website_urls.dart';
 import '../shared/widgets/feature_dot.dart';
@@ -94,6 +95,51 @@ class MinePage extends ConsumerWidget {
     }
 
     final pollRow = pollEntryRow();
+    final aiAttention = ref.watch(aiAttentionSummaryProvider);
+    Widget smartBillingRow() {
+      Widget? trailing;
+      if (aiAttention.awaitingConfirmationCount > 0 &&
+          aiAttention.anomalyCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgePendingAndAnomaly(
+            aiAttention.awaitingConfirmationCount,
+            aiAttention.anomalyCount,
+          ),
+          tone: BeeTone.warning,
+        );
+      } else if (aiAttention.awaitingConfirmationCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgePending(aiAttention.awaitingConfirmationCount),
+          tone: BeeTone.warning,
+        );
+      } else if (aiAttention.runningCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgeRunning(aiAttention.runningCount),
+          tone: BeeTone.neutral,
+        );
+      } else if (aiAttention.anomalyCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiTaskBadgeFailed(aiAttention.anomalyCount),
+          tone: BeeTone.error,
+        );
+      } else if (aiAttention.completedUnreadChatCount > 0) {
+        trailing = BeeStatusPill(
+          label: l.aiChatRunStatusDone,
+          tone: BeeTone.success,
+        );
+      }
+      if (trailing == null) {
+        return row(l.smartBilling, l.smartBillingDesc, 'Sparkles',
+            () => open(const SmartBillingPage()));
+      }
+      return BeeMenuRow(
+        title: l.smartBilling,
+        subtitle: l.smartBillingDesc,
+        leading: const BeeLineIcon('Sparkles', size: 19),
+        trailing: trailing,
+        onTap: () => open(const SmartBillingPage()),
+      );
+    }
     // APK 渠道发现新版本时的持久入口；提醒条被关闭后仍然可见。
     final appUpdate = ref.watch(appUpdateStateProvider).available;
     return V4PageScaffold(
@@ -117,8 +163,7 @@ class MinePage extends ConsumerWidget {
                 const MineProfileBinding(),
                 group(l.v4MineCloudGroup, [const MineCloudBinding()]),
                 group(l.v4MineFeaturesGroup, [
-                  row(l.smartBilling, l.smartBillingDesc, 'Sparkles',
-                      () => open(const SmartBillingPage())),
+                  smartBillingRow(),
                   row(l.dataManagement, l.dataManagementDesc, 'Database',
                       () => open(const DataManagementPage())),
                   row(l.automation, l.automationDesc, 'Clock',

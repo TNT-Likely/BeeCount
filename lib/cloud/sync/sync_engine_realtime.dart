@@ -294,6 +294,15 @@ extension SyncEngineRealtime on SyncEngine {
             // (跟主表 Accounts.type 一致),WS handler 也按 'type' 读
             final accountType =
                 (payload['type'] as String?) ?? 'cash';
+            final hasHidden = payload.containsKey('hidden');
+            final hidden = (payload['hidden'] as bool?) ?? false;
+            final hasExcludeFromTotal =
+                payload.containsKey('excludeFromTotal') ||
+                    payload.containsKey('exclude_from_total');
+            final excludeFromTotal =
+                (payload['excludeFromTotal'] as bool?) ??
+                    (payload['exclude_from_total'] as bool?) ??
+                    false;
             await db.into(db.sharedLedgerAccounts).insertOnConflictUpdate(
                   SharedLedgerAccountsCompanion.insert(
                     ledgerSyncId: ledgerExternalId,
@@ -314,6 +323,11 @@ extension SyncEngineRealtime on SyncEngine {
                     bankName: d.Value(payload['bankName'] as String?),
                     cardLastFour:
                         d.Value(payload['cardLastFour'] as String?),
+                    hidden:
+                        hasHidden ? d.Value(hidden) : const d.Value.absent(),
+                    excludeFromTotal: hasExcludeFromTotal
+                        ? d.Value(excludeFromTotal)
+                        : const d.Value.absent(),
                     updatedAt: now,
                   ),
                 );
@@ -464,6 +478,8 @@ extension SyncEngineRealtime on SyncEngine {
                 paymentDueDay: d.Value(a.paymentDueDay),
                 bankName: d.Value(a.bankName),
                 cardLastFour: d.Value(a.cardLastFour),
+                hidden: d.Value(a.hidden),
+                excludeFromTotal: d.Value(a.excludeFromTotal),
                 updatedAt: now,
               ),
             );

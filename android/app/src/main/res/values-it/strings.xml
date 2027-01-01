@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nomi e descrizioni dei widget in italiano. Android li sceglie in base alla
+         lingua di sistema; le stringhe non presenti qui ripiegano su values/. -->
+    <string name="app_name">BeeCount</string>
+    <string name="app_name_test">BeeCount Test</string>
+    <!-- Widget names (android:label in the launcher picker) -->
+    <string name="widget_name">Panoramica (media)</string>
+    <string name="widget_glance_small_name">Panoramica (piccola)</string>
+    <string name="widget_networth_name">Patrimonio netto (piccolo)</string>
+    <string name="widget_networth_medium_name">Patrimonio netto (medio)</string>
+    <string name="widget_networth_large_name">Patrimonio netto (grande)</string>
+    <string name="widget_quickadd_name">Aggiunta rapida (piccolo)</string>
+    <string name="widget_quickadd_medium_name">Aggiunta rapida (medio)</string>
+    <string name="widget_budget_name">Budget (piccolo)</string>
+    <string name="widget_budget_medium_name">Budget (medio)</string>
+    <string name="widget_recent_name">Recenti (medio)</string>
+    <string name="widget_recent_large_name">Recenti (grande)</string>
+    <string name="widget_dashboard_name">Cruscotto</string>
+    <string name="widget_consumption_rhythm_name">Ritmo di spesa</string>
+    <string name="widget_bee_trail_name">Percorso dell’ape</string>
+
+    <!-- Widget descriptions (android:description) -->
+    <string name="widget_description">Entrate e spese di oggi e del mese</string>
+    <string name="widget_glance_small_description">Le spese di oggi a colpo d’occhio; tocca per aggiungere</string>
+    <string name="widget_networth_description">Patrimonio, passività e andamento del patrimonio netto</string>
+    <string name="widget_quickadd_description">Le categorie più usate: tocca per aggiungere una spesa</string>
+    <string name="widget_budget_description">L’avanzamento del budget a colpo d’occhio</string>
+    <string name="widget_recent_description">Uno sguardo veloce agli ultimi movimenti</string>
+    <string name="widget_dashboard_description">Entrate, andamento e attività recenti in un’unica vista</string>
+    <string name="widget_consumption_rhythm_description">Il ritmo delle tue spese negli ultimi 30 giorni</string>
+    <string name="widget_bee_trail_description">Crea l’abitudine di registrare ogni giorno con un percorso a nido d’ape</string>
+
+    <!-- Notification channel fallback name (created by NotificationReceiver when missing) -->
+    <string name="notification_channel_reminder">Promemoria di registrazione</string>
+    <string name="notification_channel_reminder_description">Promemoria giornaliero per registrare le spese</string>
+</resources>

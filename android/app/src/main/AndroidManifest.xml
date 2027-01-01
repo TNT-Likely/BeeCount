@@ -98,6 +98,12 @@
             android:value="2" />
         
         <!-- 后台通知接收器 -->
+        <service
+            android:name=".AiTaskForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <receiver android:name=".NotificationReceiver"
             android:enabled="true"
             android:exported="false">

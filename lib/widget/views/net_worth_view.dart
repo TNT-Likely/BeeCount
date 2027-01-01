@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../../utils/account_type_utils.dart' show getIconForAccountType;
+import '../../utils/account_type_utils.dart'
+    show getIconForAccountType, isAssetType;
 import '../../utils/currencies.dart' show getCurrencySymbol;
 import '../../utils/format_money.dart' show formatMoneyCompact;
 import '../widget_data_service.dart' show NetWorthAccountItem;
@@ -56,165 +59,358 @@ class NetWorthView extends StatelessWidget {
     return (trend.last.net - trend.first.net) / trend.first.net.abs() * 100;
   }
 
-  Widget _caption(String text) => Text(text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 11, color: widgetTextSecondary(dark)));
+  Widget _caption(String text, {double fontSize = 10.5, FontWeight? weight}) =>
+      Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: weight,
+          color: widgetTextSecondary(dark),
+        ),
+      );
+
+  Widget _deltaBadge(
+    double change, {
+    required bool small,
+    Alignment alignment = Alignment.centerLeft,
+  }) {
+    final positive = change >= 0;
+    final deltaColor = positive
+        ? widgetIncomeColor(redForIncome, dark: dark)
+        : widgetExpenseColor(redForIncome, dark: dark);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            positive ? Icons.trending_up : Icons.trending_down,
+            size: 13,
+            color: deltaColor,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '${positive ? '+' : ''}${change.toStringAsFixed(1)}%',
+            style: TextStyle(
+              fontSize: small ? 10 : 11,
+              fontWeight: FontWeight.w600,
+              height: 1.15,
+              fontFeatures: const [kWidgetTabularFeature],
+              color: deltaColor,
+            ),
+          ),
+          if (rangeLabel.isNotEmpty) _caption(' · $rangeLabel', fontSize: 10),
+        ],
+      ),
+    );
+  }
 
   Widget _hero(bool small) {
     final change = hasAccounts == false ? null : _change;
-    final deltaColor = (change ?? 0) >= 0
-        ? widgetIncomeColor(redForIncome, dark: dark)
-        : widgetExpenseColor(redForIncome, dark: dark);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         WidgetCardMoney(
-            amount: _money(netWorth), dark: dark, fontSize: small ? 29 : 32),
+          amount: _money(netWorth),
+          dark: dark,
+          fontSize: small ? 25 : 28,
+        ),
         if (change != null) ...[
           const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(change >= 0 ? Icons.trending_up : Icons.trending_down,
-                  size: 14, color: deltaColor),
-              const SizedBox(width: 3),
-              Text('${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}%',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [kWidgetTabularFeature],
-                      color: deltaColor)),
-              if (rangeLabel.isNotEmpty) _caption(' · $rangeLabel'),
-            ]),
-          ),
+          _deltaBadge(change, small: small),
         ] else if (rangeLabel.isNotEmpty &&
             hasAccounts != false &&
-            trend.length > 1)
-          _caption(rangeLabel),
+            trend.length > 1) ...[
+          const SizedBox(height: 3),
+          _caption(rangeLabel, fontSize: 10),
+        ],
       ],
     );
   }
 
-  Widget _metric(String label, double value) => Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _largeHero() {
+    final change = hasAccounts == false ? null : _change;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: WidgetCardMoney(
+            amount: _money(netWorth),
+            dark: dark,
+            fontSize: 29,
+          ),
+        ),
+        if (change != null) ...[
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * 0.48),
+            child: _deltaBadge(
+              change,
+              small: false,
+              alignment: Alignment.centerRight,
+            ),
+          ),
+        ] else if (rangeLabel.isNotEmpty &&
+            hasAccounts != false &&
+            trend.length > 1) ...[
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * 0.42),
+            child: _caption(rangeLabel, fontSize: 10.5),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _metricTile({
+    required String label,
+    required double value,
+    required double ratio,
+    required Color fillColor,
+    required bool medium,
+  }) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (medium)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: math.max(width * 0.21, 44),
+                  ),
+                  child: _caption(label, fontSize: 10),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: WidgetCardMoney(
+                    amount: _money(value),
+                    dark: dark,
+                    fontSize: 13.5,
+                    alignment: Alignment.centerRight,
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            _caption(label, fontSize: 10.5),
+            const SizedBox(height: 2),
+            WidgetCardMoney(
+              amount: _money(value),
+              dark: dark,
+              fontSize: 16,
+            ),
+          ],
+          const SizedBox(height: 5),
+          WidgetProgressBar(
+            fraction: ratio,
+            fillColor: fillColor,
+            dark: dark,
+            height: 3,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metrics({required bool medium}) {
+    final assetsAbs = totalAssets.abs();
+    final liabilitiesAbs = totalLiabilities.abs();
+    final denom = math.max(assetsAbs + liabilitiesAbs, 1.0);
+    final assetsRatio =
+        assetsAbs == 0 ? 0.0 : (assetsAbs / denom).clamp(0.08, 1.0);
+    final liabilitiesRatio =
+        liabilitiesAbs == 0 ? 0.0 : (liabilitiesAbs / denom).clamp(0.08, 1.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(height: 1, color: widgetDivider(dark)),
+        SizedBox(height: medium ? 7 : 8),
+        Row(
           children: [
-            _caption(label),
-            const SizedBox(height: 3),
-            WidgetCardMoney(amount: _money(value), dark: dark, fontSize: 18),
+            _metricTile(
+              label: totalAssetsLabel,
+              value: totalAssets,
+              ratio: assetsRatio,
+              fillColor: widgetIncomeColor(redForIncome, dark: dark),
+              medium: medium,
+            ),
+            const SizedBox(width: 14),
+            _metricTile(
+              label: totalLiabilitiesLabel,
+              value: totalLiabilities,
+              ratio: liabilitiesRatio,
+              fillColor: widgetExpenseColor(redForIncome, dark: dark),
+              medium: medium,
+            ),
           ],
         ),
-      );
-
-  Widget _metrics() => Row(children: [
-        _metric(totalAssetsLabel, totalAssets),
-        const SizedBox(width: 10),
-        _metric(totalLiabilitiesLabel, totalLiabilities),
-      ]);
+      ],
+    );
+  }
 
   Widget _account(NetWorthAccountItem item) {
     final amount = item.convertedBalance == null
         ? _money(item.balance, item.account.currency)
         : _money(item.convertedBalance!);
-    return Row(children: [
-      Icon(getIconForAccountType(item.account.type),
-          size: 16, color: widgetTextSecondary(dark)),
-      const SizedBox(width: 7),
-      Expanded(
-          child: Text(item.account.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: widgetTextPrimary(dark)))),
-      const SizedBox(width: 8),
-      ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width * .43),
-        child: WidgetCardMoney(
+    final asset = isAssetType(item.account.type);
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: asset
+                ? widgetAccentSoft(themeColor, dark)
+                : widgetExpenseSoft(redForIncome, dark: dark),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(
+            getIconForAccountType(item.account.type),
+            size: 13.5,
+            color: asset
+                ? widgetAccentInk(themeColor, dark)
+                : widgetExpenseColor(redForIncome, dark: dark),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            item.account.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: widgetTextPrimary(dark),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width * .43),
+          child: WidgetCardMoney(
             amount: amount,
             dark: dark,
-            fontSize: 15,
-            alignment: Alignment.centerRight),
-      ),
-    ]);
+            fontSize: 14.5,
+            alignment: Alignment.centerRight,
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final small = size == HWSize.small;
     final medium = size == HWSize.medium;
+    final large = size == HWSize.large;
     final showTrend = hasAccounts != false && trend.length >= 2;
     final chart = WidgetSparkline(
-        values: [for (final p in trend) p.net],
-        color: themeColor,
-        strokeWidth: small ? 2 : 2.5);
-    final separator = Container(height: 1, color: widgetDivider(dark));
+      values: [for (final p in trend) p.net],
+      color: themeColor,
+      filled: true,
+      strokeWidth: small ? 2 : 2.5,
+    );
     final empty = WidgetCardEmpty(
-        icon: Icons.account_balance_wallet_outlined,
-        label: noAccountsLabel,
-        dark: dark,
-        compact: small);
+      icon: Icons.account_balance_wallet_outlined,
+      label: noAccountsLabel,
+      dark: dark,
+      compact: small,
+    );
 
     return WidgetCardSurface(
       dark: dark,
       width: width,
       height: height,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        WidgetCardHeading(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WidgetCardHeading(
             icon: Icons.account_balance_wallet_outlined,
             title: netWorthLabel,
             dark: dark,
             meta: baseCurrency,
-            compact: small),
-        SizedBox(height: small ? 7 : 8),
-        if (medium)
-          Expanded(
-              child: Row(children: [
-            Expanded(flex: 3, child: _hero(false)),
-            if (showTrend) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                  flex: 2,
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: chart)),
-            ],
-          ]))
-        else ...[
-          _hero(small),
-          const SizedBox(height: 6),
-          if (showTrend || small)
+            compact: small,
+            accent: themeColor,
+          ),
+          SizedBox(height: small ? 6 : 8),
+          if (medium)
             Expanded(
-                child: showTrend
-                    ? chart
-                    : hasAccounts == false
-                        ? empty
-                        : const SizedBox.shrink()),
-        ],
-        if (!small) ...[
-          const SizedBox(height: 8),
-          separator,
-          const SizedBox(height: 8),
-          _metrics(),
-        ],
-        if (size == HWSize.large) ...[
-          const SizedBox(height: 9),
-          separator,
-          const SizedBox(height: 8),
-          if (topAccounts.isEmpty)
-            if (showTrend)
-              SizedBox(height: 48, child: empty)
-            else
-              Expanded(child: empty)
-          else ...[
-            if (accountsLabel.isNotEmpty) _caption(accountsLabel),
-            for (final item in topAccounts.take(4))
-              SizedBox(height: 29, child: _account(item)),
+              child: Row(
+                children: [
+                  Expanded(flex: 3, child: _hero(false)),
+                  if (showTrend) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: chart,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else if (small) ...[
+            _hero(true),
+            const SizedBox(height: 6),
+            Expanded(
+              child: showTrend
+                  ? chart
+                  : hasAccounts == false
+                      ? empty
+                      : const SizedBox.shrink(),
+            ),
+          ] else ...[
+            _largeHero(),
+            if (showTrend) ...[
+              const SizedBox(height: 8),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: chart,
+                ),
+              ),
+            ],
+          ],
+          if (!small) ...[
+            const SizedBox(height: 8),
+            _metrics(medium: medium),
+          ],
+          if (large) ...[
+            const SizedBox(height: 9),
+            if (topAccounts.isEmpty)
+              if (showTrend)
+                SizedBox(height: 50, child: empty)
+              else
+                Expanded(child: empty)
+            else ...[
+              if (accountsLabel.isNotEmpty) ...[
+                _caption(accountsLabel, fontSize: 10.5, weight: FontWeight.w600),
+                const SizedBox(height: 4),
+              ],
+              for (final (index, item) in topAccounts.take(4).indexed) ...[
+                if (index > 0)
+                  Container(height: 1, color: widgetDivider(dark)),
+                SizedBox(height: 27, child: _account(item)),
+              ],
+            ],
           ],
         ],
-      ]),
+      ),
     );
   }
 }

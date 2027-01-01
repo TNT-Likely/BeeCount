@@ -67,13 +67,12 @@ final galleryLedgerDataProvider =
     final ctx = await repo.db.loadLedgerPickerContext(id);
     accounts = await repo.db.filterAccountsForLedger(accounts, ctx);
   }
-  accounts =
-      accounts.where((a) => !a.hidden && isTradableType(a.type)).toList();
-  final balances = <int, double>{};
-  for (final a in accounts) {
-    // Synthetic shared accounts are not rows in the personal account repository.
-    if (a.id >= 0) balances[a.id] = (await repo.getAccountStats(a.id)).balance;
-  }
+  accounts = accounts.where((a) => !a.hidden).toList();
+  // Synthetic shared accounts are not rows in the personal account repository.
+  final localIds = accounts.where((a) => a.id >= 0).map((a) => a.id).toList();
+  final balances = localIds.isEmpty
+      ? const <int, double>{}
+      : await repo.getAccountBalancesBatch(accountIds: localIds);
   final rows =
       await repo.getRecentTransactionsWithCategory(ledgerId: id, limit: 12);
   final ids = rows.map((r) => r.t.id).toList();
@@ -264,18 +263,35 @@ class _LiveBusinessPreviewState extends ConsumerState<LiveBusinessPreview> {
                                   height: 340,
                                   child: BeeAccountPicker(
                                       currency: d.ledger.currency,
-                                      accounts: d.accounts
-                                          .map((a) => BeeAccountChoice(
-                                              id: '${a.id}',
-                                              name: a.name,
-                                              currency: a.currency,
-                                              balance: d.balances
-                                                      .containsKey(a.id)
-                                                  ? '${getCurrencySymbol(a.currency)}${d.balances[a.id]!.toStringAsFixed(2)}'
-                                                  : '余额暂不可用',
-                                              icon: AccountTypeIcon(
-                                                  type: a.type, size: 24)))
-                                          .toList(),
+                                      accounts: [
+                                        for (final group in AccountGroup.values)
+                                          for (final a in d.accounts.where(
+                                              (x) =>
+                                                  getAccountGroup(x.type) ==
+                                                  group))
+                                            BeeAccountChoice(
+                                                id: '${a.id}',
+                                                name: a.name,
+                                                currency: a.currency,
+                                                balance: a.id >= 0 &&
+                                                        d.balances
+                                                            .containsKey(a.id)
+                                                    ? '${d.balances[a.id]! < 0 ? '-' : ''}${getCurrencySymbol(a.currency)}${d.balances[a.id]!.abs().toStringAsFixed(2)}'
+                                                    : '',
+                                                detail: a.id < 0
+                                                    ? '共享可用'
+                                                    : getAccountTypeLabel(
+                                                        context, a.type),
+                                                icon: AccountTypeIcon(
+                                                    type: a.type, size: 24),
+                                                groupId: group.name,
+                                                groupTitle:
+                                                    getAccountGroupLabel(
+                                                        context, group),
+                                                groupColor:
+                                                    getAccountGroupColor(group),
+                                                groupInitiallyExpanded: true)
+                                      ],
                                       selected: accountId,
                                       searchLabel: '搜索账户',
                                       emptyLabel: '暂无同币种账户',

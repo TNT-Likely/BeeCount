@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import 'detail/bindings/account_detail.dart';
 import 'detail/controllers/account_detail_controller.dart';
 import 'detail/widgets/account_detail_sections.dart';
+import 'detail/widgets/account_reconcile_sheet.dart';
 import '../shared/resources/widgets/detail_period_controls.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../shared/transactions/bindings/transaction_tile.dart';
@@ -78,11 +79,28 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
         builder: (context, _) => Consumer(builder: (context, ref, _) {
               final metadata = ref.watch(accountRowMetadataProvider(
                   c.rows.map((t) => t.id).join(',')));
-              final valuation = isValuationOnlyType(c.account.type),
-                  hidden = ref.watch(hideAmountsProvider);
+              final hidden = ref.watch(hideAmountsProvider);
+              final valuationStyle =
+                  isValuationStyleAccountType(c.account.type);
+              final leftActionLabel = switch (c.account.type) {
+                'credit_card' => l.creditCardQuickRepay,
+                'loan' => l.accountReconcileActionRepay,
+                'receivable' => l.accountReconcileActionCollect,
+                _ => l.transferTitle,
+              };
               String money(double v) => hidden
                   ? '••••'
                   : '${getDistinctCurrencySymbol(c.account.currency)}${formatMoneyCompact(v, trimZeros: false)}';
+              String signedMoney(double v) => hidden
+                  ? '••••'
+                  : formatReconcileAmount(v, c.account.currency,
+                      includePlus: true);
+              String noticeAmount(double v) => hidden
+                  ? '••••'
+                  : (c.account.type == 'loan' && v <= 0
+                      ? money(v.abs())
+                      : money(v));
+              final legacyNotice = c.legacyNotice;
               return V4PageScaffold(
                   body: Column(children: [
                 BeePageHeader(
@@ -110,20 +128,50 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                 controller: _scroll,
                                 padding:
                                     const EdgeInsets.fromLTRB(17, 4, 17, 28),
-                                itemCount: valuation ? 1 : c.rows.length + 2,
+                                itemCount: c.rows.length + 2,
                                 itemBuilder: (context, index) {
                                   if (index == 0) {
                                     return Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: [
+                                          if (legacyNotice != null &&
+                                              c.account.id >= 0) ...[
+                                            LegacyValuationNoticeBanner(
+                                              title:
+                                                  l.accountLegacyFlowBannerTitle(
+                                                legacyNotice.legacyTxCount,
+                                                signedMoney(legacyNotice
+                                                    .legacyFlowDelta),
+                                              ),
+                                              body:
+                                                  l.accountLegacyFlowBannerBody,
+                                              keepOldLabel:
+                                                  l.accountLegacyFlowKeepOld(
+                                                noticeAmount(legacyNotice
+                                                    .preUpgradeInitialBalance),
+                                              ),
+                                              recalcLabel:
+                                                  l.accountLegacyFlowRecalc(
+                                                noticeAmount(c.stats.balance),
+                                              ),
+                                              onKeepOld: () => _perform(() =>
+                                                  _resolveLegacyNotice(
+                                                      keepOld: true)),
+                                              onRecalc: () => _perform(() =>
+                                                  _resolveLegacyNotice(
+                                                      keepOld: false)),
+                                            ),
+                                            const SizedBox(height: 10),
+                                          ],
                                           AccountDetailSummary(
                                               account: c.account,
                                               stats: AsyncData(c.stats),
                                               onRetry: _refresh,
                                               onRepay: () =>
                                                   _perform(_transfer),
-                                              onValue: () => _perform(_value),
+                                              onValue: () =>
+                                                  _perform(_reconcile),
                                               ledgerCount: c.usage.length,
                                               onLedgers: () =>
                                                   _perform(_ledgers),
@@ -133,179 +181,198 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                   : () => _perform(_edit),
                                               initialExpandStatement: widget
                                                   .initialExpandStatement,
-                                              actions: valuation
-                                                  ? null
-                                                  : Row(children: [
-                                                      Expanded(
-                                                          child: BeeButton(
-                                                              label: c.account
-                                                                          .type ==
-                                                                      'credit_card'
-                                                                  ? l
-                                                                      .creditCardQuickRepay
-                                                                  : l
-                                                                      .transferTitle,
-                                                              kind: BeeButtonKind
-                                                                  .secondary,
-                                                              icon: const BeeLineIcon(
-                                                                  'ArrowLeftRight'),
-                                                              onPressed: c.account
-                                                                          .hidden ||
-                                                                      c.account
-                                                                              .id <
-                                                                          0
-                                                                  ? null
-                                                                  : () => _perform(
-                                                                      _transfer))),
-                                                      const SizedBox(width: 10),
-                                                      Expanded(
-                                                          child: BeeButton(
-                                                              label: l
-                                                                  .widgetQuickAddLabel,
-                                                              icon:
-                                                                  const BeeLineIcon(
-                                                                      'Plus'),
-                                                              onPressed: c.account
-                                                                          .hidden ||
-                                                                      c.account
-                                                                              .id <
-                                                                          0
-                                                                  ? null
-                                                                  : () => _perform(
-                                                                      _record)))
-                                                    ])),
-                                          if (!valuation) ...[
-                                            const SizedBox(height: 8),
-                                            BeeCompactTabs<String>(
-                                                items:
-                                                    detailPeriodItems(context),
-                                                value: c.period,
-                                                trackHeight: 32,
-                                                tapHeight: 44,
-                                                onChanged: (v) {
-                                                  setState(() => _point = null);
-                                                  unawaited(c.choosePeriod(v));
-                                                }),
-                                            BeeDateRangeBar(
-                                                label: detailRangeLabel(context,
-                                                    c.period, c.anchor),
-                                                onChoose: _period,
-                                                previousLabel: c.period == 'all'
-                                                    ? null
-                                                    : MaterialLocalizations.of(context)
-                                                        .previousMonthTooltip,
-                                                nextLabel: c.period == 'all'
-                                                    ? null
-                                                    : MaterialLocalizations.of(context)
-                                                        .nextMonthTooltip,
-                                                onPrevious: () => c.choosePeriod(
-                                                    c.period,
-                                                    date: c.period == 'year'
-                                                        ? DateTime(
-                                                            c.anchor.year - 1,
-                                                            c.anchor.month)
-                                                        : DateTime(
-                                                            c.anchor.year,
-                                                            c.anchor.month -
-                                                                1)),
-                                                onNext: () => c.choosePeriod(c.period,
-                                                    date: c.period == 'year' ? DateTime(c.anchor.year + 1, c.anchor.month) : DateTime(c.anchor.year, c.anchor.month + 1))),
-                                            BeeAccountCashflowCard(
-                                                title: l.v4AccountCashflow,
-                                                currency: c.account.currency,
-                                                incomeLabel: l.homeIncome,
-                                                income: money(c.totals.income),
-                                                expenseLabel: l.homeExpense,
-                                                expense:
-                                                    money(c.totals.expense),
-                                                netLabel: l.v4AccountNetIncome,
-                                                net: money(c.totals.income -
-                                                    c.totals.expense),
-                                                detailLabel:
-                                                    l.accountCategoryBreakdown,
-                                                onDetail: _distribution,
-                                                note: l
-                                                    .v4AccountStatsExcludeTransfers,
-                                                onNote: _info),
-                                            const SizedBox(height: 12),
-                                            BeeBalanceHistoryCard(
-                                                title: l.accountBalanceTrend,
-                                                currency: c.account.currency,
-                                                values: hidden
-                                                    ? const []
-                                                    : c.history
-                                                        .map((p) => p.balance)
-                                                        .toList(),
-                                                axisLabels: c.history.isEmpty
-                                                    ? []
-                                                    : [
-                                                        MaterialLocalizations
-                                                                .of(context)
-                                                            .formatShortDate(c
-                                                                .history
-                                                                .first
-                                                                .date),
-                                                        '',
-                                                        MaterialLocalizations
-                                                                .of(context)
-                                                            .formatShortDate(c
-                                                                .history
-                                                                .last
-                                                                .date)
-                                                      ],
-                                                selectedLabel: c.history.isEmpty
-                                                    ? ''
-                                                    : money(c
-                                                        .history[(_point ??
-                                                                c.history
-                                                                        .length -
-                                                                    1)
-                                                            .clamp(
-                                                                0,
-                                                                c.history
-                                                                        .length -
-                                                                    1)]
-                                                        .balance),
-                                                emptyLabel: hidden
-                                                    ? '••••'
-                                                    : l.v4AccountNoTrend,
-                                                selectedIndex: _point,
-                                                onSelected: (i) =>
-                                                    setState(() => _point = i)),
-                                            const SizedBox(height: 12),
-                                            BeeAccountTransactionTools(
-                                                title:
-                                                    l.accountTransactionHistory,
-                                                searchLabel: l.searchTitle,
-                                                filterLabel: l.accountAllFlows,
-                                                query: c.query,
-                                                sortLabel:
-                                                    '${l.categoryDetailSortTitle} · ${switch (c.sort) {
-                                                  'timeAsc' =>
-                                                    l.categoryDetailSortTimeAsc,
-                                                  'amountAsc' =>
-                                                    l.categoryDetailSortAmountAsc,
-                                                  'amountDesc' =>
-                                                    l.categoryDetailSortAmountDesc,
-                                                  _ =>
-                                                    l.categoryDetailSortTimeDesc,
-                                                }}',
-                                                flowLabel: c.flow == null
-                                                    ? null
-                                                    : c.flow == 'income'
-                                                        ? l.accountInflows
-                                                        : l.accountOutflows,
-                                                onSearch: _search,
-                                                onFilter: _filter,
-                                                onClearQuery: () => c.filter(
-                                                    direction: c.flow,
-                                                    text: '',
-                                                    order: c.sort),
-                                                onClearFlow: () => c.filter(
-                                                    direction: null,
-                                                    text: c.query,
-                                                    order: c.sort)),
+                                              actions: Row(children: [
+                                                Expanded(
+                                                    child: BeeButton(
+                                                        label: leftActionLabel,
+                                                        kind: BeeButtonKind
+                                                            .secondary,
+                                                        icon: const BeeLineIcon(
+                                                            'ArrowLeftRight'),
+                                                        onPressed: c.account
+                                                                    .hidden ||
+                                                                c.account.id < 0
+                                                            ? null
+                                                            : () => _perform(
+                                                                _transfer))),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                    child: valuationStyle
+                                                        ? BeeButton(
+                                                            label:
+                                                                accountReconcileActionLabel(
+                                                                    l,
+                                                                    c.account
+                                                                        .type),
+                                                            icon:
+                                                                const BeeLineIcon(
+                                                                    'PencilLine'),
+                                                            onPressed:
+                                                                c.account.id < 0
+                                                                    ? null
+                                                                    : () =>
+                                                                        _perform(
+                                                                            _reconcile))
+                                                        : BeeButton(
+                                                            label: l
+                                                                .widgetQuickAddLabel,
+                                                            icon:
+                                                                const BeeLineIcon(
+                                                                    'Plus'),
+                                                            onPressed: c.account
+                                                                        .hidden ||
+                                                                    c.account
+                                                                            .id <
+                                                                        0
+                                                                ? null
+                                                                : () =>
+                                                                    _perform(
+                                                                        _record)))
+                                              ])),
+                                          if (c.account.type == 'loan' &&
+                                              c.stats.balance > 0.0001) ...[
+                                            const SizedBox(height: 10),
+                                            LoanOverpaymentNoticeBanner(
+                                              message: l
+                                                  .accountReconcileLoanOverpayNotice(
+                                                money(c.stats.balance),
+                                              ),
+                                            ),
                                           ],
+                                          const SizedBox(height: 8),
+                                          BeeCompactTabs<String>(
+                                              items: detailPeriodItems(context),
+                                              value: c.period,
+                                              trackHeight: 32,
+                                              tapHeight: 44,
+                                              onChanged: (v) {
+                                                setState(() => _point = null);
+                                                unawaited(c.choosePeriod(v));
+                                              }),
+                                          BeeDateRangeBar(
+                                              label: detailRangeLabel(
+                                                  context, c.period, c.anchor),
+                                              onChoose: _period,
+                                              previousLabel: c.period == 'all'
+                                                  ? null
+                                                  : MaterialLocalizations.of(
+                                                          context)
+                                                      .previousMonthTooltip,
+                                              nextLabel: c.period == 'all'
+                                                  ? null
+                                                  : MaterialLocalizations.of(
+                                                          context)
+                                                      .nextMonthTooltip,
+                                              onPrevious: () => c.choosePeriod(
+                                                  c.period,
+                                                  date: c.period == 'year'
+                                                      ? DateTime(
+                                                          c.anchor.year - 1,
+                                                          c.anchor.month)
+                                                      : DateTime(
+                                                          c.anchor.year,
+                                                          c.anchor.month - 1)),
+                                              onNext: () => c.choosePeriod(
+                                                  c.period,
+                                                  date: c.period == 'year'
+                                                      ? DateTime(
+                                                          c.anchor.year + 1,
+                                                          c.anchor.month)
+                                                      : DateTime(
+                                                          c.anchor.year,
+                                                          c.anchor.month + 1))),
+                                          BeeAccountCashflowCard(
+                                              title: l.v4AccountCashflow,
+                                              currency: c.account.currency,
+                                              incomeLabel: l.homeIncome,
+                                              income: money(c.totals.income),
+                                              expenseLabel: l.homeExpense,
+                                              expense: money(c.totals.expense),
+                                              netLabel: l.v4AccountNetIncome,
+                                              net: money(c.totals.income -
+                                                  c.totals.expense),
+                                              detailLabel:
+                                                  l.accountCategoryBreakdown,
+                                              onDetail: _distribution,
+                                              note: l
+                                                  .v4AccountStatsExcludeTransfers,
+                                              onNote: _info),
+                                          const SizedBox(height: 12),
+                                          BeeBalanceHistoryCard(
+                                              title: l.accountBalanceTrend,
+                                              currency: c.account.currency,
+                                              values: hidden
+                                                  ? const []
+                                                  : c.history
+                                                      .map((p) => p.balance)
+                                                      .toList(),
+                                              axisLabels: c.history.isEmpty
+                                                  ? []
+                                                  : [
+                                                      MaterialLocalizations.of(
+                                                              context)
+                                                          .formatShortDate(c
+                                                              .history
+                                                              .first
+                                                              .date),
+                                                      '',
+                                                      MaterialLocalizations.of(
+                                                              context)
+                                                          .formatShortDate(c
+                                                              .history
+                                                              .last
+                                                              .date)
+                                                    ],
+                                              selectedLabel: c.history.isEmpty
+                                                  ? ''
+                                                  : money(c
+                                                      .history[(_point ??
+                                                              c.history.length -
+                                                                  1)
+                                                          .clamp(
+                                                              0,
+                                                              c.history.length -
+                                                                  1)]
+                                                      .balance),
+                                              emptyLabel: hidden
+                                                  ? '••••'
+                                                  : l.v4AccountNoTrend,
+                                              selectedIndex: _point,
+                                              onSelected: (i) =>
+                                                  setState(() => _point = i)),
+                                          const SizedBox(height: 12),
+                                          BeeAccountTransactionTools(
+                                              title:
+                                                  l.accountTransactionHistory,
+                                              searchLabel: l.searchTitle,
+                                              filterLabel: l.accountAllFlows,
+                                              query: c.query,
+                                              sortLabel:
+                                                  '${l.categoryDetailSortTitle} · ${switch (c.sort) {
+                                                'timeAsc' =>
+                                                  l.categoryDetailSortTimeAsc,
+                                                'amountAsc' =>
+                                                  l.categoryDetailSortAmountAsc,
+                                                'amountDesc' => l
+                                                    .categoryDetailSortAmountDesc,
+                                                _ =>
+                                                  l.categoryDetailSortTimeDesc,
+                                              }}',
+                                              flowLabel: c.flow == null
+                                                  ? null
+                                                  : c.flow == 'income'
+                                                      ? l.accountInflows
+                                                      : l.accountOutflows,
+                                              onSearch: _search,
+                                              onFilter: _filter,
+                                              onClearQuery: () => c.filter(
+                                                  direction: c.flow,
+                                                  text: '',
+                                                  order: c.sort),
+                                              onClearFlow: () => c.filter(
+                                                  direction: null,
+                                                  text: c.query,
+                                                  order: c.sort)),
                                         ]);
                                   }
                                   if (index == c.rows.length + 1) {

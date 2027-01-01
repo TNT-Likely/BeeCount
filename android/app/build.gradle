@@ -31,6 +31,20 @@ android {
     // Keep in sync with plugins' required NDK to avoid build warnings/errors.
     ndkVersion = "27.0.12077973"
 
+    if (System.getenv('BEECOUNT_LOCAL_AI') == '1') {
+        def localAi = rootProject.file('../native/local_ai/artifacts/android')
+        if (!new File(localAi, 'arm64-v8a/libbeecount_llama.so').isFile()) {
+            throw new GradleException('Build the Android local AI bridge first.')
+        }
+        sourceSets.main.jniLibs.srcDir(localAi)
+        sourceSets.main.assets.srcDir(new File(localAi, 'assets'))
+        def localSpeech = rootProject.file('../native/local_ai/artifacts/speech/android')
+        if (new File(localSpeech, 'arm64-v8a/libbeecount_speech.so').isFile()) {
+            sourceSets.main.jniLibs.srcDir(localSpeech)
+            sourceSets.main.assets.srcDir(new File(localSpeech, 'assets'))
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

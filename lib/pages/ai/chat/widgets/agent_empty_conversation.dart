@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../ai/providers/ai_provider_config.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../providers/ai_chat_providers.dart';
+import '../../../../providers/ai_config_providers.dart';
 import '../../../shared/formatting/amount_text.dart';
 
 typedef AgentStartPrompt = void Function(String text,
@@ -159,33 +161,36 @@ class _AgentEmptyConversationState
           failure(() => ref.invalidate(aiChatTextModelConfiguredProvider)),
       data: (ready) {
         if (!ready) {
+          final binding = ref.watch(aiCapabilityBindingProvider).valueOrNull;
+          final local =
+              binding?.textProviderId == AIServiceProviderConfig.onDeviceId;
           return BeeEmptyState(
               icon: const BeeLineIcon('SlidersHorizontal', size: 34),
               title: l.aiChatStartNoModel,
-              message: l.aiChatStartNoModelDetail,
+              message:
+                  local ? l.aiOnDeviceRecovery : l.aiChatStartNoModelDetail,
               action: BeeButton(
                   label: l.aiChatStartModelSettings,
                   onPressed: widget.onConfigureModel));
         }
         final summaryAsync = ref.watch(summaryProvider);
         return summaryAsync.when(
-              skipLoadingOnReload: true,
-              skipLoadingOnRefresh: !summaryAsync.hasError,
-              loading: loading,
-              error: (_, __) => failure(() => ref.invalidate(summaryProvider)),
-              data: (summary) {
-                if (!summary.ledgerHasTransactions) {
-                  return BeeEmptyState(
-                      icon: const BeeLineIcon('BookOpen', size: 34),
-                      title: l.aiChatStartNoBills,
-                      message: l.aiChatStartNoBillsDetail,
-                      action: BeeButton(
-                          label: l.aiChatStartRecord,
-                          onPressed: widget.onRecord));
-                }
-                return _overview(context, l, summary);
-              },
-            );
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: !summaryAsync.hasError,
+          loading: loading,
+          error: (_, __) => failure(() => ref.invalidate(summaryProvider)),
+          data: (summary) {
+            if (!summary.ledgerHasTransactions) {
+              return BeeEmptyState(
+                  icon: const BeeLineIcon('BookOpen', size: 34),
+                  title: l.aiChatStartNoBills,
+                  message: l.aiChatStartNoBillsDetail,
+                  action: BeeButton(
+                      label: l.aiChatStartRecord, onPressed: widget.onRecord));
+            }
+            return _overview(context, l, summary);
+          },
+        );
       },
     );
   }

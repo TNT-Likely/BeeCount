@@ -187,6 +187,15 @@ class BeeCountCloudProvider implements CloudProvider {
     await _realtime?.stop();
   }
 
+  Future<Map<String, dynamic>> annualReminder(String action, int year) {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.annualReminder(action, year);
+  }
+
   Future<BeeCountCloudProfile> getMyProfile() async {
     final storage = _storage;
     if (storage == null) {
@@ -323,6 +332,21 @@ class BeeCountCloudProvider implements CloudProvider {
           'BeeCount Cloud storage is not initialized.');
     }
     return storage.updateMyProfileAiConfig(aiConfig: aiConfig);
+  }
+
+  /// 更新 GitHub 社区身份、只读 Token 与展示偏好。
+  /// 传空 map `{}` 表示全端解绑清空（服务端置为 `null`）。
+  Future<BeeCountCloudProfile> updateMyProfileGitHubCommunity({
+    required Map<String, dynamic> githubCommunity,
+  }) async {
+    final storage = _storage;
+    if (storage == null) {
+      throw CloudConfigurationException(
+          'BeeCount Cloud storage is not initialized.');
+    }
+    return storage.updateMyProfileGitHubCommunity(
+      githubCommunity: githubCommunity,
+    );
   }
 
   /// 下载自己的头像字节流。服务端路径是 `/profile/avatar/{user_id}?v=<v>`，
@@ -2489,6 +2513,18 @@ class BeeCountCloudStorageService implements CloudStorageService {
     return result;
   }
 
+  Future<Map<String, dynamic>> annualReminder(String action, int year) async {
+    final response = await _authedRequest(
+      method: 'POST',
+      path: '/profile/annual-reminder',
+      body: {'action': action, 'year': year},
+    ).timeout(const Duration(seconds: 5));
+    if (response.statusCode != 200) {
+      throw CloudStorageException('Annual reminder unavailable');
+    }
+    return _decodeJsonObject(response.body);
+  }
+
   Future<BeeCountCloudProfile> getMyProfile() async {
     final response = await _authedRequest(
       method: 'GET',
@@ -2592,6 +2628,14 @@ class BeeCountCloudStorageService implements CloudStorageService {
     required Map<String, dynamic> aiConfig,
   }) async {
     return _patchMyProfile(body: {'ai_config': aiConfig});
+  }
+
+  /// 推送 GitHub 社区身份、只读 Token 与展示偏好到 server。
+  /// 整包替换，传空 dict `{}` 表示全端解绑清空。
+  Future<BeeCountCloudProfile> updateMyProfileGitHubCommunity({
+    required Map<String, dynamic> githubCommunity,
+  }) async {
+    return _patchMyProfile(body: {'github_community': githubCommunity});
   }
 
   /// PATCH /profile/me 通用封装，body 里写哪些字段就更新哪些；server 端会
@@ -4428,7 +4472,10 @@ class BeeCountCloudProfile {
     this.appearance,
     this.aiConfig,
     this.primaryCurrency,
-  });
+    this.githubCommunity,
+    bool? hasGitHubCommunityField,
+  }) : hasGitHubCommunityField =
+            hasGitHubCommunityField ?? (githubCommunity != null);
 
   final String userId;
   final String? email;
@@ -4444,10 +4491,17 @@ class BeeCountCloudProfile {
   final Map<String, dynamic>? appearance;
   /// AI 配置(providers / binding / custom_prompt / strategy …)的 dict。
   final Map<String, dynamic>? aiConfig;
+  /// GitHub 社区只读 Token、荣誉档案与展示偏好的 dict（`null` 表示云端未绑定或已解绑）。
+  final Map<String, dynamic>? githubCommunity;
+  /// `/profile/me` 响应是否显式包含 `github_community` 键。
+  /// 老版本服务端未返回该键时为 `false`，用于防止 App 误清本机已绑定的 Token。
+  final bool hasGitHubCommunityField;
 
   factory BeeCountCloudProfile.fromJson(Map<String, dynamic> json) {
     final appearanceRaw = json['appearance'];
     final aiConfigRaw = json['ai_config'];
+    final hasGitHubCommunityField = json.containsKey('github_community');
+    final githubCommunityRaw = json['github_community'];
     return BeeCountCloudProfile(
       userId: json['user_id'] as String? ?? '',
       email: _trimOrNull(json['email'] as String?),
@@ -4463,6 +4517,10 @@ class BeeCountCloudProfile {
           ? Map<String, dynamic>.from(aiConfigRaw)
           : null,
       primaryCurrency: _trimOrNull(json['primary_currency'] as String?),
+      githubCommunity: githubCommunityRaw is Map
+          ? Map<String, dynamic>.from(githubCommunityRaw)
+          : null,
+      hasGitHubCommunityField: hasGitHubCommunityField,
     );
   }
 }
@@ -5100,6 +5158,8 @@ class BeeCountCloudSharedAccount {
     this.paymentDueDay,
     this.bankName,
     this.cardLastFour,
+    this.hidden = false,
+    this.excludeFromTotal = false,
   });
 
   final String syncId;
@@ -5113,6 +5173,8 @@ class BeeCountCloudSharedAccount {
   final int? paymentDueDay;
   final String? bankName;
   final String? cardLastFour;
+  final bool hidden;
+  final bool excludeFromTotal;
 
   factory BeeCountCloudSharedAccount.fromJson(Map<String, dynamic> json) {
     return BeeCountCloudSharedAccount(
@@ -5127,6 +5189,10 @@ class BeeCountCloudSharedAccount {
       paymentDueDay: (json['payment_due_day'] as num?)?.toInt(),
       bankName: json['bank_name'] as String?,
       cardLastFour: json['card_last_four'] as String?,
+      hidden: (json['hidden'] as bool?) ?? false,
+      excludeFromTotal: (json['exclude_from_total'] as bool?) ??
+          (json['excludeFromTotal'] as bool?) ??
+          false,
     );
   }
 }

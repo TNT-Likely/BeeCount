@@ -12,6 +12,7 @@ import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -749,4 +750,454 @@ void main() {
       await close(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
+
+  test('14类账户语义色板无碰撞且溢缴款归入信用与负债分组', () {
+    final typeColors = {
+      for (final type in accountTypeOrder)
+        type: getColorForAccountType(type, const Color(0xFF000000)),
+    };
+    expect(typeColors.values.toSet().length, accountTypeOrder.length);
+    expect(getAccountGroup('credit_card_overpayment'), AccountGroup.liability);
+    expect(getAccountGroup('loan_overpayment'), AccountGroup.liability);
+    expect(
+      AccountGroup.values.map(getAccountGroupColor).toSet().length,
+      AccountGroup.values.length,
+    );
+  });
+
+  testWidgets('资产构成展示彩色环图、按类型/按分组切换、图例联动中心读数且隐私遮罩金额',
+      (tester) async {
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '现金',
+        currency: 'CNY',
+        type: 'cash',
+        initialBalance: 100);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '银行卡',
+        currency: 'CNY',
+        type: 'bank_card',
+        initialBalance: 200);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '基金投资',
+        currency: 'CNY',
+        type: 'investment',
+        initialBalance: 500);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '房产估值',
+        currency: 'CNY',
+        type: 'real_estate',
+        initialBalance: 200);
+    final before = await repo.getAllAccounts();
+
+    await open(tester);
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+
+    // 趋势视图下不展示资产构成维度切换
+    expect(find.byKey(const ValueKey('asset-composition-dim-type')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('asset-composition-dim-group')),
+        findsNothing);
+
+    // 切到「构成」展示彩色环图与「按类型 / 按分组」切换
+    final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+    final compositionTab = find.descendant(
+        of: tabs, matching: find.text(l.v4AssetsComposition));
+    await tester.ensureVisible(compositionTab);
+    await tester.tap(compositionTab);
+    await tester.pumpAndSettle();
+
+    final compFinder = find.byType(BeeAssetComposition);
+    expect(compFinder, findsOneWidget);
+    expect(find.byKey(const ValueKey('asset-composition-dim-type')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('asset-composition-dim-group')),
+        findsOneWidget);
+    expect(find.text(l.assetCompositionByType), findsOneWidget);
+    expect(find.text(l.assetCompositionByGroup), findsOneWidget);
+
+    final initialComp = tester.widget<BeeAssetComposition>(compFinder);
+    expect(initialComp.groupMode, false);
+    expect(initialComp.totalLabel, l.positiveAssetBalance);
+    expect(initialComp.totalAmount, '¥1,000');
+    expect(initialComp.items.map((e) => e.color).toSet(), {
+      const Color(0xFFF97316),
+      const Color(0xFF3B82F6),
+      const Color(0xFFEC4899),
+      const Color(0xFF8B5CF6),
+    });
+    expect(
+      find.descendant(of: compFinder, matching: find.byType(CustomPaint)),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: compFinder, matching: find.text(l.positiveAssetBalance)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('1,000', findRichText: true)),
+      findsOneWidget,
+    );
+
+    // 点击「按分组」切换到分组视图（显示 3 大分组）
+    final groupBtn = find.byKey(const ValueKey('asset-composition-dim-group'));
+    await tester.ensureVisible(groupBtn);
+    await tester.tap(groupBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeAssetComposition>(compFinder).groupMode, true);
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.assetCompositionGroupCount(3))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountGroupDaily)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.accountGroupInvestment)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining(l.accountGroupFixedReceivable)),
+      findsOneWidget,
+    );
+
+    // 点击「按类型」切回类型视图
+    final typeBtn = find.byKey(const ValueKey('asset-composition-dim-type'));
+    await tester.ensureVisible(typeBtn);
+    await tester.tap(typeBtn);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BeeAssetComposition>(compFinder).groupMode, false);
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountTypeCash)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.textContaining(l.accountTypeBankCard)),
+      findsOneWidget,
+    );
+
+    // 点击图例行更新中心读数
+    final investmentLegend = find.descendant(
+      of: compFinder,
+      matching: find.textContaining(l.accountTypeInvestment),
+    );
+    await tester.ensureVisible(investmentLegend.first);
+    await tester.tap(investmentLegend.first);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+          of: compFinder, matching: find.text(l.positiveAssetBalance)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('500', findRichText: true)),
+      findsWidgets,
+    );
+
+    // 开启隐私遮罩后隐藏所有金额读数
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.v4AmountsHide));
+    await tester.pumpAndSettle();
+    expect(container.read(hideAmountsProvider), true);
+    expect(tester.widget<BeeAssetComposition>(compFinder).hidden, true);
+    for (final masked in ['1,000', '500', '200', '100']) {
+      expect(
+        find.descendant(
+            of: compFinder,
+            matching: find.textContaining(masked, findRichText: true)),
+        findsNothing,
+      );
+    }
+    expect(
+      find.descendant(
+          of: compFinder,
+          matching: find.textContaining('••••', findRichText: true)),
+      findsWidgets,
+    );
+
+    expect(await repo.getAllAccounts(), before);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('单外币与多币种折算资产构成均按对应币种符号格式化金额', (tester) async {
+    await repo.upsertAutoRates(
+        base: 'USD',
+        rateDate: '2026-10-24',
+        rates: {'CNY': '0.14'},
+        source: 'synthetic-local',
+        fetchedAt: DateTime.now().toUtc());
+    // 1. 单外币（主币种与账户均为 USD）
+    container.read(baseCurrencyProvider.notifier).state = 'USD';
+    await repo.createAccount(
+        ledgerId: 1,
+        name: '美元储蓄',
+        currency: 'USD',
+        type: 'bank_card',
+        initialBalance: 1000);
+    await open(tester);
+    await ready(tester, find.byType(BeeAssetSummary));
+    final l = strings(tester);
+    final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+    final compositionTab = find.descendant(
+        of: tabs, matching: find.text(l.v4AssetsComposition));
+    await tester.ensureVisible(compositionTab);
+    await tester.tap(compositionTab);
+    await tester.pumpAndSettle();
+
+    var comp =
+        tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(comp.totalAmount, r'$1,000');
+    expect(comp.items.single.amount, r'$1,000');
+
+    // 2. 切回 CNY 主币种触发多币种折算（USD 1000 × 7.1 = ¥7,100）
+    container.read(baseCurrencyProvider.notifier).state = 'CNY';
+    await tester.pumpAndSettle();
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    comp = tester.widget<BeeAssetComposition>(find.byType(BeeAssetComposition));
+    expect(comp.totalAmount, '¥7,100');
+    expect(comp.items.single.amount, '¥7,100');
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  testWidgets('资产构成在繁体中文与英文深色小屏下正常切换不溢出', (tester) async {
+    await repo.createAccount(
+        ledgerId: 1,
+        name: 'Cash',
+        currency: 'CNY',
+        type: 'cash',
+        initialBalance: 300);
+    await repo.createAccount(
+        ledgerId: 1,
+        name: 'Stock',
+        currency: 'CNY',
+        type: 'investment',
+        initialBalance: 700);
+    for (final cfg in [
+      (
+        locale: const Locale('zh', 'TW'),
+        brightness: Brightness.light,
+        size: const Size(375, 667),
+        scale: 1.0,
+      ),
+      (
+        locale: const Locale('en'),
+        brightness: Brightness.dark,
+        size: const Size(320, 568),
+        scale: 1.4,
+      ),
+    ]) {
+      await open(
+        tester,
+        locale: cfg.locale,
+        brightness: cfg.brightness,
+        size: cfg.size,
+        scale: cfg.scale,
+      );
+      await ready(tester, find.byType(BeeAssetSummary));
+      final l = strings(tester);
+      final tabs = find.byType(BeeCompactTabs<AssetTrendView>);
+      final compositionTab = find.descendant(
+          of: tabs, matching: find.text(l.v4AssetsComposition));
+      await tester.ensureVisible(compositionTab);
+      await tester.tap(compositionTab);
+      await tester.pumpAndSettle();
+      expect(find.text(l.assetCompositionByType), findsOneWidget);
+      expect(find.text(l.assetCompositionByGroup), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('asset-composition-dim-group')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(BeeAssetComposition),
+          matching: find.textContaining(l.assetCompositionGroupCount(2)),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    }
+  });
+
+  testWidgets('同一账户兼任默认支出和默认收入时三语小屏完整展示不截断，叠加不计入零溢出', (tester) async {
+    final bothId = await repo.createAccount(
+      ledgerId: 1,
+      name: '主力卡',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 1200,
+      excludeFromTotal: true,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('default_expense_account_id', bothId);
+    await prefs.setInt('default_income_account_id', bothId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+
+    for (final cfg in [
+      (locale: const Locale('zh'), scale: 1.0),
+      (locale: const Locale('zh'), scale: 1.4),
+      (locale: const Locale('zh', 'TW'), scale: 1.0),
+      (locale: const Locale('en'), scale: 1.0),
+      (locale: const Locale('en'), scale: 1.4),
+    ]) {
+      await open(
+        tester,
+        locale: cfg.locale,
+        size: const Size(320, 568),
+        scale: cfg.scale,
+      );
+      await ready(tester, find.byType(BeeAssetSummary));
+      final l = strings(tester);
+      final expectedBadge = [
+        getAccountTypeLabel(
+            tester.element(find.byType(AccountsPage)), 'bank_card'),
+        l.v4AssetsDefaultExpense,
+        l.v4AssetsDefaultIncome,
+        l.accountExcludedTag,
+      ].join(' · ');
+
+      final rowFinder = find.byWidgetPredicate(
+        (w) => w is BeeCompactAccountRow && w.name == '主力卡',
+      );
+      await tester.scrollUntilVisible(
+        rowFinder,
+        220,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 20,
+      );
+      await tester.pumpAndSettle();
+
+      final row = tester.widget<BeeCompactAccountRow>(rowFinder);
+      expect(row.badge, expectedBadge,
+          reason: '${cfg.locale} scale=${cfg.scale}');
+      final badgeText = find.descendant(
+        of: rowFinder,
+        matching: find.text(expectedBadge),
+      );
+      expect(badgeText, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(badgeText);
+      expect(paragraph.didExceedMaxLines, isFalse,
+          reason: '${cfg.locale} scale=${cfg.scale} 徽标不应被截断');
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    }
+  });
+
+  testWidgets('默认账户单角色与隐藏残留默认偏好时徽标展示正确', (tester) async {
+    final cashId = await repo.createAccount(
+      ledgerId: 1,
+      name: '日常现金',
+      currency: 'CNY',
+      type: 'cash',
+      initialBalance: 100,
+    );
+    final bankId = await repo.createAccount(
+      ledgerId: 1,
+      name: '工资卡',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 500,
+    );
+    final hiddenId = await repo.createAccount(
+      ledgerId: 1,
+      name: '停用账户',
+      currency: 'CNY',
+      type: 'bank_card',
+      initialBalance: 20,
+      excludeFromTotal: true,
+    );
+    await repo.setAccountHidden(hiddenId, true);
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. 仅默认支出
+    await prefs.setInt('default_expense_account_id', cashId);
+    await prefs.remove('default_income_account_id');
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    var l = strings(tester);
+    final cashOnlyExpense = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '日常现金'),
+    );
+    final bankNone = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '工资卡'),
+    );
+    expect(cashOnlyExpense.badge, contains(l.v4AssetsDefaultExpense));
+    expect(cashOnlyExpense.badge, isNot(contains(l.v4AssetsDefaultIncome)));
+    expect(bankNone.badge, isNull);
+    await close(tester);
+
+    // 2. 仅默认收入
+    await prefs.remove('default_expense_account_id');
+    await prefs.setInt('default_income_account_id', bankId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    l = strings(tester);
+    final cashNone = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '日常现金'),
+    );
+    final bankOnlyIncome = tester.widget<BeeCompactAccountRow>(
+      find.byWidgetPredicate(
+          (w) => w is BeeCompactAccountRow && w.name == '工资卡'),
+    );
+    expect(cashNone.badge, isNull);
+    expect(bankOnlyIncome.badge, contains(l.v4AssetsDefaultIncome));
+    expect(bankOnlyIncome.badge, isNot(contains(l.v4AssetsDefaultExpense)));
+    await close(tester);
+
+    // 3. 隐藏账户即使残留默认支出/收入偏好，也不展示默认徽标，但保留不计入标签
+    await prefs.setInt('default_expense_account_id', hiddenId);
+    await prefs.setInt('default_income_account_id', hiddenId);
+    container.invalidate(defaultExpenseAccountIdProvider);
+    container.invalidate(defaultIncomeAccountIdProvider);
+    await open(tester);
+    await ready(tester, find.byType(BeeCompactAccountRow));
+    l = strings(tester);
+    final section = find.byType(HiddenAccountsSectionBinding);
+    await tester.ensureVisible(section);
+    await tester.tap(
+        find.descendant(of: section, matching: find.byType(BeeMenuRow)).first);
+    await tester.pumpAndSettle();
+    final hiddenRowFinder = find.byWidgetPredicate(
+        (w) => w is BeeCompactAccountRow && w.name == '停用账户');
+    await tester.ensureVisible(hiddenRowFinder);
+    final hiddenRow = tester.widget<BeeCompactAccountRow>(hiddenRowFinder);
+    expect(hiddenRow.badge, isNot(contains(l.v4AssetsDefaultExpense)));
+    expect(hiddenRow.badge, isNot(contains(l.v4AssetsDefaultIncome)));
+    expect(hiddenRow.badge, contains(l.accountExcludedTag));
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
 }

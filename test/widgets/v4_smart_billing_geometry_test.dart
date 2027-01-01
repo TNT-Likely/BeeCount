@@ -18,7 +18,7 @@ void main() {
           .allMatches(entries)
           .map((m) => m[1]!),
       ...RegExp(r"BeeLineIcon\('([A-Za-z0-9]+)'", multiLine: true)
-          .allMatches(preferences)
+          .allMatches('$entries\n$preferences')
           .map((m) => m[1]!),
     };
     expect(icons, containsAll(['ScanLine', 'Command', 'Paperclip']));

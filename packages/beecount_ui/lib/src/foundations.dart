@@ -34,6 +34,11 @@ ThemeData beeTheme(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: cards.canvas,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+          color: accent,
+          linearTrackColor: cards.soft,
+          circularTrackColor: cards.soft,
+          refreshBackgroundColor: cards.surface),
       appBarTheme: AppBarTheme(
           backgroundColor: cards.canvas, surfaceTintColor: Colors.transparent),
       navigationBarTheme: NavigationBarThemeData(
@@ -254,8 +259,13 @@ class BeeSegmented<T> extends StatelessWidget {
           if (painter.width > widest) widest = painter.width;
           painter.dispose();
         }
+        final compactEqual = items.length >= 4 &&
+            bounds.hasBoundedWidth &&
+            (widest + 24) * items.length + 8 > bounds.maxWidth &&
+            (widest + 12) * items.length + 8 <= bounds.maxWidth;
+        final horizontalPad = compactEqual ? 6.0 : 12.0;
         final equal = bounds.hasBoundedWidth &&
-            (widest + 24) * items.length + 8 <= bounds.maxWidth;
+            (widest + horizontalPad * 2) * items.length + 8 <= bounds.maxWidth;
         Widget segment(BeeSegment<T> item) {
           final enabled = onChanged != null && item.enabled;
           return Semantics(
@@ -282,7 +292,7 @@ class BeeSegmented<T> extends StatelessWidget {
                               child: Center(
                                   child: Padding(
                                       padding: EdgeInsets.symmetric(
-                                          horizontal: 12,
+                                          horizontal: horizontalPad,
                                           vertical: dense ? 0 : 8),
                                       child: Text(item.label,
                                           style: dense
@@ -548,10 +558,15 @@ class BeeEmptyState extends StatelessWidget {
 
 class BeeProgress extends StatelessWidget {
   const BeeProgress(
-      {super.key, required this.value, required this.label, this.trailing});
+      {super.key,
+      required this.value,
+      required this.label,
+      this.trailing,
+      this.semanticsLabel});
   final double? value;
   final String label;
   final String? trailing;
+  final String? semanticsLabel;
   @override
   Widget build(BuildContext context) => Column(children: [
         Row(children: [
@@ -561,12 +576,14 @@ class BeeProgress extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         LinearProgressIndicator(
+            color: Theme.of(context).colorScheme.primary,
             backgroundColor: BeeCardTheme.of(context).soft,
             value: value == null
                 ? null
                 : value!.isFinite
                     ? value!.clamp(0, 1)
                     : 0,
+            semanticsLabel: semanticsLabel ?? label,
             borderRadius: BorderRadius.circular(4),
             minHeight: 5)
       ]);
@@ -842,7 +859,14 @@ ThemeData applyBeeCardTheme(ThemeData source) {
     colorScheme: source.colorScheme.copyWith(
         surface: cards.surface,
         onPrimary: contrast,
+        secondaryContainer: cards.soft,
+        onSecondaryContainer: source.colorScheme.onSurface,
         outlineVariant: cards.divider),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: source.colorScheme.primary,
+        linearTrackColor: cards.soft,
+        circularTrackColor: cards.soft,
+        refreshBackgroundColor: cards.surface),
     appBarTheme: source.appBarTheme.copyWith(
         backgroundColor: cards.canvas,
         surfaceTintColor: Colors.transparent,

@@ -90,14 +90,13 @@ void main() {
     });
 
     test('does not treat an unrelated tool timeout as incompatibility', () {
-      expect(
-        AIProviderFactory.classifyProviderError(
-          500,
-          {'error': 'upstream tool timed out'},
-          toolRequest: true,
-        ),
-        AIExceptionCode.unknown,
+      final code = AIProviderFactory.classifyProviderError(
+        500,
+        {'error': 'upstream tool timed out'},
+        toolRequest: true,
       );
+      expect(code, AIExceptionCode.serverError);
+      expect(code, isNot(AIExceptionCode.nativeToolsUnsupported));
     });
 
     test('classifies stream-only rejection separately from tool support', () {
@@ -122,7 +121,7 @@ void main() {
       createdAt: DateTime.utc(2026),
     );
 
-    test('优先展示服务商真实错误，不泄露 DioException', () async {
+    test('404 错误映射为安全本地化错误类别，不泄露原始服务端正文和 DioException', () async {
       final client = Dio(BaseOptions(baseUrl: config.baseUrl))
         ..httpClientAdapter = _StaticResponseAdapter(
           statusCode: 404,
@@ -140,11 +139,15 @@ void main() {
       );
 
       expect(result.$1, isFalse);
-      expect(result.$2, '[HTTP 404 / model_not_found] Model does not exist');
+      expect(
+        result.$2,
+        AIProviderFactory.localizedErrorMessage(AIErrorCategory.modelNotFound),
+      );
+      expect(result.$2, isNot(contains('Model does not exist')));
       expect(result.$2, isNot(contains('DioException')));
     });
 
-    test('200 响应内嵌错误时仍展示服务商真实错误', () async {
+    test('200 响应内嵌错误映射为安全本地化错误类别，不泄露原始正文或 Dart 异常', () async {
       final client = Dio(BaseOptions(baseUrl: config.baseUrl))
         ..httpClientAdapter = _StaticResponseAdapter(
           statusCode: 200,
@@ -164,8 +167,9 @@ void main() {
       expect(result.$1, isFalse);
       expect(
         result.$2,
-        '[HTTP 200 / model_unavailable] The selected model is unavailable',
+        AIProviderFactory.localizedErrorMessage(AIErrorCategory.modelNotFound),
       );
+      expect(result.$2, isNot(contains('The selected model is unavailable')));
       expect(result.$2, isNot(contains("is not a subtype")));
     });
 
@@ -291,11 +295,14 @@ void main() {
     }
   });
 
-  test('failed SSE requests retain the provider error without Dart type errors',
+  test('failed SSE requests classify auth error safely without raw body leaks',
       () async {
     final client = Dio(BaseOptions(baseUrl: 'https://example.com/v1'))
       ..httpClientAdapter = _StaticResponseAdapter(statusCode: 401, body: {
-        'error': {'message': 'Invalid API key', 'code': 'invalid_key'},
+        'error': {
+          'message': 'RAW_UPSTREAM_SECRET_AUTH_ERROR',
+          'code': 'invalid_key',
+        },
       });
     addTearDown(() => client.close(force: true));
     await expectLater(
@@ -308,8 +315,22 @@ void main() {
         throwsA(isA<AIException>()
             .having((error) => error.code, 'classification',
                 AIExceptionCode.unauthorized)
-            .having((error) => error.message, 'provider message',
-                '[HTTP 401 / invalid_key] Invalid API key')));
+            .having(
+              (error) => error.message,
+              'localized auth error',
+              AIProviderFactory.localizedErrorMessage(
+                  AIErrorCategory.authFailed),
+            )
+            .having(
+              (error) => error.message,
+              'no raw server text',
+              isNot(contains('RAW_UPSTREAM_SECRET_AUTH_ERROR')),
+            )
+            .having(
+              (error) => error.message,
+              'no raw error code',
+              isNot(contains('invalid_key')),
+            )));
   });
 
   test('an optional tool_choice rejection preserves real SSE deltas', () async {

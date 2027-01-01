@@ -34,8 +34,8 @@ class AIConstants {
   /// 默认视觉模型
   static const String defaultGlmVisionModel = 'glm-4v-flash';
 
-  /// 默认语音模型（GLM 暂不支持语音转文字接口）
-  static const String defaultGlmAudioModel = 'glm-4-voice';
+  /// 智谱语音转写接口使用的默认模型。
+  static const String defaultGlmAudioModel = 'glm-asr-2512';
 
   /// 默认执行策略
   static const String defaultStrategy = 'cloud_first';
@@ -55,6 +55,7 @@ class AIConstants {
 
   /// 语音模型列表
   static const List<String> glmAudioModels = [
+    defaultGlmAudioModel,
     'glm-4-voice',
   ];
 
@@ -75,6 +76,8 @@ class AIConstants {
       case 'glm-4.6v':
         return 'GLM-4.6V（$accurate）';
       // 语音模型
+      case defaultGlmAudioModel:
+        return 'GLM-ASR-2512';
       case 'glm-4-voice':
         return 'GLM-4-Voice（语音）';
       default:

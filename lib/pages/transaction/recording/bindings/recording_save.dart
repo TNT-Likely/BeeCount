@@ -37,6 +37,21 @@ Future<void> persistRecordingDraft(
     throw StateError('Selected category is no longer available');
   }
   final repo = ref.read(repositoryProvider);
+  final ledger = await repo.getLedgerById(ledgerId);
+  if (ledger == null) {
+    throw StateError('Recording ledger is unavailable');
+  }
+  final isEditorInShared = ledger.isShared && ledger.myRole != 'owner';
+  if (res.accountId != null) {
+    if (isEditorInShared && res.accountId! >= 0) {
+      throw StateError(
+          'Personal accounts cannot be used in a joined shared ledger');
+    }
+    if (!isEditorInShared && res.accountId! < 0) {
+      throw StateError(
+          'Shared accounts cannot be used outside a joined shared ledger');
+    }
+  }
   int transactionId;
   // §7 v25:Category 是来自 SharedLedger* 的 synthetic (id<0)时,
   // categoryId 留 null,override 走 syncId。同理对 account/toAccount。
@@ -55,6 +70,9 @@ Future<void> persistRecordingDraft(
   final accountOverride = isSyntheticAccount
       ? await _resolveSyncIdByAccountId(ref, res.accountId!, ledgerId)
       : null;
+  if (isSyntheticAccount && repo is LocalRepository && accountOverride == null) {
+    throw StateError('Selected shared account is no longer available');
+  }
   if (editingId != null) {
     transactionId = editingId;
     await _editExisting(ref, ledgerId, editingId, () async {
@@ -251,16 +269,17 @@ Future<void> _persistRecordingMetadata(
 Future<int?> defaultRecordingAccount(
     WidgetRef ref, String kind, int ledgerId) async {
   try {
-    // 1. 根据类型获取默认账户ID
+    // 1. 获取账本信息；他人共享账本（Editor）绝不自动带入本人默认个人账户
+    final ledger = await ref.read(ledgerByIdProvider(ledgerId).future);
+    if (ledger == null) return null;
+    if (ledger.isShared && ledger.myRole != 'owner') return null;
+
+    // 2. 根据类型获取默认账户ID
     final defaultAccountId = kind == 'income'
         ? await ref.read(defaultIncomeAccountIdProvider.future)
         : await ref.read(defaultExpenseAccountIdProvider.future);
 
     if (defaultAccountId == null) return null;
-
-    // 2. 获取账本币种
-    final ledger = await ref.read(ledgerByIdProvider(ledgerId).future);
-    if (ledger == null) return null;
 
     // 3. 获取默认账户信息
     final account =

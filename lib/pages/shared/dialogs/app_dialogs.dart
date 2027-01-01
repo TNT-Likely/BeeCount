@@ -14,6 +14,7 @@ class AppDialog {
     VoidCallback? onOk,
   }) {
     final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     cancelLabel ??= l10n.commonCancel;
     okLabel ??= l10n.commonConfirm;
     return _show<T>(
@@ -24,7 +25,7 @@ class AppDialog {
         (
           label: cancelLabel,
           onTap: () {
-            Navigator.pop(context, false);
+            navigator.pop(false);
             if (onCancel != null) onCancel();
           },
           primary: false,
@@ -32,7 +33,7 @@ class AppDialog {
         (
           label: okLabel,
           onTap: () {
-            Navigator.pop(context, true);
+            navigator.pop(true);
             if (onOk != null) onOk();
           },
           primary: true,

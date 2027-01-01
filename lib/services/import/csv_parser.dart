@@ -8,8 +8,7 @@ class CsvParser {
       text = text.substring(1);
     }
 
-    final lines = text
-        .split('\n')
+    final lines = _splitRecords(text)
         .where((l) => l.trim().isNotEmpty)
         .toList(growable: false);
     if (lines.isEmpty) return const [];
@@ -50,6 +49,49 @@ class CsvParser {
     }
 
     return parsed;
+  }
+
+  /// 只在引号外按换行切分记录，引号内的换行（如多行备注）留在字段里。
+  /// 只有字段开头（行首或分隔符之后）的引号才开启引号字段，
+  /// 字段中间的引号（如备注里的英寸符号）不改变状态。
+  /// 到文件末尾引号仍未闭合时退回逐行切分。
+  static List<String> _splitRecords(String text) {
+    final records = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    var atFieldStart = true;
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            // 引号内的 "" 是转义
+            buf.write('""');
+            i++;
+            continue;
+          }
+          inQuotes = false;
+        }
+        buf.write(ch);
+        continue;
+      }
+      if (ch == '\n') {
+        records.add(buf.toString());
+        buf.clear();
+        atFieldStart = true;
+        continue;
+      }
+      if (ch == '"' && atFieldStart) inQuotes = true;
+      atFieldStart = ch == ',' ||
+          ch == '\t' ||
+          ch == ';' ||
+          ch == '|' ||
+          (atFieldStart && ch == ' ');
+      buf.write(ch);
+    }
+    if (inQuotes) return text.split('\n');
+    records.add(buf.toString());
+    return records;
   }
 
   /// 自动检测分隔符（不进入引号内部）

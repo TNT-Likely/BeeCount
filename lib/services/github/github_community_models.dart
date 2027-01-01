@@ -1,6 +1,6 @@
-// BeeCount GitHub 社区身份、跨项目贡献统计与捐赠荣誉数据模型。
+// BeeCount GitHub 社区身份、核心三仓贡献统计与捐赠荣誉数据模型。
 //
-// 覆盖主仓库与所有关联生态项目；项目作者（`TNT-Likely` 或清单中登记的维护者）
+// 覆盖 BeeCount 家族核心三仓（App / Cloud / Website）；项目作者（`TNT-Likely` 或清单中登记的维护者）
 // 特判享有最高级「蜂巢共创者」荣誉与全部社区典藏奖励。
 
 const String kCommunitySkinWoodblockLamp = 'community_woodblock_lamp';
@@ -34,7 +34,7 @@ class GitHubEcosystemRepo {
   String get fullName => '$owner/$name';
 }
 
-/// BeeCount 家族全部关联仓库（与 README 相关项目对齐）。
+/// BeeCount 家族核心三仓（App / Cloud / Website）。
 const List<GitHubEcosystemRepo> kBeeCountEcosystemRepos = [
   GitHubEcosystemRepo(
     owner: 'TNT-Likely',
@@ -57,28 +57,14 @@ const List<GitHubEcosystemRepo> kBeeCountEcosystemRepos = [
     roleZhTw: '官網與文件',
     roleEn: 'Website & Docs',
   ),
-  GitHubEcosystemRepo(
-    owner: 'TNT-Likely',
-    name: 'BeeCount-Design',
-    roleZh: '4.0 设计源与组件规范',
-    roleZhTw: '4.0 設計源與元件規範',
-    roleEn: '4.0 Design System',
-  ),
-  GitHubEcosystemRepo(
-    owner: 'TNT-Likely',
-    name: 'beecount-openharmony',
-    roleZh: '鸿蒙版本（历史项目）',
-    roleZhTw: '鴻蒙版本（歷史專案）',
-    roleEn: 'OpenHarmony (Archived)',
-  ),
-  GitHubEcosystemRepo(
-    owner: 'TNT-Likely',
-    name: 'honeycomb',
-    roleZh: '开发脚手架插件市场',
-    roleZhTw: '開發腳手架外掛市場',
-    roleEn: 'Dev Skills Marketplace',
-  ),
 ];
+
+/// 核心三仓名称集合（小写），用于兼容旧版缓存或云端历史快照时过滤非核心仓库。
+const Set<String> kBeeCountCoreRepoNames = {
+  'beecount',
+  'beecount-cloud',
+  'beecount-website',
+};
 
 /// GitHub API 速率限制状态（由响应头 X-RateLimit-* 解析）。
 class GitHubRateLimit {
@@ -276,15 +262,19 @@ class GitHubCommunityProfile {
   final GitHubRateLimit? rateLimit;
   final DateTime fetchedAt;
 
+  Iterable<GitHubRepoContribution> get _coreContributions => contributions
+      .where((c) => kBeeCountCoreRepoNames.contains(c.repo.toLowerCase()));
+
   int get totalCommits =>
-      contributions.fold(0, (sum, item) => sum + item.commits);
+      _coreContributions.fold(0, (sum, item) => sum + item.commits);
   int get totalMergedPrs =>
-      contributions.fold(0, (sum, item) => sum + item.mergedPrs);
+      _coreContributions.fold(0, (sum, item) => sum + item.mergedPrs);
   int get totalIssues =>
-      contributions.fold(0, (sum, item) => sum + item.issues);
-  int get activeCodeRepoCount => contributions.where((c) => c.hasCode).length;
+      _coreContributions.fold(0, (sum, item) => sum + item.issues);
+  int get activeCodeRepoCount =>
+      _coreContributions.where((c) => c.hasCode).length;
   List<GitHubRepoContribution> get nonEmptyContributions =>
-      contributions.where((c) => c.hasAnyActivity).toList();
+      _coreContributions.where((c) => c.hasAnyActivity).toList();
 
   /// 是否达到代码贡献者门槛（≥1 次 Commit 或 ≥1 个已合并 PR，或项目维护者特判）。
   /// 提 Issue 不计入代码贡献门槛。
@@ -415,7 +405,9 @@ class GitHubCommunityProfile {
       contributions: [
         for (final item in rawContributions)
           if (item is Map)
-            GitHubRepoContribution.fromJson(Map<String, dynamic>.from(item))
+            if (kBeeCountCoreRepoNames.contains(
+                (item['repo']?.toString() ?? '').trim().toLowerCase()))
+              GitHubRepoContribution.fromJson(Map<String, dynamic>.from(item))
       ],
       donation: json['donation'] is Map
           ? GitHubDonationInfo.fromJson(

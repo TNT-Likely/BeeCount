@@ -175,9 +175,9 @@
       }
     }
   },
-  "aiConsentTitle": "开启 AI 功能前,请知悉",
-  "aiConsentBody": "AI 功能需将相关数据发送给你所配置的第三方 AI 服务商进行处理:\n\n• 发送给谁:默认「智谱 GLM」(open.bigmodel.cn,由智谱华章运营);若你自行配置了其它第三方 AI 服务商,则发送给你填写的服务商。\n• 发送什么:你主动用于识别/对话的内容 —— 账单图片、语音录音、你输入的文字,以及为完成识别/分析所需的分类名称、账户名称和相关交易记录。\n• 用途:仅用于账单识别、记账与你发起的对话分析;蜜蜂记账自身不收集、不存储这些数据。\n\n数据由该第三方服务商按其隐私政策处理。开启即表示你同意上述数据共享。",
-  "aiConsentAgree": "同意并开启",
+  "aiConsentTitle": "使用云端 AI 服务前",
+  "aiConsentBody": "云端 AI 功能会将相关数据发送给你所配置的第三方 AI 服务商进行处理:\n\n• 发送给谁:默认「智谱 GLM」(open.bigmodel.cn,由智谱华章运营);若你自行配置了其它第三方 AI 服务商,则发送给你填写的服务商。\n• 发送什么:你主动用于识别/对话的内容 —— 账单图片、语音录音、你输入的文字,以及为完成识别/分析所需的分类名称、账户名称和相关交易记录。\n• 用途:仅用于账单识别、记账与你发起的对话分析;蜜蜂记账自身不收集、不存储这些数据。\n\n数据由该第三方服务商按其隐私政策处理。同意后可使用云端 AI 服务。",
+  "aiConsentAgree": "同意",
   "aboutPrivacyPolicy": "隐私政策",
   "aboutChangelog": "更新日志",
   "appTitle": "蜜蜂记账",
@@ -674,6 +674,28 @@
   "mineAvatarFromGallery": "从相册选择",
   "mineAvatarFromCamera": "拍照",
   "mineAvatarDelete": "删除头像",
+  "annualInviteName": "一笔一光年",
+  "annualInviteDay": "你点亮了 1 天",
+  "annualInviteYear": "{year} 年度账单",
+  "annualInviteDays": "你点亮了 {days} 天",
+  "annualInviteEntries": "你记下的 {entries} 笔收支，连成了星图。",
+  "annualInviteShort": "每一笔，都是一颗星",
+  "annualInviteOne": "这一笔，也值得记住",
+  "annualInviteQuiet": "你的年度星图已就绪",
+  "annualInvitePrivacy": "回顾这一年，金额默认隐藏。",
+  "annualInviteStart": "进入我的 {year}",
+  "annualInviteMute": "以后不再提醒我看年报",
+  "annualInviteMuted": "已关闭今后的年报提醒",
+  "annualInviteSetting": "跨年时提醒我查看年报",
+  "annualInviteUndo": "撤销",
+  "annualInviteOpen": "查看",
+  "annualInviteClose": "收起本年度提示条",
+  "annualInviteFailed": "年报暂时没能打开",
+  "annualInviteRetry": "重新加载",
+  "annualInviteReturn": "返回",
+  "annualInviteWait": "正在点亮星图…",
+  "annualStoryTitle": "一笔一光年",
+  "annualStoryFailed": "暂时无法打开沉浸版，请重试。",
   "annualReportTitle": "年度账单",
   "annualReportSubtitle": "回顾你的{year}年财务足迹",
   "@annualReportSubtitle": {
@@ -1925,7 +1947,7 @@
   "iosAutoManualConfigTitle": "手动配置（高级）",
   "iosAutoManualConfigDesc": "若一键导入不可用，可按以下步骤手动创建快捷指令。",
   "aiSettingsTitle": "AI小助手",
-  "aiSettingsSubtitle": "配置AI模型和识别策略",
+  "aiSettingsSubtitle": "配置 AI 服务商和能力绑定",
   "aiEnableTitle": "启用AI小助手",
   "aiEnableSubtitle": "使用 AI 视觉识别账单截图,提取金额、商家、时间等信息,并支持自然语言对话",
   "aiEnableToastOn": "AI小助手已启用",
@@ -1948,7 +1970,7 @@
   },
   "aiCloudApiKeyHint": "输入智谱AI的API Key",
   "aiCloudApiKeyHintCustom": "输入API Key",
-  "aiCloudApiKeyHelper": "GLM-*-Flash模型完全免费",
+  "aiCloudApiKeyHelper": "请从对应服务商获取 API Key，资费与额度由各平台决定",
   "aiCloudApiGetKey": "获取API Key",
   "aiCloudApiTutorial": "详细教程",
   "aiCloudApiTestKey": "测试连接",
@@ -2171,10 +2193,15 @@
   "aboutRelatedProducts": "更多产品",
   "aboutBeeAssets": "蜜蜂家当 BeeAssets",
   "aboutBeeAssetsSubtitle": "可视化你的全部资产配置",
-  "aboutBeeAssetsIntro": "蜜蜂记账侧重日常流水,蜜蜂家当是它的姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。",
+  "aboutBeeAssetsIntro": "蜜蜂记账侧重日常流水,蜜蜂家当是它的开源姐妹产品,专注资产配置可视化:跨账户净资产趋势、房产 / 投资 / 加密资产分类、收益率与持仓时长、配置占比一目了然。完全开源免费,数据本地加密,不上传任何个人信息。",
   "aboutBeeDNS": "蜜蜂域名 BeeDNS",
   "aboutBeeDNSSubtitle": "简洁高效的 DNS 管理工具",
   "aboutBeeDNSIntro": "如果你的域名分散在 Cloudflare 和阿里云,蜜蜂域名把它们聚合在一处管理:批量改记录、A/AAAA 切换、解析迁移、子域名批量管理 — 不用在两家控制台来回切。",
+  "aboutSunkept": "曦纪 Sunkept",
+  "aboutSunkeptSubtitle": "倒数日与纪念日",
+  "aboutSunkeptIntro": "用桌面小组件看倒数和纪念日。iPhone 支持灵动岛和锁屏实时活动。",
+  "aboutSunkeptAndroidBetaGuide": "1. 点「发送邮件」，附上 Google Play 登录邮箱。\n2. 获批后用同一账号在测试页点「成为测试人员」。\n3. 前往 Google Play 安装曦纪。",
+  "aboutSunkeptJoinAndroidBeta": "打开 Google Play 测试页",
   "productPromoAndroidTitle": "申请加入内测",
   "productPromoAndroidMessage": "这款 App 还在 Google Play 内测阶段,需要邀请才能下载。\n\n申请方式:发邮件给我们,告诉我们你的 Google 账号邮箱(必填),以及简单说明使用场景(可选)。我们会在 1-3 天内回复并加你到内测白名单。",
   "productPromoOpenStore": "前往应用商店",
@@ -2554,7 +2581,6 @@
   "agentNativeToolsUnsupported": "当前模型可以进行普通对话，但不支持读取或操作账本所需的原生工具调用。请前往“设置 > AI 设置 > 服务商管理”切换模型或运行文本模型测试。",
   "agentTurnTimedOut": "AI 响应超时，请稍后重试。",
   "agentRecordIncomplete": "未识别到完整的记账信息，请补充金额和用途后重试。",
-
   "agentRecordCreated": "已创建 {count} 笔账单。",
   "@agentRecordCreated": {
     "placeholders": {
@@ -2701,7 +2727,7 @@
   "aiPromptEditTitle": "提示词编辑",
   "aiPromptEditSubtitle": "自定义AI账单识别提示词",
   "aiPromptAdvancedSettings": "高级设置",
-  "aiAdvancedSettingsDesc": "模型选择、执行策略、本地模型、提示词",
+  "aiAdvancedSettingsDesc": "自定义账单识别提示词",
   "aiPromptEditEntry": "提示词编辑",
   "aiPromptEditEntryDesc": "自定义AI账单识别提示词，可分享给其他用户",
   "aiPromptVariables": "变量说明",
@@ -2736,7 +2762,7 @@
       }
     }
   },
-  "aiCustomBaseUrlHelper": "标准聊天补全API地址，例如 https://api.example.com/v1",
+  "aiCustomBaseUrlHelper": "标准聊天接口或自建服务地址，例如 https://api.example.com/v1",
   "aiTextModelTitle": "文本模型",
   "aiAudioModelTitle": "语音模型",
   "tagManageTitle": "标签管理",
@@ -4717,7 +4743,7 @@
   "githubTokenVerifying": "正在验证…",
   "githubTokenVerifySuccess": "GitHub 身份已验证并保存",
   "githubTokenCreateAction": "去生成",
-  "githubTokenSecurityNote": "令牌仅保存于本机，无需勾选任何写权限，绝不上传云同步、导出配置或写入日志。",
+  "githubTokenSecurityNote": "零写权限只读令牌，保存在本机并在开启 BeeCount Cloud 时随个人账号多端同步，绝不写入配置导出文件或日志。",
   "githubTokenInvalidError": "Token 无效或已过期（HTTP 401/403），请检查后重试。",
   "githubRateLimitedError": "当前 GitHub API 配额已用尽，请稍后再试。",
   "githubNetworkError": "无法连接 GitHub，请检查网络环境后重试。",
@@ -4725,8 +4751,8 @@
   "githubRefreshSuccess": "社区贡献与配额已更新",
   "githubBenefitsTitle": "关联后可获得",
   "githubBenefitQuotaTitle": "检查更新 API 速率配额",
-  "githubBenefitReposTitle": "生态项目贡献聚合",
-  "githubBenefitReposValue": "6 个关联仓库",
+  "githubBenefitReposTitle": "核心仓库贡献聚合",
+  "githubBenefitReposValue": "3 个核心仓库",
   "githubBenefitDonationTitle": "项目捐赠支持核验",
   "githubBenefitDonationValue": "自动匹配支持者名单",
   "githubBenefitRewardsTitle": "社区荣誉与典藏皮肤",
@@ -4734,12 +4760,12 @@
   "githubStarredMain": "已 Star 主仓库",
   "githubNotStarredMain": "未 Star 主仓库",
   "githubApiQuotaLabel": "API 速率配额（每小时重置）",
-  "githubContributionsTitle": "生态项目贡献统计",
+  "githubContributionsTitle": "核心仓库贡献统计",
   "githubReposCoverage": "覆盖 {active} / {total} 个仓库",
   "githubStatCommits": "Commits",
   "githubStatMergedPrs": "已合并 PR",
   "githubStatIssues": "Issues 反馈",
-  "githubContributionsEmpty": "暂未在 BeeCount 及关联仓库中检索到代码或 Issue 记录。",
+  "githubContributionsEmpty": "暂未在 BeeCount 核心 3 仓中检索到代码或 Issue 记录。",
   "githubDonationTitle": "项目捐赠支持",
   "githubDonationVerified": "已核验",
   "githubDonationThanks": "感谢你的慷慨支持，每一份心意都在让蜜蜂记账走得更稳更远。",
@@ -4755,10 +4781,10 @@
   "githubRewardPosterChopTitle": "分享海报纸面落款印",
   "githubRewardPosterChopDesc": "在分享卡片与年度报告右下角加盖对应身份方印",
   "githubRewardPosterChopPreview": "导出分享卡片时落款示意",
-  "githubCurrentTokenLabel": "当前令牌（仅本机）",
+  "githubCurrentTokenLabel": "当前只读令牌（支持云同步）",
   "githubUnbindAction": "解绑",
   "githubUnbindTitle": "解除 GitHub 关联",
-  "githubUnbindMessage": "解绑后将清除本机保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。",
+  "githubUnbindMessage": "解绑后将同步清除本机与云端保存的 Token，已启用的社区典藏皮肤与荣誉装饰将自动恢复默认。",
   "githubUnbindConfirm": "确认解绑",
   "githubUnboundToast": "已清除 GitHub Token",
   "githubSkinLockedHintIOS": "社区共创荣誉限定",
@@ -4784,8 +4810,8 @@
   "githubHonorTierCurrent": "当前等级",
   "githubHonorTierUnlocked": "已达成",
   "githubHonorRuleStargazer": "Star 主仓库 TNT-Likely/BeeCount",
-  "githubHonorRuleBuilder": "生态 6 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）",
-  "githubHonorRuleCoreContributor": "≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个生态仓库",
+  "githubHonorRuleBuilder": "核心 3 仓 ≥1 次 Commit 或 ≥1 个已合并 PR（不含 Issue）",
+  "githubHonorRuleCoreContributor": "≥5 个已合并 PR / ≥20 次 Commit / 跨 ≥2 个核心仓库",
   "githubHonorRuleSupporter": "累计支持 > ¥0（匹配支持者名单）",
   "githubHonorRuleGoldPatron": "累计支持 ≥ ¥50",
   "githubHonorRuleHiveGuardian": "累计支持 ≥ ¥150",
@@ -5089,5 +5115,951 @@
         "type": "String"
       }
     }
-  }
+  },
+  "agentRecordNotSaved": "这笔账未写入账本，请重试。",
+  "aiCloudConsentRequired": "请在 AI 设置中选择云端服务商并同意数据共享。",
+  "aiOnDeviceProvider": "本机",
+  "aiOnDeviceModelSize": "文本模型 · 约 {size}",
+  "aiOnDeviceBaseSize": "基础模型 · 约 {size}",
+  "aiOnDeviceBaseRemoveConfirm": "移除基础模型后，本机文本对话和图片理解会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceVisionTitle": "视觉扩展",
+  "aiOnDeviceVisionSize": "约 {size} · 与基础模型配合使用",
+  "aiOnDeviceVisionNeedsBase": "请先下载基础模型",
+  "aiOnDeviceVisionDownload": "下载视觉扩展",
+  "aiOnDeviceVisionTest": "测试图片理解",
+  "aiOnDeviceVisionTestPassed": "测试通过，本机模型已识别示例图片。",
+  "aiOnDeviceVisionRemove": "移除视觉扩展",
+  "aiOnDeviceVisionRemoveConfirm": "移除视觉扩展后，本机图片理解会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceVisionChooseHint": "在「能力绑定 → 图片理解」选择本机后，可离线识别照片中的账单。",
+  "aiOnDeviceVisionRecovery": "本机图片理解暂不可用。请在 AI 设置中检查基础模型和视觉扩展，或选择其他图片服务商。",
+  "aiOnDeviceInvalidImage": "无法读取这张图片，请换一张重试。",
+  "aiOnDeviceSpeechSize": "语音模型 · 约 {size}",
+  "aiOnDeviceSpeechDownload": "下载语音模型",
+  "aiOnDeviceSpeechTest": "测试语音转文字",
+  "aiOnDeviceSpeechTestPassed": "示例转写：{transcript}",
+  "aiOnDeviceSpeechRemove": "移除语音模型",
+  "aiOnDeviceSpeechRemoveConfirm": "移除后，本机语音转文字会暂停使用。重新下载后可继续使用。",
+  "aiOnDeviceSpeechChooseHint": "在「能力绑定 → 语音转文字」选择本机。将「文本对话」也选为本机，即可离线完成语音记账。",
+  "aiOnDeviceSpeechRecovery": "本机语音转文字暂不可用。请在 AI 设置中检查语音模型，或选择其他语音服务商。",
+  "aiOnDeviceInvalidAudio": "无法读取这段录音，请重新录制。",
+  "aiOnDevicePending": "待下载",
+  "aiOnDeviceDownloading": "正在下载模型",
+  "aiOnDevicePaused": "下载已暂停",
+  "aiOnDeviceVerifying": "正在校验模型文件",
+  "aiOnDeviceReady": "可使用",
+  "aiOnDeviceDownloadFailed": "下载中断，请检查网络后继续。",
+  "aiOnDeviceIntegrityFailed": "模型文件校验失败，请重新下载。",
+  "aiOnDeviceStorageFailed": "无法存取模型，请检查设备空间后重试。",
+  "aiOnDeviceDownload": "下载模型",
+  "aiOnDeviceResume": "继续下载",
+  "aiOnDevicePause": "暂停",
+  "aiOnDeviceRemove": "移除模型",
+  "aiOnDeviceRemoveConfirm": "移除模型会释放存储空间。若已选用本机，重新下载后可继续使用，也可以手动切换服务商。",
+  "aiOnDeviceTest": "测试模型",
+  "aiOnDeviceTestPassed": "测试通过，本机模型已完成示例工具调用。",
+  "aiOnDeviceDownloadHint": "安装模型后，文本对话可在离线时运行。",
+  "aiOnDeviceChooseHint": "在「能力绑定 → 文本对话」选择本机后，AI 助手会使用此模型。",
+  "aiOnDeviceUnsupported": "当前设备或 App 版本无法运行本机模型。",
+  "aiOnDeviceRecovery": "本机模型无法使用。请在 AI 设置中检查模型，或选择其他文本服务商。",
+  "aiOnDeviceContextTooLong": "这次对话超出本机模型的处理长度。请缩短问题或开启新对话。",
+  "aiOnDeviceTimedOut": "本机模型处理超时，请重试。",
+  "aiOnDeviceFailed": "本机模型未能完成这次请求，请重试。",
+  "aiOnDeviceSourceTitle": "下载源",
+  "aiOnDeviceSourceRow": "{source} · 连不上时换下一个站点",
+  "aiOnDeviceSourceAutomatic": "自动",
+  "aiOnDeviceSourceAutomaticHint": "优先使用上次连通的站点",
+  "aiOnDeviceSourceModelScope": "魔搭 ModelScope",
+  "aiOnDeviceSourceModelScopeHint": "国内网络可以直接连接",
+  "aiOnDeviceSourceHuggingFace": "Hugging Face",
+  "aiOnDeviceSourceHuggingFaceHint": "模型原作者发布的站点",
+  "aiOnDeviceConnectingSource": "正在连接 {source}…",
+  "aiOnDeviceDownloadSource": "下载源: {source}",
+  "smartBillingGroupAiAndTasks": "AI 与任务",
+  "smartBillingGroupExecution": "识别与入账方式",
+  "smartBillingGroupAutomation": "系统自动化触发",
+  "smartBillingGroupPreferences": "记账偏好",
+  "smartBillingGroupGuide": "使用指南",
+  "smartBillingGuideAccordionTitle": "触发方式说明",
+  "smartBillingGuideAccordionSubtitle": "长按底部「记账」可使用拍照、相册、语音记账",
+  "smartBillingBackgroundModeTitle": "后台静默执行",
+  "smartBillingBackgroundModeDesc": "选图、拍照或语音后立即返回，识别完成后通知结果",
+  "smartBillingReviewModeTitle": "识别结果先进入待确认区",
+  "smartBillingReviewModeDesc": "默认自动识别并自动记账；开启后先在任务中心核对再入账",
+  "smartBillingModeSummaryDefault": "当前生效：前台识别 · 自动入账（默认）\n提交后弹窗等待并直接写入账本；耗时较久时可点「转入后台」。",
+  "smartBillingModeSummaryBgAuto": "当前生效：后台静默执行 · 自动入账\n提交后立即返回原页，后台完成自动记账并通知；异常项留存任务中心可重试。",
+  "smartBillingModeSummaryFgReview": "当前生效：前台识别 · 先入待确认区\n识别完成后不直接写账本，统一进入任务中心待确认区核对后一键或编辑入账。",
+  "smartBillingModeSummaryBgReview": "当前生效：后台静默执行 · 待确认区核对\n提交秒返不阻塞，后台完成后首页提醒；集中核对原图/原文后一键或编辑入账。",
+  "smartBillingAiStatusEnabled": "已启用",
+  "smartBillingAiStatusDisabled": "未启用",
+  "smartBillingAutoStatusOn": "已开启",
+  "smartBillingAutoStatusOff": "未开启",
+  "aiTaskCenterTitle": "AI 任务中心",
+  "aiTaskCenterSubtitle": "查看后台进度、待确认账单与近 7 天记录",
+  "aiTaskBadgePending": "{count} 笔待确认",
+  "@aiTaskBadgePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeRunning": "{count} 项识别中",
+  "@aiTaskBadgeRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeFailed": "{count} 项未完成",
+  "@aiTaskBadgeFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeHistory": "近 7 天记录",
+  "aiTaskTabPending": "待确认",
+  "aiTaskTabRunning": "进行中",
+  "aiTaskTabAnomaly": "异常",
+  "aiTaskTabDone": "已处理",
+  "aiTaskHomeBannerPendingTitle": "{count} 笔 AI 账单待确认",
+  "@aiTaskHomeBannerPendingTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerPendingDetail": "点击核对原图、语音原文与分类后入账",
+  "aiTaskHomeBannerPendingWithRunning": "另有 {runningCount} 项正在后台识别 · 核对后入账",
+  "@aiTaskHomeBannerPendingWithRunning": {
+    "placeholders": {
+      "runningCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerRunningTitle": "AI 正在后台识别（{count}）",
+  "@aiTaskHomeBannerRunningTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerRunningDetail": "{source} · 可继续浏览或记其他账",
+  "@aiTaskHomeBannerRunningDetail": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskHomeBannerFailedTitle": "{count} 项 AI 识别未完成",
+  "@aiTaskHomeBannerFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerFailedDetail": "可一键重新识别或带原图手动补记",
+  "aiTaskHomeBannerGoReview": "去确认",
+  "aiTaskHomeBannerView": "查看",
+  "aiTaskSourceImage": "相册图片",
+  "aiTaskSourceCamera": "拍照记账",
+  "aiTaskSourceVoice": "语音记账",
+  "aiTaskSourceScreenshot": "自动截图",
+  "aiTaskSourceShare": "分享图片",
+  "aiTaskSourceShortcut": "快捷指令",
+  "aiTaskStageQueued": "排队等待中（前方还有 {ahead} 项）",
+  "@aiTaskStageQueued": {
+    "placeholders": {
+      "ahead": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskStagePreparing": "正在准备识别数据…",
+  "aiTaskStageTranscribing": "正在将语音转为文字…",
+  "aiTaskStageInferring": "AI 正在解析账单内容…",
+  "aiTaskStageMatching": "正在匹配分类与账户…",
+  "aiTaskRunningHintReview": "完成后将放入待确认区，可安全离开当前页",
+  "aiTaskRunningHintAuto": "完成后将自动入账并通知，可安全离开当前页",
+  "aiTaskQueueSerialHint": "串行执行，保护本机内存稳定",
+  "aiTaskEvidenceImageTitle": "已暂存原始凭证图片",
+  "aiTaskEvidenceImageSubtitle": "点击放大核对原图 · 入账自动附为附件",
+  "aiTaskEvidenceImageNoAttach": "点击放大核对原图",
+  "aiTaskEvidenceVoiceSubtitle": "语音转写原文 · 核对后可直接入账",
+  "aiTaskEvidenceTextSubtitle": "快捷指令传入原文",
+  "aiTaskWarningFallbackCategory": "兜底分类",
+  "aiTaskWarningMissingAccount": "未匹配账户",
+  "aiTaskWarningMissingRate": "外币暂缺汇率（1:1 暂记）",
+  "aiTaskWarningPossibleDuplicate": "疑似重复账单",
+  "aiTaskWarningLedgerMissing": "目标账本已失效，请修改",
+  "aiTaskActionConfirm": "确认入账",
+  "aiTaskActionConfirmSelected": "确认勾选（{count}笔）",
+  "@aiTaskActionConfirmSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskActionConfirmAll": "全部确认入账",
+  "aiTaskActionEdit": "修改",
+  "aiTaskActionDiscard": "忽略",
+  "aiTaskActionDiscardGroup": "忽略整组",
+  "aiTaskActionCancel": "取消任务",
+  "aiTaskActionRetry": "重新识别",
+  "aiTaskActionManualBook": "手动补记",
+  "aiTaskActionDelete": "删除",
+  "aiTaskActionClearDone": "清空记录",
+  "aiTaskActionMoveToBackground": "转入后台",
+  "aiTaskActionViewOriginal": "看原图",
+  "aiTaskBatchSummary": "已选 {count} 笔待确认",
+  "@aiTaskBatchSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBatchSub": "确认后写入账本并同步",
+  "aiTaskConfirmAllDialogTitle": "全部确认入账？",
+  "aiTaskConfirmAllDialogBody": "将把当前 {count} 笔待确认草稿写入对应账本并触发同步。",
+  "@aiTaskConfirmAllDialogBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskStatusFailedBadge": "识别失败",
+  "aiTaskStatusNoBillBadge": "未检测到账单",
+  "aiTaskStatusConfirmedBadge": "已确认入账",
+  "aiTaskStatusAutoBookedBadge": "自动入账",
+  "aiTaskStatusDiscardedBadge": "已忽略",
+  "aiTaskStatusCancelledBadge": "已取消",
+  "aiTaskNoBillReason": "未检测到有效支付账单（可能是非账单截图或录音不清）",
+  "aiTaskDoneRetentionHint": "本地保留 7 天，过期自动清理暂存文件",
+  "aiTaskBookedBills": "本次入账 · {count} 笔",
+  "@aiTaskBookedBills": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskEmptyPendingTitle": "暂无待确认账单",
+  "aiTaskEmptyPendingDescReview": "新的 AI 识别完成后会出现在这里，核对后可一键入账或进完整记账页修改。",
+  "aiTaskEmptyPendingDescAuto": "当前为默认自动记账模式；如需先核对再入账，可在智能记账设置中开启待确认区。",
+  "aiTaskEmptyRunningTitle": "当前没有进行中的识别任务",
+  "aiTaskEmptyRunningDesc": "开启「后台静默执行」后，选图或语音会在这里按序执行，不阻塞前台操作。",
+  "aiTaskEmptyAnomalyTitle": "暂无异常或未识别任务",
+  "aiTaskEmptyAnomalyDesc": "后台超时、失败或未识别出账单的条目会暂存于此，方便重跑或带原图补记。",
+  "aiTaskEmptyDoneTitle": "近 7 天暂无已处理记录",
+  "aiTaskEmptyDoneDesc": "已确认入账、后台自动入账及已忽略的任务会在这里保留 7 天。",
+  "aiTaskToastQueuedReview": "已转入后台识别，完成后将放入待确认区",
+  "aiTaskToastQueuedAuto": "已转入后台识别，完成后将自动记账并通知",
+  "aiTaskToastConfirmedCount": "已确认入账 {count} 笔",
+  "@aiTaskToastConfirmedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastConfirmedPartial": "已确认 {confirmed} 笔，跳过 {skipped} 笔异常项",
+  "@aiTaskToastConfirmedPartial": {
+    "placeholders": {
+      "confirmed": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastDiscarded": "已忽略并清理暂存文件",
+  "aiTaskToastRetried": "已重新加入后台识别队列",
+  "aiTaskToastRetryMediaMissing": "原始凭证文件已失效，请手动补记",
+  "aiTaskToastCancelled": "已取消该识别任务",
+  "aiTaskToastDoneCleared": "已清空历史记录",
+  "aiTaskToastPendingReady": "AI 识别完成，有 {count} 笔账单待确认",
+  "@aiTaskToastPendingReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastAutoBooked": "后台自动记账成功：{amount}",
+  "@aiTaskToastAutoBooked": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskToastFailed": "后台识别未完成，可在任务中心重试",
+  "aiTaskEditorBannerVoice": "语音原文：{text}",
+  "@aiTaskEditorBannerVoice": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskEditorBannerImage": "已关联{source}原始凭证，保存后自动作为附件",
+  "@aiTaskEditorBannerImage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskEditorBannerText": "识别原文：{text}",
+  "@aiTaskEditorBannerText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskNotifyChannelName": "AI 识别任务通知",
+  "aiTaskNotifyChannelDesc": "后台 AI 识别进度、待确认提醒与自动记账结果",
+  "aiTaskBgServiceTitle": "蜜蜂记账正在识别账单",
+  "aiTaskBgServiceBody": "后台队列剩余 {count} 项任务，完成后将自动停止",
+  "@aiTaskBgServiceBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskNotifyPendingTitle": "{count} 笔 AI 账单待确认",
+  "@aiTaskNotifyPendingTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskNotifyPendingBody": "金额 {amount} · {note}，点击进入任务中心核对",
+  "@aiTaskNotifyPendingBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskNotifyTapToReview": "点击打开 AI 任务中心核对并入账",
+  "aiTaskNotifyIosPausedTitle": "后台识别已暂存",
+  "aiTaskNotifyIosPausedBody": "受系统后台时长限制，下次打开蜜蜂记账将自动继续识别",
+  "aiTaskErrorInterrupted": "应用在识别途中被系统关闭，可点击重新识别",
+  "aiTaskErrorMediaMissing": "原始图片或录音文件已不存在",
+  "aiTaskAccountUnmatched": "未指定账户",
+  "storageAiTaskCache": "AI 任务暂存文件",
+  "storageClearAiTaskCacheMessage": "将清理已完成或过期的 AI 任务暂存文件（{size}），不会影响进行中或待确认的任务。",
+  "@storageClearAiTaskCacheMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeDeposit": "定期存款",
+  "loanOverpayment": "贷款溢缴",
+  "accountGroupDaily": "日常资金",
+  "accountGroupLiability": "信用与负债",
+  "accountGroupInvestment": "投资与储蓄",
+  "accountGroupFixedReceivable": "固定与应收",
+  "accountExcludeFromTotal": "不计入总资产",
+  "accountExcludeFromTotalDesc": "开启后该账户余额不计入净资产、总资产/总负债、资产构成与净值趋势，仍可正常记账和转账",
+  "accountExcludedTag": "不计入",
+  "accountExcludedSummaryCount": "{count} 个账户不计入总资产",
+  "@accountExcludedSummaryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupHasExcluded": "含不计入",
+  "accountMoreAccountsCount": "更多账户 +{count}",
+  "@accountMoreAccountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupCollapsedHint": "默认折叠",
+  "accountReconcileUpdateMarketValue": "更新市值",
+  "accountReconcileUpdateValuation": "更新估值",
+  "accountReconcileUpdateDebt": "更新欠款",
+  "accountReconcileAdjustBalance": "校准余额",
+  "accountReconcileActionRepay": "还本/转账",
+  "accountReconcileActionCollect": "收款/借出",
+  "accountReconcileTargetLedger": "账本: {name}",
+  "@accountReconcileTargetLedger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileSelectLedger": "选择平账流水记入的账本",
+  "accountReconcileCategoryChip": "分类: {name}",
+  "@accountReconcileCategoryChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileExcludeStats": "不计入收支",
+  "accountReconcileExcludeBudget": "不计入预算",
+  "accountReconcileLoanInputHint": "直接输入当前剩余欠款正数，系统内部自动按负债记录。",
+  "accountReconcileLoanOverpayNotice": "当前贷款账户余额已转正（{amount}），将作为正资产统计，不会冲抵其他负债。",
+  "@accountReconcileLoanOverpayNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBalanceAdjustmentNote": "平账：{oldBalance} → {newBalance}",
+  "@accountBalanceAdjustmentNote": {
+    "placeholders": {
+      "oldBalance": {
+        "type": "String"
+      },
+      "newBalance": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeSwitchAssetOnlyHint": "资产类可自由切换，禁止与负债跨向互改",
+  "accountTypeSwitchLiabilityOnlyHint": "负债类禁止直接改为资产类账户",
+  "accountLegacyFlowBannerTitle": "升级核对：检测到 {count} 笔历史遗留流水（{delta}）",
+  "@accountLegacyFlowBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowBannerBody": "已开启云同步，为防止多设备重复扣减未自动改写初始基线，请一键确认：",
+  "accountLegacyFlowKeepOld": "保持原估值 {amount}",
+  "@accountLegacyFlowKeepOld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowRecalc": "按流水重算 {amount}",
+  "@accountLegacyFlowRecalc": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSharedBalanceHidden": "共享可用",
+  "accountReconcileCreateDescExcludeBoth": "同时新增一笔「{category}」流水留痕，不计入收支与预算统计。",
+  "@accountReconcileCreateDescExcludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeStats": "同时新增一笔「{category}」流水，不计入收支统计，计入预算统计。",
+  "@accountReconcileCreateDescExcludeStats": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeBudget": "同时新增一笔「{category}」流水，计入收支统计，不计入预算统计。",
+  "@accountReconcileCreateDescExcludeBudget": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescIncludeBoth": "同时新增一笔「{category}」流水，计入收支和预算统计。",
+  "@accountReconcileCreateDescIncludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileNoWritableLedgerHint": "当前无自有可写账本，暂仅支持「仅修改余额」；创建个人账本后可生成平账流水。",
+  "accountDetailNoOwnedLedgerHint": "当前无自有可写账本，请先创建个人账本后再记录该账户流水。",
+  "accountIncludedInNetWorth": "该账户余额计入净资产、总资产/总负债、资产构成与净值趋势",
+  "v4AssetsHiddenAllExcluded": "以下隐藏账户均不计入净资产",
+  "v4AssetsHiddenPartialIncluded": "未设为不计入的隐藏账户仍计入净资产",
+  "widgetGuideExpand": "展开步骤",
+  "widgetGuideCollapse": "收起",
+  "widgetAndroidRomTip": "小米澎湃 OS / MIUI 提示：若首页未见「蜜蜂记账」，请点击右上角「全部」→ 底部「安卓小部件」查找。",
+  "widgetCategoryAll": "全部",
+  "widgetCategoryFlow": "收支明细",
+  "widgetCategoryAsset": "资产预算",
+  "widgetCategoryHabit": "快捷与习惯",
+  "widgetHotzoneGlance": "点击左半记支出 · 右半记收入",
+  "widgetHotzoneQuickAdd": "轻点卡片直接记一笔支出",
+  "widgetHotzoneDashboard": "上方看明细 · 底部按钮记一笔",
+  "widgetHotzoneNetWorth": "轻点打开资产账户总览",
+  "widgetHotzoneBudget": "轻点打开预算管理详情",
+  "widgetHotzoneRecent": "轻点回到账单流水页",
+  "widgetHotzoneRhythm": "轻点查看统计洞察图表",
+  "widgetHotzoneBeeTrail": "轻点记一笔点亮今日蜂巢",
+  "widgetStageWallpaper": "桌面壁纸",
+  "widgetStageWhite": "纯白底",
+  "widgetGridLabel": "桌面网格 {grid}",
+  "@widgetGridLabel": {
+    "placeholders": {
+      "grid": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetRhythmLess": "少",
+  "widgetRhythmMore": "多",
+  "widgetBeeTrailActive": "连记中",
+  "widgetRecentCount": "近 {count} 笔",
+  "@widgetRecentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "widgetBudgetDaysLeft": "剩 {days} 天",
+  "@widgetBudgetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionByType": "按类型",
+  "assetCompositionByGroup": "按分组",
+  "assetCompositionOtherCount": "其他 ({count}项)",
+  "@assetCompositionOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionGroupCount": "{count} 大分组",
+  "@assetCompositionGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerPendingWithAnomaly": "另有 {anomalyCount} 项识别异常 · 点击核对",
+  "@aiTaskHomeBannerPendingWithAnomaly": {
+    "placeholders": {
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgePendingAndAnomaly": "{pendingCount} 待确认 · {anomalyCount} 异常",
+  "@aiTaskBadgePendingAndAnomaly": {
+    "placeholders": {
+      "pendingCount": {
+        "type": "int"
+      },
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiOnDeviceTestStatusPassed": "测试通过",
+  "aiOnDeviceTestStatusFailed": "测试失败",
+  "aiOnDeviceTestInputLabel": "测试输入",
+  "aiOnDeviceTestOutputLabel": "模型输出",
+  "aiOnDeviceTestExpectedHint": "预期：{expected}",
+  "@aiOnDeviceTestExpectedHint": {
+    "placeholders": {
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechTestInput": "内置中文示例音频（{sample}）",
+  "@aiOnDeviceSpeechTestInput": {
+    "placeholders": {
+      "sample": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionTestImageLabel": "224×224 纯色测试图",
+  "accountReconcileLedgerLabel": "记入账本",
+  "accountReconcileCategoryLabel": "平账分类",
+  "accountReconcileSelectCategory": "选择平账分类",
+  "aiSceneSectionTitle": "按场景选择模型",
+  "aiSceneChat": "AI 聊天",
+  "aiSceneTextBookkeeping": "文字记账",
+  "aiSceneImageBookkeeping": "图片记账",
+  "aiSceneSpeechToText": "语音转文字",
+  "aiRouteLocalTag": "本机",
+  "aiRouteCloudTag": "云端",
+  "aiSpeechPipelineAllLocalNote": "语音转写后交给文字记账模型，两步都在本机完成。",
+  "aiSpeechPipelineMixedNote": "语音先用 {speechTarget} 转写，再由 {textTarget} 提取账单。",
+  "@aiSpeechPipelineMixedNote": {
+    "placeholders": {
+      "speechTarget": {
+        "type": "String"
+      },
+      "textTarget": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSettingsTaskCenterTitle": "AI 任务中心",
+  "aiSettingsTaskCenterSubtitle": "查看记账任务和对话进度",
+  "aiSettingsTaskCenterActiveCount": "有 {count} 条对话需要查看",
+  "@aiSettingsTaskCenterActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSettingsProviderManageSubtitle": "检索模型和测试连接",
+  "aiSettingsProviderConfiguredCount": "{count} 个已配置",
+  "@aiSettingsProviderConfiguredCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiScenePickerChatNote": "查账需要工具调用能力。选择本机模型时，回复可能较慢。",
+  "aiScenePickerTextNote": "用于快捷文字记账、通知和语音转写后的账单提取。",
+  "aiScenePickerVisionNote": "用于相册、拍照和截图识别。",
+  "aiScenePickerSpeechNote": "转写后的文字还会交给「文字记账」提取账单。",
+  "aiSceneManageProvidersAction": "管理服务商和模型",
+  "aiSceneModelCapLedgerTools": "可查账",
+  "aiSceneModelCapThinking": "可调思考",
+  "aiSceneModelCapUnverified": "能力待检测",
+  "aiSceneModelCapChatOnly": "仅对话，不可查账",
+  "aiSceneModelSelectedToast": "{scene}已选用 {model}",
+  "@aiSceneModelSelectedToast": {
+    "placeholders": {
+      "scene": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentTitle": "使用 {provider} 处理{scene}？",
+  "@aiSceneConsentTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "scene": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentChatBody": "将发送你的问题和回答所需的账本数据。数据由该服务商处理，可能产生费用。",
+  "aiSceneConsentTextBody": "将发送待提取文字，包括语音转写后的内容。数据由该服务商处理，可能产生费用。",
+  "aiSceneConsentVisionBody": "将发送用于识别的图片，图片可能包含个人信息。数据由该服务商处理，可能产生费用。",
+  "aiSceneConsentSpeechBody": "将发送用于转写的录音。数据由该服务商处理，可能产生费用。",
+  "aiSceneConsentIncludeHistoryTitle": "带入已有对话",
+  "aiSceneConsentIncludeHistorySubtitle": "关闭时，从本条开始新上下文",
+  "aiSceneConsentNoFallbackNote": "不会自动切换其他服务商。拒绝后保留原设置。",
+  "aiSceneConsentAgreeUse": "同意并使用",
+  "aiSceneConsentAllowOnce": "仅允许这次",
+  "aiProviderManageIntro": "一个服务商可以保存多个模型，按场景分别使用。",
+  "aiProviderConfiguredSection": "已配置 · {count}",
+  "@aiProviderConfiguredSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderBuiltInSection": "内置",
+  "aiProviderModelsCount": "{count} 个模型",
+  "@aiProviderModelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderUnassigned": "未分配用途",
+  "aiProviderGoConfigure": "去配置",
+  "aiProviderAddAction": "添加服务商",
+  "aiProviderPostAddNote": "添加服务商后，需选择用途才会用于聊天或记账。",
+  "aiProviderHelpAction": "如何配置服务商",
+  "aiProviderHelpTitle": "如何配置服务商",
+  "aiProviderHelpStep1Title": "选择服务商",
+  "aiProviderHelpStep1Body": "选择已有模板，或填写自建服务的接口地址。",
+  "aiProviderHelpStep2Title": "填写密钥",
+  "aiProviderHelpStep2Body": "从所选平台获取密钥，确认地址后测试连接。",
+  "aiProviderHelpStep3Title": "检索和测试模型",
+  "aiProviderHelpStep3Body": "按用途筛选，查账请选支持工具调用的模型。",
+  "aiProviderHelpStep4Title": "选择用途",
+  "aiProviderHelpStep4Body": "保存后分别选择聊天和三类记账模型。",
+  "aiProviderHelpPrivacyNote": "连接测试不会发送账本数据。使用云端模型前，请确认要发送的内容。",
+  "aiProviderLegacyBannerTitle": "有一项旧配置不可用",
+  "aiProviderLegacyBannerSubtitle": "已保留原配置，未发送任何请求",
+  "aiProviderLegacyDialogTitle": "旧配置不可用",
+  "aiProviderLegacyDialogBody": "此服务在当前版本中不可用。原配置和聊天记录已保留，未发起请求，也不会自动切换服务商。",
+  "aiProviderLegacyChooseOther": "选择其他模型",
+  "aiProviderLibraryTitle": "添加服务商",
+  "aiProviderLibrarySearchHint": "搜索名称，如千问、Kimi",
+  "aiProviderCustomName": "自定义服务商",
+  "aiProviderCustomSubtitle": "标准聊天接口或自建服务",
+  "aiProviderPresetSection": "内置模板 · {count}",
+  "@aiProviderPresetSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderSectionDomestic": "国内服务商",
+  "aiProviderSectionInternational": "国际服务商",
+  "aiProviderAlreadyAdded": "已添加",
+  "aiProviderNoMatchTitle": "没有找到匹配的模板",
+  "aiProviderNoMatchSubtitle": "可以使用下方的自定义服务商",
+  "aiProviderTemplateNote": "模板预填接口地址，不包含密钥或免费额度。",
+  "aiProviderTextModelHint": "输入文本模型 ID",
+  "aiProviderVisionModelHint": "输入图片模型 ID",
+  "aiProviderSpeechModelHint": "输入语音模型 ID",
+  "aiProviderTestConnection": "测试连接",
+  "aiProviderTestingConnection": "正在测试…",
+  "aiProviderConnectSuccess": "连接成功，可继续检索和测试模型。",
+  "aiProviderConnectFailed": "连接失败，请检查接口地址、密钥或网络。",
+  "aiProviderSyntheticTestNote": "连接测试使用合成请求，可能产生少量费用，不会发送账本数据。",
+  "aiProviderSavedTitle": "已保存到服务商管理",
+  "aiProviderSavedSummary": "已保存 {count} 个模型，尚未更改模型分配。",
+  "@aiProviderSavedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderAssignLater": "暂不分配",
+  "aiProviderChooseUsage": "选择用途",
+  "aiProviderInUseTitle": "此模型正在使用",
+  "aiProviderInUseBody": "请先到「AI 小助手」更换对应场景的模型。移除后不会自动将数据发给其他服务商。",
+  "aiProviderDeleteConfirmTitle": "删除 {name}？",
+  "@aiProviderDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiProviderDeleteConfirmBody": "将移除这个服务商和已保存的模型。原有对话记录会保留。",
+  "aiModelDiscoveryTitle": "检索模型",
+  "aiModelDiscoveryEntrySubtitle": "获取列表或手填模型 ID",
+  "aiModelDiscoverySelectedCount": "{count} 个已选",
+  "@aiModelDiscoverySelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelDiscoverySearchHint": "搜索名称或模型 ID",
+  "aiModelFilterAll": "全部",
+  "aiModelFilterTools": "可查账",
+  "aiModelFilterThinking": "可思考",
+  "aiModelFilterVision": "图片",
+  "aiModelFilterSpeech": "语音",
+  "aiModelDiscoveryFetching": "正在获取模型…",
+  "aiModelDiscoveryFresh": "刚刚更新",
+  "aiModelDiscoveryLastUpdated": "上次更新 {time}",
+  "@aiModelDiscoveryLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiscoveryEndpointHint": "可手动输入接入点 ID",
+  "aiModelDiscoveryCachedFallback": "仍可使用上次列表",
+  "aiModelDiscoveryRefresh": "刷新",
+  "aiModelDiscoveryUnavailableNotice": "模型列表暂时不可用。可以重试，或点右上角手动添加。",
+  "aiModelDiscoveryEmptyTitle": "没有匹配的模型",
+  "aiModelDiscoveryNote": "查账需要工具调用能力。模型可见不代表当前密钥可用，请测试后再选择。",
+  "aiModelDiscoveryDone": "完成选择",
+  "aiModelDiscoveryDoneCount": "完成选择 · {count} 个",
+  "@aiModelDiscoveryDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelManualAddTitle": "手动添加模型",
+  "aiModelManualAddAction": "手动输入模型 ID",
+  "aiModelManualIdLabel": "模型或接入点 ID",
+  "aiModelManualIdHint": "输入完整 ID，例如 ep-…",
+  "aiModelManualTypeLabel": "模型类型",
+  "aiModelManualTypeText": "文本对话",
+  "aiModelManualTypeVision": "图片识别",
+  "aiModelManualTypeSpeech": "语音转写",
+  "aiModelManualNote": "用于未列出或私有部署的模型。添加后先测试能力，测试不会使用真实账本。",
+  "aiModelManualSubmit": "添加到已选",
+  "aiModelManualInvalidId": "请输入有效的模型 ID",
+  "aiModelDiagTitle": "模型测试",
+  "aiModelDiagRunning": "正在发送合成请求…",
+  "aiModelDiagText": "文本请求",
+  "aiModelDiagStream": "流式回复",
+  "aiModelDiagTools": "账本工具调用",
+  "aiModelDiagThinking": "模型思考",
+  "aiModelDiagVision": "图片识别",
+  "aiModelDiagSpeech": "语音识别",
+  "aiModelDiagPass": "通过",
+  "aiModelDiagUnverified": "未验证",
+  "aiModelDiagUnavailable": "不可用",
+  "aiModelDiagLatency": "收到首段文字用时 {seconds} 秒",
+  "@aiModelDiagLatency": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiagNoToolsNotice": "未确认工具能力。普通对话可用，查账前需验证。",
+  "aiModelDiagNote": "测试只发合成数据，真实响应速度取决于网络和模型。",
+  "aiModelDiagRetest": "重新测试",
+  "aiModelTagChatOnly": "仅文本",
+  "aiModelTagPending": "待验证",
+  "aiModelTagInUseTest": "使用中 · 点击测试",
+  "aiModelTagClickTest": "点击测试能力",
+  "aiChatSettingsTitle": "聊天设置",
+  "aiChatDefaultModelSection": "默认聊天模型",
+  "aiChatLocalSlowSubtitle": "本机处理，响应可能较慢",
+  "aiChatCanCallTools": "可调用账本工具",
+  "aiChatOnlyPlainChat": "仅支持普通对话",
+  "aiThinkingTitle": "模型思考",
+  "aiThinkingOff": "关闭",
+  "aiThinkingFollowModel": "跟随模型",
+  "aiThinkingOn": "开启",
+  "aiThinkingFastLabel": "快速",
+  "aiThinkingModelDefaultLabel": "模型默认",
+  "aiThinkingActiveLabel": "思考",
+  "aiThinkingNotAdjustable": "不可调",
+  "aiThinkingUnsupportedSubtitle": "此模型暂不支持调节",
+  "aiThinkingFixedOnSubtitle": "此模型固定开启思考，无法关闭",
+  "aiThinkingOffSubtitle": "日常查账优先响应速度",
+  "aiThinkingOnSubtitle": "复杂问题可能需要更多时间",
+  "aiThinkingOffDesc": "关闭额外推理，适合日常记账和简单查账。",
+  "aiThinkingFollowDesc": "使用服务商的默认设置，可能会开启思考。",
+  "aiThinkingOnDesc": "更适合复杂复盘，可能增加等待时间和费用。",
+  "aiThinkingDepthNote": "只调整模型的推理方式，助手可以查询几轮账由执行深度控制。",
+  "aiThinkingEffortTitle": "思考强度",
+  "aiThinkingEffortSubtitle": "仅对开启思考的请求生效",
+  "aiThinkingEffortLow": "低",
+  "aiThinkingEffortHigh": "高",
+  "aiThinkingEffortMax": "最高",
+  "aiThinkingBookkeepingTitle": "文字记账思考模式",
+  "aiThinkingBookkeepingSubtitle": "快捷文字、通知与语音转写后的账单提取",
+  "aiChatOnceTip": "在输入框上方可以临时切换模型和思考模式，只影响下一条消息。",
+  "aiChatOnceTitle": "仅下一条消息",
+  "aiChatOnceNote": "发送后恢复默认设置，记账模型保持不变。",
+  "aiChatOncePrefix": "仅本次 · ",
+  "aiChatOnceApply": "仅本次使用",
+  "aiChatOnceReset": "恢复默认",
+  "aiChatOnceSettingsLabel": "本次设置",
+  "aiChatSpeedBannerText": "本机回复可能较慢，可单独改聊天模型。",
+  "aiChatSpeedBannerAction": "去设置",
+  "aiContextWindowTitle": "带入的历史对话",
+  "aiContextWindowSubtitle": "控制随问题发送的历史消息",
+  "aiContextWindowNote": "仅控制对话历史，不删除本地消息。自动模式会压缩较长的历史。",
+  "aiContextWindowOnlyCurrent": "仅本条",
+  "aiContextWindowLast3": "最近 3 轮",
+  "aiContextWindowLast6": "最近 6 轮",
+  "aiContextWindowAuto": "自动",
+  "aiGenOptionsTitle": "生成选项",
+  "aiGenOptionsSubtitle": "流式输出、回复长度和超时",
+  "aiGenOptionsNote": "只影响之后的聊天回复。模型不支持的参数会自动隐藏。",
+  "aiGenStreamTitle": "流式输出",
+  "aiGenStreamSubtitle": "支持时边生成边显示",
+  "aiGenMaxTokensTitle": "最终回复上限 · Token",
+  "aiGenTimeoutTitle": "等待响应超时",
+  "aiGenTimeoutSeconds": "{seconds} 秒",
+  "@aiGenTimeoutSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiGenTimeoutNote": "长时间思考和本机推理更适合自动超时。设置过短可能使回答中断。",
+  "aiChatBookkeepingScopeNote": "聊天中发出的记账指令也会交给聊天模型。快捷记账单独设置。",
+  "aiChatRunBackgroundHint": "离开聊天后仍会继续，完成后可回到这里查看。",
+  "aiChatRunBackHome": "先返回首页",
+  "aiChatRunViewTasks": "查看任务",
+  "aiChatRunReturnToChat": "回到对话",
+  "aiChatRunGoConfirm": "去确认",
+  "aiChatRunViewAnswer": "查看回答",
+  "aiChatRunStopAction": "停止生成",
+  "aiChatRunRetryAction": "重新生成",
+  "aiChatRunStatusRunning": "正在生成回答",
+  "aiChatRunStatusDone": "回答已完成",
+  "aiChatRunStatusWait": "有一笔记账待确认",
+  "aiChatRunStatusStopped": "已停止回答",
+  "aiChatRunStatusInterrupted": "回答中断，可重新生成",
+  "aiChatRunStatusFailed": "回答失败，可重新生成",
+  "aiChatRunStoppedNotice": "已停止，保留了收到的内容。",
+  "aiChatRunInterruptedNotice": "任务已中断。已保留问题和部分回答，不会自动重发。",
+  "aiChatRunWriteWaitNote": "离开后将保留待确认状态，不会自动入账。",
+  "aiChatRunOsKillNote": "若应用被系统挂起或终止，未完成的回答会标记为中断。",
+  "aiChatRunClearActiveConfirm": "当前对话有正在进行的回答，清空将会停止任务。确定继续吗？",
+  "aiChatRunPrivacySummary": "AI 助手 · {ledger}",
+  "@aiChatRunPrivacySummary": {
+    "placeholders": {
+      "ledger": {
+        "type": "String"
+      }
+    }
+  },
+  "annualSpecialBadge": "跨年特别企划",
+  "annualSpecialReplayBadge": "3D 星轨回放",
+  "annualSpecialHeadline": "开启 {year} 沉浸式三维年度旅程",
+  "@annualSpecialHeadline": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "annualSpecialSubtitle": "带配乐回顾全年星轨，可保存专属年度星图",
+  "annualSpecialAction": "开启",
+  "annualReportPreferences": "年度账单偏好"
 }

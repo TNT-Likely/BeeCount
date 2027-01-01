@@ -1,3 +1,6 @@
+<!-- 欢迎贡献！提 PR 前请留意 / Welcome! A quick note before opening your PR:
+- 新功能或较大交互/架构改动（S3/S4）请先开 Issue 对齐方案再提 PR / For new features or large UX/architecture changes (S3/S4), please open an Issue to align first.
+- 外部贡献者按改动分级自测：纯文档/翻译（Tier S）可跳过自测勾选与截图；纯逻辑改动（Tier A）无需界面截图；环境受限时保持 `[ ]` 并写明原因即可，切勿勾选 `[x]` 同时写“未执行” / Tiered self-testing: docs/i18n-only (Tier S) may skip test checkboxes & screenshots; logic-only (Tier A) needs no UI screenshots; if an environment is unavailable, leave `[ ]` unchecked with a reason—never check `[x]` while writing "not run". -->
 <!-- 创建与更新 PR 请遵守 .agents/skills/beecount-pr（质量规范见 .agents/skills/beecount-pr/references/pr-quality.md） / Please follow .agents/skills/beecount-pr when creating or updating a PR (see .agents/skills/beecount-pr/references/pr-quality.md) -->
 
 ## 变更说明 / What & Why

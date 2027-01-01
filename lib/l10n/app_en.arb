@@ -1,20 +1,68 @@
 {
   "galleryBatchTitle": "Multi-image billing",
   "gallerySelected": "Selected {total} images",
-  "@gallerySelected": {"placeholders":{"total":{"type":"int"}}},
+  "@gallerySelected": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "galleryComplete": "Bills saved",
   "galleryResult": "Batch results",
   "galleryRetryOne": "Retry image {index}",
-  "@galleryRetryOne": {"placeholders":{"index":{"type":"int"}}},
+  "@galleryRetryOne": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "galleryRetrying": "Retrying recognition",
   "galleryRetryDetail": "Image {index} · Saved bills will not be duplicated",
-  "@galleryRetryDetail": {"placeholders":{"index":{"type":"int"}}},
+  "@galleryRetryDetail": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "galleryProgress": "Processed {done} of {total} images",
-  "@galleryProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@galleryProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gallerySummary": "Recorded bills from {success} of {total} images. Saved {bills} bills.",
-  "@gallerySummary": {"placeholders":{"success":{"type":"int"},"total":{"type":"int"},"bills":{"type":"int"}}},
+  "@gallerySummary": {
+    "placeholders": {
+      "success": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "bills": {
+        "type": "int"
+      }
+    }
+  },
   "galleryImageIssue": "Image {index}: {issue}",
-  "@galleryImageIssue": {"placeholders":{"index":{"type":"int"},"issue":{"type":"String"}}},
+  "@galleryImageIssue": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "issue": {
+        "type": "String"
+      }
+    }
+  },
   "galleryRecognitionFailed": "Recognition failed.",
   "galleryAttachmentFailed": "Bill saved, but the attachment could not be saved.",
   "galleryRetry": "Retry failed recognition",
@@ -246,9 +294,9 @@
       }
     }
   },
-  "aiConsentTitle": "Before enabling AI features",
-  "aiConsentBody": "AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. Enabling means you consent to the data sharing above.",
-  "aiConsentAgree": "Agree & enable",
+  "aiConsentTitle": "Before using cloud AI",
+  "aiConsentBody": "Cloud AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. By agreeing, you consent to the data sharing above.",
+  "aiConsentAgree": "Agree",
   "aboutPrivacyPolicy": "Privacy Policy",
   "aboutChangelog": "Changelog",
   "appTitle": "Bee Accounting",
@@ -845,6 +893,56 @@
   "mineAvatarFromGallery": "Choose from Gallery",
   "mineAvatarFromCamera": "Take Photo",
   "mineAvatarDelete": "Delete Avatar",
+  "annualInviteName": "A Year in Orbit",
+  "annualInviteDay": "You lit up 1 day",
+  "annualInviteYear": "{year} in review",
+  "@annualInviteYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteDays": "You lit up {days} days",
+  "@annualInviteDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteEntries": "Your {entries} entries became a sky full of stars.",
+  "@annualInviteEntries": {
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteShort": "Every entry is a star",
+  "annualInviteOne": "One entry worth remembering",
+  "annualInviteQuiet": "Your star map is ready",
+  "annualInvitePrivacy": "Amounts are hidden by default.",
+  "annualInviteStart": "Explore my {year}",
+  "@annualInviteStart": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "annualInviteMute": "Turn off yearly reminders",
+  "annualInviteMuted": "Yearly reminders are off",
+  "annualInviteSetting": "Remind me when my yearly recap is ready",
+  "annualInviteUndo": "Undo",
+  "annualInviteOpen": "View",
+  "annualInviteClose": "Dismiss this year’s reminder",
+  "annualInviteFailed": "Couldn’t open your recap",
+  "annualInviteRetry": "Try again",
+  "annualInviteReturn": "Back",
+  "annualInviteWait": "Lighting up your star map…",
+  "annualStoryTitle": "3D story",
+  "annualStoryFailed": "Could not open the 3D story. Please try again.",
   "annualReportTitle": "Annual Report",
   "annualReportSubtitle": "Review your {year} financial journey",
   "@annualReportSubtitle": {
@@ -2198,7 +2296,7 @@
   "iosAutoManualConfigTitle": "Manual Setup (Advanced)",
   "iosAutoManualConfigDesc": "If one-tap import isn't available, follow these steps to create the shortcut manually.",
   "aiSettingsTitle": "AI Assistant",
-  "aiSettingsSubtitle": "Configure AI models and recognition strategy",
+  "aiSettingsSubtitle": "Manage AI providers and capability bindings",
   "aiEnableTitle": "Enable AI Assistant",
   "aiEnableSubtitle": "Use AI vision to recognize bill screenshots, extract amount, merchant, time, and support natural language conversation",
   "aiEnableToastOn": "AI Assistant enabled",
@@ -2221,7 +2319,7 @@
   },
   "aiCloudApiKeyHint": "Enter your Zhipu AI API Key",
   "aiCloudApiKeyHintCustom": "Enter API Key",
-  "aiCloudApiKeyHelper": "GLM-*-Flash model is completely free",
+  "aiCloudApiKeyHelper": "Get an API Key from your chosen provider; pricing and quotas are set by the provider",
   "aiCloudApiGetKey": "Get API Key",
   "aiCloudApiTutorial": "Tutorial",
   "aiCloudApiTestKey": "Test Connection",
@@ -2444,10 +2542,15 @@
   "aboutRelatedProducts": "More Products",
   "aboutBeeAssets": "BeeAssets",
   "aboutBeeAssetsSubtitle": "Visualize your full asset portfolio",
-  "aboutBeeAssetsIntro": "BeeCount focuses on daily cash flow; BeeAssets is its sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown.",
+  "aboutBeeAssetsIntro": "BeeCount focuses on daily cash flow; BeeAssets is its open-source sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown. Free and open source, encrypted on your device, with no personal data uploaded.",
   "aboutBeeDNS": "BeeDNS",
   "aboutBeeDNSSubtitle": "Simple and efficient DNS management tool",
   "aboutBeeDNSIntro": "Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.",
+  "aboutSunkept": "Sunkept",
+  "aboutSunkeptSubtitle": "Countdowns and anniversaries",
+  "aboutSunkeptIntro": "Add widgets to your Home Screen. On iPhone, you can also use Live Activities.",
+  "aboutSunkeptAndroidBetaGuide": "1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.",
+  "aboutSunkeptJoinAndroidBeta": "Open Google Play test page",
   "productPromoAndroidTitle": "Request Beta Access",
   "productPromoAndroidMessage": "This app is still in closed testing on Google Play — invitation only.\n\nHow to apply: email us with your Google account address (required) and a brief use case (optional). We'll reply within 1-3 days and add you to the beta whitelist.",
   "productPromoOpenStore": "Open in App Store",
@@ -2782,7 +2885,6 @@
   "agentNativeToolsUnsupported": "This model can chat normally, but it does not support the native tool calls required to read or change ledger data. Open Settings > AI Settings > Provider Management to test or switch models.",
   "agentTurnTimedOut": "The AI response timed out. Please try again shortly.",
   "agentRecordIncomplete": "The transaction details are incomplete. Please include an amount and purpose, then try again.",
-
   "agentRecordCreated": "Created {count, plural, =1{1 transaction} other{{count} transactions}}.",
   "@agentRecordCreated": {
     "placeholders": {
@@ -2929,7 +3031,7 @@
   "aiPromptEditTitle": "Prompt Editor",
   "aiPromptEditSubtitle": "Customize AI bill recognition prompt",
   "aiPromptAdvancedSettings": "Advanced Settings",
-  "aiAdvancedSettingsDesc": "Model selection, strategy, local model, prompt",
+  "aiAdvancedSettingsDesc": "Customize the bill recognition prompt",
   "aiPromptEditEntry": "Prompt Editor",
   "aiPromptEditEntryDesc": "Customize AI bill recognition prompt, shareable with others",
   "aiPromptVariables": "Variables",
@@ -2964,7 +3066,7 @@
       }
     }
   },
-  "aiCustomBaseUrlHelper": "Standard chat completion API URL, e.g. https://api.example.com/v1",
+  "aiCustomBaseUrlHelper": "Standard chat API or self-hosted service URL, e.g. https://api.example.com/v1",
   "aiTextModelTitle": "Text Model",
   "aiAudioModelTitle": "Audio Model",
   "tagManageTitle": "Tags",
@@ -3100,7 +3202,13 @@
   "budgetReserveTotal": "Total",
   "budgetReserveEmpty": "No pending recurring expenses this period",
   "budgetReserveNoItems": "Only the reserved total is available from this server.",
-  "@budgetReserveCount": {"placeholders": {"count": {"type": "int"}}},
+  "@budgetReserveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "budgetReserveDays": "{days} days left, including today",
   "@budgetReserveDays": {
     "placeholders": {
@@ -3536,9 +3644,21 @@
   "budgetSetupHint": "Set a budget to control monthly spending",
   "budgetSetupAction": "Set up",
   "cloudSyncPushConflicts": "Cloud retained its version for {count} conflicting edit(s).",
-  "@cloudSyncPushConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudSyncPushUnconfirmed": "{count} change(s) have not been confirmed and remain queued.",
-  "@cloudSyncPushUnconfirmed": {"placeholders": {"count": {"type": "int"}}},
+  "@cloudSyncPushUnconfirmed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",
@@ -3571,7 +3691,13 @@
   "syncHealthRowTag": "Tags",
   "syncHealthRowUnpushed": "Pending pushes",
   "syncHealthRecentConflicts": "{count, plural, =1{In the past 7 days, Cloud could not accept 1 local edit because of a version conflict.} other{In the past 7 days, Cloud could not accept {count} local edits because of version conflicts.}}",
-  "@syncHealthRecentConflicts": {"placeholders": {"count": {"type": "int"}}},
+  "@syncHealthRecentConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "syncHealthValue": "Local {local} · Cloud {remote}",
   "@syncHealthValue": {
     "placeholders": {
@@ -4257,7 +4383,7 @@
   "appLinkOpenVoiceBilling": "Open voice billing",
   "appLinkOpenImageBilling": "Open image billing",
   "appLinkOpenCameraBilling": "Open camera billing",
-  "appLinkOpenAiAssistant": "Open AI assistant",
+  "appLinkOpenAiAssistant": "Launch AI assistant",
   "appLinkOpenManualBilling": "Open manual billing",
   "appLinkNoTargetPage": "No target page provided",
   "appLinkOpenPage": "Open page: {page}",
@@ -5018,7 +5144,9 @@
   "v4HomeSummaryStyleOption": "{style} summary",
   "@v4HomeSummaryStyleOption": {
     "placeholders": {
-      "style": { "type": "String" }
+      "style": {
+        "type": "String"
+      }
     }
   },
   "v4HomeSummaryFullDescription": "Emphasizes spending above income, balance, and budget",
@@ -5283,7 +5411,9 @@
   "agentAnswerMonthBalance": "{month} balance",
   "@agentAnswerMonthBalance": {
     "placeholders": {
-      "month": { "type": "String" }
+      "month": {
+        "type": "String"
+      }
     }
   },
   "agentAnswerAccountBreakdown": "Spending by account",
@@ -5375,7 +5505,7 @@
   "aiChatStartNoBillsDetail": "This ledger has no transactions yet. Enter an amount and what it was for to record your first expense.",
   "aiChatStartNoModel": "Select a text model first",
   "aiChatStartNoModelDetail": "Connect a text service so the assistant can understand your questions and use ledger tools.",
-  "aiChatStartModelSettings": "Open AI service settings",
+  "aiChatStartModelSettings": "Go to AI service settings",
   "aiChatStartLoadError": "The ledger overview could not load",
   "aiChatStartLoading": "Loading your ledger…",
   "aiChatStartQuickActions": "Quick actions",
@@ -5672,7 +5802,7 @@
   "githubTokenVerifying": "Verifying...",
   "githubTokenVerifySuccess": "GitHub account verified",
   "githubTokenCreateAction": "Create",
-  "githubTokenSecurityNote": "Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.",
+  "githubTokenSecurityNote": "Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.",
   "githubTokenInvalidError": "Invalid or expired token (HTTP 401/403). Please check and try again.",
   "githubRateLimitedError": "GitHub API rate limit reached. Please try again later.",
   "githubNetworkError": "Unable to reach GitHub. Please check your network and try again.",
@@ -5680,8 +5810,8 @@
   "githubRefreshSuccess": "Community stats & quota refreshed",
   "githubBenefitsTitle": "What You Unlock",
   "githubBenefitQuotaTitle": "Update check API quota",
-  "githubBenefitReposTitle": "Ecosystem contributions",
-  "githubBenefitReposValue": "6 linked repos",
+  "githubBenefitReposTitle": "Core repo contributions",
+  "githubBenefitReposValue": "3 core repos",
   "githubBenefitDonationTitle": "Donation recognition",
   "githubBenefitDonationValue": "Matched via supporters list",
   "githubBenefitRewardsTitle": "Community honors & skins",
@@ -5689,7 +5819,7 @@
   "githubStarredMain": "Starred BeeCount",
   "githubNotStarredMain": "Not starred yet",
   "githubApiQuotaLabel": "API Rate Limit (resets hourly)",
-  "githubContributionsTitle": "Ecosystem Contributions",
+  "githubContributionsTitle": "Core Repository Contributions",
   "githubReposCoverage": "{active} / {total} repos",
   "@githubReposCoverage": {
     "placeholders": {
@@ -5704,7 +5834,7 @@
   "githubStatCommits": "Commits",
   "githubStatMergedPrs": "Merged PRs",
   "githubStatIssues": "Issues",
-  "githubContributionsEmpty": "No commits, PRs, or issues found yet across BeeCount repositories.",
+  "githubContributionsEmpty": "No commits, PRs, or issues found yet across the 3 core BeeCount repositories.",
   "githubDonationTitle": "Project Support",
   "githubDonationVerified": "Verified",
   "githubDonationThanks": "Thank you for supporting BeeCount — every contribution helps the project grow steadily.",
@@ -5734,10 +5864,10 @@
   "githubRewardPosterChopTitle": "Share Poster Ink Seal",
   "githubRewardPosterChopDesc": "Stamp your minimalist woodblock seal onto exported share cards & annual reports",
   "githubRewardPosterChopPreview": "Preview on exported posters",
-  "githubCurrentTokenLabel": "Saved Token (Local Only)",
+  "githubCurrentTokenLabel": "Saved Read-Only Token (Cloud Sync)",
   "githubUnbindAction": "Unlink",
   "githubUnbindTitle": "Unlink GitHub Token",
-  "githubUnbindMessage": "This removes the locally saved token and resets any active community skins or honor decorations.",
+  "githubUnbindMessage": "This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.",
   "githubUnbindConfirm": "Unlink",
   "githubUnboundToast": "GitHub token cleared",
   "githubSkinLockedHintIOS": "Community Honor Exclusive",
@@ -5797,8 +5927,8 @@
   "githubHonorTierCurrent": "Current Tier",
   "githubHonorTierUnlocked": "Unlocked",
   "githubHonorRuleStargazer": "Star the main repo TNT-Likely/BeeCount",
-  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)",
-  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 repos",
+  "githubHonorRuleBuilder": "≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)",
+  "githubHonorRuleCoreContributor": "≥5 merged PRs, ≥20 commits, or code across ≥2 core repos",
   "githubHonorRuleSupporter": "Total support > ¥0 (matched in supporters registry)",
   "githubHonorRuleGoldPatron": "Total support ≥ ¥50",
   "githubHonorRuleHiveGuardian": "Total support ≥ ¥150",
@@ -6102,5 +6232,1007 @@
         "type": "String"
       }
     }
-  }
+  },
+  "agentRecordNotSaved": "This transaction was not saved. Please try again.",
+  "aiCloudConsentRequired": "Choose a cloud provider in AI Settings and consent to data sharing.",
+  "aiOnDeviceProvider": "On-device",
+  "aiOnDeviceModelSize": "Text model · about {size}",
+  "@aiOnDeviceModelSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceBaseSize": "Base model · about {size}",
+  "@aiOnDeviceBaseSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceBaseRemoveConfirm": "Removing the base model pauses on-device text and image understanding. Download it again to resume.",
+  "aiOnDeviceVisionTitle": "Vision extension",
+  "aiOnDeviceVisionSize": "About {size} · requires the base model",
+  "@aiOnDeviceVisionSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionNeedsBase": "Download the base model first.",
+  "aiOnDeviceVisionDownload": "Download vision extension",
+  "aiOnDeviceVisionTest": "Test image understanding",
+  "aiOnDeviceVisionTestPassed": "Test passed. The on-device model recognized the sample image.",
+  "aiOnDeviceVisionRemove": "Remove vision extension",
+  "aiOnDeviceVisionRemoveConfirm": "Removing the vision extension pauses on-device image understanding. Download it again to resume.",
+  "aiOnDeviceVisionChooseHint": "Choose On device under Image understanding to recognize bills offline.",
+  "aiOnDeviceVisionRecovery": "On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.",
+  "aiOnDeviceInvalidImage": "Couldn't read this image. Choose another image and try again.",
+  "aiOnDeviceSpeechSize": "Speech model · about {size}",
+  "@aiOnDeviceSpeechSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechDownload": "Download speech model",
+  "aiOnDeviceSpeechTest": "Test speech to text",
+  "aiOnDeviceSpeechTestPassed": "Sample transcript: {transcript}",
+  "@aiOnDeviceSpeechTestPassed": {
+    "placeholders": {
+      "transcript": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechRemove": "Remove speech model",
+  "aiOnDeviceSpeechRemoveConfirm": "Removing the speech model pauses on-device transcription. Download it again to resume.",
+  "aiOnDeviceSpeechChooseHint": "Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.",
+  "aiOnDeviceSpeechRecovery": "On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.",
+  "aiOnDeviceInvalidAudio": "Couldn't read the recording. Please record a new clip.",
+  "aiOnDevicePending": "Download required",
+  "aiOnDeviceDownloading": "Downloading model",
+  "aiOnDevicePaused": "Download paused",
+  "aiOnDeviceVerifying": "Verifying model file",
+  "aiOnDeviceReady": "Ready",
+  "aiOnDeviceDownloadFailed": "Download interrupted. Check your connection and try again.",
+  "aiOnDeviceIntegrityFailed": "Model verification failed. Download the model again.",
+  "aiOnDeviceStorageFailed": "Couldn't access the model. Check available storage and try again.",
+  "aiOnDeviceDownload": "Download model",
+  "aiOnDeviceResume": "Resume download",
+  "aiOnDevicePause": "Pause",
+  "aiOnDeviceRemove": "Remove model",
+  "aiOnDeviceRemoveConfirm": "Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.",
+  "aiOnDeviceTest": "Test model",
+  "aiOnDeviceTestPassed": "Test passed. The on-device model completed the sample tool call.",
+  "aiOnDeviceDownloadHint": "Once installed, the model can run text chat offline.",
+  "aiOnDeviceChooseHint": "Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.",
+  "aiOnDeviceUnsupported": "On-device models are unavailable on this device or app build.",
+  "aiOnDeviceRecovery": "The on-device model is unavailable. Check the model in AI Settings or select another text provider.",
+  "aiOnDeviceContextTooLong": "This conversation is too long for the on-device model. Shorten your request or start a new chat.",
+  "aiOnDeviceTimedOut": "The on-device model timed out. Try again.",
+  "aiOnDeviceFailed": "The on-device model couldn't complete the request. Try again.",
+  "aiOnDeviceSourceTitle": "Download Source",
+  "aiOnDeviceSourceRow": "{source} · switches to the next site if one is unreachable",
+  "@aiOnDeviceSourceRow": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSourceAutomatic": "Automatic",
+  "aiOnDeviceSourceAutomaticHint": "Uses the site that worked last time",
+  "aiOnDeviceSourceModelScope": "ModelScope",
+  "aiOnDeviceSourceModelScopeHint": "Reachable from mainland China without a proxy",
+  "aiOnDeviceSourceHuggingFace": "Hugging Face",
+  "aiOnDeviceSourceHuggingFaceHint": "Where the model authors publish the files",
+  "aiOnDeviceConnectingSource": "Connecting to {source}…",
+  "@aiOnDeviceConnectingSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceDownloadSource": "Source: {source}",
+  "@aiOnDeviceDownloadSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "smartBillingGroupAiAndTasks": "AI & Tasks",
+  "smartBillingGroupExecution": "Recognition & Saving",
+  "smartBillingGroupAutomation": "System Automation",
+  "smartBillingGroupPreferences": "Bookkeeping Preferences",
+  "smartBillingGroupGuide": "Usage Guide",
+  "smartBillingGuideAccordionTitle": "How to Trigger",
+  "smartBillingGuideAccordionSubtitle": "Long-press the bottom \"Add\" button for camera, gallery, or voice",
+  "smartBillingBackgroundModeTitle": "Run silently in background",
+  "smartBillingBackgroundModeDesc": "Return immediately after picking media or speaking; get notified when done",
+  "smartBillingReviewModeTitle": "Review before saving",
+  "smartBillingReviewModeDesc": "Auto-save is on by default; enable to hold AI results in the Task Center for review",
+  "smartBillingModeSummaryDefault": "Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.",
+  "smartBillingModeSummaryBgAuto": "Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.",
+  "smartBillingModeSummaryFgReview": "Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.",
+  "smartBillingModeSummaryBgReview": "Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.",
+  "smartBillingAiStatusEnabled": "Enabled",
+  "smartBillingAiStatusDisabled": "Disabled",
+  "smartBillingAutoStatusOn": "On",
+  "smartBillingAutoStatusOff": "Off",
+  "aiTaskCenterTitle": "AI Task Center",
+  "aiTaskCenterSubtitle": "Background progress, pending confirmations, and 7-day history",
+  "aiTaskBadgePending": "{count} to review",
+  "@aiTaskBadgePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeRunning": "{count} running",
+  "@aiTaskBadgeRunning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeFailed": "{count} failed",
+  "@aiTaskBadgeFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgeHistory": "7-day history",
+  "aiTaskTabPending": "Review",
+  "aiTaskTabRunning": "Running",
+  "aiTaskTabAnomaly": "Issues",
+  "aiTaskTabDone": "Done",
+  "aiTaskHomeBannerPendingTitle": "{count} AI bill(s) to confirm",
+  "@aiTaskHomeBannerPendingTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerPendingDetail": "Tap to check receipt or transcript and save",
+  "aiTaskHomeBannerPendingWithRunning": "{runningCount} more running in background",
+  "@aiTaskHomeBannerPendingWithRunning": {
+    "placeholders": {
+      "runningCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerRunningTitle": "AI recognizing in background ({count})",
+  "@aiTaskHomeBannerRunningTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerRunningDetail": "{source} · You can keep using the app",
+  "@aiTaskHomeBannerRunningDetail": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskHomeBannerFailedTitle": "{count} AI task(s) need attention",
+  "@aiTaskHomeBannerFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerFailedDetail": "Retry or record manually with the original receipt",
+  "aiTaskHomeBannerGoReview": "Review",
+  "aiTaskHomeBannerView": "View",
+  "aiTaskSourceImage": "Gallery",
+  "aiTaskSourceCamera": "Camera",
+  "aiTaskSourceVoice": "Voice",
+  "aiTaskSourceScreenshot": "Screenshot",
+  "aiTaskSourceShare": "Shared Image",
+  "aiTaskSourceShortcut": "Shortcut",
+  "aiTaskStageQueued": "Queued ({ahead} ahead)",
+  "@aiTaskStageQueued": {
+    "placeholders": {
+      "ahead": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskStagePreparing": "Preparing input…",
+  "aiTaskStageTranscribing": "Transcribing audio…",
+  "aiTaskStageInferring": "Extracting bill details…",
+  "aiTaskStageMatching": "Matching category & account…",
+  "aiTaskRunningHintReview": "Results will wait in Review; you can leave this page",
+  "aiTaskRunningHintAuto": "Will auto-save and notify you; you can leave this page",
+  "aiTaskQueueSerialHint": "Runs serially to keep device memory safe",
+  "aiTaskEvidenceImageTitle": "Original receipt saved locally",
+  "aiTaskEvidenceImageSubtitle": "Tap to inspect · Attached automatically on save",
+  "aiTaskEvidenceImageNoAttach": "Tap to inspect original image",
+  "aiTaskEvidenceVoiceSubtitle": "Voice transcript · Verify before saving",
+  "aiTaskEvidenceTextSubtitle": "Original shortcut text",
+  "aiTaskWarningFallbackCategory": "Fallback category",
+  "aiTaskWarningMissingAccount": "No account matched",
+  "aiTaskWarningMissingRate": "No local FX rate (1:1)",
+  "aiTaskWarningPossibleDuplicate": "Possible duplicate",
+  "aiTaskWarningLedgerMissing": "Target ledger removed — please edit",
+  "aiTaskActionConfirm": "Confirm",
+  "aiTaskActionConfirmSelected": "Confirm ({count})",
+  "@aiTaskActionConfirmSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskActionConfirmAll": "Confirm All",
+  "aiTaskActionEdit": "Edit",
+  "aiTaskActionDiscard": "Ignore",
+  "aiTaskActionDiscardGroup": "Ignore All",
+  "aiTaskActionCancel": "Cancel",
+  "aiTaskActionRetry": "Retry",
+  "aiTaskActionManualBook": "Record Manually",
+  "aiTaskActionDelete": "Delete",
+  "aiTaskActionClearDone": "Clear History",
+  "aiTaskActionMoveToBackground": "Run in Background",
+  "aiTaskActionViewOriginal": "View Image",
+  "aiTaskBatchSummary": "{count} selected to confirm",
+  "@aiTaskBatchSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBatchSub": "Saves to ledger and syncs immediately",
+  "aiTaskConfirmAllDialogTitle": "Confirm all pending bills?",
+  "aiTaskConfirmAllDialogBody": "{count} pending draft(s) will be written to your ledger and synced.",
+  "@aiTaskConfirmAllDialogBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskStatusFailedBadge": "Failed",
+  "aiTaskStatusNoBillBadge": "No bill detected",
+  "aiTaskStatusConfirmedBadge": "Confirmed",
+  "aiTaskStatusAutoBookedBadge": "Auto-saved",
+  "aiTaskStatusDiscardedBadge": "Ignored",
+  "aiTaskStatusCancelledBadge": "Cancelled",
+  "aiTaskNoBillReason": "No valid payment bill was detected in this input",
+  "aiTaskDoneRetentionHint": "Kept locally for 7 days, then cleaned automatically",
+  "aiTaskBookedBills": "Transactions saved · {count}",
+  "@aiTaskBookedBills": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskEmptyPendingTitle": "Nothing to review",
+  "aiTaskEmptyPendingDescReview": "Recognized AI drafts will appear here for quick confirmation or editing.",
+  "aiTaskEmptyPendingDescAuto": "Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.",
+  "aiTaskEmptyRunningTitle": "No active recognition tasks",
+  "aiTaskEmptyRunningDesc": "Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.",
+  "aiTaskEmptyAnomalyTitle": "No issues",
+  "aiTaskEmptyAnomalyDesc": "Timed-out, failed, or unrecognized items stay here so you can retry or record manually.",
+  "aiTaskEmptyDoneTitle": "No history in the last 7 days",
+  "aiTaskEmptyDoneDesc": "Confirmed, auto-saved, and ignored tasks are kept locally for 7 days.",
+  "aiTaskToastQueuedReview": "Queued in background; results will wait for review",
+  "aiTaskToastQueuedAuto": "Queued in background; will auto-save and notify you",
+  "aiTaskToastConfirmedCount": "Saved {count} bill(s)",
+  "@aiTaskToastConfirmedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastConfirmedPartial": "Saved {confirmed}, skipped {skipped} needing attention",
+  "@aiTaskToastConfirmedPartial": {
+    "placeholders": {
+      "confirmed": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastDiscarded": "Ignored and cleaned staged media",
+  "aiTaskToastRetried": "Re-queued for recognition",
+  "aiTaskToastRetryMediaMissing": "Original media is no longer available",
+  "aiTaskToastCancelled": "Recognition task cancelled",
+  "aiTaskToastDoneCleared": "History cleared",
+  "aiTaskToastPendingReady": "AI finished: {count} bill(s) ready to review",
+  "@aiTaskToastPendingReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskToastAutoBooked": "Auto-saved in background: {amount}",
+  "@aiTaskToastAutoBooked": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskToastFailed": "Background recognition failed; retry in Task Center",
+  "aiTaskEditorBannerVoice": "Transcript: {text}",
+  "@aiTaskEditorBannerVoice": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskEditorBannerImage": "{source} receipt attached automatically on save",
+  "@aiTaskEditorBannerImage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskEditorBannerText": "Source text: {text}",
+  "@aiTaskEditorBannerText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskNotifyChannelName": "AI Recognition Tasks",
+  "aiTaskNotifyChannelDesc": "Background AI progress, pending reviews, and auto-book results",
+  "aiTaskBgServiceTitle": "BeeCount is recognizing bills",
+  "aiTaskBgServiceBody": "{count} task(s) remaining in background queue",
+  "@aiTaskBgServiceBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskNotifyPendingTitle": "{count} AI bill(s) to confirm",
+  "@aiTaskNotifyPendingTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskNotifyPendingBody": "{amount} · {note}. Tap to review in Task Center",
+  "@aiTaskNotifyPendingBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTaskNotifyTapToReview": "Tap to review in AI Task Center",
+  "aiTaskNotifyIosPausedTitle": "Background recognition paused",
+  "aiTaskNotifyIosPausedBody": "Open BeeCount to automatically resume remaining AI tasks",
+  "aiTaskErrorInterrupted": "Interrupted while the app was closed. Tap Retry to run again.",
+  "aiTaskErrorMediaMissing": "Original image or audio file is missing",
+  "aiTaskAccountUnmatched": "No account",
+  "storageAiTaskCache": "AI task cache",
+  "storageClearAiTaskCacheMessage": "Clears finished or expired AI task files ({size}). Active and pending tasks are kept safe.",
+  "@storageClearAiTaskCacheMessage": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeDeposit": "Fixed Deposit",
+  "loanOverpayment": "Loan Overpayment",
+  "accountGroupDaily": "Daily Funds",
+  "accountGroupLiability": "Credit & Debt",
+  "accountGroupInvestment": "Investments & Savings",
+  "accountGroupFixedReceivable": "Fixed & Receivable",
+  "accountExcludeFromTotal": "Exclude from total assets",
+  "accountExcludeFromTotalDesc": "Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.",
+  "accountExcludedTag": "Excluded",
+  "accountExcludedSummaryCount": "{count} account(s) excluded from net worth",
+  "@accountExcludedSummaryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupHasExcluded": "Contains excluded",
+  "accountMoreAccountsCount": "More +{count}",
+  "@accountMoreAccountsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountGroupCollapsedHint": "Collapsed by default",
+  "accountReconcileUpdateMarketValue": "Update Value",
+  "accountReconcileUpdateValuation": "Update Valuation",
+  "accountReconcileUpdateDebt": "Update Debt",
+  "accountReconcileAdjustBalance": "Reconcile",
+  "accountReconcileActionRepay": "Repay / Transfer",
+  "accountReconcileActionCollect": "Collect / Lend",
+  "accountReconcileTargetLedger": "Ledger: {name}",
+  "@accountReconcileTargetLedger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileSelectLedger": "Record adjustment in ledger",
+  "accountReconcileCategoryChip": "Category: {name}",
+  "@accountReconcileCategoryChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileExcludeStats": "Exclude from income/expense",
+  "accountReconcileExcludeBudget": "Exclude from budget",
+  "accountReconcileLoanInputHint": "Enter remaining debt as a positive amount (stored internally as a liability).",
+  "accountReconcileLoanOverpayNotice": "This loan now has a positive balance ({amount}), counted as an asset without offsetting other liabilities.",
+  "@accountReconcileLoanOverpayNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBalanceAdjustmentNote": "Balance adjustment: {oldBalance} → {newBalance}",
+  "@accountBalanceAdjustmentNote": {
+    "placeholders": {
+      "oldBalance": {
+        "type": "String"
+      },
+      "newBalance": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTypeSwitchAssetOnlyHint": "Asset types can be freely switched; cross-switching with liability types is disabled.",
+  "accountTypeSwitchLiabilityOnlyHint": "Liability types cannot switch directly to asset types.",
+  "accountLegacyFlowBannerTitle": "Upgrade check: {count} historical transaction(s) detected ({delta})",
+  "@accountLegacyFlowBannerTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowBannerBody": "Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:",
+  "accountLegacyFlowKeepOld": "Keep {amount}",
+  "@accountLegacyFlowKeepOld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLegacyFlowRecalc": "Use flows ({amount})",
+  "@accountLegacyFlowRecalc": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSharedBalanceHidden": "Shared account",
+  "accountReconcileCreateDescExcludeBoth": "Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.",
+  "@accountReconcileCreateDescExcludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeStats": "Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.",
+  "@accountReconcileCreateDescExcludeStats": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescExcludeBudget": "Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.",
+  "@accountReconcileCreateDescExcludeBudget": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileCreateDescIncludeBoth": "Also records a \"{category}\" transaction, included in income/expense and budget statistics.",
+  "@accountReconcileCreateDescIncludeBoth": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReconcileNoWritableLedgerHint": "No owned ledger available. Only balance-only updates are supported until you create a personal ledger.",
+  "accountDetailNoOwnedLedgerHint": "No owned ledger available. Please create a personal ledger before recording transactions for this account.",
+  "accountIncludedInNetWorth": "Included in net worth, total assets/liabilities, composition, and net worth trends.",
+  "v4AssetsHiddenAllExcluded": "All hidden accounts below are excluded from net worth.",
+  "v4AssetsHiddenPartialIncluded": "Hidden accounts not marked as excluded remain included in net worth.",
+  "widgetGuideExpand": "Show steps",
+  "widgetGuideCollapse": "Hide",
+  "widgetAndroidRomTip": "Xiaomi HyperOS / MIUI tip: if BeeCount is not on the first tab, tap \"All\" at top-right and scroll to \"Android widgets\".",
+  "widgetCategoryAll": "All",
+  "widgetCategoryFlow": "Cash Flow",
+  "widgetCategoryAsset": "Assets & Budget",
+  "widgetCategoryHabit": "Quick & Habits",
+  "widgetHotzoneGlance": "Tap left for expense · right for income",
+  "widgetHotzoneQuickAdd": "Tap card to add an expense",
+  "widgetHotzoneDashboard": "Tap top for details · bottom button to add",
+  "widgetHotzoneNetWorth": "Tap to open assets overview",
+  "widgetHotzoneBudget": "Tap to open budget details",
+  "widgetHotzoneRecent": "Tap to view transactions",
+  "widgetHotzoneRhythm": "Tap to view insights",
+  "widgetHotzoneBeeTrail": "Tap to record and light today's hex",
+  "widgetStageWallpaper": "Wallpaper",
+  "widgetStageWhite": "White",
+  "widgetGridLabel": "Grid {grid}",
+  "@widgetGridLabel": {
+    "placeholders": {
+      "grid": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetRhythmLess": "Less",
+  "widgetRhythmMore": "More",
+  "widgetBeeTrailActive": "Active",
+  "widgetRecentCount": "Last {count}",
+  "@widgetRecentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "widgetBudgetDaysLeft": "{days}d left",
+  "@widgetBudgetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionByType": "By type",
+  "assetCompositionByGroup": "By group",
+  "assetCompositionOtherCount": "Other ({count})",
+  "@assetCompositionOtherCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assetCompositionGroupCount": "{count} groups",
+  "@assetCompositionGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskHomeBannerPendingWithAnomaly": "{anomalyCount} issue(s) also need attention · Tap to review",
+  "@aiTaskHomeBannerPendingWithAnomaly": {
+    "placeholders": {
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiTaskBadgePendingAndAnomaly": "{pendingCount} pending · {anomalyCount} issue(s)",
+  "@aiTaskBadgePendingAndAnomaly": {
+    "placeholders": {
+      "pendingCount": {
+        "type": "int"
+      },
+      "anomalyCount": {
+        "type": "int"
+      }
+    }
+  },
+  "aiOnDeviceTestStatusPassed": "Passed",
+  "aiOnDeviceTestStatusFailed": "Failed",
+  "aiOnDeviceTestInputLabel": "Test Input",
+  "aiOnDeviceTestOutputLabel": "Model Output",
+  "aiOnDeviceTestExpectedHint": "Expected: {expected}",
+  "@aiOnDeviceTestExpectedHint": {
+    "placeholders": {
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceSpeechTestInput": "Built-in Chinese sample audio ({sample})",
+  "@aiOnDeviceSpeechTestInput": {
+    "placeholders": {
+      "sample": {
+        "type": "String"
+      }
+    }
+  },
+  "aiOnDeviceVisionTestImageLabel": "224×224 solid color test image",
+  "accountReconcileLedgerLabel": "Target Ledger",
+  "accountReconcileCategoryLabel": "Adjustment Category",
+  "accountReconcileSelectCategory": "Select Adjustment Category",
+  "aiSceneSectionTitle": "Models by Scenario",
+  "aiSceneChat": "AI Chat",
+  "aiSceneTextBookkeeping": "Text Bookkeeping",
+  "aiSceneImageBookkeeping": "Image Bookkeeping",
+  "aiSceneSpeechToText": "Speech to Text",
+  "aiRouteLocalTag": "On-Device",
+  "aiRouteCloudTag": "Cloud",
+  "aiSpeechPipelineAllLocalNote": "Speech is transcribed and then parsed by the text bookkeeping model—both steps run on-device.",
+  "aiSpeechPipelineMixedNote": "Speech is transcribed via {speechTarget}, then bills are extracted via {textTarget}.",
+  "@aiSpeechPipelineMixedNote": {
+    "placeholders": {
+      "speechTarget": {
+        "type": "String"
+      },
+      "textTarget": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSettingsTaskCenterTitle": "AI Task Center",
+  "aiSettingsTaskCenterSubtitle": "View bookkeeping tasks and chat progress",
+  "aiSettingsTaskCenterActiveCount": "{count} conversation(s) need attention",
+  "@aiSettingsTaskCenterActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSettingsProviderManageSubtitle": "Discover models and test connections",
+  "aiSettingsProviderConfiguredCount": "{count} configured",
+  "@aiSettingsProviderConfiguredCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiScenePickerChatNote": "Ledger queries require tool calling. On-device models may respond more slowly.",
+  "aiScenePickerTextNote": "Used for quick text bookkeeping, notifications, and bill extraction after transcription.",
+  "aiScenePickerVisionNote": "Used for gallery, camera, and screenshot recognition.",
+  "aiScenePickerSpeechNote": "Transcribed text is then passed to Text Bookkeeping for bill extraction.",
+  "aiSceneManageProvidersAction": "Manage Providers & Models",
+  "aiSceneModelCapLedgerTools": "Ledger Tools",
+  "aiSceneModelCapThinking": "Adjustable Thinking",
+  "aiSceneModelCapUnverified": "Capabilities Unverified",
+  "aiSceneModelCapChatOnly": "Chat only, no ledger queries",
+  "aiSceneModelSelectedToast": "{scene} set to {model}",
+  "@aiSceneModelSelectedToast": {
+    "placeholders": {
+      "scene": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentTitle": "Use {provider} for {scene}?",
+  "@aiSceneConsentTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "scene": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSceneConsentChatBody": "Your questions and the ledger data needed to answer them will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentTextBody": "Text to be extracted—including transcribed speech—will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentVisionBody": "Images selected for recognition will be sent and may contain personal information. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentSpeechBody": "Audio recordings for transcription will be sent to this provider. Data is processed by this provider and may incur charges.",
+  "aiSceneConsentIncludeHistoryTitle": "Include existing conversation",
+  "aiSceneConsentIncludeHistorySubtitle": "When off, starts a fresh context from this message",
+  "aiSceneConsentNoFallbackNote": "Will not automatically fall back to another provider. Declining keeps your current setting.",
+  "aiSceneConsentAgreeUse": "Agree & Use",
+  "aiSceneConsentAllowOnce": "Allow Once",
+  "aiProviderManageIntro": "Save multiple models under one provider and assign them by scenario.",
+  "aiProviderConfiguredSection": "Configured · {count}",
+  "@aiProviderConfiguredSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderBuiltInSection": "Built-in",
+  "aiProviderModelsCount": "{count} model(s)",
+  "@aiProviderModelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderUnassigned": "Not assigned",
+  "aiProviderGoConfigure": "Configure",
+  "aiProviderAddAction": "Add Provider",
+  "aiProviderPostAddNote": "After adding a provider, assign a scenario before it is used for chat or bookkeeping.",
+  "aiProviderHelpAction": "How to configure a provider",
+  "aiProviderHelpTitle": "How to Configure a Provider",
+  "aiProviderHelpStep1Title": "Choose a Provider",
+  "aiProviderHelpStep1Body": "Pick a built-in template or enter the endpoint URL of your self-hosted service.",
+  "aiProviderHelpStep2Title": "Enter API Key",
+  "aiProviderHelpStep2Body": "Get an API Key from your chosen platform, verify the URL, and test the connection.",
+  "aiProviderHelpStep3Title": "Discover & Test Models",
+  "aiProviderHelpStep3Body": "Filter by capability. For ledger queries, pick a model that supports tool calling.",
+  "aiProviderHelpStep4Title": "Assign Scenarios",
+  "aiProviderHelpStep4Body": "After saving, assign models separately for chat and the three bookkeeping scenarios.",
+  "aiProviderHelpPrivacyNote": "Connection tests never send ledger data. Review what will be shared before using a cloud model.",
+  "aiProviderLegacyBannerTitle": "A legacy configuration is unavailable",
+  "aiProviderLegacyBannerSubtitle": "Original settings kept; no requests were sent",
+  "aiProviderLegacyDialogTitle": "Legacy Configuration Unavailable",
+  "aiProviderLegacyDialogBody": "This service is unavailable in the current version. Your original configuration and chat history are preserved, no requests were made, and no provider was switched automatically.",
+  "aiProviderLegacyChooseOther": "Choose Another Model",
+  "aiProviderLibraryTitle": "Add Provider",
+  "aiProviderLibrarySearchHint": "Search by name, e.g. Qwen, Kimi",
+  "aiProviderCustomName": "Custom Provider",
+  "aiProviderCustomSubtitle": "Standard chat API or self-hosted service",
+  "aiProviderPresetSection": "Built-in Templates · {count}",
+  "@aiProviderPresetSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderSectionDomestic": "Domestic Providers",
+  "aiProviderSectionInternational": "International Providers",
+  "aiProviderAlreadyAdded": "Added",
+  "aiProviderNoMatchTitle": "No matching templates",
+  "aiProviderNoMatchSubtitle": "Use Custom Provider below instead",
+  "aiProviderTemplateNote": "Templates prefill endpoint URLs only and do not include API keys or free quotas.",
+  "aiProviderTextModelHint": "Enter text model ID",
+  "aiProviderVisionModelHint": "Enter image model ID",
+  "aiProviderSpeechModelHint": "Enter speech model ID",
+  "aiProviderTestConnection": "Test Connection",
+  "aiProviderTestingConnection": "Testing…",
+  "aiProviderConnectSuccess": "Connected. You can now discover and test models.",
+  "aiProviderConnectFailed": "Connection failed. Check the endpoint URL, API key, or network.",
+  "aiProviderSyntheticTestNote": "Connection tests send a synthetic request (small usage fee may apply) and never send ledger data.",
+  "aiProviderSavedTitle": "Saved to Provider Management",
+  "aiProviderSavedSummary": "Saved {count} model(s). Scenario assignments are unchanged.",
+  "@aiProviderSavedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderAssignLater": "Assign Later",
+  "aiProviderChooseUsage": "Choose Scenarios",
+  "aiProviderInUseTitle": "Model In Use",
+  "aiProviderInUseBody": "Reassign the scenario in AI Assistant first. Removing a model will never automatically redirect data to another provider.",
+  "aiProviderDeleteConfirmTitle": "Delete {name}?",
+  "@aiProviderDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiProviderDeleteConfirmBody": "This provider and its saved models will be removed. Existing chat history will be kept.",
+  "aiModelDiscoveryTitle": "Discover Models",
+  "aiModelDiscoveryEntrySubtitle": "Fetch model list or enter an ID manually",
+  "aiModelDiscoverySelectedCount": "{count} selected",
+  "@aiModelDiscoverySelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelDiscoverySearchHint": "Search by name or model ID",
+  "aiModelFilterAll": "All",
+  "aiModelFilterTools": "Ledger Tools",
+  "aiModelFilterThinking": "Thinking",
+  "aiModelFilterVision": "Image",
+  "aiModelFilterSpeech": "Speech",
+  "aiModelDiscoveryFetching": "Fetching models…",
+  "aiModelDiscoveryFresh": "Updated just now",
+  "aiModelDiscoveryLastUpdated": "Updated {time}",
+  "@aiModelDiscoveryLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiscoveryEndpointHint": "You can enter an endpoint ID manually",
+  "aiModelDiscoveryCachedFallback": "Using cached list",
+  "aiModelDiscoveryRefresh": "Refresh",
+  "aiModelDiscoveryUnavailableNotice": "Model list is temporarily unavailable. Retry or tap the top-right button to add a model manually.",
+  "aiModelDiscoveryEmptyTitle": "No matching models",
+  "aiModelDiscoveryNote": "Ledger queries require tool calling. A listed model may not be enabled for your key—test it before assigning.",
+  "aiModelDiscoveryDone": "Done",
+  "aiModelDiscoveryDoneCount": "Done · {count}",
+  "@aiModelDiscoveryDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiModelManualAddTitle": "Add Model Manually",
+  "aiModelManualAddAction": "Enter Model ID Manually",
+  "aiModelManualIdLabel": "Model or Endpoint ID",
+  "aiModelManualIdHint": "Enter full ID, e.g. ep-…",
+  "aiModelManualTypeLabel": "Model Type",
+  "aiModelManualTypeText": "Text Chat",
+  "aiModelManualTypeVision": "Image Recognition",
+  "aiModelManualTypeSpeech": "Speech Transcription",
+  "aiModelManualNote": "For unlisted or private models. Test capabilities after adding—tests never access real ledger data.",
+  "aiModelManualSubmit": "Add to Selected",
+  "aiModelManualInvalidId": "Please enter a valid model ID",
+  "aiModelDiagTitle": "Model Diagnostics",
+  "aiModelDiagRunning": "Sending synthetic test request…",
+  "aiModelDiagText": "Text Request",
+  "aiModelDiagStream": "Streaming Reply",
+  "aiModelDiagTools": "Ledger Tool Calling",
+  "aiModelDiagThinking": "Model Thinking",
+  "aiModelDiagVision": "Image Recognition",
+  "aiModelDiagSpeech": "Speech Recognition",
+  "aiModelDiagPass": "Passed",
+  "aiModelDiagUnverified": "Unverified",
+  "aiModelDiagUnavailable": "Unavailable",
+  "aiModelDiagLatency": "First token received in {seconds} s",
+  "@aiModelDiagLatency": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "aiModelDiagNoToolsNotice": "Tool calling unverified. Plain chat works; verify before running ledger queries.",
+  "aiModelDiagNote": "Tests only use synthetic data. Actual response speed depends on your network and model.",
+  "aiModelDiagRetest": "Test Again",
+  "aiModelTagChatOnly": "Text Only",
+  "aiModelTagPending": "Pending",
+  "aiModelTagInUseTest": "In Use · Tap to test",
+  "aiModelTagClickTest": "Tap to test capabilities",
+  "aiChatSettingsTitle": "Chat Settings",
+  "aiChatDefaultModelSection": "Default Chat Model",
+  "aiChatLocalSlowSubtitle": "Runs on-device; responses may be slower",
+  "aiChatCanCallTools": "Supports ledger tools",
+  "aiChatOnlyPlainChat": "Plain chat only",
+  "aiThinkingTitle": "Model Thinking",
+  "aiThinkingOff": "Off",
+  "aiThinkingFollowModel": "Follow Model",
+  "aiThinkingOn": "On",
+  "aiThinkingFastLabel": "Fast",
+  "aiThinkingModelDefaultLabel": "Model Default",
+  "aiThinkingActiveLabel": "Thinking",
+  "aiThinkingNotAdjustable": "Not Adjustable",
+  "aiThinkingUnsupportedSubtitle": "Not adjustable on this model",
+  "aiThinkingFixedOnSubtitle": "Thinking is always enabled on this model",
+  "aiThinkingOffSubtitle": "Prioritize speed for everyday queries",
+  "aiThinkingOnSubtitle": "Complex questions may take longer",
+  "aiThinkingOffDesc": "Disables extra reasoning. Best for everyday bookkeeping and quick lookups.",
+  "aiThinkingFollowDesc": "Uses the provider's default behavior, which may enable thinking.",
+  "aiThinkingOnDesc": "Better for complex financial reviews; may increase wait time and cost.",
+  "aiThinkingDepthNote": "Only adjusts model reasoning. The number of ledger query rounds is controlled by Execution Depth.",
+  "aiThinkingEffortTitle": "Thinking Effort",
+  "aiThinkingEffortSubtitle": "Applies only when thinking is enabled",
+  "aiThinkingEffortLow": "Low",
+  "aiThinkingEffortHigh": "High",
+  "aiThinkingEffortMax": "Max",
+  "aiThinkingBookkeepingTitle": "Text Bookkeeping Thinking Mode",
+  "aiThinkingBookkeepingSubtitle": "For quick text, notifications, and post-transcription extraction",
+  "aiChatOnceTip": "Temporarily switch model or thinking mode above the input bar—affects only your next message.",
+  "aiChatOnceTitle": "Next Message Only",
+  "aiChatOnceNote": "Reverts to your defaults after sending. Bookkeeping models stay unchanged.",
+  "aiChatOncePrefix": "Once · ",
+  "aiChatOnceApply": "Use Once",
+  "aiChatOnceReset": "Reset to Default",
+  "aiChatOnceSettingsLabel": "This Message",
+  "aiChatSpeedBannerText": "On-device replies may be slow. You can choose a separate chat model.",
+  "aiChatSpeedBannerAction": "Settings",
+  "aiContextWindowTitle": "Conversation History",
+  "aiContextWindowSubtitle": "Controls how much past chat is sent with each question",
+  "aiContextWindowNote": "Only controls sent context; local messages are never deleted. Auto mode compresses longer chats.",
+  "aiContextWindowOnlyCurrent": "Current Only",
+  "aiContextWindowLast3": "Last 3 Turns",
+  "aiContextWindowLast6": "Last 6 Turns",
+  "aiContextWindowAuto": "Auto",
+  "aiGenOptionsTitle": "Generation Options",
+  "aiGenOptionsSubtitle": "Streaming, reply length, and timeout",
+  "aiGenOptionsNote": "Applies only to future chat replies. Unsupported options are hidden automatically.",
+  "aiGenStreamTitle": "Streaming Output",
+  "aiGenStreamSubtitle": "Display text incrementally as it generates when supported",
+  "aiGenMaxTokensTitle": "Max Final Reply · Tokens",
+  "aiGenTimeoutTitle": "Response Timeout",
+  "aiGenTimeoutSeconds": "{seconds} s",
+  "@aiGenTimeoutSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiGenTimeoutNote": "Auto timeout is recommended for extended thinking and on-device inference. Too short a limit may cut replies off.",
+  "aiChatBookkeepingScopeNote": "Bookkeeping requests made in chat use the chat model. Quick bookkeeping is configured separately.",
+  "aiChatRunBackgroundHint": "Continues if you leave this chat; come back anytime to view the result.",
+  "aiChatRunBackHome": "Back to Home",
+  "aiChatRunViewTasks": "View Tasks",
+  "aiChatRunReturnToChat": "Return to Chat",
+  "aiChatRunGoConfirm": "Review",
+  "aiChatRunViewAnswer": "View Answer",
+  "aiChatRunStopAction": "Stop",
+  "aiChatRunRetryAction": "Regenerate",
+  "aiChatRunStatusRunning": "Generating answer",
+  "aiChatRunStatusDone": "Answer ready",
+  "aiChatRunStatusWait": "1 bookkeeping entry to confirm",
+  "aiChatRunStatusStopped": "Answer stopped",
+  "aiChatRunStatusInterrupted": "Interrupted · tap to regenerate",
+  "aiChatRunStatusFailed": "Failed · tap to regenerate",
+  "aiChatRunStoppedNotice": "Stopped. Content received so far has been kept.",
+  "aiChatRunInterruptedNotice": "Task interrupted. Your question and partial answer were kept and will not be resent automatically.",
+  "aiChatRunWriteWaitNote": "Stays pending if you leave and will never be saved automatically.",
+  "aiChatRunOsKillNote": "If the system suspends or terminates the app, unfinished answers will be marked interrupted.",
+  "aiChatRunClearActiveConfirm": "An answer is currently generating in this conversation. Clearing will stop the task. Continue?",
+  "aiChatRunPrivacySummary": "AI Assistant · {ledger}",
+  "@aiChatRunPrivacySummary": {
+    "placeholders": {
+      "ledger": {
+        "type": "String"
+      }
+    }
+  },
+  "annualSpecialBadge": "New Year Special",
+  "annualSpecialReplayBadge": "3D Replay",
+  "annualSpecialHeadline": "Launch {year} 3D orbit journey",
+  "@annualSpecialHeadline": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "annualSpecialSubtitle": "Revisit your year in 3D with music and a star map",
+  "annualSpecialAction": "Explore",
+  "annualReportPreferences": "Annual report preferences"
 }

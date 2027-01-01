@@ -78,6 +78,7 @@ void main() {
           paymentDueDay: 23,
           syncId: 'acc-1',
           hidden: false,
+          excludeFromTotal: false,
         );
 
     test('信用卡传入合法枚举时写入 billingDayRule，null/非法值或非信用卡省略', () {

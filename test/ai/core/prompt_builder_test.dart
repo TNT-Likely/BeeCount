@@ -162,9 +162,7 @@ void main() {
           inputSource: 'X',
           now: DateTime(2026, 5, 26),
         );
-        final line = out
-            .split('\n')
-            .firstWhere((l) => l.startsWith('币种对照'));
+        final line = out.split('\n').firstWhere((l) => l.startsWith('币种对照'));
         final pairs = line.split('：').last.split('、');
         for (final pair in pairs) {
           if (!pair.contains('=')) continue; // 纯 code 项
@@ -204,8 +202,8 @@ void main() {
       });
 
       test('纯观感占位符缺失不报警(否则会变成永远消不掉的黄条)', () {
-        final tokens = PromptBuilder.missingPlaceholdersIn('空模板')
-            .map((p) => p.token);
+        final tokens =
+            PromptBuilder.missingPlaceholdersIn('空模板').map((p) => p.token);
         expect(tokens, isNot(contains('{{INPUT_SOURCE}}')));
         expect(tokens, isNot(contains('{{CURRENT_DATE}}')));
       });
@@ -240,8 +238,8 @@ void main() {
         now: DateTime(2026, 5, 26),
       );
       // 补丁 = 字段说明 + {{CURRENCIES}};字段说明部分必须逐字出现在默认模板里
-      final spec =
-          PromptBuilder.currencySectionSnippet.replaceAll('\n{{CURRENCIES}}', '');
+      final spec = PromptBuilder.currencySectionSnippet
+          .replaceAll('\n{{CURRENCIES}}', '');
       expect(out, contains(spec));
     });
 
@@ -322,6 +320,61 @@ void main() {
         now: DateTime(2026, 5, 26),
       );
       expect(out, contains('JSON数组'));
+    });
+
+    test('buildCompactForOnDeviceVision 精简体积并保留分类账户与币种规则', () {
+      final ctx = AiExtractionContext(
+        expenseCategories: const ['餐饮', '交通'],
+        incomeCategories: const ['工资'],
+        accounts: const [
+          (name: '微信', currency: 'CNY'),
+          (name: 'Chase', currency: 'USD'),
+        ],
+        ledgerCurrency: 'CNY',
+      );
+      final compact = builder.buildCompactForOnDeviceVision(
+        context: ctx,
+        now: DateTime(2026, 12, 13, 22, 0),
+      );
+      expect(compact.length, lessThan(500));
+      expect(compact, contains('2026-12-13 22:00'));
+      expect(compact, contains('餐饮、交通'));
+      expect(compact, contains('微信、Chase(USD)'));
+      expect(compact, contains('只输出 1 笔账单'));
+    });
+
+    test('buildCompactForOnDeviceText 显著瘦身并保留防误记护栏、原文、分类与账户', () {
+      final ctx = AiExtractionContext(
+        expenseCategories: const ['餐饮', '正餐', '交通'],
+        incomeCategories: const ['工资'],
+        accounts: const [
+          (name: '微信零钱', currency: 'CNY'),
+          (name: '澳门大西洋银行', currency: 'MOP'),
+        ],
+        ledgerCurrency: 'CNY',
+        availableCurrencies: const ['CNY', 'MOP'],
+      );
+      final full = builder.build(
+        context: ctx,
+        inputSource: '从以下支付账单文本中',
+        billGuard: PromptBuilder.billGuardForLocalSpeech,
+        ocrText: '中午吃饭花了10块钱。',
+        now: DateTime(2026, 12, 26, 18, 7),
+      );
+      final compact = builder.buildCompactForOnDeviceText(
+        context: ctx,
+        billGuard: PromptBuilder.billGuardForLocalSpeech,
+        ocrText: '中午吃饭花了10块钱。',
+        now: DateTime(2026, 12, 26, 18, 7),
+      );
+      expect(compact.length, lessThan(600));
+      expect(compact.length, lessThan(full.length ~/ 2));
+      expect(compact, contains('中午吃饭花了10块钱。'));
+      expect(compact, contains(PromptBuilder.billGuardForLocalSpeech.trim()));
+      expect(compact, contains('2026-12-26 18:07'));
+      expect(compact, contains('餐饮、正餐、交通'));
+      expect(compact, contains('微信零钱、澳门大西洋银行(MOP)'));
+      expect(compact, contains('单行紧凑 JSON 数组'));
     });
   });
 }

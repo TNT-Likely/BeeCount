@@ -2,7 +2,21 @@
 <resources>
     <item type="id" name="widget_image" />
     <item type="id" name="widget_image_dark" />
-    <style name="WidgetArtworkImage">
-        <item name="android:id">@id/widget_image</item>
+
+    <dimen name="widget_small_min_height">110dp</dimen>
+    <dimen name="widget_medium_min_height">110dp</dimen>
+    <dimen name="widget_large_min_height">250dp</dimen>
+    <integer name="widget_large_artwork_breakpoint_dp">225</integer>
+    <integer name="widget_large_target_cell_width">4</integer>
+    <integer name="widget_large_target_cell_height">4</integer>
+
+    <style name="WidgetArtworkImageBase">
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="WidgetArtworkLightImage" parent="WidgetArtworkImageBase">
+        <item name="android:visibility">visible</item>
+    </style>
+    <style name="WidgetArtworkDarkImage" parent="WidgetArtworkImageBase">
+        <item name="android:visibility">gone</item>
     </style>
 </resources>

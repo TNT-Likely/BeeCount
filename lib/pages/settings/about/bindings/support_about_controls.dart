@@ -171,8 +171,14 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
     final showUpdateRow = !platform.isIOS && !platform.isGooglePlay;
     final rate = profile?.rateLimit;
     final products = [
+      (
+        sunkeptPromo(context),
+        buildPromoTexts(context, l.aboutSunkept,
+            betaGuide: l.aboutSunkeptAndroidBetaGuide,
+            joinBetaButton: l.aboutSunkeptJoinAndroidBeta),
+      ),
+      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS)),
       (beeAssetsPromo(context), buildPromoTexts(context, l.aboutBeeAssets)),
-      (beeDnsPromo(context), buildPromoTexts(context, l.aboutBeeDNS))
     ];
     String communitySubtitle() {
       if (community.loading) return l.githubTokenVerifying;
@@ -387,6 +393,7 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                     subtitle: product.$1.subtitle,
                     introBody: product.$1.introBody,
                     brandColor: product.$1.brandColor,
+                    badge: product.$1.badge,
                     contactEmail: product.$1.contactEmail,
                     screenshotAssets: product.$1.screenshotAssets,
                     visual: product.$1.visual),

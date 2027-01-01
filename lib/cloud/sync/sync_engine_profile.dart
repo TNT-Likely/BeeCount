@@ -50,6 +50,17 @@ extension SyncEngineProfile on SyncEngine {
         anyChanged = true;
       }
 
+      // === github_community ===
+      // 必须在 appearance(header_skin) 之前发出，确保社区荣誉解锁态先于皮肤结算就绪；
+      // 仅当服务端显式返回 github_community 键时才发出，防止老版服务端误清本机 Token。
+      if (profile.hasGitHubCommunityField) {
+        _emit(ProfileFieldApplied.githubCommunity(profile.githubCommunity));
+        if (profile.githubCommunity != null &&
+            profile.githubCommunity!.isNotEmpty) {
+          anyChanged = true;
+        }
+      }
+
       // === appearance (header_decoration_style / compact_amount / show_transaction_time) ===
       final appearance = profile.appearance ?? const <String, dynamic>{};
       // Consumers also use a missing appearance to reconcile local preferences.

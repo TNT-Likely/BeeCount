@@ -29,6 +29,9 @@ class RecentView extends StatelessWidget {
   /// 当前图片语言的「最近交易」标题。
   final String titleLabel;
 
+  /// 标题右侧展示的笔数胶囊（如「近 3 笔」）；空列表时自动隐藏。
+  final String? countLabel;
+
   /// 用来区分当日交易和历史日期，选择器样例可以固定这一天。
   final DateTime? referenceDate;
   final double width;
@@ -46,6 +49,7 @@ class RecentView extends StatelessWidget {
     this.uncategorizedLabel = '未分类',
     this.emptyLabel = '暂无交易',
     this.titleLabel = '最近交易',
+    this.countLabel,
     required this.width,
     required this.height,
   });
@@ -57,13 +61,16 @@ class RecentView extends StatelessWidget {
       width: width,
       height: height,
       dark: dark,
-      padding: EdgeInsets.symmetric(
-          horizontal: large ? 18 : 17, vertical: large ? 18 : 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           WidgetCardHeading(
-              icon: Icons.receipt_long_outlined, title: titleLabel, dark: dark),
+            icon: Icons.receipt_long_outlined,
+            title: titleLabel,
+            meta: items.isEmpty ? null : countLabel,
+            dark: dark,
+            accent: themeColor,
+          ),
           const SizedBox(height: 7),
           Expanded(
             child: RecentWidgetRows(
@@ -230,16 +237,45 @@ class RecentTransactionRow extends StatelessWidget {
     return '$sign$symbol${formatMoneyCompact(t.amount)}';
   }
 
+  Color get _iconBg {
+    switch (item.transaction.type) {
+      case 'expense':
+        return widgetAccentSoft(themeColor, dark);
+      case 'income':
+        return widgetIncomeSoft(redForIncome, dark: dark);
+      default:
+        return widgetCardSoft(dark);
+    }
+  }
+
+  Color get _iconInk {
+    switch (item.transaction.type) {
+      case 'expense':
+        return widgetAccentInk(themeColor, dark);
+      case 'income':
+        return widgetIncomeColor(redForIncome, dark: dark);
+      default:
+        return widgetTextPrimary(dark);
+    }
+  }
+
   Widget _leadingIcon() {
-    final ink = Color.lerp(widgetTextPrimary(dark), themeColor, .10)!;
-    if (_isTransfer) return Icon(Icons.swap_horiz, size: 16, color: ink);
-    return widgetCategoryIcon(icon: item.category?.icon, color: ink, size: 16);
+    final ink = _iconInk;
+    final glyphSize = compact ? 15.0 : 16.0;
+    if (_isTransfer) {
+      return Icon(Icons.swap_horiz, size: glyphSize, color: ink);
+    }
+    return widgetCategoryIcon(
+      icon: item.category?.icon,
+      color: ink,
+      size: glyphSize,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      final iconSize = compact ? 28.0 : 31.0;
+      final iconSize = compact ? 28.0 : 30.0;
       return Row(
         children: [
           Container(
@@ -247,7 +283,7 @@ class RecentTransactionRow extends StatelessWidget {
             height: iconSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: widgetCardSoft(dark),
+              color: _iconBg,
               borderRadius: BorderRadius.circular(9),
             ),
             child: _leadingIcon(),
@@ -286,7 +322,7 @@ class RecentTransactionRow extends StatelessWidget {
               child: Text(_amountText,
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: compact ? 14 : 15,
                     height: 1.15,
                     fontWeight: FontWeight.w600,
                     color: _amountColor,

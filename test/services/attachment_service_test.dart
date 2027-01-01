@@ -22,6 +22,8 @@ import 'package:beecount/providers.dart';
 import 'package:beecount/providers/ai_chat_providers.dart';
 import 'package:beecount/services/ai/ai_bookkeeper.dart';
 import 'package:beecount/services/ai/bookkeeping_result.dart';
+import 'package:beecount/services/ai/task_center/ai_task_media_store.dart';
+import 'package:beecount/services/ai/task_center/ai_task_providers.dart';
 import 'package:beecount/services/attachment_service.dart';
 import 'package:beecount/services/automation/auto_billing_service.dart';
 
@@ -407,10 +409,13 @@ void main() {
         );
       });
       final automaticContainer = ProviderContainer(overrides: [
+        databaseProvider.overrideWithValue(db),
         repositoryProvider.overrideWithValue(LocalRepository(db)),
         attachmentServiceProvider.overrideWith(
             (ref) => _TestAttachmentService(ref, directory, picker)),
         aiBookkeeperProvider.overrideWithValue(bookkeeper),
+        aiTaskMediaStoreProvider.overrideWithValue(
+            AiTaskMediaStore(supportDirectory: () async => directory)),
         syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
       ]);
       final automaticBilling = AutoBillingService(automaticContainer);

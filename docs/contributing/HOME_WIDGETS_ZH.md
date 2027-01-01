@@ -9,7 +9,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 1. App 在启动完成、切换账本及外观偏好变化时预热全部 14 种规格。记账、恢复前台时优先更新已安装的组件。每批共用一份账本查询结果。
 2. `WidgetManager` 按 App 的语言和明暗偏好生成 PNG。跟随系统时支持英文、简中、繁中、韩语、俄语和两种明暗外观；指定语言或明暗时只补需要的组合。账本数据、配色和卡片版式版本相同的已有图片会复用。独立修改版式时，在 `widget_render_content.dart` 递增版式版本，以便已放置的组件在首次同步时换图。
 3. 每种规格在共享存储用 `<imageKey>.appearance.v1` 保存偏好、语言和明暗对应的文件路径，以及同一批数据的后备图。新数据写到另一组文件再发布清单，旧 `imageKey`（含 `widgetImage`）继续指向当前后备图。
-4. WidgetKit 根据 SwiftUI 的 `locale` 和 `colorScheme` 选图。Android 在系统语言广播后更新 RemoteViews，Android 12 起由桌面选用浅色或深色图，早期版本通过夜间布局资源在桌面重新加载布局时选图。系统切换无需启动 Flutter。添加页使用内置示例。
+4. WidgetKit 根据 SwiftUI 的 `locale` 和 `colorScheme` 选图。Android 在系统语言广播后更新 RemoteViews：固定主题时仅展示主位图视图；跟随系统主题时，Android 12 起由桌面在应用或重用 RemoteViews 时按当前主题切换两张位图的可见性，早期版本通过夜间资源在桌面重新加载布局时选图。系统切换无需启动 Flutter。添加页使用内置示例。
 5. 验收时同时检查生成的 PNG 和已放置的桌面组件。将 App 语言和主题设为跟随系统，准备真实数据后退出 App，分别切换系统语言与明暗，核对桌面文案、金额和图片哈希。固定 App 偏好后再重复切换，验证固定项优先。
 
 ## 2. 新增组件的必改清单
@@ -21,7 +21,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 - 在 `lib/widget/views/` 创建纯展示 View，不直接访问数据库、Provider、网络或插件。
 - 在 `lib/widget/widget_render_content.dart` 登记绘制所需的数据和指纹，在 `widget_card_builder.dart` 接入真实 View。桌面、App 组件库和两端添加页都使用这个构造入口。
 - 补齐 ARB 文案，并通过项目现有本地化生成流程更新生成文件。
-- 在 `lib/pages/settings/widget_management_page.dart` 补充组件说明。
+- 在 `lib/pages/settings/widgets/bindings/maintenance_widgets.dart`（挂载于 `lib/pages/settings/widget_management_page.dart`）补充组件分组、规格、点击热区与网格说明。
 
 ### iOS
 
@@ -35,6 +35,7 @@ BeeCount 的桌面小组件采用统一图片方案：
 
 - 添加 `AppWidgetProvider`、Manifest receiver、RemoteViews layout 和 `appwidget-provider` XML。
 - XML 必须声明 `initialLayout`、`previewImage`、`resizeMode`、`widgetCategory`、`description` 和正确的最小尺寸。
+- 最小高度统一引用 `@dimen/widget_{small,medium,large}_min_height`（手机 110/110/250dp，`sw600dp` 平板保留 155/169/382dp）；小号与中号不声明 `targetCell` 以兼容 5 列桌面，大号通过 `@integer/widget_large_target_cell_{width,height}` 声明手机 4×4、平板回退 dp。
 - 添加页预览提供简中、繁中和英文资源，各有亮色和暗色两套。
 - Provider 读取的共享存储 key 必须与 `WidgetSpec.imageKey` 完全一致。
 
@@ -73,6 +74,14 @@ GEN_WIDGET_PREVIEWS=1 flutter test \
 
 生成器会写入 Android 对应语言和夜间限定的 drawable 目录，以及 `ios/BeeCountWidget/Previews/`。目前每个平台各有 84 张预览图。提交前应人工打开新 PNG，确认文字、图形、圆角和尺寸完整。
 
+如果小组件外观或规格有变化，同步刷新 README 中英全家福拼图：
+
+```bash
+swift demo/widgets/generate_showcase.swift
+```
+
+该脚本会直接排版 `ios/BeeCountWidget/Previews/` 中的最新 PNG，更新 `demo/widgets/widgets-showcase-zh.png` 与 `demo/widgets/widgets-showcase-en.png`（由 `README.md` 与 `README_EN.md` 引用）。
+
 ## 5. 自动化测试
 
 每个新 View 至少覆盖：
@@ -110,7 +119,7 @@ PR 描述应附两端添加页预览和桌面实际展示截图。任何一端�
 
 - [ ] Flutter spec、iOS kind、Android provider、图片 key 一致。
 - [ ] 两端原生入口均已注册。
-- [ ] 简中、繁中和英文的深浅色预览图已生成并纳入资源。
+- [ ] 简中、繁中和英文的深浅色预览图已生成并纳入资源；若外观或规格有变化，已通过 `swift demo/widgets/generate_showcase.swift` 同步更新 README 展示图。
 - [ ] iOS preview 使用 bundle 资产，不读取 App Group。
 - [ ] Android XML 配置了 `previewImage`。
 - [ ] 离屏 harness 中所有关键绘制区域宽高大于 0。

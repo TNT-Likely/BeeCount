@@ -1,7 +1,6 @@
-import 'dart:ui';
 import 'package:quick_actions/quick_actions.dart';
 
-import '../../l10n/app_localizations.dart';
+import '../../utils/app_localizations_resolver.dart';
 import '../system/logger_service.dart';
 import 'app_link_service.dart';
 
@@ -56,9 +55,8 @@ class QuickActionsService {
   /// 设置快捷操作项
   Future<void> _setupShortcutItems() async {
     try {
-      // 获取系统语言的 l10n
-      final systemLocale = PlatformDispatcher.instance.locale;
-      final l10n = lookupAppLocalizations(systemLocale);
+      // 使用应用语言及其回退规则，避免未支持的系统语言中断整组注册。
+      final l10n = resolveAppLocalizations(null);
 
       // iOS 使用 xcassets 中的图标，Android 使用 drawable 资源
       // 两个平台使用相同的图标名称

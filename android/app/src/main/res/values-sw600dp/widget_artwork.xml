@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_small_min_height">155dp</dimen>
+    <dimen name="widget_medium_min_height">169dp</dimen>
+    <dimen name="widget_large_min_height">382dp</dimen>
+    <integer name="widget_large_artwork_breakpoint_dp">275</integer>
+    <integer name="widget_large_target_cell_width">0</integer>
+    <integer name="widget_large_target_cell_height">0</integer>
+</resources>

@@ -367,39 +367,84 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
       accounts = accounts.where((a) => a.id != _selectedAccountId).toList();
     }
 
+    final localIds = accounts.where((a) => a.id >= 0).map((a) => a.id).toList();
+    final balances = localIds.isEmpty
+        ? const <int, double>{}
+        : await repo.getAccountBalancesBatch(accountIds: localIds);
+
     if (!mounted) return;
 
+    final l = AppLocalizations.of(context);
+    final hideAmounts = ref.read(hideAmountsProvider);
     final title = isFromAccount
-        ? (_type == 'transfer'
-            ? AppLocalizations.of(context).transferFromAccount
-            : AppLocalizations.of(context).accountSelectTitle)
-        : AppLocalizations.of(context).transferToAccount;
+        ? (_type == 'transfer' ? l.transferFromAccount : l.accountSelectTitle)
+        : l.transferToAccount;
+    final currentSelectedId =
+        isFromAccount ? _selectedAccountId : _selectedToAccountId;
 
-    final selected = await showBeeDialog<int?>(
+    final byGroup = <AccountGroup, List<Account>>{
+      for (final g in AccountGroup.values) g: <Account>[],
+    };
+    for (final a in accounts) {
+      byGroup[getAccountGroup(a.type)]!.add(a);
+    }
+
+    final choices = <BeeAccountChoice>[];
+    for (final group in AccountGroup.values) {
+      final groupAccounts = byGroup[group]!;
+      if (groupAccounts.isEmpty) continue;
+      final groupTitle = getAccountGroupLabel(context, group);
+      final groupColor = getAccountGroupColor(group);
+      for (final a in groupAccounts) {
+        final isSharedSynthetic = a.id < 0;
+        final bal = balances[a.id];
+        final balanceText = isSharedSynthetic
+            ? ''
+            : hideAmounts
+                ? '••••'
+                : bal == null
+                    ? ''
+                    : '${bal < 0 ? '-' : ''}${getCurrencySymbol(a.currency)}${bal.abs().toStringAsFixed(2)}';
+        final detailParts = <String>[
+          getAccountTypeLabel(context, a.type),
+          if (a.excludeFromTotal) l.accountExcludedTag,
+          if (isSharedSynthetic) l.accountSharedBalanceHidden,
+        ];
+        choices.add(BeeAccountChoice(
+          id: '${a.id}',
+          name: a.name,
+          currency: a.currency,
+          balance: balanceText,
+          detail: detailParts.join(' · '),
+          icon: AccountTypeIcon(type: a.type, size: 24),
+          groupId: group.name,
+          groupTitle: groupTitle,
+          groupColor: groupColor,
+          groupInitiallyExpanded: true,
+        ));
+      }
+    }
+
+    const unsetSentinel = '__unset__';
+    final selectedStr = await showBeeSheet<String?>(
       context,
       title: title,
-      child: SizedBox(
-        width: double.maxFinite,
-        child: accounts.isEmpty && _type == 'transfer' && !isFromAccount
-            ? Text(AppLocalizations.of(context).commonEmpty)
-            : Column(mainAxisSize: MainAxisSize.min, children: [
-                if (_type != 'transfer' || isFromAccount)
-                  BeeMenuRow(
-                      title: AppLocalizations.of(context).accountNone,
-                      onTap: () => Navigator.of(context).pop(null)),
-                for (final account in accounts)
-                  BeeMenuRow(
-                      title: account.name,
-                      selected: account.id ==
-                          (isFromAccount
-                              ? _selectedAccountId
-                              : _selectedToAccountId),
-                      onTap: () => Navigator.of(context).pop(account.id)),
-              ]),
+      child: BeeAccountPicker(
+        accounts: choices,
+        currency: currency,
+        filterByCurrency: false,
+        allowUnset: _type != 'transfer',
+        selected: currentSelectedId?.toString(),
+        searchLabel: l.commonSearch,
+        emptyLabel: l.commonEmpty,
+        unsetLabel: l.accountNone,
+        onSelected: (id) => Navigator.of(context).pop(id ?? unsetSentinel),
       ),
     );
 
-    if (!mounted) return;
+    if (!mounted || selectedStr == null) return;
+    final selected =
+        selectedStr == unsetSentinel ? null : int.tryParse(selectedStr);
     setState(() {
       if (isFromAccount) {
         _selectedAccountId = selected;

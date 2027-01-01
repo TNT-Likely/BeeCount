@@ -280,6 +280,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
   final String? initialNote;
   final int? initialAccountId;
   final List<int>? initialTagIds; // 初始标签ID列表
+  final List<File>? initialPendingAttachments; // 新建交易时预填的待保存附件（如 AI 任务暂存原图）
   final bool showAccountPicker; // 是否显示账户选择
   final bool allowContinueAdding; // 双击完成后回到分类选择继续新建
   final FutureOr<void> Function(AmountEditorResult) onSubmit;
@@ -315,6 +316,7 @@ class AmountEditorSheet extends ConsumerStatefulWidget {
     this.initialNote,
     this.initialAccountId,
     this.initialTagIds,
+    this.initialPendingAttachments,
     this.showAccountPicker = false,
     this.allowContinueAdding = false,
     required this.onSubmit,
@@ -414,6 +416,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     _excludeFromBudget = widget.initialExcludeFromBudget;
     _selectedAccountId = widget.initialAccountId;
     _selectedTagIds = List.from(widget.initialTagIds ?? []);
+    _pendingAttachments = List<File>.from(widget.initialPendingAttachments ?? const []);
     _pickedCurrency = widget.initialCurrencyCode?.toUpperCase();
     // 编辑外币交易:汇率行初值 = 该笔隐含汇率(nativeAmount / amount),
     // 只改备注/分类时折算基准不漂移(01 §4.2)。
@@ -951,8 +954,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                         ledgerId: widget.ledgerId,
                         // 币种优先联动:账户列表只显示当前所选币种的账户
                         filterCurrency: _txCurrency(),
-                        // 账户隐藏(#240)E1 钉住:该笔交易本来挂的账户(编辑
-                        // 态)若已被隐藏,选择器补回并打灰标,可原样保存。
+                        // 无条件钉住预填账户:同时覆盖历史隐藏账户(#240 E1)与 #757 AI 任务中心
+                        // 待确认草稿预选的非日常账户(deposit/investment/loan 等,即使新建态)。
                         pinnedAccountId: widget.initialAccountId,
                         onAccountSelected: (accountId) {
                           setState(() {
@@ -1086,6 +1089,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               selectedAccountId: _selectedAccountId,
               ledgerId: widget.ledgerId,
               filterCurrency: _txCurrency(),
+              // 无条件钉住预填账户:同时覆盖编辑态与 #757 AI 待确认草稿。
               pinnedAccountId: widget.initialAccountId,
               onAccountSelected: (id) {
                 setState(() {

@@ -82,6 +82,8 @@ class LanguageNotifier extends StateNotifier<Locale?> {
         return '한국어';
       case 'ru':
         return 'Русский';
+      case 'it':
+        return 'Italiano';
       default:
         return locale.languageCode;
     }

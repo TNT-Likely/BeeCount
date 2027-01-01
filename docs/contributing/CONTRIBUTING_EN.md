@@ -498,54 +498,72 @@ git commit -m "perf(home): 优化首页列表渲染性能"
 
 ## Pull Request Process
 
+### Discuss Large Changes Before Coding
+
+- **Ready for a direct PR**: Fixing a clear bug, improving docs or translations, or picking up an issue labeled `good first issue` / `help wanted` can go straight to implementation and a PR.
+- **Open an Issue to align first**: For unapproved large new features or major UX/architecture changes (S3/S4), official built-in header skins (see also the [Skin Authoring Guide](../../assets/header_skins/README_EN.md)), or changes touching local SQLite schema migrations or cloud sync protocols, please open an Issue to align on design and scope with the maintainer first to avoid rework.
+
 ### PR Title
 
-PR titles must be commitlint-compatible and use the same complete format as commit messages. A squash merge uses this title for its resulting commit. For example:
+PR titles must follow the Chinese Conventional Commits format (`type(scope): 简短中文描述` or `type: 简短中文描述`) and stay commitlint-compatible, matching the [Commit Message Convention](#commit-message-convention). A squash merge uses this title as the commit message on `main`. For example:
 - `feat(currency): 添加多币种支持`
 - `fix(sync): 修复 WebDAV 同步失败`
 
-Do not use titles without a type, such as `更新代码`, `修复问题`, or `AI助手体验升级`.
+Do not use titles without a `type` or without a Chinese description, such as `更新代码`, `修复问题`, `AI助手体验升级`, or `fix bug`.
+
+### Tiered Expectations for External Contributors
+
+To keep the bar proportionate to change size, external PRs follow three self-testing tiers:
+
+| Tier | Scope | Self-Testing & Evidence Expectations |
+|---|---|---|
+| **Tier S** | Docs, translations (`.arb`), or static config only | May skip build/device test checkboxes and UI screenshots; when editing user-facing copy, keep Simplified & Traditional Chinese `.arb` files in sync |
+| **Tier A** | Logic-only, backend/data, tooling scripts, or unit tests (no visible UI change) | Run `flutter analyze` and relevant `flutter test` suites and check them truthfully; no UI screenshots required |
+| **Tier B** | UI, interaction flows, built-in skins, or other user-visible behavior changes | Run `flutter analyze` / `flutter test`, verify on a real device, simulator/emulator, or widget test, and attach side-by-side before/after screenshots (or a short video/GIF) with synthetic data & device env labeled |
+
+Please also check these three items before submitting (`PR Lint` verifies them automatically):
+- **Check boxes truthfully**: If a local environment is unavailable (e.g., no iOS/Android device), leave the box unchecked `[ ]` and note the reason—**never check `[x]` while writing "not run" or "N/A"**.
+- **Simplified / Traditional Chinese `.arb` sync**: When adding or changing source strings, update `lib/l10n/app_zh.arb`, `lib/l10n/app_en.arb`, and `lib/l10n/app_zh_TW.arb` in the same PR (`app_ko.arb` and `app_ru.arb` are not required), then run `flutter gen-l10n`.
+- **Contributor License Terms (CLA) checkbox**: After reading the [Contributor License Terms](../../CONTRIBUTING.md#contributor-license-terms), make sure to check `[x]` on the confirmation checkbox at the end of the PR body.
 
 ### PR Description Template
 
+GitHub pre-fills new PRs from [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md) using the 4-section template below. Keep the section structure intact and fill it out truthfully:
+
 ```markdown
-## Change Type
-- [ ] New feature
-- [ ] Bug fix
-- [ ] Documentation update
-- [ ] Code refactoring
-- [ ] Performance optimization
-- [ ] Other
+## 变更说明 / What & Why
 
-## Change Description
-Brief description of what this PR does.
+<!-- What does this PR do, and why (start with user-visible impact; for multi-issue PRs list trigger, old behavior, cause, and fix per scenario) -->
 
-## Related Issue
-Closes #123
+## 关联 Issue / Related Issue
 
-## Testing
-- [ ] Tested on Android
-- [ ] Tested on iOS
-- [ ] Added unit tests
-- [ ] Added integration tests
+<!-- Use Closes #123 when fully resolved on base; use plain links with scope notes for partial/dependent work; remove this section if none -->
 
-## Screenshots (if applicable)
-[Attach screenshots or GIFs]
+## 自测情况 / Self-tested
 
-## Checklist
-- [ ] Code follows project standards
-- [ ] Ran `dart format` to format code
-- [ ] Ran `flutter analyze` with no warnings
-- [ ] Updated relevant documentation
-- [ ] Commit messages follow convention
+- **实测基线与候选提交 / Baseline & Candidate**：<!-- Fill in tested baseline & candidate SHA/version, or mark N/A with reason -->
+- [ ] `flutter analyze` 无新增告警（不适用 / 未执行：） / no new warnings (N/A / not run: )
+- [ ] `flutter test` 通过（不适用 / 未执行：） / tests pass (N/A / not run: )
+- 验证类型 / Verification type:
+  - [ ] 真机 / Real device（设备与系统版本 / device & OS: ）
+  - [ ] iOS 模拟器 / iOS Simulator（设备与系统版本 / device & OS: ）
+  - [ ] Android 模拟器 / Android Emulator（设备与系统版本 / device & OS: ）
+  - [ ] Flutter 控件测试 / Flutter widget test（覆盖范围 / scope: ）
+  - [ ] 不适用或未执行（说明原因）/ N/A or not run (reason: )
+- [ ] UI 或可见行为变更：已附同条件前后对照截图，并标注合成数据与设备环境（不适用：） / UI or visible behavior changes: side-by-side before/after screenshots with synthetic data & device env labeled (N/A: )
+- [ ] 涉及文案变更：已更新 `lib/l10n/*.arb` 并用 Flutter 3.27.3 运行 `flutter gen-l10n`（不适用：） / for copy changes: arb files updated and `flutter gen-l10n` run with Flutter 3.27.3 (N/A: )
+
+## 贡献者许可条款 / Contributor License Terms
+
+- [ ] 我已阅读并同意贡献者许可条款 / I have read and agree to the [Contributor License Terms](../CONTRIBUTING.md#贡献者许可条款contributor-license-terms)
 ```
 
 ### Review Process
 
 1. **Automated Checks**
+   - `PR Lint` passes (Chinese Conventional Commits title, truthful self-test section, `.arb` sync, CLA checkbox)
    - CI/CD build passes
-   - Code format check passes
-   - Static analysis without errors
+   - Code formatting and static analysis pass without errors
 
 2. **Code Review**
    - Maintainers will review your code

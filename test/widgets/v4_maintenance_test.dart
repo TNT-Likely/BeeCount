@@ -66,14 +66,15 @@ void main() {
   final l = AppLocalizationsEn();
   late BeeDatabase db;
   late LocalRepository repo;
-  late Directory owned, docs, external, attachments, icons;
+  late Directory owned, docs, cache, external, attachments, icons;
   late _Scanner scanner;
   late _Cleaner cleaner;
   late LoggerService source;
   late SharedPreferences prefs;
   late List<LogEntry> logs;
   bool scanError = false, deleteFailure = false, noExternal = false;
-  int deletes = 0;
+  int deletes = 0, prepareOnDeviceRemovals = 0, refreshOnDeviceCalls = 0;
+  Future<void> Function()? beforeModelRemoval;
   Completer<void>? deleteGate;
   setUp(() async {
     logs = [
@@ -101,6 +102,7 @@ void main() {
     owned =
         await Directory.systemTemp.createTemp('beecount-r103-widget-owned-');
     docs = await Directory('${owned.path}/docs').create();
+    cache = await Directory('${owned.path}/cache').create();
     external = await Directory('${owned.path}/external').create();
     attachments = await Directory('${docs.path}/attachments').create();
     icons = await Directory('${docs.path}/custom_icons').create();
@@ -160,6 +162,9 @@ void main() {
     noExternal = false;
     deleteFailure = false;
     deletes = 0;
+    prepareOnDeviceRemovals = 0;
+    refreshOnDeviceCalls = 0;
+    beforeModelRemoval = null;
     deleteGate = null;
   });
   tearDown(() async {
@@ -204,7 +209,15 @@ void main() {
                       if (scanError) throw StateError('Owned scan failed');
                       return docs;
                     },
+                    cache: () async => cache,
                     external: () async => noExternal ? null : external,
+                    prepareOnDeviceModelRemoval: () async {
+                      prepareOnDeviceRemovals++;
+                      await beforeModelRemoval?.call();
+                    },
+                    refreshOnDeviceModel: () async {
+                      refreshOnDeviceCalls++;
+                    },
                     deleteFile: (file) async {
                       expect(file.path, startsWith(owned.path));
                       deletes++;
@@ -791,6 +804,62 @@ void main() {
         await io(t, () => File('${attachments.path}/keep.jpg').exists()), true);
     expect(await db.select(db.transactionAttachments).get(), hasLength(3));
   });
+  scenario('清理本机模型时包含视觉扩展和语音模型文件', (t) async {
+    final localAi =
+        await io(t, () => Directory('${cache.path}/local-ai').create());
+    final speechFiles = [
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.onnx'),
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.tokens.txt.part'),
+      File('${localAi.path}/SenseVoiceSmall-int8-2365bae.sample.wav'),
+    ];
+    await io(t, () async {
+      await File('${localAi.path}/Qwen3.5-2B-f6d5376.gguf')
+          .writeAsBytes(List.filled(20, 7));
+      await File('${localAi.path}/Qwen3.5-2B-mmproj-F16-f6d5376.gguf.part')
+          .writeAsBytes(List.filled(5, 7));
+      for (final file in speechFiles) {
+        await file.writeAsBytes([1, 2, 3]);
+      }
+      await File('${localAi.path}/ignore.txt').writeAsBytes([1, 2]);
+      await Directory('${localAi.path}/nested').create();
+      await File('${localAi.path}/nested/skip.gguf').writeAsBytes([9]);
+      return true;
+    });
+    await show(t, const StorageManagementPage());
+    final card = t.widget<BeeMaintenanceAction>(
+        find.byKey(const ValueKey('maintenance-clear-models')));
+    expect(card.value, '44 B');
+    expect(card.subtitle, '7 ${l.storageFiles}');
+    final projector =
+        File('${localAi.path}/Qwen3.5-2B-mmproj-F16-f6d5376.gguf');
+    final part = File('${projector.path}.part');
+    beforeModelRemoval = () async {
+      await part.rename(projector.path);
+    };
+    await tap(t, l.storageAIModels);
+    await tap(t, l.commonConfirm);
+    expect(prepareOnDeviceRemovals, 1);
+    expect(refreshOnDeviceCalls, 1);
+    expect(deletes, 7);
+    expect(
+        await io(
+            t, () => File('${localAi.path}/Qwen3.5-2B-f6d5376.gguf').exists()),
+        false);
+    expect(await io(t, projector.exists), false);
+    expect(await io(t, part.exists), false);
+    for (final file in speechFiles) {
+      expect(await io(t, file.exists), false);
+    }
+    expect(
+        await io(t, () => File('${localAi.path}/ignore.txt').exists()), true);
+    expect(await io(t, () => File('${localAi.path}/nested/skip.gguf').exists()),
+        true);
+    await flush(t);
+    final cleared = t.widget<BeeMaintenanceAction>(
+        find.byKey(const ValueKey('maintenance-clear-models')));
+    expect(cleared.value, '0 B');
+    expect(cleared.onTap, isNull);
+  });
   scenario('APK清理仅命中原匹配项不碰其他包和数据', (t) async {
     await show(t, const StorageManagementPage());
     await tap(t, l.storageAPKFiles);
@@ -996,16 +1065,103 @@ void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
     scenario('组件${platform.name}全部 14 张真实预览、平台画布和添加引导', (t) async {
       await show(t, const WidgetManagementPage(), platform: platform);
+      final isIOS = platform == TargetPlatform.iOS;
+      final step4 = isIOS ? l.iosWidgetStep4 : l.androidWidgetStep4;
+      expect(find.byKey(const ValueKey('widget-add-guide')), findsOneWidget);
+      expect(find.text(step4), findsOneWidget);
+      expect(
+        find.text(l.widgetAndroidRomTip),
+        isIOS ? findsNothing : findsOneWidget,
+      );
+
+      // 折叠与重新展开顶部添加指引
+      final guideToggle = find.byKey(const ValueKey('widget-guide-toggle'));
+      await t.tap(guideToggle);
+      await flush(t, cycles: 3);
+      expect(find.text(step4), findsNothing);
+      expect(find.text(l.widgetGuideExpand), findsOneWidget);
+      await t.tap(guideToggle);
+      await flush(t, cycles: 3);
+      expect(find.text(step4), findsOneWidget);
+      expect(
+        find.text(l.widgetAndroidRomTip),
+        isIOS ? findsNothing : findsOneWidget,
+      );
+
+      // 舞台底色切换（壁纸底 <-> 纯白底）
+      await reveal(t, find.byKey(const ValueKey('widget-stage-toggle')));
+      await t.tap(find.byKey(const ValueKey('widget-stage-white')));
+      await flush(t, cycles: 2);
+      expect(
+        t
+            .widget<BeeMaintenanceWidgetCard>(
+                find.byKey(const ValueKey('widget-card-glance')))
+            .whiteStage,
+        isTrue,
+      );
+      await t.tap(find.byKey(const ValueKey('widget-stage-wallpaper')));
+      await flush(t, cycles: 2);
+      expect(
+        t
+            .widget<BeeMaintenanceWidgetCard>(
+                find.byKey(const ValueKey('widget-card-glance')))
+            .whiteStage,
+        isFalse,
+      );
+
+      // 分类筛选（收支明细 / 资产预算 / 快捷与习惯 -> 全部）
+      await reveal(t, find.byKey(const ValueKey('widget-filter-asset')));
+      await t.tap(find.byKey(const ValueKey('widget-filter-asset')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-netWorth')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsNothing);
+      expect(find.byKey(const ValueKey('widget-card-quickAdd')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-flow')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-netWorth')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-habit')));
+      await flush(t, cycles: 3);
+      expect(find.byKey(const ValueKey('widget-card-quickAdd')), findsOneWidget);
+      expect(find.byKey(const ValueKey('widget-card-glance')), findsNothing);
+
+      await t.tap(find.byKey(const ValueKey('widget-filter-all')));
+      await flush(t, cycles: 3);
+
+      // 遍历 8 类聚合卡片并逐一切换每个尺寸选项，验证全部 14 个规格与 8 种视图
+      const orderedTypes = [
+        HWType.glance,
+        HWType.quickAdd,
+        HWType.dashboard,
+        HWType.netWorth,
+        HWType.budget,
+        HWType.recent,
+        HWType.consumptionRhythm,
+        HWType.beeTrail,
+      ];
       final cards = <String, Size>{};
       final viewTypes = <String>{};
-      for (var step = 0; step < 32; step++) {
-        for (final card in t.widgetList<BeeMaintenanceWidgetCard>(
-            find.byType(BeeMaintenanceWidgetCard))) {
+      for (final type in orderedTypes) {
+        final cardFinder = find.byKey(ValueKey('widget-card-${type.name}'));
+        await reveal(t, cardFinder);
+        var card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+        final optionCount = card.sizeOptions?.length ?? 1;
+        for (var idx = 0; idx < optionCount; idx++) {
+          if (optionCount > 1) {
+            final optionFinder = find.descendant(
+              of: cardFinder,
+              matching: find.byKey(ValueKey('widget-size-option-$idx')),
+            );
+            await reveal(t, optionFinder);
+            await t.tap(optionFinder);
+            await flush(t, cycles: 2);
+            card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+          }
           cards['${card.title}|${card.sizeLabel}'] = card.previewSize;
           viewTypes.add(card.preview.runtimeType.toString());
         }
-        await t.drag(find.byType(ListView), const Offset(0, -500));
-        await flush(t, cycles: 2);
       }
       final canvases = WidgetSpec.catalog.map((spec) =>
           spec.canvasSize(android: platform == TargetPlatform.android));
@@ -1022,12 +1178,9 @@ void main() {
             'ConsumptionRhythmView',
             'BeeTrailView'
           ]));
-      expect(
-          find.text(platform == TargetPlatform.iOS
-              ? l.iosWidgetStep4
-              : l.androidWidgetStep4),
-          findsOneWidget);
+      await reveal(t, find.text(l.widgetQuickEntryDesc));
       expect(find.text(l.widgetQuickEntryDesc), findsOneWidget);
+      await reveal(t, find.text(l.widgetDescription));
       expect(find.text(l.widgetDescription), findsOneWidget);
       expect(await db.select(db.transactions).get(), hasLength(3));
     });

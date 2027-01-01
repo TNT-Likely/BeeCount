@@ -11,10 +11,16 @@
           而不是切内容或变形拉伸。
     -->
     <ImageView
-        style="@style/WidgetArtworkImage"
+        android:id="@id/widget_image"
+        style="@style/WidgetArtworkLightImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitCenter"
+        android:contentDescription="Widget content" />
+    <ImageView
+        android:id="@id/widget_image_dark"
+        style="@style/WidgetArtworkDarkImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:contentDescription="Widget content" />
 
     <!-- 整块点击层:点击任意位置 → 记支出(见 provider 注释)。 -->

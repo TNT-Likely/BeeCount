@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_it.dart';
 import 'app_localizations_ko.dart';
 import 'app_localizations_ru.dart';
 import 'app_localizations_zh.dart';
@@ -94,6 +95,7 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
+    Locale('it'),
     Locale('ko'),
     Locale('ru'),
     Locale('zh'),
@@ -619,19 +621,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiConsentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Before enabling AI features'**
+  /// **'Before using cloud AI'**
   String get aiConsentTitle;
 
   /// No description provided for @aiConsentBody.
   ///
   /// In en, this message translates to:
-  /// **'AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. Enabling means you consent to the data sharing above.'**
+  /// **'Cloud AI features need to send related data to the third-party AI provider you configure:\n\n• Who it goes to: by default Zhipu GLM (open.bigmodel.cn, operated by Zhipu); if you configure another third-party AI service, it goes to the provider you entered.\n• What is sent: the content you actively use for recognition/chat — receipt images, voice recordings, text you type, plus the category names, account names and relevant transaction records needed to complete recognition/analysis.\n• Purpose: only for bill recognition, bookkeeping and chats you initiate; BeeCount itself does not collect or store this data.\n\nThe data is processed by that third-party provider under its own privacy policy. By agreeing, you consent to the data sharing above.'**
   String get aiConsentBody;
 
   /// No description provided for @aiConsentAgree.
   ///
   /// In en, this message translates to:
-  /// **'Agree & enable'**
+  /// **'Agree'**
   String get aiConsentAgree;
 
   /// No description provided for @aboutPrivacyPolicy.
@@ -2979,6 +2981,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete Avatar'**
   String get mineAvatarDelete;
+
+  /// No description provided for @annualInviteName.
+  ///
+  /// In en, this message translates to:
+  /// **'A Year in Orbit'**
+  String get annualInviteName;
+
+  /// No description provided for @annualInviteDay.
+  ///
+  /// In en, this message translates to:
+  /// **'You lit up 1 day'**
+  String get annualInviteDay;
+
+  /// No description provided for @annualInviteYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{year} in review'**
+  String annualInviteYear(String year);
+
+  /// No description provided for @annualInviteDays.
+  ///
+  /// In en, this message translates to:
+  /// **'You lit up {days} days'**
+  String annualInviteDays(String days);
+
+  /// No description provided for @annualInviteEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {entries} entries became a sky full of stars.'**
+  String annualInviteEntries(String entries);
+
+  /// No description provided for @annualInviteShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry is a star'**
+  String get annualInviteShort;
+
+  /// No description provided for @annualInviteOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One entry worth remembering'**
+  String get annualInviteOne;
+
+  /// No description provided for @annualInviteQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your star map is ready'**
+  String get annualInviteQuiet;
+
+  /// No description provided for @annualInvitePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Amounts are hidden by default.'**
+  String get annualInvitePrivacy;
+
+  /// No description provided for @annualInviteStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore my {year}'**
+  String annualInviteStart(String year);
+
+  /// No description provided for @annualInviteMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off yearly reminders'**
+  String get annualInviteMute;
+
+  /// No description provided for @annualInviteMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly reminders are off'**
+  String get annualInviteMuted;
+
+  /// No description provided for @annualInviteSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me when my yearly recap is ready'**
+  String get annualInviteSetting;
+
+  /// No description provided for @annualInviteUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get annualInviteUndo;
+
+  /// No description provided for @annualInviteOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get annualInviteOpen;
+
+  /// No description provided for @annualInviteClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss this year’s reminder'**
+  String get annualInviteClose;
+
+  /// No description provided for @annualInviteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open your recap'**
+  String get annualInviteFailed;
+
+  /// No description provided for @annualInviteRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get annualInviteRetry;
+
+  /// No description provided for @annualInviteReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get annualInviteReturn;
+
+  /// No description provided for @annualInviteWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighting up your star map…'**
+  String get annualInviteWait;
+
+  /// No description provided for @annualStoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3D story'**
+  String get annualStoryTitle;
+
+  /// No description provided for @annualStoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the 3D story. Please try again.'**
+  String get annualStoryFailed;
 
   /// No description provided for @annualReportTitle.
   ///
@@ -9097,7 +9231,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSettingsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Configure AI models and recognition strategy'**
+  /// **'Manage AI providers and capability bindings'**
   String get aiSettingsSubtitle;
 
   /// No description provided for @aiEnableTitle.
@@ -9193,7 +9327,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCloudApiKeyHelper.
   ///
   /// In en, this message translates to:
-  /// **'GLM-*-Flash model is completely free'**
+  /// **'Get an API Key from your chosen provider; pricing and quotas are set by the provider'**
   String get aiCloudApiKeyHelper;
 
   /// No description provided for @aiCloudApiGetKey.
@@ -9991,7 +10125,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutBeeAssetsIntro.
   ///
   /// In en, this message translates to:
-  /// **'BeeCount focuses on daily cash flow; BeeAssets is its sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown.'**
+  /// **'BeeCount focuses on daily cash flow; BeeAssets is its open-source sibling product, focused on asset portfolio visualization: net worth trends across accounts, property / investment / crypto classification, returns, holding period, and allocation breakdown. Free and open source, encrypted on your device, with no personal data uploaded.'**
   String get aboutBeeAssetsIntro;
 
   /// No description provided for @aboutBeeDNS.
@@ -10011,6 +10145,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Got domains across Cloudflare and Aliyun? BeeDNS unifies them in one place: batch edit records, A/AAAA toggles, resolution migration, subdomain bulk management — no more switching between provider consoles.'**
   String get aboutBeeDNSIntro;
+
+  /// No description provided for @aboutSunkept.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunkept'**
+  String get aboutSunkept;
+
+  /// No description provided for @aboutSunkeptSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdowns and anniversaries'**
+  String get aboutSunkeptSubtitle;
+
+  /// No description provided for @aboutSunkeptIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Add widgets to your Home Screen. On iPhone, you can also use Live Activities.'**
+  String get aboutSunkeptIntro;
+
+  /// No description provided for @aboutSunkeptAndroidBetaGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Tap Send Email, add your Google Play email address, and send.\n2. Once approved, open the test page with that account and select Become a tester.\n3. Install Sunkept from Google Play.'**
+  String get aboutSunkeptAndroidBetaGuide;
+
+  /// No description provided for @aboutSunkeptJoinAndroidBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Google Play test page'**
+  String get aboutSunkeptJoinAndroidBeta;
 
   /// No description provided for @productPromoAndroidTitle.
   ///
@@ -11839,7 +12003,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAdvancedSettingsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Model selection, strategy, local model, prompt'**
+  /// **'Customize the bill recognition prompt'**
   String get aiAdvancedSettingsDesc;
 
   /// No description provided for @aiPromptEditEntry.
@@ -12007,7 +12171,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCustomBaseUrlHelper.
   ///
   /// In en, this message translates to:
-  /// **'Standard chat completion API URL, e.g. https://api.example.com/v1'**
+  /// **'Standard chat API or self-hosted service URL, e.g. https://api.example.com/v1'**
   String get aiCustomBaseUrlHelper;
 
   /// No description provided for @aiTextModelTitle.
@@ -16345,7 +16509,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLinkOpenAiAssistant.
   ///
   /// In en, this message translates to:
-  /// **'Open AI assistant'**
+  /// **'Launch AI assistant'**
   String get appLinkOpenAiAssistant;
 
   /// No description provided for @appLinkOpenManualBilling.
@@ -19135,7 +19299,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatStartModelSettings.
   ///
   /// In en, this message translates to:
-  /// **'Open AI service settings'**
+  /// **'Go to AI service settings'**
   String get aiChatStartModelSettings;
 
   /// No description provided for @aiChatStartLoadError.
@@ -19669,7 +19833,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubTokenSecurityNote.
   ///
   /// In en, this message translates to:
-  /// **'Stored locally on this device only. No write scopes required. Never synced to cloud, exported, or logged.'**
+  /// **'Read-only token with zero write scopes. Stored locally and synced with your account when BeeCount Cloud is enabled. Never exported or logged.'**
   String get githubTokenSecurityNote;
 
   /// No description provided for @githubTokenInvalidError.
@@ -19717,13 +19881,13 @@ abstract class AppLocalizations {
   /// No description provided for @githubBenefitReposTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ecosystem contributions'**
+  /// **'Core repo contributions'**
   String get githubBenefitReposTitle;
 
   /// No description provided for @githubBenefitReposValue.
   ///
   /// In en, this message translates to:
-  /// **'6 linked repos'**
+  /// **'3 core repos'**
   String get githubBenefitReposValue;
 
   /// No description provided for @githubBenefitDonationTitle.
@@ -19771,7 +19935,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubContributionsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ecosystem Contributions'**
+  /// **'Core Repository Contributions'**
   String get githubContributionsTitle;
 
   /// No description provided for @githubReposCoverage.
@@ -19801,7 +19965,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubContributionsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No commits, PRs, or issues found yet across BeeCount repositories.'**
+  /// **'No commits, PRs, or issues found yet across the 3 core BeeCount repositories.'**
   String get githubContributionsEmpty;
 
   /// No description provided for @githubDonationTitle.
@@ -19897,7 +20061,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubCurrentTokenLabel.
   ///
   /// In en, this message translates to:
-  /// **'Saved Token (Local Only)'**
+  /// **'Saved Read-Only Token (Cloud Sync)'**
   String get githubCurrentTokenLabel;
 
   /// No description provided for @githubUnbindAction.
@@ -19915,7 +20079,7 @@ abstract class AppLocalizations {
   /// No description provided for @githubUnbindMessage.
   ///
   /// In en, this message translates to:
-  /// **'This removes the locally saved token and resets any active community skins or honor decorations.'**
+  /// **'This removes the saved token from this device and BeeCount Cloud, and resets any active community skins or honor decorations.'**
   String get githubUnbindMessage;
 
   /// No description provided for @githubUnbindConfirm.
@@ -20071,13 +20235,13 @@ abstract class AppLocalizations {
   /// No description provided for @githubHonorRuleBuilder.
   ///
   /// In en, this message translates to:
-  /// **'≥1 commit or ≥1 merged PR across the 6 ecosystem repos (Issues excluded)'**
+  /// **'≥1 commit or ≥1 merged PR across the 3 core repos (Issues excluded)'**
   String get githubHonorRuleBuilder;
 
   /// No description provided for @githubHonorRuleCoreContributor.
   ///
   /// In en, this message translates to:
-  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 repos'**
+  /// **'≥5 merged PRs, ≥20 commits, or code across ≥2 core repos'**
   String get githubHonorRuleCoreContributor;
 
   /// No description provided for @githubHonorRuleSupporter.
@@ -20781,6 +20945,2892 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New {version}'**
   String updateAvailablePill(String version);
+
+  /// No description provided for @agentRecordNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'This transaction was not saved. Please try again.'**
+  String get agentRecordNotSaved;
+
+  /// No description provided for @aiCloudConsentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a cloud provider in AI Settings and consent to data sharing.'**
+  String get aiCloudConsentRequired;
+
+  /// No description provided for @aiOnDeviceProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device'**
+  String get aiOnDeviceProvider;
+
+  /// No description provided for @aiOnDeviceModelSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text model · about {size}'**
+  String aiOnDeviceModelSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Base model · about {size}'**
+  String aiOnDeviceBaseSize(String size);
+
+  /// No description provided for @aiOnDeviceBaseRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the base model pauses on-device text and image understanding. Download it again to resume.'**
+  String get aiOnDeviceBaseRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision extension'**
+  String get aiOnDeviceVisionTitle;
+
+  /// No description provided for @aiOnDeviceVisionSize.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} · requires the base model'**
+  String aiOnDeviceVisionSize(String size);
+
+  /// No description provided for @aiOnDeviceVisionNeedsBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the base model first.'**
+  String get aiOnDeviceVisionNeedsBase;
+
+  /// No description provided for @aiOnDeviceVisionDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download vision extension'**
+  String get aiOnDeviceVisionDownload;
+
+  /// No description provided for @aiOnDeviceVisionTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test image understanding'**
+  String get aiOnDeviceVisionTest;
+
+  /// No description provided for @aiOnDeviceVisionTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model recognized the sample image.'**
+  String get aiOnDeviceVisionTestPassed;
+
+  /// No description provided for @aiOnDeviceVisionRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove vision extension'**
+  String get aiOnDeviceVisionRemove;
+
+  /// No description provided for @aiOnDeviceVisionRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the vision extension pauses on-device image understanding. Download it again to resume.'**
+  String get aiOnDeviceVisionRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceVisionChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose On device under Image understanding to recognize bills offline.'**
+  String get aiOnDeviceVisionChooseHint;
+
+  /// No description provided for @aiOnDeviceVisionRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device image understanding is unavailable. Check the base model and vision extension in AI Settings, or choose another image provider.'**
+  String get aiOnDeviceVisionRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this image. Choose another image and try again.'**
+  String get aiOnDeviceInvalidImage;
+
+  /// No description provided for @aiOnDeviceSpeechSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model · about {size}'**
+  String aiOnDeviceSpeechSize(String size);
+
+  /// No description provided for @aiOnDeviceSpeechDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download speech model'**
+  String get aiOnDeviceSpeechDownload;
+
+  /// No description provided for @aiOnDeviceSpeechTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test speech to text'**
+  String get aiOnDeviceSpeechTest;
+
+  /// No description provided for @aiOnDeviceSpeechTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample transcript: {transcript}'**
+  String aiOnDeviceSpeechTestPassed(String transcript);
+
+  /// No description provided for @aiOnDeviceSpeechRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove speech model'**
+  String get aiOnDeviceSpeechRemove;
+
+  /// No description provided for @aiOnDeviceSpeechRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the speech model pauses on-device transcription. Download it again to resume.'**
+  String get aiOnDeviceSpeechRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceSpeechChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Speech to Text. Select On-device for Text Chat as well to record expenses entirely offline.'**
+  String get aiOnDeviceSpeechChooseHint;
+
+  /// No description provided for @aiOnDeviceSpeechRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device transcription is unavailable. Check the speech model in AI Settings or select another speech provider.'**
+  String get aiOnDeviceSpeechRecovery;
+
+  /// No description provided for @aiOnDeviceInvalidAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the recording. Please record a new clip.'**
+  String get aiOnDeviceInvalidAudio;
+
+  /// No description provided for @aiOnDevicePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Download required'**
+  String get aiOnDevicePending;
+
+  /// No description provided for @aiOnDeviceDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading model'**
+  String get aiOnDeviceDownloading;
+
+  /// No description provided for @aiOnDevicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Download paused'**
+  String get aiOnDevicePaused;
+
+  /// No description provided for @aiOnDeviceVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying model file'**
+  String get aiOnDeviceVerifying;
+
+  /// No description provided for @aiOnDeviceReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get aiOnDeviceReady;
+
+  /// No description provided for @aiOnDeviceDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download interrupted. Check your connection and try again.'**
+  String get aiOnDeviceDownloadFailed;
+
+  /// No description provided for @aiOnDeviceIntegrityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model verification failed. Download the model again.'**
+  String get aiOnDeviceIntegrityFailed;
+
+  /// No description provided for @aiOnDeviceStorageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t access the model. Check available storage and try again.'**
+  String get aiOnDeviceStorageFailed;
+
+  /// No description provided for @aiOnDeviceDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download model'**
+  String get aiOnDeviceDownload;
+
+  /// No description provided for @aiOnDeviceResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume download'**
+  String get aiOnDeviceResume;
+
+  /// No description provided for @aiOnDevicePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get aiOnDevicePause;
+
+  /// No description provided for @aiOnDeviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove model'**
+  String get aiOnDeviceRemove;
+
+  /// No description provided for @aiOnDeviceRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing the model frees storage. If you selected on-device, download it again to continue or choose another provider.'**
+  String get aiOnDeviceRemoveConfirm;
+
+  /// No description provided for @aiOnDeviceTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test model'**
+  String get aiOnDeviceTest;
+
+  /// No description provided for @aiOnDeviceTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed. The on-device model completed the sample tool call.'**
+  String get aiOnDeviceTestPassed;
+
+  /// No description provided for @aiOnDeviceDownloadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Once installed, the model can run text chat offline.'**
+  String get aiOnDeviceDownloadHint;
+
+  /// No description provided for @aiOnDeviceChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select On-device under Capability Binding → Text Chat to use this model in the AI assistant.'**
+  String get aiOnDeviceChooseHint;
+
+  /// No description provided for @aiOnDeviceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device models are unavailable on this device or app build.'**
+  String get aiOnDeviceUnsupported;
+
+  /// No description provided for @aiOnDeviceRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model is unavailable. Check the model in AI Settings or select another text provider.'**
+  String get aiOnDeviceRecovery;
+
+  /// No description provided for @aiOnDeviceContextTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is too long for the on-device model. Shorten your request or start a new chat.'**
+  String get aiOnDeviceContextTooLong;
+
+  /// No description provided for @aiOnDeviceTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model timed out. Try again.'**
+  String get aiOnDeviceTimedOut;
+
+  /// No description provided for @aiOnDeviceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The on-device model couldn\'t complete the request. Try again.'**
+  String get aiOnDeviceFailed;
+
+  /// No description provided for @aiOnDeviceSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Source'**
+  String get aiOnDeviceSourceTitle;
+
+  /// No description provided for @aiOnDeviceSourceRow.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · switches to the next site if one is unreachable'**
+  String aiOnDeviceSourceRow(String source);
+
+  /// No description provided for @aiOnDeviceSourceAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get aiOnDeviceSourceAutomatic;
+
+  /// No description provided for @aiOnDeviceSourceAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the site that worked last time'**
+  String get aiOnDeviceSourceAutomaticHint;
+
+  /// No description provided for @aiOnDeviceSourceModelScope.
+  ///
+  /// In en, this message translates to:
+  /// **'ModelScope'**
+  String get aiOnDeviceSourceModelScope;
+
+  /// No description provided for @aiOnDeviceSourceModelScopeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reachable from mainland China without a proxy'**
+  String get aiOnDeviceSourceModelScopeHint;
+
+  /// No description provided for @aiOnDeviceSourceHuggingFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Hugging Face'**
+  String get aiOnDeviceSourceHuggingFace;
+
+  /// No description provided for @aiOnDeviceSourceHuggingFaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the model authors publish the files'**
+  String get aiOnDeviceSourceHuggingFaceHint;
+
+  /// No description provided for @aiOnDeviceConnectingSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {source}…'**
+  String aiOnDeviceConnectingSource(String source);
+
+  /// No description provided for @aiOnDeviceDownloadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String aiOnDeviceDownloadSource(String source);
+
+  /// No description provided for @smartBillingGroupAiAndTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'AI & Tasks'**
+  String get smartBillingGroupAiAndTasks;
+
+  /// No description provided for @smartBillingGroupExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition & Saving'**
+  String get smartBillingGroupExecution;
+
+  /// No description provided for @smartBillingGroupAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'System Automation'**
+  String get smartBillingGroupAutomation;
+
+  /// No description provided for @smartBillingGroupPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping Preferences'**
+  String get smartBillingGroupPreferences;
+
+  /// No description provided for @smartBillingGroupGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage Guide'**
+  String get smartBillingGroupGuide;
+
+  /// No description provided for @smartBillingGuideAccordionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Trigger'**
+  String get smartBillingGuideAccordionTitle;
+
+  /// No description provided for @smartBillingGuideAccordionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press the bottom \"Add\" button for camera, gallery, or voice'**
+  String get smartBillingGuideAccordionSubtitle;
+
+  /// No description provided for @smartBillingBackgroundModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run silently in background'**
+  String get smartBillingBackgroundModeTitle;
+
+  /// No description provided for @smartBillingBackgroundModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Return immediately after picking media or speaking; get notified when done'**
+  String get smartBillingBackgroundModeDesc;
+
+  /// No description provided for @smartBillingReviewModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review before saving'**
+  String get smartBillingReviewModeTitle;
+
+  /// No description provided for @smartBillingReviewModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-save is on by default; enable to hold AI results in the Task Center for review'**
+  String get smartBillingReviewModeDesc;
+
+  /// No description provided for @smartBillingModeSummaryDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Foreground · Auto-save (default)\nWaits in a dialog and saves automatically; tap \"Background\" if it takes long.'**
+  String get smartBillingModeSummaryDefault;
+
+  /// No description provided for @smartBillingModeSummaryBgAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Background · Auto-save\nReturns immediately and saves in the background with a notification; errors stay retryable in Task Center.'**
+  String get smartBillingModeSummaryBgAuto;
+
+  /// No description provided for @smartBillingModeSummaryFgReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Foreground · Review before saving\nHolds recognized entries in the AI Task Center for review before writing to the ledger.'**
+  String get smartBillingModeSummaryFgReview;
+
+  /// No description provided for @smartBillingModeSummaryBgReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: Background · Review before saving\nNever blocks the UI; notifies you when ready to review receipts/transcripts and confirm in Task Center.'**
+  String get smartBillingModeSummaryBgReview;
+
+  /// No description provided for @smartBillingAiStatusEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get smartBillingAiStatusEnabled;
+
+  /// No description provided for @smartBillingAiStatusDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get smartBillingAiStatusDisabled;
+
+  /// No description provided for @smartBillingAutoStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get smartBillingAutoStatusOn;
+
+  /// No description provided for @smartBillingAutoStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get smartBillingAutoStatusOff;
+
+  /// No description provided for @aiTaskCenterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Task Center'**
+  String get aiTaskCenterTitle;
+
+  /// No description provided for @aiTaskCenterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background progress, pending confirmations, and 7-day history'**
+  String get aiTaskCenterSubtitle;
+
+  /// No description provided for @aiTaskBadgePending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to review'**
+  String aiTaskBadgePending(int count);
+
+  /// No description provided for @aiTaskBadgeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} running'**
+  String aiTaskBadgeRunning(int count);
+
+  /// No description provided for @aiTaskBadgeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String aiTaskBadgeFailed(int count);
+
+  /// No description provided for @aiTaskBadgeHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'7-day history'**
+  String get aiTaskBadgeHistory;
+
+  /// No description provided for @aiTaskTabPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiTaskTabPending;
+
+  /// No description provided for @aiTaskTabRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get aiTaskTabRunning;
+
+  /// No description provided for @aiTaskTabAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get aiTaskTabAnomaly;
+
+  /// No description provided for @aiTaskTabDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get aiTaskTabDone;
+
+  /// No description provided for @aiTaskHomeBannerPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI bill(s) to confirm'**
+  String aiTaskHomeBannerPendingTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerPendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to check receipt or transcript and save'**
+  String get aiTaskHomeBannerPendingDetail;
+
+  /// No description provided for @aiTaskHomeBannerPendingWithRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{runningCount} more running in background'**
+  String aiTaskHomeBannerPendingWithRunning(int runningCount);
+
+  /// No description provided for @aiTaskHomeBannerRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI recognizing in background ({count})'**
+  String aiTaskHomeBannerRunningTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerRunningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · You can keep using the app'**
+  String aiTaskHomeBannerRunningDetail(String source);
+
+  /// No description provided for @aiTaskHomeBannerFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI task(s) need attention'**
+  String aiTaskHomeBannerFailedTitle(int count);
+
+  /// No description provided for @aiTaskHomeBannerFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry or record manually with the original receipt'**
+  String get aiTaskHomeBannerFailedDetail;
+
+  /// No description provided for @aiTaskHomeBannerGoReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiTaskHomeBannerGoReview;
+
+  /// No description provided for @aiTaskHomeBannerView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get aiTaskHomeBannerView;
+
+  /// No description provided for @aiTaskSourceImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get aiTaskSourceImage;
+
+  /// No description provided for @aiTaskSourceCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get aiTaskSourceCamera;
+
+  /// No description provided for @aiTaskSourceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get aiTaskSourceVoice;
+
+  /// No description provided for @aiTaskSourceScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot'**
+  String get aiTaskSourceScreenshot;
+
+  /// No description provided for @aiTaskSourceShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Image'**
+  String get aiTaskSourceShare;
+
+  /// No description provided for @aiTaskSourceShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut'**
+  String get aiTaskSourceShortcut;
+
+  /// No description provided for @aiTaskStageQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued ({ahead} ahead)'**
+  String aiTaskStageQueued(int ahead);
+
+  /// No description provided for @aiTaskStagePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing input…'**
+  String get aiTaskStagePreparing;
+
+  /// No description provided for @aiTaskStageTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing audio…'**
+  String get aiTaskStageTranscribing;
+
+  /// No description provided for @aiTaskStageInferring.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting bill details…'**
+  String get aiTaskStageInferring;
+
+  /// No description provided for @aiTaskStageMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching category & account…'**
+  String get aiTaskStageMatching;
+
+  /// No description provided for @aiTaskRunningHintReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Results will wait in Review; you can leave this page'**
+  String get aiTaskRunningHintReview;
+
+  /// No description provided for @aiTaskRunningHintAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Will auto-save and notify you; you can leave this page'**
+  String get aiTaskRunningHintAuto;
+
+  /// No description provided for @aiTaskQueueSerialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs serially to keep device memory safe'**
+  String get aiTaskQueueSerialHint;
+
+  /// No description provided for @aiTaskEvidenceImageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original receipt saved locally'**
+  String get aiTaskEvidenceImageTitle;
+
+  /// No description provided for @aiTaskEvidenceImageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to inspect · Attached automatically on save'**
+  String get aiTaskEvidenceImageSubtitle;
+
+  /// No description provided for @aiTaskEvidenceImageNoAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to inspect original image'**
+  String get aiTaskEvidenceImageNoAttach;
+
+  /// No description provided for @aiTaskEvidenceVoiceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice transcript · Verify before saving'**
+  String get aiTaskEvidenceVoiceSubtitle;
+
+  /// No description provided for @aiTaskEvidenceTextSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original shortcut text'**
+  String get aiTaskEvidenceTextSubtitle;
+
+  /// No description provided for @aiTaskWarningFallbackCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback category'**
+  String get aiTaskWarningFallbackCategory;
+
+  /// No description provided for @aiTaskWarningMissingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'No account matched'**
+  String get aiTaskWarningMissingAccount;
+
+  /// No description provided for @aiTaskWarningMissingRate.
+  ///
+  /// In en, this message translates to:
+  /// **'No local FX rate (1:1)'**
+  String get aiTaskWarningMissingRate;
+
+  /// No description provided for @aiTaskWarningPossibleDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicate'**
+  String get aiTaskWarningPossibleDuplicate;
+
+  /// No description provided for @aiTaskWarningLedgerMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Target ledger removed — please edit'**
+  String get aiTaskWarningLedgerMissing;
+
+  /// No description provided for @aiTaskActionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get aiTaskActionConfirm;
+
+  /// No description provided for @aiTaskActionConfirmSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm ({count})'**
+  String aiTaskActionConfirmSelected(int count);
+
+  /// No description provided for @aiTaskActionConfirmAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm All'**
+  String get aiTaskActionConfirmAll;
+
+  /// No description provided for @aiTaskActionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get aiTaskActionEdit;
+
+  /// No description provided for @aiTaskActionDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get aiTaskActionDiscard;
+
+  /// No description provided for @aiTaskActionDiscardGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore All'**
+  String get aiTaskActionDiscardGroup;
+
+  /// No description provided for @aiTaskActionCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get aiTaskActionCancel;
+
+  /// No description provided for @aiTaskActionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get aiTaskActionRetry;
+
+  /// No description provided for @aiTaskActionManualBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Manually'**
+  String get aiTaskActionManualBook;
+
+  /// No description provided for @aiTaskActionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get aiTaskActionDelete;
+
+  /// No description provided for @aiTaskActionClearDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get aiTaskActionClearDone;
+
+  /// No description provided for @aiTaskActionMoveToBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in Background'**
+  String get aiTaskActionMoveToBackground;
+
+  /// No description provided for @aiTaskActionViewOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'View Image'**
+  String get aiTaskActionViewOriginal;
+
+  /// No description provided for @aiTaskBatchSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected to confirm'**
+  String aiTaskBatchSummary(int count);
+
+  /// No description provided for @aiTaskBatchSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves to ledger and syncs immediately'**
+  String get aiTaskBatchSub;
+
+  /// No description provided for @aiTaskConfirmAllDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm all pending bills?'**
+  String get aiTaskConfirmAllDialogTitle;
+
+  /// No description provided for @aiTaskConfirmAllDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending draft(s) will be written to your ledger and synced.'**
+  String aiTaskConfirmAllDialogBody(int count);
+
+  /// No description provided for @aiTaskStatusFailedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiTaskStatusFailedBadge;
+
+  /// No description provided for @aiTaskStatusNoBillBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'No bill detected'**
+  String get aiTaskStatusNoBillBadge;
+
+  /// No description provided for @aiTaskStatusConfirmedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get aiTaskStatusConfirmedBadge;
+
+  /// No description provided for @aiTaskStatusAutoBookedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-saved'**
+  String get aiTaskStatusAutoBookedBadge;
+
+  /// No description provided for @aiTaskStatusDiscardedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored'**
+  String get aiTaskStatusDiscardedBadge;
+
+  /// No description provided for @aiTaskStatusCancelledBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get aiTaskStatusCancelledBadge;
+
+  /// No description provided for @aiTaskNoBillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid payment bill was detected in this input'**
+  String get aiTaskNoBillReason;
+
+  /// No description provided for @aiTaskDoneRetentionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept locally for 7 days, then cleaned automatically'**
+  String get aiTaskDoneRetentionHint;
+
+  /// No description provided for @aiTaskBookedBills.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions saved · {count}'**
+  String aiTaskBookedBills(int count);
+
+  /// No description provided for @aiTaskEmptyPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to review'**
+  String get aiTaskEmptyPendingTitle;
+
+  /// No description provided for @aiTaskEmptyPendingDescReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognized AI drafts will appear here for quick confirmation or editing.'**
+  String get aiTaskEmptyPendingDescReview;
+
+  /// No description provided for @aiTaskEmptyPendingDescAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-save mode is active. Enable \"Review before saving\" in Smart Billing to hold results here.'**
+  String get aiTaskEmptyPendingDescAuto;
+
+  /// No description provided for @aiTaskEmptyRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No active recognition tasks'**
+  String get aiTaskEmptyRunningTitle;
+
+  /// No description provided for @aiTaskEmptyRunningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \"Run silently in background\" to queue image or voice recognition without blocking the UI.'**
+  String get aiTaskEmptyRunningDesc;
+
+  /// No description provided for @aiTaskEmptyAnomalyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No issues'**
+  String get aiTaskEmptyAnomalyTitle;
+
+  /// No description provided for @aiTaskEmptyAnomalyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed-out, failed, or unrecognized items stay here so you can retry or record manually.'**
+  String get aiTaskEmptyAnomalyDesc;
+
+  /// No description provided for @aiTaskEmptyDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No history in the last 7 days'**
+  String get aiTaskEmptyDoneTitle;
+
+  /// No description provided for @aiTaskEmptyDoneDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed, auto-saved, and ignored tasks are kept locally for 7 days.'**
+  String get aiTaskEmptyDoneDesc;
+
+  /// No description provided for @aiTaskToastQueuedReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued in background; results will wait for review'**
+  String get aiTaskToastQueuedReview;
+
+  /// No description provided for @aiTaskToastQueuedAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued in background; will auto-save and notify you'**
+  String get aiTaskToastQueuedAuto;
+
+  /// No description provided for @aiTaskToastConfirmedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} bill(s)'**
+  String aiTaskToastConfirmedCount(int count);
+
+  /// No description provided for @aiTaskToastConfirmedPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {confirmed}, skipped {skipped} needing attention'**
+  String aiTaskToastConfirmedPartial(int confirmed, int skipped);
+
+  /// No description provided for @aiTaskToastDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored and cleaned staged media'**
+  String get aiTaskToastDiscarded;
+
+  /// No description provided for @aiTaskToastRetried.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-queued for recognition'**
+  String get aiTaskToastRetried;
+
+  /// No description provided for @aiTaskToastRetryMediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original media is no longer available'**
+  String get aiTaskToastRetryMediaMissing;
+
+  /// No description provided for @aiTaskToastCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition task cancelled'**
+  String get aiTaskToastCancelled;
+
+  /// No description provided for @aiTaskToastDoneCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'History cleared'**
+  String get aiTaskToastDoneCleared;
+
+  /// No description provided for @aiTaskToastPendingReady.
+  ///
+  /// In en, this message translates to:
+  /// **'AI finished: {count} bill(s) ready to review'**
+  String aiTaskToastPendingReady(int count);
+
+  /// No description provided for @aiTaskToastAutoBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-saved in background: {amount}'**
+  String aiTaskToastAutoBooked(String amount);
+
+  /// No description provided for @aiTaskToastFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Background recognition failed; retry in Task Center'**
+  String get aiTaskToastFailed;
+
+  /// No description provided for @aiTaskEditorBannerVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript: {text}'**
+  String aiTaskEditorBannerVoice(String text);
+
+  /// No description provided for @aiTaskEditorBannerImage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} receipt attached automatically on save'**
+  String aiTaskEditorBannerImage(String source);
+
+  /// No description provided for @aiTaskEditorBannerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Source text: {text}'**
+  String aiTaskEditorBannerText(String text);
+
+  /// No description provided for @aiTaskNotifyChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Recognition Tasks'**
+  String get aiTaskNotifyChannelName;
+
+  /// No description provided for @aiTaskNotifyChannelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Background AI progress, pending reviews, and auto-book results'**
+  String get aiTaskNotifyChannelDesc;
+
+  /// No description provided for @aiTaskBgServiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'BeeCount is recognizing bills'**
+  String get aiTaskBgServiceTitle;
+
+  /// No description provided for @aiTaskBgServiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} task(s) remaining in background queue'**
+  String aiTaskBgServiceBody(int count);
+
+  /// No description provided for @aiTaskNotifyPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} AI bill(s) to confirm'**
+  String aiTaskNotifyPendingTitle(int count);
+
+  /// No description provided for @aiTaskNotifyPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} · {note}. Tap to review in Task Center'**
+  String aiTaskNotifyPendingBody(String amount, String note);
+
+  /// No description provided for @aiTaskNotifyTapToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to review in AI Task Center'**
+  String get aiTaskNotifyTapToReview;
+
+  /// No description provided for @aiTaskNotifyIosPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background recognition paused'**
+  String get aiTaskNotifyIosPausedTitle;
+
+  /// No description provided for @aiTaskNotifyIosPausedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open BeeCount to automatically resume remaining AI tasks'**
+  String get aiTaskNotifyIosPausedBody;
+
+  /// No description provided for @aiTaskErrorInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted while the app was closed. Tap Retry to run again.'**
+  String get aiTaskErrorInterrupted;
+
+  /// No description provided for @aiTaskErrorMediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original image or audio file is missing'**
+  String get aiTaskErrorMediaMissing;
+
+  /// No description provided for @aiTaskAccountUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'No account'**
+  String get aiTaskAccountUnmatched;
+
+  /// No description provided for @storageAiTaskCache.
+  ///
+  /// In en, this message translates to:
+  /// **'AI task cache'**
+  String get storageAiTaskCache;
+
+  /// No description provided for @storageClearAiTaskCacheMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears finished or expired AI task files ({size}). Active and pending tasks are kept safe.'**
+  String storageClearAiTaskCacheMessage(String size);
+
+  /// No description provided for @accountTypeDeposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Deposit'**
+  String get accountTypeDeposit;
+
+  /// No description provided for @loanOverpayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Loan Overpayment'**
+  String get loanOverpayment;
+
+  /// No description provided for @accountGroupDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Funds'**
+  String get accountGroupDaily;
+
+  /// No description provided for @accountGroupLiability.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit & Debt'**
+  String get accountGroupLiability;
+
+  /// No description provided for @accountGroupInvestment.
+  ///
+  /// In en, this message translates to:
+  /// **'Investments & Savings'**
+  String get accountGroupInvestment;
+
+  /// No description provided for @accountGroupFixedReceivable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed & Receivable'**
+  String get accountGroupFixedReceivable;
+
+  /// No description provided for @accountExcludeFromTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from total assets'**
+  String get accountExcludeFromTotal;
+
+  /// No description provided for @accountExcludeFromTotalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded from net worth, total assets/liabilities, composition, and trends. Recording and transfers still work.'**
+  String get accountExcludeFromTotalDesc;
+
+  /// No description provided for @accountExcludedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get accountExcludedTag;
+
+  /// No description provided for @accountExcludedSummaryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} account(s) excluded from net worth'**
+  String accountExcludedSummaryCount(int count);
+
+  /// No description provided for @accountGroupHasExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains excluded'**
+  String get accountGroupHasExcluded;
+
+  /// No description provided for @accountMoreAccountsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'More +{count}'**
+  String accountMoreAccountsCount(int count);
+
+  /// No description provided for @accountGroupCollapsedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapsed by default'**
+  String get accountGroupCollapsedHint;
+
+  /// No description provided for @accountReconcileUpdateMarketValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Value'**
+  String get accountReconcileUpdateMarketValue;
+
+  /// No description provided for @accountReconcileUpdateValuation.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Valuation'**
+  String get accountReconcileUpdateValuation;
+
+  /// No description provided for @accountReconcileUpdateDebt.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Debt'**
+  String get accountReconcileUpdateDebt;
+
+  /// No description provided for @accountReconcileAdjustBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconcile'**
+  String get accountReconcileAdjustBalance;
+
+  /// No description provided for @accountReconcileActionRepay.
+  ///
+  /// In en, this message translates to:
+  /// **'Repay / Transfer'**
+  String get accountReconcileActionRepay;
+
+  /// No description provided for @accountReconcileActionCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect / Lend'**
+  String get accountReconcileActionCollect;
+
+  /// No description provided for @accountReconcileTargetLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger: {name}'**
+  String accountReconcileTargetLedger(String name);
+
+  /// No description provided for @accountReconcileSelectLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Record adjustment in ledger'**
+  String get accountReconcileSelectLedger;
+
+  /// No description provided for @accountReconcileCategoryChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {name}'**
+  String accountReconcileCategoryChip(String name);
+
+  /// No description provided for @accountReconcileExcludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from income/expense'**
+  String get accountReconcileExcludeStats;
+
+  /// No description provided for @accountReconcileExcludeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from budget'**
+  String get accountReconcileExcludeBudget;
+
+  /// No description provided for @accountReconcileLoanInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter remaining debt as a positive amount (stored internally as a liability).'**
+  String get accountReconcileLoanInputHint;
+
+  /// No description provided for @accountReconcileLoanOverpayNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This loan now has a positive balance ({amount}), counted as an asset without offsetting other liabilities.'**
+  String accountReconcileLoanOverpayNotice(String amount);
+
+  /// No description provided for @accountBalanceAdjustmentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance adjustment: {oldBalance} → {newBalance}'**
+  String accountBalanceAdjustmentNote(String oldBalance, String newBalance);
+
+  /// No description provided for @accountTypeSwitchAssetOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset types can be freely switched; cross-switching with liability types is disabled.'**
+  String get accountTypeSwitchAssetOnlyHint;
+
+  /// No description provided for @accountTypeSwitchLiabilityOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Liability types cannot switch directly to asset types.'**
+  String get accountTypeSwitchLiabilityOnlyHint;
+
+  /// No description provided for @accountLegacyFlowBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade check: {count} historical transaction(s) detected ({delta})'**
+  String accountLegacyFlowBannerTitle(int count, String delta);
+
+  /// No description provided for @accountLegacyFlowBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud sync is active, so opening balance was not modified silently. Choose how to reconcile this former valuation account:'**
+  String get accountLegacyFlowBannerBody;
+
+  /// No description provided for @accountLegacyFlowKeepOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {amount}'**
+  String accountLegacyFlowKeepOld(String amount);
+
+  /// No description provided for @accountLegacyFlowRecalc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use flows ({amount})'**
+  String accountLegacyFlowRecalc(String amount);
+
+  /// No description provided for @accountSharedBalanceHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared account'**
+  String get accountSharedBalanceHidden;
+
+  /// No description provided for @accountReconcileCreateDescExcludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction for audit history, excluded from income/expense and budget statistics.'**
+  String accountReconcileCreateDescExcludeBoth(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, excluded from income/expense statistics but included in budgets.'**
+  String accountReconcileCreateDescExcludeStats(String category);
+
+  /// No description provided for @accountReconcileCreateDescExcludeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense statistics but excluded from budgets.'**
+  String accountReconcileCreateDescExcludeBudget(String category);
+
+  /// No description provided for @accountReconcileCreateDescIncludeBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Also records a \"{category}\" transaction, included in income/expense and budget statistics.'**
+  String accountReconcileCreateDescIncludeBoth(String category);
+
+  /// No description provided for @accountReconcileNoWritableLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Only balance-only updates are supported until you create a personal ledger.'**
+  String get accountReconcileNoWritableLedgerHint;
+
+  /// No description provided for @accountDetailNoOwnedLedgerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No owned ledger available. Please create a personal ledger before recording transactions for this account.'**
+  String get accountDetailNoOwnedLedgerHint;
+
+  /// No description provided for @accountIncludedInNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in net worth, total assets/liabilities, composition, and net worth trends.'**
+  String get accountIncludedInNetWorth;
+
+  /// No description provided for @v4AssetsHiddenAllExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden accounts below are excluded from net worth.'**
+  String get v4AssetsHiddenAllExcluded;
+
+  /// No description provided for @v4AssetsHiddenPartialIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden accounts not marked as excluded remain included in net worth.'**
+  String get v4AssetsHiddenPartialIncluded;
+
+  /// No description provided for @widgetGuideExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show steps'**
+  String get widgetGuideExpand;
+
+  /// No description provided for @widgetGuideCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get widgetGuideCollapse;
+
+  /// No description provided for @widgetAndroidRomTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi HyperOS / MIUI tip: if BeeCount is not on the first tab, tap \"All\" at top-right and scroll to \"Android widgets\".'**
+  String get widgetAndroidRomTip;
+
+  /// No description provided for @widgetCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get widgetCategoryAll;
+
+  /// No description provided for @widgetCategoryFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash Flow'**
+  String get widgetCategoryFlow;
+
+  /// No description provided for @widgetCategoryAsset.
+  ///
+  /// In en, this message translates to:
+  /// **'Assets & Budget'**
+  String get widgetCategoryAsset;
+
+  /// No description provided for @widgetCategoryHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick & Habits'**
+  String get widgetCategoryHabit;
+
+  /// No description provided for @widgetHotzoneGlance.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap left for expense · right for income'**
+  String get widgetHotzoneGlance;
+
+  /// No description provided for @widgetHotzoneQuickAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap card to add an expense'**
+  String get widgetHotzoneQuickAdd;
+
+  /// No description provided for @widgetHotzoneDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap top for details · bottom button to add'**
+  String get widgetHotzoneDashboard;
+
+  /// No description provided for @widgetHotzoneNetWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open assets overview'**
+  String get widgetHotzoneNetWorth;
+
+  /// No description provided for @widgetHotzoneBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open budget details'**
+  String get widgetHotzoneBudget;
+
+  /// No description provided for @widgetHotzoneRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view transactions'**
+  String get widgetHotzoneRecent;
+
+  /// No description provided for @widgetHotzoneRhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view insights'**
+  String get widgetHotzoneRhythm;
+
+  /// No description provided for @widgetHotzoneBeeTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record and light today\'s hex'**
+  String get widgetHotzoneBeeTrail;
+
+  /// No description provided for @widgetStageWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get widgetStageWallpaper;
+
+  /// No description provided for @widgetStageWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get widgetStageWhite;
+
+  /// No description provided for @widgetGridLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid {grid}'**
+  String widgetGridLabel(String grid);
+
+  /// No description provided for @widgetRhythmLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get widgetRhythmLess;
+
+  /// No description provided for @widgetRhythmMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get widgetRhythmMore;
+
+  /// No description provided for @widgetBeeTrailActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get widgetBeeTrailActive;
+
+  /// No description provided for @widgetRecentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count}'**
+  String widgetRecentCount(int count);
+
+  /// No description provided for @widgetBudgetDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String widgetBudgetDaysLeft(int days);
+
+  /// No description provided for @assetCompositionByType.
+  ///
+  /// In en, this message translates to:
+  /// **'By type'**
+  String get assetCompositionByType;
+
+  /// No description provided for @assetCompositionByGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'By group'**
+  String get assetCompositionByGroup;
+
+  /// No description provided for @assetCompositionOtherCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Other ({count})'**
+  String assetCompositionOtherCount(int count);
+
+  /// No description provided for @assetCompositionGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} groups'**
+  String assetCompositionGroupCount(int count);
+
+  /// No description provided for @aiTaskHomeBannerPendingWithAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'{anomalyCount} issue(s) also need attention · Tap to review'**
+  String aiTaskHomeBannerPendingWithAnomaly(int anomalyCount);
+
+  /// No description provided for @aiTaskBadgePendingAndAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'{pendingCount} pending · {anomalyCount} issue(s)'**
+  String aiTaskBadgePendingAndAnomaly(int pendingCount, int anomalyCount);
+
+  /// No description provided for @aiOnDeviceTestStatusPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get aiOnDeviceTestStatusPassed;
+
+  /// No description provided for @aiOnDeviceTestStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiOnDeviceTestStatusFailed;
+
+  /// No description provided for @aiOnDeviceTestInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Input'**
+  String get aiOnDeviceTestInputLabel;
+
+  /// No description provided for @aiOnDeviceTestOutputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Output'**
+  String get aiOnDeviceTestOutputLabel;
+
+  /// No description provided for @aiOnDeviceTestExpectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {expected}'**
+  String aiOnDeviceTestExpectedHint(String expected);
+
+  /// No description provided for @aiOnDeviceSpeechTestInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in Chinese sample audio ({sample})'**
+  String aiOnDeviceSpeechTestInput(String sample);
+
+  /// No description provided for @aiOnDeviceVisionTestImageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'224×224 solid color test image'**
+  String get aiOnDeviceVisionTestImageLabel;
+
+  /// No description provided for @accountReconcileLedgerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Ledger'**
+  String get accountReconcileLedgerLabel;
+
+  /// No description provided for @accountReconcileCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustment Category'**
+  String get accountReconcileCategoryLabel;
+
+  /// No description provided for @accountReconcileSelectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Adjustment Category'**
+  String get accountReconcileSelectCategory;
+
+  /// No description provided for @aiSceneSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Models by Scenario'**
+  String get aiSceneSectionTitle;
+
+  /// No description provided for @aiSceneChat.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Chat'**
+  String get aiSceneChat;
+
+  /// No description provided for @aiSceneTextBookkeeping.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Bookkeeping'**
+  String get aiSceneTextBookkeeping;
+
+  /// No description provided for @aiSceneImageBookkeeping.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Bookkeeping'**
+  String get aiSceneImageBookkeeping;
+
+  /// No description provided for @aiSceneSpeechToText.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech to Text'**
+  String get aiSceneSpeechToText;
+
+  /// No description provided for @aiRouteLocalTag.
+  ///
+  /// In en, this message translates to:
+  /// **'On-Device'**
+  String get aiRouteLocalTag;
+
+  /// No description provided for @aiRouteCloudTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get aiRouteCloudTag;
+
+  /// No description provided for @aiSpeechPipelineAllLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech is transcribed and then parsed by the text bookkeeping model—both steps run on-device.'**
+  String get aiSpeechPipelineAllLocalNote;
+
+  /// No description provided for @aiSpeechPipelineMixedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech is transcribed via {speechTarget}, then bills are extracted via {textTarget}.'**
+  String aiSpeechPipelineMixedNote(String speechTarget, String textTarget);
+
+  /// No description provided for @aiSettingsTaskCenterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Task Center'**
+  String get aiSettingsTaskCenterTitle;
+
+  /// No description provided for @aiSettingsTaskCenterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View bookkeeping tasks and chat progress'**
+  String get aiSettingsTaskCenterSubtitle;
+
+  /// No description provided for @aiSettingsTaskCenterActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conversation(s) need attention'**
+  String aiSettingsTaskCenterActiveCount(int count);
+
+  /// No description provided for @aiSettingsProviderManageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover models and test connections'**
+  String get aiSettingsProviderManageSubtitle;
+
+  /// No description provided for @aiSettingsProviderConfiguredCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} configured'**
+  String aiSettingsProviderConfiguredCount(int count);
+
+  /// No description provided for @aiScenePickerChatNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger queries require tool calling. On-device models may respond more slowly.'**
+  String get aiScenePickerChatNote;
+
+  /// No description provided for @aiScenePickerTextNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for quick text bookkeeping, notifications, and bill extraction after transcription.'**
+  String get aiScenePickerTextNote;
+
+  /// No description provided for @aiScenePickerVisionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for gallery, camera, and screenshot recognition.'**
+  String get aiScenePickerVisionNote;
+
+  /// No description provided for @aiScenePickerSpeechNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribed text is then passed to Text Bookkeeping for bill extraction.'**
+  String get aiScenePickerSpeechNote;
+
+  /// No description provided for @aiSceneManageProvidersAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Providers & Models'**
+  String get aiSceneManageProvidersAction;
+
+  /// No description provided for @aiSceneModelCapLedgerTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger Tools'**
+  String get aiSceneModelCapLedgerTools;
+
+  /// No description provided for @aiSceneModelCapThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustable Thinking'**
+  String get aiSceneModelCapThinking;
+
+  /// No description provided for @aiSceneModelCapUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Capabilities Unverified'**
+  String get aiSceneModelCapUnverified;
+
+  /// No description provided for @aiSceneModelCapChatOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat only, no ledger queries'**
+  String get aiSceneModelCapChatOnly;
+
+  /// No description provided for @aiSceneModelSelectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{scene} set to {model}'**
+  String aiSceneModelSelectedToast(String scene, String model);
+
+  /// No description provided for @aiSceneConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {provider} for {scene}?'**
+  String aiSceneConsentTitle(String provider, String scene);
+
+  /// No description provided for @aiSceneConsentChatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your questions and the ledger data needed to answer them will be sent to this provider. Data is processed by this provider and may incur charges.'**
+  String get aiSceneConsentChatBody;
+
+  /// No description provided for @aiSceneConsentTextBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Text to be extracted—including transcribed speech—will be sent to this provider. Data is processed by this provider and may incur charges.'**
+  String get aiSceneConsentTextBody;
+
+  /// No description provided for @aiSceneConsentVisionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Images selected for recognition will be sent and may contain personal information. Data is processed by this provider and may incur charges.'**
+  String get aiSceneConsentVisionBody;
+
+  /// No description provided for @aiSceneConsentSpeechBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio recordings for transcription will be sent to this provider. Data is processed by this provider and may incur charges.'**
+  String get aiSceneConsentSpeechBody;
+
+  /// No description provided for @aiSceneConsentIncludeHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Include existing conversation'**
+  String get aiSceneConsentIncludeHistoryTitle;
+
+  /// No description provided for @aiSceneConsentIncludeHistorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, starts a fresh context from this message'**
+  String get aiSceneConsentIncludeHistorySubtitle;
+
+  /// No description provided for @aiSceneConsentNoFallbackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Will not automatically fall back to another provider. Declining keeps your current setting.'**
+  String get aiSceneConsentNoFallbackNote;
+
+  /// No description provided for @aiSceneConsentAgreeUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree & Use'**
+  String get aiSceneConsentAgreeUse;
+
+  /// No description provided for @aiSceneConsentAllowOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Once'**
+  String get aiSceneConsentAllowOnce;
+
+  /// No description provided for @aiProviderManageIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Save multiple models under one provider and assign them by scenario.'**
+  String get aiProviderManageIntro;
+
+  /// No description provided for @aiProviderConfiguredSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured · {count}'**
+  String aiProviderConfiguredSection(int count);
+
+  /// No description provided for @aiProviderBuiltInSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get aiProviderBuiltInSection;
+
+  /// No description provided for @aiProviderModelsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} model(s)'**
+  String aiProviderModelsCount(int count);
+
+  /// No description provided for @aiProviderUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned'**
+  String get aiProviderUnassigned;
+
+  /// No description provided for @aiProviderGoConfigure.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure'**
+  String get aiProviderGoConfigure;
+
+  /// No description provided for @aiProviderAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Provider'**
+  String get aiProviderAddAction;
+
+  /// No description provided for @aiProviderPostAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'After adding a provider, assign a scenario before it is used for chat or bookkeeping.'**
+  String get aiProviderPostAddNote;
+
+  /// No description provided for @aiProviderHelpAction.
+  ///
+  /// In en, this message translates to:
+  /// **'How to configure a provider'**
+  String get aiProviderHelpAction;
+
+  /// No description provided for @aiProviderHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to Configure a Provider'**
+  String get aiProviderHelpTitle;
+
+  /// No description provided for @aiProviderHelpStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Provider'**
+  String get aiProviderHelpStep1Title;
+
+  /// No description provided for @aiProviderHelpStep1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a built-in template or enter the endpoint URL of your self-hosted service.'**
+  String get aiProviderHelpStep1Body;
+
+  /// No description provided for @aiProviderHelpStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter API Key'**
+  String get aiProviderHelpStep2Title;
+
+  /// No description provided for @aiProviderHelpStep2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Get an API Key from your chosen platform, verify the URL, and test the connection.'**
+  String get aiProviderHelpStep2Body;
+
+  /// No description provided for @aiProviderHelpStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover & Test Models'**
+  String get aiProviderHelpStep3Title;
+
+  /// No description provided for @aiProviderHelpStep3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by capability. For ledger queries, pick a model that supports tool calling.'**
+  String get aiProviderHelpStep3Body;
+
+  /// No description provided for @aiProviderHelpStep4Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Scenarios'**
+  String get aiProviderHelpStep4Title;
+
+  /// No description provided for @aiProviderHelpStep4Body.
+  ///
+  /// In en, this message translates to:
+  /// **'After saving, assign models separately for chat and the three bookkeeping scenarios.'**
+  String get aiProviderHelpStep4Body;
+
+  /// No description provided for @aiProviderHelpPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection tests never send ledger data. Review what will be shared before using a cloud model.'**
+  String get aiProviderHelpPrivacyNote;
+
+  /// No description provided for @aiProviderLegacyBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A legacy configuration is unavailable'**
+  String get aiProviderLegacyBannerTitle;
+
+  /// No description provided for @aiProviderLegacyBannerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original settings kept; no requests were sent'**
+  String get aiProviderLegacyBannerSubtitle;
+
+  /// No description provided for @aiProviderLegacyDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy Configuration Unavailable'**
+  String get aiProviderLegacyDialogTitle;
+
+  /// No description provided for @aiProviderLegacyDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This service is unavailable in the current version. Your original configuration and chat history are preserved, no requests were made, and no provider was switched automatically.'**
+  String get aiProviderLegacyDialogBody;
+
+  /// No description provided for @aiProviderLegacyChooseOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Another Model'**
+  String get aiProviderLegacyChooseOther;
+
+  /// No description provided for @aiProviderLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Provider'**
+  String get aiProviderLibraryTitle;
+
+  /// No description provided for @aiProviderLibrarySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, e.g. Qwen, Kimi'**
+  String get aiProviderLibrarySearchHint;
+
+  /// No description provided for @aiProviderCustomName.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Provider'**
+  String get aiProviderCustomName;
+
+  /// No description provided for @aiProviderCustomSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard chat API or self-hosted service'**
+  String get aiProviderCustomSubtitle;
+
+  /// No description provided for @aiProviderPresetSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in Templates · {count}'**
+  String aiProviderPresetSection(int count);
+
+  /// No description provided for @aiProviderSectionDomestic.
+  ///
+  /// In en, this message translates to:
+  /// **'Domestic Providers'**
+  String get aiProviderSectionDomestic;
+
+  /// No description provided for @aiProviderSectionInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International Providers'**
+  String get aiProviderSectionInternational;
+
+  /// No description provided for @aiProviderAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get aiProviderAlreadyAdded;
+
+  /// No description provided for @aiProviderNoMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching templates'**
+  String get aiProviderNoMatchTitle;
+
+  /// No description provided for @aiProviderNoMatchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Custom Provider below instead'**
+  String get aiProviderNoMatchSubtitle;
+
+  /// No description provided for @aiProviderTemplateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates prefill endpoint URLs only and do not include API keys or free quotas.'**
+  String get aiProviderTemplateNote;
+
+  /// No description provided for @aiProviderTextModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter text model ID'**
+  String get aiProviderTextModelHint;
+
+  /// No description provided for @aiProviderVisionModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter image model ID'**
+  String get aiProviderVisionModelHint;
+
+  /// No description provided for @aiProviderSpeechModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter speech model ID'**
+  String get aiProviderSpeechModelHint;
+
+  /// No description provided for @aiProviderTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get aiProviderTestConnection;
+
+  /// No description provided for @aiProviderTestingConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing…'**
+  String get aiProviderTestingConnection;
+
+  /// No description provided for @aiProviderConnectSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected. You can now discover and test models.'**
+  String get aiProviderConnectSuccess;
+
+  /// No description provided for @aiProviderConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed. Check the endpoint URL, API key, or network.'**
+  String get aiProviderConnectFailed;
+
+  /// No description provided for @aiProviderSyntheticTestNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection tests send a synthetic request (small usage fee may apply) and never send ledger data.'**
+  String get aiProviderSyntheticTestNote;
+
+  /// No description provided for @aiProviderSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Provider Management'**
+  String get aiProviderSavedTitle;
+
+  /// No description provided for @aiProviderSavedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} model(s). Scenario assignments are unchanged.'**
+  String aiProviderSavedSummary(int count);
+
+  /// No description provided for @aiProviderAssignLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Later'**
+  String get aiProviderAssignLater;
+
+  /// No description provided for @aiProviderChooseUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Scenarios'**
+  String get aiProviderChooseUsage;
+
+  /// No description provided for @aiProviderInUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Model In Use'**
+  String get aiProviderInUseTitle;
+
+  /// No description provided for @aiProviderInUseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Reassign the scenario in AI Assistant first. Removing a model will never automatically redirect data to another provider.'**
+  String get aiProviderInUseBody;
+
+  /// No description provided for @aiProviderDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String aiProviderDeleteConfirmTitle(String name);
+
+  /// No description provided for @aiProviderDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider and its saved models will be removed. Existing chat history will be kept.'**
+  String get aiProviderDeleteConfirmBody;
+
+  /// No description provided for @aiModelDiscoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover Models'**
+  String get aiModelDiscoveryTitle;
+
+  /// No description provided for @aiModelDiscoveryEntrySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch model list or enter an ID manually'**
+  String get aiModelDiscoveryEntrySubtitle;
+
+  /// No description provided for @aiModelDiscoverySelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String aiModelDiscoverySelectedCount(int count);
+
+  /// No description provided for @aiModelDiscoverySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or model ID'**
+  String get aiModelDiscoverySearchHint;
+
+  /// No description provided for @aiModelFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get aiModelFilterAll;
+
+  /// No description provided for @aiModelFilterTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger Tools'**
+  String get aiModelFilterTools;
+
+  /// No description provided for @aiModelFilterThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get aiModelFilterThinking;
+
+  /// No description provided for @aiModelFilterVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get aiModelFilterVision;
+
+  /// No description provided for @aiModelFilterSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech'**
+  String get aiModelFilterSpeech;
+
+  /// No description provided for @aiModelDiscoveryFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching models…'**
+  String get aiModelDiscoveryFetching;
+
+  /// No description provided for @aiModelDiscoveryFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated just now'**
+  String get aiModelDiscoveryFresh;
+
+  /// No description provided for @aiModelDiscoveryLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String aiModelDiscoveryLastUpdated(String time);
+
+  /// No description provided for @aiModelDiscoveryEndpointHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can enter an endpoint ID manually'**
+  String get aiModelDiscoveryEndpointHint;
+
+  /// No description provided for @aiModelDiscoveryCachedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Using cached list'**
+  String get aiModelDiscoveryCachedFallback;
+
+  /// No description provided for @aiModelDiscoveryRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get aiModelDiscoveryRefresh;
+
+  /// No description provided for @aiModelDiscoveryUnavailableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Model list is temporarily unavailable. Retry or tap the top-right button to add a model manually.'**
+  String get aiModelDiscoveryUnavailableNotice;
+
+  /// No description provided for @aiModelDiscoveryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models'**
+  String get aiModelDiscoveryEmptyTitle;
+
+  /// No description provided for @aiModelDiscoveryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger queries require tool calling. A listed model may not be enabled for your key—test it before assigning.'**
+  String get aiModelDiscoveryNote;
+
+  /// No description provided for @aiModelDiscoveryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get aiModelDiscoveryDone;
+
+  /// No description provided for @aiModelDiscoveryDoneCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {count}'**
+  String aiModelDiscoveryDoneCount(int count);
+
+  /// No description provided for @aiModelManualAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Model Manually'**
+  String get aiModelManualAddTitle;
+
+  /// No description provided for @aiModelManualAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Model ID Manually'**
+  String get aiModelManualAddAction;
+
+  /// No description provided for @aiModelManualIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model or Endpoint ID'**
+  String get aiModelManualIdLabel;
+
+  /// No description provided for @aiModelManualIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter full ID, e.g. ep-…'**
+  String get aiModelManualIdHint;
+
+  /// No description provided for @aiModelManualTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Type'**
+  String get aiModelManualTypeLabel;
+
+  /// No description provided for @aiModelManualTypeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Chat'**
+  String get aiModelManualTypeText;
+
+  /// No description provided for @aiModelManualTypeVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Recognition'**
+  String get aiModelManualTypeVision;
+
+  /// No description provided for @aiModelManualTypeSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech Transcription'**
+  String get aiModelManualTypeSpeech;
+
+  /// No description provided for @aiModelManualNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For unlisted or private models. Test capabilities after adding—tests never access real ledger data.'**
+  String get aiModelManualNote;
+
+  /// No description provided for @aiModelManualSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Selected'**
+  String get aiModelManualSubmit;
+
+  /// No description provided for @aiModelManualInvalidId.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid model ID'**
+  String get aiModelManualInvalidId;
+
+  /// No description provided for @aiModelDiagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Diagnostics'**
+  String get aiModelDiagTitle;
+
+  /// No description provided for @aiModelDiagRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending synthetic test request…'**
+  String get aiModelDiagRunning;
+
+  /// No description provided for @aiModelDiagText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Request'**
+  String get aiModelDiagText;
+
+  /// No description provided for @aiModelDiagStream.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming Reply'**
+  String get aiModelDiagStream;
+
+  /// No description provided for @aiModelDiagTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Ledger Tool Calling'**
+  String get aiModelDiagTools;
+
+  /// No description provided for @aiModelDiagThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Thinking'**
+  String get aiModelDiagThinking;
+
+  /// No description provided for @aiModelDiagVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Recognition'**
+  String get aiModelDiagVision;
+
+  /// No description provided for @aiModelDiagSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech Recognition'**
+  String get aiModelDiagSpeech;
+
+  /// No description provided for @aiModelDiagPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get aiModelDiagPass;
+
+  /// No description provided for @aiModelDiagUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified'**
+  String get aiModelDiagUnverified;
+
+  /// No description provided for @aiModelDiagUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get aiModelDiagUnavailable;
+
+  /// No description provided for @aiModelDiagLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'First token received in {seconds} s'**
+  String aiModelDiagLatency(String seconds);
+
+  /// No description provided for @aiModelDiagNoToolsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calling unverified. Plain chat works; verify before running ledger queries.'**
+  String get aiModelDiagNoToolsNotice;
+
+  /// No description provided for @aiModelDiagNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests only use synthetic data. Actual response speed depends on your network and model.'**
+  String get aiModelDiagNote;
+
+  /// No description provided for @aiModelDiagRetest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Again'**
+  String get aiModelDiagRetest;
+
+  /// No description provided for @aiModelTagChatOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Only'**
+  String get aiModelTagChatOnly;
+
+  /// No description provided for @aiModelTagPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get aiModelTagPending;
+
+  /// No description provided for @aiModelTagInUseTest.
+  ///
+  /// In en, this message translates to:
+  /// **'In Use · Tap to test'**
+  String get aiModelTagInUseTest;
+
+  /// No description provided for @aiModelTagClickTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to test capabilities'**
+  String get aiModelTagClickTest;
+
+  /// No description provided for @aiChatSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Settings'**
+  String get aiChatSettingsTitle;
+
+  /// No description provided for @aiChatDefaultModelSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Chat Model'**
+  String get aiChatDefaultModelSection;
+
+  /// No description provided for @aiChatLocalSlowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on-device; responses may be slower'**
+  String get aiChatLocalSlowSubtitle;
+
+  /// No description provided for @aiChatCanCallTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports ledger tools'**
+  String get aiChatCanCallTools;
+
+  /// No description provided for @aiChatOnlyPlainChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain chat only'**
+  String get aiChatOnlyPlainChat;
+
+  /// No description provided for @aiThinkingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Thinking'**
+  String get aiThinkingTitle;
+
+  /// No description provided for @aiThinkingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get aiThinkingOff;
+
+  /// No description provided for @aiThinkingFollowModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow Model'**
+  String get aiThinkingFollowModel;
+
+  /// No description provided for @aiThinkingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get aiThinkingOn;
+
+  /// No description provided for @aiThinkingFastLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get aiThinkingFastLabel;
+
+  /// No description provided for @aiThinkingModelDefaultLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Default'**
+  String get aiThinkingModelDefaultLabel;
+
+  /// No description provided for @aiThinkingActiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get aiThinkingActiveLabel;
+
+  /// No description provided for @aiThinkingNotAdjustable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Adjustable'**
+  String get aiThinkingNotAdjustable;
+
+  /// No description provided for @aiThinkingUnsupportedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not adjustable on this model'**
+  String get aiThinkingUnsupportedSubtitle;
+
+  /// No description provided for @aiThinkingFixedOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking is always enabled on this model'**
+  String get aiThinkingFixedOnSubtitle;
+
+  /// No description provided for @aiThinkingOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prioritize speed for everyday queries'**
+  String get aiThinkingOffSubtitle;
+
+  /// No description provided for @aiThinkingOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complex questions may take longer'**
+  String get aiThinkingOnSubtitle;
+
+  /// No description provided for @aiThinkingOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disables extra reasoning. Best for everyday bookkeeping and quick lookups.'**
+  String get aiThinkingOffDesc;
+
+  /// No description provided for @aiThinkingFollowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the provider\'s default behavior, which may enable thinking.'**
+  String get aiThinkingFollowDesc;
+
+  /// No description provided for @aiThinkingOnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Better for complex financial reviews; may increase wait time and cost.'**
+  String get aiThinkingOnDesc;
+
+  /// No description provided for @aiThinkingDepthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only adjusts model reasoning. The number of ledger query rounds is controlled by Execution Depth.'**
+  String get aiThinkingDepthNote;
+
+  /// No description provided for @aiThinkingEffortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking Effort'**
+  String get aiThinkingEffortTitle;
+
+  /// No description provided for @aiThinkingEffortSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies only when thinking is enabled'**
+  String get aiThinkingEffortSubtitle;
+
+  /// No description provided for @aiThinkingEffortLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get aiThinkingEffortLow;
+
+  /// No description provided for @aiThinkingEffortHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get aiThinkingEffortHigh;
+
+  /// No description provided for @aiThinkingEffortMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get aiThinkingEffortMax;
+
+  /// No description provided for @aiThinkingBookkeepingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Bookkeeping Thinking Mode'**
+  String get aiThinkingBookkeepingTitle;
+
+  /// No description provided for @aiThinkingBookkeepingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For quick text, notifications, and post-transcription extraction'**
+  String get aiThinkingBookkeepingSubtitle;
+
+  /// No description provided for @aiChatOnceTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily switch model or thinking mode above the input bar—affects only your next message.'**
+  String get aiChatOnceTip;
+
+  /// No description provided for @aiChatOnceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Message Only'**
+  String get aiChatOnceTitle;
+
+  /// No description provided for @aiChatOnceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverts to your defaults after sending. Bookkeeping models stay unchanged.'**
+  String get aiChatOnceNote;
+
+  /// No description provided for @aiChatOncePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Once · '**
+  String get aiChatOncePrefix;
+
+  /// No description provided for @aiChatOnceApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Once'**
+  String get aiChatOnceApply;
+
+  /// No description provided for @aiChatOnceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Default'**
+  String get aiChatOnceReset;
+
+  /// No description provided for @aiChatOnceSettingsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'This Message'**
+  String get aiChatOnceSettingsLabel;
+
+  /// No description provided for @aiChatSpeedBannerText.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device replies may be slow. You can choose a separate chat model.'**
+  String get aiChatSpeedBannerText;
+
+  /// No description provided for @aiChatSpeedBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get aiChatSpeedBannerAction;
+
+  /// No description provided for @aiContextWindowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation History'**
+  String get aiContextWindowTitle;
+
+  /// No description provided for @aiContextWindowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls how much past chat is sent with each question'**
+  String get aiContextWindowSubtitle;
+
+  /// No description provided for @aiContextWindowNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only controls sent context; local messages are never deleted. Auto mode compresses longer chats.'**
+  String get aiContextWindowNote;
+
+  /// No description provided for @aiContextWindowOnlyCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Only'**
+  String get aiContextWindowOnlyCurrent;
+
+  /// No description provided for @aiContextWindowLast3.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 3 Turns'**
+  String get aiContextWindowLast3;
+
+  /// No description provided for @aiContextWindowLast6.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 6 Turns'**
+  String get aiContextWindowLast6;
+
+  /// No description provided for @aiContextWindowAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get aiContextWindowAuto;
+
+  /// No description provided for @aiGenOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation Options'**
+  String get aiGenOptionsTitle;
+
+  /// No description provided for @aiGenOptionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming, reply length, and timeout'**
+  String get aiGenOptionsSubtitle;
+
+  /// No description provided for @aiGenOptionsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies only to future chat replies. Unsupported options are hidden automatically.'**
+  String get aiGenOptionsNote;
+
+  /// No description provided for @aiGenStreamTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming Output'**
+  String get aiGenStreamTitle;
+
+  /// No description provided for @aiGenStreamSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display text incrementally as it generates when supported'**
+  String get aiGenStreamSubtitle;
+
+  /// No description provided for @aiGenMaxTokensTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Max Final Reply · Tokens'**
+  String get aiGenMaxTokensTitle;
+
+  /// No description provided for @aiGenTimeoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Timeout'**
+  String get aiGenTimeoutTitle;
+
+  /// No description provided for @aiGenTimeoutSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String aiGenTimeoutSeconds(int seconds);
+
+  /// No description provided for @aiGenTimeoutNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto timeout is recommended for extended thinking and on-device inference. Too short a limit may cut replies off.'**
+  String get aiGenTimeoutNote;
+
+  /// No description provided for @aiChatBookkeepingScopeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping requests made in chat use the chat model. Quick bookkeeping is configured separately.'**
+  String get aiChatBookkeepingScopeNote;
+
+  /// No description provided for @aiChatRunBackgroundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Continues if you leave this chat; come back anytime to view the result.'**
+  String get aiChatRunBackgroundHint;
+
+  /// No description provided for @aiChatRunBackHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get aiChatRunBackHome;
+
+  /// No description provided for @aiChatRunViewTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'View Tasks'**
+  String get aiChatRunViewTasks;
+
+  /// No description provided for @aiChatRunReturnToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to Chat'**
+  String get aiChatRunReturnToChat;
+
+  /// No description provided for @aiChatRunGoConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get aiChatRunGoConfirm;
+
+  /// No description provided for @aiChatRunViewAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'View Answer'**
+  String get aiChatRunViewAnswer;
+
+  /// No description provided for @aiChatRunStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get aiChatRunStopAction;
+
+  /// No description provided for @aiChatRunRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get aiChatRunRetryAction;
+
+  /// No description provided for @aiChatRunStatusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating answer'**
+  String get aiChatRunStatusRunning;
+
+  /// No description provided for @aiChatRunStatusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer ready'**
+  String get aiChatRunStatusDone;
+
+  /// No description provided for @aiChatRunStatusWait.
+  ///
+  /// In en, this message translates to:
+  /// **'1 bookkeeping entry to confirm'**
+  String get aiChatRunStatusWait;
+
+  /// No description provided for @aiChatRunStatusStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer stopped'**
+  String get aiChatRunStatusStopped;
+
+  /// No description provided for @aiChatRunStatusInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted · tap to regenerate'**
+  String get aiChatRunStatusInterrupted;
+
+  /// No description provided for @aiChatRunStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed · tap to regenerate'**
+  String get aiChatRunStatusFailed;
+
+  /// No description provided for @aiChatRunStoppedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped. Content received so far has been kept.'**
+  String get aiChatRunStoppedNotice;
+
+  /// No description provided for @aiChatRunInterruptedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Task interrupted. Your question and partial answer were kept and will not be resent automatically.'**
+  String get aiChatRunInterruptedNotice;
+
+  /// No description provided for @aiChatRunWriteWaitNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays pending if you leave and will never be saved automatically.'**
+  String get aiChatRunWriteWaitNote;
+
+  /// No description provided for @aiChatRunOsKillNote.
+  ///
+  /// In en, this message translates to:
+  /// **'If the system suspends or terminates the app, unfinished answers will be marked interrupted.'**
+  String get aiChatRunOsKillNote;
+
+  /// No description provided for @aiChatRunClearActiveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'An answer is currently generating in this conversation. Clearing will stop the task. Continue?'**
+  String get aiChatRunClearActiveConfirm;
+
+  /// No description provided for @aiChatRunPrivacySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant · {ledger}'**
+  String aiChatRunPrivacySummary(String ledger);
+
+  /// No description provided for @annualSpecialBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'New Year Special'**
+  String get annualSpecialBadge;
+
+  /// No description provided for @annualSpecialReplayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Replay'**
+  String get annualSpecialReplayBadge;
+
+  /// No description provided for @annualSpecialHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch {year} 3D orbit journey'**
+  String annualSpecialHeadline(int year);
+
+  /// No description provided for @annualSpecialSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revisit your year in 3D with music and a star map'**
+  String get annualSpecialSubtitle;
+
+  /// No description provided for @annualSpecialAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get annualSpecialAction;
+
+  /// No description provided for @annualReportPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual report preferences'**
+  String get annualReportPreferences;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
@@ -20792,7 +23842,7 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'ko', 'ru', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'it', 'ko', 'ru', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -20813,6 +23863,7 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
     case 'en': return AppLocalizationsEn();
+    case 'it': return AppLocalizationsIt();
     case 'ko': return AppLocalizationsKo();
     case 'ru': return AppLocalizationsRu();
     case 'zh': return AppLocalizationsZh();

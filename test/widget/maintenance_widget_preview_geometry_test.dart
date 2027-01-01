@@ -150,15 +150,55 @@ void main() {
                         child: child!),
                     home: const WidgetManagementPage())));
             await t.pumpAndSettle();
+            final l10n = AppLocalizations.of(
+                t.element(find.byType(WidgetManagementPage)));
+            expect(find.byKey(const ValueKey('widget-add-guide')),
+                findsOneWidget);
+            expect(find.text(l10n.androidWidgetStep4), findsOneWidget);
+            expect(find.text(l10n.widgetAndroidRomTip), findsOneWidget);
+            expect(t.takeException(), isNull);
+
+            const orderedTypes = [
+              HWType.glance,
+              HWType.quickAdd,
+              HWType.dashboard,
+              HWType.netWorth,
+              HWType.budget,
+              HWType.recent,
+              HWType.consumptionRhythm,
+              HWType.beeTrail,
+            ];
             final cards = <String, Size>{};
-            for (var step = 0; step < 40; step++) {
-              for (final card in t.widgetList<BeeMaintenanceWidgetCard>(
-                  find.byType(BeeMaintenanceWidgetCard))) {
-                cards['${card.title}|${card.sizeLabel}'] = card.previewSize;
+            final seenTypes = <HWType>{};
+            for (final type in orderedTypes) {
+              final cardFinder = find.byKey(ValueKey('widget-card-${type.name}'));
+              if (cardFinder.evaluate().isEmpty) {
+                await t.scrollUntilVisible(
+                  cardFinder,
+                  260,
+                  scrollable: find.byType(Scrollable).first,
+                );
+                await t.pumpAndSettle();
               }
-              for (final element
-                  in find.byType(BeeMaintenanceWidgetCard).evaluate()) {
-                final card = element.widget as BeeMaintenanceWidgetCard;
+              await t.ensureVisible(cardFinder);
+              await t.pumpAndSettle();
+              seenTypes.add(type);
+              var card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+              final optionCount = card.sizeOptions?.length ?? 1;
+              for (var idx = 0; idx < optionCount; idx++) {
+                if (optionCount > 1) {
+                  final optionFinder = find.descendant(
+                    of: cardFinder,
+                    matching: find.byKey(ValueKey('widget-size-option-$idx')),
+                  );
+                  await t.ensureVisible(optionFinder);
+                  await t.pumpAndSettle();
+                  await t.tap(optionFinder);
+                  await t.pumpAndSettle();
+                  card = t.widget<BeeMaintenanceWidgetCard>(cardFinder);
+                  expect(card.selectedSizeIndex, idx);
+                }
+                cards['${card.title}|${card.sizeLabel}'] = card.previewSize;
                 final preview = find.byWidget(card.preview);
                 final frame = find
                     .ancestor(of: preview, matching: find.byType(FittedBox))
@@ -171,20 +211,19 @@ void main() {
                 if (!isSmall) expect(displaySize.width, greaterThan(190.0));
                 expect(
                     find.descendant(
-                        of: find.byWidget(card),
+                        of: cardFinder,
                         matching: find.text(
                             '${card.sizeLabel} · ${card.previewSize.width.toInt()}×${card.previewSize.height.toInt()}')),
                     findsOneWidget);
+                expect(t.takeException(), isNull);
               }
-              expect(t.takeException(), isNull);
-              final position = t
-                  .state<ScrollableState>(find.byType(Scrollable).first)
-                  .position;
-              if (position.pixels == position.maxScrollExtent) break;
-              await t.drag(find.byType(ListView), const Offset(0, -600));
-              await t.pumpAndSettle();
             }
+            expect(seenTypes, hasLength(8));
             expect(cards, hasLength(WidgetSpec.catalog.length));
+            expect(
+                cards.values,
+                unorderedEquals(WidgetSpec.catalog
+                    .map((s) => s.canvasSize(android: true))));
             expect(
                 cards.values,
                 containsAll([

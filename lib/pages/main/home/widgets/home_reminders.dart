@@ -8,28 +8,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
+import '../../../../services/ai/ai_chat_run_manager.dart';
+import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../../services/polls/voxpop_poll_service.dart';
+import '../../../../utils/format_utils.dart';
 import '../../../../utils/month_range.dart';
 import '../../../../widgets/cloud_version_notice_card.dart';
+import '../../../ai/ai_chat_page.dart';
+import '../../../ai/task_center/ai_task_editor_launcher.dart';
+import '../../../report/annual/annual_reminder.dart';
+import 'annual_invitation.dart';
 
-/// Retains the original reminder windows and preference keys across V4.
+/// Monthly and budget reminders have independent dismissal preferences.
 class HomeReminderPolicy {
   HomeReminderPolicy(this.now, this.preferences);
   final DateTime now;
   final SharedPreferences preferences;
   static const monthlyKey = 'last_month_reminder_dismissed';
-  static const annualKey = 'annual_report_reminder_dismissed';
+  // Kept for callers that seed an existing pre-upgrade dismissal.
+  static const annualKey = AnnualReminder.legacyKey;
   static const budgetKey = 'budget_setup_hint_dismissed';
   String get monthKey => '${now.year}-${now.month}';
-  int get reportYear => now.month == 1 ? now.year - 1 : now.year;
   bool get monthly =>
       now.day <= 7 && preferences.getString(monthlyKey) != monthKey;
-  bool get annual =>
-      ((now.month == 12 && now.day >= 15) || now.month == 1) &&
-      preferences.getInt(annualKey) != reportYear;
   bool get budget => !(preferences.getBool(budgetKey) ?? false);
   Future<void> dismissMonthly() => preferences.setString(monthlyKey, monthKey);
-  Future<void> dismissAnnual() => preferences.setInt(annualKey, reportYear);
   Future<void> dismissBudget() => preferences.setBool(budgetKey, true);
 }
 
@@ -43,6 +46,7 @@ class HomeReminders extends ConsumerStatefulWidget {
       required this.onBudget,
       this.onCloudVersion,
       this.onPoll,
+      this.onAiTasks,
       this.onUpdate,
       this.now});
   final ValueChanged<DateTime> onMonthly;
@@ -50,6 +54,7 @@ class HomeReminders extends ConsumerStatefulWidget {
   final VoidCallback onBudget;
   final VoidCallback? onCloudVersion;
   final ValueChanged<VoxPopPoll>? onPoll;
+  final VoidCallback? onAiTasks;
   final ValueChanged<AppUpdateOffer>? onUpdate;
   final DateTime? now;
   @override
@@ -58,7 +63,7 @@ class HomeReminders extends ConsumerStatefulWidget {
 
 class _HomeRemindersState extends ConsumerState<HomeReminders> {
   HomeReminderPolicy? policy;
-  bool monthly = false, annual = false, budget = false;
+  bool monthly = false, budget = false;
   @override
   void initState() {
     super.initState();
@@ -73,7 +78,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     setState(() {
       policy = loaded;
       monthly = loaded.monthly;
-      annual = loaded.annual;
       budget = loaded.budget;
     });
   }
@@ -99,7 +103,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
     final label =
         labelForDate(current.now, ref.watch(currentMonthStartDayProvider));
     final lastMonth = DateTime(label.year, label.month - 1);
-    final cloudCompat = ref.watch(cloudVersionCompatibilityProvider).valueOrNull;
+    final cloudCompat =
+        ref.watch(cloudVersionCompatibilityProvider).valueOrNull;
     final dismissedPairs =
         ref.watch(cloudVersionDismissedPairsProvider).valueOrNull;
     final showCloudVersion = widget.onCloudVersion != null &&
@@ -129,7 +134,138 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
           DateFormat.MMMd(l10n.localeName).format(date));
     }
 
+    final hideAmounts = ref.watch(hideAmountsProvider);
+    final aiAttention =
+        widget.onAiTasks != null ? ref.watch(aiAttentionSummaryProvider) : null;
+    Widget? aiTaskBanner;
+    if (aiAttention != null && aiAttention.hasHomeBanner) {
+      final taskSummary = aiAttention.taskSummary;
+      final chatSummary = aiAttention.chatSummary;
+      final isChatOnly = chatSummary.hasHomeBanner &&
+          !taskSummary.hasHomeBanner &&
+          chatSummary.mostUrgentRun != null;
+      late final String iconName;
+      late final String labelText;
+      late final String detailText;
+      late final String actionText;
+      late final VoidCallback onTapBanner;
+      if (isChatOnly) {
+        final run = chatSummary.mostUrgentRun!;
+        final ledgerDisplay = (run.ledgerName?.trim().isNotEmpty == true)
+            ? translateLedgerName(context, run.ledgerName!)
+            : l10n.aiChatAssistantName;
+        final privacySummary = l10n.aiChatRunPrivacySummary(ledgerDisplay);
+        switch (run.status) {
+          case AiChatRunStatus.awaitingConfirmation:
+            iconName = 'ShieldCheck';
+            labelText = l10n.aiChatRunStatusWait;
+            actionText = l10n.aiChatRunGoConfirm;
+          case AiChatRunStatus.running:
+            iconName = 'RefreshCw';
+            labelText = l10n.aiChatRunStatusRunning;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.interrupted:
+            iconName = 'CircleAlert';
+            labelText = l10n.aiChatRunStatusInterrupted;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.failed:
+            iconName = 'CircleAlert';
+            labelText = l10n.aiChatRunStatusFailed;
+            actionText = l10n.aiTaskHomeBannerView;
+          case AiChatRunStatus.completed:
+            iconName = 'CircleCheck';
+            labelText = l10n.aiChatRunStatusDone;
+            actionText = l10n.aiChatRunViewAnswer;
+          case AiChatRunStatus.stopped:
+            iconName = 'MessageSquare';
+            labelText = l10n.aiChatRunStatusStopped;
+            actionText = l10n.aiTaskHomeBannerView;
+        }
+        final trimmedPrompt = run.userPrompt.trim();
+        detailText = hideAmounts || trimmedPrompt.isEmpty
+            ? privacySummary
+            : '$privacySummary · $trimmedPrompt';
+        onTapBanner = () {
+          if (ref.read(currentLedgerIdProvider) != run.ledgerId) {
+            ref.read(currentLedgerIdProvider.notifier).state = run.ledgerId;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AIChatPage(
+                initialConversationId: run.conversationId,
+              ),
+            ),
+          );
+        };
+      } else {
+        if (aiAttention.awaitingConfirmationCount > 0) {
+          iconName = 'Inbox';
+          labelText = l10n.aiTaskHomeBannerPendingTitle(
+              aiAttention.awaitingConfirmationCount);
+          detailText = aiAttention.runningCount > 0
+              ? l10n.aiTaskHomeBannerPendingWithRunning(
+                  aiAttention.runningCount)
+              : (aiAttention.anomalyCount > 0
+                  ? l10n.aiTaskHomeBannerPendingWithAnomaly(
+                      aiAttention.anomalyCount)
+                  : l10n.aiTaskHomeBannerPendingDetail);
+          actionText = l10n.aiTaskHomeBannerGoReview;
+        } else if (aiAttention.runningCount > 0) {
+          iconName = 'RefreshCw';
+          labelText =
+              l10n.aiTaskHomeBannerRunningTitle(aiAttention.runningCount);
+          final src = taskSummary.activeRunningTask?.sourceType;
+          detailText = l10n.aiTaskHomeBannerRunningDetail(
+            src != null
+                ? AiTaskEditorLauncher.sourceLabel(l10n, src)
+                : l10n.aiTaskCenterTitle,
+          );
+          actionText = l10n.aiTaskHomeBannerView;
+        } else {
+          iconName = 'CircleAlert';
+          labelText =
+              l10n.aiTaskHomeBannerFailedTitle(aiAttention.anomalyCount);
+          detailText = l10n.aiTaskHomeBannerFailedDetail;
+          actionText = l10n.aiTaskHomeBannerView;
+        }
+        onTapBanner = widget.onAiTasks!;
+      }
+      aiTaskBanner = Padding(
+        key: const ValueKey('home-ai-task-banner'),
+        padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTapBanner,
+          child: BeeSurface(
+            padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+            child: BeeStatus(
+              label: labelText,
+              detail: detailText,
+              detailMaxLines: 1,
+              detailOverflow: TextOverflow.ellipsis,
+              icon: BeeLineIcon(
+                iconName,
+                size: 20,
+                color: Theme.of(context).hintColor,
+              ),
+              action: TextButton(
+                onPressed: onTapBanner,
+                child: Text(actionText, style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final cards = <Widget>[
+      AnnualInvitation(
+        blocked:
+            aiTaskBanner != null || showCloudVersion || updateOffer != null,
+        onClassic: widget.onAnnual,
+        now: widget.now,
+      ),
+      if (aiTaskBanner != null) aiTaskBanner,
       if (showCloudVersion)
         Padding(
           padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
@@ -156,8 +292,8 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
             detailMaxLines: 1,
             action: l10n.updateBannerAction,
             onOpen: () => widget.onUpdate!(updateOffer),
-            onDismiss: () => unawaited(
-                ref.read(appUpdateStateProvider.notifier).snooze())),
+            onDismiss: () =>
+                unawaited(ref.read(appUpdateStateProvider.notifier).snooze())),
       if (bannerPoll != null)
         _notice(context,
             key: ValueKey('home-poll-banner-${bannerPoll.id}'),
@@ -181,17 +317,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
             },
             onDismiss: () =>
                 _dismiss(current.dismissMonthly, () => monthly = false)),
-      if (annual)
-        _notice(context,
-            icon: 'ChartNoAxesCombined',
-            label: l10n.homeAnnualReportReminder(current.reportYear),
-            action: l10n.homeAnnualReportView,
-            onOpen: () {
-              widget.onAnnual(current.reportYear);
-              setState(() => annual = false);
-            },
-            onDismiss: () =>
-                _dismiss(current.dismissAnnual, () => annual = false)),
       if (showBudget)
         _notice(context,
             icon: 'ChartPie',
@@ -201,7 +326,6 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
             onDismiss: () =>
                 _dismiss(current.dismissBudget, () => budget = false)),
     ];
-    if (cards.isEmpty) return const SizedBox.shrink();
     return Column(mainAxisSize: MainAxisSize.min, children: cards);
   }
 

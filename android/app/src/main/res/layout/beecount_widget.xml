@@ -14,10 +14,16 @@
         都不如 fitCenter 直观。
     -->
     <ImageView
-        style="@style/WidgetArtworkImage"
+        android:id="@id/widget_image"
+        style="@style/WidgetArtworkLightImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitCenter"
+        android:contentDescription="Widget content" />
+    <ImageView
+        android:id="@id/widget_image_dark"
+        style="@style/WidgetArtworkDarkImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:contentDescription="Widget content" />
 
     <!-- 透明点击层：左右各半，左侧支出，右侧收入 -->

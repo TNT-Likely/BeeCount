@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../github/github_token_store.dart';
 import '../system/logger_service.dart';
 import '../../utils/app_version.dart';
+import 'github_mirror_service.dart';
 import 'update_result.dart';
 
 /// 更新检查管理类
@@ -14,6 +15,35 @@ class UpdateChecker {
   static final Dio _dio = Dio();
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/TNT-Likely/BeeCount/releases/latest';
+
+  /// 经镜像取发布信息的总时限：镜像不通时，不让「检测更新」多等。
+  static const _mirrorTimeout = Duration(seconds: 6);
+
+  /// 经镜像匿名请求最新发布信息。
+  ///
+  /// 镜像是第三方，单独用一个不带 GitHub Token 与 Cookie 的客户端。请求失败、
+  /// 超时，或拿到的不是 JSON 对象时返回 null，由调用方照常走 GitHub API。
+  /// [adapter] 只供测试注入。
+  static Future<Map?> _fetchReleaseFromMirror(
+      String url, HttpClientAdapter? adapter) async {
+    final client = Dio(BaseOptions(
+      connectTimeout: _mirrorTimeout,
+      receiveTimeout: _mirrorTimeout,
+      sendTimeout: _mirrorTimeout,
+    ));
+    if (adapter != null) client.httpClientAdapter = adapter;
+    try {
+      final response =
+          await client.get<Object?>(url).timeout(_mirrorTimeout);
+      final data = response.data;
+      return response.statusCode == 200 && data is Map ? data : null;
+    } catch (_) {
+      return null;
+    } finally {
+      // 借用的适配器归调用方，不在这里关。
+      if (adapter == null) client.close(force: true);
+    }
+  }
 
   /// 清理 release notes，移除 commit hash 和链接
   static String _cleanReleaseNotes(String body) {
@@ -98,6 +128,26 @@ class UpdateChecker {
           : _normalizeVersion((await _getAppInfo()).version);
 
       logger.info('UpdateChecker', '当前版本: $currentVersion');
+
+      // 选了下载镜像时，发布信息也先经同一个镜像取，与 APK 下载走同一条路。
+      final mirror = await GitHubMirrorService.getSelectedMirror();
+      if (mirror.urlPrefix.isNotEmpty) {
+        final data = await _fetchReleaseFromMirror(
+          GitHubMirrorService.convertToMirrorUrl(latestReleaseApiUrl, mirror),
+          dio?.httpClientAdapter,
+        );
+        if (data == null) {
+          logger.info('UpdateChecker', '镜像 ${mirror.name} 没有返回发布信息，改用 GitHub API');
+        } else {
+          try {
+            final result = _releaseResult(currentVersion, data);
+            logger.info('UpdateChecker', '已通过镜像 ${mirror.name} 取得发布信息');
+            return result;
+          } catch (e) {
+            logger.warning('UpdateChecker', '镜像返回的发布信息无法解析，改用 GitHub API', e);
+          }
+        }
+      }
 
       final client = dio ?? _dio;
       if (dio == null) {
@@ -218,37 +268,7 @@ class UpdateChecker {
 
       logger.info('UpdateChecker', 'GitHub API响应状态码: ${resp?.statusCode}');
       if (resp != null && resp.statusCode == 200) {
-        final data = resp.data;
-        final latestVersion = _normalizeVersion(data['tag_name']);
-
-        logger.info('UpdateChecker', '最新版本: $latestVersion');
-
-        if (_isNewerVersion(latestVersion, currentVersion)) {
-          // 找到 APK 下载链接 — v3.2.1 起 Release 含多个 APK(arm64 主包 /
-          // armeabi-v7a / x86_64 / universal),需要按设备选择,否则 arm64 真机
-          // 装到 armv7 包会走系统 32-bit 兼容层导致严重卡顿
-          final assets = data['assets'] as List;
-          final apkUrl = _pickApkUrl(assets, latestVersion);
-
-          if (apkUrl != null) {
-            return UpdateResult(
-              hasUpdate: true,
-              version: latestVersion,
-              downloadUrl: apkUrl,
-              releaseNotes: _cleanReleaseNotes(data['body'] ?? ''),
-            );
-          } else {
-            return UpdateResult(
-              hasUpdate: false,
-              message: '__UPDATE_NO_APK_FOUND__',
-            );
-          }
-        } else {
-          return UpdateResult(
-            hasUpdate: false,
-            message: '__UPDATE_ALREADY_LATEST_SIMPLE__',
-          );
-        }
+        return _releaseResult(currentVersion, resp.data);
       } else {
         final statusCode = resp?.statusCode ?? 'unknown';
         final responseData = resp?.data ?? 'no response';
@@ -264,6 +284,41 @@ class UpdateChecker {
       return UpdateResult(
         hasUpdate: false,
         message: '__UPDATE_CHECK_EXCEPTION__:$e',
+      );
+    }
+  }
+
+  /// 把 releases/latest 的响应转成检查结果：有新版本时按设备挑 APK，
+  /// 版本不比当前新则视为已是最新。
+  static UpdateResult _releaseResult(String currentVersion, Map data) {
+    final latestVersion = _normalizeVersion(data['tag_name']);
+
+    logger.info('UpdateChecker', '最新版本: $latestVersion');
+
+    if (_isNewerVersion(latestVersion, currentVersion)) {
+      // 找到 APK 下载链接 — v3.2.1 起 Release 含多个 APK(arm64 主包 /
+      // armeabi-v7a / x86_64 / universal),需要按设备选择,否则 arm64 真机
+      // 装到 armv7 包会走系统 32-bit 兼容层导致严重卡顿
+      final assets = data['assets'] as List;
+      final apkUrl = _pickApkUrl(assets, latestVersion);
+
+      if (apkUrl != null) {
+        return UpdateResult(
+          hasUpdate: true,
+          version: latestVersion,
+          downloadUrl: apkUrl,
+          releaseNotes: _cleanReleaseNotes(data['body'] ?? ''),
+        );
+      } else {
+        return UpdateResult(
+          hasUpdate: false,
+          message: '__UPDATE_NO_APK_FOUND__',
+        );
+      }
+    } else {
+      return UpdateResult(
+        hasUpdate: false,
+        message: '__UPDATE_ALREADY_LATEST_SIMPLE__',
       );
     }
   }

@@ -897,6 +897,38 @@ void main() {
       'unconvertedCurrencies': [],
     });
   });
+
+  test('原文补齐缺失的餐饮分类，回执只显示已关联的账户', () async {
+    final ledgerId = await repository.createLedger(name: '测试账本');
+    final dining = await repository.createCategory(
+      name: '餐饮',
+      kind: 'expense',
+    );
+    await repository.createCategory(
+      name: '工作',
+      kind: 'expense',
+      sortOrder: 44,
+    );
+
+    final result = await gateway.recordTransaction(
+      ledgerId: ledgerId,
+      text: '记一笔：午饭花了30元。',
+      entry: const BillInfo(
+        amount: 30,
+        type: BillType.expense,
+        currency: 'CNY',
+        account: '餐饮',
+      ),
+    );
+
+    expect(result.success, isTrue);
+    final transaction =
+        await repository.getTransactionById(result.transactionIds.single);
+    expect(transaction?.categoryId, dining);
+    expect(transaction?.accountId, isNull);
+    expect(result.bills.single['category'], '餐饮');
+    expect(result.bills.single['account'], isEmpty);
+  });
 }
 
 Future<Map<String, Object?>> _summarizeGateway(

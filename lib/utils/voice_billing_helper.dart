@@ -6,15 +6,16 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
+import '../pages/ai/task_center/ai_task_center_page.dart';
 import '../pages/shared/feedback/recording_progress_dialog.dart';
+import '../services/ai/task_center/ai_task_models.dart';
+import '../services/ai/task_center/ai_task_providers.dart';
 import '../providers.dart';
-import '../providers/ai_chat_providers.dart';
 import '../providers/ai_config_providers.dart';
 import '../providers/voice_billing_providers.dart';
 import '../services/system/logger_service.dart';
 import '../ai/providers/ai_provider_manager.dart';
 import '../ai/providers/ai_provider_config.dart';
-import '../services/billing/post_processor.dart';
 import '../services/data/tag_seed_service.dart';
 import '../pages/shared/dialogs/app_dialogs.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -39,17 +40,48 @@ class VoiceBillingHelper {
       final aiConfig = ref.read(aiConfigProvider);
       if (!aiConfig.enabled) {
         if (!context.mounted) return;
-        showBeeToast(context, l10n.fabActionVoiceDisabled);
+        showBeeToast(context, l10n.fabActionVoiceDisabled,
+            tone: BeeTone.warning);
         return;
       }
 
-      // 检查语音能力对应的服务商是否已配置 API Key（使用新的 Provider 系统）
+      // Check the selected speech provider before asking for microphone access.
       final speechProvider = await AIProviderManager.getProviderForCapability(
         AICapabilityType.speech,
       );
-      if (speechProvider == null || !speechProvider.isValid) {
+      final localSpeech = speechProvider?.isOnDevice == true;
+      final speechReady = localSpeech
+          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.speech)
+          : speechProvider?.isValid == true;
+      if (!speechReady) {
         if (!context.mounted) return;
-        showBeeToast(context, l10n.fabActionVoiceDisabled);
+        showBeeToast(
+            context,
+            localSpeech
+                ? l10n.aiOnDeviceSpeechRecovery
+                : l10n.fabActionVoiceDisabled,
+            tone: BeeTone.warning);
+        return;
+      }
+
+      // 语音记账在转写后还需要文本模型提取账单；未配置时提前提醒，避免录完才报错。
+      final textProvider = await AIProviderManager.getProviderForCapability(
+        AICapabilityType.text,
+      );
+      final localText = textProvider?.isOnDevice == true;
+      final textReady = localText
+          ? await AIProviderManager.isOnDeviceReady(AICapabilityType.text)
+          : textProvider?.isValid == true;
+      if (!textReady) {
+        if (!context.mounted) return;
+        showBeeToast(
+          context,
+          localText
+              ? l10n.aiOnDeviceRecovery
+              : l10n.aiProviderNotConfiguredText,
+          tone: BeeTone.warning,
+          duration: const Duration(seconds: 4),
+        );
         return;
       }
 
@@ -190,6 +222,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
   final _saving = ValueNotifier(false);
   String? _status;
   String? _recognizedText;
+  String? _errorMessage;
   int _duration = 0;
   double _amplitude = 0.0;
   DateTime? _lastSoundTime;
@@ -234,9 +267,12 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     try {
+      // 本机转写和智谱等云端 ASR 都使用 16 kHz 单声道 WAV。
       await widget.recorder.start(
         const RecordConfig(
           encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
         ),
         path: widget.audioPath,
       );
@@ -281,8 +317,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           _stopAndProcess();
         } else {
           final l10n = AppLocalizations.of(context);
-          Navigator.of(context).pop();
-          showBeeToast(context, l10n.voiceRecordingNoSpeech);
+          _popWithToast(l10n.voiceRecordingNoSpeech);
         }
         return;
       }
@@ -354,8 +389,7 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
           timer.cancel();
           if (mounted) {
             final l10n = AppLocalizations.of(context);
-            Navigator.of(context).pop();
-            showBeeToast(context, l10n.voiceRecordingNoSpeech);
+            _popWithToast(l10n.voiceRecordingNoSpeech);
           }
         }
       } else {
@@ -441,14 +475,37 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
     } catch (_) {}
   }
 
+  String? _activeTaskId;
+  bool _movedToBackground = false;
+
+  /// 关闭语音弹窗并在根 Overlay 上弹出轻提示（避免 pop 后用失效 context 或
+  /// NavigatorState.context 找不到 Overlay 导致提示被静默吞掉）。
+  void _popWithToast(
+    String message, {
+    BeeTone tone = BeeTone.neutral,
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    final nav = Navigator.of(context);
+    final overlay = Navigator.of(context, rootNavigator: true).overlay;
+    nav.pop();
+    if (overlay != null) {
+      showBeeToastOnOverlay(overlay, message, tone: tone, duration: duration);
+    }
+  }
+
   Future<void> _stopAndProcess() async {
     if (!_isRecording) return;
 
     final l10n = AppLocalizations.of(context);
+    final backgroundMode = ref.read(smartBillingBackgroundModeProvider);
+    final reviewMode = ref.read(smartBillingReviewBeforeSaveProvider);
     _saving.value = false;
+    _activeTaskId = null;
+    _movedToBackground = false;
     setState(() {
       _isRecording = false;
-      _isProcessing = true;
+      _isProcessing = !backgroundMode;
+      _errorMessage = null;
       _status = l10n.voiceRecordingProcessing;
     });
 
@@ -461,62 +518,108 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         throw Exception(l10n.voiceRecordingNoLedger);
       }
 
-      logger.info('VoiceRecording', '调用 AiBookkeeper.fromAudio');
-      final bookkeeper = ref.read(aiBookkeeperProvider);
-      final response = await bookkeeper.fromAudio(
-        audio: audioFile,
+      final queue = ref.read(aiTaskQueueServiceProvider);
+      final taskId = await queue.enqueueAudio(
+        audioFile: audioFile,
         ledgerId: currentLedger.id,
+        ledgerName: currentLedger.name,
         billingTypes: [
           TagSeedService.billingTypeVoice,
           TagSeedService.billingTypeAi,
         ],
-        l10n: l10n,
-        onSaving: () {
-          if (mounted) _saving.value = true;
-        },
+        reviewBeforeSave: reviewMode,
       );
-
-      if (!mounted) return;
-
-      // 把识别文字立即展示出来,让用户能看到「机器听到了什么」
-      if (response.recognizedText != null) {
+      if (mounted) {
         setState(() {
-          _recognizedText = response.recognizedText;
+          _activeTaskId = taskId;
         });
-        logger.info('VoiceRecording', '识别文字: ${response.recognizedText}');
+      } else {
+        _activeTaskId = taskId;
       }
 
-      if (!response.result.success) {
-        Navigator.of(context).pop();
-        // 识别有文字但没提取出账单 → 展示原文给用户;完全没识别到 → 通用失败
-        final msg = response.recognizedText != null
-            ? l10n.voiceRecordingNoInfoDetected(response.recognizedText!)
-            : l10n.voiceRecordingNoInfo;
-        showBeeToast(context, msg, tone: BeeTone.warning);
+      if (backgroundMode) {
+        if (!mounted) return;
+        _popWithToast(
+          reviewMode
+              ? l10n.aiTaskToastQueuedReview
+              : l10n.aiTaskToastQueuedAuto,
+          tone: BeeTone.neutral,
+        );
         return;
       }
 
-      await PostProcessor.run(ref, ledgerId: currentLedger.id, tags: true);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      if (!mounted) return;
+      logger.info('VoiceRecording', '等待任务队列处理语音: $taskId');
+      final done = await queue.waitForTask(taskId);
+      if (_movedToBackground || !mounted) return;
+      if (done == null || done.task.status == AiTaskStatus.cancelled) return;
 
-      final toast = response.result.isMulti
-          ? '${l10n.voiceRecordingSuccess} × ${response.result.savedCount}'
-          : l10n.voiceRecordingSuccess;
-      // 多币种降级提示(A5):缺汇率已按 1:1 暂记,指路统计页补折算
-      final unconverted = response.result.unconvertedCurrencies;
-      showBeeToast(
-          context,
-          unconverted.isEmpty
-              ? toast
-              : '$toast\n${l10n.aiBillingRateMissingHint(unconverted.join('、'))}',
-          tone: unconverted.isEmpty ? BeeTone.success : BeeTone.warning);
+      final recognizedText = done.task.rawText;
+      if (recognizedText != null && recognizedText.isNotEmpty) {
+        setState(() {
+          _recognizedText = recognizedText;
+        });
+        logger.info('VoiceRecording', '识别文字: $recognizedText');
+      }
+
+      final nav = Navigator.of(context);
+
+      if (done.task.status == AiTaskStatus.pendingReview) {
+        final pending = done.pendingDrafts;
+        nav.pop();
+        if (!nav.mounted) return;
+        if (pending.isNotEmpty) {
+          await nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => AiTaskCenterPage(
+                initialTab: AiTaskCenterTab.pending,
+                focusTaskId: taskId,
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (done.task.status == AiTaskStatus.autoBooked) {
+        final drafts = done.drafts;
+        if (drafts.isEmpty) {
+          _popWithToast(l10n.voiceRecordingSuccess, tone: BeeTone.success);
+          return;
+        }
+        final first = drafts.first;
+        final typeText =
+            first.type == 'income' ? l10n.aiTypeIncome : l10n.aiTypeExpense;
+        final total = drafts.fold<double>(0, (s, d) => s + d.amount.abs());
+        final amountStr = total.toStringAsFixed(2);
+        final toast = drafts.length > 1
+            ? '${l10n.aiOcrSuccess(typeText, amountStr)} × ${drafts.length}'
+            : l10n.aiOcrSuccess(typeText, amountStr);
+        _popWithToast(toast, tone: BeeTone.success);
+        return;
+      }
+
+      if (done.task.status == AiTaskStatus.noBill) {
+        final msg = recognizedText != null && recognizedText.isNotEmpty
+            ? l10n.voiceRecordingNoInfoDetected(recognizedText)
+            : l10n.voiceRecordingNoInfo;
+        _popWithToast(
+          msg,
+          tone: BeeTone.warning,
+          duration: const Duration(seconds: 4),
+        );
+        return;
+      }
+
+      setState(() {
+        _isProcessing = false;
+        _errorMessage = l10n.voiceRecordingRecognizeFailed(
+            done.task.errorMessage ?? l10n.aiOcrCheckLog);
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _status = l10n.voiceRecordingRecognizeFailed(e.toString());
+        _errorMessage = l10n.voiceRecordingRecognizeFailed(e.toString());
       });
     } finally {
       try {
@@ -673,6 +776,21 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
         sourceLabel: l10n.voiceRecordingTitle,
         ledgerName: ref.watch(currentLedgerProvider).valueOrNull?.name,
         voice: true,
+        onMoveToBackground: _activeTaskId == null
+            ? null
+            : () {
+                _movedToBackground = true;
+                final taskId = _activeTaskId!;
+                ref.read(aiTaskQueueServiceProvider).detachWaiter(taskId);
+                final reviewMode =
+                    ref.read(smartBillingReviewBeforeSaveProvider);
+                _popWithToast(
+                  reviewMode
+                      ? l10n.aiTaskToastQueuedReview
+                      : l10n.aiTaskToastQueuedAuto,
+                  tone: BeeTone.neutral,
+                );
+              },
       );
     }
     return AlertDialog(
@@ -680,12 +798,23 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_isProcessing) ...[
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(_status ?? l10n.voiceRecordingProcessing),
-            if (_recognizedText != null) ...[
-              const SizedBox(height: 16),
+          if (_errorMessage != null) ...[
+            BeeLineIcon(
+              'CircleAlert',
+              size: 36,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: BeeTokens.textPrimary(context),
+              ),
+            ),
+            if (_recognizedText != null && _recognizedText!.isNotEmpty) ...[
+              const SizedBox(height: 12),
               _buildRecognizedTextBlock(),
             ],
           ] else if (_isHoldToTalk) ...[
@@ -701,15 +830,35 @@ class _VoiceRecordingDialogState extends ConsumerState<_VoiceRecordingDialog> {
       ),
       actions: [
         // 自动检测模式提供「完成」按钮手动结束；按住说话靠松手结束，不需要。
-        if (_isRecording && !_isHoldToTalk)
+        if (_errorMessage == null && _isRecording && !_isHoldToTalk)
           TextButton(
             onPressed: _stopAndProcess,
             child: Text(l10n.commonFinish),
           ),
+        if (!_isProcessing && _errorMessage != null && _activeTaskId != null)
+          TextButton(
+            onPressed: () {
+              final taskId = _activeTaskId;
+              final nav = Navigator.of(context);
+              nav.pop();
+              if (!nav.mounted) return;
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AiTaskCenterPage(
+                    initialTab: AiTaskCenterTab.anomaly,
+                    focusTaskId: taskId,
+                  ),
+                ),
+              );
+            },
+            child: Text(l10n.aiTaskCenterTitle),
+          ),
         if (!_isProcessing)
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.commonCancel),
+            child: Text(
+              _errorMessage != null ? l10n.commonClose : l10n.commonCancel,
+            ),
           ),
       ],
     );

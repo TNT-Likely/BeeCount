@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../settings/personalize_page.dart' show headerStyleProvider;
 import '../../../../providers.dart';
+import '../../../../services/ai/task_center/ai_task_providers.dart';
 import '../../../shared/branding/bee_artwork.dart';
 import '../../../shared/appearance/primary_header.dart';
 import 'home_overview.dart';
@@ -105,6 +106,25 @@ class HomeHeaderBinding extends ConsumerWidget {
     final style = ref.watch(homeSummaryStyleProvider);
     ref.watch(headerStyleProvider);
     final ai = ref.watch(aiAssistantEnabledProvider).valueOrNull ?? false;
+    final aiAttention = ref.watch(aiAttentionSummaryProvider);
+    final showAiTasksMenu = ref.watch(smartBillingBackgroundModeProvider) ||
+        ref.watch(smartBillingReviewBeforeSaveProvider) ||
+        aiAttention.totalTrackedCount > 0;
+    final String? aiTasksBadge = aiAttention.awaitingConfirmationCount > 0 &&
+            aiAttention.anomalyCount > 0
+        ? l.aiTaskBadgePendingAndAnomaly(
+            aiAttention.awaitingConfirmationCount,
+            aiAttention.anomalyCount,
+          )
+        : aiAttention.awaitingConfirmationCount > 0
+            ? l.aiTaskBadgePending(aiAttention.awaitingConfirmationCount)
+            : aiAttention.runningCount > 0
+                ? l.aiTaskBadgeRunning(aiAttention.runningCount)
+                : aiAttention.anomalyCount > 0
+                    ? l.aiTaskBadgeFailed(aiAttention.anomalyCount)
+                    : aiAttention.completedUnreadChatCount > 0
+                        ? l.aiChatRunStatusDone
+                        : null;
     return PrimaryHeader(
         title: '',
         showTitleSection: false,
@@ -148,6 +168,19 @@ class HomeHeaderBinding extends ConsumerWidget {
                         value: 'calendar',
                         label: l.calendarTitle,
                         icon: const BeeLineIcon('CalendarDays', size: 20)),
+                    if (showAiTasksMenu)
+                      BeeMenuAction(
+                          value: 'ai-tasks',
+                          label: l.aiTaskCenterTitle,
+                          icon: const BeeLineIcon('Inbox', size: 20),
+                          trailing: aiTasksBadge == null
+                              ? null
+                              : Text(
+                                  aiTasksBadge,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Theme.of(context).hintColor),
+                                )),
                     BeeMenuAction(
                         value: 'share',
                         label: l.v4HomeMonthShare,

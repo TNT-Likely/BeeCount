@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-31",
   "maintainers": [
     "TNT-Likely"
   ],
@@ -59,6 +59,11 @@
       "github": "SeanHuang413",
       "name": "春风亭",
       "amountCny": 9.99
+    },
+    {
+      "github": "baozi-jpg",
+      "name": "baozi-jpg",
+      "amountCny": 6
     },
     {
       "github": "zifengfanzhuo",

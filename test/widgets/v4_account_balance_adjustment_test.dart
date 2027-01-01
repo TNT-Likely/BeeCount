@@ -95,4 +95,52 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('extraOptions 仅在生成平账交易模式下展示，confirmEnabled 控制按钮可用态',
+      (tester) async {
+    var create = false;
+    var confirmed = 0;
+    await tester.pumpWidget(MaterialApp(
+        theme: beeTheme(),
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: StatefulBuilder(builder: (context, setState) {
+          return BeeAccountBalanceAdjustment(
+              currentLabel: '当前余额',
+              currentAmount: '¥50,000.00',
+              targetLabel: '调整后余额',
+              targetAmount: '¥53,200.00',
+              differenceLabel: '差额',
+              differenceAmount: '+¥3,200.00',
+              differenceColor: Colors.green,
+              options: const [
+                BeeBalanceAdjustmentOption(
+                    createTransaction: false,
+                    title: '仅改基线',
+                    description: '不产生流水',
+                    confirmLabel: '确认基线'),
+                BeeBalanceAdjustmentOption(
+                    createTransaction: true,
+                    title: '生成平账流水',
+                    description: '记录涨跌轨迹',
+                    confirmLabel: '确认生成'),
+              ],
+              createTransaction: create,
+              extraOptions: const Text('自定义平账选项'),
+              confirmEnabled: create,
+              onModeChanged: (v) => setState(() => create = v),
+              onConfirm: (_) => confirmed++);
+        })))));
+    await tester.pumpAndSettle();
+    expect(find.text('自定义平账选项'), findsNothing);
+    await tester.tap(find.text('确认基线'));
+    expect(confirmed, 0);
+
+    await tester.tap(find.text('生成平账流水'));
+    await tester.pumpAndSettle();
+    expect(find.text('自定义平账选项'), findsOneWidget);
+    await tester.tap(find.text('确认生成'));
+    expect(confirmed, 1);
+    expect(tester.takeException(), isNull);
+  });
 }
