@@ -103,24 +103,29 @@ class MineCloudBinding extends ConsumerWidget {
         mineSyncPresentation(local ? SyncDiff.notConfigured : status?.diff, l);
     final error = cfg.error ?? auth.error ?? live.error;
     final versionBlocked = isBeeCountCloud && (compat?.isBlocking ?? false);
-    final state = versionBlocked
+    final pullBlocked = isBeeCountCloud &&
+        canUseCloud &&
+        ref.watch(syncPullBlockProvider) != null;
+    final state = versionBlocked || pullBlocked || error != null
         ? BeeSyncState.error
-        : error != null
-            ? BeeSyncState.error
-            : canUseCloud && live.isLoading
-                ? BeeSyncState.checking
-                : projection.state;
-    final label = versionBlocked
-        ? (compat!.upgradeTargetIsCloud
+        : canUseCloud && live.isLoading
+            ? BeeSyncState.checking
+            : projection.state;
+    String syncLabel() {
+      if (versionBlocked) {
+        return compat!.upgradeTargetIsCloud
             ? l.cloudVersionSyncPausedCloud
-            : l.cloudVersionSyncPausedApp)
-        : error != null
-            ? l.mineSyncError
-            : (isBeeCountCloud &&
-                    compat?.status ==
-                        CloudVersionMatchStatus.upgradeAppRecommended
-                ? '${projection.label} · ${l.cloudVersionBadgeUpdateApp}'
-                : projection.label);
+            : l.cloudVersionSyncPausedApp;
+      }
+      if (pullBlocked) return l.syncPullBlocked;
+      if (error != null) return l.mineSyncError;
+      if (isBeeCountCloud &&
+          compat?.status == CloudVersionMatchStatus.upgradeAppRecommended) {
+        return '${projection.label} · ${l.cloudVersionBadgeUpdateApp}';
+      }
+      return projection.label;
+    }
+
     String cloudServiceLabel() {
       final base = version?.isNotEmpty == true
           ? 'BeeCount Cloud v$version'
@@ -159,8 +164,8 @@ class MineCloudBinding extends ConsumerWidget {
           child: BeeSyncStatus(
               state: state,
               title: l.mineSyncTitle,
-              label: label,
-              detail: error?.toString(),
+              label: syncLabel(),
+              detail: pullBlocked ? null : error?.toString(),
               onTap: local
                   ? null
                   : () => open(

@@ -7555,6 +7555,26 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get syncPullBlocked => 'Cloud updates blocked';
+
+  @override
+  String get syncPullInvalidFormat => 'A field has an unexpected format, so this change could not be saved locally.';
+
+  @override
+  String get syncPullMultipleMatches => 'Several records matched. The app could not determine which one to link.';
+
+  @override
+  String get syncPullUnknownError => 'This device could not apply a cloud change.';
+
+  @override
+  String get syncPullTransaction => 'Transaction';
+
+  @override
+  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
+    return '$reason Updates are delayed for all ledgers on this account. You can still record transactions locally.\n$type · Change #$changeId · Last failed $time';
+  }
+
+  @override
   String get syncHealthTitle => '동기화 상태';
 
   @override

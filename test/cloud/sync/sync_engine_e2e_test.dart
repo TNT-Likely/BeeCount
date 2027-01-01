@@ -287,6 +287,7 @@ void main() {
       // cursor 未推进 — read 仍是 0
       final cursor = await engine.appCursor.read();
       expect(cursor, 0);
+      expect(await engine.appCursor.readBlock(), isNull);
     });
 
     test('apply 时单条 change payload 异常 → 整页 rollback + 错误入 sync_pull_errors + cursor 不推进',
@@ -334,6 +335,98 @@ void main() {
       expect(errors.first.entityType, 'transaction');
       expect(errors.first.entitySyncId, 'tx-2');
       expect(errors.first.errorClass, contains('TypeError'));
+    });
+
+    test('上传已确认且首批成功，次页受阻保留成果，只有失败页提交后清除提示', () async {
+      final cloud = _PagedCloud();
+      final sync = SyncEngine(
+          db: db, provider: cloud, changeTracker: changeTracker, repo: repo);
+      addTearDown(sync.dispose);
+      final id = await db.into(db.ledgers).insert(
+          LedgersCompanion.insert(name: 'L', syncId: const Value('L1')));
+      cloud.pushFakeLedgerSnapshot(ledgerId: 'L1');
+      await repo.insertTransactionsBatch([
+        TransactionsCompanion.insert(
+            ledgerId: id,
+            type: 'expense',
+            amount: 9,
+            syncId: const Value('local')),
+      ]);
+      for (var i = 1; i <= 4; i++) {
+        cloud.pushFakeChange(ledgerId: 'L1', entitySyncId: 'tx-$i', payload: {
+          'amount': 10.0,
+          'note': 'private-note',
+          if (i >= 3) 'categoryId': 12345,
+        });
+      }
+
+      final result = await sync.sync(ledgerId: '$id');
+      expect(result.hasError, isTrue);
+      expect(result.operationError, isNull);
+      expect(result.pushed, 1);
+      expect(result.pulled, 2);
+      expect(result.pullBlock?.changeId, 3);
+      expect(result.pullBlock?.reason, PullBlockReason.invalidFormat);
+      expect(await sync.appCursor.read(), 2);
+      expect(await db.select(db.transactions).get(), hasLength(3));
+      expect(await changeTracker.getUnpushedChangesForLedger(id), isEmpty);
+      expect(await sync.push('$id'), 0);
+      expect((await sync.appCursor.readBlock())?.changeId, 3);
+
+      final prefs = await SharedPreferences.getInstance();
+      final key = prefs.getKeys().singleWhere((k) => k.endsWith('.block'));
+      expect(prefs.getString(key), isNot(contains('private-note')));
+      expect(prefs.getString(key), isNot(contains('categoryId')));
+      final reopened = AppCursorStore(cloud);
+      expect((await reopened.readBlock())?.changeId, 3);
+      final auth = cloud.auth as FakeBeeCountCloudAuthService;
+      auth.setLoggedIn(userId: 'other');
+      expect(await reopened.readBlock(), isNull);
+      auth.setLoggedIn(deviceId: 'other');
+      expect(await reopened.readBlock(), isNull);
+      auth.setLoggedIn();
+      cloud.origin = 'https://another.invalid';
+      expect(await reopened.readBlock(), isNull);
+      cloud.origin = 'https://fake.test';
+      expect((await reopened.readBlock())?.changeId, 3);
+
+      // 只重放前一页，尚未覆盖原失败项。
+      cloud.reset();
+      void add(int i, {bool invalid = false}) {
+        cloud.pushFakeChange(
+            ledgerId: 'L1',
+            entitySyncId: 'tx-$i',
+            payload: {'amount': 10.0, if (invalid) 'categoryId': 12345});
+      }
+
+      add(1);
+      add(2);
+      await sync.replayAllChanges();
+      expect((await reopened.readBlock())?.changeId, 3);
+      add(3);
+      add(4, invalid: true);
+      expect(await sync.pull(''), 0);
+      expect(await sync.appCursor.read(), 2);
+      expect((await reopened.readBlock())?.changeId, 4);
+      cloud.reset();
+      for (var i = 1; i <= 4; i++) {
+        add(i);
+      }
+      expect(await sync.pull(''), 2);
+      expect(await sync.appCursor.read(), 4);
+      expect(await reopened.readBlock(), isNull);
+      expect(await db.select(db.transactions).get(), hasLength(5));
+    });
+
+    test('多条匹配和无法识别的异常只返回安全的原因分类', () {
+      final change = provider.pushFakeChange(entitySyncId: 'private-id');
+      PullBlockReason reason(Object e) =>
+          SyncPullBlock.fromFailure(change, e).reason;
+      expect(reason(StateError('Too many elements')),
+          PullBlockReason.multipleMatches);
+      expect(reason(const FormatException('secret')),
+          PullBlockReason.invalidFormat);
+      expect(reason(StateError('private-note')), PullBlockReason.unknown);
     });
 
     test('修复后 server 推同 change_id 新版本 → markResolved', () async {
@@ -1026,3 +1119,21 @@ void main() {
   });
 }
 
+class _PagedCloud extends FakeBeeCountCloudProvider {
+  String origin = 'https://fake.test';
+
+  @override
+  String get baseUrl => origin;
+
+  @override
+  Future<BeeCountCloudProfile> getMyProfile() async =>
+      const BeeCountCloudProfile(userId: 'test-user-id');
+
+  @override
+  Future<BeeCountCloudPullResult> pullChanges({
+    int? since,
+    int limit = 1000,
+    bool persistCursor = true,
+  }) =>
+      super.pullChanges(since: since, limit: 2, persistCursor: persistCursor);
+}

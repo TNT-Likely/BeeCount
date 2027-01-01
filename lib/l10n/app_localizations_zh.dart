@@ -7537,6 +7537,26 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get syncPullBlocked => '云端更新受阻';
+
+  @override
+  String get syncPullInvalidFormat => '这条变更的字段格式不符合预期，暂时无法写入本机。';
+
+  @override
+  String get syncPullMultipleMatches => '找到了多条匹配记录，无法确定要关联哪一条。';
+
+  @override
+  String get syncPullUnknownError => '本机处理这条云端变更时出错。';
+
+  @override
+  String get syncPullTransaction => '账单';
+
+  @override
+  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
+    return '$reason此账号下所有账本的更新都会延迟，你仍可在本机记账。\n$type变更 #$changeId · 最近失败时间 $time';
+  }
+
+  @override
   String get syncHealthTitle => '同步状态';
 
   @override
@@ -20364,6 +20384,26 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String cloudSyncPushUnconfirmed(int count) {
     return '$count 項變更尚未得到確認，已保留待傳。';
+  }
+
+  @override
+  String get syncPullBlocked => '雲端更新受阻';
+
+  @override
+  String get syncPullInvalidFormat => '這筆變更的欄位格式不符預期，暫時無法寫入本機。';
+
+  @override
+  String get syncPullMultipleMatches => '找到多筆相符的紀錄，無法確定要關聯哪一筆。';
+
+  @override
+  String get syncPullUnknownError => '本機處理這筆雲端變更時發生錯誤。';
+
+  @override
+  String get syncPullTransaction => '帳單';
+
+  @override
+  String syncPullBlockDetails(String reason, String type, int changeId, String time) {
+    return '$reason此帳號下所有帳本的更新都會延遲，你仍可在本機記帳。\n$type變更 #$changeId · 最近失敗時間 $time';
   }
 
   @override

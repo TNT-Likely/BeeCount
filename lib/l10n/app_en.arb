@@ -3659,6 +3659,28 @@
       }
     }
   },
+  "syncPullBlocked": "Cloud updates blocked",
+  "syncPullInvalidFormat": "A field has an unexpected format, so this change could not be saved locally.",
+  "syncPullMultipleMatches": "Several records matched. The app could not determine which one to link.",
+  "syncPullUnknownError": "This device could not apply a cloud change.",
+  "syncPullTransaction": "Transaction",
+  "syncPullBlockDetails": "{reason} Updates are delayed for all ledgers on this account. You can still record transactions locally.\n{type} · Change #{changeId} · Last failed {time}",
+  "@syncPullBlockDetails": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "changeId": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",

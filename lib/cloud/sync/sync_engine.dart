@@ -60,16 +60,22 @@ class SyncResult {
   final int pushed;
   final int pulled;
   final int conflicts;
-  final String? error;
+  // 业务请求错误沿用原处理。单页回滚单独展示，不能把已确认的上传算作失败。
+  final String? operationError;
+  final SyncPullBlock? pullBlock;
+
+  String? get error => operationError ??
+      (pullBlock == null ? null : resolveAppLocalizations(null).syncPullBlocked);
 
   const SyncResult({
     this.pushed = 0,
     this.pulled = 0,
     this.conflicts = 0,
-    this.error,
-  });
+    String? error,
+    this.pullBlock,
+  }) : operationError = error;
 
-  bool get hasError => error != null;
+  bool get hasError => operationError != null || pullBlock != null;
 
   @override
   String toString() =>
@@ -381,6 +387,7 @@ class SyncEngine implements app.SyncService {
     final subscription = _realtimeSubscription;
     _realtimeSubscription = null;
     await subscription?.cancel();
+    await appCursor._blockChanges.close();
     await _eventsController.close();
   }
 
@@ -473,7 +480,9 @@ class SyncEngine implements app.SyncService {
         logger.info('SyncEngine', '增量推送: ${outcome.accepted} 条');
       }
 
+      final scope = appCursor._key;
       final pulled = await pull(ledgerId);
+      final block = await appCursor.readBlock();
 
       // 下载远端附件文件（上传已在 push 前完成）
       try {
@@ -488,7 +497,8 @@ class SyncEngine implements app.SyncService {
       // 后台静默预热本地周期规则缓存，保证进入周期记账页秒开不转圈。
       unawaited(_warmRecurringRulesCache(ledgerIdInt));
 
-      final result = outcome.syncResult(pulled);
+      final result = outcome.syncResult(pulled,
+          pullBlock: scope == appCursor._key ? block : null);
       final pushed = outcome.accepted;
       // 【根因修复】同步完成后清掉本账本 getStatus 的 _statusCache,跟手动上传/
       // 下载路径(uploadToCloudFromCurrentLedger / downloadAndRestoreToCurrentLedger
@@ -511,7 +521,7 @@ class SyncEngine implements app.SyncService {
         _emit(PushCompleted(ledgerId: ledgerId, pushed: pushed));
       }
       if (result.hasError) {
-        logger.warning('SyncEngine', '同步存在未接受的变更: $result');
+        logger.warning('SyncEngine', '同步未全部完成: $result');
       } else {
         logger.info('SyncEngine', '同步完成: $result');
       }
@@ -1109,6 +1119,7 @@ class SyncEngine implements app.SyncService {
   int? _pullInFlightSince;
 
   Future<int> _doPull(String ledgerId, int? sinceOverride) async {
+    final scope = appCursor._key;
     final restoreCursor = await appCursor._readRestoreCursor();
     int nextSince = sinceOverride ?? restoreCursor ?? await appCursor.read();
     if (nextSince == 0 && sinceOverride == null && restoreCursor == null) {
@@ -1142,7 +1153,7 @@ class SyncEngine implements app.SyncService {
 
     try {
       return await _runPullLoop(ledgerId, nextSince,
-          restoring: restoring, firstPage: probe);
+          scope: scope, restoring: restoring, firstPage: probe);
     } finally {
       activePullCache = null;
     }
@@ -1157,6 +1168,7 @@ class SyncEngine implements app.SyncService {
   Future<int> _runPullLoop(
     String ledgerId,
     int nextSince, {
+    required String? scope,
     required bool restoring,
     BeeCountCloudPullResult? firstPage,
   }) async {
@@ -1188,7 +1200,8 @@ class SyncEngine implements app.SyncService {
 
       final applyStart = DateTime.now();
       await _recoverTransactionMoves();
-      final outcome = await _applyPullPage(result.changes, restoring: restoring);
+      final outcome = await _applyPullPage(result.changes,
+          scope: scope, restoring: restoring);
       final applyMs = DateTime.now().difference(applyStart).inMilliseconds;
       logger.info('SyncEngine',
           'pull #$pageIndex: applied ${outcome.applied}/${result.changes.length} (apply ${applyMs}ms, page total ${DateTime.now().difference(pageStart).inMilliseconds}ms)');
@@ -1202,6 +1215,7 @@ class SyncEngine implements app.SyncService {
       // 整页成功:推进 cursor,处理本页 enqueue 的自定义图标
       await appCursor.commit(result.serverCursor,
           restoring: restoring, hasMore: result.hasMore);
+      await appCursor._clearCoveredBlock(scope, nextSince, result.serverCursor);
       nextSince = result.serverCursor;
 
       // 同 change_id 之前如果有未 resolved 错误(server 修了脏数据 + 推新
@@ -1287,7 +1301,8 @@ class SyncEngine implements app.SyncService {
   /// - 不可恢复异常 → rollback + 错误入 [pullErrors] + return blocked
   /// - SQLite busy/locked → 单条 retry 2 次
   Future<_PullPageOutcome> _applyPullPage(
-      List<BeeCountCloudSyncChange> changes, {required bool restoring}) async {
+      List<BeeCountCloudSyncChange> changes,
+      {required String? scope, required bool restoring}) async {
     int applied = 0;
     int skipped = 0;
     BeeCountCloudSyncChange? failingChange;
@@ -1320,7 +1335,9 @@ class SyncEngine implements app.SyncService {
           st);
       final ch = failingChange;
       if (ch != null) {
+        final block = SyncPullBlock.fromFailure(ch, e);
         await pullErrors.record(change: ch, error: e, stackTrace: st);
+        await appCursor._storeBlock(scope, block);
       }
       return const _PullPageOutcome(applied: 0, blocked: true);
     }

@@ -14286,6 +14286,42 @@ abstract class AppLocalizations {
   /// **'{count} change(s) have not been confirmed and remain queued.'**
   String cloudSyncPushUnconfirmed(int count);
 
+  /// No description provided for @syncPullBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud updates blocked'**
+  String get syncPullBlocked;
+
+  /// No description provided for @syncPullInvalidFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'A field has an unexpected format, so this change could not be saved locally.'**
+  String get syncPullInvalidFormat;
+
+  /// No description provided for @syncPullMultipleMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Several records matched. The app could not determine which one to link.'**
+  String get syncPullMultipleMatches;
+
+  /// No description provided for @syncPullUnknownError.
+  ///
+  /// In en, this message translates to:
+  /// **'This device could not apply a cloud change.'**
+  String get syncPullUnknownError;
+
+  /// No description provided for @syncPullTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction'**
+  String get syncPullTransaction;
+
+  /// No description provided for @syncPullBlockDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{reason} Updates are delayed for all ledgers on this account. You can still record transactions locally.\n{type} · Change #{changeId} · Last failed {time}'**
+  String syncPullBlockDetails(String reason, String type, int changeId, String time);
+
   /// No description provided for @syncHealthTitle.
   ///
   /// In en, this message translates to:

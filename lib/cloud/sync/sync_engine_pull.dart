@@ -20,15 +20,101 @@ part of 'sync_engine.dart';
 // AppCursorStore
 // =====================================================================
 
+enum PullBlockReason { invalidFormat, multipleMatches, unknown }
+
+/// 只保留可展示的定位信息。异常原文和变更内容仅由 SyncErrorStore 记录。
+class SyncPullBlock {
+  const SyncPullBlock._(
+      this.changeId, this.entityType, this.reason, this.failedAt);
+
+  final int changeId;
+  final String entityType;
+  final PullBlockReason reason;
+  final DateTime failedAt;
+
+  factory SyncPullBlock.fromFailure(
+      BeeCountCloudSyncChange change, Object error) {
+    final reason = switch (error) {
+      TypeError() || FormatException() => PullBlockReason.invalidFormat,
+      StateError(message: 'Too many elements') =>
+        PullBlockReason.multipleMatches,
+      _ => PullBlockReason.unknown,
+    };
+    return SyncPullBlock._(
+        change.changeId, change.entityType, reason, DateTime.now().toUtc());
+  }
+
+  String _encode() => jsonEncode({
+        'changeId': changeId,
+        'entityType': entityType,
+        'reason': reason.name,
+        'failedAt': failedAt.millisecondsSinceEpoch,
+      });
+
+  static SyncPullBlock? _decode(String raw) {
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      return SyncPullBlock._(
+        data['changeId'] as int,
+        data['entityType'] as String,
+        PullBlockReason.values.byName(data['reason'] as String),
+        DateTime.fromMillisecondsSinceEpoch(data['failedAt'] as int,
+            isUtc: true),
+      );
+    } catch (_) {
+      // 损坏的展示缓存不能影响游标和下一次拉取。
+      return null;
+    }
+  }
+}
+
 /// app 侧维护的 pull cursor 管理。语义见上面 part 注释。
 class AppCursorStore {
   AppCursorStore(this._provider);
 
   final BeeCountCloudProvider _provider;
 
+  // sync_pull_errors 的 change_id 不区分服务器和账号，不能直接取未解决列表首行。
+  // 摘要和游标共享作用域，所有本地账本共用同一条拉取流。
+  final _blockChanges = StreamController<void>.broadcast();
+  Stream<void> get blockChanges => _blockChanges.stream;
+
+  SyncPullBlock? currentBlock(SharedPreferences prefs) {
+    final key = _key;
+    final raw = key == null ? null : prefs.get('$key.block');
+    return raw is String ? SyncPullBlock._decode(raw) : null;
+  }
+
+  Future<SyncPullBlock?> readBlock() async =>
+      currentBlock(await SharedPreferences.getInstance());
+
+  Future<void> _storeBlock(String? scope, SyncPullBlock? block) async {
+    if (scope == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (scope != _key) return;
+      if (block == null) {
+        await prefs.remove('$scope.block');
+      } else {
+        await prefs.setString('$scope.block', block._encode());
+      }
+    } catch (_) {
+      logger.warning('AppCursorStore', '无法保存拉取受阻提示');
+    }
+    if (!_blockChanges.isClosed) _blockChanges.add(null);
+  }
+
+  /// 只有已提交的页跨过失败变更时才撤下提示。较早的重放页不能清除它。
+  Future<void> _clearCoveredBlock(String? scope, int since, int through) async {
+    final block = await readBlock();
+    if (block != null && since < block.changeId && block.changeId <= through) {
+      await _storeBlock(scope, null);
+    }
+  }
+
   /// 读取当前 cursor。未登录返 0(等价"从头开始")。
   Future<int> read() async {
-    final key = await _key();
+    final key = _key;
     if (key == null) return 0;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(key) ?? 0;
@@ -36,7 +122,7 @@ class AppCursorStore {
 
   /// 把 cursor 推进到指定值。**只在整页 apply 成功后调**。
   Future<void> commit(int cursor, {bool restoring = false, bool hasMore = false}) async {
-    final key = await _key();
+    final key = _key;
     if (key == null) return;
     final prefs = await SharedPreferences.getInstance();
     // Save the continuation first: after a crash a normal pull must never
@@ -47,13 +133,13 @@ class AppCursorStore {
   }
 
   Future<int?> _readRestoreCursor() async {
-    final key = await _key();
+    final key = _key;
     if (key == null) return null;
     return (await SharedPreferences.getInstance()).getInt('$key.restore');
   }
 
   Future<void> _restartRestore() async {
-    final key = await _key();
+    final key = _key;
     if (key == null) return;
     await (await SharedPreferences.getInstance()).setInt('$key.restore', 0);
   }
@@ -61,7 +147,7 @@ class AppCursorStore {
   /// Phase 2 上线时一次性迁移:把 cloud-sync 包内的 provider cursor 复制到
   /// app cursor key。已迁移过(app key 已存在)则 no-op。
   Future<void> migrateFromProviderCursor() async {
-    final appKey = await _key();
+    final appKey = _key;
     if (appKey == null) return;
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getInt(appKey) != null) return;
@@ -75,7 +161,7 @@ class AppCursorStore {
     }
   }
 
-  Future<String?> _key() async {
+  String? get _key {
     final auth = _provider.auth as BeeCountCloudAuthService;
     final userId = auth.currentUserId;
     final deviceId = auth.currentDeviceId;
