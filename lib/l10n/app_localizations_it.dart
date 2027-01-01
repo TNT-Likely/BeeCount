@@ -6805,6 +6805,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get budgetCategoryHint => 'Scegli la categoria del budget';
 
   @override
+  String get budgetCategoryAlreadySet => 'This category already has a budget. Choose another category.';
+
+  @override
+  String get budgetNoAvailableCategory => 'No budget categories available';
+
+  @override
   String get budgetStartDayLabel => 'Giorno di inizio';
 
   @override

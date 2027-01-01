@@ -12870,6 +12870,18 @@ abstract class AppLocalizations {
   /// **'Select budget category'**
   String get budgetCategoryHint;
 
+  /// No description provided for @budgetCategoryAlreadySet.
+  ///
+  /// In en, this message translates to:
+  /// **'This category already has a budget. Choose another category.'**
+  String get budgetCategoryAlreadySet;
+
+  /// No description provided for @budgetNoAvailableCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget categories available'**
+  String get budgetNoAvailableCategory;
+
   /// No description provided for @budgetStartDayLabel.
   ///
   /// In en, this message translates to:

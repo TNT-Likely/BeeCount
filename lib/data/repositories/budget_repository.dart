@@ -107,7 +107,7 @@ abstract class BudgetRepository {
   /// 获取账本的所有预算
   Future<List<Budget>> getAllBudgets(int ledgerId);
 
-  /// 获取所有账本的所有预算（用于导出）
+  /// 获取各账本的配置预算，重复分类取胜出行（含停用项，供导入判重）
   Future<List<Budget>> getAllBudgetsForExport();
 
   // ============ 预算统计 ============

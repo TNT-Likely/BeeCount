@@ -2928,6 +2928,8 @@
   "budgetAmountHint": "请输入预算金额",
   "budgetCategoryLabel": "选择分类",
   "budgetCategoryHint": "请选择预算分类",
+  "budgetCategoryAlreadySet": "该分类已有预算，请选择其他分类",
+  "budgetNoAvailableCategory": "没有可选的预算分类",
   "budgetStartDayLabel": "起始日",
   "budgetPeriodLabel": "周期",
   "budgetSaveSuccess": "预算保存成功",

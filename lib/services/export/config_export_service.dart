@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' as d;
 import '../../utils/app_localizations_resolver.dart';
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
+import '../../data/repositories/exceptions.dart';
 import '../system/logger_service.dart';
 import '../../ai/privacy/ai_privacy_consent.dart';
 import '../../ai/providers/ai_constants.dart';
@@ -1755,11 +1756,12 @@ class ConfigExportService {
       }
     }
 
-    // 读取预算配置（导出全部预算）
+    // 配置不含启用状态，只导出各账本去重后仍启用的预算
     BudgetsConfig? budgetsConfig;
     if (options.budgets && repository != null) {
       try {
-        final budgetsList = await repository.getAllBudgetsForExport();
+        final budgetsList = (await repository.getAllBudgetsForExport())
+            .where((b) => b.enabled);
 
         if (budgetsList.isNotEmpty) {
           // 获取账本和分类的名称映射
@@ -3035,21 +3037,26 @@ class ConfigExportService {
         // 构建名称到 ID 的映射
         final ledgers = await repository.getAllLedgers();
         final ledgerNameToId = {for (var l in ledgers) l.name: l.id};
+        final writableLedgerIds = {
+          for (final l in ledgers)
+            if (!l.isShared || l.myRole == 'owner') l.id,
+        };
 
         final categories = await repository.getAllCategories();
         // 分类预算只针对支出一级分类,按 (name, kind) 映射
         final catKeyToId = {for (var c in categories) '${c.name.toLowerCase()}|${c.kind}': c.id};
 
+        // 导入只新增，不能像用户在编辑器中重新设置那样启用已停用的预算。
+        final disabled = {
+          for (final b in await repository.getAllBudgetsForExport())
+            if (b.type == 'category' && !b.enabled) (b.ledgerId, b.categoryId),
+        };
         for (final item in items) {
-          // 通过名称查找账本 ID
-          int? targetLedgerId = ledgerId; // 优先使用指定的账本
-          if (targetLedgerId == null) {
-            targetLedgerId = ledgerNameToId[item.ledgerName];
-            if (targetLedgerId == null) {
-              logger.warning('ConfigImport', '找不到账本: ${item.ledgerName}，跳过此预算');
-              skippedCount++;
-              continue;
-            }
+          final targetLedgerId = ledgerId ?? ledgerNameToId[item.ledgerName];
+          if (targetLedgerId == null ||
+              !writableLedgerIds.contains(targetLedgerId)) {
+            skippedCount++;
+            continue;
           }
 
           // 通过名称查找分类 ID（仅分类预算需要）
@@ -3064,14 +3071,22 @@ class ConfigExportService {
             }
           }
 
-          await repository.createBudget(
-            ledgerId: targetLedgerId,
-            type: item.type,
-            categoryId: categoryId,
-            amount: item.amount,
-            startDay: item.startDay,
-          );
-          importedCount++;
+          if (categoryId != null && disabled.contains((targetLedgerId, categoryId))) {
+            skippedCount++;
+            continue;
+          }
+          try {
+            await repository.createBudget(
+              ledgerId: targetLedgerId,
+              type: item.type,
+              categoryId: categoryId,
+              amount: item.amount,
+              startDay: item.startDay,
+            );
+            importedCount++;
+          } on DuplicateCategoryBudgetException {
+            skippedCount++;
+          }
         }
 
         logger.info('ConfigImport', '预算已导入: $importedCount条${skippedCount > 0 ? '，跳过: $skippedCount条' : ''}');
