@@ -14322,6 +14322,60 @@ abstract class AppLocalizations {
   /// **'{count} change(s) have not been confirmed and remain queued.'**
   String cloudSyncPushUnconfirmed(int count);
 
+  /// No description provided for @syncPullBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud updates blocked'**
+  String get syncPullBlocked;
+
+  /// No description provided for @syncPullInvalidField.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read the {field} for this transaction'**
+  String syncPullInvalidField(String field);
+
+  /// No description provided for @syncPullAmbiguousName.
+  ///
+  /// In en, this message translates to:
+  /// **'Several {field} have the same name. We can’t tell which one this transaction uses.'**
+  String syncPullAmbiguousName(String field);
+
+  /// No description provided for @syncPullInvalidFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'This device couldn’t read part of the cloud update'**
+  String get syncPullInvalidFormat;
+
+  /// No description provided for @syncPullMultipleMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Several records match. We can’t tell which one to use.'**
+  String get syncPullMultipleMatches;
+
+  /// No description provided for @syncPullUnknownError.
+  ///
+  /// In en, this message translates to:
+  /// **'This device couldn’t save the cloud update. The cause is unknown.'**
+  String get syncPullUnknownError;
+
+  /// No description provided for @syncPullTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction'**
+  String get syncPullTransaction;
+
+  /// No description provided for @syncPullTransactionTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction time {time}'**
+  String syncPullTransactionTime(String time);
+
+  /// No description provided for @syncPullImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming updates are paused for all ledgers. You can still record transactions on this device.'**
+  String get syncPullImpact;
+
   /// No description provided for @syncHealthTitle.
   ///
   /// In en, this message translates to:

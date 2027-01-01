@@ -3665,6 +3665,36 @@
       }
     }
   },
+  "syncPullBlocked": "Cloud updates blocked",
+  "syncPullInvalidField": "Couldn’t read the {field} for this transaction",
+  "@syncPullInvalidField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "syncPullAmbiguousName": "Several {field} have the same name. We can’t tell which one this transaction uses.",
+  "@syncPullAmbiguousName": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "syncPullInvalidFormat": "This device couldn’t read part of the cloud update",
+  "syncPullMultipleMatches": "Several records match. We can’t tell which one to use.",
+  "syncPullUnknownError": "This device couldn’t save the cloud update. The cause is unknown.",
+  "syncPullTransaction": "Transaction",
+  "syncPullTransactionTime": "Transaction time {time}",
+  "@syncPullTransactionTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncPullImpact": "Incoming updates are paused for all ledgers. You can still record transactions on this device.",
   "syncHealthTitle": "Sync status",
   "cloudSyncHelpTitle": "How sync works · Why it sometimes stalls",
   "cloudSyncHelpModesTitle": "Three sync modes",

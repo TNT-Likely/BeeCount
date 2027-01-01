@@ -56,31 +56,35 @@ class LedgerCard extends ConsumerWidget {
 
     // 判断同步状态
     final isRemote = ledger.isRemoteOnly;
-    final isSynced = syncStatus?.diff == SyncDiff.inSync;
+    final pullBlocked = !isRemote && ref.watch(syncPullBlockProvider) != null;
+    final isSynced = !pullBlocked && syncStatus?.diff == SyncDiff.inSync;
 
     // 非同步状态：除了inSync和noRemote之外的所有状态
-    final isNotSynced = syncStatusAsync.hasError ||
+    final isNotSynced = pullBlocked ||
+        syncStatusAsync.hasError ||
         syncStatus != null &&
             syncStatus.diff != SyncDiff.inSync &&
             syncStatus.diff != SyncDiff.noRemote &&
             syncStatus.diff != SyncDiff.notConfigured;
 
-    final statusLabel = isUploading
-        ? l10n.mineUploadInProgress
-        : isRemote
-            ? l10n.ledgerCardDownloadCloud
-            : syncStatusAsync.hasError
-                ? l10n.mineSyncError
-                : switch (syncStatus?.diff) {
-                    SyncDiff.notLoggedIn => l10n.mineSyncNotLoggedIn,
-                    SyncDiff.noRemote => l10n.mineSyncNoRemote,
-                    SyncDiff.inSync => l10n.mineSyncInSyncSimple,
-                    SyncDiff.localNewer => l10n.mineSyncLocalNewerSimple,
-                    SyncDiff.cloudNewer => l10n.mineSyncCloudNewerSimple,
-                    SyncDiff.different => l10n.mineSyncDifferent,
-                    SyncDiff.error => l10n.mineSyncError,
-                    _ => l10n.mineSyncNotConfigured,
-                  };
+    String statusLabel() {
+      if (isUploading) return l10n.mineUploadInProgress;
+      if (isRemote) return l10n.ledgerCardDownloadCloud;
+      if (pullBlocked) return l10n.syncPullBlocked;
+      if (syncStatusAsync.hasError) return l10n.mineSyncError;
+      return switch (syncStatus?.diff) {
+        SyncDiff.notLoggedIn => l10n.mineSyncNotLoggedIn,
+        SyncDiff.noRemote => l10n.mineSyncNoRemote,
+        SyncDiff.inSync => l10n.mineSyncInSyncSimple,
+        SyncDiff.localNewer => l10n.mineSyncLocalNewerSimple,
+        SyncDiff.cloudNewer => l10n.mineSyncCloudNewerSimple,
+        SyncDiff.different => l10n.mineSyncDifferent,
+        SyncDiff.error => l10n.mineSyncError,
+        _ => l10n.mineSyncNotConfigured,
+      };
+    }
+
+    final status = statusLabel();
     final params = (
       ledgerId: ledger.id,
       month: DateTime(DateTime.now().year, DateTime.now().month)
@@ -106,9 +110,9 @@ class LedgerCard extends ConsumerWidget {
       onSelect: onTap ?? () {},
       onMenu: onMore ?? onLongPress ?? () {},
       status: Semantics(
-          label: statusLabel,
+          label: status,
           child: Tooltip(
-              message: statusLabel,
+              message: status,
               child: ExcludeSemantics(
                   child: _buildStatusIcon(context, ref, primaryColor, isSynced,
                       isNotSynced, isRemote, isUploading)))),

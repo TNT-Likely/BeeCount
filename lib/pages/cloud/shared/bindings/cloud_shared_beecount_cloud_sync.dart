@@ -15,6 +15,7 @@ import 'package:beecount_business_ui/cloud_shared.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 import 'cloud_shared_user.dart';
 import '../../../../styles/tokens.dart';
+import '../../../../utils/format_utils.dart' show translateLedgerName;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../cloud/sync/sync_engine.dart';
 import '../../../../services/system/logger_service.dart';
@@ -180,7 +181,8 @@ class _CloudSharedSyncControlsState
         setState(() => _autoSyncing = true);
         try {
           final result = await engine.sync(ledgerId: ledgerId.toString());
-          if (result.hasError) throw StateError(result.error!);
+          // 拉取受阻由本地状态持续展示，不在每次自动重试时重复弹错。
+          if (result.operationError case final error?) throw StateError(error);
           if (!active()) return;
           final after = await engine.checkSyncHealth(ledgerId: ledgerId);
           if (active()) setState(() => _latestReport = after);
@@ -481,22 +483,99 @@ class _CloudSharedSyncControlsState
     );
   }
 
+  Widget _pullBlockDetails(BuildContext context, SyncPullBlock block) {
+    final l = AppLocalizations.of(context);
+    final field = switch (block.field) {
+      PullBlockField.category => block.reason == PullBlockReason.multipleMatches
+          ? l.syncHealthRowCategory
+          : l.importFieldCategory,
+      PullBlockField.account => l.importFieldAccount,
+      PullBlockField.amount => l.importFieldAmount,
+      PullBlockField.date => l.importFieldDate,
+      PullBlockField.note => l.importFieldNote,
+      PullBlockField.currency => l.importFieldCurrency,
+      PullBlockField.tags => l.syncHealthRowTag,
+      PullBlockField.type => l.importFieldType,
+      null => null,
+    }
+        ?.toLowerCase();
+    final reason = switch (block.reason) {
+      PullBlockReason.invalidFormat =>
+        field == null ? l.syncPullInvalidFormat : l.syncPullInvalidField(field),
+      PullBlockReason.multipleMatches => field == null
+          ? l.syncPullMultipleMatches
+          : l.syncPullAmbiguousName(field),
+      PullBlockReason.unknown => l.syncPullUnknownError,
+    };
+    final type = switch (block.entityType) {
+      'transaction' => l.syncPullTransaction,
+      'account' => l.syncHealthRowAccount,
+      'category' => l.syncHealthRowCategory,
+      'tag' => l.syncHealthRowTag,
+      'budget' => l.syncHealthRowBudget,
+      'ledger' || 'ledger_snapshot' => l.transactionReceiptLedger,
+      'exchange_rate_override' => l.txRateLabel,
+      _ => l.commonOther,
+    };
+    final format = MaterialLocalizations.of(context);
+    String localTime(DateTime date) {
+      final local = date.toLocal();
+      final time = format.formatTimeOfDay(TimeOfDay.fromDateTime(local),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+      return '${format.formatShortDate(local)} $time';
+    }
+
+    // 所有账本共用一条拉取流，不能用当前选中的账本代替出错的账本。
+    final ledger = ref
+        .watch(ledgersStreamProvider)
+        .valueOrNull
+        ?.where((book) => block.matchesLedger(book.syncId))
+        .firstOrNull;
+    final location = [
+      if (ledger != null) translateLedgerName(context, ledger.name),
+      if (block.transactionAt != null)
+        l.syncPullTransactionTime(localTime(block.transactionAt!))
+      else
+        type,
+    ].join(' · ');
+    final secondary = TextStyle(
+        fontSize: 12, height: 1.45, color: BeeTokens.textSecondary(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(reason,
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: BeeTokens.textPrimary(context))),
+        Text(location, style: secondary),
+        const SizedBox(height: 6),
+        Text(l.syncPullImpact, style: secondary),
+      ],
+    );
+  }
+
   Widget _buildHealthSection(BuildContext context) {
     // SectionCard 已经给了 p12 内边距,这里内部只做垂直间距,不再加横向 padding。
     final l10n = AppLocalizations.of(context);
     final report = _latestReport;
+    final block = ref.watch(syncPullBlockProvider);
     final failed = _checkError != null || report?.error != null;
+    final busy = _checking || _autoSyncing || (!failed && report == null);
+    String statusLabel() {
+      if (block != null) return l10n.syncPullBlocked;
+      if (failed) return l10n.commonError;
+      if (busy) return l10n.mineCloudServiceLoading;
+      return report!.hasDiff
+          ? l10n.syncHealthHasDiff
+          : l10n.mineSyncInSyncSimple;
+    }
+
     final title = BeeSyncHealthHeader(
         title: l10n.syncHealthTitle,
-        status: failed
-            ? l10n.commonError
-            : (_checking || _autoSyncing || report == null)
-                ? l10n.mineCloudServiceLoading
-                : report.hasDiff
-                    ? l10n.syncHealthHasDiff
-                    : l10n.mineSyncInSyncSimple,
-        busy: _checking || _autoSyncing || (!failed && report == null),
-        error: failed,
+        status: statusLabel(),
+        busy: block == null && busy,
+        error: block != null || failed,
         difference: report?.hasDiff ?? false);
 
     // 初次 init 时 report 还没填,仍然把面板骨架 + 占位值画出来(用户要求常驻)。
@@ -515,16 +594,20 @@ class _CloudSharedSyncControlsState
           unpushedChanges: 0,
         );
 
-    if (_checkError != null || effective.error != null) {
+    if (failed) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           title,
           const SizedBox(height: 8),
-          Text(
-            l10n.syncHealthCheckFailed(_checkError ?? effective.error ?? ''),
-            style: const TextStyle(color: Colors.red, fontSize: 12),
-          ),
+          if (block != null)
+            _pullBlockDetails(context, block)
+          else
+            Text(
+              l10n.syncHealthCheckFailed(_checkError ?? effective.error ?? ''),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.error, fontSize: 12),
+            ),
           if (effective.recentConflicts > 0) _recentConflictHint(context, effective.recentConflicts),
           const SizedBox(height: 12),
           BeeButton(
@@ -535,25 +618,27 @@ class _CloudSharedSyncControlsState
       );
     }
 
-    final summary = report == null
-        ? l10n.mineCloudServiceLoading
-        : effective.hasDiff
-            ? l10n.syncHealthHasDiff
-            : l10n.syncHealthInSync;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         title,
         const SizedBox(height: 6),
-        Text(
-          summary,
-          style: TextStyle(
-            fontSize: 12,
-            color: effective.hasDiff
-                ? Colors.orange
-                : BeeTokens.textSecondary(context),
+        if (block != null)
+          _pullBlockDetails(context, block)
+        else
+          Text(
+            report == null
+                ? l10n.mineCloudServiceLoading
+                : effective.hasDiff
+                    ? l10n.syncHealthHasDiff
+                    : l10n.syncHealthInSync,
+            style: TextStyle(
+              fontSize: 12,
+              color: effective.hasDiff
+                  ? Colors.orange
+                  : BeeTokens.textSecondary(context),
+            ),
           ),
-        ),
         const SizedBox(height: 8),
         // 当前账本口径:tx / 附件 / 预算随 ledger 走
         _groupHeader(context, l10n.syncHealthGroupCurrentLedger),

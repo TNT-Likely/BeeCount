@@ -8,6 +8,9 @@ import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/l10n/app_localizations_en.dart';
 import 'package:beecount/pages/cloud/beecount_cloud_sync_page.dart';
+import 'package:beecount/models/ledger_display_item.dart';
+import 'package:beecount/pages/main/ledgers/widgets/ledger_card.dart';
+import 'package:beecount/pages/main/mine/bindings/mine_cloud.dart';
 import 'package:beecount/pages/cloud/invite_page.dart';
 import 'package:beecount/pages/cloud/join_shared_ledger_page.dart';
 import 'package:beecount/pages/cloud/member_list_page.dart';
@@ -348,7 +351,8 @@ void main() {
   }
 
   Widget host(Widget page,
-          {Brightness brightness = Brightness.light,
+          {Locale locale = const Locale('en'),
+          Brightness brightness = Brightness.light,
           double scale = 1,
           double width = 400}) =>
       ProviderScope(
@@ -373,7 +377,7 @@ void main() {
           ],
           child: MaterialApp(
               theme: beeTheme(brightness: brightness),
-              locale: const Locale('en'),
+              locale: locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: (context, child) => MediaQuery(
@@ -873,6 +877,149 @@ void main() {
     auth.events.add(auth.user);
     await flush(t);
     expect(find.text(hint),findsNothing);
+  });
+
+  void blockedPage() {
+    for (var i = 1; i <= 5; i++) {
+      cloud.pushFakeChange(
+          ledgerId: i == 3 ? 'book-other' : 'book-own',
+          entitySyncId: 'tx-$i',
+          payload: {
+            'amount': 2938.57,
+            'happenedAt': '2026-12-01T02:12:00Z',
+            'note': 'private-note',
+            if (i == 3) 'categoryId': 12345,
+          });
+    }
+  }
+
+  for (final locale in const [Locale('zh'), Locale('zh', 'TW'), Locale('en')]) {
+    scenario('同步受阻覆盖数量一致，切换账号隔离，原页提交后自动恢复 $locale', (t) async {
+      final strings = await AppLocalizations.delegate.load(locale);
+      await t.pumpWidget(host(const BeeCountCloudSyncPage(), locale: locale));
+      await flush(t);
+      expect(find.text(strings.syncHealthInSync), findsOneWidget);
+      blockedPage();
+      await t.runAsync(() => engine.pull(''));
+      await flush(t);
+      expect(find.text(strings.syncPullBlocked), findsOneWidget);
+      expect(find.text(strings.syncHealthInSync), findsNothing);
+      expect(
+          find.text(strings
+              .syncPullInvalidField(strings.importFieldCategory.toLowerCase())),
+          findsOneWidget);
+      expect(find.text(strings.syncPullInvalidFormat), findsNothing);
+      final location = t.widget<Text>(find.textContaining('Other book')).data!;
+      final context = t.element(find.textContaining('Other book'));
+      final format = MaterialLocalizations.of(context);
+      final local = DateTime.utc(2026, 12, 1, 2, 12).toLocal();
+      final time = format.formatTimeOfDay(TimeOfDay.fromDateTime(local),
+          alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+      expect(
+          location,
+          contains(strings.syncPullTransactionTime(
+              '${format.formatShortDate(local)} $time')));
+      expect(find.text(strings.syncPullImpact), findsOneWidget);
+      expect(find.textContaining(strings.mineFeedback), findsNothing);
+      expect(find.textContaining('#3'), findsNothing);
+      expect(find.textContaining('categoryId'), findsNothing);
+      expect(find.textContaining('2938.57'), findsNothing);
+      expect(find.text(strings.syncHealthValue(0, 0)), findsWidgets);
+      expect(find.textContaining('private-note'), findsNothing);
+      expect(find.textContaining('TypeError'), findsNothing);
+      expect(find.textContaining('12345'), findsNothing);
+
+      auth.user = const CloudUser(id: 'another');
+      auth.events.add(auth.user);
+      await flush(t);
+      expect(find.text(strings.syncPullBlocked), findsNothing);
+      expect(find.textContaining('Other book'), findsNothing);
+      auth.user = const CloudUser(id: 'owner');
+      auth.events.add(auth.user);
+      await flush(t);
+      expect(find.text(strings.syncPullBlocked), findsOneWidget);
+
+      // 重放同一页，所有写入均成功后，保持页面打开也应自动撤下提示。
+      cloud.reset();
+      for (var i = 1; i <= 5; i++) {
+        cloud.pushFakeChange(
+            ledgerId: i == 3 ? 'book-other' : 'book-own',
+            entitySyncId: 'tx-$i',
+            payload: {'amount': 10.0});
+      }
+      expect(await t.runAsync(() => engine.pull('')), 5);
+      await flush(t);
+      expect(find.text(strings.syncPullBlocked), findsNothing);
+      expect(find.text(strings.syncHealthInSync), findsOneWidget);
+      expect(find.textContaining('Other book'), findsNothing);
+      expect(find.text(strings.syncPullImpact), findsNothing);
+    });
+  }
+
+  scenario('按名称匹配标签失败时说明同名，不显示具体名称或猜测账本', (t) async {
+    await t.runAsync(() async {
+      for (final id in ['tag-a', 'tag-b']) {
+        await db.into(db.tags).insert(
+            TagsCompanion.insert(name: 'private-tag', syncId: Value(id)));
+      }
+      cloud.pushFakeChange(
+          ledgerId: 'missing-book',
+          entitySyncId: 'tx-1',
+          payload: {'tags': 'private-tag'});
+      expect(await engine.pull(''), 0);
+    });
+    await show(t, const BeeCountCloudSyncPage());
+    expect(find.text(l.syncPullAmbiguousName(l.syncHealthRowTag.toLowerCase())),
+        findsOneWidget);
+    expect(find.text(l.syncPullTransaction), findsOneWidget);
+    expect(find.textContaining('private-tag'), findsNothing);
+    expect(find.textContaining('missing-book'), findsNothing);
+    expect(find.textContaining('Own book'), findsNothing);
+    expect(find.textContaining('Too many elements'), findsNothing);
+    expect(await engine.appCursor.read(), 0);
+  });
+
+  scenario('数量不同触发自动同步时保留对比，不弹出原始错误或新增重试', (t) async {
+    healthStats = {'transaction_count': 4, 'transaction_total': 5};
+    cloud.pushFakeLedgerSnapshot(ledgerId: 'book-own');
+    blockedPage();
+    await show(t, const BeeCountCloudSyncPage());
+    expect(find.text(l.syncPullBlocked), findsOneWidget);
+    expect(find.text(l.syncHealthValue(0, 5)), findsOneWidget);
+    expect(find.textContaining('Bad state'), findsNothing);
+    expect(cloud.pullCalls, hasLength(1));
+    expect(await engine.appCursor.read(), 0);
+  });
+
+  scenario('拉取整页回滚时我的和两个本地账本同时撤下已同步标记', (t) async {
+    final books = (await t.runAsync(() => db.select(db.ledgers).get()))!;
+    for (final book in books) {
+      cloud.pushFakeLedgerSnapshot(ledgerId: book.syncId!);
+    }
+    await show(
+        t,
+        Scaffold(
+            body: ListView(children: [
+          const MineCloudBinding(),
+          for (final book in books)
+            LedgerCard(
+                ledger: LedgerDisplayItem(
+                    id: book.id,
+                    name: book.name,
+                    currency: book.currency,
+                    transactionCount: 0,
+                    balance: 0,
+                    lastUpdated: DateTime(2026))),
+        ])));
+    expect(find.byIcon(Icons.cloud_done), findsNWidgets(2));
+    expect(find.text(l.mineSyncInSyncSimple), findsOneWidget);
+    blockedPage();
+    await t.runAsync(() => engine.pull(''));
+    await flush(t);
+    expect(find.text(l.syncPullBlocked), findsOneWidget);
+    expect(find.text(l.mineSyncInSyncSimple), findsNothing);
+    expect(find.byIcon(Icons.cloud_done), findsNothing);
+    expect(find.byTooltip(l.syncPullBlocked), findsNWidgets(2));
   });
 
   scenario('同步当前与全部账本真实SQLite计数不混淆', (t) async {

@@ -7555,6 +7555,39 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get syncPullBlocked => '云端更新受阻';
+
+  @override
+  String syncPullInvalidField(String field) {
+    return '无法识别这笔账单的$field';
+  }
+
+  @override
+  String syncPullAmbiguousName(String field) {
+    return '有多个同名$field，无法确定这笔账单用的是哪一个';
+  }
+
+  @override
+  String get syncPullInvalidFormat => '本机无法读取云端发来的部分内容';
+
+  @override
+  String get syncPullMultipleMatches => '找到了多条相符的记录，无法确定该用哪一条';
+
+  @override
+  String get syncPullUnknownError => '这次云端更新未能保存到本机，原因暂时不明';
+
+  @override
+  String get syncPullTransaction => '账单';
+
+  @override
+  String syncPullTransactionTime(String time) {
+    return '账单时间 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有账本暂时收不到云端更新，你仍可在本机记账。';
+
+  @override
   String get syncHealthTitle => '同步状态';
 
   @override
@@ -20401,6 +20434,39 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String cloudSyncPushUnconfirmed(int count) {
     return '$count 項變更尚未得到確認，已保留待傳。';
   }
+
+  @override
+  String get syncPullBlocked => '雲端更新受阻';
+
+  @override
+  String syncPullInvalidField(String field) {
+    return '無法辨識這筆帳單的$field';
+  }
+
+  @override
+  String syncPullAmbiguousName(String field) {
+    return '有多個同名$field，無法確定這筆帳單用的是哪一個';
+  }
+
+  @override
+  String get syncPullInvalidFormat => '本機無法讀取雲端傳來的部分內容';
+
+  @override
+  String get syncPullMultipleMatches => '找到多筆相符的紀錄，無法確定該用哪一筆';
+
+  @override
+  String get syncPullUnknownError => '這次雲端更新未能儲存到本機，原因暫時不明';
+
+  @override
+  String get syncPullTransaction => '帳單';
+
+  @override
+  String syncPullTransactionTime(String time) {
+    return '帳單時間 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有帳本暫時收不到雲端更新，你仍可在本機記帳。';
 
   @override
   String get syncHealthTitle => '同步狀態';

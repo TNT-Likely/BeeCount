@@ -62,6 +62,25 @@ final StreamProvider<SyncEvent> syncEventStreamProvider =
   return svc.events;
 });
 
+final _pullBlockPreferencesProvider =
+    FutureProvider((ref) => SharedPreferences.getInstance());
+
+/// 所有账本共用当前游标的受阻信息。切换账号时同步读取新作用域，
+/// 避免异步刷新期间显示上一个账号的错误或短暂恢复为已同步。
+final syncPullBlockProvider = Provider<SyncPullBlock?>((ref) {
+  final engine = ref.watch(syncServiceProvider);
+  if (engine is! SyncEngine) return null;
+  final prefs = ref.watch(_pullBlockPreferencesProvider).valueOrNull;
+  if (prefs == null) return null;
+  final changes =
+      engine.appCursor.blockChanges.listen((_) => ref.invalidateSelf());
+  final auth =
+      engine.provider.auth.authStateChanges.listen((_) => ref.invalidateSelf());
+  ref.onDispose(changes.cancel);
+  ref.onDispose(auth.cancel);
+  return engine.appCursor.currentBlock(prefs);
+});
+
 // 同步状态（根据 ledgerId 与刷新 tick 缓存），避免因 UI 重建重复拉取
 final syncStatusProvider =
     FutureProvider.family<SyncStatus, int>((ref, ledgerId) async {

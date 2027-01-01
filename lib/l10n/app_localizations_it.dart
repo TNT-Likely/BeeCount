@@ -7573,6 +7573,39 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get syncPullBlocked => 'Cloud updates blocked';
+
+  @override
+  String syncPullInvalidField(String field) {
+    return 'Couldn’t read the $field for this transaction';
+  }
+
+  @override
+  String syncPullAmbiguousName(String field) {
+    return 'Several $field have the same name. We can’t tell which one this transaction uses.';
+  }
+
+  @override
+  String get syncPullInvalidFormat => 'This device couldn’t read part of the cloud update';
+
+  @override
+  String get syncPullMultipleMatches => 'Several records match. We can’t tell which one to use.';
+
+  @override
+  String get syncPullUnknownError => 'This device couldn’t save the cloud update. The cause is unknown.';
+
+  @override
+  String get syncPullTransaction => 'Transaction';
+
+  @override
+  String syncPullTransactionTime(String time) {
+    return 'Transaction time $time';
+  }
+
+  @override
+  String get syncPullImpact => 'Incoming updates are paused for all ledgers. You can still record transactions on this device.';
+
+  @override
   String get syncHealthTitle => 'Stato della sincronizzazione';
 
   @override
