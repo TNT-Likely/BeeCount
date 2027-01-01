@@ -905,6 +905,21 @@ void main() {
     await tap(t, l.v4RecordingRetry);
     expect(find.text(l.syncHealthInSync), findsOneWidget);
   });
+  scenario('共享成员预算差异只触发常规同步，不额外预拉取或补登记', (t) async {
+    await (db.update(db.ledgers)..where((l) => l.id.equals(ledger))).write(
+        const LedgersCompanion(isShared: Value(true), myRole: Value('editor')));
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        ledgerId: ledger, syncId: const Value('b-stale'), amount: 500));
+    healthStats = {'budget_count': 0, 'budget_total': 0};
+
+    await show(t, const BeeCountCloudSyncPage());
+    expect(cloud.pullCalls, hasLength(1));
+    await t.tap(find.byTooltip(l.v4RecordingRetry));
+    await flush(t);
+    expect(cloud.pullCalls, hasLength(2));
+    expect(cloud.pushedBatches, isEmpty);
+    expect(await db.select(db.localChanges).get(), isEmpty);
+  });
   scenario('同步页补登前拉取消除计数差时仍下载已拉取交易原图', (t) async {
     const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
     final tempDir =

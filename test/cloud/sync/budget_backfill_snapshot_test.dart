@@ -124,9 +124,9 @@ void main() {
     expect(report.hasDiff, isTrue);
   });
 
-  test('仅其他账本预算多于远端时不触发本账本补登', () async {
-    // 健康检查只统计 syncId.isNotNull()，仅有 null ID 的预算不会自动触发补登。
+  test('本账本缺 ID 的预算和其他账本预算不会触发补登', () async {
     await addBudget(null, 300);
+    await addBudget('', 350);
     await addBudget('b-other', 400, ledgerId: 2);
     final report = await engine.checkSyncHealth(ledgerId: 1);
     expect(report.ledgerBudgets.local, 0);
@@ -164,6 +164,55 @@ void main() {
     await tracker.markPushed(changes.map((c) => c.id).toList());
     expect(await engine.backfillUntrackedEntities(ledgerId: 1), 0);
     expect(await budgetChanges(), hasLength(4));
+  });
+
+  test('补登按落库时的角色检查，共享成员不补号、不入队，所有者可补登', () async {
+    await addBudget('b-old', 1000);
+    await addBudget(null, 300);
+    final report = await engine.checkSyncHealth(ledgerId: 1);
+    expect(report.needsBackfill, isTrue);
+    expect(await engine.pullBeforeBackfill(ledgerId: 1), 0);
+    for (final role in ['editor', 'viewer', 'owner']) {
+      await (db.update(db.ledgers)..where((l) => l.id.equals(1))).write(
+          LedgersCompanion(isShared: const Value(true), myRole: Value(role)));
+      final refreshed = await engine.checkSyncHealth(ledgerId: 1);
+      expect(refreshed.hasDiff, isTrue);
+      expect(refreshed.needsBackfill, role == 'owner');
+      expect(refreshed.needsBudgetBackfill, role == 'owner');
+      expect(refreshed.needsGlobalBackfill, isFalse);
+      // 旧报告仍可能允许补登，写入时必须重新检查角色。
+      final count = await engine.backfillUntrackedEntities(
+          ledgerId: 1,
+          includeGlobalEntities: report.needsGlobalBackfill,
+          includeBudgets: report.needsBudgetBackfill);
+      expect(count, role == 'owner' ? 2 : 0);
+      expect(await budgetChanges(), hasLength(count));
+      final missing =
+          await (db.select(db.budgets)..where((b) => b.syncId.isNull())).get();
+      expect(missing, hasLength(role == 'owner' ? 0 : 1));
+    }
+  });
+
+  test('补登和全量上传都不为同分类旧副本生成可能抢占生效金额的 ID', () async {
+    final category = await db.into(db.categories).insert(
+        CategoriesCompanion.insert(
+            name: '餐饮', kind: 'expense', syncId: const Value('cat-food')));
+    await addBudget(null, 100, categoryId: category);
+    await addBudget('00000000-0000-4000-8000-000000000001', 200,
+        categoryId: category);
+    expect(
+        await engine.backfillUntrackedEntities(
+            ledgerId: 1, includeGlobalEntities: false),
+        1);
+    expect((await budgetChanges()).single.entitySyncId,
+        '00000000-0000-4000-8000-000000000001');
+    await engine.fullPush(ledgerId: 1);
+    final snapshot =
+        jsonDecode((await provider.storage.download(path: ledger1SyncId))!);
+    expect((snapshot['budgets'] as List).single['amount'], 200);
+    final local = await db.select(db.budgets).get();
+    expect(local, hasLength(2));
+    expect(local.singleWhere((b) => b.amount == 100).syncId, isNull);
   });
 
   test('补登前拉取远端删除，移除本地预算并通知账本刷新', () async {

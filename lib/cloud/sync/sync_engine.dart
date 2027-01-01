@@ -1465,6 +1465,7 @@ class SyncCountPair {
   final int local;
   final int remote;
   bool get hasDiff => remote >= 0 && local != remote;
+  bool get localExceedsRemote => remote >= 0 && local > remote;
 }
 
 /// 深度同步检测报告。UI 分两组展示:
@@ -1484,6 +1485,7 @@ class SyncHealthReport {
     required this.categories,
     required this.tags,
     required this.unpushedChanges,
+    this.canBackfillBudgets = true,
     this.recentConflicts = 0,
     this.error,
   });
@@ -1514,6 +1516,7 @@ class SyncHealthReport {
         categories: categories,
         tags: tags,
         unpushedChanges: unpushedChanges,
+        canBackfillBudgets: canBackfillBudgets,
         recentConflicts: recentConflicts,
         error: message,
       );
@@ -1538,6 +1541,7 @@ class SyncHealthReport {
   final SyncCountPair categories;
   final SyncCountPair tags;
 
+  final bool canBackfillBudgets;
   final int unpushedChanges;
   final int recentConflicts;
   final String? error;
@@ -1557,20 +1561,19 @@ class SyncHealthReport {
         tags.hasDiff;
   }
 
-  /// 本地比远端多,但没 unpushed change → 绕过 changeTracker 的历史种子数据。
-  bool get needsBackfill {
-    if (error != null || unpushedChanges > 0) return false;
-    if (accounts.remote >= 0 && accounts.local > accounts.remote) return true;
-    if (categories.remote >= 0 && categories.local > categories.remote) {
-      return true;
-    }
-    if (tags.remote >= 0 && tags.local > tags.remote) return true;
-    if (ledgerBudgets.remote >= 0 &&
-        ledgerBudgets.local > ledgerBudgets.remote) {
-      return true;
-    }
-    return false;
-  }
+  /// 已有待推变更时先走正常同步，只有本地确实多出的历史数据才补登。
+  bool get _canBackfill => error == null && unpushedChanges == 0;
+
+  bool get needsGlobalBackfill =>
+      _canBackfill &&
+      (accounts.localExceedsRemote ||
+          categories.localExceedsRemote ||
+          tags.localExceedsRemote);
+
+  bool get needsBudgetBackfill =>
+      _canBackfill && canBackfillBudgets && ledgerBudgets.localExceedsRemote;
+
+  bool get needsBackfill => needsGlobalBackfill || needsBudgetBackfill;
 }
 
 /// pull 单页处理结果。详见 [SyncEngine._applyPullPage]。

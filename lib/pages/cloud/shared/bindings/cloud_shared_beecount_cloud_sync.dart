@@ -163,17 +163,10 @@ class _CloudSharedSyncControlsState
       }
 
       if (report.needsBackfill) {
-        final needsGlobal = (report.accounts.remote >= 0 &&
-                report.accounts.local > report.accounts.remote) ||
-            (report.categories.remote >= 0 &&
-                report.categories.local > report.categories.remote) ||
-            (report.tags.remote >= 0 && report.tags.local > report.tags.remote);
-        final needsBudgets = report.ledgerBudgets.remote >= 0 &&
-            report.ledgerBudgets.local > report.ledgerBudgets.remote;
         final backfilled = await engine.backfillUntrackedEntities(
           ledgerId: ledgerId,
-          includeGlobalEntities: needsGlobal,
-          includeBudgets: needsBudgets,
+          includeGlobalEntities: report.needsGlobalBackfill,
+          includeBudgets: report.needsBudgetBackfill,
         );
         logger.info('CloudSyncPage',
             '_onRefresh: backfill 补写 $backfilled 条 sync_change');

@@ -57,6 +57,7 @@ extension SyncEngineHealthChecks on SyncEngine {
       return SyncHealthReport.error('本地找不到 ledger=$ledgerId');
     }
     final serverLedgerId = ledger.syncId ?? ledger.id.toString();
+    final canBackfillBudgets = !ledger.isShared || ledger.myRole == 'owner';
 
     // ---------- 本地 per-ledger ----------
     // 只数有 syncId 的行,跟服务端口径对齐 —— 没 syncId 的行无法 push,
@@ -83,7 +84,7 @@ extension SyncEngineHealthChecks on SyncEngine {
     }
     final localLedgerBudgets = (await (db.select(db.budgets)
               ..where((b) => b.ledgerId.equals(ledgerId))
-              ..where((b) => b.syncId.isNotNull()))
+              ..where((b) => b.syncId.isNotNull() & b.syncId.equals('').not()))
             .get())
         .length;
 
@@ -99,7 +100,7 @@ extension SyncEngineHealthChecks on SyncEngine {
             .toSet()
             .length;
     final localTotalBudgets = (await (db.select(db.budgets)
-              ..where((b) => b.syncId.isNotNull()))
+              ..where((b) => b.syncId.isNotNull() & b.syncId.equals('').not()))
             .get())
         .length;
 
@@ -153,6 +154,7 @@ extension SyncEngineHealthChecks on SyncEngine {
             SyncCountPair(local: localCategories, remote: stats.categoryTotal),
         tags: SyncCountPair(local: localTags, remote: stats.tagTotal),
         unpushedChanges: unpushed,
+        canBackfillBudgets: canBackfillBudgets,
         recentConflicts: _receiptScope == receiptScope ? conflicts : 0,
       );
     } catch (e, st) {
@@ -172,6 +174,7 @@ extension SyncEngineHealthChecks on SyncEngine {
         categories: SyncCountPair(local: localCategories, remote: -1),
         tags: SyncCountPair(local: localTags, remote: -1),
         unpushedChanges: unpushed,
+        canBackfillBudgets: canBackfillBudgets,
         recentConflicts: _receiptScope == receiptScope ? conflicts : 0,
         error: e.toString(),
       );
@@ -290,6 +293,8 @@ extension SyncEngineHealthChecks on SyncEngine {
     // Budgets（仅当前账本，已推、未推和拉取标记均视为已登记）
     if (includeBudgets && ledgerId > 0) {
       await db.transaction(() async {
+        final budgets = await _budgetsForSync(ledgerId);
+        if (budgets.isEmpty) return;
         final changes = db.localChanges;
         final rows = await (db.selectOnly(changes)
               ..addColumns([changes.entitySyncId])
@@ -299,16 +304,8 @@ extension SyncEngineHealthChecks on SyncEngine {
         final existingBudgetSyncIds = <String>{
           for (final row in rows) row.read(changes.entitySyncId)!,
         };
-        final budgets = await (db.select(db.budgets)
-              ..where((b) => b.ledgerId.equals(ledgerId)))
-            .get();
         for (final budget in budgets) {
-          var syncId = budget.syncId;
-          if (syncId == null || syncId.isEmpty) {
-            syncId = _uuid.v4();
-            await (db.update(db.budgets)..where((b) => b.id.equals(budget.id)))
-                .write(BudgetsCompanion(syncId: d.Value(syncId)));
-          }
+          final syncId = budget.syncId!;
           if (existingBudgetSyncIds.contains(syncId)) continue;
           await changeTracker.recordLedgerChange(
             entityType: 'budget',
