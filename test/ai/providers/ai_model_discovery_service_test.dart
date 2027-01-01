@@ -79,6 +79,30 @@ void main() {
 
   tearDown(AiDomesticCompliance.resetForTesting);
 
+  test('OpenCode 模型发现带会话标识，标识不写入服务商或目录缓存', () async {
+    final provider = sampleProvider(
+      id: 'go',
+      baseUrl: 'https://opencode.ai/zen/go/v1/',
+      templateId: null,
+    );
+    final adapter = _FakeHttpClientAdapter((options) async => _jsonResponse({
+          'data': [
+            {'id': 'glm-4.7'}
+          ]
+        }));
+    final dio = makeDio(adapter);
+    addTearDown(() => dio.close(force: true));
+    final result = await service.fetchModels(provider, dioOverride: dio);
+    expect(result.models.single.id, 'glm-4.7');
+    final session =
+        adapter.requests.single.headers['x-opencode-session'] as String?;
+    expect(session, isNotEmpty);
+    expect(jsonEncode(provider.toJson()), isNot(contains(session!)));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(AIModelDiscoveryService.catalogCachePrefsKey),
+        isNot(contains(session)));
+  });
+
   group('AIModelDiscoveryService cache-first & domestic filtering', () {
     setUp(() {
       AiDomesticCompliance.setDomesticOnlyOverride(true);

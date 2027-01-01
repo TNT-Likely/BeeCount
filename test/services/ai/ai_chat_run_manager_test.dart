@@ -14,6 +14,7 @@ import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
 import 'package:beecount/ai/providers/ai_domestic_compliance.dart';
 import 'package:beecount/ai/providers/ai_provider_config.dart';
+import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart' hide AgentToolCall;
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations_zh.dart';
@@ -267,6 +268,60 @@ void main() {
       snapshotCharThreshold: 10,
     );
   }
+
+  test('OpenCode 在同一对话多次请求时稳定路由，切换对话或账号后隔离', () async {
+    final config = _cloudSelection().provider.copyWith(
+          baseUrl: 'https://opencode.ai/inference/go/v1',
+        );
+    final selection = ResolvedAIModelSelection(
+      scene: AICapabilityType.chat,
+      provider: config,
+      modelId: config.textModel,
+    );
+    final sessions = <String?>[];
+    final transport = OpenAiCompatibleNativeToolTransport(
+      toolStream: ({required messages, required tools, logTag}) {
+        final client = AIProviderFactory.createDio(config);
+        sessions.add(client.options.headers['x-opencode-session'] as String?);
+        client.close(force: true);
+        return Stream.value({
+          'choices': [
+            {
+              'delta': {'content': '已完成'},
+              'finish_reason': 'stop',
+            }
+          ],
+        });
+      },
+    );
+    final manager = createManager(
+      model: NativeToolAgentModel(transport: transport),
+      selectionResolver: () async => selection,
+    );
+    addTearDown(manager.dispose);
+
+    Future<void> send(int id) async {
+      final run = await manager.startRun(
+        ledgerId: ledgerId,
+        conversationId: id,
+        text: '查看本月支出',
+      );
+      final result = await manager.waitForRun(run!.runId);
+      expect(result?.status, AiChatRunStatus.completed);
+    }
+
+    await send(conversationId);
+    await send(conversationId);
+    final other = await sessionStore.start(ledgerId, conversationId);
+    await send(other);
+    await manager.handleAccountChanged('another-account');
+    await send(other);
+    expect(sessions, hasLength(4));
+    expect(sessions.first, isNotEmpty);
+    expect(sessions[1], sessions.first);
+    expect(sessions[2], isNot(sessions.first));
+    expect(sessions[3], isNot(sessions[2]));
+  });
 
   test(
       '1. 离开聊天(detachConversation)不中断请求，完成后仅写库一次且标记 unread，返回后清除未读',
