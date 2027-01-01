@@ -23874,71 +23874,17 @@ abstract class AppLocalizations {
   /// **'Subcategories · {count}'**
   String categoryChildCount(int count);
 
-  /// No description provided for @categoryQuickHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Existing entries stay where they are. You can still record directly under {name}.'**
-  String categoryQuickHint(String name);
-
-  /// No description provided for @categoryQuickContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Save & add more'**
-  String get categoryQuickContinue;
-
-  /// No description provided for @categoryQuickUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Save & select'**
-  String get categoryQuickUse;
-
-  /// No description provided for @categoryQuickAddMany.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {count}'**
-  String categoryQuickAddMany(int count);
-
-  /// No description provided for @categoryQuickSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Added {count}'**
-  String categoryQuickSaved(int count);
-
   /// No description provided for @categoryQuickExisting.
   ///
   /// In en, this message translates to:
   /// **'Already exists in {path}'**
   String categoryQuickExisting(String path);
 
-  /// No description provided for @categoryQuickDiscard.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard unsaved changes?'**
-  String get categoryQuickDiscard;
-
-  /// No description provided for @categoryQuickDiscardHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved categories will be kept.'**
-  String get categoryQuickDiscardHint;
-
-  /// No description provided for @categoryQuickDiscardAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get categoryQuickDiscardAction;
-
   /// No description provided for @categoryQuickChanged.
   ///
   /// In en, this message translates to:
   /// **'Categories or usage changed. Check your selection again.'**
   String get categoryQuickChanged;
-
-  /// No description provided for @categoryQuickOwner.
-  ///
-  /// In en, this message translates to:
-  /// **'The ledger owner manages these categories.'**
-  String get categoryQuickOwner;
 
   /// No description provided for @categoryMoveExisting.
   ///

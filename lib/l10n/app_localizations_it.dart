@@ -12939,45 +12939,12 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String categoryQuickHint(String name) {
-    return 'Existing entries stay where they are. You can still record directly under $name.';
-  }
-
-  @override
-  String get categoryQuickContinue => 'Save & add more';
-
-  @override
-  String get categoryQuickUse => 'Save & select';
-
-  @override
-  String categoryQuickAddMany(int count) {
-    return 'Add $count';
-  }
-
-  @override
-  String categoryQuickSaved(int count) {
-    return 'Added $count';
-  }
-
-  @override
   String categoryQuickExisting(String path) {
     return 'Already exists in $path';
   }
 
   @override
-  String get categoryQuickDiscard => 'Discard unsaved changes?';
-
-  @override
-  String get categoryQuickDiscardHint => 'Saved categories will be kept.';
-
-  @override
-  String get categoryQuickDiscardAction => 'Discard';
-
-  @override
   String get categoryQuickChanged => 'Categories or usage changed. Check your selection again.';
-
-  @override
-  String get categoryQuickOwner => 'The ledger owner manages these categories.';
 
   @override
   String get categoryMoveExisting => 'Move existing category here';

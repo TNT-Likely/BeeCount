@@ -12859,45 +12859,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String categoryQuickHint(String name) {
-    return '原有账单保持不变，仍可直接记在「$name」。';
-  }
-
-  @override
-  String get categoryQuickContinue => '保存并继续';
-
-  @override
-  String get categoryQuickUse => '保存并选用';
-
-  @override
-  String categoryQuickAddMany(int count) {
-    return '添加 $count 项';
-  }
-
-  @override
-  String categoryQuickSaved(int count) {
-    return '已添加 $count 项';
-  }
-
-  @override
   String categoryQuickExisting(String path) {
     return '已有分类  $path';
   }
 
   @override
-  String get categoryQuickDiscard => '放弃未保存的内容？';
-
-  @override
-  String get categoryQuickDiscardHint => '已保存的分类会保留。';
-
-  @override
-  String get categoryQuickDiscardAction => '放弃';
-
-  @override
   String get categoryQuickChanged => '分类或使用情况已变化，请重新检查。';
-
-  @override
-  String get categoryQuickOwner => '此账本的分类由账本所有者维护';
 
   @override
   String get categoryMoveExisting => '移入已有分类';
@@ -25808,45 +25775,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String categoryQuickHint(String name) {
-    return '原有帳單保持不變，仍可直接記在「$name」。';
-  }
-
-  @override
-  String get categoryQuickContinue => '儲存並繼續';
-
-  @override
-  String get categoryQuickUse => '儲存並選用';
-
-  @override
-  String categoryQuickAddMany(int count) {
-    return '新增 $count 項';
-  }
-
-  @override
-  String categoryQuickSaved(int count) {
-    return '已新增 $count 項';
-  }
-
-  @override
   String categoryQuickExisting(String path) {
     return '已有分類  $path';
   }
 
   @override
-  String get categoryQuickDiscard => '放棄未儲存的內容？';
-
-  @override
-  String get categoryQuickDiscardHint => '已儲存的分類會保留。';
-
-  @override
-  String get categoryQuickDiscardAction => '放棄';
-
-  @override
   String get categoryQuickChanged => '分類或使用情況已變更，請重新檢查。';
-
-  @override
-  String get categoryQuickOwner => '此帳本的分類由帳本擁有者維護';
 
   @override
   String get categoryMoveExisting => '移入已有分類';

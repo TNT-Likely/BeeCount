@@ -200,10 +200,9 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     super.dispose();
   }
 
-  void _showSaved(db.Category parent, List<db.Category> added) {
-    if (!mounted || added.isEmpty) return;
-    setState(() => _reveal =
-        (parent: '${parent.id}', children: {for (final c in added) '${c.id}'}));
+  void _showSaved(db.Category parent, int childId) {
+    if (!mounted) return;
+    setState(() => _reveal = (parent: '${parent.id}', children: {'$childId'}));
     _highlight?.cancel();
     _highlight = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _reveal = null);
@@ -315,7 +314,7 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     if (!mounted || picked == null) return;
     final moved = await moveCategory(context, ref, picked, parent);
     if (mounted && moved != null) {
-      _showSaved(parent, [moved]);
+      _showSaved(parent, moved.id);
       showBeeToast(context, l.commonSaved, tone: BeeTone.success);
     }
   }
@@ -463,15 +462,9 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     );
   }
 
-  Future<void> _onAddSubCategory(db.Category parent) async {
-    final saved = await showCategoryQuickAdd(context, parent);
-    _showSaved(parent, saved);
-    if (mounted && saved.isNotEmpty) {
-      showBeeToast(context,
-          AppLocalizations.of(context).categoryQuickSaved(saved.length),
-          tone: BeeTone.success);
-    }
-  }
+  Future<void> _onAddSubCategory(db.Category parent) =>
+      CategoryEditPage.addChild(context, parent,
+          onCreated: (id) => _showSaved(parent, id));
 }
 
 class _SubcategoryDialog extends ConsumerStatefulWidget {

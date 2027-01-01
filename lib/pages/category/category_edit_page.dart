@@ -12,7 +12,7 @@ import 'editor/bindings/category_icon_draft.dart';
 import 'editor/bindings/category_line_icon_names.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../shared/resources/bindings/recording_category_icon.dart';
-import 'category_quick_add.dart';
+import 'category_library_actions.dart';
 import '../../services/data/category_library.dart';
 import '../../services/system/logger_service.dart';
 import '../../utils/category_utils.dart';
@@ -25,7 +25,20 @@ part 'editor/bindings/category_edit_actions.dart';
 
 class CategoryEditPage extends ConsumerStatefulWidget {
   const CategoryEditPage(
-      {super.key, this.category, required this.kind, this.parentCategory});
+      {super.key,
+      this.category,
+      required this.kind,
+      this.parentCategory,
+      this.onCreated});
+
+  static Future<void> addChild(BuildContext context, db.Category parent,
+      {ValueChanged<int>? onCreated}) async {
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
+        builder: (_) => CategoryEditPage(
+            kind: parent.kind, parentCategory: parent, onCreated: onCreated)));
+  }
+
+  final ValueChanged<int>? onCreated;
   final db.Category? category, parentCategory;
   final String kind;
   @override
@@ -81,6 +94,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                           label: l.categoryNameLabel,
                           hint: l.categoryNameHint,
                           controller: _nameController,
+                          focusNode: _nameFocus,
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           maxLength: 10,
                           enabled: !_busy,
@@ -136,15 +150,8 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                             leading: const BeeLineIcon('Plus', size: 20),
                             onTap: _busy
                                 ? null
-                                : () async {
-                                    final saved = await showCategoryQuickAdd(
-                                        context, widget.category!);
-                                    if (context.mounted && saved.isNotEmpty) {
-                                      showBeeToast(context,
-                                          l.categoryQuickSaved(saved.length),
-                                          tone: BeeTone.success);
-                                    }
-                                  }),
+                                : () => CategoryEditPage.addChild(
+                                    context, widget.category!)),
                       if (isEditing && widget.category!.level == 2)
                         BeeMenuRow(
                             title: l.categoryMoveOut,

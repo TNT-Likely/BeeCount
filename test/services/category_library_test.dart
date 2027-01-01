@@ -61,38 +61,15 @@ void main() {
         filePath: zip.path, library: library, overwrite: overwrite);
   }
 
-  const input = (name: '早餐', icon: 'coffee');
-
-  test('同名、空名、过长、重复、共享成员、层级错误与过期父项不写入', () async {
+  test('新建页保存前拒绝把子分类当父项、跨收支类型和已失效父项', () async {
     final child = await create('早餐', parent: food.id);
-    final income = await create('工资', kind: 'income');
     final before = await changes();
-    for (final invalid in ['', ' ', ' 甲', '12345678901', '早餐', '餐饮']) {
-      await expectLater(
-          library.add(food, [(name: invalid, icon: null)]), changed);
-    }
-    await expectLater(library.add(income, [input, input]), changed);
-    await expectLater(library.add(child, [(name: '下级', icon: null)]), changed);
-    await db.customStatement(
-        "UPDATE ledgers SET is_shared=1,my_role='editor' WHERE id=1");
-    await expectLater(library.add(income, [input], ledgerId: 1), changed);
-    await expectLater(library.add(income, [input], ledgerId: 99), changed);
+    await library.checkParent(food, 'expense');
+    await expectLater(library.checkParent(child, 'expense'), changed);
+    await expectLater(library.checkParent(food, 'income'), changed);
     await db
         .customStatement("UPDATE categories SET name='饮食' WHERE id=${food.id}");
-    await expectLater(library.add(food, [(name: '午餐', icon: null)]), changed);
-    expect(await changes(), before);
-    final added = await library.add(income, [input], ledgerId: 2);
-    expect(added.single.parentId, income.id);
-    expect(added.single.kind, 'income');
-    expect((await changes()).last.entitySyncId, added.single.syncId);
-  });
-  test('批量写入中途失败，分类与同步队列全部回滚', () async {
-    final before = await changes();
-    await db.customStatement(
-        "CREATE TRIGGER reject_lunch BEFORE INSERT ON categories WHEN new.name='午餐' BEGIN SELECT RAISE(ABORT,'synthetic'); END");
-    await expectLater(library.add(food, [input, (name: '午餐', icon: null)]),
-        throwsA(anything));
-    expect(await repo.getSubCategories(food.id), isEmpty);
+    await expectLater(library.checkParent(food, 'expense'), changed);
     expect(await changes(), before);
   });
   test('仅移动原分类，跨账本笔数、账单和身份保持不变，模拟另一端移入和移出', () async {

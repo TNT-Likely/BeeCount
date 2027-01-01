@@ -18,7 +18,7 @@ import '../../services/system/logger_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/category_utils.dart';
 import 'category_edit_page.dart';
-import 'category_quick_add.dart';
+import 'category_library_actions.dart';
 import 'category_migration_page.dart';
 import '../../services/data/category_library.dart';
 import '../../data/recording_category_usage.dart';

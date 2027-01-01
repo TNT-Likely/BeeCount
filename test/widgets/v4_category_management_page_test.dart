@@ -183,7 +183,7 @@ void main() {
     const Locale('zh', 'TW'),
     const Locale('en')
   ]) {
-    testWidgets('小屏深色大字体下的快捷添加、确认放弃和子项显示 $locale', (tester) async {
+    testWidgets('小屏深色大字体下行尾加号打开原表单并可取消 $locale', (tester) async {
       final parent =
           await repo.createCategory(name: 'Groceries', kind: 'expense');
       await repo.createSubCategory(
@@ -209,15 +209,15 @@ void main() {
               .dy,
           lessThanOrEqualTo(318));
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byType(CloseButton).last);
+      expect(find.byType(CategoryEditPage), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await choose(tester, l.categoryQuickDiscardAction);
       expect(await repo.getSubCategories(parent), hasLength(1));
       await close(tester);
     });
   }
 
-  testWidgets('零子项直接添加，连续保存和批量保存都留在原组，账单不变', (tester) async {
+  testWidgets('行尾加号打开原新建页并预填零子项父分类，双击保存只新增一次且旧账不变', (tester) async {
     final root = await repo.createCategory(
         name: '餐饮', kind: 'expense', icon: 'restaurant');
     await repo.addTransaction(
@@ -235,42 +235,49 @@ void main() {
     expect(tester.getSize(add).width, greaterThanOrEqualTo(44));
     await tester.tap(add);
     await tester.pumpAndSettle();
-    expect(find.text('支出  ›  餐饮'), findsOneWidget);
+    final editor =
+        tester.widget<CategoryEditPage>(find.byType(CategoryEditPage));
+    expect(editor.kind, 'expense');
+    expect(editor.parentCategory?.id, root);
+    expect(find.text(l.categoryNewTitle), findsOneWidget);
+    expect(
+        tester.widget<BeeToggleRow>(find.byType(BeeToggleRow)).value, isTrue);
+    expect(find.byType(BeeCategoryIconEditor), findsOneWidget);
     expect(
         tester
             .widget<EditableText>(find.byType(EditableText))
             .focusNode
             .hasFocus,
         isTrue);
-    await tester.enterText(find.byType(TextFormField), '夜宵');
+    await tester.enterText(find.byType(TextFormField), '早餐');
     await tester.pump();
-    await tester.tap(find.text(l.categoryQuickContinue));
-    await tester.pumpAndSettle();
-    expect(
-        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-        isEmpty);
-    for (final name in ['早餐', '午餐', '晚餐']) {
-      await tester.tap(find.text(name));
-      await tester.pumpAndSettle();
-    }
-    final save = find.text(l.categoryQuickAddMany(3));
+    final save = find.text(l.commonSave);
     await tester.tap(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     final rows = await repo.getSubCategories(root);
-    expect(rows.map((c) => c.name), ['夜宵', '早餐', '午餐', '晚餐']);
-    expect(rows.map((c) => c.sortOrder), [0, 1, 2, 3]);
+    expect(rows.single.name, '早餐');
+    expect(rows.single.sortOrder, 0);
     expect(await repo.getTransactionsByLedger(1), before);
+    expect(find.byType(CategoryEditPage), findsNothing);
     expect(find.text('早餐'), findsOneWidget);
     expect(find.textContaining('二级'), findsNothing);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '午餐');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+        (await repo.getSubCategories(root)).map((c) => c.name), ['早餐', '午餐']);
     await tester.tap(find.text(l.categoryDetailSortTitle));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(l.categorySortDown).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.commonSave));
     await tester.pumpAndSettle();
-    expect((await repo.getSubCategories(root)).map((c) => c.name),
-        ['早餐', '夜宵', '午餐', '晚餐']);
+    expect(
+        (await repo.getSubCategories(root)).map((c) => c.name), ['午餐', '早餐']);
+    expect(await repo.getTransactionsByLedger(1), before);
     await close(tester);
   });
 
@@ -315,7 +322,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('收入分组搜索子项，重名显示路径，取消与返回保留草稿', (tester) async {
+  testWidgets('收入分组搜索子项，原新建页预填收入与父分类，重名显示路径并可更正', (tester) async {
     final root = await repo.createCategory(name: '工资', kind: 'income');
     await repo.createSubCategory(parentId: root, name: '底薪', kind: 'income');
     await open(tester, tab: 1);
@@ -328,18 +335,15 @@ void main() {
     expect(find.text('底薪'), findsWidgets);
     await tester.tap(find.byKey(ValueKey('category-add-$root')));
     await tester.pumpAndSettle();
+    final editor =
+        tester.widget<CategoryEditPage>(find.byType(CategoryEditPage));
+    expect(editor.kind, 'income');
+    expect(editor.parentCategory?.id, root);
     await tester.enterText(find.byType(TextFormField).last, '底薪');
+    await tester.pump(const Duration(milliseconds: 550));
     await tester.pumpAndSettle();
     expect(find.textContaining('工资 › 底薪'), findsOneWidget);
-    await tester.tap(find.byType(CloseButton).last);
-    await tester.pumpAndSettle();
-    await choose(tester, l.commonCancel);
-    expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText).last)
-            .controller
-            .text,
-        '底薪');
+    expect(await repo.getSubCategories(root), hasLength(1));
     await tester.enterText(find.byType(TextFormField).last, '季度奖');
     await tester.pump();
     await tester.tap(find.text(l.commonSave));
@@ -391,6 +395,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<CategoryEditPage>(find.byType(CategoryEditPage)).kind,
         'income');
+    expect(
+        tester
+            .widget<CategoryEditPage>(find.byType(CategoryEditPage))
+            .parentCategory,
+        isNull);
+    expect(
+        tester.widget<BeeToggleRow>(find.byType(BeeToggleRow)).value, isFalse);
     await ready(tester, find.byType(BackButton));
     await tester.tap(find.byTooltip(l.commonBack));
     await tester.pumpAndSettle();

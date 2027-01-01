@@ -3,6 +3,7 @@ part of '../../category_edit_page.dart';
 mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  final _nameFocus = FocusNode();
   Timer? _debounce;
   bool _busy = false,
       _picking = false,
@@ -32,6 +33,11 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     _isSubCategory =
         category != null ? category.level == 2 : widget.parentCategory != null;
     _parent = widget.parentCategory;
+    if (!isEditing && _parent != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nameFocus.requestFocus();
+      });
+    }
     if (_isSubCategory && category?.parentId != null) {
       ref
           .read(repositoryProvider)
@@ -55,6 +61,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _nameFocus.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -234,7 +241,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
               context, library, widget.category!, target)
           : null;
       if (!mounted || (moving && approved == null)) return;
-      await database.transaction(() async {
+      final savedId = await database.transaction(() async {
         if (isEditing &&
             !CategoryLibrary.same(
                 await repo.getCategoryById(widget.category!.id),
@@ -280,16 +287,13 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
             customIconPath: _iconSource == BeeCategoryIconSource.custom
                 ? _customPath
                 : null);
+        return id;
       });
       if (!mounted) return;
       _refresh();
-      showBeeToast(
-          context,
-          isEditing
-              ? l.categoryUpdated(name)
-              : _isSubCategory
-                  ? l.categorySubCategoryCreated(name)
-                  : l.categoryCreated(name),
+      if (!isEditing) widget.onCreated?.call(savedId);
+      showBeeToast(context,
+          isEditing ? l.categoryUpdated(name) : l.categoryCreated(name),
           tone: BeeTone.success);
       Navigator.pop(context, true);
     } catch (e, s) {

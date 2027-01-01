@@ -11,7 +11,6 @@ import '../../../../data/recording_category_usage.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_edit_page.dart';
-import '../../../category/category_quick_add.dart';
 import '../../../category/category_manage_page.dart';
 import '../../../../providers.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
@@ -21,16 +20,8 @@ import '../../../../utils/category_utils.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 import '../../../shared/resources/bindings/recording_category_icon.dart';
 
-final _canManageCategories =
-    StreamProvider.autoDispose.family<bool, int>((ref, id) {
-  final repo = ref.watch(repositoryProvider);
-  return repo.watchLedger(id).map((ledger) =>
-      ledger != null && (!ledger.isShared || ledger.myRole == 'owner'));
-});
-
-final recordingCategoriesProvider =
-    FutureProvider.family<List<Category>, ({int ledgerId, String kind})>(
-        (ref, query) async {
+final recordingCategoriesProvider = FutureProvider.family<List<Category>,
+    ({int ledgerId, String kind})>((ref, query) async {
   ref.watch(categoryListRefreshProvider);
   ref.watch(sharedResourceRefreshProvider);
   ref.watch(syncGenerationProvider);
@@ -206,30 +197,7 @@ class _RecordingCategorySectionState
     }
   }
 
-  Future<void> _quickAdd(Category parent, {BuildContext? picker}) async {
-    final scope = _draft;
-    if (parent.id <= 0 ||
-        ref.read(_canManageCategories(scope.ledgerId)).valueOrNull != true) {
-      return;
-    }
-    final saved = await showCategoryQuickAdd(picker ?? context, parent,
-        ledgerId: scope.ledgerId);
-    if (!mounted || _draft != scope || saved.isEmpty) return;
-    if (picker != null) {
-      if (picker.mounted) Navigator.pop(picker, saved.single);
-      return;
-    }
-    setState(() {
-      _expandedId = parent.id;
-      _hasExpansionOverride = true;
-    });
-    widget.onSelected(saved.single);
-  }
-
   Future<void> _manage({bool create = false}) async {
-    if (ref.read(_canManageCategories(widget.ledgerId)).valueOrNull != true) {
-      return;
-    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => create
             ? CategoryEditPage(kind: widget.kind)
@@ -265,10 +233,6 @@ class _RecordingCategorySectionState
                               onPressed: () => ref.invalidate(
                                   recordingCategoriesProvider(query)))),
                       data: (all) {
-                        final writable = ref
-                                .watch(_canManageCategories(draft.ledgerId))
-                                .valueOrNull ==
-                            true;
                         BeeCategoryChoice choice(Category category,
                                 {bool withChildren = false}) =>
                             BeeCategoryChoice(
@@ -291,18 +255,6 @@ class _RecordingCategorySectionState
                                       .where((c) => c.level == 1)
                                       .map((c) => choice(c, withChildren: true))
                                       .toList(),
-                                  parentAction: !writable
-                                      ? null
-                                      : (parent) => TextButton.icon(
-                                          key: ValueKey(
-                                              'picker-add-${parent.id}'),
-                                          icon: const BeeLineIcon('Plus',
-                                              size: 16),
-                                          label: Text(l10n
-                                              .categoryAddUnder(parent.label)),
-                                          onPressed: () =>
-                                              _quickAdd(all.firstWhere((c) => '${c.id}' == parent.id),
-                                                  picker: sheetContext)),
                                   selected: widget.selectedId?.toString(),
                                   initialParent: initialParent?.toString(),
                                   searchLabel: l10n.searchCategoryHint,
@@ -312,20 +264,15 @@ class _RecordingCategorySectionState
                                   onConfirm: (id) => Navigator.pop(sheetContext,
                                       all.firstWhere((c) => '${c.id}' == id)),
                                   onCancel: () => Navigator.pop(sheetContext))),
-                          if (!writable)
-                            Text(l10n.categoryQuickOwner,
-                                style:
-                                    Theme.of(sheetContext).textTheme.bodySmall)
-                          else
-                            TextButton.icon(
-                                onPressed: _manage,
-                                icon: const BeeLineIcon('SlidersHorizontal',
-                                    size: 18),
-                                label: Text(l10n.mineCategoryManagement)),
+                          TextButton.icon(
+                              onPressed: _manage,
+                              icon: const BeeLineIcon('SlidersHorizontal',
+                                  size: 18),
+                              label: Text(l10n.mineCategoryManagement)),
                         ]);
                       }))),
     );
-    if (result != null && mounted && _draft == draft) {
+    if (result != null && mounted) {
       setState(() {
         _expandedId = result.parentId;
         _hasExpansionOverride = true;
@@ -340,7 +287,6 @@ class _RecordingCategorySectionState
     List<Category> all,
     List<Category> parents,
     bool narrow,
-    bool writable,
   ) {
     const denseColumns = 5;
     const horizontalPadding = 13.0;
@@ -374,16 +320,6 @@ class _RecordingCategorySectionState
               ),
             ))
         .toList();
-    if (writable &&
-        children.isNotEmpty &&
-        expandedParent != null &&
-        expandedParent.id > 0) {
-      childChoices.add(BeeCategoryChoice(
-          id: 'add-child',
-          label: l10n.commonAdd,
-          icon: const BeeLineIcon('Plus', size: 16),
-          enabled: true));
-    }
     final verticalPadding = narrow ? 2.0 : 10.0;
     final width = math.max(0.0, box.maxWidth - 2 * horizontalPadding);
     final useFiveColumns = widget.preferredColumns == denseColumns &&
@@ -508,13 +444,8 @@ class _RecordingCategorySectionState
         items: childChoices,
         selected: widget.selectedId?.toString(),
         selectedAnchorKey: _selectedChildAnchor,
-        onSelected: (id) {
-          if (id == 'add-child') {
-            _quickAdd(expandedParent!);
-            return;
-          }
-          widget.onSelected(children.firstWhere((c) => c.id.toString() == id));
-        },
+        onSelected: (id) => widget
+            .onSelected(children.firstWhere((c) => c.id.toString() == id)),
       );
       if (!widget.showAll) {
         _revealChild(expandedParent!.id,
@@ -547,23 +478,6 @@ class _RecordingCategorySectionState
     }
 
     final entries = <Widget>[...visible.map(tile)];
-    // Use only an otherwise empty slot. Full and compact grids keep every
-    // visible parent and expose the same action in More.
-    if (writable &&
-        selected != null &&
-        selected.level == 1 &&
-        selected.id > 0 &&
-        !childrenByParent.containsKey(selected.id) &&
-        (visible.length < capacity || widget.showAll)) {
-      entries.add(Semantics(
-          label: l10n.categoryAddUnder(label(selected)),
-          child: RecordingCategoryTile(
-              key: ValueKey('recording-add-${selected.id}'),
-              compact: narrow,
-              label: l10n.commonAdd,
-              icon: const BeeLineIcon('Plus', size: 18),
-              onTap: () => _quickAdd(selected))));
-    }
     if (!widget.showAll) {
       final moreTile = RecordingCategoryTile(
         compact: narrow,
@@ -611,9 +525,7 @@ class _RecordingCategorySectionState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...rows,
-          if (widget.showAll && !writable)
-            Text(l10n.categoryQuickOwner)
-          else if (widget.showAll)
+          if (widget.showAll)
             TextButton.icon(
               onPressed: _manage,
               icon: const Icon(Icons.tune, size: 18),
@@ -633,8 +545,6 @@ class _RecordingCategorySectionState
             720;
     final query = (ledgerId: widget.ledgerId, kind: widget.kind);
     final ordered = ref.watch(_orderedCategoriesProvider(_draft));
-    final writable =
-        ref.watch(_canManageCategories(widget.ledgerId)).valueOrNull == true;
     return ordered.when(
       skipLoadingOnReload: true,
       loading: () {
@@ -665,21 +575,18 @@ class _RecordingCategorySectionState
             child: SingleChildScrollView(
               child: Column(children: [
                 Text(l10n.categoryEmpty),
-                if (!writable)
-                  Text(l10n.categoryQuickOwner)
-                else
-                  TextButton.icon(
-                    onPressed: () => _manage(create: true),
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.categoryNew),
-                  ),
+                TextButton.icon(
+                  onPressed: () => _manage(create: true),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.categoryNew),
+                ),
               ]),
             ),
           );
         }
         return LayoutBuilder(
           builder: (context, box) =>
-              _categoryGrid(context, box, all, parents, narrow, writable),
+              _categoryGrid(context, box, all, parents, narrow),
         );
       },
     );

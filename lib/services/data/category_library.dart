@@ -4,14 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../cloud/recurring/recurring_handoff.dart';
 import '../../cloud/recurring/recurring_rule_cache.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/widgets.dart' show StringCharacters;
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_category_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
-import '../../utils/shared_ledger_picker_filter.dart';
 
-typedef CategoryInput = ({String name, String? icon});
 typedef CategoryUsage = ({int ledgerId, String name, int count});
 
 /// One snapshot for the confirmation UI and a fresh one inside the write lock.
@@ -161,45 +158,6 @@ class CategoryLibrary {
       throw const CategoryChanged();
     }
   }
-
-  Future<List<Category>> add(Category parent, List<CategoryInput> inputs,
-          {int? ledgerId}) =>
-      db.transaction(() async {
-        if (ledgerId != null) {
-          final scope = await db.loadLedgerPickerContext(ledgerId);
-          if (scope == null || scope.isEditorInShared) {
-            throw const CategoryChanged();
-          }
-        }
-        await checkParent(parent, parent.kind);
-        final existing = await repo.getAllCategories();
-        final names = {
-          for (final c in existing)
-            if (c.kind == parent.kind) c.name
-        };
-        if (inputs.isEmpty ||
-            inputs.any((i) =>
-                i.name.trim().isEmpty ||
-                i.name != i.name.trim() ||
-                i.name.characters.length > 10 ||
-                !names.add(i.name))) {
-          throw const CategoryChanged();
-        }
-        var order = nextOrder(existing.where((c) => c.parentId == parent.id));
-        final ids = <int>[];
-        for (final i in inputs) {
-          ids.add(await repo.createSubCategory(
-              parentId: parent.id,
-              name: i.name,
-              kind: parent.kind,
-              icon: i.icon ?? parent.icon,
-              sortOrder: order++));
-        }
-        final created = {
-          for (final c in await repo.getSubCategories(parent.id)) c.id: c
-        };
-        return [for (final id in ids) created[id]!];
-      });
 
   Future<void> reorder(List<Category> siblings) => db.transaction(() async {
         if (siblings.length < 2) return;
