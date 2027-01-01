@@ -121,7 +121,8 @@ class ScreenshotObserver(
         } else {
             pendingFallbackCheck = true
         }
-        deferredRunnable?.let { deferredHandler.removeCallbacks(it) }
+        // 后续通知只追加到同一批，避免持续的媒体通知把首张截图推迟到过期。
+        if (deferredRunnable != null) return
         val runnable = Runnable {
             deferredRunnable = null
             flushDeferredChecks()
@@ -135,7 +136,7 @@ class ScreenshotObserver(
      * 正常 onChange 只会把被它处理的那一个 URI 移出集合，其余仍在这里补查。
      */
     private fun flushDeferredChecks() {
-        if (released) return
+        if (released || (pendingDeferredUris.isEmpty() && !pendingFallbackCheck)) return
         val uris = pendingDeferredUris.toList()
         val fallback = pendingFallbackCheck
         pendingDeferredUris.clear()
