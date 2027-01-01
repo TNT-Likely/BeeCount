@@ -1,3 +1,4 @@
+import 'ai_constants.dart';
 import 'ai_domestic_compliance.dart';
 import 'ai_provider_config.dart';
 
@@ -289,7 +290,7 @@ class AIProviderTemplates {
     searchKeywords: ['zhipu', 'glm', '智谱', 'bigmodel'],
     defaultTextModel: 'glm-4-flash',
     defaultVisionModel: 'glm-4v-flash',
-    defaultAudioModel: 'glm-4-voice',
+    defaultAudioModel: AIConstants.defaultGlmAudioModel,
     suggestedModels: [
       AIModelEntry(
         id: 'glm-4-flash',
@@ -310,6 +311,11 @@ class AIProviderTemplates {
         id: 'glm-4v-flash',
         displayName: 'GLM-4V-Flash',
         capabilities: {AIModelCapability.vision},
+      ),
+      AIModelEntry(
+        id: AIConstants.defaultGlmAudioModel,
+        displayName: 'GLM-ASR-2512',
+        capabilities: {AIModelCapability.speech},
       ),
       AIModelEntry(
         id: 'glm-4-voice',
