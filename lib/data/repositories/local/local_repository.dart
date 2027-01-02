@@ -17,6 +17,7 @@ import '../../../services/system/logger_service.dart';
 import '../../../models/note_history.dart';
 import '../../../models/home_transaction_preview.dart';
 import '../base_repository.dart';
+import '../exceptions.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
 import '../transaction_repository.dart'
@@ -415,16 +416,17 @@ class LocalRepository extends BaseRepository {
     double? nativeAmount,
     List<int> tagIds = const [],
   }) async {
-    // v30 带折算兜底(02 §六):任何调用方(单币种记账/AI/周期模板)未传两字段
-    // 时在此补齐 —— 外币先查有效汇率,取不到才 =amount(命中 L11 检测可捞回)。
-    final (cc, na) = await _resolveTxCurrency(
-      ledgerId: ledgerId,
-      accountId: accountId,
-      amount: amount,
-      currencyCode: currencyCode,
-      nativeAmount: nativeAmount,
-    );
     return db.transaction(() async {
+      // 当前账本 ID 可以是启动默认值或已删除的旧值。校验和写入必须在同一事务，
+      // 包括已带齐币种、折算金额的调用，以及不经过编辑器的自动记账。
+      final ledger = await _requireTransactionLedger(ledgerId);
+      final (cc, na) = await _resolveTxCurrency(
+        ledger: ledger,
+        accountId: accountId,
+        amount: amount,
+        currencyCode: currencyCode,
+        nativeAmount: nativeAmount,
+      );
       final id = await _transactionRepo.addTransaction(
         ledgerId: ledgerId,
         type: type,
@@ -448,10 +450,8 @@ class LocalRepository extends BaseRepository {
         final tx = await _transactionRepo.getTransactionById(id);
         if (tx != null) {
           if (tagIds.isNotEmpty) {
-            final ledger = tagIds.any((id) => id < 0)
-                ? await getLedgerById(ledgerId)
-                : null;
-            await _replaceTransactionTags(tx, ledger?.syncId, tagIds);
+            await _replaceTransactionTags(tx,
+                tagIds.any((id) => id < 0) ? ledger.syncId : null, tagIds);
           }
           await changeTracker?.recordLedgerChange(
             entityType: 'transaction',
@@ -527,6 +527,8 @@ class LocalRepository extends BaseRepository {
   }) async {
     return db.transaction(() async {
       final old = await _transactionRepo.getTransactionById(id);
+      if (old == null) return;
+      final ledger = await _requireTransactionLedger(old.ledgerId);
       // v30 联动兜底(与 Cloud merge/mutator 的 L14 同规则):调用方不传两字段时——
       //   a) 账户变了(如转账换账户对,transfer_form 不传币种)→ 币种应跟随新
       //      账户,按新币种重新解析+折算(审查发现:原只联动 amount,换账户后
@@ -534,7 +536,7 @@ class LocalRepository extends BaseRepository {
       //   b) 仅 amount 变了 → 按该笔隐含汇率联动缩放;amount 未变 → 不动。
       var effCurrency = currencyCode;
       var effNative = nativeAmount;
-      if (currencyCode == null && nativeAmount == null && old != null) {
+      if (currencyCode == null && nativeAmount == null) {
         final int? newAccountId = accountId is d.Value<int?>
             ? accountId.value
             : (accountId is int ? accountId : old.accountId);
@@ -542,7 +544,7 @@ class LocalRepository extends BaseRepository {
             newAccountId != old.accountId;
         if (accountChanged) {
           final (cc, na) = await _resolveTxCurrency(
-            ledgerId: old.ledgerId,
+            ledger: ledger,
             accountId: newAccountId,
             amount: amount,
           );
@@ -573,9 +575,9 @@ class LocalRepository extends BaseRepository {
         currencyCode: effCurrency,
         nativeAmount: effNative,
       );
-      if (changeTracker != null && old?.syncId != null) {
+      if (changeTracker != null && old.syncId != null) {
         final updated = await _transactionRepo.getTransactionById(id);
-        if (updated != null) await changeTracker!.recordTransactionEdit(old!, updated);
+        if (updated != null) await changeTracker!.recordTransactionEdit(old, updated);
       }
     });
   }
@@ -623,12 +625,18 @@ class LocalRepository extends BaseRepository {
     );
   }
 
+  Future<Ledger> _requireTransactionLedger(int ledgerId) async {
+    final ledger = await getLedgerById(ledgerId);
+    if (ledger == null) throw RecordingLedgerException.missing;
+    return ledger;
+  }
+
   /// 兜底解析 (currencyCode, nativeAmount):
   /// currencyCode ??= 账户币种 ?? 账本本位币;
   /// nativeAmount ??= 同币种 → amount;外币 → 有效汇率折算,取不到 → amount
   /// (恰命中 L11 检测条件 currencyCode≠base && native==amount,横幅可捞回)。
   Future<(String, double)> _resolveTxCurrency({
-    required int ledgerId,
+    required Ledger ledger,
     required int? accountId,
     required double amount,
     String? currencyCode,
@@ -640,10 +648,8 @@ class LocalRepository extends BaseRepository {
         nativeAmount != null) {
       return (currencyCode.toUpperCase(), nativeAmount);
     }
-    final ledger = await getLedgerById(ledgerId);
     final base =
-        ((ledger?.currency.isNotEmpty ?? false) ? ledger!.currency : 'CNY')
-            .toUpperCase();
+        (ledger.currency.isNotEmpty ? ledger.currency : 'CNY').toUpperCase();
     var cc = currencyCode?.toUpperCase();
     if (cc == null || cc.isEmpty) {
       final acc = accountId == null ? null : await getAccount(accountId);

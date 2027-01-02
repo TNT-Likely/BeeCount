@@ -12,7 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_amount_calculator.dart';
 import 'recording_category_section.dart';
+import 'recording_ledger.dart';
 import '../../../../data/db.dart';
+import '../../../../data/repositories/exceptions.dart';
+import '../../../../services/system/logger_service.dart';
 import '../../../../data/recording_category_usage.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../providers/shared_ledger_providers.dart';
@@ -787,6 +790,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       nativeAmount = total.abs() * rate;
     }
     if (!nativeAmount.isFinite) {
+      logger.warning('Recording', '记账保存已拦截：invalid_native_amount');
       setState(() => _isSubmitting = false);
       showBeeToast(context, AppLocalizations.of(context).v4RecordingSaveFailed,
           tone: BeeTone.error);
@@ -811,7 +815,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         currencyCode: txCurrency,
         nativeAmount: nativeAmount,
       ));
-    } catch (_) {
+    } on RecordingLedgerException catch (reason) {
+      if (mounted) {
+        await showRecordingLedgerError(context, ref, reason, saving: true);
+      }
+    } catch (error, stack) {
+      // 异常正文可能包含 SQL 参数、备注或附件路径，仅记录类型与调用位置。
+      logger.error('Recording', '记账保存失败', error.runtimeType, stack);
       if (mounted) {
         showBeeToast(
             context, AppLocalizations.of(context).v4RecordingSaveFailed,
@@ -1192,7 +1202,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         total.abs() > 0 &&
         !_isSubmitting &&
         (_selectedAccountId == null || _selectedAccountCurrency != null);
-    final ledger = ref.watch(ledgerByIdProvider(widget.ledgerId)).valueOrNull;
+    // 录入期间账本可能被同步移除。当前账本跟随本地变更，切换时不显示别的账本名。
+    final ledger = widget.ledgerId == ref.watch(currentLedgerIdProvider)
+        ? ref.watch(currentLedgerProvider)
+        : ref.watch(ledgerByIdProvider(widget.ledgerId));
     final accountsEnabled = widget.showAccountPicker &&
         (ref.watch(accountFeatureEnabledProvider).valueOrNull ?? false);
     final account = _selectedAccountId == null
@@ -1331,7 +1344,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   : getCurrencySymbol(_txCurrency()),
               ledger: RecordingLedgerControl(
                   key: const ValueKey('recording-ledger'),
-                  name: ledger?.name ?? '',
+                  name: ledger.valueOrNull?.name ??
+                      (ledger.hasValue ? l10n.ledgerMissing : ''),
                   onTap:
                       widget.onLedgerChanged == null ? null : _pickCardLedger),
               amount: amount,

@@ -205,8 +205,12 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                           allLedgers: widget.allLedgers,
                           startDate: range?.start,
                           endDate: range?.end)),
-                      onRecord: () => _open(TransactionEditorPage(
-                          initialKind: 'expense', initialTagIds: [value.id])),
+                      onRecord: () async {
+                        final opened = await TransactionEditorPage(
+                            initialKind: 'expense',
+                            initialTagIds: [value.id]).open(context, ref);
+                        if (opened && mounted) _refresh();
+                      },
                       onDelete: _deleteTransaction,
                       onReturned: _refresh))),
     ]));

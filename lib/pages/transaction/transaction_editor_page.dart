@@ -16,7 +16,10 @@ import '../../utils/shared_ledger_picker_filter.dart';
 import 'recording/bindings/amount_editor_sheet.dart';
 import 'recording/bindings/transfer_form.dart';
 import 'recording/bindings/recording_category_section.dart';
+import 'recording/bindings/recording_ledger.dart';
 import 'recording/bindings/recording_save.dart';
+
+export 'recording/bindings/recording_ledger.dart' show resolveRecordingLedger;
 
 /// 交易编辑器页面
 /// 支持创建/编辑收入、支出和转账记录
@@ -78,6 +81,18 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.topBanner,
     this.onTransactionSaved,
   });
+
+  /// 普通新建入口共用校验。指定目标账本的任务或账户入口在切换前单独校验。
+  Future<bool> open(BuildContext context, WidgetRef ref,
+      {bool rootNavigator = false}) async {
+    final route = ModalRoute.of(context);
+    final ledger = await resolveRecordingLedger(context, ref);
+    if (!context.mounted || ledger == null) return false;
+    if (!rootNavigator && route?.isCurrent == false) return false;
+    await Navigator.of(context, rootNavigator: rootNavigator)
+        .push(MaterialPageRoute<void>(builder: (_) => this));
+    return true;
+  }
 
   /// Reuse business fields only; saving takes the normal creation path.
   factory TransactionEditorPage.copy({

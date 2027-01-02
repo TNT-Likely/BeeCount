@@ -209,10 +209,9 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
       }
     } else if (action == 'clear') {
       await _handleClearLedger(context, ledger);
-    } else if (action == 'deleteLocal') {
-      await _handleDeleteLocalLedgerOnly(context, ledger);
-    } else if (action == 'delete') {
-      await _handleDeleteLocalLedger(context, ledger);
+    } else if (action == 'deleteLocal' || action == 'delete') {
+      await _handleDeleteLocalLedger(ledger,
+          localOnly: action == 'deleteLocal');
     }
   }
 
@@ -414,146 +413,80 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
     }
   }
 
-  /// 仅删除本地账本（保留云端备份）
-  Future<void> _handleDeleteLocalLedgerOnly(
-      BuildContext _, LedgerDisplayItem ledger) async {
-    final l10n = AppLocalizations.of(context);
+  bool _deletingLedger = false;
 
+  /// 两个入口都要保留至少一个本地账本。只删远端备份走独立流程。
+  Future<void> _handleDeleteLocalLedger(LedgerDisplayItem ledger,
+      {required bool localOnly}) async {
+    if (_deletingLedger) return;
+    final l = AppLocalizations.of(context);
     final repo = ref.read(repositoryProvider);
-    final allLedgers = await repo.getAllLedgers();
-    if (!mounted) return;
-
-    final confirmed = await _confirmLedger(
-      context,
-      danger: true,
-      title: l10n.ledgersDeleteLocalTitle,
-      message: l10n
-          .ledgersDeleteLocalMessage(translateLedgerName(context, ledger.name)),
-    );
-
-    if (confirmed != true || !mounted) return;
-
+    final id = ledger.id;
+    _deletingLedger = true;
     try {
-      final current = ref.read(currentLedgerIdProvider);
+      if (await repo.getLedgerCount() <= 1) throw const LastLedgerException();
+      if (!mounted) return;
 
-      // 如果删除的是当前账本,有其他账本就切一下;没有就让 currentLedger 落空
-      // (currentLedgerProvider 查不到 ledger 返 null,首页胶囊回到「+ 新建账本」
-      // 引导用户重新创建,符合"允许删完所有账本"的语义)。
-      if (current == ledger.id) {
-        final remainAfterDelete =
-            allLedgers.where((l) => l.id != ledger.id).toList();
-        if (remainAfterDelete.isNotEmpty) {
-          ref.read(currentLedgerIdProvider.notifier).state =
-              remainAfterDelete.first.id;
+      final confirmed = await _confirmLedger(
+        context,
+        danger: true,
+        title: localOnly ? l.ledgersDeleteLocalTitle : l.ledgersDeleteConfirm,
+        message: localOnly
+            ? l.ledgersDeleteLocalMessage(
+                translateLedgerName(context, ledger.name))
+            : l.ledgersDeleteMessage,
+      );
+      if (!confirmed || !mounted) return;
+
+      // 弹窗期间可能发生同步。操作云端备份前重新读取，不能依赖打开弹窗时的列表。
+      final ledgers = await repo.getAllLedgers();
+      if (!mounted) return;
+      if (!ledgers.any((item) => item.id == id)) {
+        showBeeToast(context, l.ledgerMissing, tone: BeeTone.warning);
+        return;
+      }
+      if (ledgers.length <= 1) throw const LastLedgerException();
+      final replacement = ledgers.firstWhere((item) => item.id != id);
+
+      if (!localOnly) {
+        // 删除备份需要读取账本的 syncId，必须在本地删除前完成。
+        try {
+          await ref.read(syncServiceProvider).deleteRemoteBackup(ledgerId: id);
+        } catch (e) {
+          logger.warning('ledger', '删除云端备份失败（忽略）：$e');
         }
       }
 
-      // 删账本前先收集其附件 fileName(删行后查不到)
-      final attachmentFiles =
-          await repo.getAttachmentFileNamesByLedger(ledger.id);
-      // 只删除本地账本，不删除云端备份
-      await repo.deleteLedger(ledger.id);
-      await _cleanupLedgerAttachmentFiles(attachmentFiles);
-
+      final attachmentFiles = await repo.getAttachmentFileNamesByLedger(id);
+      await repo.deleteLedger(id);
       if (!mounted) return;
-
-      // currentLedgerProvider 已是 StreamProvider(Drift watch 自动推送),
-      // 此 invalidate 仅作防御性重订阅(如流曾进入 error 态),正常路径冗余无害。
+      if (ref.read(currentLedgerIdProvider) == id) {
+        ref.read(currentLedgerIdProvider.notifier).state = replacement.id;
+      }
+      await _cleanupLedgerAttachmentFiles(attachmentFiles);
+      if (!mounted) return;
+      if (!localOnly) {
+        // 切换后常规同步只会处理新账本，需单独推送被删账本的级联删除记录。
+        // ignore: unawaited_futures
+        PostProcessor.sync(ref, ledgerId: id);
+      }
       ref.invalidate(currentLedgerProvider);
       ref.read(ledgerListRefreshProvider.notifier).state++;
       ref.read(statsRefreshProvider.notifier).state++;
-
-      showBeeToast(context, l10n.ledgersDeleteLocalSuccess,
+      showBeeToast(
+          context, localOnly ? l.ledgersDeleteLocalSuccess : l.ledgersDeleted,
           tone: BeeTone.success);
+    } on LastLedgerException {
+      if (!mounted) return;
+      showBeeToast(context, l.ledgersCannotDeleteLastOne,
+          tone: BeeTone.warning);
     } catch (e) {
       if (!mounted) return;
-      await _ledgerError(
-        context,
-        title: l10n.commonFailed,
-        message: '$e',
-      );
-    }
-  }
-
-  /// 删除本地账本
-  Future<void> _handleDeleteLocalLedger(
-      BuildContext _, LedgerDisplayItem ledger) async {
-    final l10n = AppLocalizations.of(context);
-
-    final repo = ref.read(repositoryProvider);
-    final allLedgers = await repo.getAllLedgers();
-    if (!mounted) return;
-
-    final confirmed = await _confirmLedger(
-      context,
-      danger: true,
-      title: l10n.ledgersDeleteConfirm,
-      message: l10n.ledgersDeleteMessage,
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final sync = ref.read(syncServiceProvider);
-      final current = ref.read(currentLedgerIdProvider);
-      final deletedLedgerId = ledger.id;
-
-      // 如果删除的是当前账本,有其他账本就切一下;没有就让 currentLedger 落空
-      // (首页胶囊会回到「+ 新建账本」引导,允许删完所有账本)
-      if (current == deletedLedgerId) {
-        final remainAfterDelete =
-            allLedgers.where((l) => l.id != deletedLedgerId).toList();
-        if (remainAfterDelete.isNotEmpty) {
-          ref.read(currentLedgerIdProvider.notifier).state =
-              remainAfterDelete.first.id;
-        }
-      }
-
-      // 先调 deleteRemoteBackup:此刻 ledger 行还在,deleteRemoteBackup 内部能
-      // 查到 syncId 构造正确的 storage path。如果放到 deleteLedger 之后,
-      // ledger 行已被删,fallback 到 ledger.id.toString() 对 UUID 账本会
-      // miss(404),storage 快照清不掉。
-      try {
-        await sync.deleteRemoteBackup(ledgerId: deletedLedgerId);
-      } catch (e) {
-        logger.warning('ledger', '删除云端备份失败（忽略）：$e');
-      }
-
-      // 删除本地账本(repo.deleteLedger 内部会捕获 syncId,登记
-      // ledger_snapshot:delete + 级联 transaction:delete + budget:delete change)
-      // 删账本前先收集其附件 fileName(删行后查不到)
-      final attachmentFiles =
-          await repo.getAttachmentFileNamesByLedger(deletedLedgerId);
-      await repo.deleteLedger(deletedLedgerId);
-      await _cleanupLedgerAttachmentFiles(attachmentFiles);
-
-      // 显式触发对被删账本的 sync,把 delete change 推到 server 清掉 canonical
-      // state。SyncCoordinator 的 ledgerIdResolver 拿的是新切换的 currentLedger,
-      // 不会触发被删账本的 sync,不调这里 → delete change 永远 stranded → server
-      // 还保留账本和它的全部记录,remote ledgers 列表里还会显示。
-      // sync_engine.sync() 内部已对 ledgerRow==null 短路:跳过 hasRemote/fullPush/
-      // pull,只走 _push 把 delete change 推上去。
-      // ignore: unawaited_futures
-      PostProcessor.sync(ref, ledgerId: deletedLedgerId);
-
-      if (!mounted) return;
-
-      // 同 _handleDeleteLocalLedgerOnly:显式 invalidate currentLedgerProvider,
-      // 哪怕 ledgerId 没切(没其他账本可切),也得让首页胶囊重读 → 查不到行 →
-      // 显示 "+ 新建账本"。
-      ref.invalidate(currentLedgerProvider);
-      ref.read(ledgerListRefreshProvider.notifier).state++;
-      ref.read(statsRefreshProvider.notifier).state++;
-
-      showBeeToast(context, AppLocalizations.of(context).ledgersDeleted,
-          tone: BeeTone.success);
-    } catch (e) {
-      if (!mounted) return;
-      await _ledgerError(
-        context,
-        title: AppLocalizations.of(context).ledgersDeleteFailed,
-        message: '$e',
-      );
+      await _ledgerError(context,
+          title: localOnly ? l.commonFailed : l.ledgersDeleteFailed,
+          message: '$e');
+    } finally {
+      _deletingLedger = false;
     }
   }
 

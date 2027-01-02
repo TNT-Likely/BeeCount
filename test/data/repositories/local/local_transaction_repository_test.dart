@@ -9,6 +9,7 @@ import 'package:drift/native.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/exceptions.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 
 void main() {
@@ -18,12 +19,39 @@ void main() {
   late BeeDatabase db;
   late LocalRepository repo;
 
-  setUp(() {
+  setUp(() async {
     db = BeeDatabase.forTesting(NativeDatabase.memory());
     repo = LocalRepository(db);
+    await repo.createLedger(name: '日常');
+    await repo.createLedger(name: '旅行');
   });
 
   tearDown(() async => db.close());
+
+  test('账本已删除时，即使显式传入本位币快照也不能新建或改写历史交易', () async {
+    final id = await repo.addTransaction(
+        ledgerId: 1, type: 'expense', amount: 10, happenedAt: DateTime(2026));
+    // 模拟旧版已有账单，但账本行缺失。另一账本存在也不允许自动改投。
+    await (db.delete(db.ledgers)..where((l) => l.id.equals(1))).go();
+    for (final kind in ['expense', 'income', 'transfer']) {
+      await expectLater(
+          repo.addTransaction(
+              ledgerId: 1,
+              type: kind,
+              amount: 99,
+              currencyCode: 'CNY',
+              nativeAmount: 99,
+              happenedAt: DateTime(2026)),
+          throwsA(RecordingLedgerException.missing));
+    }
+    await expectLater(
+        repo.updateTransaction(id: id, type: 'expense', amount: 99),
+        throwsA(RecordingLedgerException.missing));
+    final rows = await db.select(db.transactions).get();
+    expect(rows.single.ledgerId, 1);
+    expect(rows.single.amount, 10);
+    expect((await repo.getAllLedgers()).single.id, 2);
+  });
 
   test('按 happenedAt 降序返回,且遵守 limit', () async {
     await repo.addTransaction(

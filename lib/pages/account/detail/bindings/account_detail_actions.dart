@@ -60,11 +60,11 @@ mixin _AccountDetailActions on ConsumerState<AccountDetailPage> {
   Future<({int targetLedgerId, int? restoreLedgerId})?>
       _resolveEditorLedger() async {
     final repo = ref.read(repositoryProvider);
-    final currentLedgerId = ref.read(currentLedgerIdProvider);
-    final currentLedger = await repo.getLedgerById(currentLedgerId);
-    final isJoinedShared = currentLedger != null &&
-        currentLedger.isShared &&
-        currentLedger.myRole != 'owner';
+    final currentLedger = await resolveRecordingLedger(context, ref);
+    if (!mounted || currentLedger == null) return null;
+    final currentLedgerId = currentLedger.id;
+    final isJoinedShared =
+        currentLedger.isShared && currentLedger.myRole != 'owner';
     if (!isJoinedShared) {
       return (targetLedgerId: currentLedgerId, restoreLedgerId: null);
     }

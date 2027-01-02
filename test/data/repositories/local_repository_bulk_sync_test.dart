@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/exceptions.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 
 void main() {
@@ -207,7 +208,24 @@ void main() {
   });
 
   group('deleteLedger', () {
+    test('保留最后一个账本及其交易，不登记任何同步删除', () async {
+      final id = await repo.createLedger(name: '保留');
+      await repo.addTransaction(
+          ledgerId: id, type: 'expense', amount: 10, happenedAt: DateTime(2026));
+      final changes = await tracker.getUnpushedChanges();
+      await tracker.markPushed(changes.map((c) => c.id).toList());
+
+      for (final target in [repo, LocalRepository(db)]) {
+        await expectLater(target.deleteLedger(id),
+            throwsA(isA<LastLedgerException>()));
+      }
+      expect((await repo.getAllLedgers()).single.id, id);
+      expect((await repo.getTransactionsByLedger(id)).single.amount, 10);
+      expect(await tracker.getUnpushedChanges(), isEmpty);
+    });
+
     test('登记级联 transaction:delete + ledger_snapshot:delete', () async {
+      await repo.createLedger(name: '保留');
       final ledgerId = await repo.createLedger(name: 'test');
       // 取出 ledger.syncId,后面验证 ledger_snapshot:delete 的 entitySyncId
       // 必须等于这个值,不能是 id.toString() —— 否则 server 找不到要删的 ledger。

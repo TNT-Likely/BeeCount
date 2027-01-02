@@ -6,8 +6,6 @@ mixin _WelcomeActions on ConsumerState<WelcomePage> {
   set _selectedCurrency(String value);
   String get _categoryMode;
   set _categoryMode(String value);
-  bool get _createDefaultLedger;
-  set _createDefaultLedger(bool value);
   bool get _isInitializing;
   set _isInitializing(bool value);
   bool get _completed;
@@ -48,31 +46,30 @@ mixin _WelcomeActions on ConsumerState<WelcomePage> {
     }
   }
 
-  /// Seed rules are unchanged; a failed setup must remain retryable and must
-  /// not leave a half-created default ledger behind.
+  /// 新用户完成引导时同时创建账本和分类，失败时整批回滚。导入配置走独立流程。
   Future<void> _finishWelcome(BuildContext context) async {
     if (_isInitializing || _completed) return;
     setState(() => _isInitializing = true);
     final currency = _selectedCurrency;
     final mode = _categoryMode;
-    final createLedger = _createDefaultLedger;
     final l = AppLocalizations.of(context);
     try {
       final db = ref.read(databaseProvider);
-      await db.transaction(() => db.ensureSeed(
+      final ledgerId = await db.transaction(() => db.ensureSeed(
             l10n: l,
             currency: currency,
             useHierarchicalCategories: mode == 'hierarchical',
             skipCategories: mode == 'none',
-            createDefaultLedger: createLedger,
           ));
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('category_mode', mode);
       await prefs.setString('selected_currency', currency);
       await prefs.setString('baseCurrency', currency);
-      ref.read(baseCurrencyProvider.notifier).state = currency.toUpperCase();
+      await prefs.setInt('current_ledger_id', ledgerId);
       await prefs.setBool('welcome_shown', true);
       if (!mounted) return;
+      ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
+      ref.read(baseCurrencyProvider.notifier).state = currency.toUpperCase();
       setState(() => _completed = true);
       ref.read(shouldShowWelcomeProvider.notifier).state = false;
     } catch (error, stack) {
@@ -137,7 +134,7 @@ mixin _WelcomeActions on ConsumerState<WelcomePage> {
 
       logger.info('welcome', '开始导入配置文件');
 
-      // 不再调 ensureSeed:删了"配置无账本时自动创建默认账本"后 db 变量没用了。
+      // 恢复配置不执行新用户初始化，避免额外创建一个默认账本。
       final repo = ref.read(repositoryProvider);
 
       // 导入配置

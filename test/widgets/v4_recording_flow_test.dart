@@ -12,6 +12,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/pages/transaction/recording/bindings/recording_category_section.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/services/system/logger_service.dart';
 import 'package:beecount/providers/recording_category_sort_provider.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:beecount/pages/transaction/recording/bindings/amount_editor_sheet.dart';
@@ -1315,6 +1316,85 @@ void main() {
     });
   }
 
+  recordingTest('无账本时禁止进入记账，建账后必须选中有效账本才可继续', (tester) async {
+    // 模拟旧版已存在的零账本数据库，正常删除入口不再允许删到零本。
+    await db.delete(db.ledgers).go();
+    const page = TransactionEditorPage(initialKind: 'expense', quickAdd: true);
+    late WidgetRef entry;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+        beecountCloudProviderInstance.overrideWith((ref) async => null),
+      ],
+      child: MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Consumer(builder: (context, ref, _) {
+          entry = ref;
+          return Scaffold(
+            body: Center(
+              child: TextButton(
+                  onPressed: () => page.open(context, ref),
+                  child: const Text('记账')),
+            ),
+          );
+        }),
+      ),
+    ));
+    Future<void> attempt() async {
+      await tester.tap(find.text('记账'));
+      await tester.pumpAndSettle();
+    }
+
+    await attempt();
+    expect(find.byType(TransactionEditorPage), findsNothing);
+    expect(find.text('无可用账本，请先创建账本'), findsOneWidget);
+    expect(logger.logs.last.message, contains('no_ledgers'));
+    expect(await repo.getAllLedgers(), isEmpty);
+    final id = await repo.createLedger(name: '新账本');
+    await attempt();
+    expect(find.byType(TransactionEditorPage), findsNothing);
+    expect(find.text('请先选择账本'), findsOneWidget);
+    expect(logger.logs.last.message, contains('ledger_missing'));
+    expect(entry.read(currentLedgerIdProvider), 1);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    entry.read(currentLedgerIdProvider.notifier).state = id;
+    await attempt();
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    await key(tester, '5');
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    final saved = (await db.select(db.transactions).get()).single;
+    expect(saved.ledgerId, id);
+    expect(saved.amount, 5);
+    expect(saved.accountId, isNull);
+  });
+
+  recordingTest('录入中账本被删除，保存提示建账，保留草稿且脱敏记录', (tester) async {
+    await open(tester, accountsEnabled: true);
+    await category(tester, foodId);
+    await category(tester, lunchId);
+    await key(tester, '6');
+    await db.delete(db.ledgers).go();
+    await tester.pumpAndSettle();
+    final before = logger.logs.length;
+    await press(tester, 'recording-save');
+    await tester.pumpAndSettle();
+    expect(find.text('无可用账本，请先创建账本'), findsOneWidget);
+    expect(find.text('保存失败，请重试'), findsNothing);
+    expect(find.text('日常生活'), findsNothing);
+    expect(find.text('账本不存在'), findsOneWidget);
+    expect(find.text('6.00'), findsOneWidget);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    final entry =
+        logger.logs.skip(before).singleWhere((e) => e.tag == 'Recording');
+    expect(entry.message, contains('no_ledgers'));
+    expect(entry.message, isNot(contains('午餐')));
+  });
+
   recordingTest('保存期间防连点，后续写入失败可重试且不重复创建账单', (tester) async {
     final failing = RetryRecordingRepository(db);
     repo = failing;
@@ -1340,6 +1420,11 @@ void main() {
     failing.release.complete();
     await tester.pumpAndSettle();
     expect(find.text('保存失败，请重试'), findsOneWidget);
+    final log = logger.logs.lastWhere((e) => e.tag == 'Recording');
+    expect(log.level, LogLevel.error);
+    expect(log.toFormattedString(), contains('StateError'));
+    expect(log.toFormattedString(),
+        isNot(contains('Synthetic tag write failure')));
     expect(find.byType(AmountEditorSheet), findsOneWidget);
     await press(tester, 'recording-save');
     await tester.pumpAndSettle();

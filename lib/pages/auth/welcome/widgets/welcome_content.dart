@@ -80,46 +80,34 @@ mixin _WelcomeContent on ConsumerState<WelcomePage>, _WelcomeActions {
         step: 1,
         title: l.ledgersCurrency,
         description: l.welcomeCurrencyDescription,
-        options:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          BeeSurface(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Column(children: [
-                for (var i = 0; i < 3; i++) ...[
-                  IntrinsicHeight(
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                        Expanded(child: choice(common[i * 2])),
-                        const SizedBox(width: 6),
-                        Expanded(child: choice(common[i * 2 + 1])),
-                      ])),
-                  if (i < 2) const SizedBox(height: 6),
-                ],
-                const SizedBox(height: 6),
-                const Divider(height: 1),
-                BeeMenuRow(
-                    title: l.ledgersSelectCurrency,
-                    leading: const BeeLineIcon('Globe', size: 16),
-                    onTap: () async {
-                      final code = await showCurrencyPickerSheet(context,
-                          selected: _selectedCurrency,
-                          primaryColor: Theme.of(context).colorScheme.primary);
-                      if (code != null && mounted) {
-                        setState(() => _selectedCurrency = code);
-                      }
-                    }),
-              ])),
-          const SizedBox(height: 12),
-          BeeSurface(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
-              child: BeeCheckTile(
-                  label: l.welcomeCreateDefaultLedger,
-                  subtitle:
-                      '${all.firstWhere((c) => c.code == _selectedCurrency).name} · $_selectedCurrency',
-                  value: _createDefaultLedger,
-                  onChanged: (v) => setState(() => _createDefaultLedger = v))),
-        ]));
+        options: BeeSurface(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Column(children: [
+              for (var i = 0; i < 3; i++) ...[
+                IntrinsicHeight(
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      Expanded(child: choice(common[i * 2])),
+                      const SizedBox(width: 6),
+                      Expanded(child: choice(common[i * 2 + 1])),
+                    ])),
+                if (i < 2) const SizedBox(height: 6),
+              ],
+              const SizedBox(height: 6),
+              const Divider(height: 1),
+              BeeMenuRow(
+                  title: l.ledgersSelectCurrency,
+                  leading: const BeeLineIcon('Globe', size: 16),
+                  onTap: () async {
+                    final code = await showCurrencyPickerSheet(context,
+                        selected: _selectedCurrency,
+                        primaryColor: Theme.of(context).colorScheme.primary);
+                    if (code != null && mounted) {
+                      setState(() => _selectedCurrency = code);
+                    }
+                  }),
+            ])));
   }
 
   Widget _categoryStep(AppLocalizations l) => _step(
