@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 // 与 docs/architecture/app-structure.md 的规则编号对应。问号表示仅提示。
 const guidance = {
-  'PATH': '按目录表归位。模块名用 lower_snake_case，提供同名公开入口，详见 lib/modules/README.md。',
+  'PATH': '模块和服务按 lower_snake_case 分目录，模块提供同名入口。旧 utils 仅兼容存量，详见各目录 README。',
   'R01': '将共享信号下移到 providers，禁止 Provider 反向依赖页面。',
   'R02': '领域代码只使用同域规则和允许的 Dart 标准库。',
   'R03': '页面经公开操作访问数据，模块依赖窄接口，具体实现留在 data/repositories/local。',
@@ -21,6 +21,8 @@ const guidance = {
   'R09': '用户写入保留待推登记。远端回放和完整恢复使用各自的受控入口。',
   'R09?': '核实 recordChanges 的来源，确保用户写入时不会丢失待推登记。',
   'R11': '批量改备注通过 changeNotesProvider 提交，页面不能再调用旧绑定、窄接口或自行逐笔写备注。',
+  'R13': '服务由外层装配。传入参数或窄接口，页面交互和 Provider 绑定留在调用方。见 lib/services/README.md。',
+  'R14': '旧工具不再扩展依赖。将逻辑放回所属业务、展示或平台适配，见 lib/utils/README.md。',
   'PART': 'part 与主库应在同一层，避免用分文件绕过依赖限制。',
 };
 
@@ -60,7 +62,6 @@ const _roots = {
   'l10n',
   'pages',
   'providers',
-  'services',
   'skins',
   'styles',
   'widget',
@@ -74,7 +75,7 @@ const _standard = {
   'dart:async',
 };
 
-final _moduleName = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
+final _snakeCase = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
 
 bool _allowedPath(String file) {
   final path = file.split('/');
@@ -86,8 +87,11 @@ bool _allowedPath(String file) {
     return path.length >= 4 &&
         const {'routes', 'bootstrap', 'composition'}.contains(path[2]);
   }
+  if (path[1] == 'services') {
+    return path.length >= 4 && _snakeCase.hasMatch(path[2]);
+  }
   if (path[1] != 'modules') return _roots.contains(path[1]);
-  if (!_moduleName.hasMatch(path[2])) return false;
+  if (!_snakeCase.hasMatch(path[2])) return false;
   return path.length == 4 && path[3] == '${path[2]}.dart' ||
       path.length >= 5 && const {'application', 'domain'}.contains(path[3]);
 }
@@ -116,10 +120,16 @@ bool _provider(String file) =>
     }.contains(file);
 bool _page(String file) => file.startsWith('lib/pages/');
 bool _repository(String file) => file.startsWith('lib/data/repositories/');
-bool _storage(String to) =>
+bool _localOrBaseRepository(String to) =>
     to.startsWith('lib/data/repositories/local/') ||
-    to == 'lib/data/repositories/base_repository.dart' ||
-    to.startsWith('package:drift/');
+    to == 'lib/data/repositories/base_repository.dart';
+bool _storage(String to) =>
+    _localOrBaseRepository(to) || to.startsWith('package:drift/');
+bool _networkClient(String to) => const {
+      'package:http/',
+      'package:dio/',
+      'package:web_socket_channel/'
+    }.any(to.startsWith);
 String? _module(String file) =>
     file.startsWith('lib/modules/') ? file.split('/')[2] : null;
 bool _automation(String file) => const {
@@ -172,12 +182,44 @@ Map<String, String> _moduleComponents(List<Edge> links) {
   return components;
 }
 
+// 独立记录入口限制，仍沿导出链检查旧入口暴露的新依赖。
+String? _entryRule(String from, Edge current) {
+  final to = current.target;
+  if (to.startsWith('lib/utils/')) return 'R14';
+  final utility = from.startsWith('lib/utils/');
+  if (!utility && !from.startsWith('lib/services/')) return null;
+
+  // 只在进入 Provider 层时计数。总入口内部归并导出不算新调用。
+  if (_page(to) ||
+      (_provider(to) && (current.file == from || !_provider(current.file))) ||
+      to.startsWith('lib/app/') ||
+      to == 'lib/app.dart' ||
+      to == 'lib/main.dart' ||
+      _localOrBaseRepository(to) ||
+      const {
+        'package:flutter_riverpod/',
+        'package:hooks_riverpod/',
+        'package:riverpod/',
+        'package:riverpod_annotation/',
+      }.any(to.startsWith)) {
+    return utility ? 'R14' : 'R13';
+  }
+  if (utility &&
+      (to.startsWith('lib/services/') ||
+          to.startsWith('lib/data/') ||
+          to.startsWith('lib/cloud/') ||
+          to.startsWith('package:drift/') ||
+          to == 'dart:io' ||
+          _networkClient(to))) {
+    return 'R14';
+  }
+  return null;
+}
+
 String? _rule(String from, String to) {
   if (_provider(from) && _page(to)) return 'R01';
   if (_privatePackage(to)) return 'R08';
-  if (from.startsWith('lib/data/repositories/local/') &&
-      const {'package:http/', 'package:dio/', 'package:web_socket_channel/'}
-          .any(to.startsWith)) {
+  if (from.startsWith('lib/data/repositories/local/') && _networkClient(to)) {
     return 'R05';
   }
   if (_automation(from) &&
@@ -737,6 +779,17 @@ class Scan {
         final crosses = module != null && from != module;
         var rule = _rule(edge.file, to);
         final part = current.kind.startsWith('part');
+        // 已有更具体的阻断（如 R01、R06）时不重复报 R13/R14。
+        final entry = part ? null : _entryRule(edge.file, current);
+        if (entry != null && rule == null) {
+          findings.add((
+            rule: entry,
+            file: edge.file,
+            symbol: edge.kind,
+            target: path,
+            line: edge.line
+          ));
+        }
         if (part &&
             (current.file.split('/')[1] != to.split('/').elementAtOrNull(1) ||
                 _module(current.file) != _module(to) ||

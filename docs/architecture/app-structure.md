@@ -13,7 +13,9 @@
 | 业务规则与用例 | 按[模块契约](../../lib/modules/README.md)在 `lib/modules/<业务>/` 下按需建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
 | 新窄接口、查询、事务与必要的本地待推登记 | `lib/data/repositories/` 定义接口，`local/` 持有唯一的本地实现 | 优先复用已有实现。新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
 | 远端回放、导入、恢复、升级 | 既有 `lib/cloud/sync/`、导入恢复入口和 `lib/data/` | 分开用户写入与远端应用。保留重放、游标、恢复和升级语义。遵循[本地优先原则](local-first-principles.md) |
-| AI、自动化、系统和外部服务 | `lib/ai/`、`agent/`、`widget/`、`services/` 等已有适配 | 解析和授权后调用公开业务操作。`widget/` 是桌面小组件。平台适配不另写入账逻辑 |
+| 网络、文件、系统与平台接入 | 按[服务契约](../../lib/services/README.md)放入 `lib/services/<能力>/`。按需复用现有服务，调用方负责装配 | 例如请求汇率归服务，手动汇率的优先级归业务。服务接收参数或窄接口，不持有页面或读取全局 Provider |
+| 已有工具函数 | [旧工具目录](../../lib/utils/README.md)只兼容原有调用。新代码复用所属业务、页面或公共包的公开能力 | 单处使用的转换用私有函数。跨页展示放 `pages/shared/`，财务口径进业务规则，外部操作按服务处理 |
+| AI、自动化与桌面小组件 | `lib/ai/`、`agent/`、`widget/` 及已有平台适配 | 解析和授权后调用公开业务操作，不另写入账逻辑 |
 | 样式、皮肤、语言和调试 | 原有 `lib/styles/`、`skins/`、`theme.dart`、`l10n/`、`dev/` | 只放对应资源、配置或调试入口。生产功能不得依赖调试入口 |
 
 - 先复用同一业务现有文件和入口，按职责增建有实际调用者的目录。纯展示变更无需创建模块。新增顶层位置需同时说明归属、依赖和测试，先合入对应规则再使用。
@@ -60,7 +62,7 @@ dart tool/architecture/check.dart origin/main
 
 | [规则](../../tool/architecture/rules.dart) | 新增时的处理 |
 |---|---|
-| `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径。业务模块名用 `lower_snake_case`，必须有同名入口且包含声明或导出 |
+| `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/`、`modules/` 和 `services/` 路径。模块名和服务的首级能力目录用 `lower_snake_case`。模块还必须有同名入口且包含声明或导出 |
 | `R01`、`PART` | 拦截 Provider 反向引用页面、跨层或跨模块内部职责拆分 `part`。检查条件导入及聚合导出的可见范围，也覆盖同步与 AI 任务目录中已登记的 Provider 文件 |
 | `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart`。使用公开入口也不能形成模块间循环依赖 |
 | `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储、表达式与模式中的强转 `as LocalRepository`，以及仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
@@ -70,6 +72,8 @@ dart tool/architecture/check.dart origin/main
 | `R08` | App 不得直接引用 `beecount_ui`、`beecount_business_ui` 或 `agentcore` 的 `src/`。CI 同时运行包边界测试 |
 | `R09` | 交易批量写入、删除、更新及 `importData`、`importTransactions`、`importAccounts` 等导入入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
 | `R11` | 已迁移的批量备注操作只经 `changeNotesProvider` 提交。页面不得再调用旧批量方法、直接调用窄接口或用 `updateTransactionFields` 写备注 |
+| `R13` | 服务不得新增对页面、App 入口与装配、Provider、Riverpod、总仓储或本地仓储实现的依赖。入参由调用方提供，外部接入仍可使用网络和平台 SDK |
+| `R14` | 不新增对 `lib/utils/` 的导入或转发。旧工具也不得新增上述反向依赖，或依赖服务、数据层、云端、Drift、`dart:io` 与 R05 识别的网络包 |
 | `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

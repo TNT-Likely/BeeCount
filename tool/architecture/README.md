@@ -28,7 +28,7 @@ dart tool/architecture/check.dart origin/main HEAD     # 仅比较两次提交
 
 ## 1. 为什么要扫描两棵完整的树
 
-例如 `providers/sync.dart` 本来就导入 `services/all.dart`。PR 只修改了后者，新增导出一个页面。只检查改动的文件会忽略原来的 Provider，现在需要重新计算它能导入哪些库。
+例如 `providers/sync.dart` 本来就导入旧的 `services/all.dart`。PR 只修改后者，新增导出一个页面。服务导出页面触发 R13，旧 Provider 也能经转发访问页面，触发 R01。只检查改动的文件会漏掉后者。
 
 ```mermaid
 flowchart TD
@@ -64,6 +64,8 @@ flowchart TD
     UI["pages · 页面与交互"] --> P["providers · 状态与操作入口"]
     UI --> V["展示包 · 受控组件"]
     P --> M["modules · 业务公开入口"]
+    P --> S["services · 网络、文件和平台"]
+    S --> X["外部系统"]
     M --> A["application · 业务用例"]
     A --> D["domain · 纯业务规则"]
     A --> I["data/repositories · 窄接口"]
@@ -75,7 +77,7 @@ flowchart TD
 
 | 规则 | 判定重点 | 常见修复 |
 |---|---|---|
-| `PATH` | 未登记的顶层路径，向 `widgets/`、`models/`、`utils/` 加新文件，`app/` 或 `modules/` 结构错误 | 按[模块契约](../../lib/modules/README.md)使用小写下划线命名和同名公开入口。仅注释或导入的入口无法通过。`widget/` 仍是桌面小组件目录 |
+| `PATH` | 未登记的顶层路径，向 `widgets/`、`models/`、`utils/` 加新文件，`app/`、`services/` 或 `modules/` 结构错误 | 新服务放在 `services/<能力>/`。能力名和模块名用小写下划线命名，按[模块契约](../../lib/modules/README.md)为模块提供同名入口。仅注释或导入的入口无法通过。`widget/` 仍是桌面小组件目录 |
 | `R01`、`PART` | Provider 引用页面，跨层、跨业务模块或跨模块内部职责拆 `part` | 将刷新信号放进 Provider，分文件保留在所属层 |
 | `R02` | 领域代码依赖同域 `domain/` 和允许的 Dart 标准库以外的代码 | 将环境状态变成显式输入，允许列表见 `_standard` |
 | `R03` | 页面直接引用存储实现或强转为本地仓储，仓储反向依赖业务或展示层，用例引入不允许的实现 | 模块使用纯 Dart 窄接口。检查会继续追踪仓储接口的导入，防止接口间接引入 Drift |
@@ -85,6 +87,8 @@ flowchart TD
 | `R08` | 直接依赖组件包或 Agent SDK 的内部文件 | 从包公开入口导入 |
 | `R09`、`R09?` | 交易或导入入口关闭待推，或开关值无法静态确定 | 核实用户写入与远端回放的不同语义，用[财务回归](../financial/README.md)验证失败状态 |
 | `R11` | 页面重新走旧绑定、窄写入接口或字段补丁改备注 | 参考[已迁移操作](../../docs/architecture/app-structure.md#已迁移的操作)，读取 `changeNotesProvider` |
+| `R13` | 服务反向依赖页面、App 装配、Provider、Riverpod、总仓储或本地仓储实现 | 按[服务契约](../../lib/services/README.md)传入参数、回调或窄接口，导航、状态绑定留在外层 |
+| `R14` | 直接或经转发依赖 `lib/utils/`，或在旧工具中新增上述依赖、服务、数据、云端、Drift、`dart:io` 或 R05 所列网络包 | 按[旧工具契约](../../lib/utils/README.md)查已有公开能力。新实现归入对应业务、展示或适配层 |
 | `R03?` | 页面导入 `data/db.dart` | 确认是否仅使用生成的值类型 |
 | `R04`、`R04?` | 页面直接发起事务或写入 | 按下节核实接收者，保留原有事务和快照语义 |
 
