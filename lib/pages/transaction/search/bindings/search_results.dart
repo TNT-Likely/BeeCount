@@ -35,7 +35,7 @@ class SearchResults extends ConsumerWidget {
     String money(double value) => hidden
         ? '••••'
         : '${getDistinctCurrencySymbol(ledger?.currency ?? 'CNY')}${formatMoneyCompact(value, trimZeros: false)}';
-    if (c.loading) return const Center(child: CircularProgressIndicator());
+    if (c.loading) return BeeSkeleton(label: l.v4SearchTitle);
     if (c.error != null) {
       return Center(
           child: BeeStatus(
@@ -101,10 +101,10 @@ class SearchResults extends ConsumerWidget {
                     children: [
                       Text(l.v4SearchRecent,
                           style: const TextStyle(fontSize: 13)),
-                      TextButton(
-                          onPressed: c.clearHistory,
-                          child: Text(l.v4SearchClearHistory,
-                              style: const TextStyle(fontSize: 11)))
+                      BeeButton(
+                          kind: BeeButtonKind.quiet,
+                          label: l.v4SearchClearHistory,
+                          onPressed: c.clearHistory)
                     ]),
                 Wrap(
                     spacing: 6,

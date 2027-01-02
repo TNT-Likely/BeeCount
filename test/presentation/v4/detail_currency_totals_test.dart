@@ -171,16 +171,27 @@ void main() {
     ];
     await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.1');
     final scope = (tagId: tag, ledgerId: null, start: null, end: null);
-    final listener =
-        container.listen(tagDetailStatsProvider(scope), (_, __) {});
-    expect((await container.read(tagDetailStatsProvider(scope).future)).expense,
+    final listener = container.listen(tagDetailRowsProvider(scope), (_, __) {});
+    expect(
+        (await container.read(tagDetailRowsProvider(scope).future))
+            .summary
+            .stats
+            .expense,
         152);
     await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.2');
     container.read(rateRefreshTickProvider.notifier).state++;
-    expect((await container.read(tagDetailStatsProvider(scope).future)).expense,
+    expect(
+        (await container.read(tagDetailRowsProvider(scope).future))
+            .summary
+            .stats
+            .expense,
         154);
     container.read(currentLedgerIdProvider.notifier).state = 2;
-    expect((await container.read(tagDetailStatsProvider(scope).future)).expense,
+    expect(
+        (await container.read(tagDetailRowsProvider(scope).future))
+            .summary
+            .stats
+            .expense,
         closeTo(20 + 10 / 7.2, 1e-8));
     expect(await db.select(db.transactions).get(), rows);
     listener.close();
@@ -245,8 +256,12 @@ void main() {
     final transactions = await repo
         .watchTransactionsByTag(syntheticIdForSyncId('shared-tag'))
         .first;
-    final data =
-        await container.read(tagDetailRowsProvider(transactions).future);
+    final data = await container.read(tagDetailRowsProvider((
+      tagId: syntheticIdForSyncId('shared-tag'),
+      ledgerId: null,
+      start: null,
+      end: null
+    )).future);
     expect(data.rows.single.category!.id, syntheticIdForSyncId('shared-food'));
     expect(data.tags[id]!.single.id, syntheticIdForSyncId('shared-tag'));
     expect(data.currency.total(transactions), closeTo(42.6, 1e-9));

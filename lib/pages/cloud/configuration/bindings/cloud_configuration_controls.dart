@@ -2190,12 +2190,10 @@ class _S3ConfigDialogState extends State<_S3ConfigDialog> {
               label: l.cloudS3BucketLabel,
               hint: l.cloudS3BucketHint,
               controller: bucketController),
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.cloudS3UseSSLLabel,
-                  style: const TextStyle(fontSize: 13)),
+          BeeToggleRow(
               value: useSSL,
-              onChanged: (value) => setState(() => useSSL = value)),
+              onChanged: (value) => setState(() => useSSL = value),
+              title: l.cloudS3UseSSLLabel),
           BeeField(
               key: const ValueKey('cc91-s3-port'),
               label: l.cloudS3PortLabel,

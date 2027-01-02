@@ -102,7 +102,7 @@ void main() {
     expect(find.text('工作日'), findsNWidgets(2));
     await tester.enterText(find.byType(TextField), '旅行');
     await tester.pumpAndSettle();
-    expect(find.text('工作日'), findsNothing);
+    expect(find.widgetWithText(BeeChoiceChip, '工作日'), findsOneWidget);
     expect(find.text('最近使用'), findsNothing);
     final tag = tester.widget<BeeTag>(find.byType(BeeTag));
     expect(tag.tag.color, const Color(0xff3344ff));

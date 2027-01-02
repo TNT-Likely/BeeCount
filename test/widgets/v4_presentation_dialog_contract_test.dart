@@ -269,7 +269,7 @@ void main() {
             find.descendant(of: list, matching: find.byType(Scrollable)),
         maxScrolls: 30);
     expect(find.textContaining('QA deleted-9'), findsOneWidget);
-    final cancel = find.widgetWithText(TextButton, l.commonCancel);
+    final cancel = find.widgetWithText(BeeButton, l.commonCancel);
     expect(t.getRect(cancel).bottom, lessThanOrEqualTo(568));
     await t.tap(cancel);
     await t.pumpAndSettle();

@@ -12,7 +12,34 @@ class BeeTag extends StatelessWidget {
     this.compact = false,
     this.choice = false,
     this.enabled = true,
-  });
+  }) : _librarySurface = null;
+
+  /// Name in a management row. The enclosing row owns the tap target.
+  const BeeTag.library({super.key, required this.tag, required Color surface})
+      : _librarySurface = surface,
+        selected = false,
+        onTap = null,
+        compact = false,
+        choice = false,
+        enabled = true;
+
+  final Color? _librarySurface;
+  bool get _library => _librarySurface != null;
+
+  // Keep the user's hue on the pill, adjusting only the text for contrast.
+  Color _libraryText(Color fill) {
+    final background =
+        Color.alphaBlend(fill, _librarySurface!).computeLuminance();
+    final darkText = background > .179;
+    final end = darkText ? Colors.black : Colors.white;
+    final base = tag.color.withValues(alpha: 1);
+    for (var step = 0; step < 10; step++) {
+      final ink = Color.lerp(base, end, step / 10)!;
+      final ratio = (ink.computeLuminance() + .05) / (background + .05);
+      if ((darkText ? 1 / ratio : ratio) >= 4.5) return ink;
+    }
+    return end;
+  }
 
   final BeeTagData tag;
   final bool selected;
@@ -26,11 +53,15 @@ class BeeTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inline = compact || (!choice && onTap == null);
+    final inline = compact || (!_library && !choice && onTap == null);
     final interactive = onTap != null || choice;
-    final color = Theme.of(context).brightness == Brightness.dark
-        ? Color.lerp(tag.color, Colors.white, .3)!
-        : tag.color;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = tag.color.withValues(alpha: dark ? .2 : .12);
+    final color = _library
+        ? _libraryText(fill)
+        : dark
+            ? Color.lerp(tag.color, Colors.white, .3)!
+            : tag.color;
     Widget pill = Opacity(
       opacity: enabled ? 1 : .45,
       child: Container(
@@ -39,9 +70,7 @@ class BeeTag extends StatelessWidget {
         padding: EdgeInsets.symmetric(
             horizontal: inline ? 8 : 10, vertical: inline ? 2 : 3),
         decoration: BoxDecoration(
-          color: tag.color.withValues(
-              alpha:
-                  Theme.of(context).brightness == Brightness.dark ? .2 : .12),
+          color: fill,
           border: Border.all(color: selected ? color : Colors.transparent),
           borderRadius: BorderRadius.circular(20),
         ),
@@ -52,17 +81,26 @@ class BeeTag extends StatelessWidget {
           ],
           Flexible(
             child: Text(tag.label,
-                maxLines: inline ? 1 : 2,
+                maxLines: inline || _library ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: inline ? 10 : 11,
+                    fontSize: _library
+                        ? 13
+                        : inline
+                            ? 10
+                            : 11,
                     height: inline ? 1.5 : 1.4,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: _library
+                        ? FontWeight.w500
+                        : selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                     color: color)),
           ),
         ]),
       ),
     );
+    if (_library) return pill;
     if (interactive) {
       pill = ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44, minWidth: 44),

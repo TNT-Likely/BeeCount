@@ -160,6 +160,7 @@ class SyncDiffService {
           localTx,
           cloudTx,
           localTagNames: localTagNames,
+          localTagKeys: (tagsMap[localTx.id] ?? []).map((t) => t.syncId).toSet(),
           localAccountName: localAccountName,
           localToAccountName: localToAccountName,
         );
@@ -203,6 +204,7 @@ class SyncDiffService {
     Transaction local,
     ImportTransaction cloud, {
     List<String> localTagNames = const [],
+    Set<String?> localTagKeys = const {},
     String? localAccountName,
     String? localToAccountName,
   }) {
@@ -260,7 +262,12 @@ class SyncDiffService {
 
     // 比较标签
     final cloudTagNames = List<String>.from(cloud.tagNames ?? [])..sort();
-    if (localTagNames.join(',') != cloudTagNames.join(',')) {
+    final keys = cloud.tagKeys;
+    final tagsChanged = keys == null
+        ? localTagNames.length != cloudTagNames.length ||
+            localTagNames.indexed.any((e) => cloudTagNames[e.$1] != e.$2)
+        : localTagKeys.length != keys.length || !localTagKeys.containsAll(keys);
+    if (cloud.tagNames != null && tagsChanged) {
       final from = localTagNames.isEmpty ? '无' : localTagNames.join(', ');
       final to = cloudTagNames.isEmpty ? '无' : cloudTagNames.join(', ');
       diffs.add('标签: $from → $to');
@@ -366,7 +373,7 @@ class SyncDiffService {
           happenedAt: cloud.happenedAt,
           note: cloud.note,
         ));
-        tagIdsBySyncId[syncId] = tagIds;
+        if (cloud.tagNames != null) tagIdsBySyncId[syncId] = tagIds;
       }
       try {
         final syncIdToTxId =
@@ -473,8 +480,8 @@ class SyncDiffService {
       ImportTransaction tx, Map<String, int> tagNameToId) {
     if (tx.tagNames == null || tx.tagNames!.isEmpty) return [];
     return tx.tagNames!
-        .map((name) => tagNameToId[name])
-        .whereType<int>()
+        .map((name) => tagNameToId[name] ??
+            (throw const FormatException('Unresolved tag')))
         .toList();
   }
 

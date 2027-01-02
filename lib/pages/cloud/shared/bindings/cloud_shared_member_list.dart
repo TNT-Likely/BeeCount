@@ -184,24 +184,22 @@ class _CloudSharedMembersControlsState
     BeeCountCloudLedgerMember target,
     AppLocalizations l10n,
   ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.sharedMembersTransferTitle),
-        content: Text(l10n
-            .sharedMembersTransferConfirm(target.displayName ?? target.email)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.sharedMembersTransferConfirmCta),
-          ),
-        ],
-      ),
-    );
+    final ok = await showBeeDialogRoute<bool>(context,
+        builder: (_) => BeeDialog(
+                title: Text(l10n.sharedMembersTransferTitle),
+                showClose: false,
+                content: Text(l10n.sharedMembersTransferConfirm(
+                    target.displayName ?? target.email)),
+                actions: [
+                  BeeButton(
+                      label: l10n.commonCancel,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.pop(context, false)),
+                  BeeButton(
+                      label: l10n.sharedMembersTransferConfirmCta,
+                      kind: BeeButtonKind.danger,
+                      onPressed: () => Navigator.pop(context, true)),
+                ]));
     if (ok != true) return;
     // MVP 不实现转让(留 Phase 3)。这个 confirm dialog 不会被触发到这里,
     // 因为 PopupMenu 已经不再展示 transfer 选项。保留这个 stub 避免删一大段。

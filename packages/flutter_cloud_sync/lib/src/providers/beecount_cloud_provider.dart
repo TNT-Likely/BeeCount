@@ -624,7 +624,24 @@ class BeeCountCloudProvider implements CloudProvider {
       body: change,
     ).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
-      throw RecurringRuleException(response.statusCode, _extractErrorMessage(response));
+      throw RecurringRuleException(
+          response.statusCode, _extractErrorMessage(response));
+    }
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> tagWorkflow(
+      [Map<String, dynamic>? command]) async {
+    final client = storage as BeeCountCloudStorageService;
+    final response = await client
+        ._authedRequest(
+          method: command == null ? 'GET' : 'POST',
+          path: command == null ? '/tags/library' : '/tags/workflow',
+          body: command,
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw CloudStorageException('Tag workflow (HTTP ${response.statusCode})');
     }
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }

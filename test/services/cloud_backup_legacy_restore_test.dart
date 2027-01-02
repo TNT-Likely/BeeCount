@@ -281,6 +281,34 @@ void main() {
     expect(await repo.getAccountBalanceInLedger(1, 3), -7.5);
     expect(await repo.getAccountBalanceInLedger(target.id, 3), 7.5);
   });
+  test('旧标签歧义可选整项或拆分，取消和预览后换文件均不写入', () async {
+    final payload = signedRefunds();
+    payload['tags'] = [for (final name in ['X','Y','X,Y']) {'name':name}];
+    payload['items'][0]['tags'] = 'X,Y';
+    final original = jsonEncode(payload);
+    storage.value = original;
+    final before = await db.select(db.transactions).get();
+    await expectLater(manager.downloadAndPreview(ledgerId:1,
+        tagReview:BackupTagReview((raw, options) async => null)),
+        throwsA(isA<TagReviewCancelled>()));
+    final split = BackupTagReview((raw, options) async =>
+        options.singleWhere((e) => e.length == 2));
+    expect((await split.preview(original)).transactions.first.tagNames, ['X','Y']);
+    final whole = BackupTagReview((raw, options) async =>
+        options.singleWhere((e) => e.length == 1));
+    final preview = await manager.downloadAndPreview(ledgerId: 1, tagReview: whole);
+    expect(preview!.importData.transactions.first.tagNames, ['X,Y']);
+    storage.value = jsonEncode(signedRefunds());
+    await expectLater(manager.restoreLegacyBackupToCurrentLedger(
+        ledgerId:1,tagReview:whole),throwsFormatException);
+    expect(await db.select(db.transactions).get(),before);
+    storage.value = original;
+    await manager.restoreLegacyBackupToCurrentLedger(ledgerId:1,tagReview:whole);
+    final tx = (await db.select(db.transactions).get()).singleWhere(
+        (t) => t.ledgerId == 1 && t.type == 'expense');
+    expect((await repo.getTagsForTransaction(tx.id)).single.name,'X,Y');
+  });
+
   test('原子恢复兼容负支出和负收入signed快照且另一账本未改变', () async {
     final baseline = await originalImport(signedRefunds());
     final otherBefore = await (db.select(db.transactions)

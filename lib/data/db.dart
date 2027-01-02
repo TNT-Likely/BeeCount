@@ -1463,6 +1463,15 @@ class BeeDatabase extends _$BeeDatabase {
   /// without changing their rows, constraints or schema version.
   Future<void> _ensureQueryIndexes() async {
     for (final ddl in const [
+      'CREATE TABLE IF NOT EXISTS pending_tag_links(transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE, '
+          'tag_key TEXT NOT NULL, PRIMARY KEY(tag_key,transaction_id))',
+      'CREATE INDEX IF NOT EXISTS idx_pending_tag_tx ON pending_tag_links(transaction_id)',
+      'CREATE TABLE IF NOT EXISTS tag_preferences (scope TEXT NOT NULL,tag_key TEXT NOT NULL,'
+          'pinned INTEGER NOT NULL DEFAULT 0, pending TEXT, rule_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(scope,tag_key))',
+      'CREATE TABLE IF NOT EXISTS tag_tasks (scope TEXT NOT NULL, task_id TEXT NOT NULL, '
+          'data TEXT NOT NULL, PRIMARY KEY(scope,task_id))',
+      'CREATE INDEX IF NOT EXISTS idx_tag_preferences_tag ON tag_preferences(tag_key)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_tags_pair ON transaction_tags(transaction_id,tag_id)',
       'CREATE INDEX IF NOT EXISTS idx_local_changes_entity '
           'ON local_changes(entity_type, entity_sync_id, id)',
       'CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction '

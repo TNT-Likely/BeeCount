@@ -282,7 +282,7 @@ void main() {
     await tester.tap(find.text(l10n.searchBatchSetNote));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '统一备注');
-    await tester.tap(find.widgetWithText(FilledButton, l10n.commonConfirm));
+    await tester.tap(find.widgetWithText(BeeButton, l10n.commonConfirm));
     await tester.pumpAndSettle();
     expect((await repo.getTransactionById(id))!.toJson(),
         {...before, 'note': '统一备注'});
@@ -305,7 +305,7 @@ void main() {
     expect(find.byType(BeeDialog), findsOneWidget);
     final dialogL10n =
         AppLocalizations.of(tester.element(find.byType(SearchPage)));
-    expect(find.widgetWithText(FilledButton, dialogL10n.commonConfirm),
+    expect(find.widgetWithText(BeeButton, dialogL10n.commonConfirm),
         findsOneWidget);
     final fields = find.descendant(
         of: find.byType(BeeDialog), matching: find.byType(TextField));
@@ -354,29 +354,66 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });
-  testWidgets('真实批量标签走横排选择器，取消不写入，确认保留交易其他字段', (tester) async {
+  testWidgets('批量标签默认追加，选择和预览可取消，确认只改当前账本关联', (tester) async {
     final tag = await repo.createTag(name: '周末', color: '#219c9c');
     final before = await repo.getTransactionsByLedger(1);
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
     await tester.tap(find.text(l.searchSelectAll));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.v4SearchSetTags));
-    await tester.pumpAndSettle();
-    expect(find.byType(BeeTagPicker), findsOneWidget);
-    await tester.tap(find.text('周末').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CloseButton).last);
-    await tester.pumpAndSettle();
-    for (final tx in before) {
-      expect(await repo.getTagsForTransaction(tx.id), isEmpty);
+    Future<void> begin() async {
+      await tester.tap(find.text(l.v4SearchSetTags));
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeSheet), findsOneWidget);
+      expect(
+          tester
+              .widget<BeeChoiceChip>(
+                  find.widgetWithText(BeeChoiceChip, l.tagAppend))
+              .selected,
+          isTrue);
+      expect(
+          tester
+              .widget<BeeButton>(find.widgetWithText(BeeButton, l.tagAppend))
+              .onPressed,
+          isNull);
     }
-    await tester.tap(find.text(l.v4SearchSetTags));
+
+    Future<void> choose({bool cancel = false}) async {
+      await tester.tap(find.text(l.tagSelectTitle).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(BeeTagPicker), findsOneWidget);
+      await tester.tap(find.text('周末').last);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel
+          ? find.byType(CloseButton).last
+          : find.descendant(
+              of: find.byType(BeeTagPicker),
+              matching: find.text(l.commonConfirm)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> unchanged() async {
+      for (final tx in before) {
+        expect(await repo.getTagsForTransaction(tx.id), isEmpty);
+      }
+      expect(await repo.getTransactionsByLedger(1), before);
+    }
+
+    await begin();
+    await choose(cancel: true);
+    await unchanged();
+    await choose();
+    expect(
+        find.text(
+            '${l.tagTransactionCount(before.length)}   +${before.length}   −0'),
+        findsOneWidget);
+    await unchanged();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('周末').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-        of: find.byType(BeeTagPicker), matching: find.text(l.commonConfirm)));
+    await unchanged();
+    await begin();
+    await choose();
+    await tester.tap(find.widgetWithText(BeeButton, l.tagAppend));
     await tester.pumpAndSettle();
     for (final tx in before) {
       expect((await repo.getTagsForTransaction(tx.id)).single.id, tag);

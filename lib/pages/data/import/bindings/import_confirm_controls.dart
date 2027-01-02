@@ -6,6 +6,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import '../../../../data/db.dart' as schema;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/import/csv_parser.dart';
+import '../../../../services/import/tag_csv.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../services/import/bill_parser.dart';
 import '../../../../services/import/parsers/generic_parser.dart';
@@ -59,7 +60,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
   int step = 0; // 0: 字段映射, 1: 分类映射
   bool _cancelled = false;
   List<String> distinctCategories = [];
-  Map<String, int?> categoryMapping = {}; // 源分类名 -> 目标分类ID（null表示保持原名）
+  final Map<String, int?> categoryMapping = {};
   Future<List<schema.Category>>? allCategoriesFuture;
   late final BillParser _billParser;
 
@@ -85,7 +86,13 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       }
       _autoDetectMapping();
       // 预取分类列表供第二步选择
-      allCategoriesFuture = _loadAllCategories(ref);
+      allCategoriesFuture = _loadAllCategories(ref).then((categories) {
+        // 同名分类按列表顺序取第一个。用户明确选择的 null 表示保持原名。
+        for (final category in categories) {
+          categoryMapping.putIfAbsent(category.name, () => category.id);
+        }
+        return categories;
+      });
     }();
   }
 
@@ -240,24 +247,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
                           ...cats.map((c) => BeeImportOption(c.id,
                               '${CategoryUtils.getDisplayName(c.name, context, kind: c.kind)} (${c.kind == 'income' ? l.categoryIncome : l.categoryExpense})')),
                         ];
-                        // Preserve the original name matching and fallback behavior.
-                        if (categoryMapping.values.every((v) => v == null) &&
-                            cats.isNotEmpty) {
-                          bool hasMatch = false;
-                          for (final sourceName in distinctCategories) {
-                            try {
-                              final matchingCategory =
-                                  cats.firstWhere((c) => c.name == sourceName);
-                              categoryMapping[sourceName] = matchingCategory.id;
-                              hasMatch = true;
-                            } catch (_) {}
-                          }
-                          if (hasMatch) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) setState(() {});
-                            });
-                          }
-                        }
                         return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -417,53 +406,46 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     if (!currentContext.mounted) return;
     bool dialogOpen = true;
     // 进度弹窗（可转后台）
-    showDialog(
-      context: currentContext,
-      barrierDismissible: false,
-      builder: (dctx) {
-        return Consumer(builder: (dctx, r, _) {
-          final p = r.watch(importProgressProvider);
-          final percent =
-              p.total == 0 ? 0.0 : (p.done / p.total).clamp(0.0, 1.0);
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    showBeeDialogRoute(currentContext, dismissible: false, builder: (dctx) {
+      return Consumer(builder: (dctx, r, _) {
+        final p = r.watch(importProgressProvider);
+        final percent = p.total == 0 ? 0.0 : (p.done / p.total).clamp(0.0, 1.0);
+        return BeeDialog(
+            showClose: false,
+            stackActions: true,
+            title: Text(AppLocalizations.of(context).importInProgress),
             content: BeeImportStatusPanel(
-              title: AppLocalizations.of(context).importInProgress,
               message: AppLocalizations.of(context)
                   .importProgressDetail(p.done, p.fail, p.ok, p.total),
               progress: percent > 0 && percent < 1 ? percent : null,
             ),
             actions: [
-              TextButton(
-                onPressed: () {
-                  dialogOpen = false;
-                  Navigator.of(dctx).pop();
-                  // 返回到数据管理页面继续后台导入
-                  if (mounted) {
-                    // Pop回DataManagementPage: ImportConfirmControls -> ImportPage
-                    Navigator.of(currentContext)
-                        .pop(); // Close ImportConfirmControls
-                    Navigator.of(currentContext)
-                        .pop(); // Close ImportPage, back to DataManagementPage
-                  }
-                },
-                child:
-                    Text(AppLocalizations.of(context).importBackgroundImport),
-              ),
-              TextButton(
-                onPressed: () {
-                  _cancelled = true;
-                  dialogOpen = false;
-                  Navigator.of(dctx).pop();
-                },
-                child: Text(AppLocalizations.of(context).importCancelImport),
-              ),
-            ],
-          );
-        });
-      },
-    );
+              BeeButton(
+                  label: AppLocalizations.of(context).importBackgroundImport,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () {
+                    dialogOpen = false;
+                    Navigator.of(dctx).pop();
+                    // 返回到数据管理页面继续后台导入
+                    if (mounted) {
+                      // Pop回DataManagementPage: ImportConfirmControls -> ImportPage
+                      Navigator.of(currentContext)
+                          .pop(); // Close ImportConfirmControls
+                      Navigator.of(currentContext)
+                          .pop(); // Close ImportPage, back to DataManagementPage
+                    }
+                  }),
+              BeeButton(
+                  label: AppLocalizations.of(context).importCancelImport,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () {
+                    _cancelled = true;
+                    dialogOpen = false;
+                    Navigator.of(dctx).pop();
+                  }),
+            ]);
+      });
+    });
 
     // 定义进度变量
     int done = 0;
@@ -681,7 +663,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       if (tagsIdx != null && tagsIdx < r.length) {
         final tagsStr = r[tagsIdx].toString().trim();
         if (tagsStr.isNotEmpty) {
-          for (final tagName in tagsStr.split(',')) {
+          for (final tagName in decodeCsvTags(tagsStr)) {
             final trimmed = tagName.trim();
             if (trimmed.isNotEmpty) uniqueTagNames.add(trimmed);
           }
@@ -876,11 +858,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       // 解析标签名称列表
       List<String>? tagNames;
       if (tagsStr != null && tagsStr.isNotEmpty) {
-        tagNames = tagsStr
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
+        tagNames = decodeCsvTags(tagsStr);
       }
 
       // 解析附件文件名列表
@@ -961,7 +939,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     final catIdx = mapping['category'];
     if (catIdx == null) {
       distinctCategories = [];
-      categoryMapping = {};
       return;
     }
     final set = <String>{};
@@ -973,9 +950,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       }
     }
     distinctCategories = set.toList()..sort();
-
-    // 初始化分类映射为null，后续在FutureBuilder中进行自动匹配
-    categoryMapping = {for (final n in distinctCategories) n: null};
   }
 }
 

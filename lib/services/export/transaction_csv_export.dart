@@ -1,5 +1,7 @@
 import 'package:csv/csv.dart';
 
+import '../import/tag_csv.dart';
+
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -152,9 +154,9 @@ Future<String> buildTransactionExportCsv({
       }
     }
 
-    // 获取该交易的标签，用逗号分隔
+    // 普通名称保留旧格式，内含逗号时写结构化列表。
     final transactionTags = tagsMap[t.id] ?? [];
-    final tagsStr = transactionTags.map((tag) => tag.name).join(',');
+    final tagsStr = encodeCsvTags(transactionTags.map((tag) => tag.name));
 
     // 获取该交易的附件，用逗号分隔文件名
     final transactionAttachments = attachmentsMap[t.id] ?? [];

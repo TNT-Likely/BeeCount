@@ -80,13 +80,8 @@ Future<Set<String>?> showRecurringTagPicker(
   required Set<String> selected,
 }) {
   final l = AppLocalizations.of(context);
-  return showModalBottomSheet<Set<String>>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: BeeCardTheme.of(context).overlay,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+  return showBeeSheetRoute<Set<String>>(
+    context,
     builder: (context) {
       final media = MediaQuery.of(context);
       final compact = media.size.height - media.viewInsets.bottom < 500;

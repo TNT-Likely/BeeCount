@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/db.dart';
+import '../../data/tag_workflow.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../providers/credit_card_statement_providers.dart';
@@ -28,6 +29,7 @@ import '../transactions_json.dart';
 import 'change_tracker.dart';
 import 'entity_serializer.dart';
 import 'sync_events.dart';
+import 'tag_library_sync.dart';
 import 'transaction_sync_payload.dart';
 export 'sync_events.dart';
 
@@ -496,6 +498,9 @@ class SyncEngine implements app.SyncService {
 
       // 后台静默预热本地周期规则缓存，保证进入周期记账页秒开不转圈。
       unawaited(_warmRecurringRulesCache(ledgerIdInt));
+      unawaited(db.syncTagPreferences(provider).catchError((Object error) {
+        logger.debug('SyncEngine', 'Tag preferences pending');
+      }));
 
       final result = outcome.syncResult(pulled,
           pullBlock: scope == appCursor._key ? block : null);

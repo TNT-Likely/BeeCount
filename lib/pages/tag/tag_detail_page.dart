@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart' as db;
@@ -15,6 +18,7 @@ import '../shared/pickers/wheel_date_picker.dart';
 import '../transaction/category_detail_page.dart';
 import '../transaction/transaction_editor_page.dart';
 import 'tag_edit_page.dart';
+import 'manage/bindings/tag_session.dart';
 
 class TagDetailPage extends ConsumerStatefulWidget {
   const TagDetailPage(
@@ -36,9 +40,13 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   late TagDetailScope _scope;
 
   void _refresh() {
-    ref.invalidate(tagDetailStatsProvider);
-    ref.invalidate(tagDetailRowsProvider);
+    ref.invalidate(tagDetailTransactionsProvider(_scope));
+  }
+
+  void _retry() {
+    ref.invalidate(tagDetailCategoriesProvider);
     ref.invalidate(tagDetailTagProvider(widget.tagId));
+    _refresh();
   }
 
   Future<void> _date(DateTime initial) async {
@@ -55,34 +63,28 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   }
 
   Future<void> _edit(db.Tag tag) async {
-    await Navigator.push(context,
-        MaterialPageRoute<void>(builder: (_) => TagEditPage(tag: tag)));
-    if (mounted) _refresh();
+    final updated = await Navigator.push<db.Tag>(
+        context, MaterialPageRoute(builder: (_) => TagEditPage(tag: tag)));
+    if (mounted && updated != null) {
+      ref.invalidate(tagDetailTagProvider(widget.tagId));
+      _refresh();
+    }
   }
 
   Future<void> _deleteTag(db.Tag tag) async {
     if (_deleting) return;
     final l = AppLocalizations.of(context);
-    final confirmed = await showBeeConfirm(context,
-        title: l.tagDeleteConfirmTitle,
-        message: l.tagDeleteConfirmMessage(tag.name),
-        confirmLabel: l.commonDelete,
-        cancelLabel: l.commonCancel,
-        danger: true);
-    if (!confirmed || !mounted || _deleting) return;
     setState(() => _deleting = true);
     try {
-      await ref.read(repositoryProvider).deleteTag(tag.id);
-      ref.read(tagListRefreshProvider.notifier).state++;
-      if (mounted) {
+      final done = await confirmTagAction(context, ref, [tag]);
+      if (mounted && done) {
         showBeeToast(context, l.tagDeleteSuccess, tone: BeeTone.success);
         Navigator.pop(context);
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _deleting = false);
-        showBeeToast(context, '${l.commonError}: $e', tone: BeeTone.error);
-      }
+    } catch (_) {
+      if (mounted) showBeeToast(context, l.tagChanged, tone: BeeTone.error);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -96,7 +98,8 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
         throw StateError('Transaction scope changed');
       }
       await repo.deleteTransaction(id);
-      await PostProcessor.sync(ref, ledgerId: sourceLedgerId);
+      if (!mounted) return;
+      unawaited(PostProcessor.sync(ref, ledgerId: sourceLedgerId));
       ref.invalidate(countsForLedgerProvider(sourceLedgerId));
       ref.read(statsRefreshProvider.notifier).state++;
       ref.read(budgetRefreshProvider.notifier).state++;
@@ -109,9 +112,24 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   }
 
   Future<void> _open(Widget page) async {
+    final scope = _scope;
+    final before = ref.read(tagDetailTransactionsProvider(scope)).valueOrNull;
+    final revision = ref.read(statsRefreshProvider);
+    final tagRevision = ref.read(tagListRefreshProvider);
     await Navigator.push(
         context, MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) _refresh();
+    if (!mounted || scope != _scope) return;
+    final changed = revision != ref.read(statsRefreshProvider) ||
+        tagRevision != ref.read(tagListRefreshProvider);
+    if (!changed) return;
+    // Inserts and tag links can arrive in separate Drift events. Give the
+    // joined query the first frame of the pop transition to deliver both.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || scope != _scope) return;
+    if (listEquals(
+        before, ref.read(tagDetailTransactionsProvider(scope)).valueOrNull)) {
+      _refresh();
+    }
   }
 
   @override
@@ -127,38 +145,28 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
       end: range?.end
     );
     final tag = ref.watch(tagDetailTagProvider(widget.tagId));
-    final transactions = ref.watch(tagDetailTransactionsProvider(_scope));
-    final rows = transactions.valueOrNull;
-    final AsyncValue<TagDetailRows> data = rows == null
-        ? transactions.hasError
-            ? AsyncError(transactions.error!,
-                transactions.stackTrace ?? StackTrace.current)
-            : const AsyncLoading()
-        : ref.watch(tagDetailRowsProvider(rows));
-    final stats = ref.watch(tagDetailStatsProvider(_scope));
-    void retry() {
-      _refresh();
-      ref.invalidate(tagDetailTransactionsProvider(_scope));
-    }
+    final data = ref.watch(tagDetailRowsProvider(_scope));
 
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
           title: l.tagDetailTitle,
-          leading: const BackButton(),
+          onBack: () => Navigator.maybePop(context),
           actions: [
-            BeeIconButton(
-                label: l.commonEdit,
-                icon: const BeeLineIcon('PencilLine'),
-                onPressed: tag.valueOrNull == null || _deleting
-                    ? null
-                    : () => _edit(tag.valueOrNull!)),
-            BeeIconButton(
-                label: l.commonDelete,
-                icon: const BeeLineIcon('Trash2'),
-                onPressed: tag.valueOrNull == null || _deleting
-                    ? null
-                    : () => _deleteTag(tag.valueOrNull!))
+            if (widget.tagId > 0) ...[
+              BeeIconButton(
+                  label: l.commonEdit,
+                  icon: const BeeLineIcon('PencilLine'),
+                  onPressed: tag.valueOrNull == null || _deleting
+                      ? null
+                      : () => _edit(tag.valueOrNull!)),
+              BeeIconButton(
+                  label: l.commonDelete,
+                  icon: const BeeLineIcon('Trash2'),
+                  onPressed: tag.valueOrNull == null || _deleting
+                      ? null
+                      : () => _deleteTag(tag.valueOrNull!))
+            ]
           ]),
       Padding(
           padding: const EdgeInsets.symmetric(horizontal: 17),
@@ -172,47 +180,63 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                 ],
                 onChanged: (period) => setState(() => _period = period)),
             if (_period != TagDetailPeriod.all)
-              TextButton.icon(
+              BeeButton(
+                  kind: BeeButtonKind.quiet,
                   onPressed: () => _date(anchor),
                   icon: const BeeLineIcon('CalendarDays', size: 14),
-                  label: Text(_period == TagDetailPeriod.year
+                  label: _period == TagDetailPeriod.year
                       ? '${anchor.year}'
-                      : '${anchor.year}-${anchor.month.toString().padLeft(2, '0')}'))
+                      : '${anchor.year}-${anchor.month.toString().padLeft(2, '0')}')
           ])),
       const SizedBox(height: 8),
       Expanded(
           child: tag.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 17),
+                  child: BeeSkeleton(label: l.tagDetailTitle)),
               error: (_, __) => Center(
                   child: BeeStatus(
                       label: l.commonError,
                       tone: BeeTone.error,
                       action: BeeButton(
-                          label: l.v4RecordingRetry, onPressed: retry))),
+                          label: l.v4RecordingRetry, onPressed: _retry))),
               data: (value) => value == null
                   ? Center(child: BeeEmptyState(title: l.tagNotFound))
                   : TagDetailSections(
                       tag: value,
-                      stats: stats,
                       data: data,
                       allLedgers: widget.allLedgers,
-                      onRetry: retry,
+                      onRetry: _retry,
                       onCategory: (category) => _open(CategoryDetailPage(
                           categoryId: category.id,
+                          tagId: value.id,
                           categoryName: CategoryUtils.getDisplayName(
-                              category.name, context, kind: category.kind),
+                              category.name, context,
+                              kind: category.kind),
                           allLedgers: widget.allLedgers,
                           startDate: range?.start,
                           endDate: range?.end)),
-                      onRecord: () async {
-                        final opened = await TransactionEditorPage(
-                            initialKind: 'expense',
-                            initialTagIds: [value.id]).open(context, ref);
-                        if (opened && mounted) _refresh();
-                      },
                       onDelete: _deleteTransaction,
                       onReturned: _refresh))),
+      if (tag.valueOrNull != null && widget.tagId > 0)
+        SafeArea(
+            top: false,
+            child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+                child: BeeButton(
+                    label: ref.watch(canCreateTagForCurrentLedgerProvider)
+                        ? '${l.v4TagRecord} · ${ref.watch(currentLedgerProvider).valueOrNull?.name ?? ""}'
+                        : l.tagPickLedger,
+                    onPressed: ref.watch(canCreateTagForCurrentLedgerProvider)
+                        ? () async {
+                            final opened = await TransactionEditorPage(
+                                initialKind: 'expense',
+                                initialTagIds: [widget.tagId]).open(context, ref);
+                            if (opened && mounted) _refresh();
+                          }
+                        : null))),
     ]));
   }
 }

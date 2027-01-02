@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
@@ -39,9 +40,10 @@ class UpdateDialogs {
 
   /// 显示通知权限指南对话框
   static Future<void> showNotificationGuideDialog(BuildContext context) async {
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
+    await showBeeDialogRoute<void>(
+      context,
+      builder: (context) => BeeDialog(
+        showClose: false,
         title: Text(AppLocalizations.of(context).updateNotificationPermissionTitle),
         content: SingleChildScrollView(
           child: Column(
@@ -89,15 +91,10 @@ class UpdateDialogs {
           ),
         ),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).primaryColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
+          BeeButton(
+            label: AppLocalizations.of(context).updateOk,
+            kind: BeeButtonKind.secondary,
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context).updateOk),
           ),
         ],
       ),
@@ -160,52 +157,31 @@ class UpdateDialogs {
     String error, {
     VoidCallback? onConfigureToken,
   }) async {
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context).updateCheckFailedTitle),
-        content: Text(error),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).primaryColor,
-              side: BorderSide(color: Theme.of(context).primaryColor),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.of(context).pop('cancel'),
-            child: Text(AppLocalizations.of(context).updateCancelButton),
-          ),
-          if (onConfigureToken != null) ...[
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.primary,
-                side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () => Navigator.of(context).pop('token'),
-              icon: const Icon(Icons.key_rounded, size: 17),
-              label: Text(AppLocalizations.of(context).githubConfigureTokenAction),
-            ),
-          ],
-          const SizedBox(width: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.of(context).pop('github'),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(AppLocalizations.of(context).updateGoToGitHub),
-          ),
-        ],
-      ),
-    );
+    final result = await showBeeDialogRoute<String>(context,
+        builder: (context) => BeeDialog(
+                title:
+                    Text(AppLocalizations.of(context).updateCheckFailedTitle),
+                showClose: false,
+                stackActions: true,
+                content: Text(error),
+                actions: [
+                  BeeButton(
+                      label: AppLocalizations.of(context).updateCancelButton,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.of(context).pop('cancel')),
+                  if (onConfigureToken != null) ...[
+                    BeeButton(
+                        label: AppLocalizations.of(context)
+                            .githubConfigureTokenAction,
+                        kind: BeeButtonKind.secondary,
+                        icon: const Icon(Icons.key_rounded, size: 17),
+                        onPressed: () => Navigator.of(context).pop('token')),
+                  ],
+                  BeeButton(
+                      label: AppLocalizations.of(context).updateGoToGitHub,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      onPressed: () => Navigator.of(context).pop('github')),
+                ]));
 
     if (!context.mounted) return;
     if (result == 'github') {
@@ -220,39 +196,25 @@ class UpdateDialogs {
     BuildContext context,
     String error,
   ) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context).updateDownloadFailedTitle),
-        content: Text(error),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).primaryColor,
-              side: BorderSide(color: Theme.of(context).primaryColor),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppLocalizations.of(context).updateCancelButton),
-          ),
-          const SizedBox(width: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(AppLocalizations.of(context).updateGoToGitHub),
-          ),
-        ],
-      ),
-    );
+    final result = await showBeeDialogRoute<bool>(context,
+        builder: (context) => BeeDialog(
+                title: Text(
+                    AppLocalizations.of(context).updateDownloadFailedTitle),
+                showClose: false,
+                stackActions: true,
+                content: Text(error),
+                actions: [
+                  BeeButton(
+                      label: AppLocalizations.of(context).updateCancelButton,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.of(context).pop(false)),
+                  BeeButton(
+                      label: AppLocalizations.of(context).updateGoToGitHub,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      onPressed: () => Navigator.of(context).pop(true)),
+                ]));
 
-    if (result == true) {
+    if (result == true && context.mounted) {
       await launchGitHubReleases(context);
     }
   }
@@ -542,7 +504,9 @@ class _DownloadConfirmDialogState extends State<_DownloadConfirmDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return AlertDialog(
+    return BeeDialog(
+      showClose: false,
+      stackActions: true,
       title: Text(l10n.updateNewVersionTitle(widget.version)),
       content: SingleChildScrollView(
         child: Column(
@@ -644,26 +608,14 @@ class _DownloadConfirmDialogState extends State<_DownloadConfirmDialog> {
         ),
       ),
       actions: [
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Theme.of(context).primaryColor,
-            side: BorderSide(color: Theme.of(context).primaryColor),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+        BeeButton(
+          label: l10n.updateLaterButton,
+          kind: BeeButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.updateLaterButton),
         ),
-        const SizedBox(width: 12),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+        BeeButton(
+          label: l10n.updateDownloadButton,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.updateDownloadButton),
         ),
       ],
     );

@@ -81,9 +81,13 @@ void main() {
     await db.close();
   });
   Future<void> open(WidgetTester t,
-      {bool compact = false, Widget? page}) async {
+      {bool compact = false,
+      Widget? page,
+      Size? size,
+      Locale locale = const Locale('zh')}) async {
     t.view.devicePixelRatio = 1;
-    t.view.physicalSize = compact ? const Size(320, 568) : const Size(398, 844);
+    t.view.physicalSize =
+        size ?? (compact ? const Size(320, 568) : const Size(390, 844));
     addTearDown(t.view.resetDevicePixelRatio);
     addTearDown(t.view.resetPhysicalSize);
     await t.pumpWidget(UncontrolledProviderScope(
@@ -91,7 +95,7 @@ void main() {
         child: MaterialApp(
             theme: beeTheme(
                 brightness: compact ? Brightness.dark : Brightness.light),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
@@ -115,6 +119,190 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> tapMenu(WidgetTester t, Finder finder) async {
+    await t.ensureVisible(finder);
+    await t.tap(finder);
+    await t.pumpAndSettle();
+  }
+
+  Finder inSheet(String text) =>
+      find.descendant(of: find.byType(BeeSheet), matching: find.text(text));
+
+  testWidgets('行尾操作从底部打开，删除有危险标记，合并目标可搜索且取消不改数据', (t) async {
+    await open(t);
+    await tapMenu(t, find.byTooltip('更多 已使用'));
+    expect(inSheet('已使用'), findsOneWidget);
+    expect(inSheet('编辑标签'), findsOneWidget);
+    expect(t.widget<BeeMenuRow>(find.widgetWithText(BeeMenuRow, '删除标签')).danger,
+        isTrue);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    await tapMenu(t, inSheet('合并到其他标签'));
+    expect(inSheet('未使用'), findsOneWidget);
+    expect(inSheet('已使用'), findsNothing);
+    await t.enterText(
+        find.descendant(
+            of: find.byType(BeeSheet), matching: find.byType(EditableText)),
+        '不存在');
+    await t.pumpAndSettle();
+    expect(inSheet('未使用'), findsNothing);
+    await tapMenu(t, find.byType(CloseButton));
+    expect((await repo.getTagsForTransaction(tx)).single.id, used);
+    expect(await repo.getAllTags(), hasLength(2));
+    await close(t);
+  });
+
+  testWidgets('排序面板标记当前选项，置顶管理、筛选及手动排序相互衔接', (t) async {
+    await open(t);
+    await tapMenu(t, find.text('排序'));
+    expect(inSheet('标签排序'), findsOneWidget);
+    expect(
+        t.widget<BeeMenuRow>(find.widgetWithText(BeeMenuRow, '自定义')).selected,
+        isTrue);
+    await tapMenu(t, inSheet('使用次数'));
+    await tapMenu(t, find.text('使用次数'));
+    expect(
+        t.widget<BeeMenuRow>(find.widgetWithText(BeeMenuRow, '使用次数')).selected,
+        isTrue);
+    await tapMenu(t, inSheet('管理置顶'));
+    await tapMenu(t, inSheet('未使用'));
+    expect(
+        t.widget<BeeMenuRow>(find.widgetWithText(BeeMenuRow, '未使用')).selected,
+        isTrue);
+    await tapMenu(t, find.text('完成'));
+    await tapMenu(t, find.text('置顶 1'));
+    expect(find.text('已使用'), findsNothing);
+    await tool(t, '排序与置顶');
+    await tapMenu(t, inSheet('调整标签顺序'));
+    expect(find.byType(ReorderableDragStartListener), findsNWidgets(2));
+    expect(t.getTopLeft(find.text('未使用')).dy,
+        lessThan(t.getTopLeft(find.text('已使用')).dy));
+    await tapMenu(t, find.text('完成'));
+    expect(find.byTooltip('更多 已使用'), findsOneWidget);
+    expect(find.text('排序'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('调整顺序用把手直接拖动，重新进入后保留顺序', (t) async {
+    await open(t);
+    await tapMenu(t, find.text('排序'));
+    await tapMenu(t, inSheet('调整标签顺序'));
+    final handle = find.byType(ReorderableDragStartListener).first;
+    final gesture = await t.startGesture(t.getCenter(handle));
+    await t.pump();
+    for (var i = 0; i < 8; i++) {
+      await gesture.moveBy(const Offset(0, 10));
+      await t.pump(const Duration(milliseconds: 35));
+    }
+    await t.pump(const Duration(milliseconds: 400));
+    await gesture.up();
+    await t.pumpAndSettle();
+    await tapMenu(t, find.text('完成'));
+    expect((await repo.getAllTags()).map((tag) => tag.id), [unused, used]);
+    await close(t);
+    await open(t);
+    expect(t.getTopLeft(find.text('未使用')).dy,
+        lessThan(t.getTopLeft(find.text('已使用')).dy));
+    await close(t);
+  });
+
+  testWidgets('深色 320 宽 140% 字号清理未使用可取消、空选择不可提交', (t) async {
+    await open(t, compact: true);
+    await tool(t, '清理未使用');
+    expect(inSheet('清理未使用标签'), findsOneWidget);
+    expect(inSheet('已使用'), findsNothing);
+    await tapMenu(t, inSheet('未使用'));
+    expect(
+        t.widget<BeeButton>(find.widgetWithText(BeeButton, '核对变更')).onPressed,
+        isNull);
+    await tapMenu(t, find.byType(CloseButton));
+    expect(await repo.getAllTags(), hasLength(2));
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('实际管理页 ${width.toInt()} 宽时标签名、用量与菜单同排且点击区完整', (t) async {
+      await open(t, size: Size(width, width == 320 ? 568 : 844));
+      final row = find.byKey(ValueKey('tag-$used'));
+      final name = find.text('已使用');
+      final usage = find.byKey(ValueKey('tag-usage-$used'));
+      final menu = find.byTooltip('更多 已使用');
+      expect(t.widget<Text>(name).style!.fontSize, 13);
+      expect(t.getSize(row).height, width == 320 ? 49 : 53);
+      expect(t.getCenter(name).dy, closeTo(t.getCenter(usage).dy, 1));
+      expect(t.getCenter(name).dy, closeTo(t.getCenter(menu).dy, 1));
+      expect(t.getRect(name).right, lessThan(t.getRect(usage).left));
+      expect(t.getRect(usage).right, lessThan(t.getRect(menu).left));
+      expect(t.getSize(menu).shortestSide, greaterThanOrEqualTo(44));
+      expect(t.getSize(find.byKey(const ValueKey('tag-filter-pins'))).height,
+          greaterThanOrEqualTo(44));
+      expect(find.text('全部 2'), findsOneWidget);
+      expect(find.text('置顶 0'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
+  testWidgets('英文管理页区分单笔和多笔，繁体保留量词', (t) async {
+    await open(t, locale: const Locale('en'));
+    expect(find.text('1 transaction'), findsOneWidget);
+    expect(find.text('0 transactions'), findsOneWidget);
+    await close(t);
+    await open(t, locale: const Locale('zh', 'TW'));
+    expect(find.text('1筆'), findsOneWidget);
+    expect(find.text('0筆'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('置顶后计数、星标、筛选与搜索联动，取消置顶保留原账单', (t) async {
+    await open(t);
+    Future<void> tap(Finder item) async {
+      await t.tap(item);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('更多 已使用'));
+    await tap(find.text('置顶标签'));
+    final star = find.byKey(ValueKey('pinned-$used'));
+    expect(star, findsOneWidget);
+    await tap(find.text('置顶 1'));
+    expect(find.text('未使用'), findsNothing);
+    await t.enterText(find.byType(TextField), '未使用');
+    await t.pumpAndSettle();
+    expect(find.byType(BeeEmptyState), findsOneWidget);
+    await tap(find.text('全部 2'));
+    expect(find.byKey(ValueKey('tag-$unused')), findsOneWidget);
+    expect(find.text('已使用'), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+    await tap(find.byTooltip('更多 已使用'));
+    await tap(find.text('取消置顶'));
+    expect(find.text('置顶 0'), findsOneWidget);
+    expect(star, findsNothing);
+    expect((await repo.getTagsForTransaction(tx)).single.id, used);
+    await close(t);
+  });
+
+  for (final locale in [const Locale('zh', 'TW'), const Locale('en')]) {
+    testWidgets('320 宽深色大字 $locale 长标签不遮挡用量和菜单', (t) async {
+      const name = '国际项目上海客户现场调研交通餐饮差旅待报销';
+      final id = await repo.createTag(name: name, color: '#298a81');
+      await open(t, compact: true, locale: locale);
+      final usage = t.getRect(find.byKey(ValueKey('tag-usage-$id')));
+      final label = t.getRect(find.text(name));
+      expect(label.overlaps(usage), isFalse);
+      final l = AppLocalizations.of(t.element(find.byType(TagManagePage)));
+      final menu = find.byTooltip('${l.commonMore} $name');
+      expect(t.getRect(menu).left, greaterThanOrEqualTo(usage.right));
+      await t.tap(menu);
+      await t.pumpAndSettle();
+      expect(find.text(l.tagPin), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
   testWidgets('业务组件真实预览读取计数颜色、进入原写入流程且空态可用', (t) async {
     await open(t, page: const LiveTagLibraryPreview());
     final preview = t.widget<BeeTagLibrary>(find.byType(BeeTagLibrary));
@@ -125,7 +313,8 @@ void main() {
     await t.tap(find.widgetWithText(BeeButton, '标签管理'));
     await t.pumpAndSettle();
     expect(find.byType(TagManagePage), findsOneWidget);
-    await tool(t, '新增标签');
+    await t.tap(find.byTooltip('新增标签'));
+    await t.pumpAndSettle();
     expect(find.byType(TagEditPage), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     await close(t);
@@ -151,16 +340,19 @@ void main() {
   });
   testWidgets('真实计数与原标签颜色，独立删除取消/确认不丢账单', (t) async {
     await open(t);
-    final library = t.widget<BeeTagLibrary>(find.byType(BeeTagLibrary));
-    expect(library.items.singleWhere((x) => x.tag.id == '$used').count, '1笔');
-    expect(library.items.singleWhere((x) => x.tag.id == '$unused').count, '0笔');
-    await t.tap(find.byTooltip('删除 未使用'));
+    expect(find.text('1笔'), findsOneWidget);
+    expect(find.text('0笔'), findsOneWidget);
+    await t.tap(find.byTooltip('更多 未使用'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('删除标签').last);
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsOneWidget);
     await t.tap(find.text('取消'));
     await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNotNull);
-    await t.tap(find.byTooltip('删除 未使用'));
+    await t.tap(find.byTooltip('更多 未使用'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('删除标签').last);
     await t.pumpAndSettle();
     await t.tap(find.text('删除').last);
     await t.pumpAndSettle();
@@ -171,7 +363,7 @@ void main() {
   });
   testWidgets('分享调用原YAML服务并仅导出标签，平台文件适配独立', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('分享标签'));
+    await tool(t, '分享标签');
     await t.pumpAndSettle();
     expect(files.exports, hasLength(1));
     final info = ConfigExportService.detectContent(files.exports.single);
@@ -194,6 +386,9 @@ void main() {
     await tool(t, '导入标签');
     await t.tap(find.text('合并'));
     await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
+    await t.pumpAndSettle();
     expect(await repo.getTagByName('Imported'), isNotNull);
     expect((await repo.getAllTags()), hasLength(3));
     expect(await repo.getTransactionsByLedger(1), hasLength(1));
@@ -206,11 +401,17 @@ void main() {
     await tool(t, '导入标签');
     await t.tap(find.text('覆盖'));
     await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
+    await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNotNull);
     expect(await repo.getTagById(used), isNotNull);
     repo.failImport = false;
     await tool(t, '导入标签');
     await t.tap(find.text('覆盖'));
+    await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
     await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNull);
     expect(await repo.getTagById(used), isNotNull);
@@ -223,8 +424,11 @@ void main() {
       await repo.createTag(name: '长标签$i', color: '#219c9c');
     }
     await open(t, compact: true);
-    final scroll = find.descendant(
-        of: find.byType(BeeTagLibrary), matching: find.byType(Scrollable));
+    final scroll = find
+        .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable))
+        .first;
     await t.drag(scroll, const Offset(0, -600));
     await t.pumpAndSettle();
     final before = t.state<ScrollableState>(scroll).position.pixels;
@@ -242,7 +446,7 @@ void main() {
     expect(find.text('重试'), findsOneWidget);
     await t.tap(find.text('重试'));
     await t.pumpAndSettle();
-    expect(find.byType(BeeTagLibrary), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsOneWidget);
     await close(t);
     await repo.deleteTag(used);
     await repo.deleteTag(unused);

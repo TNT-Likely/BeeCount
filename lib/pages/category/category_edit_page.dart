@@ -156,12 +156,12 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                         BeeMenuRow(
                             title: l.categoryMoveOut,
                             leading: const BeeLineIcon('ArrowUp', size: 20),
-                            trailing: Checkbox(
+                            trailing: BeeCheckTile.inline(
                                 value: !_isSubCategory,
                                 onChanged: _busy
                                     ? null
-                                    : (v) => setState(
-                                        () => _isSubCategory = v != true)),
+                                    : (v) =>
+                                        setState(() => _isSubCategory = !v)),
                             onTap: _busy
                                 ? null
                                 : () => setState(

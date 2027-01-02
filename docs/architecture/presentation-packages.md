@@ -27,6 +27,8 @@
 
 ## 组件与设计维护
 
+App 与业务组件包遵守 [业务界面契约](../contributing/ui-quality.md) 和 [直接调用检查](../../tool/design/README.md)。默认 Material / Cupertino 控件的适配集中在基础组件包中，业务页面不得自行替代。
+
 设计源、HTML 交互稿与里程碑图在 [BeeCount-Design](https://github.com/TNT-Likely/BeeCount-Design)。App 只保留 `tool/design/contracts`、版本锁、测试 fixture 和自身图标生成 vendor。
 
 `tool/v4/component_coverage.json`、`component_catalog_coverage.json` 与 `foundation_inventory.json` 分别维护样例、HTML 卡与基础 Widget 的映射。新增或拆出组件时，同步真实 Flutter 目录构造、代表状态、设计源和契约；禁止只填索引而无可达样例。

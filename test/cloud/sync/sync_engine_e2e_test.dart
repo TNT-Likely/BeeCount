@@ -470,7 +470,7 @@ void main() {
           'amount': amount,
           'happenedAt': '2027-01-01T02:00:00Z',
           if (book == 'daily') 'tags': 'private-tag',
-          if (book == 'daily') 'tagIds': [if (withTagId) 'tag-b'],
+          if (book == 'daily' && withTagId) 'tagIds': ['tag-b'],
         });
       }
 
@@ -531,6 +531,26 @@ void main() {
       expect(await engine.appCursor.read(), 6);
       expect(await engine.appCursor.readBlock(), isNull);
       await checkBooks(11, 22);
+
+      // An explicit empty set overrides the historical display field.
+      provider.pushFakeChange(ledgerId: 'daily', entitySyncId: 'tx-daily',
+          payload: {'tags': 'private-tag', 'tagIds': <String>[]});
+      expect(await engine.pull(''), 1);
+      expect(await db.select(db.transactionTags).get(), isEmpty);
+
+      // An out-of-order identity must not bind to a same-name row.
+      provider.pushFakeChange(ledgerId: 'daily', entitySyncId: 'tx-daily',
+          payload: {'tags': 'private-tag', 'tagIds': ['late-tag']});
+      expect(await engine.pull(''), 1);
+      expect(await db.select(db.transactionTags).get(), isEmpty);
+      provider.pushFakeChange(ledgerId: '__user_global__', entityType: 'tag',
+          entitySyncId: 'late-tag',
+          payload: {'syncId': 'late-tag', 'name': 'private-tag'});
+      expect(await engine.pull(''), 1);
+      final link = await db.select(db.transactionTags).getSingle();
+      expect((await repo.getTagById(link.tagId))?.syncId, 'late-tag');
+      expect(await db.customSelect('SELECT * FROM pending_tag_links').get(),
+          isEmpty);
     });
 
     test('按名称查到多个分类仍整页回滚，只标明分类，不归因为标签', () async {
