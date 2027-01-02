@@ -131,12 +131,35 @@ String? _rule(String from, String to) {
   return null;
 }
 
-// 仅对明确的数据库接收者拦截。任意对象上的同名方法不能当作 Drift 写入。
-class _PageCalls extends RecursiveAstVisitor<void> {
+// 仅做词法来源分析，不加载或执行被检查的应用。
+// other 表示有其他类型依据，unknown 表示当前文件无法确定来源。
+enum _Origin { database, repository, other, unknown }
+
+class _PageCalls extends GeneralizingAstVisitor<void> {
   _PageCalls(this.file, this.lines, this.out);
   final String file;
   final LineInfo lines;
   final List<Finding> out;
+  final _scopes = <Map<String, _Origin>>[];
+  final _functions = <String, FormalParameterList>{};
+  final _databaseArgs = <FormalParameter>{};
+  bool _collecting = false;
+
+  void scan(CompilationUnit unit) {
+    // 先记录同文件顶层函数的直接传参，函数定义在调用前后都可以。
+    for (final fn in unit.declarations.whereType<FunctionDeclaration>()) {
+      final params = fn.functionExpression.parameters;
+      if (params != null && params.parameters.isNotEmpty) {
+        _functions[fn.name.lexeme] = params;
+      }
+    }
+    if (_functions.isNotEmpty) {
+      _collecting = true;
+      unit.accept(this);
+      _collecting = false;
+    }
+    unit.accept(this);
+  }
 
   static Expression _unwrap(Expression expression) {
     var value = expression.unParenthesized;
@@ -146,87 +169,182 @@ class _PageCalls extends RecursiveAstVisitor<void> {
     return value;
   }
 
-  static bool _database(Expression value) {
-    final target = _unwrap(value);
-    if (target is PrefixedIdentifier) return target.identifier.name == 'db';
-    if (target is PropertyAccess) return target.propertyName.name == 'db';
-    if (target is! MethodInvocation ||
-        !const {'read', 'watch'}.contains(target.methodName.name)) {
-      return false;
-    }
-    final args = target.argumentList.arguments;
-    return args.length == 1 &&
-        _unwrap(args.first).toSource() == 'databaseProvider';
+  static _Origin _type(TypeAnnotation? type) {
+    final name = type is NamedType ? type.name2.lexeme : null;
+    return switch (name) {
+      'BeeDatabase' => _Origin.database,
+      'LocalRepository' ||
+      'BaseRepository' ||
+      'CategoryLibrary' =>
+        _Origin.repository,
+      null || 'dynamic' || 'Object' => _Origin.unknown,
+      _ => _Origin.other,
+    };
   }
 
-  // 只追踪同一块内、调用之前的 final 直接绑定，不跨闭包猜测类型。
-  static bool _localDatabase(SimpleIdentifier target) {
-    final block = target.thisOrAncestorOfType<Block>();
-    if (block == null) return false;
-    for (final statement in block.statements) {
-      if (statement.offset >= target.offset) break;
-      if (statement is! VariableDeclarationStatement) continue;
-      final variables = statement.variables;
-      for (final variable in variables.variables) {
-        if (variable.name.lexeme == target.name) {
-          final value = variable.initializer;
-          return variables.isFinal && value != null && _database(value);
-        }
+  _Origin _origin(Expression expression) {
+    final value = _unwrap(expression);
+    if (value is SimpleIdentifier) {
+      final name = value.name;
+      for (final scope in _scopes.reversed) {
+        if (scope.containsKey(name)) return scope[name]!;
+      }
+      return _Origin.unknown;
+    }
+    if (value is AsExpression) return _type(value.type);
+    if (value is InstanceCreationExpression) {
+      return _type(value.constructorName.type);
+    }
+    if (value is SetOrMapLiteral || value is ListLiteral) return _Origin.other;
+    if (value is MethodInvocation) {
+      final method = value.methodName.name;
+      final args = value.argumentList.arguments;
+      if (method == 'Map') return _Origin.other;
+      if ((method == 'read' || method == 'watch') && args.length == 1) {
+        final provider = _unwrap(args.single).toSource();
+        if (provider == 'databaseProvider') return _Origin.database;
+        if (provider == 'repositoryProvider') return _Origin.repository;
+      }
+      if (method == 'categoryLibrary') return _Origin.repository;
+    }
+    final owner = switch (value) {
+      PrefixedIdentifier() when value.identifier.name == 'db' => value.prefix,
+      PropertyAccess() when value.propertyName.name == 'db' => value.realTarget,
+      _ => null,
+    };
+    if (owner != null) {
+      final source = _origin(owner);
+      if (source == _Origin.repository) return _Origin.database;
+      // 兼容外部注入的 repo.db。当前作用域存在同名声明时尊重声明，
+      // 不能仅凭局部变量的名字把普通对象的 Map 当成数据库。
+      if (owner is SimpleIdentifier &&
+          const {'repo', 'repository'}.contains(owner.name) &&
+          !_scopes.any((s) => s.containsKey(owner.name))) {
+        return _Origin.database;
       }
     }
-    return false;
+    return _Origin.unknown;
+  }
+
+  @override
+  void visitNode(AstNode node) {
+    // 每个作用域独立绑定，包括未知来源的同名变量。离开作用域恢复外层绑定。
+    final scoped = node is CompilationUnit ||
+        node is ClassDeclaration ||
+        node is MethodDeclaration ||
+        node is ConstructorDeclaration ||
+        node is FunctionExpression ||
+        node is Block ||
+        node is CatchClause ||
+        node is ForStatement ||
+        node is ForElement ||
+        node is ExtensionDeclaration ||
+        node is MixinDeclaration;
+    if (scoped) _scopes.add({});
+    if (node is FormalParameterList) {
+      for (final param in node.parameters) {
+        final name = param.name?.lexeme;
+        if (name == null) continue;
+        final inner = param is DefaultFormalParameter ? param.parameter : param;
+        final source =
+            _type(inner is SimpleFormalParameter ? inner.type : null);
+        _scopes.last[name] = !_collecting &&
+                source == _Origin.unknown &&
+                _databaseArgs.contains(param)
+            ? _Origin.database
+            : source;
+      }
+    } else if (node is DeclaredIdentifier) {
+      _scopes.last[node.name.lexeme] = _type(node.type);
+    } else if (node is CatchClauseParameter) {
+      _scopes.last[node.name.lexeme] = _Origin.unknown;
+    }
+    super.visitNode(node);
+    if (node is VariableDeclaration && node.parent is VariableDeclarationList) {
+      final list = node.parent! as VariableDeclarationList;
+      final type = _type(list.type);
+      final value = node.initializer;
+      _scopes.last[node.name.lexeme] = type == _Origin.unknown &&
+              (list.isFinal || list.type == null) &&
+              value != null
+          ? _origin(value)
+          : type;
+    }
+    if (scoped) _scopes.removeLast();
+  }
+
+  void _collectArguments(MethodInvocation call) {
+    final name = call.methodName.name;
+    final params = _functions[name]?.parameters;
+    if (params == null || _scopes.any((s) => s.containsKey(name))) return;
+    final args = call.argumentList.arguments;
+    for (var i = 0; i < args.length; i++) {
+      final arg = args[i];
+      if (arg is NamedExpression) {
+        if (_origin(arg.expression) != _Origin.database) continue;
+        for (final p in params.where((p) => p.isNamed)) {
+          if (p.name?.lexeme == arg.name.label.name) _databaseArgs.add(p);
+        }
+      } else if (i < params.length &&
+          !params[i].isNamed &&
+          _origin(arg) == _Origin.database) {
+        _databaseArgs.add(params[i]);
+      }
+    }
   }
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
     final target = node.realTarget;
-    final name = node.methodName.name;
-    if (target != null) {
-      final write = const {
-        'into',
-        'update',
-        'delete',
-        'batch',
-        'customInsert',
-        'customUpdate',
-        'customStatement'
-      }.contains(name);
-      if (write || name == 'transaction') {
-        final value = _unwrap(target);
-        final receiver = value.toSource();
-        final database = _database(value) ||
-            (value is SimpleIdentifier && _localDatabase(value));
-        if (!database &&
-            name != 'transaction' &&
-            receiver != 'db' &&
-            receiver != 'database') {
-          return super.visitMethodInvocation(node);
-        }
-        final names = <String>[];
-        for (AstNode? n = node.parent; n != null; n = n.parent) {
-          if (n is MethodDeclaration) names.add(n.name.lexeme);
-          if (n is FunctionDeclaration) names.add(n.name.lexeme);
-          if (n is ClassDeclaration) names.add(n.name.lexeme);
-          if (n is MixinDeclaration) names.add(n.name.lexeme);
-          if (n is ExtensionDeclaration) {
-            names.add(n.name?.lexeme ?? '<extension>');
-          }
-        }
-        out.add((
-          rule: database ? 'R04' : 'R04?',
-          file: file,
-          symbol: names.reversed.join('.'),
-          target: '$receiver.$name',
-          line: lines.getLocation(node.methodName.offset).lineNumber
-        ));
-      }
+    if (_collecting) {
+      if (target == null) _collectArguments(node);
+    } else if (target != null) {
+      _checkCall(node, _unwrap(target));
     }
     super.visitMethodInvocation(node);
+  }
+
+  void _checkCall(MethodInvocation node, Expression value) {
+    final name = node.methodName.name;
+    const writes = {
+      'into',
+      'update',
+      'delete',
+      'batch',
+      'customInsert',
+      'customUpdate',
+      'customStatement'
+    };
+    if (name != 'transaction' && !writes.contains(name)) return;
+    final source = _origin(value);
+    final receiver = value.toSource();
+    final database = source == _Origin.database;
+    final ambiguousWrite = source == _Origin.unknown &&
+        (receiver == 'db' || receiver == 'database');
+    if (!database && name != 'transaction' && !ambiguousWrite) {
+      return;
+    }
+    final names = <String>[];
+    for (AstNode? n = node.parent; n != null; n = n.parent) {
+      if (n is MethodDeclaration) names.add(n.name.lexeme);
+      if (n is FunctionDeclaration) names.add(n.name.lexeme);
+      if (n is ClassDeclaration) names.add(n.name.lexeme);
+      if (n is MixinDeclaration) names.add(n.name.lexeme);
+      if (n is ExtensionDeclaration) names.add(n.name?.lexeme ?? '<extension>');
+    }
+    out.add((
+      rule: database ? 'R04' : 'R04?',
+      file: file,
+      symbol: names.reversed.join('.'),
+      target: '$receiver.$name',
+      line: lines.getLocation(node.methodName.offset).lineNumber
+    ));
   }
 }
 
 class Scan {
   final findings = <Finding>[];
+  final scannedFiles = <String>{};
   final _links = <Edge>[];
   final _outgoing = <String, List<Edge>>{};
 
@@ -238,7 +356,7 @@ class Scan {
     final parsed =
         parseString(content: content, path: file, throwIfDiagnostics: true);
     if (_page(file)) {
-      parsed.unit.accept(_PageCalls(file, parsed.lineInfo, findings));
+      _PageCalls(file, parsed.lineInfo, findings).scan(parsed.unit);
     }
     for (final d in parsed.unit.directives) {
       void link(String kind, StringLiteral literal) {
@@ -268,6 +386,7 @@ class Scan {
       if (d is PartDirective) link('part', d.uri);
       if (d is PartOfDirective && d.uri != null) link('part of', d.uri!);
     }
+    if (!scannedFiles.add(file)) throw StateError('重复扫描 $file');
   }
 
   void check() {

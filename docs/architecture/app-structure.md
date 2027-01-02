@@ -37,6 +37,8 @@ dart tool/architecture/check.dart origin/main
 
 ## PR 检查如何判定
 
+检查流程图、各条规则的技术依据和新增反例的方法见[架构检查器说明](../../tool/architecture/README.md)。
+
 [App Architecture](../../.github/workflows/app-architecture.yml) 对比每个 PR 的目标提交与合并候选的 `lib/` Dart 源码。用目标提交的规则检查两边，修改工具或工作流时再验证候选版本。首次引入时使用候选版本。
 
 按规则、文件、依赖声明或所在符号、目标和次数比较。行号变化不影响结果。清理并合入后，再引入同一依赖算新增。
@@ -47,7 +49,7 @@ dart tool/architecture/check.dart origin/main
 | `R01`、`PART` | 拦截 Provider 反向引用页面、跨层拆分 `part`。检查条件导入及聚合导出 |
 | `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart` |
 | `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储，仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
-| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等明确入口新增的事务或写表调用，也检查同一代码块内的直接别名，如 `final store = repo.db` |
+| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。追踪外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
 | `R03?`、`R04?` | 仅提示。页面导入 `db.dart` 可能只使用生成类型，调用 `transaction` 也可能是同名方法。核对实际类型、用途和调用链 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

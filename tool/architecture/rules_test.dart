@@ -9,6 +9,9 @@ List<Finding> read(Map<String, String> files) {
 
 int passed = 0;
 final failures = <String>[];
+// 预期独立于被测规则。删除检测、改成仅提示或删掉唯一反例都应使自测失败。
+const requiredBlocks = {'PATH', 'PART', 'R01', 'R02', 'R03', 'R04', 'R07'};
+final verifiedBlocks = <String>{};
 
 void check(String name, Map<String, String> before, Map<String, String> after,
     List<String> added,
@@ -18,10 +21,14 @@ void check(String name, Map<String, String> before, Map<String, String> after,
   final actual = more.map((e) => e.rule).toList()..sort();
   if (actual.join(',') != (added..sort()).join(',') ||
       more.any((f) => !guidance.containsKey(f.rule) || f.line < 1) ||
+      more.any((f) => blocks(f) != requiredBlocks.contains(f.rule)) ||
       less.length != removed ||
       more.any(blocks) != (failed ?? added.isNotEmpty)) {
     failures.add('$name 预期 $added，实际新增 $more 移除 $less');
     return;
+  }
+  if (more.length == 1 && blocks(more.single)) {
+    verifiedBlocks.add(more.single.rule);
   }
   print('通过 $name');
   passed++;
@@ -102,6 +109,15 @@ void main() {
   check('旧目录的历史文件未增加', {'lib/utils/old.dart': ''},
       {'lib/utils/old.dart': '// old'}, []);
   check('向兼容目录新增文件', {}, {'lib/widgets/new.dart': ''}, ['PATH']);
+  for (final path in ['utils/new', 'models/new', 'app/misc/new', 'feature']) {
+    check('限制新增 lib/$path.dart', {}, {'lib/$path.dart': ''}, ['PATH']);
+  }
+  check('允许已有入口及按职责拆分的应用代码', {}, {
+    'lib/main.dart': '',
+    'lib/app/bootstrap/start.dart': '',
+    'lib/app/composition/recording.dart': '',
+    'lib/app/routes/deep_link.dart': '',
+  }, []);
   check('桌面小组件仍合法', {}, {'lib/widget/next.dart': ''}, []);
   check('拒绝第二套存储目录', {}, {'lib/modules/recording/infrastructure/db.dart': ''},
       ['PATH']);
@@ -113,6 +129,8 @@ void main() {
   }, [
     'R02'
   ]);
+  check('领域禁止平台 I/O', {},
+      {'lib/modules/tags/domain/value.dart': "import 'dart:io';"}, ['R02']);
   check('业务操作拿具体仓储', {}, {
     'lib/modules/recording/application/save.dart':
         "import 'package:beecount/data/repositories/local/local_repository.dart';"
@@ -133,6 +151,13 @@ void main() {
     reader:
         "import 'dart:async'; abstract class Reader { Future<int> read(); }",
   }, []);
+  check('窄接口经其他接口引入本地实现', {}, {
+    command: useReader,
+    reader: "import 'helper.dart';",
+    'lib/data/repositories/helper.dart': "import 'local/writer.dart';",
+  }, [
+    'R03'
+  ]);
   check('用例可用同域规则与窄接口', {}, {
     command: "import '../domain/value.dart';"
         "import '../../../data/repositories/note_writer.dart';"
@@ -156,6 +181,8 @@ void main() {
       failed: false);
   check('页面拿具体写入实现', {}, {page: "import '../data/repositories/local/r.dart';"},
       ['R03']);
+  check('页面拿总仓储', {},
+      {page: "import '../data/repositories/base_repository.dart';"}, ['R03']);
   check(
       '页面直接拿 Drift', {}, {page: "import 'package:drift/drift.dart';"}, ['R03']);
   check('分享适配放到页面共享目录', {}, {
@@ -179,6 +206,8 @@ void main() {
   }, [
     'R07'
   ]);
+  check('外部页面深引模块内部文件', {},
+      {page: "import '../modules/recording/application/save.dart';"}, ['R07']);
   check('事务换行和注释', {page: tx},
       {page: '// ok\nvoid save(){db . transaction(write);}'}, []);
   const direct = 'void save() { repo.db.transaction(write); }';
@@ -191,6 +220,7 @@ void main() {
   check('局部变量来自普通缓存不误报', {}, {
     page: 'void f() { final cache = readCache(); cache.update(value); }',
   }, []);
+  _databaseScopeCases(page);
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
       removed: 1);
@@ -243,6 +273,90 @@ void main() {
   }
   if (!rejected) throw StateError('无法解析时不得静默通过');
   print('通过 无法解析时退出');
+  final missing = requiredBlocks.difference(verifiedBlocks);
+  if (missing.isNotEmpty) failures.add('缺少独立的拦截反例 $missing');
   if (failures.isNotEmpty) throw StateError(failures.join('\n'));
   print('共 ${passed + 1} 项');
+}
+
+void _databaseScopeCases(String page) {
+  const binding = 'final store = ref.read(databaseProvider);';
+  void scope(String name, String body, List<String> expected) {
+    check(name, {}, {page: 'void save() { $binding $body }'}, expected);
+  }
+
+  scope('条件块访问外层数据库', 'if (ok) { store.customUpdate(sql); }', ['R04']);
+  scope('循环体访问外层数据库', 'for (final row in rows) { store.into(t); }', ['R04']);
+  scope('闭包捕获外层数据库', 'run(() { store.delete(rows); });', ['R04']);
+  scope('别名链指向数据库', 'final next = store; final last = next; last.batch(fn);',
+      ['R04']);
+  scope('局部 Map 遮蔽数据库', '''
+    if (ok) {
+      final store = <String, int>{};
+      store.update(key, change);
+    }
+  ''', []);
+  scope('循环变量遮蔽数据库', 'for (final store in caches) { store.update(key); }', []);
+  scope('闭包参数遮蔽数据库', 'caches.forEach((store) { store.delete(key); });', []);
+  scope('退出遮蔽作用域后恢复外层数据库', '''
+    if (ok) { final store = readCache(); store.update(key); }
+    store.customInsert(sql);
+  ''', ['R04']);
+  check('Map 字段 db 的 update 不属于写表', {}, {
+    page: '''
+      class State { final db = <String, int>{}; }
+      void save(State state) { state.db.update(key, change); }
+    ''',
+  }, []);
+  check('局部 Map 叫 db 或 database 不属于写表', {}, {
+    page: '''
+      void save() {
+        final db = <String, int>{};
+        final Map<String, int> database = {};
+        db.update(key, change);
+        database.update(key, change);
+      }
+    ''',
+  }, []);
+  check('缓存同名方法不属于写表', {}, {
+    page:
+        'void save(Cache cache) {cache.batch(fn); cache.customUpdate(value);}',
+  }, []);
+  check('无法判断接收者的事务只提示', {},
+      {page: 'void save(store) {store.transaction(fn);}'}, ['R04?'],
+      failed: false);
+  check('显式数据库参数', {}, {page: 'void save(BeeDatabase store) {store.into(t);}'},
+      ['R04']);
+  const helper = 'void _persist(store) {store.into(t);}';
+  check('同文件私有函数接收数据库', {}, {page: 'void save() {_persist(repo.db);} $helper'},
+      ['R04']);
+  check('同文件私有函数接收普通对象', {}, {page: 'void save() {_persist(cache);} $helper'},
+      []);
+  check('具名参数不依赖声明次序', {}, {
+    page: '''
+      void _persist({required store}) {if (ok) {store.batch(write);}}
+      void save() {var local = ref.watch(databaseProvider); _persist(store: local);}
+    ''',
+  }, [
+    'R04'
+  ]);
+  check('声明为普通类型的同名 repo.db 不拦截', {}, {
+    page: 'void show(DisplayState repo) {repo.db.update(key, f);}',
+  }, []);
+  check('局部变量 repo 的名字不能把 Map 变成数据库', {}, {
+    page: 'void show() {final repo = DisplayState(); repo.db.update(key, f);}',
+  }, []);
+  check('仓储改名后仍按来源识别写入', {}, {
+    page:
+        'void save() {final data = ref.read(repositoryProvider); data.db.into(rows);}',
+  }, [
+    'R04'
+  ]);
+  check('Map 构造器与数据库同名', {}, {
+    page: 'void show() {var db = Map<String, int>(); db.update(key, f);}',
+  }, []);
+  scope('异常参数遮蔽外层数据源', '''
+    try { saveDraft(); } catch (store) { store.delete(key); }
+    store.into(rows);
+  ''', ['R04']);
 }

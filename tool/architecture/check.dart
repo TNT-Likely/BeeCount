@@ -72,7 +72,29 @@ Map<String, String> _workingTree() {
   return files;
 }
 
-List<Finding> _scan(Map<String, String> sources) {
+// 独立枚举应扫描的路径，不从已加载的源码推算。工作区不套用 ignore，
+// 并从索引中排除已在本地删除的文件。比较提交时完全不依赖工作区。
+void _verifyCoverage(String? sha, Set<String> scanned) {
+  final paths = sha == null
+      ? _git(['ls-files', '--cached', '--others', '-z', '--', 'lib'])
+      : _git(['ls-tree', '-r', '--name-only', '-z', sha, '--', 'lib']);
+  final expected = paths
+      .split('\x00')
+      .where((file) =>
+          file.endsWith('.dart') && (sha != null || File(file).existsSync()))
+      .toSet();
+  final missing = expected.difference(scanned);
+  final unexpected = scanned.difference(expected);
+  if (missing.isEmpty && unexpected.isEmpty) return;
+  final label = sha ?? '当前工作区';
+  _report('App 架构 · $label 扫描清单不符', [
+    for (final path in missing) '漏扫 $path',
+    for (final path in unexpected) '清单外 $path',
+  ]);
+  throw StateError('$label 漏扫 ${missing.length} 个，清单外 ${unexpected.length} 个');
+}
+
+List<Finding> _scan(Map<String, String> sources, String? sha) {
   if (!sources.containsKey('lib/main.dart')) {
     throw StateError('缺少 lib/main.dart');
   }
@@ -81,6 +103,7 @@ List<Finding> _scan(Map<String, String> sources) {
     scan.read(file, sources[file]!);
   }
   scan.check();
+  _verifyCoverage(sha, scan.scannedFiles);
   return scan.findings;
 }
 
@@ -120,8 +143,8 @@ Future<void> main(List<String> args) async {
     final head = args.length == 2 ? _commit(args.last) : null;
     final previous = await _snapshot(base);
     final candidate = head == null ? _workingTree() : await _snapshot(head);
-    final before = _scan(previous);
-    final after = _scan(candidate);
+    final before = _scan(previous, base);
+    final after = _scan(candidate, head);
     final added = extra(before, after);
     final removed = extra(after, before);
     final stopped = added.where(blocks).length;

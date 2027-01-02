@@ -60,11 +60,27 @@ void main() {
     write(file, '// 已移除');
     check('候选提交不受工作区或归档排除影响', ['HEAD^', 'HEAD'], 1, ['拦截 1', 'R01', file]);
     check('旧依赖已移除', ['HEAD'], 0, ['拦截 0', '移除 1', file]);
+    write('.gitignore', 'lib/utils/\nlib/modules/\n');
     write('lib/utils/untracked.dart', '// 新文件');
-    check('本地未跟踪文件也受约束', ['HEAD^'], 1, ['PATH', 'untracked.dart']);
+    File('${dir.path}/lib/pages/home.dart').deleteSync();
+    check('工作区包含被忽略的新文件，排除已删除的文件', ['HEAD^'], 1,
+        ['拦截 1', 'PATH', 'untracked.dart']);
     write(file, 'void broken(');
     check('语法错误拒绝放行', ['HEAD'], 2, []);
     check('缺少基准拒绝放行', ['missing-ref'], 2, []);
+
+    const amount = 'lib/modules/recording/domain/amount.dart';
+    const renamed = 'lib/modules/recording/domain/金额 规则.dart';
+    write(amount, "import 'dart:io';");
+    write('.gitattributes', 'lib/modules/** export-ignore\n');
+    git(['add', '-f', amount, '.gitignore', '.gitattributes']);
+    git(['commit', '-qm', 'add domain']);
+    git(['mv', amount, renamed]);
+    check('提交中新增的领域文件必须扫描，即使本地已重命名', ['HEAD^', 'HEAD'], 1,
+        ['拦截 1', 'R02', amount, 'dart:io']);
+    git(['commit', '-qm', 'rename domain']);
+    check('等量重命名分别核验新旧路径', ['HEAD^', 'HEAD'], 1,
+        ['拦截 1', '移除 1', 'R02', amount, renamed]);
   } finally {
     dir.deleteSync(recursive: true);
   }
