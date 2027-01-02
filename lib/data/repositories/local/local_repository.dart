@@ -33,6 +33,7 @@ import 'local_tag_repository.dart';
 import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
+import 'tracked_write.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -316,7 +317,7 @@ class LocalRepository extends BaseRepository {
       _ledgerRepo.getTotalInitialBalance(ledgerId);
 
   // ============================================
-  // TransactionRepository 接口实现 - 委托给 LocalTransactionRepository
+  // 交易查询和写入。公开提交在这里控制事务，底层 SQL 不负责同步。
   // ============================================
 
   @override
@@ -416,7 +417,7 @@ class LocalRepository extends BaseRepository {
     double? nativeAmount,
     List<int> tagIds = const [],
   }) async {
-    return db.transaction(() async {
+    return trackedWrite(db, () => changeTracker, (tracker) async {
       // 当前账本 ID 可以是启动默认值或已删除的旧值。校验和写入必须在同一事务，
       // 包括已带齐币种、折算金额的调用，以及不经过编辑器的自动记账。
       final ledger = await _requireTransactionLedger(ledgerId);
@@ -446,14 +447,14 @@ class LocalRepository extends BaseRepository {
         currencyCode: cc,
         nativeAmount: na,
       );
-      if (changeTracker != null || tagIds.isNotEmpty) {
+      if (tracker != null || tagIds.isNotEmpty) {
         final tx = await _transactionRepo.getTransactionById(id);
         if (tx != null) {
           if (tagIds.isNotEmpty) {
             await _replaceTransactionTags(tx,
                 tagIds.any((id) => id < 0) ? ledger.syncId : null, tagIds);
           }
-          await changeTracker?.recordLedgerChange(
+          await tracker?.recordLedgerChange(
             entityType: 'transaction',
             entityId: id,
             entitySyncId: tx.syncId!,
@@ -1084,6 +1085,52 @@ class LocalRepository extends BaseRepository {
     int limit = 10,
   }) =>
       _transactionRepo.getRecentTransactions(ledgerId, limit: limit);
+
+  @override
+  Future<int> replaceNotesAtomically({
+    required int ledgerId,
+    required Set<int> transactionIds,
+    required String? note,
+  }) async {
+    if (transactionIds.isEmpty) return 0;
+    final ids = transactionIds.toList(growable: false);
+
+    return trackedWrite(db, () => changeTracker, (tracker) async {
+      final ledger = await _ledgerRepo.getLedgerById(ledgerId);
+      if (ledger == null ||
+          ledgerId <= 0 ||
+          (ledger.isShared &&
+              !const {'owner', 'editor'}.contains(ledger.myRole))) {
+        throw StateError('Ledger unavailable or read-only');
+      }
+      // 个人账本首次全量推送时可补齐账本标识，共享账本必须已有远端身份。
+      if (tracker != null &&
+          ledger.isShared &&
+          (ledger.syncId ?? '').trim().isEmpty) {
+        throw StateError('Missing shared ledger identity');
+      }
+
+      final syncIds = await _transactionRepo.replaceNoteRows(
+        ledgerId: ledgerId,
+        ids: ids,
+        note: note,
+        requireSyncIds: tracker != null,
+      );
+      if (tracker != null) {
+        // 与原来的逐笔 updateTransactionFields 一致，登记整笔更新。
+        await tracker.recordLedgerChanges(
+          ledgerId: ledgerId,
+          changes: ids.map((id) => LedgerChange(
+                entityType: 'transaction',
+                entityId: id,
+                entitySyncId: syncIds[id]!,
+                action: 'update',
+              )),
+        );
+      }
+      return ids.length;
+    });
+  }
 
   @override
   Future<void> updateTransactionFields({
@@ -1773,21 +1820,15 @@ class LocalRepository extends BaseRepository {
   Future<List<String>> getCustomIconPaths() =>
       _categoryRepo.getCustomIconPaths();
 
+  // 兼容入口可能补建或合并转账分类。读取快照、迁移引用和登记共同提交。
   @override
-  Future<Category> getTransferCategory() async {
-    // 干净数据下 transfer 分类应该恰好 1 条。少数历史脏数据用户(早期
-    // seed 多次 / 云同步重复 pull / 手动改 kind)出现过多条,会让原来
-    // .getSingleOrNull() 直接 throw、UI 卡死(编辑转账时表现明显)。
-    //
-    // 这里发现 >1 条时被动合并:保留 id 最小的 keeper,把所有指向 dupes
-    // 的 transactions 改写到 keeper 上,再删除 dupes,所有变更一次性
-    // 通过 ChangeTracker 推到云端 — 同账号的其它设备下次 pull 时也能
-    // 自动擦掉脏数据。
+  Future<Category> getTransferCategory() =>
+      trackedWrite(db, () => changeTracker, _ensureTransferCategory);
+
+  Future<Category> _ensureTransferCategory(ChangeTracker? tracker) async {
     final all = await _categoryRepo.getAllTransferCategories();
-    if (all.length <= 1) {
-      // 0 条走子仓库的兜底创建,1 条直接返
-      return _categoryRepo.getTransferCategory();
-    }
+    if (all.isEmpty) return _categoryRepo.getTransferCategory();
+    if (all.length == 1) return all.single;
 
     final keeper = all.first;
     final dupes = all.sublist(1);
@@ -1802,29 +1843,27 @@ class LocalRepository extends BaseRepository {
           ..where((t) => t.categoryId.isIn(dupeIds)))
         .get();
 
-    await db.transaction(() async {
-      // 1) 把 transactions.categoryId 从 dupes 改写到 keeper
-      await (db.update(db.transactions)
-            ..where((t) => t.categoryId.isIn(dupeIds)))
-          .write(TransactionsCompanion(categoryId: d.Value(keeper.id)));
+    // 1) 把 transactions.categoryId 从 dupes 改写到 keeper
+    await (db.update(db.transactions)
+          ..where((t) => t.categoryId.isIn(dupeIds)))
+        .write(TransactionsCompanion(categoryId: d.Value(keeper.id)));
 
-      // 2) 同步把 budgets / recurring_transactions 上引用的 dupe 也搬到 keeper
-      await (db.update(db.budgets)..where((b) => b.categoryId.isIn(dupeIds)))
-          .write(BudgetsCompanion(categoryId: d.Value(keeper.id)));
-      await (db.update(db.recurringTransactions)
-            ..where((r) => r.categoryId.isIn(dupeIds)))
-          .write(
-              RecurringTransactionsCompanion(categoryId: d.Value(keeper.id)));
+    // 2) 同步把 budgets / recurring_transactions 上引用的 dupe 也搬到 keeper
+    await (db.update(db.budgets)..where((b) => b.categoryId.isIn(dupeIds)))
+        .write(BudgetsCompanion(categoryId: d.Value(keeper.id)));
+    await (db.update(db.recurringTransactions)
+          ..where((r) => r.categoryId.isIn(dupeIds)))
+        .write(
+            RecurringTransactionsCompanion(categoryId: d.Value(keeper.id)));
 
-      // 3) 删 dupe categories
-      await (db.delete(db.categories)..where((c) => c.id.isIn(dupeIds))).go();
-    });
+    // 3) 删 dupe categories
+    await (db.delete(db.categories)..where((c) => c.id.isIn(dupeIds))).go();
 
     // ChangeTracker 记录:受影响 transactions 的 update + dupe categories 的 delete
-    if (changeTracker != null) {
+    if (tracker != null) {
       for (final tx in affectedTxs) {
         if (tx.syncId == null) continue;
-        await changeTracker!.recordLedgerChange(
+        await tracker.recordLedgerChange(
           entityType: 'transaction',
           entityId: tx.id,
           entitySyncId: tx.syncId!,
@@ -1834,7 +1873,7 @@ class LocalRepository extends BaseRepository {
       }
       for (final dupe in dupes) {
         if (dupe.syncId == null) continue;
-        await changeTracker!.recordUserGlobalChange(
+        await tracker.recordUserGlobalChange(
           entityType: 'category',
           entityId: dupe.id,
           entitySyncId: dupe.syncId!,
@@ -3246,31 +3285,20 @@ class LocalRepository extends BaseRepository {
     required double amount,
     String period = 'monthly',
     int startDay = 1,
-  }) async {
-    final result = await _budgetRepo.createOrRestoreBudget(
-      ledgerId: ledgerId,
-      type: type,
-      categoryId: categoryId,
-      amount: amount,
-      period: period,
-      startDay: startDay,
-    );
-    final id = result.id;
-    if (changeTracker != null) {
-      final row = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
-          .getSingleOrNull();
-      if (row?.syncId != null) {
-        await changeTracker!.recordLedgerChange(
-          entityType: 'budget',
-          entityId: id,
-          entitySyncId: row!.syncId!,
+  }) =>
+      trackedWrite(db, () => changeTracker, (tracker) async {
+        final result = await _budgetRepo.createOrRestoreBudget(
           ledgerId: ledgerId,
-          action: result.restored ? 'update' : 'create',
+          type: type,
+          categoryId: categoryId,
+          amount: amount,
+          period: period,
+          startDay: startDay,
         );
-      }
-    }
-    return id;
-  }
+        await _recordBudgetChange(
+            tracker, result.id, result.restored ? 'update' : 'create');
+        return result.id;
+      });
 
   @override
   Future<void> updateBudget(
@@ -3278,33 +3306,38 @@ class LocalRepository extends BaseRepository {
     double? amount,
     int? startDay,
     bool? enabled,
-  }) async {
-    await _budgetRepo.updateBudget(
-      id,
-      amount: amount,
-      startDay: startDay,
-      enabled: enabled,
-    );
-    if (changeTracker != null) {
-      final row = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
-          .getSingleOrNull();
-      if (row != null && row.syncId != null) {
-        await changeTracker!.recordLedgerChange(
-          entityType: 'budget',
-          entityId: id,
-          entitySyncId: row.syncId!,
-          ledgerId: row.ledgerId,
-          action: 'update',
+  }) =>
+      trackedWrite(db, () => changeTracker, (tracker) async {
+        await _budgetRepo.updateBudget(
+          id,
+          amount: amount,
+          startDay: startDay,
+          enabled: enabled,
         );
-      }
-    }
+        await _recordBudgetChange(tracker, id, 'update');
+      });
+
+  Future<void> _recordBudgetChange(
+      ChangeTracker? tracker, int id, String action) async {
+    if (tracker == null) return;
+    final row = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null || row.syncId == null) return;
+    await tracker.recordLedgerChange(
+      entityType: 'budget',
+      entityId: id,
+      entitySyncId: row.syncId!,
+      ledgerId: row.ledgerId,
+      action: action,
+    );
   }
 
   @override
   Future<void> deleteBudget(int id) =>
-      db.transaction(() => _deleteBudget(id));
+      trackedWrite(
+          db, () => changeTracker, (tracker) => _deleteBudget(id, tracker));
 
-  Future<void> _deleteBudget(int id) async {
+  Future<void> _deleteBudget(int id, ChangeTracker? tracker) async {
     // 先拿到要删的行(syncId / ledgerId),再走仓库的级联删除。删总预算会连同
     // 带所有分类预算一起清;这里需要为每条挂掉的 budget 登记一条 delete change,
     // 否则对端的总预算删不掉。
@@ -3330,10 +3363,10 @@ class LocalRepository extends BaseRepository {
 
     await _budgetRepo.deleteBudget(id);
 
-    if (changeTracker != null) {
+    if (tracker != null) {
       for (final b in toRecord) {
         if (b.syncId == null) continue;
-        await changeTracker!.recordLedgerChange(
+        await tracker.recordLedgerChange(
           entityType: 'budget',
           entityId: b.id,
           entitySyncId: b.syncId!,

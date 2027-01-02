@@ -11,7 +11,9 @@ import 'search/bindings/transaction_search.dart';
 import 'search/bindings/transaction_search_filter.dart';
 import '../../providers.dart';
 import '../../providers/budget_providers.dart';
+import '../../providers/recording/change_notes_provider.dart';
 import '../../services/billing/post_processor.dart';
+import '../../services/system/logger_service.dart';
 import '../../utils/category_utils.dart';
 import '../shared/selectors/category_selector_dialog.dart';
 import '../tag/widgets/tag_selector.dart';
@@ -45,11 +47,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   void _ensureData(int ledgerId, AppLocalizations l) {
-    if (_data?.ledgerId == ledgerId) return;
+    final repository = ref.watch(repositoryProvider);
+    if (_data?.ledgerId == ledgerId &&
+        identical(_data?.repository, repository)) {
+      return;
+    }
     _data?.dispose();
     _text.clear();
     _data = TransactionSearchController(
-        repository: ref.read(repositoryProvider),
+        repository: repository,
         ledgerId: ledgerId,
         initialBatch: widget.initialBatchMode,
         categoryLabel: (c) =>
@@ -83,31 +89,45 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final c = _data!;
     if (_writing ||
         (c.batch && c.selected.isEmpty) ||
-        ref.read(currentLedgerIdProvider) != c.ledgerId) {
+        ref.read(currentLedgerIdProvider) != c.ledgerId ||
+        !identical(c.repository, ref.read(repositoryProvider))) {
       return;
     }
+    final scope = ProviderScope.containerOf(context, listen: false);
     setState(() => _writing = true);
     try {
       final count = await action();
-      if (!mounted || count == null) return;
-      ref.invalidate(countsForLedgerProvider(c.ledgerId));
-      ref.read(statsRefreshProvider.notifier).state++;
-      ref.read(budgetRefreshProvider.notifier).state++;
-      ref.read(tagListRefreshProvider.notifier).state++;
-      PostProcessor.sync(ref, ledgerId: c.ledgerId);
+      if (count == null) return;
+      // 提交完成后即使页面已退出也要唤醒同步，不能将旧结果发往新仓储。
+      unawaited(_afterCommit(scope, c));
+      if (!mounted || !identical(_data, c)) return;
+      if (c.batch) c.afterWrite();
+      await c.refresh();
       if (mounted && identical(_data, c)) {
-        if (c.batch) c.afterWrite();
-        await c.refresh();
-        if (mounted) {
-          showBeeToast(context, success(count), tone: BeeTone.success);
-        }
+        showBeeToast(context, success(count), tone: BeeTone.success);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && identical(_data, c)) {
         showBeeToast(context, failure(e.toString()), tone: BeeTone.error);
       }
     } finally {
       if (mounted) setState(() => _writing = false);
+    }
+  }
+
+  static Future<void> _afterCommit(
+      ProviderContainer scope, TransactionSearchController c) async {
+    try {
+      if (!identical(scope.read(repositoryProvider), c.repository)) return;
+      scope.invalidate(countsForLedgerProvider(c.ledgerId));
+      scope.read(statsRefreshProvider.notifier).state++;
+      scope.read(budgetRefreshProvider.notifier).state++;
+      scope.read(tagListRefreshProvider.notifier).state++;
+      await PostProcessor.syncC(scope, ledgerId: c.ledgerId);
+    } catch (error) {
+      // 容器退出或后台同步失败不改变已提交的结果，待推记录仍可重试。
+      logger.warning(
+          'SearchPage', 'Post-commit refresh failed', error.runtimeType);
     }
   }
 
@@ -119,11 +139,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         builder: (_) => _BatchNoteDialog(count: ids.length));
     if (!mounted || !identical(c, _data) || note == null) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider))
-            .replaceNotes(
-                ledgerId: c.ledgerId, transactionIds: ids, note: note),
+        () => ref.read(changeNotesProvider)(
+            ledgerId: c.ledgerId, transactionIds: ids, note: note),
         l.searchBatchSetNoteSuccess,
-        l.searchBatchSetNoteFailed);
+        (_) => l.v4RecordingSaveFailed);
   }
 
   Future<void> _category() async {

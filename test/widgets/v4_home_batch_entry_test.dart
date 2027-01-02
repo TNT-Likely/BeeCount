@@ -1,10 +1,17 @@
+import 'dart:async';
+
+import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
+import 'package:beecount/modules/recording/recording.dart';
 import 'package:beecount/pages/transaction/search/bindings/transaction_search.dart';
 import 'package:beecount/pages/transaction/search_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/providers/budget_providers.dart';
+import 'package:beecount/providers/recording/change_notes_provider.dart';
 import 'package:beecount/pages/shared/transactions/transaction_list_item.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -14,10 +21,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _LocalSync extends LocalOnlySyncService {
+  final changedLedgers = <int>[];
+
+  @override
+  void markLocalChanged({required int ledgerId}) =>
+      changedLedgers.add(ledgerId);
+}
+
+class _RejectNotes extends Fake implements TransactionRepository {
+  int calls = 0;
+
+  @override
+  Future<int> replaceNotesAtomically({
+    required int ledgerId,
+    required Set<int> transactionIds,
+    required String? note,
+  }) async {
+    calls++;
+    throw StateError('synthetic failure');
+  }
+}
+
 void main() {
   late BeeDatabase db;
   late LocalRepository repo;
   late ProviderContainer container;
+  late _LocalSync sync;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     db = BeeDatabase.forTesting(NativeDatabase.memory());
@@ -32,12 +62,13 @@ void main() {
           happenedAt: DateTime(2026, 10, 24),
           note: '账本$id的记录');
     }
+    sync = _LocalSync();
     container = ProviderContainer(overrides: [
       databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
+      repositoryProvider.overrideWith((ref) => repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
       currentLedgerProvider.overrideWith((ref) => repo.watchLedger(1)),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+      syncServiceProvider.overrideWithValue(sync),
       accountFeatureEnabledProvider.overrideWith((ref) async => true),
     ]);
   });
@@ -50,10 +81,11 @@ void main() {
       {bool batch = true,
       bool filter = false,
       double scale = 1,
+      ProviderContainer? scope,
       TransactionSearchFilter initialFilter =
           const TransactionSearchFilter()}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
+        container: scope ?? container,
         child: MaterialApp(
             theme: beeTheme(),
             builder: (context, child) => MediaQuery(
@@ -259,6 +291,115 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  Future<AppLocalizations> editNotes(WidgetTester tester, String text,
+      {ProviderContainer? scope}) async {
+    await open(tester, scope: scope);
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    await tester.tap(find.text(l.searchSelectAll).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.searchBatchSetNote));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), text);
+    return l;
+  }
+
+  void expectRefreshes(int count) {
+    expect(container.read(statsRefreshProvider), count);
+    expect(container.read(budgetRefreshProvider), count);
+    expect(container.read(tagListRefreshProvider), count);
+    expect(sync.changedLedgers, List.filled(count, 1));
+  }
+
+  testWidgets('批量备注取消保留选择，确认空白时每笔仅清空一次且整批只刷新一次', (tester) async {
+    repo = LocalRepository(db, changeTracker: ChangeTracker(db));
+    final before = await repo.getTransactionsByLedger(1);
+    final l = await editNotes(tester, '未确认的输入');
+    await tester.tap(find.widgetWithText(BeeButton, l.commonCancel));
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionsByLedger(1), before);
+    expect(await db.select(db.localChanges).get(), isEmpty);
+    expect(find.text(l.v4SearchSelected(2)), findsOneWidget);
+    expectRefreshes(0);
+
+    await tester.tap(find.text(l.searchBatchSetNote));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.tap(find.widgetWithText(BeeButton, l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect((await repo.getTransactionsByLedger(1)).map((t) => t.note),
+        [null, null]);
+    expect((await db.select(db.localChanges).get()).map((c) => c.entityId),
+        unorderedEquals([1, 2]));
+    expect(find.text(l.v4SearchSelected(0)), findsOneWidget);
+    expectRefreshes(1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('批量备注只调用一次注入的操作，失败保留选择且不刷新或唤醒同步', (tester) async {
+    final before = await repo.getTransactionsByLedger(1);
+    final writer = _RejectNotes();
+    final scope = ProviderContainer(parent: container, overrides: [
+      changeNotesProvider.overrideWithValue(ChangeNotes(writer)),
+    ]);
+    addTearDown(scope.dispose);
+    final l = await editNotes(tester, '整批拒绝', scope: scope);
+    await tester.tap(find.widgetWithText(BeeButton, l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(writer.calls, 1);
+    expect(await repo.getTransactionsByLedger(1), before);
+    expect(find.text(l.v4SearchSelected(2)), findsOneWidget);
+    expect(
+        tester.widget<BeeBatchActionBar>(find.byType(BeeBatchActionBar)).busy,
+        isFalse);
+    expectRefreshes(0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('批量备注弹窗期间仓储切换，即使账本和交易 ID 相同也拒绝旧选择', (tester) async {
+    final before = await repo.getTransactionsByLedger(1);
+    final l = await editNotes(tester, '旧作用域的输入');
+    repo = LocalRepository(db, changeTracker: ChangeTracker(db));
+    container.invalidate(repositoryProvider);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(BeeButton, l.commonConfirm));
+    await tester.pumpAndSettle();
+    expect(await repo.getTransactionsByLedger(1), before);
+    expect(await db.select(db.localChanges).get(), isEmpty);
+    expectRefreshes(0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('批量备注提交前页面被移除，提交后仍只刷新和唤醒同步一次', (tester) async {
+    final l = await editNotes(tester, '离页后提交');
+    final locked = Completer<void>(), release = Completer<void>();
+    final lock = db.transaction(() {
+      locked.complete();
+      return release.future;
+    });
+    await locked.future;
+    try {
+      await tester.tap(find.widgetWithText(BeeButton, l.commonConfirm));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+          tester.widget<BeeBatchActionBar>(find.byType(BeeBatchActionBar)).busy,
+          isTrue);
+      expectRefreshes(0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
+      release.complete();
+      await lock;
+    }
+    await tester.pumpAndSettle();
+    expect((await repo.getTransactionsByLedger(1)).map((t) => t.note),
+        ['离页后提交', '离页后提交']);
+    expectRefreshes(1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('真实批量备注入口只修改备注，不丢外币快照、共享引用与附件', (tester) async {
     final id = await repo.addTransaction(
         ledgerId: 1,
@@ -275,13 +416,7 @@ void main() {
     final attachment = await repo.createAttachment(
         transactionId: id, fileName: 'synthetic.png', fileSize: 20);
     final before = (await repo.getTransactionById(id))!.toJson();
-    await open(tester);
-    final l10n = AppLocalizations.of(tester.element(find.byType(SearchPage)));
-    await tester.tap(find.text(l10n.searchSelectAll).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.searchBatchSetNote));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '统一备注');
+    final l10n = await editNotes(tester, '统一备注');
     await tester.tap(find.widgetWithText(BeeButton, l10n.commonConfirm));
     await tester.pumpAndSettle();
     expect((await repo.getTransactionById(id))!.toJson(),

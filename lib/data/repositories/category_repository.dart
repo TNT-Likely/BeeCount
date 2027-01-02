@@ -171,7 +171,7 @@ abstract class CategoryRepository {
   /// 获取所有使用自定义图标的分类路径列表
   Future<List<String>> getCustomIconPaths();
 
-  /// 获取虚拟转账分类
-  /// 如果不存在则创建
+  /// 兼容入口。缺失时补建，总仓储发现重复时在同一事务中修复引用、合并并登记。
+  /// 不能当作只读查询使用。
   Future<Category> getTransferCategory();
 }

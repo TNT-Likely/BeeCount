@@ -1,6 +1,7 @@
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/modules/recording/recording.dart';
 import 'package:beecount/pages/transaction/search/bindings/transaction_batch.dart';
 import 'package:beecount/utils/shared_ledger_picker_filter.dart';
 import 'package:drift/drift.dart' as d;
@@ -81,7 +82,7 @@ void main() {
   test('批量备注只改备注，保留外币快照、共享引用、转入账户及标签附件，并对 ID 去重', () async {
     final original = await snapshot();
     expect(
-        await binding.replaceNotes(
+        await ChangeNotes(repo)(
             ledgerId: 1,
             transactionIds: [expense, expense, transfer],
             note: ' 新备注 '),
@@ -106,8 +107,7 @@ void main() {
 
   test('显式清空备注，不会清空分类或共享账户引用', () async {
     final before = (await repo.getTransactionById(expense))!.toJson();
-    await binding.replaceNotes(
-        ledgerId: 1, transactionIds: [expense], note: '  ');
+    await ChangeNotes(repo)(ledgerId: 1, transactionIds: [expense], note: '  ');
     expect((await repo.getTransactionById(expense))!.toJson(),
         {...before, 'note': null});
   });
@@ -146,11 +146,11 @@ void main() {
   test('越界账本、失效身份和转账分类变更在写入前拒绝', () async {
     final before = await snapshot();
     await expectLater(
-        binding.replaceNotes(
+        ChangeNotes(repo)(
             ledgerId: 1, transactionIds: [expense, outside], note: '错误'),
         throwsStateError);
     await expectLater(
-        binding.replaceNotes(
+        ChangeNotes(repo)(
             ledgerId: 1, transactionIds: [expense, 99999], note: '错误'),
         throwsStateError);
     await expectLater(
@@ -167,7 +167,7 @@ void main() {
     await db.customStatement(
         "CREATE TRIGGER fail_second BEFORE UPDATE OF note ON transactions WHEN OLD.id=$transfer BEGIN SELECT RAISE(ABORT,'synthetic batch failure'); END");
     await expectLater(
-        binding.replaceNotes(
+        ChangeNotes(repo)(
             ledgerId: 1, transactionIds: [expense, transfer], note: '不能部分成功'),
         throwsA(isA<Exception>()));
     expect(await snapshot(), before);
@@ -183,8 +183,7 @@ void main() {
     expect((await repo.getTransactionById(expense))!.toJson(),
         {...before, 'accountSyncIdOverride': 'new-owner-account'});
     final after = await snapshot();
-    expect(
-        await binding.replaceNotes(ledgerId: 1, transactionIds: [], note: '忽略'),
+    expect(await ChangeNotes(repo)(ledgerId: 1, transactionIds: [], note: '忽略'),
         0);
     expect(await snapshot(), after);
   });

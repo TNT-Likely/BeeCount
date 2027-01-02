@@ -69,11 +69,13 @@ void main() {
     check('语法错误拒绝放行', ['HEAD'], 2, []);
     check('缺少基准拒绝放行', ['missing-ref'], 2, []);
 
+    const recording = 'lib/modules/recording/recording.dart';
     const amount = 'lib/modules/recording/domain/amount.dart';
     const renamed = 'lib/modules/recording/domain/金额 规则.dart';
+    write(recording, "export 'domain/amount.dart';");
     write(amount, "import 'dart:io';");
     write('.gitattributes', 'lib/modules/** export-ignore\n');
-    git(['add', '-f', amount, '.gitignore', '.gitattributes']);
+    git(['add', '-f', recording, amount, '.gitignore', '.gitattributes']);
     git(['commit', '-qm', 'add domain']);
     git(['mv', amount, renamed]);
     check('提交中新增的领域文件必须扫描，即使本地已重命名', ['HEAD^', 'HEAD'], 1,
@@ -81,6 +83,26 @@ void main() {
     git(['commit', '-qm', 'rename domain']);
     check('等量重命名分别核验新旧路径', ['HEAD^', 'HEAD'], 1,
         ['拦截 1', '移除 1', 'R02', amount, renamed]);
+    git(['rm', recording]);
+    git(['commit', '-qm', 'remove module entry']);
+    check('删除公开入口不能留下无入口的业务模块', ['HEAD^', 'HEAD'], 1,
+        ['拦截 1', 'PATH', recording, renamed]);
+
+    const service = 'lib/services/platform/share.dart';
+    const util = 'lib/utils/old.dart';
+    write(service, "import 'dart:io';");
+    write(util, 'void format() {}');
+    git(['add', '-f', service, util]);
+    git(['commit', '-qm', 'existing utility']);
+    write(util, "import 'dart:math';");
+    write(service, "import '../../pages/home.dart';");
+    write(
+        'lib/pages/summary.dart', "import 'package:beecount/utils/old.dart';");
+    git(['add', '-f', service, util, 'lib/pages/summary.dart']);
+    git(['commit', '-qm', 'new dependencies']);
+    check('旧工具可原地修复，服务反向依赖和新增工具调用各拦一次', ['HEAD^', 'HEAD'], 1,
+        ['拦截 2', 'R13', service, 'R14', 'lib/pages/summary.dart', util]);
+    check('移除两处越界后可通过', ['HEAD', 'HEAD^'], 0, ['拦截 0', '移除 2', 'R13', 'R14']);
   } finally {
     dir.deleteSync(recursive: true);
   }

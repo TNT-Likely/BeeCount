@@ -426,12 +426,28 @@ void main() {
         [30, 'remote', true]);
   });
 
-  // 主线的局部入口登记整笔 update。仅在这里模拟服务端判定，
+  // 主线的局部和批量备注入口登记整笔 update。仅在这里模拟服务端判定，
   // 验证请求与回执落地，不能由客户端自行拼接两端的不同字段。
-  for (final note in ['本地备注', null]) {
+  Future<void> changeNote(int id, String? note, {required bool batch}) async {
+    if (batch) {
+      await repo.replaceNotesAtomically(
+          ledgerId: ledgerId, transactionIds: {id}, note: note);
+    } else {
+      await repo.updateTransactionFields(id: id, writeNote: true, note: note);
+    }
+  }
+
+  for (final (batch, note) in [
+    (false, '本地备注'),
+    (false, null),
+    (true, '批量备注'),
+    (true, null),
+  ]) {
+    final entry = batch ? '批量' : '局部';
+    final edit = note == null ? '清空备注' : '修改备注';
     for (final remoteWins in [false, true]) {
       final winner = remoteWins ? '远端胜出' : '本地胜出';
-      test('局部${note == null ? '清空' : '修改'}备注沿用整笔 LWW，$winner', () async {
+      test('$entry$edit 沿用整笔 LWW，$winner', () async {
         BeeCountCloudSyncChange remote(double amount, double nativeAmount) =>
             provider.pushFakeChange(
               entitySyncId: 'note-only',
@@ -449,7 +465,7 @@ void main() {
         remote(15, 107.25);
         await engine.pull('$ledgerId');
         final id = (await db.select(db.transactions).getSingle()).id;
-        await repo.updateTransactionFields(id: id, writeNote: true, note: note);
+        await changeNote(id, note, batch: batch);
         final other = remote(45, 321.75);
         await engine.pull('$ledgerId');
         final pending = (await tracker.getUnpushedChanges()).single;
@@ -487,15 +503,17 @@ void main() {
     }
   }
 
-  test('局部写入相同备注仍登记一次整笔更新', () async {
-    final id = await add('unchanged-note', 15);
-    expect((await repo.getTransactionById(id))!.note, isNull);
-    await repo.updateTransactionFields(id: id, writeNote: true, note: null);
-    final pending = (await tracker.getUnpushedChanges()).single;
-    expect(pending.entitySyncId, 'unchanged-note');
-    expect(pending.action, 'update');
-    expect(pending.payloadJson, isNull);
-  });
+  for (final batch in [false, true]) {
+    test('${batch ? '批量' : '局部'}写入相同备注仍登记一次整笔更新', () async {
+      final id = await add('unchanged-note', 15);
+      expect((await repo.getTransactionById(id))!.note, isNull);
+      await changeNote(id, null, batch: batch);
+      final pending = (await tracker.getUnpushedChanges()).single;
+      expect(pending.entitySyncId, 'unchanged-note');
+      expect(pending.action, 'update');
+      expect(pending.payloadJson, isNull);
+    });
+  }
 
   test('局部清空分类并切换转入账户时整笔推送，保留转出账户和备注', () async {
     final id = await db.into(db.transactions).insert(

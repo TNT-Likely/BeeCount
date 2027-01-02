@@ -1,5 +1,6 @@
 import 'ledger_repository.dart';
 import 'transaction_repository.dart';
+import 'transaction_storage.dart';
 import '../db.dart' show Transaction;
 import 'category_repository.dart';
 import 'account_repository.dart'
@@ -13,18 +14,14 @@ import 'attachment_repository.dart';
 import 'exchange_rate_repository.dart';
 import '../../models/home_transaction_preview.dart';
 
-/// 基础 Repository 抽象类
-/// 组合所有 Repository 接口，用于类型约束
-/// LocalRepository、CloudRepository、ApiRepository 等都应该实现这个抽象类
-///
-/// 设计原则：
-/// - 不包含任何具体实现细节（如数据库访问）
-/// - 仅定义数据访问的抽象接口
-/// - 支持无缝切换不同的数据源实现
+/// 聚合本地查询、用户操作和兼容入口。新用例依赖所需领域的公开契约。
+/// 云端通过同步引擎更新本地数据，不替换 UI 的数据源。
 abstract class BaseRepository
     implements
         LedgerRepository,
         TransactionRepository,
+        TransactionQueries,
+        LegacyTransactionWrites,
         CategoryRepository,
         AccountRepository,
         StatisticsRepository,
