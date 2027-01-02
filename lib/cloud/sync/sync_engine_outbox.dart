@@ -55,6 +55,10 @@ extension _SyncEngineOutbox on SyncEngine {
     final pending = await changeTracker.pendingEntity(
         change.entityType, change.entitySyncId);
     if (pending == null) return false;
+    if (change.entityType == 'transaction' &&
+        pending.ledgerId != await _transactionLedgerId(change.ledgerId)) {
+      throw StateError('Cross-ledger pending transaction');
+    }
     await _rememberRemote(pending, change);
     return true;
   }

@@ -67,30 +67,42 @@ extension SyncEngineApplyExt on SyncEngine {
       BeeCountCloudSyncChange change, Set<String> removedFiles) async {
     final syncId = change.entitySyncId;
 
-    if (change.action == 'delete') {
-      // delete 路径:先看 cache 拿 id(避免 N+1 SELECT);cache miss 再 DB
-      final cachedTx = activePullCache?.transaction(syncId);
-      int? existingId = cachedTx?.id;
-      if (existingId == null && activePullCache == null) {
-        final existing = await (db.select(db.transactions)
+    // 先核验账本身份，避免同名交易被改挂、清理附件或删除。直接回放不使用页缓存。
+    final ledgerIdInt = await _transactionLedgerId(change.ledgerId);
+    final cache = activePullCache;
+    final cached = cache?.transaction(syncId);
+    final existing = cache == null
+        ? await (db.select(db.transactions)
               ..where((t) => t.syncId.equals(syncId)))
-            .getSingleOrNull();
-        existingId = existing?.id;
-      }
+            .getSingleOrNull()
+        : null;
+    final existingId = cached?.id ?? existing?.id;
+    final existingCreatedByUserId =
+        cached?.createdByUserId ?? existing?.createdByUserId;
+    if (existingId != null &&
+        (cached?.ledgerId ?? existing?.ledgerId) != ledgerIdInt) {
+      throw StateError('Cross-ledger transaction identity');
+    }
+
+    if (change.action == 'delete') {
       if (existingId != null) {
         final attachments = await (db.select(db.transactionAttachments)
-              ..where((row) => row.transactionId.equals(existingId!)))
+              ..where((row) => row.transactionId.equals(existingId)))
             .get();
         removedFiles.addAll(attachments.map((row) => row.fileName));
         await (db.delete(db.transactionTags)
-              ..where((tt) => tt.transactionId.equals(existingId!)))
+              ..where((tt) => tt.transactionId.equals(existingId)))
             .go();
         await (db.delete(db.transactionAttachments)
-              ..where((ta) => ta.transactionId.equals(existingId!)))
+              ..where((ta) => ta.transactionId.equals(existingId)))
             .go();
-        await (db.delete(db.transactions)
-              ..where((t) => t.id.equals(existingId!)))
+        final deleted = await (db.delete(db.transactions)
+              ..where((t) =>
+                  t.id.equals(existingId) &
+                  t.ledgerId.equals(ledgerIdInt!) &
+                  t.syncId.equals(syncId)))
             .go();
+        if (deleted != 1) throw StateError('Transaction changed during pull');
         activePullCache?.removeTransaction(syncId);
         logger.debug('SyncEngine', 'pull: 删除交易 $syncId');
       }
@@ -99,13 +111,7 @@ extension SyncEngineApplyExt on SyncEngine {
 
     // upsert
     final payload = change.payload!;
-    // change.ledgerId 是 server 的 external_id（string）。本地 B 设备 auto-
-    // increment int id 跟 server 不一致，必须按 syncId 查本地 int id。
-    // 只有没命中时才 fallback 到直接 parse（向后兼容老数据 ledger_id 就是
-    // int 字符串的场景）。
-    final ledgerIdInt = await _resolveLedgerIdBySyncId(change.ledgerId) ??
-        int.tryParse(change.ledgerId) ??
-        -1;
+    if (ledgerIdInt == null) throw StateError('Missing transaction ledger');
 
     // 解析 payload 字段
     final type =
@@ -121,34 +127,60 @@ extension SyncEngineApplyExt on SyncEngine {
         PullBlockField.category._read<String>(payload['categoryName']);
     final categoryKind =
         PullBlockField.category._read<String>(payload['categoryKind']);
-    // web 端创建转账时 account_name/account_id 是 null,只填 from_account_*。
-    // mobile 模型用 accountId 表示 from 账户,所以转账 payload 转换:
-    //   - account_name = accountName ?? fromAccountName
-    //   - accountId = payload.accountId ?? payload.fromAccountId
-    // 否则 B 同步 A 转账 tx 时 accountId=null,picker 显示无账户。
+    // Web 转账可能只带 fromAccountId，旧端用空串表示未设置。
+    // 与正式快照一致，两个非空的转出身份不一致时整页回滚，不猜测。
     final isTransfer = type == 'transfer';
-    final accountName = PullBlockField.account
-            ._read<String>(payload['accountName']) ??
-        (isTransfer
-            ? PullBlockField.account._read<String>(payload['fromAccountName'])
-            : null);
-    final toAccountName =
-        PullBlockField.account._read<String>(payload['toAccountName']);
+    String? accountField(String key) {
+      final value = PullBlockField.account._read<String>(payload[key]);
+      return value == null || value.trim().isEmpty ? null : value;
+    }
+
+    final primary = accountField('accountId');
+    final from = isTransfer ? accountField('fromAccountId') : null;
+    if (primary != null && from != null && primary != from) {
+      throw const FormatException('Conflicting transfer source identities');
+    }
+    final hasAccount = payload.containsKey('accountId') ||
+        payload.containsKey('accountName') ||
+        (isTransfer &&
+            (payload.containsKey('fromAccountId') ||
+                payload.containsKey('fromAccountName')));
+    final hasToAccount = payload.containsKey('toAccountId') ||
+        payload.containsKey('toAccountName') ||
+        (payload.containsKey('type') && !isTransfer);
 
     // 解析关联实体 ID —— 优先用 syncId 映射（跨设备稳定），fallback 到名字。
     // §7 v25:server payload.categoryId / accountId / toAccountId 是 syncId。
     // 共享账本 Editor/Viewer 视角严格走 SharedLedgerCategories 镜像，防止同名
     // 本地分类劫持 Owner 分类（尤其是有二级子分类的一级父分类）。
-    var isEditorSharedLedger = activePullCache?.isSharedMember(ledgerIdInt);
+    var isEditorSharedLedger = cache?.isSharedMember(ledgerIdInt);
+    var pendingMirror =
+        cache?._pendingAccountRoles.contains(ledgerIdInt) ?? false;
     if (isEditorSharedLedger == null && ledgerIdInt > 0) {
       final ledger = await (db.select(db.ledgers)
             ..where((l) => l.id.equals(ledgerIdInt)))
           .getSingleOrNull();
-      if (ledger != null) activePullCache?.putSharedMember(ledger);
+      if (ledger != null) {
+        cache?.putSharedMember(ledger);
+        // prime 后才创建的账本尚未收到角色。只查本账本一次，不能让
+        // 临时的默认 owner 把镜像关联到恰好同 ID 的个人账户。
+        if (!ledger.isShared) {
+          final mirror = db.sharedLedgerAccounts;
+          pendingMirror = (await (db.selectOnly(mirror)
+                    ..addColumns([mirror.syncId])
+                    ..where(mirror.ledgerSyncId.equals(change.ledgerId))
+                    ..limit(1))
+                  .getSingleOrNull()) !=
+              null;
+          if (pendingMirror) cache?._pendingAccountRoles.add(ledgerIdInt);
+        }
+      }
       isEditorSharedLedger =
           ledger != null && ledger.isShared && ledger.myRole != 'owner';
     }
 
+    final hasCategory = payload.containsKey('categoryId') ||
+        payload.containsKey('categoryName');
     final rawCategoryId =
         PullBlockField.category._read<String>(payload['categoryId']);
     int? categoryId;
@@ -185,54 +217,37 @@ extension SyncEngineApplyExt on SyncEngine {
       }
     }
 
-    final rawAccountId =
-        PullBlockField.account._read<String>(payload['accountId']) ??
-            (isTransfer
-                ? PullBlockField.account._read<String>(payload['fromAccountId'])
-                : null);
-    int? accountId = await _resolveAccountIdBySyncId(rawAccountId) ??
-        await _resolveAccountId(
-          accountName: accountName,
-          ledgerId: ledgerIdInt,
-        );
-    String? accountSyncIdOverride;
-    if (accountId == null && rawAccountId != null && rawAccountId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.equals(rawAccountId)))
-          .getSingleOrNull();
-      if (shared != null) accountSyncIdOverride = shared.syncId;
+    final useMirrors = isEditorSharedLedger == true || pendingMirror;
+    Future<(int?, String?)> resolveAccount(String? id, String? name) async {
+      // 已知远端身份永不降级为按名匹配。角色或账户可能在下一页才到，
+      // 先用 override 保留引用，再由本人账户到达路径精确关联。
+      if (id != null) {
+        if (useMirrors) return (null, id);
+        final local = await _resolveAccountIdBySyncId(id);
+        return local == null ? (null, id) : (local, null);
+      }
+      if (name == null) return (null, null);
+      if (!useMirrors) {
+        final local =
+            await _resolveAccountId(accountName: name, ledgerId: ledgerIdInt);
+        return (local, null);
+      }
+
+      // 旧版仅有名称时，只接受本账本内唯一匹配的镜像。
+      final matches = await (db.select(db.sharedLedgerAccounts)
+            ..where((a) => a.ledgerSyncId.equals(change.ledgerId))
+            ..where((a) => a.name.equals(name))
+            ..limit(2))
+          .get();
+      return (null, matches.length == 1 ? matches.single.syncId : null);
     }
 
-    final rawToAccountId =
-        PullBlockField.account._read<String>(payload['toAccountId']);
-    int? toAccountId = await _resolveAccountIdBySyncId(rawToAccountId) ??
-        await _resolveAccountId(
-          accountName: toAccountName,
-          ledgerId: ledgerIdInt,
-        );
-    String? toAccountSyncIdOverride;
-    if (toAccountId == null &&
-        rawToAccountId != null &&
-        rawToAccountId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.equals(rawToAccountId)))
-          .getSingleOrNull();
-      if (shared != null) toAccountSyncIdOverride = shared.syncId;
-    }
-
-    // 查 existing 优先走 LookupCache(prime 时已全表加载 transactions 的
-    // syncId / id / createdByUserId),消除 10k 条 = 10k 次 SELECT 的 N+1。
-    // miss(冷启动新设备 / 老数据)再走 DB。
-    final cachedTx = activePullCache?.transaction(syncId);
-    int? existingId = cachedTx?.id;
-    String? existingCreatedByUserId = cachedTx?.createdByUserId;
-    if (existingId == null && activePullCache == null) {
-      final existing = await (db.select(db.transactions)
-            ..where((t) => t.syncId.equals(syncId)))
-          .getSingleOrNull();
-      existingId = existing?.id;
-      existingCreatedByUserId = existing?.createdByUserId;
-    }
+    final (accountId, accountSyncIdOverride) = await resolveAccount(
+        primary ?? from,
+        accountField('accountName') ??
+            (isTransfer ? accountField('fromAccountName') : null));
+    final (toAccountId, toAccountSyncIdOverride) = await resolveAccount(
+        accountField('toAccountId'), accountField('toAccountName'));
 
     // 共享账本(v24):server 注入 createdByUserId / updatedByUserId,本地用来
     // 在 tx 末尾显示"X 记的"。payload 用 camelCase(server snapshot_mutator 出来的
@@ -273,9 +288,11 @@ extension SyncEngineApplyExt on SyncEngine {
       d.Value<double?> nativeValue;
       if (hasNativeKey) {
         nativeValue = d.Value(payloadNative);
+      } else if (!payload.containsKey('amount')) {
+        nativeValue = const d.Value.absent();
       } else {
         final oldTx = await (db.select(db.transactions)
-              ..where((t) => t.id.equals(existingId!)))
+              ..where((t) => t.id.equals(existingId)))
             .getSingleOrNull();
         final oldNative = oldTx?.nativeAmount;
         if (oldNative != null && oldTx!.amount != amount) {
@@ -284,18 +301,37 @@ extension SyncEngineApplyExt on SyncEngine {
           nativeValue = const d.Value.absent(); // 金额未变 → 保留本地折算
         }
       }
-      await (db.update(db.transactions)..where((t) => t.id.equals(existingId!)))
+      final updated = await (db.update(db.transactions)
+            ..where((t) =>
+                t.id.equals(existingId) &
+                t.ledgerId.equals(ledgerIdInt) &
+                t.syncId.equals(syncId)))
           .write(TransactionsCompanion(
-        type: d.Value(type),
-        amount: d.Value(amount),
-        happenedAt: d.Value(happenedAt),
-        note: payload.containsKey('note') ? d.Value(note) : const d.Value.absent(),
-        categoryId: d.Value(categoryId),
-        accountId: d.Value(accountId),
-        toAccountId: d.Value(toAccountId),
-        categorySyncIdOverride: d.Value(categorySyncIdOverride),
-        accountSyncIdOverride: d.Value(accountSyncIdOverride),
-        toAccountSyncIdOverride: d.Value(toAccountSyncIdOverride),
+        type: payload.containsKey('type')
+            ? d.Value(type)
+            : const d.Value.absent(),
+        amount: payload.containsKey('amount')
+            ? d.Value(amount)
+            : const d.Value.absent(),
+        happenedAt: payload.containsKey('happenedAt')
+            ? d.Value(happenedAt)
+            : const d.Value.absent(),
+        note: payload.containsKey('note')
+            ? d.Value(note)
+            : const d.Value.absent(),
+        categoryId: hasCategory ? d.Value(categoryId) : const d.Value.absent(),
+        accountId: hasAccount ? d.Value(accountId) : const d.Value.absent(),
+        toAccountId:
+            hasToAccount ? d.Value(toAccountId) : const d.Value.absent(),
+        categorySyncIdOverride: hasCategory
+            ? d.Value(categorySyncIdOverride)
+            : const d.Value.absent(),
+        accountSyncIdOverride: hasAccount
+            ? d.Value(accountSyncIdOverride)
+            : const d.Value.absent(),
+        toAccountSyncIdOverride: hasToAccount
+            ? d.Value(toAccountSyncIdOverride)
+            : const d.Value.absent(),
         createdByUserId: shouldBackfillCreator
             ? d.Value(createdByUserId)
             : const d.Value.absent(),
@@ -311,6 +347,7 @@ extension SyncEngineApplyExt on SyncEngine {
             : const d.Value.absent(), // 缺键保留本地币种
         nativeAmount: nativeValue,
       ));
+      if (updated != 1) throw StateError('Transaction changed during pull');
       // 更新标签和附件(existing 路径)
       await _syncTransactionTags(existingId, syncId, payload,
           sharedLedger: isEditorSharedLedger == true ? change.ledgerId : null);
@@ -344,7 +381,7 @@ extension SyncEngineApplyExt on SyncEngine {
             ),
           );
       // 写回 cache,后续同 syncId 的 update change 能命中
-      activePullCache?.putTransaction(syncId, id, createdByUserId);
+      cache?.putTransaction(syncId, id, createdByUserId, ledgerId: ledgerIdInt);
       // 同步标签和附件(新插入路径 — existing 必空,跳过相关 SELECT/DELETE)
       await _syncTransactionTags(id, syncId, payload,
           isNewlyInserted: true,
@@ -353,6 +390,36 @@ extension SyncEngineApplyExt on SyncEngine {
           isNewlyInserted: true);
       logger.debug('SyncEngine', 'pull: 新增交易 $syncId');
     }
+  }
+
+  /// 账户是本人跨账本共享的资源。仅接管缺少本地外键的延迟引用；
+  /// 成员账本、角色尚未到达但已有镜像的账本均保留所有者身份。
+  Future<void> _linkPendingAccount(String syncId, int localId) async {
+    final ledger = db.ledgers;
+    final mirror = db.sharedLedgerAccounts;
+    final owned = db.selectOnly(ledger)
+      ..addColumns([ledger.id])
+      ..where(ledger.myRole.equals('owner') &
+          (ledger.isShared.equals(true) |
+              d.notExistsQuery(db.selectOnly(mirror)
+                ..addColumns([mirror.syncId])
+                ..where(mirror.ledgerSyncId.equalsExp(ledger.syncId)))));
+    await (db.update(db.transactions)
+          ..where((t) =>
+              t.accountSyncIdOverride.equals(syncId) &
+              t.accountId.isNull() &
+              t.ledgerId.isInQuery(owned)))
+        .write(TransactionsCompanion(
+            accountId: d.Value(localId),
+            accountSyncIdOverride: const d.Value(null)));
+    await (db.update(db.transactions)
+          ..where((t) =>
+              t.toAccountSyncIdOverride.equals(syncId) &
+              t.toAccountId.isNull() &
+              t.ledgerId.isInQuery(owned)))
+        .write(TransactionsCompanion(
+            toAccountId: d.Value(localId),
+            toAccountSyncIdOverride: const d.Value(null)));
   }
 
   Future<void> _applyAccountChange(BeeCountCloudSyncChange change) async {
@@ -474,8 +541,12 @@ extension SyncEngineApplyExt on SyncEngine {
               excludeFromTotal: d.Value(excludeFromTotal ?? false),
             ),
           );
-      activePullCache?.putAccount(syncId, localId);
       logger.debug('SyncEngine', 'pull: 新增账户 $syncId');
+    }
+
+    if (existing?.syncId == null) {
+      activePullCache?.putAccount(syncId, localId);
+      await _linkPendingAccount(syncId, localId);
     }
 
     // 信用卡账单日当天消费归属偏好(#697,缺键保护):

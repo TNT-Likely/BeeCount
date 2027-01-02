@@ -128,14 +128,15 @@ void main() {
 
     test('putTransaction 包含 createdByUserId', () async {
       await cache.prime(db);
-      cache.putTransaction('tx-new', 500, 'user-X');
+      cache.putTransaction('tx-new', 500, 'user-X', ledgerId: 7);
 
       final entry = cache.transaction('tx-new');
       expect(entry, isNotNull);
       expect(entry!.id, 500);
+      expect(entry.ledgerId, 7);
       expect(entry.createdByUserId, 'user-X');
 
-      cache.putTransaction('tx-no-creator', 501, null);
+      cache.putTransaction('tx-no-creator', 501, null, ledgerId: 7);
       expect(cache.transaction('tx-no-creator')!.createdByUserId, isNull);
     });
 
@@ -150,7 +151,7 @@ void main() {
   group('removeTransaction(apply delete 路径用)', () {
     test('remove 后 cache 不再命中', () async {
       await cache.prime(db);
-      cache.putTransaction('tx-del', 9, null);
+      cache.putTransaction('tx-del', 9, null, ledgerId: 7);
       expect(cache.transaction('tx-del'), isNotNull);
 
       cache.removeTransaction('tx-del');

@@ -92,9 +92,40 @@ Future<void> shared(BeeDatabase db) async {
       "UPDATE transactions SET category_sync_id_override='shared-category',account_sync_id_override='shared-account',to_account_sync_id_override='shared-account' WHERE id%13=0 OR id%19=0");
 }
 
-/// The unmodified production range query uses the original full JOIN and exact
-/// existing shared hydration. For unscoped ordering, run that same original JOIN
-/// across ledgers and use production range results as each record's oracle.
+// 同一所有者的三本账沿用相同的资源 ID，镜像进度不同。第三本尚未收到任何镜像。
+Future<void> seedSharedBooks(BeeDatabase db) async {
+  for (final id in [1, 2, 3]) {
+    await db.customStatement('''
+      INSERT INTO ledgers(id,name,sync_id,is_shared,my_role,owner_user_id)
+      VALUES(?, 'QA', ?, 1, 'editor', 'same-owner')
+    ''', [id, 'book-$id']);
+    await db.customStatement('''
+      INSERT INTO transactions(id,ledger_id,type,amount,happened_at,sync_id,
+        category_sync_id_override,account_sync_id_override,to_account_sync_id_override)
+      VALUES(?, ?, 'transfer', 1, 1792022400, ?, 'category', 'from', 'to')
+    ''', [id, id, 'tx-$id']);
+    await db.customStatement('''
+      INSERT INTO transaction_tag_overrides(transaction_sync_id,tag_sync_id,created_at)
+      VALUES(?, 'tag', 1792022400)
+    ''', ['tx-$id']);
+    if (id == 3) continue;
+    await db.customStatement('''
+      INSERT INTO shared_ledger_categories(ledger_sync_id,sync_id,name,kind,updated_at)
+      VALUES(?, 'category', ?, 'expense', 1792022400)
+    ''', ['book-$id', 'category-$id']);
+    await db.customStatement('''
+      INSERT INTO shared_ledger_accounts(ledger_sync_id,sync_id,name,updated_at)
+      VALUES(?, 'from', ?, 1792022400), (?, 'to', ?, 1792022400)
+    ''', ['book-$id', 'from-$id', 'book-$id', 'to-$id']);
+    await db.customStatement('''
+      INSERT INTO shared_ledger_tags(ledger_sync_id,sync_id,name,updated_at)
+      VALUES(?, 'tag', ?, 1792022400)
+    ''', ['book-$id', 'tag-$id']);
+  }
+}
+
+/// The range and batch paths share mirror hydration. Check scope separately
+/// against fixed expectations, then compare JOIN ordering and decoded values.
 Future<List<Row>> oldJoin(
     BeeDatabase db, LocalTransactionRepository repo, int? ledger) async {
   Future<List<Row>> range(int id) => repo.getTransactionsWithCategoryInRange(
@@ -172,6 +203,106 @@ void main() {
       if (!explicitlyClosed) await db.close();
     });
 
+    test('D08 · 全部账本按交易所属账本读取同 ID 分类和转账两端', () async {
+      await seedSharedBooks(db);
+      metrics.reset();
+      final rows = await repo.watchTransactionsWithCategoryAll().first;
+      expect({
+        for (final row in rows)
+          row.t.ledgerId: (
+            row.category?.name,
+            row.account?.name,
+            row.toAccount?.name
+          ),
+      }, {
+        1: ('category-1', 'from-1', 'to-1'),
+        2: ('category-2', 'from-2', 'to-2'),
+        3: (null, null, null),
+      });
+      expect(metrics.calls, 3, reason: '交易、分类、两端账户各批量读取一次');
+    });
+
+    test('D08 · 单本缺少镜像时不借用其他账本的同 ID 资源', () async {
+      await seedSharedBooks(db);
+      final row = (await repo.getTransactionsWithCategoryByIds(
+              ledgerId: 3, transactionIds: [3]))
+          .single;
+      expect((row.category, row.account, row.toAccount), (null, null, null));
+    });
+
+    test('D08 · 旧交易同时有个人 ID 和所有者标识时只显示本账本镜像', () async {
+      await seedSharedBooks(db);
+      await db.customStatement(
+          "INSERT INTO categories(id,name,kind) VALUES(1,'个人分类','expense')");
+      await db.customStatement(
+          "INSERT INTO accounts(id,ledger_id,name) VALUES(1,99,'个人账户')");
+      await db.customStatement(
+          'UPDATE transactions SET category_id=1,account_id=1,to_account_id=1');
+      // 第二本使用历史空串，仍按个人 ID 显示。第三本未收到镜像。
+      await db.customStatement(
+          "UPDATE transactions SET category_sync_id_override='',account_sync_id_override='',to_account_sync_id_override='' WHERE ledger_id=2");
+      final rows = await repo.watchTransactionsWithCategoryAll().first;
+      final day = DateTime.fromMillisecondsSinceEpoch(1792022400000);
+      for (final (id, category, from, to) in [
+        (1, 'category-1', 'from-1', 'to-1'),
+        (2, '个人分类', '个人账户', '个人账户'),
+        (3, null, null, null),
+      ]) {
+        final row = rows.singleWhere((r) => r.t.ledgerId == id);
+        expect((row.category?.name, row.account?.name, row.toAccount?.name),
+            (category, from, to));
+        final result =
+            (await repo.getTransactionsByDate(ledgerId: id, date: day)).single;
+        expect((result.category?.name, result.account?.name), (category, from));
+      }
+    });
+
+    test('D08 · 单本 401 个共享账户按批读取，重复引用只映射一次', () async {
+      await seedSharedBooks(db);
+      await db.customStatement('''
+        WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<401)
+        INSERT INTO shared_ledger_accounts(ledger_sync_id,sync_id,name,updated_at)
+        SELECT 'book-1','src-'||x,'source-'||x,1792022400 FROM n
+      ''');
+      await db.customStatement('''
+        WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<401)
+        INSERT INTO transactions(id,ledger_id,type,amount,happened_at,
+          category_sync_id_override,account_sync_id_override,to_account_sync_id_override)
+        SELECT x+3,1,'transfer',1,1792022400,'category','src-'||x,'to' FROM n
+      ''');
+      metrics.reset();
+      final rows =
+          await repo.watchTransactionsWithCategoryAll(ledgerId: 1).first;
+      expect(rows, hasLength(402));
+      expect(metrics.maxBindings, lessThanOrEqualTo(400));
+      expect(metrics.calls, lessThanOrEqualTo(5));
+      final first = rows.firstWhere((r) => r.t.id == 1);
+      expect(first.toAccount?.name, 'to-1');
+      for (final row in rows.where((r) => r.t.id > 3)) {
+        expect(row.account?.name, 'source-${row.t.id - 3}');
+        expect(row.toAccount, same(first.toAccount));
+      }
+    });
+
+    test('D08 · 日历与区间查询的分类、账户和标签都受账本限制', () async {
+      await seedSharedBooks(db);
+      final day = DateTime.fromMillisecondsSinceEpoch(1792022400000);
+      for (final id in [1, 2, 3]) {
+        for (final rows in [
+          await repo.getTransactionsByDate(ledgerId: id, date: day),
+          await repo.getTransactionsByDateRange(
+              ledgerId: id, startDate: day, endDate: day),
+        ]) {
+          final row = rows.single;
+          expect([
+            row.category?.name,
+            row.account?.name,
+            ...row.tags.map((t) => t.name)
+          ], id == 3 ? [null, null] : ['category-$id', 'from-$id', 'tag-$id']);
+        }
+      }
+    });
+
     test(
         'exact original JOIN values/order: NULL, missing/negative ID, hidden, currency, transfer and shared overrides',
         () async {
@@ -191,7 +322,7 @@ void main() {
     });
 
     test(
-        'all five tables invalidate, including filling missing references and shared mirrors',
+        'all six tables invalidate, including ledger identity and shared mirrors',
         () async {
       await seed(db, 26);
       await shared(db);
@@ -223,6 +354,13 @@ void main() {
       await nextAfter(() async => db.update(db.sharedLedgerAccounts).write(
           const SharedLedgerAccountsCompanion(
               name: d.Value('QA shared account renamed'))));
+      final detached = await nextAfter(() async => (db.update(db.ledgers)
+            ..where((l) => l.id.equals(1)))
+          .write(const LedgersCompanion(syncId: d.Value(null))));
+      expect(detached.firstWhere((r) => r.t.id == 13).category, isNull);
+      await nextAfter(() async => (db.update(db.ledgers)
+            ..where((l) => l.id.equals(1)))
+          .write(const LedgersCompanion(syncId: d.Value('book-1'))));
       await nextAfter(() async => db.update(db.transactions).write(
           const TransactionsCompanion(note: d.Value('QA changed note'))));
       await nextAfter(() async => db.into(db.categories).insert(
@@ -459,6 +597,42 @@ INSERT INTO accounts(id,ledger_id,name,sync_id) SELECT x,99,'QA unique account '
   });
 
   for (final background in [false, true]) {
+    test('D08 · 同一事务更名账本并删除交易，旧的镜像读取不能覆盖新结果 (background=$background)',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('beecount-join-');
+      addTearDown(() => dir.delete(recursive: true));
+      final database = BeeDatabase.forTesting(background
+          ? NativeDatabase.createInBackground(File('${dir.path}/rows.sqlite'))
+          : NativeDatabase.memory());
+      addTearDown(database.close);
+      await seedSharedBooks(database);
+      final repository = LocalTransactionRepository(database);
+      final events = StreamIterator(repository
+          .watchTransactionsWithCategoryInYear(ledgerId: 1, year: 2026));
+      addTearDown(events.cancel);
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.single.account?.name, 'from-1');
+      await database.transaction(() async {
+        await (database.update(database.ledgers)..where((l) => l.id.equals(1)))
+            .write(const LedgersCompanion(name: d.Value('renamed')));
+        await (database.delete(database.transactions)
+              ..where((t) => t.id.equals(1)))
+            .go();
+      });
+      expect(await events.moveNext(), isTrue);
+      expect(events.current, isEmpty);
+      // 用下一次真实写入界定观察窗口，不依赖定时器或后台线程调度时间。
+      await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1,
+              type: 'expense',
+              amount: 10,
+              happenedAt: d.Value(DateTime(2026, 6)),
+              syncId: const d.Value('new')));
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.single.t.syncId, 'new');
+    });
+
     test(
         '15000 strict old-JOIN hash/order and bounded result cells (${background ? 'background SQLite' : 'memory SQLite'})',
         () async {

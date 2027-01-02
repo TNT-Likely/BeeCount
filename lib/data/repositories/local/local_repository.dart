@@ -1099,35 +1099,38 @@ class LocalRepository extends BaseRepository {
     bool writeCategory = false,
     String? note,
     bool writeNote = false,
-  }) async {
-    await _transactionRepo.updateTransactionFields(
-      id: id,
-      accountId: accountId,
-      toAccountId: toAccountId,
-      accountSyncIdOverride: accountSyncIdOverride,
-      toAccountSyncIdOverride: toAccountSyncIdOverride,
-      writeAccountSyncIdOverride: writeAccountSyncIdOverride,
-      writeToAccountSyncIdOverride: writeToAccountSyncIdOverride,
-      categoryId: categoryId,
-      categorySyncIdOverride: categorySyncIdOverride,
-      writeCategory: writeCategory,
-      note: note,
-      writeNote: writeNote,
-    );
-    // 历史 bug:这里之前没记 ChangeTracker,transfer 编辑模式改 toAccountId
-    // 永远不 sync。补一刀 update change,跟 updateTransaction 对齐。
-    if (changeTracker != null) {
-      final tx = await _transactionRepo.getTransactionById(id);
-      if (tx?.syncId != null) {
-        await changeTracker!.recordLedgerChange(
-          entityType: 'transaction',
-          entityId: id,
-          entitySyncId: tx!.syncId!,
-          ledgerId: tx.ledgerId,
-          action: 'update',
+  }) {
+    Future<void> writeFields() => _transactionRepo.updateTransactionFields(
+          id: id,
+          accountId: accountId,
+          toAccountId: toAccountId,
+          accountSyncIdOverride: accountSyncIdOverride,
+          toAccountSyncIdOverride: toAccountSyncIdOverride,
+          writeAccountSyncIdOverride: writeAccountSyncIdOverride,
+          writeToAccountSyncIdOverride: writeToAccountSyncIdOverride,
+          categoryId: categoryId,
+          categorySyncIdOverride: categorySyncIdOverride,
+          writeCategory: writeCategory,
+          note: note,
+          writeNote: writeNote,
         );
-      }
-    }
+    final tracker = changeTracker;
+    if (tracker == null) return writeFields();
+
+    // 单笔调用也要保证字段修改与待推登记一起提交，批量调用仍由外层事务整批回滚。
+    return db.transaction(() async {
+      await writeFields();
+      final tx = await _transactionRepo.getTransactionById(id);
+      if (tx == null || tx.syncId == null) return;
+      // 局部编辑沿用整笔 LWW。完整编辑入口仍由 recordTransactionEdit 计算字段差异。
+      await tracker.recordLedgerChange(
+        entityType: 'transaction',
+        entityId: tx.id,
+        entitySyncId: tx.syncId!,
+        ledgerId: tx.ledgerId,
+        action: 'update',
+      );
+    });
   }
 
   @override

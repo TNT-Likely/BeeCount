@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _queryIndexes = {
+  'idx_transaction_tags_pair',
   'idx_transaction_tags_transaction',
   'idx_transaction_tags_tag',
   'idx_attachments_transaction',
@@ -28,6 +29,8 @@ const _queryIndexes = {
   'idx_transactions_to_account_id',
   'idx_transactions_recurring_id',
   'idx_transactions_category_sync_override',
+  'idx_transactions_account_sync_override',
+  'idx_transactions_to_account_sync_override',
   'idx_categories_parent_id',
   'idx_local_changes_pending',
   'idx_attachments_file_name',
@@ -87,10 +90,15 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
       (await db.customSelect('EXPLAIN QUERY PLAN $sql').get())
           .map((r) => r.read<String>('detail'))
           .join('\n');
-  expect(
+  // 两个索引均以 transaction_id 开头，SQLite 可以优先选择覆盖索引。
+  final tags =
       await plan('SELECT tt.transaction_id,t.* FROM transaction_tags tt '
-          'JOIN tags t ON t.id=tt.tag_id WHERE tt.transaction_id IN (11,14)'),
-      contains('idx_transaction_tags_transaction'));
+          'JOIN tags t ON t.id=tt.tag_id WHERE tt.transaction_id IN (11,14)');
+  expect(tags, contains('SEARCH tt USING'));
+  expect(
+      tags,
+      anyOf(contains('idx_transaction_tags_transaction '),
+          contains('idx_transaction_tags_pair ')));
   expect(
       await plan('SELECT transaction_id FROM transaction_tags WHERE tag_id=10'),
       contains('idx_transaction_tags_tag'));
@@ -116,6 +124,15 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
   expect(
       await plan('SELECT COUNT(*) FROM transactions WHERE account_id=8'),
       contains('idx_transactions_account_id'));
+  for (final column in ['account', 'to_account']) {
+    final link = await plan('UPDATE transactions SET ${column}_id=8, '
+        "${column}_sync_id_override=NULL WHERE ${column}_sync_id_override='late' "
+        "AND ${column}_id IS NULL AND ledger_id IN (SELECT id FROM ledgers "
+        "WHERE my_role='owner' AND (is_shared=1 OR NOT EXISTS (SELECT sync_id FROM shared_ledger_accounts "
+        'WHERE ledger_sync_id=ledgers.sync_id)))');
+    expect(link, contains('idx_transactions_${column}_sync_override'));
+    expect(link, isNot(contains('SCAN shared_ledger_accounts')));
+  }
   expect(
       await plan('SELECT * FROM categories WHERE parent_id=9'),
       contains('idx_categories_parent_id'));
@@ -214,6 +231,8 @@ void main() {
     await db.customStatement('DROP INDEX idx_transactions_to_account_id');
     await db.customStatement('DROP INDEX idx_transactions_recurring_id');
     await db.customStatement('DROP INDEX idx_transactions_category_sync_override');
+    await db.customStatement('DROP INDEX idx_transactions_account_sync_override');
+    await db.customStatement('DROP INDEX idx_transactions_to_account_sync_override');
     await db.customStatement('DROP INDEX idx_categories_parent_id');
     await db.customStatement('DROP INDEX idx_local_changes_pending');
     await db.customStatement('DROP INDEX idx_attachments_file_name');

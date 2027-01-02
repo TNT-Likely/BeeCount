@@ -29,21 +29,58 @@ Future<List<Map<String, dynamic>>> readTransactionSyncAttachments(
 
 Future<Map<String, dynamic>> serializeTransactionForSync(
     BeeDatabase db, Transaction tx, String? parentLedgerSyncId) async {
-  // 获取关联数据
-  final cat = tx.categoryId != null
+  // 同一所有者可共享多本账，镜像以 (ledgerSyncId, syncId) 为主键。
+  // 编辑登记未传父账本。仅在需要读取共享镜像时补查一次本地账本。
+  String? nonEmpty(String? id) => id == null || id.isEmpty ? null : id;
+  final categoryOverride = nonEmpty(tx.categorySyncIdOverride);
+  final accountOverride = nonEmpty(tx.accountSyncIdOverride);
+  final toAccountOverride = nonEmpty(tx.toAccountSyncIdOverride);
+  var scope = nonEmpty(parentLedgerSyncId);
+  if (scope == null &&
+      (categoryOverride != null ||
+          accountOverride != null ||
+          toAccountOverride != null)) {
+    final ledger = await (db.select(db.ledgers)
+          ..where((l) => l.id.equals(tx.ledgerId)))
+        .getSingleOrNull();
+    scope = nonEmpty(ledger?.syncId);
+  }
+  final ledgerSyncId = scope;
+
+  // 有所有者标识时，即使镜像尚未到达也不回退到同名或历史个人资源。
+  final cat = categoryOverride == null && tx.categoryId != null
       ? await (db.select(db.categories)
             ..where((c) => c.id.equals(tx.categoryId!)))
           .getSingleOrNull()
       : null;
-  final acc = tx.accountId != null
-      ? await (db.select(db.accounts)..where((a) => a.id.equals(tx.accountId!)))
+  final sharedCat = categoryOverride != null && ledgerSyncId != null
+      ? await (db.select(db.sharedLedgerCategories)
+            ..where((c) =>
+                c.ledgerSyncId.equals(ledgerSyncId) &
+                c.syncId.equals(categoryOverride)))
           .getSingleOrNull()
       : null;
-  final toAcc = tx.toAccountId != null
-      ? await (db.select(db.accounts)
-            ..where((a) => a.id.equals(tx.toAccountId!)))
-          .getSingleOrNull()
-      : null;
+
+  Future<({String? id, String? name})> account(int? id, String? ownerId) async {
+    if (ownerId != null) {
+      final shared = ledgerSyncId == null
+          ? null
+          : await (db.select(db.sharedLedgerAccounts)
+                ..where((a) =>
+                    a.ledgerSyncId.equals(ledgerSyncId) &
+                    a.syncId.equals(ownerId)))
+              .getSingleOrNull();
+      return (id: ownerId, name: shared?.name);
+    }
+    final local = id == null
+        ? null
+        : await (db.select(db.accounts)..where((a) => a.id.equals(id)))
+            .getSingleOrNull();
+    return (id: local?.syncId, name: local?.name);
+  }
+
+  final from = await account(tx.accountId, accountOverride);
+  final to = await account(tx.toAccountId, toAccountOverride);
 
   // 获取标签(连同 tag.syncId,server 端按 id 反查最新名字)
   final txTags = await readTransactionSyncTags(db, tx, parentLedgerSyncId);
@@ -65,60 +102,17 @@ Future<Map<String, dynamic>> serializeTransactionForSync(
     }
   }
 
-  // §7 v25 共享账本:tx 有 *SyncIdOverride 字段时(Editor 在共享账本下
-  // 记的 tx),override 优先 — push 给 server 的 categoryId / accountId
-  // 走 override(Owner 的 syncId)。同时反查 SharedLedger* 拿 name/kind
-  // 用作 denormalized 文本(server LWW 名字字段)。
-  String? finalCategorySyncId = tx.categorySyncIdOverride;
-  String? finalCategoryName = cat?.name;
-  String? finalCategoryKind = cat?.kind;
-  if (finalCategorySyncId != null && finalCategorySyncId.isNotEmpty) {
-    final shared = await (db.select(db.sharedLedgerCategories)
-          ..where((t) => t.syncId.equals(finalCategorySyncId!)))
-        .getSingleOrNull();
-    if (shared != null) {
-      finalCategoryName = shared.name;
-      finalCategoryKind = shared.kind;
-    }
-  } else {
-    finalCategorySyncId = cat?.syncId;
-  }
-  String? finalAccountSyncId = tx.accountSyncIdOverride;
-  String? finalAccountName = acc?.name;
-  if (finalAccountSyncId != null && finalAccountSyncId.isNotEmpty) {
-    final shared = await (db.select(db.sharedLedgerAccounts)
-          ..where((t) => t.syncId.equals(finalAccountSyncId!)))
-        .getSingleOrNull();
-    if (shared != null) {
-      finalAccountName = shared.name;
-    }
-  } else {
-    finalAccountSyncId = acc?.syncId;
-  }
-  String? finalToAccountSyncId = tx.toAccountSyncIdOverride;
-  String? finalToAccountName = toAcc?.name;
-  if (finalToAccountSyncId != null && finalToAccountSyncId.isNotEmpty) {
-    final shared = await (db.select(db.sharedLedgerAccounts)
-          ..where((t) => t.syncId.equals(finalToAccountSyncId!)))
-        .getSingleOrNull();
-    if (shared != null) {
-      finalToAccountName = shared.name;
-    }
-  } else {
-    finalToAccountSyncId = toAcc?.syncId;
-  }
-
   return EntitySerializer.serializeTransaction(
     tx,
-    categoryName: finalCategoryName,
-    categoryKind: finalCategoryKind,
-    categorySyncId: finalCategorySyncId,
-    accountName: finalAccountName,
-    accountSyncId: finalAccountSyncId,
-    fromAccountName: tx.type == 'transfer' ? finalAccountName : null,
-    fromAccountSyncId: tx.type == 'transfer' ? finalAccountSyncId : null,
-    toAccountName: finalToAccountName,
-    toAccountSyncId: finalToAccountSyncId,
+    categoryName: sharedCat?.name ?? cat?.name,
+    categoryKind: sharedCat?.kind ?? cat?.kind,
+    categorySyncId: categoryOverride ?? cat?.syncId,
+    accountName: from.name,
+    accountSyncId: from.id,
+    fromAccountName: tx.type == 'transfer' ? from.name : null,
+    fromAccountSyncId: tx.type == 'transfer' ? from.id : null,
+    toAccountName: to.name,
+    toAccountSyncId: to.id,
     ledgerSyncId: parentLedgerSyncId,
     tagNames: txTags.names,
     tagSyncIds: txTags.ids,
