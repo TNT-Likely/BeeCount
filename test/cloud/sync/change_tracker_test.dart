@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
+import 'package:beecount/data/repositories/sqlite_batch.dart';
 
 void main() {
   // ChangeTracker._insert 会调 logger,logger 初始化时注册原生 channel
@@ -183,6 +184,11 @@ void main() {
         entitySyncId: 'shared-id',
         action: 'update');
 
+    test('一批待推历史查询的两组 IN 参数总数不超过 SQLite 兼容上限', () {
+      // 类型与同步 ID 各自去重，最坏情况两组均与批次等长。
+      expect(2 * sqliteWriteBatchSize, inInclusiveRange(1, 999));
+    });
+
     test('不同实体可复用同步 ID，保留各自的动作、顺序和原有补丁', () async {
       const batch = [
         LedgerChange(
@@ -238,7 +244,7 @@ void main() {
             entityId: 1,
             entitySyncId: 'shared-id',
             action: 'update'),
-        ...List.filled(401, tx),
+        ...List.filled(sqliteWriteBatchSize + 1, tx),
       ]);
       await tracker.recordLedgerChange(
           entityType: tx.entityType,
@@ -249,7 +255,7 @@ void main() {
       final rows = await tracker.getUnpushedChangesForLedger(5);
       expect(rows.first.writeMicros, lessThan(future));
       expect(rows.skip(1).map((c) => c.writeMicros),
-          List.generate(402, (i) => future + i + 1));
+          List.generate(sqliteWriteBatchSize + 2, (i) => future + i + 1));
     });
 
     test('空批次不写，拒绝无效账本、全局实体、空身份和未知动作', () async {

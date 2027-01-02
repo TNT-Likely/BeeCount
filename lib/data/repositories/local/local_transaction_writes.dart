@@ -39,7 +39,7 @@ final class _LocalTransactionWrites implements TransactionNoteWriter {
       final tx = db.transactions;
       final syncIds = <int, String>{};
       final seen = <String>{};
-      for (final chunk in ids.slices(400)) {
+      for (final chunk in ids.slices(sqliteWriteBatchSize)) {
         final rows = await (db.selectOnly(tx)
               ..addColumns([tx.id, tx.syncId])
               ..where(tx.ledgerId.equals(ledgerId) & tx.id.isIn(chunk)))
@@ -58,7 +58,7 @@ final class _LocalTransactionWrites implements TransactionNoteWriter {
       }
 
       final patch = TransactionsCompanion(note: d.Value(note));
-      for (final chunk in ids.slices(400)) {
+      for (final chunk in ids.slices(sqliteWriteBatchSize)) {
         final count = await (db.update(tx)
               ..where((t) => t.ledgerId.equals(ledgerId) & t.id.isIn(chunk)))
             .write(patch);

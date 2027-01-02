@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/data/repositories/sqlite_batch.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,9 +11,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _SqlProbe extends d.QueryInterceptor {
   int reads = 0, updates = 0, transactions = 0, savepoints = 0, maxBindings = 0;
+  final batchSizes = <int>[];
   void Function()? afterUpdate;
 
-  void reset() => reads = updates = transactions = savepoints = maxBindings = 0;
+  void reset() {
+    reads = updates = transactions = savepoints = maxBindings = 0;
+    batchSizes.clear();
+  }
+
+  @override
+  Future<void> runBatched(
+      d.QueryExecutor executor, d.BatchedStatements statements) {
+    batchSizes.add(statements.arguments.length);
+    return executor.runBatched(statements);
+  }
 
   @override
   d.TransactionExecutor beginTransaction(d.QueryExecutor parent) {
@@ -212,6 +224,23 @@ void main() {
       expect((await rows()).map((t) => t.note), [null, null]);
       expect(await tracker.getUnpushedChanges(), isEmpty);
     });
+
+    for (final sizes in [
+      [sqliteWriteBatchSize],
+      [sqliteWriteBatchSize, 1],
+    ]) {
+      final count = sizes.reduce((a, b) => a + b);
+      test('选中 $count 笔时，交易更新和待推登记按相同边界分块', () async {
+        final ids = (await largeSelection()).take(count).toSet();
+        probe.reset();
+        expect(await write(ids), ids.length);
+        expect(probe.transactions, 1);
+        expect(probe.updates, sizes.length);
+        expect(probe.batchSizes, sizes);
+        expect((await tracker.getUnpushedChanges()).map((c) => c.entityId),
+            orderedEquals(ids));
+      });
+    }
 
     test('千笔跨分块仍只开启一次事务，交易和待推都不逐笔查询', () async {
       final ids = await largeSelection();

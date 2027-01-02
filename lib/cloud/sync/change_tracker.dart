@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
 import '../../data/db.dart';
+import '../../data/repositories/sqlite_batch.dart';
 import 'entity_serializer.dart';
 import 'transaction_sync_payload.dart';
 import '../../services/system/logger_service.dart';
@@ -150,7 +151,7 @@ class ChangeTracker {
           await (db.selectOnly(table)..addColumns([maxId])).getSingle();
       final previousId = before.read(maxId) ?? 0;
       final operations = <String>[];
-      for (final chunk in entries.slices(400)) {
+      for (final chunk in entries.slices(sqliteWriteBatchSize)) {
         // 和单笔登记使用相同的实体键。历史包括已推送记录及前一分块的新写入。
         final types = chunk.map((e) => e.entityType).toSet();
         final syncIds = chunk.map((e) => e.entitySyncId).toSet();
