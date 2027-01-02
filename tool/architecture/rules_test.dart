@@ -23,6 +23,7 @@ const requiredBlocks = {
   'R08',
   'R09',
   'R11',
+  'R12',
 };
 final verifiedBlocks = <String>{};
 
@@ -83,6 +84,53 @@ void main() {
       {provider: "import 'ok.dart' if (dart.library.io) '../pages/edit.dart';"},
       ['R01']);
   check('重新导出', {}, {provider: "export '../pages/edit.dart';"}, ['R01']);
+  const aggregate = "import '../providers.dart';";
+  check('已有 Provider 总入口不阻塞无关改动', {page: aggregate},
+      {page: '$aggregate\nvoid open() {}'}, []);
+  check('清理总入口后重新导入', {}, {page: aggregate}, ['R12']);
+  check('限制包路径和可见范围也不能新增总入口', {}, {
+    page:
+        "import 'package:beecount/providers.dart' as p show repositoryProvider;",
+  }, [
+    'R12'
+  ]);
+  check('条件导出不得转发总入口', {}, {
+    'lib/services/facade.dart':
+        "export 'ok.dart' if (dart.library.io) '../providers.dart';",
+  }, [
+    'R12'
+  ]);
+  check('已有转发也不能新增消费者', {
+    'lib/services/facade.dart': "export '../providers.dart';",
+  }, {
+    'lib/services/facade.dart': "export '../providers.dart';",
+    page: "import '../services/facade.dart';",
+  }, [
+    'R12'
+  ]);
+  check('存量总入口不能掩盖新增的页面依赖', {
+    provider: aggregate,
+  }, {
+    provider: aggregate,
+    'lib/providers.dart': "export 'pages/edit.dart';",
+  }, [
+    'R01',
+    'R01'
+  ]);
+  check(
+      '允许收窄为所属 Provider，其他包同名文件不受影响',
+      {page: aggregate},
+      {
+        page: "import '../providers/database_providers.dart';"
+            "import 'package:other/providers.dart';",
+      },
+      [],
+      removed: 1);
+  check('不能重建第二层总导出文件', {}, {
+    'lib/providers/all_providers.dart': "export 'database_providers.dart';",
+  }, [
+    'PATH'
+  ]);
   check('根导出经聚合文件的条件分支', {}, {
     'lib/providers.dart': "export 'services/all.dart';",
     'lib/services/all.dart':
@@ -129,7 +177,8 @@ void main() {
       ['R01'],
       removed: 1);
   check('同层 part 不会因主库的合法导出误判跨层', {}, {
-    page: "export '../providers.dart' show value; part 'bindings/save.dart';",
+    page:
+        "export '../providers/sync.dart' show value; part 'bindings/save.dart';",
     'lib/pages/bindings/save.dart': "part of '../edit.dart';",
   }, []);
   const tagsEntry = 'lib/modules/tags/tags.dart';
@@ -733,11 +782,11 @@ void _writeRegressionCases(String page) {
   probe('有导入前缀的 Provider', """
     import '../providers.dart' as p;
     void f() {ref.watch(p.databaseProvider).customUpdate(sql);}
-  """);
+  """, ['R04', 'R12']);
   probe('仓储 Provider 前缀别名', """
     import '../providers.dart' as p;
     void f() {ref.read(p.repositoryProvider).db.into(rows);}
-  """);
+  """, ['R04', 'R12']);
   probe('普通对象的同名属性不算 Provider',
       'void f(Cache p) {ref.watch(p.databaseProvider).update(key);}', []);
   probe('表管理器链式过滤后删除', '''

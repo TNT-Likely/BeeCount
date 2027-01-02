@@ -21,6 +21,7 @@ const guidance = {
   'R09': '用户写入保留待推登记。远端回放和完整恢复使用各自的受控入口。',
   'R09?': '核实 recordChanges 的来源，确保用户写入时不会丢失待推登记。',
   'R11': '批量改备注通过 changeNotesProvider 提交，页面不能再调用旧绑定、窄接口或自行逐笔写备注。',
+  'R12': 'providers.dart 只兼容已有调用。请直接导入 lib/providers/ 下提供该能力的文件。',
   'PART': 'part 与主库应在同一层，避免用分文件绕过依赖限制。',
 };
 
@@ -77,6 +78,8 @@ const _standard = {
 final _moduleName = RegExp(r'^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$');
 
 bool _allowedPath(String file) {
+  // 旧的第二层总导出已并入 lib/providers.dart。
+  if (file == 'lib/providers/all_providers.dart') return false;
   final path = file.split('/');
   if (path.length == 2) {
     return const {'app.dart', 'main.dart', 'providers.dart', 'theme.dart'}
@@ -737,6 +740,16 @@ class Scan {
         final crosses = module != null && from != module;
         var rule = _rule(edge.file, to);
         final part = current.kind.startsWith('part');
+        // 单独计数并继续检查导出链。历史总入口不能遮蔽新增的反向依赖。
+        if (!part && to == 'lib/providers.dart') {
+          findings.add((
+            rule: 'R12',
+            file: edge.file,
+            symbol: edge.kind,
+            target: path,
+            line: edge.line
+          ));
+        }
         if (part &&
             (current.file.split('/')[1] != to.split('/').elementAtOrNull(1) ||
                 _module(current.file) != _module(to) ||
