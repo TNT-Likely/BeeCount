@@ -185,40 +185,36 @@ extension SyncEngineApplyExt on SyncEngine {
       }
     }
 
+    Future<(int?, String?)> resolveAccount(String? id, String? name) async {
+      if (isEditorSharedLedger != true) {
+        final local = await _resolveAccountIdBySyncId(id) ??
+            await _resolveAccountId(accountName: name, ledgerId: ledgerIdInt);
+        return (local, null);
+      }
+
+      // 成员账本只引用所有者的账户。交易可能早于镜像到达，保留明确的
+      // syncId；旧版仅有名称时，只接受本账本内唯一匹配的镜像。
+      if (id != null && id.isNotEmpty) return (null, id);
+      if (name == null || name.isEmpty) return (null, null);
+      final matches = await (db.select(db.sharedLedgerAccounts)
+            ..where((a) => a.ledgerSyncId.equals(change.ledgerId))
+            ..where((a) => a.name.equals(name))
+            ..limit(2))
+          .get();
+      return (null, matches.length == 1 ? matches.single.syncId : null);
+    }
+
     final rawAccountId =
         PullBlockField.account._read<String>(payload['accountId']) ??
             (isTransfer
                 ? PullBlockField.account._read<String>(payload['fromAccountId'])
                 : null);
-    int? accountId = await _resolveAccountIdBySyncId(rawAccountId) ??
-        await _resolveAccountId(
-          accountName: accountName,
-          ledgerId: ledgerIdInt,
-        );
-    String? accountSyncIdOverride;
-    if (accountId == null && rawAccountId != null && rawAccountId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.equals(rawAccountId)))
-          .getSingleOrNull();
-      if (shared != null) accountSyncIdOverride = shared.syncId;
-    }
-
     final rawToAccountId =
         PullBlockField.account._read<String>(payload['toAccountId']);
-    int? toAccountId = await _resolveAccountIdBySyncId(rawToAccountId) ??
-        await _resolveAccountId(
-          accountName: toAccountName,
-          ledgerId: ledgerIdInt,
-        );
-    String? toAccountSyncIdOverride;
-    if (toAccountId == null &&
-        rawToAccountId != null &&
-        rawToAccountId.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.equals(rawToAccountId)))
-          .getSingleOrNull();
-      if (shared != null) toAccountSyncIdOverride = shared.syncId;
-    }
+    final (accountId, accountSyncIdOverride) =
+        await resolveAccount(rawAccountId, accountName);
+    final (toAccountId, toAccountSyncIdOverride) =
+        await resolveAccount(rawToAccountId, toAccountName);
 
     // 查 existing 优先走 LookupCache(prime 时已全表加载 transactions 的
     // syncId / id / createdByUserId),消除 10k 条 = 10k 次 SELECT 的 N+1。
