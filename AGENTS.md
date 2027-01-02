@@ -34,6 +34,7 @@ BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与�
 - 页面绑定公开操作，Provider 不引用页面。业务规则与用例按需归入 `lib/modules/`，数据库读写复用 `lib/data/repositories/`。页面不得新增事务或直接写表。
 - 迁移已有写入先验证原行为和失败回滚，再切换入口。禁止为通过检查移除旧事务或快照保护。
 - 提交 App 代码前按 [本地检查](docs/architecture/app-structure.md#本地检查) 准备依赖，运行 `dart tool/architecture/check.dart origin/main`。修复新增违规，说明需要人工复核的提示。
+- 改动财务计算、交易写入、同步或数据库升级时，按[财务回归说明](tool/financial/README.md)运行 `python3 tool/financial/check.py`。先用固定预期或失败注入复现问题，再验证修复后交易、余额和待推记录。变更历史预期须说明业务依据。
 
 ## 账本与记账契约
 
