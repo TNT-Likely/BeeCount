@@ -36,12 +36,12 @@ class _FeedRepository extends LocalRepository {
   }
 
   @override
-  Stream<List<TransactionRowData>> transactionsWithCategoryAll(
+  Stream<List<TransactionRowData>> watchTransactionsWithCategoryAll(
       {int? ledgerId}) async* {
     subscriptions.add(ledgerId!);
     await fullGates[ledgerId]?.future;
     if (failFullSource) throw StateError('Synthetic full-source failure');
-    yield* super.transactionsWithCategoryAll(ledgerId: ledgerId);
+    yield* super.watchTransactionsWithCategoryAll(ledgerId: ledgerId);
   }
 
   @override

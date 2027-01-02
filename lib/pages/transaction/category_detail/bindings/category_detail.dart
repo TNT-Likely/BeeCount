@@ -90,7 +90,7 @@ class CategoryDetailController extends ChangeNotifier {
         unawaited(refreshResources());
       }, onError: _fail);
       _transactions = repository
-          .transactionsWithCategoryAll(ledgerId: ledgerId)
+          .watchTransactionsWithCategoryAll(ledgerId: ledgerId)
           .listen((values) {
         _all = values;
         _rowsReady = true;

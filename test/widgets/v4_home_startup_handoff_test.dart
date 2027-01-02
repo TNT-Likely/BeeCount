@@ -45,10 +45,10 @@ class _StartupRepository extends LocalRepository {
   }
 
   @override
-  Stream<List<TransactionRowData>> transactionsWithCategoryAll(
+  Stream<List<TransactionRowData>> watchTransactionsWithCategoryAll(
       {int? ledgerId}) async* {
     await fullGate?.future;
-    yield* super.transactionsWithCategoryAll(ledgerId: ledgerId);
+    yield* super.watchTransactionsWithCategoryAll(ledgerId: ledgerId);
   }
 }
 

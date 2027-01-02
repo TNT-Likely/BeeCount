@@ -1,4 +1,21 @@
-// 主providers.dart文件 - 统一导出所有providers
-// 为了保持向后兼容性，这里重新导出所有providers
-
-export 'providers/all_providers.dart';
+// 保留已有导入路径。新调用直接导入所属 Provider 文件。
+export 'providers/theme_providers.dart';
+export 'providers/database_providers.dart';
+export 'providers/statistics_providers.dart';
+export 'providers/credit_card_statement_providers.dart';
+export 'providers/currency_providers.dart';
+export 'providers/sync_providers.dart';
+export 'providers/ui_state_providers.dart';
+export 'providers/import_export_providers.dart';
+export 'providers/update_providers.dart';
+export 'providers/reminder_providers.dart';
+export 'providers/language_provider.dart';
+export 'providers/widget_provider.dart';
+export 'providers/tag_providers.dart';
+export 'providers/smart_billing_providers.dart';
+export 'providers/attachment_settings_providers.dart';
+export 'providers/home_summary_providers.dart';
+export 'providers/recording_category_columns_provider.dart';
+export 'providers/github_community_provider.dart';
+export 'providers/voxpop_poll_providers.dart';
+export 'providers/app_update_providers.dart';

@@ -40,7 +40,6 @@
   "lib/pages/budget/budget_edit_page.dart": ["BackButton:1b0f502325f1847e","CircularProgressIndicator:87ed1f3119b954b4"],
   "lib/pages/budget/budget_page.dart": ["BackButton:24bd63fe4e2d4215","CircularProgressIndicator:87ed1f3119b954b4"],
   "lib/pages/budget/overview/bindings/budget_overview.dart": ["TextButton:0c5962970ae46a34"],
-  "lib/pages/budget/widgets/budget_progress_bar.dart": ["LinearProgressIndicator:ae4fac71c509b6fc"],
   "lib/pages/calendar/bindings/calendar_transactions.dart": ["CircularProgressIndicator:87ed1f3119b954b4"],
   "lib/pages/calendar/calendar_page.dart": ["BackButton:24bd63fe4e2d4215","TextButton:b3120202ec734ade","CircularProgressIndicator:87ed1f3119b954b4"],
   "lib/pages/category/category_edit_page.dart": ["BackButton:24bd63fe4e2d4215","CircularProgressIndicator:4787559758217159"],

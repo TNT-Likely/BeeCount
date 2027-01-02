@@ -13,8 +13,7 @@ part of 'sync_engine.dart';
 ///
 /// 注意:extension 名是 **public**(没有 `_` 前缀)——因为方法本身是 public
 /// 且会被外部 caller(beecount_cloud_sync_page.dart)调用,private 扩展
-/// 在 library 外不可见。命名特意避开顶层 `SyncEngineStatus` enum,叫
-/// `SyncEngineHealthChecks` 区分。
+/// 在 library 外不可见。
 extension SyncEngineHealthChecks on SyncEngine {
   /// A ledger sync also uploads this account's global categories, accounts and tags.
   Future<int> _countPendingUploads(int ledgerId) async {

@@ -236,15 +236,6 @@ class LocalRecurringTransactionRepository
   }
 
   @override
-  Stream<List<RecurringTransaction>> watchRecurringTransactionsByLedger(
-      int ledgerId) {
-    return (db.select(db.recurringTransactions)
-          ..where((t) =>
-              (t.ledgerId.equals(ledgerId) & t.cloudHandoffKey.isNull())))
-        .watch();
-  }
-
-  @override
   Future<void> batchInsertRecurringTransactions(
       List<RecurringTransactionsCompanion> items) async {
     await db.batch((batch) {

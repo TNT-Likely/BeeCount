@@ -204,7 +204,7 @@ void main() {
     await binding.takeScreenshot('01-app-parent-recording');
     await tap(keyed('recording-save'));
     final saved = (await repo
-            .transactionsWithCategoryAll(ledgerId: ledger.id)
+            .watchTransactionsWithCategoryAll(ledgerId: ledger.id)
             .map((rows) => rows.where((row) => row.t.note == appNote))
             .firstWhere((rows) => rows.isNotEmpty)
             .timeout(const Duration(seconds: 10)))

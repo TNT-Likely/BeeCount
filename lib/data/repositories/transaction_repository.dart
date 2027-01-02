@@ -82,19 +82,6 @@ abstract class TransactionRepository {
     int? ledgerId,
   });
 
-  /// 获取所有交易记录（带分类信息）- 非 Stream 版本
-  /// [ledgerId] 可选，不传则获取所有账本的交易
-  Stream<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> transactionsWithCategoryAll({
-    int? ledgerId,
-  });
-
   /// 获取最近的交易记录（带分类信息）- 用于预加载
   Future<
       List<

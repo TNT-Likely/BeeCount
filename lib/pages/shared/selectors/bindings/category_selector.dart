@@ -59,7 +59,7 @@ Future<CategorySelectorData> loadCategorySelectorData(
         }
       } else {
         final rows = await repository
-            .transactionsWithCategoryAll(ledgerId: ledgerId)
+            .watchTransactionsWithCategoryAll(ledgerId: ledgerId)
             .first;
         for (final row in rows) {
           final id = row.category?.id;

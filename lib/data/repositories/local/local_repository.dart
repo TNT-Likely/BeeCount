@@ -128,9 +128,6 @@ class LocalRepository extends BaseRepository {
   Future<int> getLedgerCount() => _ledgerRepo.getLedgerCount();
 
   @override
-  Future<int> ledgerCount() => _ledgerRepo.ledgerCount();
-
-  @override
   Future<({int dayCount, int txCount})> getCountsForLedger(
           {required int ledgerId}) =>
       _ledgerRepo.getCountsForLedger(ledgerId: ledgerId);
@@ -901,17 +898,6 @@ class LocalRepository extends BaseRepository {
       return id;
     });
   }
-
-  @override
-  Stream<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> transactionsWithCategoryAll({int? ledgerId}) =>
-      _transactionRepo.transactionsWithCategoryAll(ledgerId: ledgerId);
 
   /// 转发历史备注聚合查询，保持交易数据访问统一由子仓储处理。
   @override
@@ -2827,11 +2813,6 @@ class LocalRepository extends BaseRepository {
   @override
   Stream<List<RecurringTransaction>> watchAllRecurringTransactions() =>
       _recurringTransactionRepo.watchAllRecurringTransactions();
-
-  @override
-  Stream<List<RecurringTransaction>> watchRecurringTransactionsByLedger(
-          int ledgerId) =>
-      _recurringTransactionRepo.watchRecurringTransactionsByLedger(ledgerId);
 
   @override
   Future<void> batchInsertRecurringTransactions(

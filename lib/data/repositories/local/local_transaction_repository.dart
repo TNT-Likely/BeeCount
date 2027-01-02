@@ -788,19 +788,6 @@ class LocalTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Stream<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> transactionsWithCategoryAll({
-    int? ledgerId,
-  }) =>
-      watchTransactionsWithCategoryAll(ledgerId: ledgerId);
-
-  @override
   Future<
       List<
           ({

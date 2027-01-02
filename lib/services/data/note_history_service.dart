@@ -33,10 +33,4 @@ class NoteHistoryService {
       limit: limit,
     );
   }
-
-  /// 保存备注到历史记录（兼容旧代码，实际不再需要）
-  @Deprecated('备注已从数据库交易记录中统计，无需单独保存')
-  static Future<void> saveNote(String note) async {
-    // 空实现，保留接口兼容性
-  }
 }

@@ -84,9 +84,6 @@ class SyncResult {
       'SyncResult(pushed=$pushed, pulled=$pulled, conflicts=$conflicts${error != null ? ', error=$error' : ''})';
 }
 
-/// 同步状态
-enum SyncEngineStatus { idle, pushing, pulling, syncing, error }
-
 enum InitialUploadAction { incremental, create, resume }
 
 /// 核心同步编排器 — 实现 SyncService 接口

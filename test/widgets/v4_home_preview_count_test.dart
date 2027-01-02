@@ -22,10 +22,10 @@ class _CountFeedRepository extends LocalRepository {
   final fullGate = Completer<void>();
 
   @override
-  Stream<List<TransactionRowData>> transactionsWithCategoryAll(
+  Stream<List<TransactionRowData>> watchTransactionsWithCategoryAll(
       {int? ledgerId}) async* {
     if (ledgerId == 1) await fullGate.future;
-    yield* super.transactionsWithCategoryAll(ledgerId: ledgerId);
+    yield* super.watchTransactionsWithCategoryAll(ledgerId: ledgerId);
   }
 }
 

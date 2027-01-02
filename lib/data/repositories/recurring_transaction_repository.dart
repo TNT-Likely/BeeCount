@@ -82,10 +82,6 @@ abstract class RecurringTransactionRepository {
   /// 监听所有周期记账变化
   Stream<List<RecurringTransaction>> watchAllRecurringTransactions();
 
-  /// 监听指定账本的周期记账变化
-  Stream<List<RecurringTransaction>> watchRecurringTransactionsByLedger(
-      int ledgerId);
-
   /// 批量插入周期记账
   Future<void> batchInsertRecurringTransactions(
       List<RecurringTransactionsCompanion> items);

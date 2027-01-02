@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show setEquals;
-import '../../../../app/composition/recording.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
@@ -100,16 +99,6 @@ class TransactionBatchBinding {
         update: (transaction) => repo.updateTransactionTags(
             transactionId: transaction.id, tagIds: ids.toList()));
   }
-
-  // 供迁移前的财务回归直接复核同一实现。新调用统一使用 changeNotesProvider。
-  @Deprecated('Use changeNotesProvider')
-  Future<int> replaceNotes({
-    required int ledgerId,
-    required Iterable<int> transactionIds,
-    required String note,
-  }) =>
-      bindChangeNotes(repository)(
-          ledgerId: ledgerId, transactionIds: transactionIds, note: note);
 
   Future<int> changeCategory({
     required int ledgerId,
