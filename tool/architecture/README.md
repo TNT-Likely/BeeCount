@@ -2,7 +2,7 @@
 
 每次 PR 都扫描目标提交和合并候选的完整 `lib/`，**只对新增的违规项作出判定**。修一处旧问题后，下次比较自然收紧。无需维护一份会越写越长的历史豁免表。
 
-要决定代码放在哪里，先看[目录与依赖约束](../../docs/architecture/app-structure.md)。排查误报、漏报或新增规则时，从本文和 [rules.dart](rules.dart) 开始。
+要决定代码放在哪里，先看[目录与依赖约束](../../docs/architecture/app-structure.md)。想从源码追到 CI 结果，读 [check.dart 与 rules.dart 实现详解](implementation.md)。里面有真实调用、逐步推演和可复制的临时仓库实验。
 
 ## 一分钟复现
 
