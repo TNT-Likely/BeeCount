@@ -176,9 +176,126 @@ void main() {
     });
   });
 
+  group('recordLedgerChanges 批量登记', () {
+    const tx = LedgerChange(
+        entityType: 'transaction',
+        entityId: 1,
+        entitySyncId: 'shared-id',
+        action: 'update');
+
+    test('不同实体可复用同步 ID，保留各自的动作、顺序和原有补丁', () async {
+      const batch = [
+        LedgerChange(
+            entityType: 'budget',
+            entityId: 2,
+            entitySyncId: 'shared-id',
+            action: 'create'),
+        tx,
+        LedgerChange(
+            entityType: 'ledger',
+            entityId: 5,
+            entitySyncId: 'ledger-5',
+            action: 'update',
+            payloadJson: '{"monthStartDay":17}'),
+        LedgerChange(
+            entityType: 'budget',
+            entityId: 2,
+            entitySyncId: 'shared-id',
+            action: 'delete'),
+      ];
+      await tracker.recordLedgerChanges(ledgerId: 5, changes: batch);
+      final rows = await tracker.getUnpushedChangesForLedger(5);
+      expect(
+          rows.map((c) => (
+                c.entityType,
+                c.entityId,
+                c.entitySyncId,
+                c.action,
+                c.payloadJson
+              )),
+          batch.map((c) => (
+                c.entityType,
+                c.entityId,
+                c.entitySyncId,
+                c.action,
+                c.payloadJson
+              )));
+      expect(rows.map((c) => c.operationId), everyElement(isNotEmpty));
+      expect(rows.map((c) => c.operationId).toSet(), hasLength(batch.length));
+      expect(await tracker.getUnpushedChangesForLedger(0), isEmpty);
+    });
+
+    test('时钟回拨时同一实体在块内、跨块及后续单笔写入的版本递增', () async {
+      const future = 4102444800000000;
+      await db.customStatement('''
+        INSERT INTO local_changes(entity_type, entity_id, entity_sync_id,
+          ledger_id, action, write_micros, pushed_at)
+        VALUES ('transaction', 1, 'shared-id', 5, 'create', ?, 1)
+      ''', [future]);
+      await tracker.recordLedgerChanges(ledgerId: 5, changes: [
+        const LedgerChange(
+            entityType: 'budget',
+            entityId: 1,
+            entitySyncId: 'shared-id',
+            action: 'update'),
+        ...List.filled(401, tx),
+      ]);
+      await tracker.recordLedgerChange(
+          entityType: tx.entityType,
+          entityId: tx.entityId,
+          entitySyncId: tx.entitySyncId,
+          ledgerId: 5,
+          action: 'delete');
+      final rows = await tracker.getUnpushedChangesForLedger(5);
+      expect(rows.first.writeMicros, lessThan(future));
+      expect(rows.skip(1).map((c) => c.writeMicros),
+          List.generate(402, (i) => future + i + 1));
+    });
+
+    test('空批次不写，拒绝无效账本、全局实体、空身份和未知动作', () async {
+      await tracker.recordLedgerChanges(ledgerId: 5, changes: []);
+      await expectLater(tracker.recordLedgerChanges(ledgerId: 0, changes: [tx]),
+          throwsArgumentError);
+      for (final (type, syncId, action) in [
+        ('account', 'acc', 'update'),
+        ('transaction', ' ', 'update'),
+        ('transaction', 'x', 'typo'),
+      ]) {
+        final invalid = LedgerChange(
+            entityType: type,
+            entityId: 2,
+            entitySyncId: syncId,
+            action: action);
+        await expectLater(
+            tracker.recordLedgerChanges(ledgerId: 5, changes: [tx, invalid]),
+            throwsArgumentError);
+      }
+      expect(await tracker.getUnpushedChanges(), isEmpty);
+    });
+
+    test('独立批次缺少任一登记时回滚本批，保留之前的待推', () async {
+      await tracker.recordLedgerChanges(ledgerId: 5, changes: [tx]);
+      final before = await tracker.getUnpushedChanges();
+      await db.customStatement('''
+        CREATE TRIGGER skip_budget BEFORE INSERT ON local_changes
+        WHEN NEW.entity_type = 'budget' BEGIN SELECT RAISE(IGNORE); END
+      ''');
+      await expectLater(
+          tracker.recordLedgerChanges(ledgerId: 5, changes: const [
+            tx,
+            LedgerChange(
+                entityType: 'budget',
+                entityId: 2,
+                entitySyncId: 'b',
+                action: 'update'),
+          ]),
+          throwsStateError);
+      expect(await tracker.getUnpushedChanges(), before);
+    });
+  });
+
   group('综合:多账本场景下 user-global 变更被所有账本的 sync 链可见', () {
-    test('在任一具体账本触发 sync 时,user-global 变更应通过 getUnpushed(0) 一起带出',
-        () async {
+    test('在任一具体账本触发 sync 时,user-global 变更应通过 getUnpushed(0) 一起带出', () async {
       // 模拟真实场景:用户在 mobile 重命名 account(user-global 变更)+
       // 当前账本 5 又改了一笔交易(ledger-scoped 变更)。
       await tracker.recordUserGlobalChange(

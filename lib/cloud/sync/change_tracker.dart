@@ -9,6 +9,23 @@ import 'entity_serializer.dart';
 import 'transaction_sync_payload.dart';
 import '../../services/system/logger_service.dart';
 
+/// 账本内的一次变更。调用方按原入口提供已有字段补丁，省略时沿用整笔同步。
+final class LedgerChange {
+  const LedgerChange({
+    required this.entityType,
+    required this.entityId,
+    required this.entitySyncId,
+    required this.action,
+    this.payloadJson,
+  });
+
+  final String entityType;
+  final int entityId;
+  final String entitySyncId;
+  final String action;
+  final String? payloadJson;
+}
+
 /// 本地变更追踪器。在 Repository 层捕获写操作,记录到 local_changes 表,
 /// 同步引擎读取未推送的变更并上传到服务端。
 ///
@@ -24,10 +41,9 @@ import '../../services/system/logger_service.dart';
 ///   变更挂在具体账本上,对应 `ledgerId = 具体账本 id`。只有用户同步这个
 ///   账本时 `getUnpushedChangesForLedger(ledger.id)` 才会把它推出去。
 ///
-/// 为强制契约,**调用方不要直接调 `recordChange`**(私有内部方法),用下面
-/// 两个强类型入口:
-///   - [recordUserGlobalChange] — 自动挂 ledgerId=0
-///   - [recordLedgerChange] — 必须传 ledgerId(非零)
+/// 按作用域登记变更：
+///   - [recordUserGlobalChange] 自动使用 ledgerId=0。
+///   - [recordLedgerChange] 和 [recordLedgerChanges] 使用指定的非零账本。
 ///
 /// 契约破坏的典型后果:account rename 被记到 `account.ledgerId`(不是 0),
 /// 当前同步的账本跟 account.ledgerId 不一致时,`_push()` 两个查询都漏这条
@@ -108,6 +124,83 @@ class ChangeTracker {
     );
   }
 
+  /// 同一账本的批量登记。按输入顺序保留每次操作的身份、时间和原有补丁。
+  /// 调用方在修改业务数据的事务中调用，任一登记失败时一起回滚。
+  Future<void> recordLedgerChanges({
+    required int ledgerId,
+    required Iterable<LedgerChange> changes,
+  }) async {
+    if (ledgerId <= 0) throw ArgumentError.value(ledgerId, 'ledgerId');
+    final entries = changes.toList(growable: false);
+    if (entries.isEmpty) return;
+    for (final entry in entries) {
+      if (entry.entityType.isEmpty ||
+          entry.entityType != entry.entityType.trim() ||
+          _userGlobalEntityTypes.contains(entry.entityType) ||
+          entry.entitySyncId.trim().isEmpty ||
+          !const {'create', 'update', 'delete'}.contains(entry.action)) {
+        throw ArgumentError('Invalid ledger change');
+      }
+    }
+
+    final table = db.localChanges;
+    await db.transaction(() async {
+      final maxId = table.id.max();
+      final before =
+          await (db.selectOnly(table)..addColumns([maxId])).getSingle();
+      final previousId = before.read(maxId) ?? 0;
+      final operations = <String>[];
+      for (final chunk in entries.slices(400)) {
+        // 和单笔登记使用相同的实体键。历史包括已推送记录及前一分块的新写入。
+        final types = chunk.map((e) => e.entityType).toSet();
+        final syncIds = chunk.map((e) => e.entitySyncId).toSet();
+        final latest = db.selectOnly(table)
+          ..addColumns([maxId])
+          ..where(table.entityType.isIn(types) &
+              table.entitySyncId.isIn(syncIds) &
+              table.writeMicros.isNotNull())
+          ..groupBy([table.entityType, table.entitySyncId]);
+        final rows = await (db.selectOnly(table)
+              ..addColumns(
+                  [table.entityType, table.entitySyncId, table.writeMicros])
+              ..where(table.id.isInQuery(latest)))
+            .get();
+        final previous = {
+          for (final row in rows)
+            (row.read(table.entityType)!, row.read(table.entitySyncId)!):
+                row.read(table.writeMicros)!,
+        };
+        await db.batch((batch) {
+          for (final entry in chunk) {
+            final key = (entry.entityType, entry.entitySyncId);
+            final change = _newChange(
+              entityType: entry.entityType,
+              entityId: entry.entityId,
+              entitySyncId: entry.entitySyncId,
+              ledgerId: ledgerId,
+              action: entry.action,
+              payloadJson: entry.payloadJson,
+              last: previous[key] ?? 0,
+            );
+            previous[key] = change.writeMicros.value!;
+            operations.add(change.operationId.value!);
+            batch.insert(table, change);
+          }
+        });
+      }
+      // Drift batch 不返回逐笔结果。检查本次追加的操作，静默漏写也必须失败。
+      final added = await (db.selectOnly(table)
+            ..addColumns([table.operationId])
+            ..where(table.id.isBiggerThanValue(previousId))
+            ..orderBy([d.OrderingTerm.asc(table.id)]))
+          .map((row) => row.read(table.operationId))
+          .get();
+      if (!const ListEquality<String?>().equals(operations, added)) {
+        throw StateError('Incomplete ledger change registration');
+      }
+    });
+  }
+
   /// Save exactly the fields this edit changed. Older Cloud versions receive
   /// the accompanying full row; newer ones can preserve independent Web edits.
   Future<void> recordTransactionEdit(
@@ -179,71 +272,6 @@ class ChangeTracker {
         ledgerId: tx.ledgerId,
         action: 'update',
         payloadJson: jsonEncode({'attachments': attachments}));
-  }
-
-  /// 按选择顺序登记已核验的交易。和单笔编辑一样只声明备注变更，
-  /// 允许另一端的金额等独立修改参与合并，显式 null 表示清空。
-  Future<void> recordTransactionNoteUpdates({
-    required int ledgerId,
-    required Map<int, String> syncIdsById,
-    required String? note,
-  }) async {
-    if (syncIdsById.isEmpty) return;
-    assert(ledgerId > 0, 'Transaction updates require a ledger');
-    assert(syncIdsById.values.every((id) => id.trim().isNotEmpty));
-    assert(syncIdsById.values.toSet().length == syncIdsById.length);
-    final patch = jsonEncode({'note': note});
-    final entries = syncIdsById.entries.toList(growable: false);
-    final changes = db.localChanges;
-    await db.transaction(() async {
-      final maxId = changes.id.max();
-      final before =
-          await (db.selectOnly(changes)..addColumns([maxId])).getSingle();
-      final previousId = before.read(maxId) ?? 0;
-      final operations = <String>[];
-      for (final chunk in entries.slices(400)) {
-        // 与单笔一样按 id 取最后一条有写入时间的记录，包括已推送的记录。
-        final latest = db.selectOnly(changes)
-          ..addColumns([maxId])
-          ..where(changes.entityType.equals('transaction') &
-              changes.entitySyncId.isIn(chunk.map((e) => e.value)) &
-              changes.writeMicros.isNotNull())
-          ..groupBy([changes.entitySyncId]);
-        final rows = await (db.selectOnly(changes)
-              ..addColumns([changes.entitySyncId, changes.writeMicros])
-              ..where(changes.id.isInQuery(latest)))
-            .get();
-        final previous = {
-          for (final row in rows)
-            row.read(changes.entitySyncId)!: row.read(changes.writeMicros)!,
-        };
-        await db.batch((batch) {
-          for (final entry in chunk) {
-            final change = _newChange(
-              entityType: 'transaction',
-              entityId: entry.key,
-              entitySyncId: entry.value,
-              ledgerId: ledgerId,
-              action: 'update',
-              payloadJson: patch,
-              last: previous[entry.value] ?? 0,
-            );
-            operations.add(change.operationId.value!);
-            batch.insert(changes, change);
-          }
-        });
-      }
-      // Drift batch 不返回逐笔结果。只查本次事务新增行，防止静默跳过登记。
-      final added = await (db.selectOnly(changes)
-            ..addColumns([changes.operationId])
-            ..where(changes.id.isBiggerThanValue(previousId))
-            ..orderBy([d.OrderingTerm.asc(changes.id)]))
-          .map((row) => row.read(changes.operationId))
-          .get();
-      if (!const ListEquality<String?>().equals(operations, added)) {
-        throw StateError('Incomplete transaction change registration');
-      }
-    });
   }
 
   LocalChangesCompanion _newChange({

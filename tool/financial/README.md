@@ -54,7 +54,11 @@ TZ=UTC python3 tool/financial/check.py
 
 ### 局部编辑与增量同步相遇时
 
-- [待推合并](../../test/cloud/sync/sync_outbox_test.dart)先拉取金额 15 的交易，在本地修改或清空备注，再拉取另一端变更后的金额 45 和折算 321.75。推送只声明修改备注，同时验证发送内容、应答后的本地快照和队列。
+[重构前先固定原入口的行为](../../docs/architecture/app-structure.md#重构与行为变更)。普通交易同步沿用实体级 LWW，接收哪次写入和这次写入包含哪些字段是两个独立问题。用[实际待推队列与模拟回执](../../test/cloud/sync/sync_outbox_test.dart)分别核对。
+
+- `updateTransactionFields` 只修改本地指定列，仍登记整笔更新。队列的 `payloadJson` 为空，推送不带 `changed_fields`。输入相同值也沿用原有登记行为。完整编辑的 `recordTransactionEdit` 保留字段差异，附件和标签等已有专用协议不变。
+- 先拉取金额 15、折算 107.25 的交易。本地修改或清空备注，待推期间收到金额 45、折算 321.75 的远端版本。请求携带 15、107.25 和本地备注。模拟服务端接受时保留本地整笔，返回冲突及远端胜者时采用 45、321.75 和远端原备注。两路均核对待推已结清。这里验证客户端行为，服务端的时钟判定需独立验证。
+- 搜索页批量改备注与原来的逐笔局部编辑运行同一组同步断言。业务入口在仓储内校验归属和权限，[通用批量登记](../../lib/cloud/sync/change_tracker.dart)只接收同一账本的操作序列，不判断备注或分类。每次操作有独立 ID。已有补丁原样传递，省略时保持整笔同步。[登记契约](../../test/cloud/sync/change_tracker_test.dart)覆盖混合实体、全局实体误入、时钟回拨、分块顺序和静默漏写。
 - [增量回放](../../test/cloud/sync/sync_engine_e2e_test.dart)把同一交易标识分别用于个人和共享账本。更新、删除、已有本地待推或缓存命中重复身份时均阻断该页，保留游标、原交易、标签和附件。旧版数字账本键只允许匹配没有同步身份的本地账本。
 - [共享交易](../../test/cloud/sync/financial_replay_test.dart)分别交换角色、镜像和账户的到达先后，核对转出与转入账户。账本和交易在同次提交更新时，[订阅读取](../../test/repositories/transaction_join_batch_read_test.dart)必须丢弃较早的查询结果。
 

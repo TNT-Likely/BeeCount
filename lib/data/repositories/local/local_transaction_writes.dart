@@ -67,10 +67,15 @@ final class _LocalTransactionWrites implements TransactionNoteWriter {
         }
       }
       if (tracker != null) {
-        await tracker.recordTransactionNoteUpdates(
-          note: note,
+        // 与原来的逐笔 updateTransactionFields 一致，登记整笔更新。
+        await tracker.recordLedgerChanges(
           ledgerId: ledgerId,
-          syncIdsById: {for (final id in ids) id: syncIds[id]!},
+          changes: ids.map((id) => LedgerChange(
+                entityType: 'transaction',
+                entityId: id,
+                entitySyncId: syncIds[id]!,
+                action: 'update',
+              )),
         );
       }
       if (!identical(tracker, _repo.changeTracker)) {

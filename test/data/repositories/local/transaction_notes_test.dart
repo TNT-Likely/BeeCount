@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:beecount/cloud/sync/change_tracker.dart';
@@ -260,8 +259,8 @@ void main() {
               c.payloadJson
             )),
         [
-          ('transaction', 2, 'two', 1, 'update', jsonEncode({'note': '新备注'})),
-          ('transaction', 1, 'one', 1, 'update', jsonEncode({'note': '新备注'})),
+          ('transaction', 2, 'two', 1, 'update', null),
+          ('transaction', 1, 'one', 1, 'update', null),
         ]);
     expect(pending.first.writeMicros, greaterThan(future));
     expect(pending.last.writeMicros, inExclusiveRange(0, future));

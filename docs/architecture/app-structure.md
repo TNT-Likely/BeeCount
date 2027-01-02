@@ -30,7 +30,7 @@
 | 选择与确认 | [搜索页](../../lib/pages/transaction/search_page.dart)保存这次选中的 ID。取消不写，确认时校验选中的账本和仓储仍属于当前页面。提交后按原作用域刷新并唤醒同步，页面离开只影响提示与选择状态 |
 | 取得操作 | [Provider](../../lib/providers/recording/change_notes_provider.dart)观察当前仓储，由[装配函数](../../lib/app/composition/recording.dart)只取备注写入能力。切换仓储重新装配，缺少实现时拒绝，不回退到默认数据库 |
 | 输入和结果 | 通过 [recording.dart](../../lib/modules/recording/recording.dart) 公开 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)。一次去重、保留顺序、空集合不访问数据库。提交空白代表清空，整批完成才返回笔数 |
-| 提交和追踪 | [窄接口](../../lib/data/repositories/transaction_note_writer.dart)只接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_transaction_writes.dart)先检查权限、全部归属与必要同步身份，再分块更新。开启追踪时在同一外层事务内按选择顺序[登记备注变更](../../lib/cloud/sync/change_tracker.dart)，只声明 `note`，保留其他端改动的金额 |
+| 提交和追踪 | [窄接口](../../lib/data/repositories/transaction_note_writer.dart)只接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_transaction_writes.dart)先检查权限、全部归属与必要同步身份，再分块更新。开启追踪时在同一外层事务内按选择顺序调用通用的 [recordLedgerChanges](../../lib/cloud/sync/change_tracker.dart)。本地只写备注，同步仍逐笔登记原有的整笔更新，不传字段补丁 |
 
 旧的 `TransactionBatchBinding.replaceNotes` 只转发给同一个用例，供目标分支原有财务测试验证候选实现。当前测试和页面都已迁走，等基准分支也切到新入口后即可删除转发。分类、标签保留原事务和快照校验。每次迁移都应像[本例的测试](../../tool/financial/README.md)一样，先固定行为，再迁移调用，并用反例防止重新引入旧写法。
 
@@ -80,3 +80,11 @@ dart tool/architecture/check.dart origin/main
 2. 修改旧写入流程时先用回归用例保护原有行为。已有外层事务、快照、身份复核、重试和草稿保护须保留，直到替代入口证明等价。禁止为消除告警直接删事务。
 3. 在同一业务迭代中迁移一条完整操作，切换调用后收紧对应约束。保留必要的兼容调用，最后一个消费者和相关测试迁走后才删除旧入口。
 4. 改动说明列出新增入口和依赖、消除的旧调用、实际执行的测试及无法自动判定的部分。涉及放宽规则、修改扫描范围或重定义历史预期时单独说明并审查。
+
+## 重构与行为变更
+
+**架构迁移和性能优化默认保持原入口的业务结果与同步协议。** 每次先找出用户实际走的入口，用同一组输入验证改动前后的结果。相邻入口可能有不同约定。例如交易局部编辑按整笔登记，完整编辑会记录变动字段。仅凭两个入口结果不同，无法认定其中一个有缺陷。
+
+1. **固定基线。** 对照目标提交、既有测试和产品约定。写入路径至少核对本地结果、待推内容与顺序、实际请求及失败回滚。涉及同步时还要验证冲突双方分别胜出后的结果。示例见[财务回归](../../tool/financial/README.md#局部编辑与增量同步相遇时)。
+2. **区分优化与策略。** 批量写入可以减少查询和保存点，仍须保留每笔操作的身份、顺序、重试与确认语义。新增用例优先复用通用登记能力，业务校验由用例和仓储负责。
+3. **把疑似缺陷单列。** 记录复现步骤、原结果、期望结果及依据。经确认的行为变更单独提交并补回归。依据不足时保留原行为，避免把推断写成新的 CI 预期。PR 分开说明保持不变的行为与有意改变的行为。
