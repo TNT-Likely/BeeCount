@@ -46,10 +46,10 @@ dart tool/architecture/check.dart origin/main
 | [规则](../../tool/architecture/rules.dart) | 新增时的处理 |
 |---|---|
 | `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径 |
-| `R01`、`PART` | 拦截 Provider 反向引用页面、跨层拆分 `part`。检查条件导入及聚合导出 |
+| `R01`、`PART` | 拦截 Provider 反向引用页面、跨层或跨模块内部职责拆分 `part`。检查条件导入及聚合导出的可见范围，也覆盖同步与 AI 任务目录中已登记的 Provider 文件 |
 | `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart` |
 | `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储，仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
-| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。追踪外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
+| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。检查 Drift 管理器写入和 `customWriteReturning`。追踪类字段、外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
 | `R03?`、`R04?` | 仅提示。页面导入 `db.dart` 可能只使用生成类型，调用 `transaction` 也可能是同名方法。核对实际类型、用途和调用链 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

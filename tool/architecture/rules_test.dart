@@ -85,6 +85,47 @@ void main() {
   }, [
     'R01'
   ]);
+  check('旧数据库类型提示后继续核验新增具体实现', {
+    page: "import '../data/db.dart';",
+  }, {
+    page: "import '../data/db.dart';",
+    'lib/data/db.dart':
+        "export 'repositories/local/local_tag_repository.dart';",
+  }, [
+    'R03'
+  ]);
+  for (final file in [
+    'lib/cloud/sync/sync_providers.dart',
+    'lib/services/ai/task_center/ai_task_providers.dart'
+  ]) {
+    check('独立 Provider 入口 $file', {}, {
+      file: "import 'package:beecount/pages/edit.dart';",
+    }, [
+      'R01'
+    ]);
+  }
+  const bridge = 'lib/services/bridge.dart';
+  const entry = "import '../services/bridge.dart';";
+  check(
+      '扩大中间导出的可见范围',
+      {provider: entry, bridge: "export '../pages/edit.dart' show oldValue;"},
+      {
+        provider: entry,
+        bridge: "export '../pages/edit.dart' show oldValue, newValue;"
+      },
+      ['R01'],
+      removed: 1);
+  check('同层 part 不会因主库的合法导出误判跨层', {}, {
+    page: "export '../providers.dart' show value; part 'bindings/save.dart';",
+    'lib/pages/bindings/save.dart': "part of '../edit.dart';",
+  }, []);
+  check('具名 part of 不能把领域规则并入用例库', {}, {
+    'lib/modules/tags/application/save.dart':
+        "library tags; part '../domain/value.dart';",
+    'lib/modules/tags/domain/value.dart': 'part of tags;',
+  }, [
+    'PART'
+  ]);
   check('递归导出终止', {}, {
     provider: "import '../services/a.dart';",
     'lib/services/a.dart': "export 'b.dart';",
@@ -221,6 +262,7 @@ void main() {
     page: 'void f() { final cache = readCache(); cache.update(value); }',
   }, []);
   _databaseScopeCases(page);
+  _writeRegressionCases(page);
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
       removed: 1);
@@ -359,4 +401,115 @@ void _databaseScopeCases(String page) {
     try { saveDraft(); } catch (store) { store.delete(key); }
     store.into(rows);
   ''', ['R04']);
+}
+
+void _writeRegressionCases(String page) {
+  void probe(String name, String source, [List<String> rules = const ['R04']]) {
+    check(name, {}, {page: source}, rules.toList());
+  }
+
+  probe('自定义 SQL 返回写入行',
+      'void f() {ref.read(databaseProvider).customWriteReturning(sql);}');
+  probe('有导入前缀的 Provider', """
+    import '../providers.dart' as p;
+    void f() {ref.watch(p.databaseProvider).customUpdate(sql);}
+  """);
+  probe('仓储 Provider 前缀别名', """
+    import '../providers.dart' as p;
+    void f() {ref.read(p.repositoryProvider).db.into(rows);}
+  """);
+  probe('普通对象的同名属性不算 Provider',
+      'void f(Cache p) {ref.watch(p.databaseProvider).update(key);}', []);
+  probe('表管理器链式过滤后删除', '''
+    void f() {
+      ref.read(databaseProvider).managers.transactions.filter((t) => t.id.equals(1)).delete();
+    }
+  ''');
+  probe('表管理器别名与写入', '''
+    void f(BeeDatabase db) {
+      final accounts = db.managers.accounts;
+      accounts.createReturning(fn);
+      accounts.filter(fn).limit(1).update(fn);
+      accounts.bulkReplace(rows);
+    }
+  ''', ['R04', 'R04', 'R04']);
+  probe('表管理器只读和同名缓存不误报', '''
+    void f(BeeDatabase db, Cache cache) {
+      db.managers.accounts.filter(fn).get();
+      cache.managers.accounts.delete();
+    }
+  ''', []);
+  probe('方法后的仓储字段与 this 引用', '''
+    class Page {
+      void save() {
+        final repo = this.repository;
+        repo.db.customStatement(sql);
+        repository.db.delete(rows);
+      }
+      final BaseRepository repository;
+    }
+  ''', ['R04', 'R04']);
+  probe('后声明的 getter 保留仓储类型', """
+    class Page {
+      void save() {this.repository.db.delete(rows);}
+      BaseRepository get repository => load();
+    }
+  """);
+  probe('this 引用字段且局部参数同名', '''
+    class Page {
+      void save(Map store) {
+        this.store.update(rows);
+        store.update(key, change);
+      }
+      final BeeDatabase store;
+    }
+  ''');
+  probe('后声明的普通字段遮蔽外层仓储', '''
+    final BaseRepository repo = load();
+    class Page {
+      void save() {repo.db.update(key, change);}
+      final Cache repo;
+    }
+  ''', []);
+  probe('函数类型中的参数不能覆盖数据库', '''
+    void save(BeeDatabase store, void Function(int store) cb) {store.customStatement(sql);}
+  ''');
+  probe('回调签名中的数据库参数不能污染外层 Map', '''
+    void save(Map store, void cb(BeeDatabase store)) {store.update(key, fn);}
+  ''', []);
+  probe('if case 变量只遮蔽命中分支', '''
+    void save(BeeDatabase store) {
+      if (v case Map<String, int> store) {store.update(key, fn);}
+      else {store.delete(rows);}
+      store.customStatement(sql);
+    }
+  ''', ['R04', 'R04']);
+  probe('模式中声明的数据库只在该分支可见', '''
+    void save(Map store) {
+      if (v case BeeDatabase store) {store.update(rows);}
+      else {store.update(key, fn);}
+    }
+  ''');
+  const helper = 'void _persist(store, {sql}) {store.customStatement(sql);}';
+  probe('位置参数在具名参数之后', '$helper void save() {_persist(sql: sql, repo.db);}');
+  probe('同名类方法遮蔽顶层函数', '''
+    $helper
+    class Page {
+      void save() {_persist(repo.db);}
+      void _persist(store) {}
+    }
+  ''', []);
+  probe('同名局部函数遮蔽顶层函数', '''
+    $helper
+    void save() {void _persist(store) {} _persist(repo.db);}
+  ''', []);
+  const write = 'repo.db.customStatement(sql)';
+  for (final (label, source) in [
+    ('命名构造函数', 'class Entry { Entry.edit() { $write; } }'),
+    ('顶层回调变量', 'final edit = () => $write;'),
+  ]) {
+    check('更换$label需重新核验', {page: source},
+        {page: source.replaceFirst('edit', 'create')}, ['R04'],
+        removed: 1);
+  }
 }

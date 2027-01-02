@@ -1,8 +1,8 @@
 # 从一笔页面事务读懂架构检查器
 
-[运行与排障](README.md) · [目录与依赖约束](../../docs/architecture/app-structure.md) · [命令入口](check.dart#L131) · [规则入口](rules.dart#L345)
+[运行与排障](README.md) · [目录与依赖约束](../../docs/architecture/app-structure.md) · [命令入口](check.dart#L131) · [规则入口](rules.dart#L445)
 
-搜索页的 [`applyTags`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L42) 和 [`_edit`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L176) 都会调用 `repo.db.transaction(run)`。两处都能被识别为 R04。为什么改一行注释能通过，复制一行事务会失败，把 `_edit` 改名也可能失败？
+搜索页的 [`applyTags`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L42) 和 [`_edit`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L131) 都会调用 `repo.db.transaction(run)`。两处都能被识别为 R04。为什么改一行注释能通过，复制一行事务会失败，把 `_edit` 改名也可能失败？
 
 答案在两次扫描之间。**每个版本都独立生成一份完整的发现记录。只有候选中多出来的记录才会进入本次判定。** 本文先走一遍主程序，再追踪两种记录如何生成，最后用一个临时仓库复现。
 
@@ -68,7 +68,7 @@ sequenceDiagram
 
 ## 2. 文件内容怎样变成 Finding
 
-[`Scan.read`](rules.dart#L351) 在一个文件中做三件事。先按路径检查归属，然后用 `analyzer.parseString` 构造语法树，最后收集依赖指令。页面还会走一次调用分析。语法解析失败会中断检查。注释和字符串中的 `db.transaction(...)` 不会变成方法调用。
+[`Scan.read`](rules.dart#L451) 在一个文件中做三件事。先按路径检查归属，然后用 `analyzer.parseString` 构造语法树，最后收集依赖指令。页面还会走一次调用分析。语法解析失败会中断检查。注释和字符串中的 `db.transaction(...)` 不会变成方法调用。
 
 [`Edge` 和 `Finding`](rules.dart#L20) 都是 Dart 记录。前者描述一条引用，后者描述一次命中。合法引用也要先记下来，因为下游文件可能重新导出不允许的依赖。
 
@@ -94,19 +94,19 @@ flowchart LR
 
 1. [`_resolve`](rules.dart#L85) 将 `../pages/edit.dart` 和 `package:beecount/pages/edit.dart` 统一成 `lib/pages/edit.dart`。外部包保留包名，避免把其他库的 `pages/` 当成 App 页面。
 2. `read` 在 `_links` 里保存全部边，在 `_outgoing` 里按源文件分组。条件导入与导出的默认路径、备用分支都会记录。`show` 和 `hide` 进入 `kind`，改别名 `as` 不改变依赖身份。带 URI 的 `part` 和 `part of` 也进入图。
-3. [`Scan.check`](rules.dart#L392) 从每条边出发，始终把最初的源文件交给 [`_rule(from, to)`](rules.dart#L111)。Provider 引用聚合文件本身合法。继续走到页面时，源文件仍是 Provider，于是得到 R01。报告位置指向旧的导入行，目标显示 `lib/services/all.dart → lib/pages/edit.dart`。排查时要看新改的导出。
-4. 每条起始边都有自己的 `seen`，避免遇到循环导出时无限递归。同一路径命中规则就停止向下追，其他分支仍然检查。普通依赖只继续跟随导出。若聚合文件只在内部 `import` 页面，外层 Provider 不会因此获得同一条 R01。
+3. [`Scan.check`](rules.dart#L492) 从每条边出发，始终把最初的源文件交给 [`_rule(from, to)`](rules.dart#L116)。Provider 引用聚合文件本身合法。继续走到页面时，源文件仍是 Provider，于是得到 R01。报告位置指向旧的导入行，目标显示 `lib/services/all.dart → export lib/pages/edit.dart`。排查时要看新改的导出。
+4. 每条起始边都有自己的 `seen`，避免遇到循环导出时无限递归。阻断规则命中后停止该分支。遇到 R03? 提示仍继续追踪，防止数据库类型文件再导出具体仓储。间接引用的历史身份保留沿途声明的可见范围。普通依赖只继续跟随导出。若聚合文件只在内部 `import` 页面，外层 Provider 不会因此获得同一条 R01。
 
 还有两个重要的停止或继续条件。
 
 - 跨模块到达合法公开入口时停止，入口自己的导出另行检查。外部深引其他模块的内部文件会触发 R07。领域文件更严格，只允许本域 `domain/` 与 [六个 Dart 标准库](rules.dart#L61)，越界优先报 R02。
-- 业务模块引用仓储接口时，继续检查仓储的导入等所有边。接口再引入 `db.dart`、Drift 或本地实现可能触发 R03。普通页面导入 `db.dart` 也可能只用生成的值类型，单独记作 R03?。跨顶层或跨模块的分文件若没有命中更具体的规则，才补记 PART。
+- 业务模块引用仓储接口时，继续检查仓储的导入等所有边。接口再引入 `db.dart`、Drift 或本地实现可能触发 R03。普通页面导入 `db.dart` 也可能只用生成的值类型，单独记作 R03?。PART 只核对主库与分文件之间的直接关系，禁止跨层、跨模块或把领域文件拆到用例库。主库路径上的普通导出不继承分文件约束。
 
 这里没有求解所有符号实际可见性。即使 `show` 限制了名称，依赖路径仍会参与判断。
 
 ## 3. 怎样辨认页面里的数据库调用
 
-[`_PageCalls`](rules.dart#L138) 只访问 `lib/pages/` 的语法树。它根据局部声明和表达式推断来源，不启动 Flutter、不连接数据库，也没有加载整个 App 做类型解析。
+[`_PageCalls`](rules.dart#L143) 只访问 `lib/pages/` 的语法树。它根据局部声明和表达式推断来源，不启动 Flutter、不连接数据库，也没有加载整个 App 做类型解析。
 
 以下是搜索页调用的简化片段。读代码时可以跟着右侧注释看每一步的结果。
 
@@ -119,10 +119,11 @@ return repo is LocalRepository
     : run();
 ```
 
-[`_origin`](rules.dart#L185) 会先去掉外层括号和非空断言，再按表达式形式识别来源。上例的依据是字段类型和初始化别名。检查器没有证明运行时一定走到条件的真分支。
+[`_origin`](rules.dart#L196) 会先去掉外层括号和非空断言，再按表达式形式识别来源。类字段先统一登记，方法在字段前声明、使用 `this.repository` 或导入前缀都能识别。函数类型内部的参数不参与外层变量绑定。检查器没有证明运行时一定走到条件的真分支。
 
 | 来源 | 典型依据 |
 |---|---|
+| `manager` | 数据库的 `.managers` 表管理器，跟随筛选、排序等调用检查创建、更新和删除 |
 | `database` | `BeeDatabase`、`read/watch(databaseProvider)`、已识别仓储的 `.db` |
 | `repository` | `BaseRepository`、`LocalRepository`、`CategoryLibrary`、`read/watch(repositoryProvider)` |
 | `other` | 其他明确类型、Map 或 List 字面量等 |
@@ -132,7 +133,7 @@ return repo is LocalRepository
 
 ### 变量作用域与传参
 
-[`visitNode`](rules.dart#L230) 用一组映射保存嵌套作用域。进入类、方法、代码块、循环、闭包或异常处理时压入一层，退出时移除。查找变量从内向外，内层即使来源未知也会遮住外层。
+[`visitNode`](rules.dart#L282) 用一组映射保存嵌套作用域。进入类、方法、代码块、循环、闭包或异常处理时压入一层，退出时移除。查找变量从内向外，内层即使来源未知也会遮住外层。
 
 ```dart
 final store = ref.read(databaseProvider);
@@ -146,11 +147,11 @@ caches.forEach((store) {
 store.delete(rows);               // R04，已离开闭包
 ```
 
-同文件存在带参数的顶层函数时，[`scan`](rules.dart#L148) 先收集函数签名，再用第一遍遍历记录直接传入数据库的形参，第二遍才检查调用。[`_collectArguments`](rules.dart#L276) 按位置或具名参数对齐。这样 `save() → _persist(repo.db)` 中的 `_persist(store) { store.into(t); }` 可以命中。它只追踪一跳，不会沿任意跨文件调用链、重赋值或动态分派推导来源。
+同文件存在带参数的顶层函数时，[`scan`](rules.dart#L155) 先收集函数签名，再用第一遍遍历记录直接传入数据库的形参，第二遍才检查调用。[`_collectArguments`](rules.dart#L356) 按位置或具名参数对齐。这样 `save() → _persist(repo.db)` 中的 `_persist(store) { store.into(t); }` 可以命中。它只追踪一跳，不会沿任意跨文件调用链、重赋值或动态分派推导来源。
 
 ### 为什么有些调用只提示
 
-[`_checkCall`](rules.dart#L307) 从 `realTarget` 取得接收者，包含级联调用。写方法清单为 `into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate`、`customStatement`。
+[`_checkCall`](rules.dart#L388) 从 `realTarget` 取得接收者，包含级联调用。写方法清单为 `into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate`、`customWriteReturning`、`customStatement`。
 
 | 调用 | 已识别数据库 | 来源未知 | 已知为其他对象 |
 |---|---|---|---|
@@ -210,7 +211,7 @@ store.delete(rows);               // R04，已离开闭包
 
 ```text
 App 架构 · 拦截 1 · 提示 0 · 移除 0
-拦截 R01  lib/providers/sync.dart:1  import → lib/services/all.dart → lib/pages/edit.dart
+拦截 R01  lib/providers/sync.dart:1  import → lib/services/all.dart → export lib/pages/edit.dart
 ```
 
 示例省略了摘要中的版本和处理建议。即使没有创建目标页面，引用路径已足够判断依赖方向。目标是否真的存在、代码是否能编译，需要另外运行项目分析和测试。
@@ -219,5 +220,5 @@ App 架构 · 拦截 1 · 提示 0 · 移除 0
 
 - **先写反例。** 在 [规则测试](rules_test.dart#L16) 用两份内存源码说明允许、阻断、提示、清理与复发。新增硬规则还要在独立的 `requiredBlocks` 中声明，至少有一条仅命中它的测试。修改比较键时加入等量替换和复制案例。
 - **变更文件读取或退出码时跑真实 Git。** [命令测试](check_test.dart#L47) 在临时仓库验证原始对象、忽略文件、改名、漏扫、语法错误和 Actions 摘要。只跑内存规则测试覆盖不到这里。
-- **核对规则版本。** [工作流](../../.github/workflows/app-architecture.yml#L64) 用 Git 差异判断检查器或工作流自身是否变化。正常情况下先用目标分支的同一版规则扫描两端，工具有变化再用候选版各扫一次。首次引入时目标分支没有这两项，才直接用候选版。每次对比的两端都使用相同规则。
+- **核对规则版本。** [工作流](../../.github/workflows/app-architecture.yml#L71) 用 Git 差异判断检查器或工作流自身是否变化。正常情况下先用目标分支的同一版规则扫描两端，工具有变化再用候选版各扫一次。首次引入时目标分支没有这两项，才直接用候选版。每次对比的两端都使用相同规则。
 - **单独验证业务结果。** 既有事务内改金额、改待推参数或改变异常处理，四元组可以完全不变。应在业务测试中固定输入和预期，注入失败，再读回交易与待推记录。架构检查通过只能说明没有检测到新增阻断项。
