@@ -116,8 +116,12 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
     final before = ref.read(tagDetailTransactionsProvider(scope)).valueOrNull;
     final revision = ref.read(statsRefreshProvider);
     final tagRevision = ref.read(tagListRefreshProvider);
-    await Navigator.push(
-        context, MaterialPageRoute<void>(builder: (_) => page));
+    if (page is TransactionEditorPage) {
+      if (!await page.open(context, ref)) return;
+    } else {
+      await Navigator.push(
+          context, MaterialPageRoute<void>(builder: (_) => page));
+    }
     if (!mounted || scope != _scope) return;
     final changed = revision != ref.read(statsRefreshProvider) ||
         tagRevision != ref.read(tagListRefreshProvider);

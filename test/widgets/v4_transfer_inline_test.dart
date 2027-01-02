@@ -152,6 +152,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  inlineTransferTest('转账录入后账本被删除，提示创建账本并保留金额和账户', (tester) async {
+    await open(tester,
+        page: TransactionEditorPage(
+            initialKind: 'transfer',
+            initialAccountId: cnyFrom,
+            initialToAccountId: cnyTo));
+    await typeTen(tester);
+    await db.delete(db.ledgers).go();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recording-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('无可用账本，请先创建账本'), findsOneWidget);
+    expect(find.text('10.00'), findsOneWidget);
+    expect(find.text('QA 人民币银行'), findsOneWidget);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
   for (final state in ['empty', 'unselected', 'selected']) {
     for (final small in [false, true]) {
       inlineTransferTest('转账日期左侧不保留单账户空槽 $state ${small ? '320大字' : '标准屏'}',

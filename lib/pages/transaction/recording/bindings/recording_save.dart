@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show ValueChanged;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/db.dart';
+import '../../../../data/repositories/exceptions.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../providers.dart';
 import '../../../../providers/budget_providers.dart';
@@ -29,17 +30,15 @@ Future<void> persistRecordingDraft(
   final c = category;
   final res = result;
   if (ledgerId != ref.read(currentLedgerIdProvider)) {
-    throw StateError('Ledger context changed during recording');
+    throw RecordingLedgerException.changed;
   }
+  final repo = ref.read(repositoryProvider);
+  final ledger = await repo.getLedgerById(ledgerId);
+  if (ledger == null) throw RecordingLedgerException.missing;
   final available = await ref.read(
       recordingCategoriesProvider((ledgerId: ledgerId, kind: kind)).future);
   if (!available.any((entry) => entry.id == c.id)) {
     throw StateError('Selected category is no longer available');
-  }
-  final repo = ref.read(repositoryProvider);
-  final ledger = await repo.getLedgerById(ledgerId);
-  if (ledger == null) {
-    throw StateError('Recording ledger is unavailable');
   }
   final isEditorInShared = ledger.isShared && ledger.myRole != 'owner';
   if (res.accountId != null) {
@@ -141,7 +140,7 @@ Future<void> persistTransferDraft(
   Set<int> pinnedAccountIds = const {},
 }) async {
   if (ledgerId != ref.read(currentLedgerIdProvider)) {
-    throw StateError('Ledger context changed during transfer');
+    throw RecordingLedgerException.changed;
   }
   await validateTransferInlineWrite(ref,
       ledgerId: ledgerId,

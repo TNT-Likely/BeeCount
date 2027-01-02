@@ -133,14 +133,12 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
   Future<void> _record() async {
     final c = _data!, category = _data!.category;
     if (category == null) return;
-    await Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-            builder: (_) => TransactionEditorPage(
-                initialKind: category.kind,
-                initialCategoryId: category.id,
-                initialTagIds: widget.tagId == null ? null : [widget.tagId!])));
-    if (mounted) await c.refreshResources();
+    final opened = await TransactionEditorPage(
+            initialKind: category.kind,
+            initialCategoryId: category.id,
+            initialTagIds: widget.tagId == null ? null : [widget.tagId!])
+        .open(context, ref);
+    if (opened && mounted) await c.refreshResources();
   }
 
   Future<void> _child(Category child) async {

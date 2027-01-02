@@ -755,13 +755,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
       case AppLinkAction.newTransaction:
         // 小组件「快速记账」点分类格携带 categoryId 时,预填该分类(见
         // TransactionEditorPage.initialCategoryId);普通「记一笔」categoryId 为 null。
-        nav.push(MaterialPageRoute(
-          builder: (_) => TransactionEditorPage(
-            initialKind: type ?? 'expense',
-            quickAdd: true,
-            initialCategoryId: categoryId,
-          ),
-        ));
+        TransactionEditorPage(
+          initialKind: type ?? 'expense',
+          quickAdd: true,
+          initialCategoryId: categoryId,
+        ).open(context, ref, rootNavigator: true);
         break;
       case AppLinkAction.open:
         _openPageForDeepLink(
@@ -1101,17 +1099,9 @@ class _BeeAppState extends ConsumerState<BeeApp>
               ref.read(bottomTabIndexProvider.notifier).state = index;
             }
           },
-          onCenterTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const TransactionEditorPage(
-                  initialKind: 'expense',
-                  quickAdd: true,
-                ),
-              ),
-            );
-          },
+          onCenterTap: () =>
+              const TransactionEditorPage(initialKind: 'expense', quickAdd: true)
+                  .open(context, ref),
           onCenterLongPressStart: _onLongPressStart,
           onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
           onCenterLongPressEnd: _onLongPressEnd,

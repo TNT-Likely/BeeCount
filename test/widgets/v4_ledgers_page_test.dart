@@ -13,6 +13,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
+    show BeeCountCloudLastLedgerException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,6 +47,17 @@ class _FailPeriodRepository extends LocalRepository {
   }
 }
 
+class _DeleteSync extends LocalOnlySyncService {
+  final deletedBackups = <int>[];
+  bool lastCloudLedger = false;
+
+  @override
+  Future<void> deleteRemoteBackup({required int ledgerId}) async {
+    if (lastCloudLedger) throw BeeCountCloudLastLedgerException();
+    deletedBackups.add(ledgerId);
+  }
+}
+
 class _ConflictSync extends LocalOnlySyncService {
   final upload = Completer<void>();
   int uploads = 0;
@@ -68,6 +81,7 @@ void main() {
   late LocalRepository repo;
   late ProviderContainer container;
   late Directory directory;
+  late _DeleteSync deleteSync;
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -82,11 +96,12 @@ void main() {
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'生活','CNY'),(2,'旅游','CNY')");
     await db.customStatement(
         "INSERT INTO transactions(id,ledger_id,type,amount,note) VALUES(1,1,'expense',10,'原午餐'),(2,1,'income',20,'原工资'),(3,2,'expense',6,'车票')");
+    deleteSync = _DeleteSync();
     container = ProviderContainer(overrides: [
       databaseProvider.overrideWithValue(db),
       repositoryProvider.overrideWithValue(repo),
       currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+      syncServiceProvider.overrideWithValue(deleteSync),
       attachmentServiceProvider.overrideWith((ref) => _Files(ref, directory))
     ]);
   });
@@ -152,7 +167,8 @@ void main() {
     var cards =
         tester.widgetList<BeeLedgerCard>(find.byType(BeeLedgerCard)).toList();
     expect(cards.first.current, isTrue);
-    expect(cards.first.expenseLabel, '本月支出'); expect(cards.first.incomeLabel, '本月收入');
+    expect(cards.first.expenseLabel, '本月支出');
+    expect(cards.first.incomeLabel, '本月收入');
     expect(cards.first.expense, '¥10.00');
     expect(cards.first.income, '¥20.00');
     expect(find.text('加入共享账本'), findsNothing);
@@ -277,6 +293,54 @@ void main() {
     expect(find.text('成员管理'), findsNothing);
   });
 
+  for (final action in ['仅删除本地账本', '删除账本']) {
+    testWidgets('最后一本不能执行「$action」，不弹确认也不触碰备份', (tester) async {
+      await repo.deleteLedger(2);
+      await open(tester);
+      await menu(tester);
+      await tester.tap(find.text(action).last);
+      await tester.pumpAndSettle();
+      expect(find.text('无法删除最后一个账本'), findsOneWidget);
+      expect(find.text('确定'), findsNothing);
+      expect((await repo.getAllLedgers()).single.id, 1);
+      expect(await repo.getTransactionsByLedger(1), hasLength(2));
+      expect(container.read(currentLedgerIdProvider), 1);
+      expect(deleteSync.deletedBackups, isEmpty);
+      await finishIo(tester);
+    });
+  }
+
+  testWidgets('删除确认期间另一本消失，先复查本地再操作云端备份', (tester) async {
+    await open(tester);
+    await menu(tester);
+    await tester.tap(find.text('删除账本').last);
+    await tester.pumpAndSettle();
+    await repo.deleteLedger(2);
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(find.text('无法删除最后一个账本'), findsOneWidget);
+    expect(deleteSync.deletedBackups, isEmpty);
+    expect(container.read(currentLedgerIdProvider), 1);
+    expect((await repo.getAllLedgers()).single.id, 1);
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
+    await finishIo(tester);
+  });
+
+  testWidgets('本地两本但云端只剩一本，云端拒绝后保留本地账本和交易', (tester) async {
+    deleteSync.lastCloudLedger = true;
+    await open(tester);
+    await menu(tester);
+    await tester.tap(find.text('删除账本').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(find.text('云端账本 · 无法删除最后一个账本'), findsOneWidget);
+    expect(await repo.getAllLedgers(), hasLength(2));
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
+    expect(container.read(currentLedgerIdProvider), 1);
+    await finishIo(tester);
+  });
+
   testWidgets('真实仅删除本地当前账本后选剩余，其他账单保持', (tester) async {
     await open(tester);
     await menu(tester);
@@ -286,6 +350,7 @@ void main() {
     await finishIo(tester);
     expect((await repo.getAllLedgers()).map((l) => l.id), [2]);
     expect(container.read(currentLedgerIdProvider), 2);
+    expect(deleteSync.deletedBackups, isEmpty);
     expect((await db.select(db.transactions).get()).map((t) => t.id), [3]);
   });
 
@@ -304,6 +369,7 @@ void main() {
     await finishIo(tester);
     expect((await repo.getAllLedgers()).map((l) => l.id), [1]);
     expect(container.read(currentLedgerIdProvider), 1);
+    expect(deleteSync.deletedBackups, [2]);
     expect((await db.select(db.transactions).get()).map((t) => t.id), [1, 2]);
   });
 

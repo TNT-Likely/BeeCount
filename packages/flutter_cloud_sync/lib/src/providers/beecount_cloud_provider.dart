@@ -2239,6 +2239,16 @@ class BeeCountCloudStorageService implements CloudStorageService {
       },
     );
 
+    if (response.statusCode == 409) {
+      try {
+        final error = _decodeJsonObject(response.body)['error'];
+        if (error is Map && error['code'] == 'LAST_LEDGER') {
+          throw BeeCountCloudLastLedgerException();
+        }
+      } on FormatException {
+        // 非标准错误响应继续按原有存储错误处理。
+      }
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw CloudStorageException(
           'Delete failed: ${_extractErrorMessage(response)}');
@@ -4916,6 +4926,11 @@ List<String> _toStringList(Object? value) {
       .map((e) => e?.toString().trim() ?? '')
       .where((e) => e.isNotEmpty)
       .toList(growable: false);
+}
+
+/// Cloud 拒绝删除最后一个自有账本。调用方不能继续执行本地级联删除。
+class BeeCountCloudLastLedgerException extends CloudStorageException {
+  BeeCountCloudLastLedgerException() : super('LAST_LEDGER');
 }
 
 String _extractErrorMessage(http.Response response) {

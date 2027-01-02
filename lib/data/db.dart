@@ -1684,33 +1684,31 @@ class BeeDatabase extends _$BeeDatabase {
   /// [useHierarchicalCategories] 是否使用二级分类
   ///
   /// 注意：此方法只应在真正的首次初始化时调用（欢迎页完成时）
-  Future<void> ensureSeed({
+  Future<int> ensureSeed({
     AppLocalizations? l10n,
     String currency = 'CNY',
     bool useHierarchicalCategories = false,
     bool skipCategories = false,
-    bool createDefaultLedger = true,
   }) async {
     logger.info('db', 'ensureSeed 被调用');
     logger.info('db', 'l10n 是否提供: ${l10n != null}');
     logger.info('db', '货币: $currency');
     logger.info('db', '使用二级分类: $useHierarchicalCategories');
     logger.info('db', '跳过分类创建: $skipCategories');
-    logger.info('db', '创建默认账本: $createDefaultLedger');
 
     // 如果没有提供l10n，使用Lookup创建默认的英文版本
     final effectiveL10n = l10n ?? lookupAppLocalizations(const Locale('en'));
     logger.info('db', '使用的语言环境: ${l10n != null ? "提供的l10n" : "默认英文"}');
 
-    await SeedService.seedDatabase(
+    final ledgerId = await SeedService.seedDatabase(
       this,
       effectiveL10n,
       currency: currency,
       useHierarchicalCategories: useHierarchicalCategories,
       skipCategories: skipCategories,
-      createDefaultLedger: createDefaultLedger,
     );
     logger.info('db', '数据库初始化完成');
+    return ledgerId;
   }
 }
 
