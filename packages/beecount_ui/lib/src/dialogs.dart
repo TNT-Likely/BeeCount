@@ -144,18 +144,25 @@ class BeeDialog extends StatelessWidget {
 }
 
 Future<T?> showBeeDialog<T>(BuildContext context,
-    {required String title,
-    required Widget child,
-    List<Widget> actions = const [],
-    bool dismissible = true}) {
+        {required String title,
+        required Widget child,
+        List<Widget> actions = const [],
+        bool dismissible = true}) =>
+    showBeeDialogRoute<T>(context,
+        dismissible: dismissible,
+        builder: (_) =>
+            BeeDialog(title: Text(title), content: child, actions: actions));
+
+/// Use for editors that already build a BeeDialog and own their draft.
+Future<T?> showBeeDialogRoute<T>(BuildContext context,
+    {required WidgetBuilder builder, bool dismissible = true}) {
   // A previous editor must not regain focus and scroll the host on dismissal.
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<T>(
       context: context,
       barrierDismissible: dismissible,
       barrierColor: Colors.black.withValues(alpha: .26),
-      builder: (_) =>
-          BeeDialog(title: Text(title), content: child, actions: actions));
+      builder: builder);
 }
 
 Future<bool> showBeeConfirm(BuildContext context,

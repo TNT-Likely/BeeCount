@@ -253,6 +253,47 @@ void main() {
                       .copyWith(textScaler: TextScaler.linear(scale)),
                   child: child!),
               home: page));
+  scenario('旧备份标签歧义沿用 Bee 选择面板，取消不默认拆分，确认保留所选边界', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    const raw = 'Trip,Food',
+        choices = [
+          [raw],
+          ['Trip', 'Food']
+        ];
+    List<String>? selected = [];
+    await t.pumpWidget(host(
+        Scaffold(
+            body: Builder(
+                builder: (context) => BeeButton(
+                    label: 'Review',
+                    onPressed: () async {
+                      selected =
+                          await showBackupTagChoices(context, raw, choices);
+                    }))),
+        scale: 1.4));
+    for (final pick in [l.commonCancel, '• Trip,Food', '• Trip\n• Food']) {
+      await t.tap(find.text('Review'));
+      await t.pumpAndSettle();
+      expect(find.byType(BeeSheet), findsOneWidget);
+      expect(find.byType(BeeMenuRow), findsNWidgets(2));
+      await t.ensureVisible(find.text(pick));
+      await t.tap(find.text(pick));
+      await t.pumpAndSettle();
+      expect(
+          selected,
+          pick == l.commonCancel
+              ? null
+              : pick.contains('\n')
+                  ? choices.last
+                  : choices.first);
+      expect(find.byType(BeeSheet), findsNothing);
+      expect(t.takeException(), isNull);
+    }
+  });
+
   Future<void> flush(WidgetTester t, {int cycles = 8}) async {
     for (var i = 0; i < cycles; i++) {
       await t.runAsync(

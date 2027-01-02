@@ -118,7 +118,9 @@ void main() {
     expect(t.widget<BeeTag>(find.byType(BeeTag)).tag.color,
         const Color(0xff219c9c));
     await t.enterText(find.byType(TextFormField), '取消草稿');
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byTooltip(
+        MaterialLocalizations.of(t.element(find.byType(TextFormField)))
+            .backButtonTooltip));
     await t.pumpAndSettle();
     expect((await repo.getAllTags()).single, original);
     await close(t);

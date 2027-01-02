@@ -125,12 +125,11 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
                         style: TextStyle(
                             fontSize: 11, color: Theme.of(context).hintColor))),
               if (chosen.length > 2 && !widget.compact)
-                IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: widget.countLabel(selected.length),
+                BeeIconButton(
+                    label: widget.countLabel(selected.length),
                     onPressed: () => setState(() => expanded = !expanded),
-                    icon:
-                        Icon(expanded ? Icons.expand_less : Icons.expand_more)),
+                    icon: BeeLineIcon(expanded ? 'ChevronUp' : 'ChevronDown',
+                        size: 18)),
               Text(widget.countLabel(selected.length),
                   style: TextStyle(
                       fontSize: 11, color: Theme.of(context).hintColor)),
@@ -145,12 +144,18 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
                         : Axis.horizontal,
                     child: Wrap(spacing: 6, children: [
                       for (final tag in chosen)
-                        InputChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(tag.label),
-                            onDeleted: widget.disabledIds.contains(tag.id)
+                        BeeChoiceChip(
+                            compact: true,
+                            selected: true,
+                            label: tag.label,
+                            trailing: BeeLineIcon(
+                                widget.disabledIds.contains(tag.id)
+                                    ? 'Lock'
+                                    : 'X',
+                                size: 14),
+                            onSelected: widget.disabledIds.contains(tag.id)
                                 ? null
-                                : () => _change({...selected}..remove(tag.id)))
+                                : (_) => _change({...selected}..remove(tag.id)))
                     ]))),
           SizedBox(height: widget.compact ? 4 : 8),
           Flexible(

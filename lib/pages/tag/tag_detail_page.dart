@@ -151,7 +151,7 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
         body: Column(children: [
       BeePageHeader(
           title: l.tagDetailTitle,
-          leading: const BackButton(),
+          onBack: () => Navigator.maybePop(context),
           actions: [
             if (widget.tagId > 0) ...[
               BeeIconButton(
@@ -180,18 +180,21 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                 ],
                 onChanged: (period) => setState(() => _period = period)),
             if (_period != TagDetailPeriod.all)
-              TextButton.icon(
+              BeeButton(
+                  kind: BeeButtonKind.quiet,
                   onPressed: () => _date(anchor),
                   icon: const BeeLineIcon('CalendarDays', size: 14),
-                  label: Text(_period == TagDetailPeriod.year
+                  label: _period == TagDetailPeriod.year
                       ? '${anchor.year}'
-                      : '${anchor.year}-${anchor.month.toString().padLeft(2, '0')}'))
+                      : '${anchor.year}-${anchor.month.toString().padLeft(2, '0')}')
           ])),
       const SizedBox(height: 8),
       Expanded(
           child: tag.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 17),
+                  child: BeeSkeleton(label: l.tagDetailTitle)),
               error: (_, __) => Center(
                   child: BeeStatus(
                       label: l.commonError,

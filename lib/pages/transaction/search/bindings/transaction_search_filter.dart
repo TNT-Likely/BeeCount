@@ -162,22 +162,20 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                    child: TextField(
+                    child: BeeField(
                         controller: minimum,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration:
-                            InputDecoration(labelText: l.searchMinAmount))),
+                        label: l.searchMinAmount)),
                 const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Text('—')),
                 Expanded(
-                    child: TextField(
+                    child: BeeField(
                         controller: maximum,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration:
-                            InputDecoration(labelText: l.searchMaxAmount))),
+                        label: l.searchMaxAmount)),
               ]),
               const SizedBox(height: 12),
               for (final first in [true, false])
@@ -207,12 +205,13 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: Text(l.exportCsvHeaderTags)),
-                TextButton(
+                BeeButton(
+                    label: l.v4ClearSelection,
+                    kind: BeeButtonKind.quiet,
                     onPressed: () => setState(() {
                           selected = {};
                           mode = TagMatch.any;
-                        }),
-                    child: Text(l.v4ClearSelection))
+                        }))
               ]),
               BeeSegmented<TagMatch>(
                   value: mode,
@@ -228,8 +227,9 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
               if (mode != TagMatch.untagged)
                 Wrap(spacing: 5, children: [
                   for (final t in widget.tags)
-                    FilterChip(
-                        label: Text(t.name),
+                    BeeChoiceChip(
+                        compact: true,
+                        label: t.name,
                         selected: selected.contains(t.id),
                         onSelected: (v) => setState(() {
                               if (v) {
@@ -257,10 +257,13 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                             color: Theme.of(context).colorScheme.error))),
             ])),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l.commonCancel)),
-          TextButton(
+          BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context)),
+          BeeButton(
+              label: l.searchClearFilter,
+              kind: BeeButtonKind.secondary,
               onPressed: () => setState(() {
                     category = null;
                     directOnly = false;
@@ -273,9 +276,8 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                     minimum.clear();
                     maximum.clear();
                     error = null;
-                  }),
-              child: Text(l.searchClearFilter)),
-          FilledButton(onPressed: _submit, child: Text(l.commonConfirm)),
+                  })),
+          BeeButton(label: l.commonConfirm, onPressed: _submit),
         ]);
   }
 }

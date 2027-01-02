@@ -160,7 +160,9 @@ void main() {
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, expected);
       await tester.enterText(find.byType(TextFormField), '未保存的修改');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip(
+          MaterialLocalizations.of(tester.element(find.byType(TextFormField)))
+              .backButtonTooltip));
       await tester.pumpAndSettle();
       final search = tester.widget<TextField>(find.byType(TextField));
       expect(search.controller!.text, query);

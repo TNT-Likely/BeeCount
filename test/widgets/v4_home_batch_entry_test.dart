@@ -282,7 +282,7 @@ void main() {
     await tester.tap(find.text(l10n.searchBatchSetNote));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '统一备注');
-    await tester.tap(find.widgetWithText(FilledButton, l10n.commonConfirm));
+    await tester.tap(find.widgetWithText(BeeButton, l10n.commonConfirm));
     await tester.pumpAndSettle();
     expect((await repo.getTransactionById(id))!.toJson(),
         {...before, 'note': '统一备注'});
@@ -305,7 +305,7 @@ void main() {
     expect(find.byType(BeeDialog), findsOneWidget);
     final dialogL10n =
         AppLocalizations.of(tester.element(find.byType(SearchPage)));
-    expect(find.widgetWithText(FilledButton, dialogL10n.commonConfirm),
+    expect(find.widgetWithText(BeeButton, dialogL10n.commonConfirm),
         findsOneWidget);
     final fields = find.descendant(
         of: find.byType(BeeDialog), matching: find.byType(TextField));
@@ -364,9 +364,11 @@ void main() {
     Future<void> begin() async {
       await tester.tap(find.text(l.v4SearchSetTags));
       await tester.pumpAndSettle();
+      expect(find.byType(BeeSheet), findsOneWidget);
       expect(
           tester
-              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, l.tagAppend))
+              .widget<BeeChoiceChip>(
+                  find.widgetWithText(BeeChoiceChip, l.tagAppend))
               .selected,
           isTrue);
       expect(

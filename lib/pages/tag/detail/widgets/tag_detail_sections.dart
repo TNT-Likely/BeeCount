@@ -131,9 +131,7 @@ class TagDetailSections extends ConsumerWidget {
           count: totals == null ? '—' : l.tagTransactionCount(totals.count),
           actions: const []),
       if (data.isLoading && resource == null)
-        const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator())),
+        BeeSkeleton(label: l.tagDetailTransactionList, rows: 1),
       if (!(data.isLoading && resource == null) &&
           !data.hasError &&
           rows.isEmpty)

@@ -29,13 +29,7 @@ class TagSelector extends ConsumerStatefulWidget {
           Set<int>? allowed,
           bool allowCreate = true,
           List<int> selectedTagIds = const []}) =>
-      showModalBottomSheet<List<int>>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: BeeCardTheme.of(context).overlay,
-          shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+      showBeeSheetRoute<List<int>>(context,
           builder: (_) => TagSelector(
               ledgerId: ledgerId,
               allowed: allowed,
@@ -97,9 +91,7 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
     final visible = all.valueOrNull?.map((tag) => tag.id).toSet();
     Widget? placeholder;
     if (all.isLoading && !all.hasValue) {
-      placeholder = const Center(
-          child: Padding(
-              padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+      placeholder = BeeSkeleton(label: l10n.tagSelectTitle, rows: 1);
     } else if (all.hasError) {
       placeholder = BeeStatus(
           label: l10n.commonError,
@@ -173,11 +165,12 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
     final tag = await Navigator.push<Tag>(context,
         MaterialPageRoute(builder: (_) => TagEditPage(initialName: query)));
     if (!mounted) return;
-    if (tag != null)
+    if (tag != null) {
       setState(() {
         _selectedIds.add(tag.id);
         _created++;
       });
+    }
     ref.read(tagListRefreshProvider.notifier).state++;
   }
 }

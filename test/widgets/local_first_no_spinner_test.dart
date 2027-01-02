@@ -262,8 +262,7 @@ void main() {
           currentLedgerIdProvider.overrideWith((ref) => 1),
           cachedCloudRuleBookProvider(1)
               .overrideWith((ref) async => cachedBook),
-          cloudRuleBookProvider(1)
-              .overrideWith((ref) => neverCompletes.future),
+          cloudRuleBookProvider(1).overrideWith((ref) => neverCompletes.future),
           pendingRecurringProvider(1)
               .overrideWith((ref) => Stream.value(const [])),
         ],
@@ -360,8 +359,9 @@ void main() {
     );
     expect(auth.cachedCurrentUser?.id, 'u-1');
     final prefs = await SharedPreferences.getInstance();
-    final sessionKey = prefs.getKeys().singleWhere(
-        (key) => key.startsWith('beecount_cloud_session_'));
+    final sessionKey = prefs
+        .getKeys()
+        .singleWhere((key) => key.startsWith('beecount_cloud_session_'));
 
     // Offline refresh failure must NOT wipe the local session and must report
     // a transient CloudNetworkException rather than CloudNotAuthenticatedException.
@@ -581,13 +581,15 @@ void main() {
     await tester.pumpWidget(buildSelector());
     await tester.pumpAndSettle();
     expect(find.widgetWithText(BeeTag, 'PersonalSecretTag'), findsOneWidget);
-    expect(find.widgetWithText(InputChip, 'PersonalSecretTag'), findsOneWidget);
+    expect(find.widgetWithText(BeeChoiceChip, 'PersonalSecretTag'),
+        findsOneWidget);
 
     container.read(tagListRefreshProvider.notifier).state++;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.widgetWithText(BeeTag, 'PersonalSecretTag'), findsOneWidget);
-    expect(find.widgetWithText(InputChip, 'PersonalSecretTag'), findsOneWidget);
+    expect(find.widgetWithText(BeeChoiceChip, 'PersonalSecretTag'),
+        findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     sameLedgerRefresh.complete([personalTag]);
     await tester.pumpAndSettle();
@@ -609,7 +611,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('CloudRecurringPage immediately retries when reopened after error',
+  testWidgets(
+      'CloudRecurringPage immediately retries when reopened after error',
       (tester) async {
     var healthy = false;
     var requests = 0;
@@ -873,8 +876,8 @@ void main() {
     await tester.runAsync(() async {
       await db.customStatement(
           "INSERT INTO ledgers(id,name,currency) VALUES(1,'QA','CNY')");
-      categoryId =
-          await repo.createCategory(name: 'Coffee', kind: 'expense', icon: 'cafe');
+      categoryId = await repo.createCategory(
+          name: 'Coffee', kind: 'expense', icon: 'cafe');
     });
 
     final recurring = RecurringTransaction(
@@ -980,8 +983,8 @@ void main() {
       );
     });
     container.read(statsRefreshProvider.notifier).state++;
-    final totals = await container.read(
-        dailyTotalsByMonthProvider((ledgerId: 1, month: month)).future);
+    final totals = await container
+        .read(dailyTotalsByMonthProvider((ledgerId: 1, month: month)).future);
     final key =
         '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
     expect(totals[key]?.$2, 50);

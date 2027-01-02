@@ -72,13 +72,12 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
         body: Column(children: [
       BeePageHeader(
           title: widget.tag == null ? l.tagAddTitle : l.tagEditTitle,
-          leading: const BackButton(),
+          onBack: () => Navigator.maybePop(context),
           actions: [
-            TextButton(
-                onPressed: _saving ? null : _save,
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.onSurface),
-                child: Text(l.commonSave))
+            BeeButton(
+                label: l.commonSave,
+                kind: BeeButtonKind.quiet,
+                onPressed: _saving ? null : _save)
           ]),
       Expanded(
           child: Form(

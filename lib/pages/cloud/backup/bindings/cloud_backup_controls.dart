@@ -48,6 +48,28 @@ final cloudBackupUserProvider =
   return user;
 });
 
+/// Keep a comma inside a single tag distinct from a list of separate tags.
+Future<List<String>?> showBackupTagChoices(
+    BuildContext context, String raw, List<List<String>> choices) {
+  final l = AppLocalizations.of(context);
+  return showBeeSheetRoute<List<String>>(context,
+      builder: (sheet) => BeeSheet(
+          title: l.tagPreview,
+          footer: BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(sheet)),
+          child: ListView(shrinkWrap: true, children: [
+            Text(raw),
+            for (final choice in choices)
+              BeeMenuRow(
+                title: choice.map((tag) => '• $tag').join('\n'),
+                divider: choice != choices.last,
+                onTap: () => Navigator.pop(sheet, choice),
+              ),
+          ])));
+}
+
 class CloudBackupControls extends ConsumerStatefulWidget {
   const CloudBackupControls({super.key});
   @override
@@ -446,22 +468,7 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
       if (syncManager != null) {
         final tagReview = BackupTagReview((raw, choices) async {
           if (!mounted) return null;
-          final l = AppLocalizations.of(context);
-          return showModalBottomSheet<List<String>>(
-              context: context,
-              useSafeArea: true,
-              builder: (sheet) => SafeArea(
-                  child: ListView(shrinkWrap: true, children: [
-                ListTile(title: Text(l.tagPreview), subtitle: Text(raw)),
-                for (final choice in choices)
-                  ListTile(
-                      title: Wrap(spacing: 8, children: [
-                        for (final tag in choice) Chip(label: Text(tag))
-                      ]),
-                      onTap: () => Navigator.pop(sheet, choice)),
-                TextButton(onPressed: () => Navigator.pop(sheet),
-                    child: Text(l.commonCancel))
-              ])));
+          return showBackupTagChoices(context, raw, choices);
         });
         final previewResult = await syncManager.downloadAndPreview(
           ledgerId: ledgerId,

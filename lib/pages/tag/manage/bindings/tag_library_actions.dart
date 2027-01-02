@@ -78,7 +78,9 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
         if (!mounted || target == null) return;
       }
       if (await confirmTagAction(context, ref, [tag], target: target) &&
-          mounted) _sync();
+          mounted) {
+        _sync();
+      }
     }, l.tagChanged);
   }
 
@@ -178,8 +180,9 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
           if (mounted) _sync();
         } else {
           if (chosen.length != (task['ids'] as List).length ||
-              (task['target'] != null && tags[task['target']] == null))
+              (task['target'] != null && tags[task['target']] == null)) {
             throw StateError('Tag removed');
+          }
           await confirmTagAction(context, ref, chosen,
               clean: task['action'] == 'clean',
               target: tags[task['target']],
@@ -190,8 +193,9 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
         final tx =
             await repo.getTransactionBySyncId(task['transaction'] as String);
         if (tx == null ||
-            (await repo.getLedgerById(tx.ledgerId))?.syncId != task['ledger'])
+            (await repo.getLedgerById(tx.ledgerId))?.syncId != task['ledger']) {
           throw StateError('Transaction moved');
+        }
         final current = await repo.getTagsForTransaction(tx.id);
         final ids = {
           if (decision == 'append') ...current.map((t) => t.id),
@@ -203,11 +207,15 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
                 message:
                     '${current.map((t) => t.name).join(" · ")} → ${tags.values.where((t) => ids.contains(t.id)).map((t) => t.name).join(" · ")}',
                 confirmLabel: l.commonConfirm,
-                cancelLabel: l.commonCancel)) return;
+                cancelLabel: l.commonCancel)) {
+          return;
+        }
         await repo.db.transaction(() async {
           final now = await repo.getTagsForTransaction(tx.id);
-          if (now.length != current.length || !now.toSet().containsAll(current))
+          if (now.length != current.length ||
+              !now.toSet().containsAll(current)) {
             throw StateError('Stale preview');
+          }
           await repo.applyTagEdit(
               transactionId: tx.id, tagIds: ids.toList(), operation: decision);
         });
@@ -295,9 +303,10 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
                 onTap: () => Navigator.pop(context, true))
           ]),
           actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l.commonCancel))
+            BeeButton(
+                label: l.commonCancel,
+                kind: BeeButtonKind.secondary,
+                onPressed: () => Navigator.pop(context))
           ]);
       if (overwrite == null || !mounted) return;
       final session = await ref.read(tagSessionProvider.future);
@@ -318,7 +327,9 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
               confirmLabel: l.commonConfirm,
               cancelLabel: l.commonCancel,
               danger: overwrite) ||
-          !mounted) return;
+          !mounted) {
+        return;
+      }
       final ledgerId = ref.read(currentLedgerIdProvider);
       final data = _data;
       Future<void> applyImport() => data.importYaml(yaml,
@@ -329,7 +340,9 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       if (overwrite && session.cloud != null && plan.remove.isNotEmpty) {
         if (!await confirmTagAction(context, ref, plan.remove,
                 clean: true, beforeCommit: applyImport) ||
-            !mounted) return;
+            !mounted) {
+          return;
+        }
       } else {
         setState(() => _working = true);
         await applyImport();

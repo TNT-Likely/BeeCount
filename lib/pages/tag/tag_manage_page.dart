@@ -230,7 +230,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
       else
         BeePageHeader(
             title: l.tagManageTitle,
-            leading: const BackButton(),
+            onBack: () => Navigator.maybePop(context),
             actions: [
               BeeIconButton(
                   label: l.tagAddTitle,
@@ -246,7 +246,9 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
             ]),
       SizedBox(
           height: 2,
-          child: _working ? const LinearProgressIndicator(minHeight: 2) : null),
+          child: _working
+              ? BeeProgress.bar(semanticsLabel: l.tagManageTitle)
+              : null),
       if (all.isNotEmpty && !_arranging) ...[
         Padding(
             padding: EdgeInsets.fromLTRB(inset, 1, inset, 5),
@@ -280,17 +282,21 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                 ]))),
       ],
       if (refresh.hasError)
-        TextButton(
-            onPressed: () => ref.invalidate(tagRefreshProvider),
-            child: Text(l.v4RecordingRetry)),
+        BeeButton(
+            label: l.v4RecordingRetry,
+            kind: BeeButtonKind.quiet,
+            onPressed: () => ref.invalidate(tagRefreshProvider)),
       if (prefs != null && prefs.tasks.isNotEmpty)
-        TextButton(
-            onPressed: _busy ? null : () => _review(prefs),
-            child: Text('${l.tagPending} · ${prefs.tasks.length}')),
+        BeeButton(
+            label: '${l.tagPending} · ${prefs.tasks.length}',
+            kind: BeeButtonKind.quiet,
+            onPressed: _busy ? null : () => _review(prefs)),
       Expanded(
           child: tags.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: BeeSkeleton(label: l.tagManageTitle)),
               error: (_, __) => Center(
                   child: BeeStatus(
                       label: l.commonError,
