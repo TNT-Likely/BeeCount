@@ -137,8 +137,11 @@ class BeeAnnualComparisonRow extends StatelessWidget {
                   const SizedBox(height: 5),
                   ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: BeeProgress.bar(
-                          value: ratio.clamp(0, 1), height: 7, color: color)),
+                      child: LinearProgressIndicator(
+                          value: ratio.clamp(0, 1),
+                          minHeight: 7,
+                          color: color,
+                          backgroundColor: BeeCardTheme.of(context).soft)),
                 ]));
     return BeeSurface(
         child:
@@ -212,7 +215,10 @@ class BeeAnnualRank extends StatelessWidget {
         const SizedBox(height: 12),
         ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: BeeProgress.bar(value: fraction.clamp(0, 1), height: 5)),
+            child: LinearProgressIndicator(
+                value: fraction.clamp(0, 1),
+                minHeight: 5,
+                backgroundColor: BeeCardTheme.of(context).soft)),
       ]));
 }
 

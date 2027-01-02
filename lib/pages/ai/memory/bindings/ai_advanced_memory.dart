@@ -62,7 +62,8 @@ class _MemoryState extends ConsumerState<AIAdvancedMemoryControls> {
         l = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      final confirmed = await showBeeDialogRoute<bool>(context,
+      final confirmed = await showDialog<bool>(
+          context: context,
           builder: (ctx) => BeeDialog(
                   showClose: false,
                   title: Text(memory == null
@@ -72,13 +73,12 @@ class _MemoryState extends ConsumerState<AIAdvancedMemoryControls> {
                       ? l.agentMemoryClearDescription
                       : l.agentMemoryDeleteDescription),
                   actions: [
-                    BeeButton(
-                        label: l.commonCancel,
-                        kind: BeeButtonKind.secondary,
-                        onPressed: () => Navigator.pop(ctx, false)),
-                    BeeButton(
-                        label: l.commonDelete,
-                        onPressed: () => Navigator.pop(ctx, true))
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(l.commonCancel)),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(l.commonDelete))
                   ]));
       if (confirmed != true || !mounted || widget.ledgerId != ledger) return;
       if (memory == null) {
@@ -102,10 +102,10 @@ class _MemoryState extends ConsumerState<AIAdvancedMemoryControls> {
     final l = AppLocalizations.of(context), memories = _memories;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.agentMemoryTitle, showBack: true),
+      BeePageHeader(title: l.agentMemoryTitle, leading: const BackButton()),
       Expanded(
           child: memories == null && _error == null
-              ? const Center(child: BeeSpinner())
+              ? const Center(child: CircularProgressIndicator())
               : ListView(
                   padding: EdgeInsets.fromLTRB(
                       17, 16, 17, 28 + MediaQuery.paddingOf(context).bottom),

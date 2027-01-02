@@ -270,7 +270,7 @@ void main() {
     expect(model(tester).period, CategoryDetailPeriod.month);
     expect(model(tester).count, 1);
     await tester.tap(find.descendant(
-        of: find.byType(BeePageHeader), matching: find.byType(BeeBackButton)));
+        of: find.byType(BeePageHeader), matching: find.byType(BackButton)));
     await tester.pumpAndSettle();
     expect(model(tester).categoryId, parent);
     expect(model(tester).count, 2);

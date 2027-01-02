@@ -66,9 +66,14 @@ class BeeAnalyticsSummary extends StatelessWidget {
                 onChanged: onViewChanged,
                 trackHeight: compact ? 28 : 29,
                 fontSize: font);
-        Widget selector(String label, VoidCallback? action) => BeeInlineAction(
+        Widget selector(String label, VoidCallback? action) => TextButton(
             onPressed: action,
-            compact: true,
+            style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: muted,
+                disabledForegroundColor: muted),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
                   child: Text(label,

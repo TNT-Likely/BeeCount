@@ -131,10 +131,13 @@ class _BeeSplashLayoutState extends State<BeeSplashLayout> {
                                         top: compact ? (large ? 5 : 13) : 22,
                                         bottom: compact ? 8 : 15),
                                     child: Column(children: [
-                                      BeeInlineAction(
+                                      TextButton(
                                           onPressed: () => setState(
                                               () => _securityOpen = true),
-                                          compact: true,
+                                          style: TextButton.styleFrom(
+                                              foregroundColor: muted,
+                                              padding: EdgeInsets.zero,
+                                              minimumSize: const Size(44, 44)),
                                           child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [

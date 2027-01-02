@@ -190,14 +190,18 @@ class _AnnualInvitationState extends ConsumerState<AnnualInvitation>
       if (choice == AnnualChoice.mute) {
         unawaited(store.change('mute', year));
         final l = AppLocalizations.of(context);
-        showBeeUndo(context,
-            message: l.annualInviteMuted,
-            undoLabel: l.annualInviteUndo, onUndo: () {
-          if (mounted &&
-              ref.read(annualReminderProvider).valueOrNull == store) {
-            unawaited(store.change('undo', year));
-          }
-        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(l.annualInviteMuted),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+              label: l.annualInviteUndo,
+              onPressed: () {
+                if (mounted &&
+                    ref.read(annualReminderProvider).valueOrNull == store) {
+                  unawaited(store.change('undo', year));
+                }
+              }),
+        ));
       }
     } catch (_) {
       // A failed invitation never prevents recording or opening the manual report.
@@ -294,14 +298,13 @@ class _AnnualInvitationState extends ConsumerState<AnnualInvitation>
                     Expanded(
                         child: Text('$year · ${l.annualInviteName}',
                             style: const TextStyle(fontSize: 13))),
-                    BeeInlineAction(
+                    TextButton(
                         onPressed: () => _open(year),
-                        compact: true,
                         child: Text(l.annualInviteOpen)),
-                    BeeIconButton(
-                        label: l.annualInviteClose,
-                        icon: const BeeLineIcon('X', size: 16),
-                        onPressed: () => store.change('hide', year)),
+                    IconButton(
+                        tooltip: l.annualInviteClose,
+                        onPressed: () => store.change('hide', year),
+                        icon: const BeeLineIcon('X', size: 16)),
                   ]))),
     );
   }
@@ -336,9 +339,13 @@ class AnnualCover extends StatelessWidget {
     const night = Color(0xff040812);
     return BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-        child: BeeDialogFrame(
-            background: night,
-            inset: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+        child: Dialog(
+            backgroundColor: night,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+            clipBehavior: Clip.antiAlias,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 372),
                 child: Stack(children: [
@@ -399,21 +406,26 @@ class AnnualCover extends StatelessWidget {
                                     Color(0xffffc169)
                                   ]),
                                   borderRadius: BorderRadius.circular(16)),
-                              child: BeeInlineAction(
+                              child: TextButton(
+                                  autofocus: true,
+                                  style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xff281905),
+                                      minimumSize:
+                                          const Size(double.infinity, 50)),
                                   onPressed: () =>
                                       Navigator.pop(context, AnnualChoice.open),
-                                  autofocus: true,
-                                  compact: true,
                                   child: Text(
                                       '${l.annualInviteStart('$year')}  →',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w600)))),
-                          BeeInlineAction(
+                          TextButton(
                               onPressed: () =>
                                   Navigator.pop(context, AnnualChoice.mute),
-                              compact: true,
+                              style: TextButton.styleFrom(
+                                  foregroundColor: soft,
+                                  minimumSize: const Size(44, 48)),
                               child: Text(l.annualInviteMute,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 13))),
@@ -431,12 +443,13 @@ class AnnualCover extends StatelessWidget {
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 1))),
-                        BeeIconButton(
-                            label: l.commonClose,
-                            icon:
-                                const BeeLineIcon('X', size: 18, color: white),
+                        IconButton(
+                            tooltip: l.commonClose,
                             onPressed: () => Navigator.pop(context),
-                            onMedia: true),
+                            style: IconButton.styleFrom(
+                                backgroundColor: Colors.black54),
+                            icon:
+                                const BeeLineIcon('X', size: 18, color: white)),
                       ])),
                 ]))));
   }

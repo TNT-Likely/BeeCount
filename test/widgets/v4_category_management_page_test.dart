@@ -213,7 +213,7 @@ void main() {
           lessThanOrEqualTo(318));
       expect(tester.takeException(), isNull);
       expect(find.byType(CategoryEditPage), findsOneWidget);
-      await tester.tap(find.byType(BeeBackButton));
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(await repo.getSubCategories(parent), hasLength(1));
       await close(tester);
@@ -567,7 +567,7 @@ void main() {
         isNull);
     expect(
         tester.widget<BeeToggleRow>(find.byType(BeeToggleRow)).value, isFalse);
-    await ready(tester, find.byType(BeeBackButton));
+    await ready(tester, find.byType(BackButton));
     await tester.tap(find.byTooltip(l.commonBack));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.categoryExpense));

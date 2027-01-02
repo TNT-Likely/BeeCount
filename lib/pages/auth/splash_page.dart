@@ -54,8 +54,9 @@ class SplashPage extends StatelessWidget {
                 child: SafeArea(
                     child: Padding(
                         padding: const EdgeInsets.all(20),
-                        child: BeeButton(
-                            label: l.v4RecordingRetry, onPressed: onRetry)))),
+                        child: FilledButton(
+                            onPressed: onRetry,
+                            child: Text(l.v4RecordingRetry))))),
         ]));
   }
 }

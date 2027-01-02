@@ -39,7 +39,9 @@ class BeeAutoBillingMonitorCard extends StatelessWidget {
           subtitle: status,
           leading: busy
               ? const SizedBox(
-                  width: 18, height: 18, child: BeeSpinner(strokeWidth: 2))
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
               : const BeeLineIcon('ScanLine', size: 21),
           value: enabled,
           onChanged: busy ? null : onChanged));
@@ -75,7 +77,9 @@ class BeeAutoBillingBatteryCard extends StatelessWidget {
         const SizedBox(width: 8),
         if (loading)
           const SizedBox(
-              width: 18, height: 18, child: BeeSpinner(strokeWidth: 2))
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2))
         else
           BeeLineIcon(healthy ? 'CircleCheck' : 'CircleAlert',
               size: 18,
@@ -151,7 +155,9 @@ class BeeAutoBillingTutorialCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (busy)
                   const SizedBox(
-                      width: 18, height: 18, child: BeeSpinner(strokeWidth: 2))
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
                 else
                   const BeeLineIcon('ExternalLink', size: 17)
               ]))));
@@ -271,16 +277,14 @@ class BeeAutoBillingBatteryDialog extends StatelessWidget {
           ]),
           actions: [
             if (onSettings != null)
-              BeeButton(
+              TextButton(
                   key: const ValueKey('auto-billing-battery-settings'),
-                  label: settingsLabel,
-                  kind: BeeButtonKind.secondary,
-                  onPressed: onSettings),
-            BeeButton(
+                  onPressed: onSettings,
+                  child: Text(settingsLabel)),
+            TextButton(
                 key: const ValueKey('auto-billing-battery-confirm'),
-                label: confirmLabel,
-                kind: BeeButtonKind.secondary,
-                onPressed: onConfirm)
+                onPressed: onConfirm,
+                child: Text(confirmLabel))
           ]);
 }
 

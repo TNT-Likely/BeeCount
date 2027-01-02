@@ -234,9 +234,13 @@ class _BeeAnnualPosterPreviewState extends State<BeeAnnualPosterPreview>
     final cards = BeeCardTheme.of(context);
     final surface = widget.surfaceColor ?? cards.overlay;
     final canvas = widget.canvasColor ?? cards.canvas;
-    return BeeDialogFrame(
-        background: surface,
-        inset: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+    return Dialog(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: SizedBox(
@@ -258,20 +262,38 @@ class _BeeAnnualPosterPreviewState extends State<BeeAnnualPosterPreview>
                                       constraints: BoxConstraints(
                                           maxWidth:
                                               constraints.maxWidth * 0.48),
-                                      child: BeeButton(
+                                      child: TextButton.icon(
                                           key: const ValueKey(
                                               'annual-poster-privacy'),
-                                          label: widget.privacyLabel!,
-                                          kind: BeeButtonKind.quiet,
-                                          compact: true,
+                                          style: TextButton.styleFrom(
+                                              backgroundColor: cards.soft,
+                                              foregroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface,
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          10)),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6),
+                                              minimumSize: const Size(0, 34),
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap),
+                                          onPressed: widget.busy
+                                              ? null
+                                              : widget.onPrivacy,
                                           icon: BeeLineIcon(
                                               widget.hideIncome
                                                   ? 'EyeOff'
                                                   : 'Eye',
                                               size: 15),
-                                          onPressed: widget.busy
-                                              ? null
-                                              : widget.onPrivacy)),
+                                          label: Text(widget.privacyLabel!,
+                                              maxLines: 1,
+                                              overflow:
+                                                  TextOverflow.ellipsis))),
                                 BeeIconButton(
                                     label: widget.closeLabel,
                                     onPressed:
@@ -317,7 +339,8 @@ class _BeeAnnualPosterPreviewState extends State<BeeAnnualPosterPreview>
                                   child: ColoredBox(
                                       color:
                                           Colors.black.withValues(alpha: .16),
-                                      child: const Center(child: BeeSpinner())))
+                                      child: const Center(
+                                          child: CircularProgressIndicator())))
                           ]))),
                   Padding(
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),

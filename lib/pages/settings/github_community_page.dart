@@ -50,21 +50,26 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
 
   Future<void> _confirmUnbind() async {
     final l = AppLocalizations.of(context);
-    final confirmed = await showBeeDialogRoute<bool>(context,
-        builder: (dialogContext) => BeeDialog(
-              title: Text(l.githubUnbindTitle),
-              content: Text(l.githubUnbindMessage),
-              actions: [
-                BeeButton(
-                    label: l.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(dialogContext, false)),
-                BeeButton(
-                    label: l.githubUnbindConfirm,
-                    kind: BeeButtonKind.danger,
-                    onPressed: () => Navigator.pop(dialogContext, true)),
-              ],
-            ));
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        title: Text(l.githubUnbindTitle),
+        content: Text(l.githubUnbindMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              l.githubUnbindConfirm,
+              style: TextStyle(color: Theme.of(dialogContext).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
     if (confirmed == true && mounted) {
       await ref.read(githubCommunityProvider.notifier).clearToken();
       if (mounted) {
@@ -112,7 +117,7 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
         children: [
           BeePageHeader(
             title: l.githubCommunityTitle,
-            showBack: true,
+            leading: const BackButton(),
             actions: [
               if (state.isBound)
                 BeeIconButton(
@@ -122,7 +127,7 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: BeeSpinner(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const BeeLineIcon('RefreshCw', size: 19),
                   onPressed: state.loading
@@ -280,16 +285,16 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                 obscure: _obscureToken,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submitToken(),
-                suffixIcon: BeeIconButton(
-                    label: l.githubTokenInputLabel,
-                    icon: Icon(
-                      _obscureToken
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 18,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscureToken = !_obscureToken)),
+                suffixIcon: IconButton(
+                  onPressed: () =>
+                      setState(() => _obscureToken = !_obscureToken),
+                  icon: Icon(
+                    _obscureToken
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 18,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -344,14 +349,20 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                       ),
                     ),
                   ),
-                  BeeInlineAction(
-                      key: const ValueKey('github-honor-tiers-btn-unbound'),
-                      onPressed: () => showCommunityHonorTiersSheet(context),
-                      compact: true,
-                      child: Text(
-                        l.githubHonorTiersAction,
-                        style: const TextStyle(fontSize: 12.5),
-                      )),
+                  TextButton(
+                    key: const ValueKey('github-honor-tiers-btn-unbound'),
+                    onPressed: () => showCommunityHonorTiersSheet(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      l.githubHonorTiersAction,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -509,12 +520,14 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
-              child: BeeProgress.bar(
-                  value: rate.ratio,
-                  height: 6,
-                  color: rate.remaining > 100
-                      ? const Color(0xFF16A34A)
-                      : theme.colorScheme.error),
+              child: LinearProgressIndicator(
+                value: rate.ratio,
+                minHeight: 6,
+                backgroundColor: BeeCardTheme.of(context).soft,
+                color: rate.remaining > 100
+                    ? const Color(0xFF16A34A)
+                    : theme.colorScheme.error,
+              ),
             ),
           ],
         ],
@@ -760,14 +773,14 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
                   ),
                 ),
                 if (skinsEnabled && unlockedCount > 0)
-                  BeeInlineAction(
-                      onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const HeaderSkinPage(),
-                            ),
-                          ),
-                      compact: true,
-                      child: Text(l.githubRewardsOpenSkins(unlockedCount))),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HeaderSkinPage(),
+                      ),
+                    ),
+                    child: Text(l.githubRewardsOpenSkins(unlockedCount)),
+                  ),
               ],
             ),
           ),
@@ -861,14 +874,14 @@ class _GitHubCommunityPageState extends ConsumerState<GitHubCommunityPage> {
               ],
             ),
           ),
-          BeeInlineAction(
-              key: const ValueKey('github-unbind-btn'),
-              onPressed: state.loading ? null : _confirmUnbind,
-              compact: true,
-              child: Text(
-                l.githubUnbindAction,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              )),
+          TextButton(
+            key: const ValueKey('github-unbind-btn'),
+            onPressed: state.loading ? null : _confirmUnbind,
+            child: Text(
+              l.githubUnbindAction,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         ],
       ),
     );

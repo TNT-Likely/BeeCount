@@ -542,7 +542,7 @@ class _AssistantSettingsControlsState
       thinkingTrailing = const SizedBox(
         width: 20,
         height: 20,
-        child: BeeSpinner(strokeWidth: 2),
+        child: CircularProgressIndicator(strokeWidth: 2),
       );
     } else {
       thinkingTrailing =
@@ -552,7 +552,7 @@ class _AssistantSettingsControlsState
     final busySpinner = const SizedBox(
       width: 20,
       height: 20,
-      child: BeeSpinner(strokeWidth: 2),
+      child: CircularProgressIndicator(strokeWidth: 2),
     );
 
     final settingsEditable = settings != null && !saving && !loading;
@@ -562,7 +562,7 @@ class _AssistantSettingsControlsState
         children: [
           BeePageHeader(
             title: l.aiChatSettingsTitle,
-            showBack: true,
+            leading: const BackButton(),
           ),
           Expanded(
             child: BeePageBody(

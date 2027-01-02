@@ -86,7 +86,7 @@ Future<int?> showTransactionMove(
         canPop: false,
         child: BeeDialog(
           title: Text(l.transactionMoveWorking),
-          content: const BeeProgress.bar(),
+          content: const LinearProgressIndicator(),
         ),
       ),
     );

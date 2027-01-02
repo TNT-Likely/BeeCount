@@ -392,7 +392,9 @@ class _BeeAttachmentViewerState extends State<BeeAttachmentViewer> {
                                     ])),
                         ]),
                     if (widget.busy)
-                      const Center(child: BeeSpinner(color: Colors.white)),
+                      const Center(
+                          child:
+                              CircularProgressIndicator(color: Colors.white)),
                   ]))));
     }
     if (widget.items.isEmpty) {

@@ -49,17 +49,20 @@ class BeeNoteHistoryPreferences extends StatelessWidget {
                   groupValue: selectedSort,
                   onChanged: onSort),
             const SizedBox(height: 12),
-            BeeField(
+            TextFormField(
                 key: onLimit == null
                     ? ValueKey('note-history-limit-$limit')
                     : null,
                 initialValue: limit,
                 enabled: onLimit != null,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 keyboardType: TextInputType.number,
-                onChanged: onLimit,
-                label: limitLabel,
-                helper: limitHint,
-                error: limitError),
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                    labelText: limitLabel,
+                    helperText: limitHint,
+                    helperMaxLines: 3,
+                    errorText: limitError,
+                    errorMaxLines: 3),
+                onChanged: onLimit),
           ]);
 }

@@ -98,7 +98,6 @@ void main() {
           {Brightness brightness = Brightness.light, double scale = 1}) =>
       ProviderScope(
           overrides: [
-            currentAppVersionProvider.overrideWith((ref) async => '4.1.0'),
             activeCloudConfigProvider.overrideWith((ref) async => active),
             beecountCloudConfigProvider.overrideWith(
                 (ref) async => configs[CloudBackendType.beecountCloud]),
@@ -382,8 +381,9 @@ void main() {
     }.entries) {
       await fields(t, 'cc91-s3-${entry.key}', entry.value);
     }
-    await t.ensureVisible(find.byType(BeeToggleRow));
-    await t.tap(find.byType(BeeToggleRow));
+    final ssl = find.widgetWithText(BeeToggleRow, l.cloudS3UseSSLLabel);
+    await t.ensureVisible(ssl);
+    await t.tap(ssl);
     await t.tap(find.text(l.commonSave));
     await settle(t);
     final saved = runtime.saves.single;
@@ -576,7 +576,7 @@ void main() {
     await t.tap(find.text(l.authLogin).last);
     await t.pump();
     expect(auth.logins, 1);
-    await t.tap(find.byType(BeeBackButton));
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(find.byType(CloudLoginControls), findsNothing);
     auth.gate!.complete();
@@ -610,9 +610,10 @@ void main() {
     await settle(t);
     expect(t.widgetList<TextField>(find.byType(TextField)).last.obscureText,
         isFalse);
-    await t.tap(find.byType(BeeCheckTile));
+    await t.tap(find.byType(CheckboxListTile));
     await settle(t);
-    expect(t.widget<BeeCheckTile>(find.byType(BeeCheckTile)).value, isTrue);
+    expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue);
   });
   for (final type in [
     CloudBackendType.beecountCloud,

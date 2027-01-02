@@ -126,10 +126,7 @@ void main() {
         expect(transforms.any((s) => s > 1 && s <= 2.5 + .001), isTrue);
         final close = MaterialLocalizations.of(t.element(find.byType(Dialog)))
             .closeButtonTooltip;
-        final closeNode = t.getSemantics(find
-            .descendant(
-                of: find.byType(Dialog), matching: find.byType(BeeIconButton))
-            .first);
+        final closeNode = t.getSemantics(find.byType(BeeIconButton).first);
         expect(closeNode.label, close);
         expect(closeNode.rect.width, lessThanOrEqualTo(48));
         await t.tap(find.byTooltip(close));

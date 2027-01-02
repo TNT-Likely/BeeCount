@@ -78,10 +78,11 @@ class RecordingProgressCard extends StatelessWidget {
                       TickerMode(
                           enabled: TickerMode.of(context) &&
                               !MediaQuery.disableAnimationsOf(context),
-                          child: BeeProgress.bar(
+                          child: LinearProgressIndicator(
                               value: progress,
-                              height: 3,
-                              trackColor: cards.soft)),
+                              minHeight: 3,
+                              borderRadius: BorderRadius.circular(3),
+                              backgroundColor: cards.soft)),
                 ]))));
   }
 }

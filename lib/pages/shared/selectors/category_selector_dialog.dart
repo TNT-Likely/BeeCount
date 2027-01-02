@@ -50,25 +50,27 @@ Future<Category?> showCategorySelector(
   VoidCallback? onDefaultSelected,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
-  return showBeeDialogRoute<Category>(context,
-      builder: (context) => CategorySelectorDialog(
-            type: type,
-            currentCategoryId: currentCategoryId,
-            includeParentCategories: includeParentCategories,
-            excludeNames: excludeNames,
-            excludeIds: excludeIds,
-            showTransactionCount: showTransactionCount,
-            ledgerId: ledgerId,
-            expandChildrenByDefault: expandChildrenByDefault,
-            onlyTopLevel: onlyTopLevel,
-            categoryFilter: categoryFilter,
-            title: title,
-            transactionCounts: transactionCounts,
-            defaultOptionLabel: defaultOptionLabel,
-            defaultOptionIcon: defaultOptionIcon,
-            isDefaultSelected: isDefaultSelected,
-            onDefaultSelected: onDefaultSelected,
-          ));
+  return showDialog<Category>(
+    context: context,
+    builder: (context) => CategorySelectorDialog(
+      type: type,
+      currentCategoryId: currentCategoryId,
+      includeParentCategories: includeParentCategories,
+      excludeNames: excludeNames,
+      excludeIds: excludeIds,
+      showTransactionCount: showTransactionCount,
+      ledgerId: ledgerId,
+      expandChildrenByDefault: expandChildrenByDefault,
+      onlyTopLevel: onlyTopLevel,
+      categoryFilter: categoryFilter,
+      title: title,
+      transactionCounts: transactionCounts,
+      defaultOptionLabel: defaultOptionLabel,
+      defaultOptionIcon: defaultOptionIcon,
+      isDefaultSelected: isDefaultSelected,
+      onDefaultSelected: onDefaultSelected,
+    ),
+  );
 }
 
 class CategorySelectorDialog extends ConsumerStatefulWidget {
@@ -186,7 +188,7 @@ class _CategorySelectorDialogState
           builder: (context, snapshot) {
             if (!snapshot.hasData &&
                 snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: BeeSpinner());
+              return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
               return Center(

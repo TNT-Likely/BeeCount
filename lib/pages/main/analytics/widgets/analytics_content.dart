@@ -91,7 +91,8 @@ class AnalyticsContent extends ConsumerWidget {
         : scope == 'all'
             ? l.v4InsightsYearsUnit
             : l.v4InsightsDaysUnit;
-    void average() => showBeeDialogRoute<void>(context,
+    void average() => showDialog<void>(
+        context: context,
         builder: (ctx) => BeeDialog(
                 title: Text(l.v4InsightsAverageTitle),
                 content: Column(
@@ -116,10 +117,9 @@ class AnalyticsContent extends ConsumerWidget {
                           style: const TextStyle(fontSize: 12))
                     ]),
                 actions: [
-                  BeeButton(
-                      label: l.commonKnow,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(ctx))
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(l.commonKnow))
                 ]));
     Widget card(String title, Widget child, {Widget? action}) => BeeSurface(
         padding: const EdgeInsets.all(18),
@@ -148,9 +148,13 @@ class AnalyticsContent extends ConsumerWidget {
               Expanded(
                   child: Text(l.recalcForeignTxBanner,
                       style: const TextStyle(fontSize: 11))),
-              BeeInlineAction(
+              TextButton(
                   onPressed: () => onRecalculate(unconverted),
-                  compact: true,
+                  style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(44, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(fontSize: 11)),
                   child: Text(l.v4AnalyticsRecalculate))
             ])),
       BeeAnalyticsSummary(
@@ -235,7 +239,12 @@ class AnalyticsContent extends ConsumerWidget {
                 l.v4InsightsCategoryShare,
                 AnalyticsPie(
                     key: ValueKey((scope, month, type, data)), data: data),
-                action: BeeInlineAction(
+                action: TextButton(
+                    style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: theme.hintColor),
                     onPressed: () async {
                       await Navigator.push(
                           context,
@@ -246,7 +255,6 @@ class AnalyticsContent extends ConsumerWidget {
                         ref.read(statsRefreshProvider.notifier).state++;
                       }
                     },
-                    compact: true,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Flexible(
                           child: Text(l.categoryTitle,
@@ -269,10 +277,12 @@ class AnalyticsContent extends ConsumerWidget {
       BeeSurface(
           padding: EdgeInsets.zero,
           child: Column(children: [
-            BeeMenuRow(
+            ListTile(
                 leading: const BeeLineIcon('ChartNoAxesCombined', size: 20),
-                title: l.annualReportTitle,
-                subtitle: l.annualReportEntrySubtitle,
+                title: Text(l.annualReportTitle,
+                    style: const TextStyle(fontSize: 12)),
+                subtitle: Text(l.annualReportEntrySubtitle,
+                    style: const TextStyle(fontSize: 10)),
                 trailing: const BeeLineIcon('ChevronRight', size: 14),
                 onTap: onAnnual),
             Divider(
@@ -280,9 +290,10 @@ class AnalyticsContent extends ConsumerWidget {
                 indent: 17,
                 endIndent: 17,
                 color: BeeCardTheme.of(context).divider),
-            BeeMenuRow(
+            ListTile(
                 leading: const BeeLineIcon('Image', size: 20),
-                title: l.annualReportShareButton,
+                title: Text(l.annualReportShareButton,
+                    style: const TextStyle(fontSize: 12)),
                 trailing: const BeeLineIcon('ChevronRight', size: 14),
                 onTap: onShare)
           ]))

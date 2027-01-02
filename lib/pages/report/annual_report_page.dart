@@ -255,75 +255,51 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
 
   void _openPreferencesSheet(AnnualReminder? store, int currentYear) {
     final l = AppLocalizations.of(context);
-    showBeeSheetRoute<void>(context,
-        builder: (sheetContext) => SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Theme.of(sheetContext)
-                              .hintColor
-                              .withValues(alpha: .28),
-                          borderRadius: BorderRadius.circular(2),
+    showBeeSheet<void>(context,
+        title: l.annualReportPreferences,
+        child: Builder(
+            builder: (sheetContext) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (store != null)
+                        ValueListenableBuilder<AnnualState>(
+                          valueListenable: store,
+                          builder: (context, state, _) => BeeToggleRow(
+                              key: const ValueKey('annual-reminder-switch'),
+                              value: !state.muted,
+                              onChanged: (enabled) => store.change(
+                                    enabled ? 'enable' : 'mute',
+                                    currentYear - 1,
+                                  ),
+                              title: l.annualInviteSetting),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      l.annualReportPreferences,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (store != null)
-                      ValueListenableBuilder<AnnualState>(
-                        valueListenable: store,
-                        builder: (context, state, _) => BeeToggleRow(
-                            key: const ValueKey('annual-reminder-switch'),
-                            value: !state.muted,
-                            onChanged: (enabled) => store.change(
-                                  enabled ? 'enable' : 'mute',
-                                  currentYear - 1,
-                                ),
-                            title: l.annualInviteSetting),
-                      ),
-                    if (AnnualStoryPage.supported)
-                      BeeMenuRow(
-                          key: const ValueKey('annual-more-story'),
-                          leading: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: const Color(0xff10182b),
-                              borderRadius: BorderRadius.circular(11),
+                      if (AnnualStoryPage.supported)
+                        BeeMenuRow(
+                            key: const ValueKey('annual-more-story'),
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xff10182b),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              alignment: Alignment.center,
+                              child: const BeeLineIcon(
+                                'Sparkles',
+                                size: 18,
+                                color: Color(0xffffd999),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: const BeeLineIcon(
-                              'Sparkles',
-                              size: 18,
-                              color: Color(0xffffd999),
-                            ),
-                          ),
-                          title: l.annualStoryTitle,
-                          subtitle: l.annualSpecialSubtitle,
-                          trailing: const BeeLineIcon('ChevronRight', size: 18),
-                          onTap: () {
-                            Navigator.pop(sheetContext);
-                            _openAnnualStory();
-                          }),
-                  ],
-                ),
-              ),
-            ));
+                            title: l.annualStoryTitle,
+                            subtitle: l.annualSpecialSubtitle,
+                            trailing:
+                                const BeeLineIcon('ChevronRight', size: 18),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _openAnnualStory();
+                            }),
+                    ])));
   }
 
   @override
@@ -417,13 +393,12 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
               child: dataAsync.when(
                   skipLoadingOnReload: true,
                   loading: () => Center(
-                          child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                            const BeeSpinner(),
-                            const SizedBox(height: 16),
-                            Text(l.annualReportGenerating)
-                          ])),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(height: 16),
+                        Text(l.annualReportGenerating)
+                      ])),
                   error: (e, _) => Center(
                       child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -434,12 +409,10 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                             Text('${l.commonError}: $e',
                                 textAlign: TextAlign.center),
                             const SizedBox(height: 12),
-                            BeeButton(
-                                label: l.helpCenterRetry,
-                                kind: BeeButtonKind.quiet,
-                                compact: true,
+                            TextButton(
                                 onPressed: () => ref.invalidate(
-                                    annualReportDataProvider(_selectedYear)))
+                                    annualReportDataProvider(_selectedYear)),
+                                child: Text(l.helpCenterRetry))
                           ]))),
                   data: (data) {
                     // 仅在同一账本内复用刷新前的快照。
@@ -552,43 +525,50 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
 
     // Track cancellation so a late render never pops the underlying page.
     bool loadingShown = true;
-    showBeeDialogRoute(context, dismissible: false, builder: (dialogContext) {
-      final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-      return Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 40,
-                height: 40,
-                child: BeeSpinner(strokeWidth: 3, color: primaryColor),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.annualReportGenerating,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? Colors.white70 : Colors.black87,
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        return Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
                 ),
-              ),
-            ],
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    valueColor: AlwaysStoppedAnimation(primaryColor),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.annualReportGenerating,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    }).whenComplete(() => loadingShown = false);
+        );
+      },
+    ).whenComplete(() => loadingShown = false);
 
     try {
       // Precache logo image
@@ -621,14 +601,16 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
 
       // Show preview dialog
       if (!mounted) return;
-      await showBeeDialogRoute(context,
-          builder: (dialogContext) => _AnnualReportPosterPreview(
-                initialImageBytes: pngBytes,
-                data: data,
-                primaryColor: primaryColor,
-                monthStartDay: monthStartDay,
-                communityMark: communityMark,
-              ));
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => _AnnualReportPosterPreview(
+          initialImageBytes: pngBytes,
+          data: data,
+          primaryColor: primaryColor,
+          monthStartDay: monthStartDay,
+          communityMark: communityMark,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       if (loadingShown) {

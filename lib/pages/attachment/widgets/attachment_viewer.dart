@@ -126,7 +126,7 @@ class _AttachmentViewerBindingState
     final l10n = AppLocalizations.of(context);
     final saved = _index < _saved.length;
     final placeholder = _loading
-        ? const BeeSpinner(color: Colors.white)
+        ? const CircularProgressIndicator(color: Colors.white)
         : _failed
             ? Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(l10n.commonError,

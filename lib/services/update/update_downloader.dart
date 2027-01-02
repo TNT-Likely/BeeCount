@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -88,64 +87,54 @@ class UpdateDownloader {
       final cancelToken = CancelToken();
 
       // 显示初始通知 - 从确定进度0%开始
-      await UpdateNotifications.showProgressNotification(0,
-          indeterminate: false);
+      await UpdateNotifications.showProgressNotification(0, indeterminate: false);
 
       if (context.mounted) {
-        showBeeDialogRoute(context,
-            dismissible: false,
-            builder: (context) => StatefulBuilder(
-                  builder: (context, setState) {
-                    dialogSetState = setState;
-                    return BeeDialog(
-                        title: Text(
-                            AppLocalizations.of(context).updateDownloadTitle),
-                        showClose: false,
-                        stackActions: true,
-                        content: SingleChildScrollView(
-                            child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(AppLocalizations.of(context).updateDownloading(
-                                (progress * 100).toStringAsFixed(1))),
-                            const SizedBox(height: 16),
-                            BeeProgress.bar(value: progress),
-                            const SizedBox(height: 8),
-                            // 显示当前使用的镜像
-                            Text(
-                              AppLocalizations.of(context)
-                                  .updateDownloadMirror(currentMirrorName),
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.grey[600]),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                                AppLocalizations.of(context)
-                                    .updateDownloadBackgroundHint,
-                                style: TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
-                          ],
-                        )),
-                        actions: [
-                          BeeButton(
-                              label: AppLocalizations.of(context)
-                                  .updateCancelButton,
-                              kind: BeeButtonKind.secondary,
-                              onPressed: () {
-                                cancelled = true;
-                                cancelToken.cancel('User cancelled download');
-                                Navigator.of(context).pop();
-                              }),
-                          BeeButton(
-                              label: AppLocalizations.of(context)
-                                  .updateBackgroundDownload,
-                              kind: BeeButtonKind.secondary,
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                              }),
-                        ]);
-                  },
-                ));
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setState) {
+              dialogSetState = setState;
+              return AlertDialog(
+                title: Text(AppLocalizations.of(context).updateDownloadTitle),
+                content: SingleChildScrollView(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(AppLocalizations.of(context).updateDownloading((progress * 100).toStringAsFixed(1))),
+                    const SizedBox(height: 16),
+                    LinearProgressIndicator(value: progress),
+                    const SizedBox(height: 8),
+                    // 显示当前使用的镜像
+                    Text(
+                      AppLocalizations.of(context).updateDownloadMirror(currentMirrorName),
+                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(AppLocalizations.of(context).updateDownloadBackgroundHint,
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
+                )),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      cancelled = true;
+                      cancelToken.cancel('User cancelled download');
+                      Navigator.of(context).pop();
+                    },
+                    child: Text(AppLocalizations.of(context).updateCancelButton),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child: Text(AppLocalizations.of(context).updateBackgroundDownload),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
       }
 
       // 开始下载（使用镜像 URL）

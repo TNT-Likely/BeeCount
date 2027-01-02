@@ -247,12 +247,12 @@ class _AgentEmptyConversationState
               child: Text(l.aiChatStartTopics,
                   style: theme.textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.w700))),
-          BeeButton(
-              label: l.agentFollowUpRotate,
-              kind: BeeButtonKind.quiet,
-              compact: true,
+          TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurfaceVariant),
+              onPressed: () => setState(() => _secondGroup = !_secondGroup),
               icon: const BeeLineIcon('RefreshCw', size: 14),
-              onPressed: () => setState(() => _secondGroup = !_secondGroup)),
+              label: Text(l.agentFollowUpRotate)),
         ]),
         BeeSurface(
             padding: EdgeInsets.zero,

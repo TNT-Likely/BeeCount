@@ -12,14 +12,18 @@ Future<CustomDateRange?> showCustomRangeDialog(
   required CustomDateRange initial,
   DateTime? clock,
 }) =>
-    showBeeDialogRoute<CustomDateRange>(context,
-        builder: (_) => _CustomRangeDialog(initial: initial, clock: clock));
+    showDialog<CustomDateRange>(
+      context: context,
+      builder: (_) => _CustomRangeDialog(initial: initial, clock: clock),
+    );
 
 List<_RangePreset> _buildPresets(AppLocalizations l, DateTime today) {
   DateTime subMonths(DateTime base, int months) {
-    // DateTime normalizes negative months across years and handles leap days.
-    final last = DateTime(base.year, base.month - months + 1, 0);
-    return DateTime(last.year, last.month, base.day.clamp(1, last.day));
+    final targetMonth = base.month - months;
+    final y = base.year + ((targetMonth - 1) ~/ 12);
+    final m = ((targetMonth - 1) % 12) + 1;
+    final lastDay = DateTime(y, m + 1, 0).day;
+    return DateTime(y, m, base.day.clamp(1, lastDay));
   }
 
   final qStartMonth = ((today.month - 1) ~/ 3) * 3 + 1;
@@ -270,19 +274,20 @@ class _CustomRangeDialogState extends State<_CustomRangeDialog> {
         ],
       ),
       actions: [
-        BeeButton(
-            label: l.commonCancel,
-            kind: BeeButtonKind.secondary,
-            onPressed: () => Navigator.pop(context)),
-        BeeButton(
-            key: const ValueKey('custom-range-apply'),
-            label: l.v4InsightsCustomApply,
-            onPressed: valid
-                ? () => Navigator.pop<CustomDateRange>(
-                      context,
-                      (start: _start, end: _end),
-                    )
-                : null),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          key: const ValueKey('custom-range-apply'),
+          onPressed: valid
+              ? () => Navigator.pop<CustomDateRange>(
+                    context,
+                    (start: _start, end: _end),
+                  )
+              : null,
+          child: Text(l.v4InsightsCustomApply),
+        ),
       ],
     );
   }

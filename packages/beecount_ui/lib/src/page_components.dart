@@ -2,26 +2,12 @@ import 'package:flutter/material.dart';
 import 'layout_components.dart';
 import 'line_icon.dart';
 
-/// Returns through the navigator so PopScope and draft guards are respected.
-class BeeBackButton extends StatelessWidget {
-  const BeeBackButton({super.key, this.onPressed, this.enabled = true});
-  final VoidCallback? onPressed;
-  final bool enabled;
-  @override
-  Widget build(BuildContext context) => BeeIconButton(
-      label: MaterialLocalizations.of(context).backButtonTooltip,
-      icon: const BeeLineIcon('ChevronLeft', size: 21),
-      onPressed:
-          enabled ? onPressed ?? () => Navigator.maybePop(context) : null);
-}
-
 /// Neutral page heading. Navigation and business actions belong to the host.
 class BeePageHeader extends StatelessWidget {
   const BeePageHeader(
       {super.key,
       required this.title,
       this.onBack,
-      this.showBack = false,
       this.subtitle,
       this.leading,
       this.actions = const [],
@@ -43,14 +29,20 @@ class BeePageHeader extends StatelessWidget {
       content,
       bottom;
   final List<Widget> actions;
-  final bool showTitle, compact, showBack;
+  final bool showTitle, compact;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final navigation = leading ??
-        (onBack == null && !showBack ? null : BeeBackButton(onPressed: onBack));
+        (onBack == null
+            ? null
+            : BeeIconButton(
+                label: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const BeeLineIcon('ChevronLeft', size: 21),
+                onPressed: onBack,
+              ));
     return SafeArea(
         bottom: false,
         child: Column(
@@ -80,7 +72,8 @@ class BeePageHeader extends StatelessWidget {
                                           overflow: TextOverflow.ellipsis,
                                           style: theme.textTheme.titleLarge
                                               ?.copyWith(
-                                                  fontSize: navigation == null
+                                                  fontSize: leading == null &&
+                                                          onBack == null
                                                       ? 23
                                                       : 18,
                                                   fontWeight:

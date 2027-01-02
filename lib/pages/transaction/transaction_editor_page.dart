@@ -248,13 +248,11 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
               Expanded(
                 child: _cardInitFailed
                     ? Center(
-                        child: BeeButton(
-                            label: l10n.v4RecordingRetry,
-                            kind: BeeButtonKind.quiet,
-                            compact: true,
-                            onPressed: _initializeCardEditor))
+                        child: TextButton(
+                            onPressed: _initializeCardEditor,
+                            child: Text(l10n.v4RecordingRetry)))
                     : !_cardReady
-                        ? const Center(child: BeeSpinner())
+                        ? const Center(child: CircularProgressIndicator())
                         : kind == 'transfer'
                             ? TransferForm(
                                 key: _transferEditorKey,

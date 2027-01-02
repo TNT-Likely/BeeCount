@@ -137,12 +137,17 @@ class HomeHeaderBinding extends ConsumerWidget {
               if (ai)
                 Tooltip(
                     message: l.aiChatTitle,
-                    child: BeeInlineAction(
-                        accent: true,
-                        compact: true,
-                        icon: const BeeLineIcon('Sparkles', size: 18),
+                    child: TextButton.icon(
                         onPressed: onAI,
-                        child: const Text('AI',
+                        style: TextButton.styleFrom(
+                            minimumSize: const Size(40, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            foregroundColor: Color.lerp(
+                                Theme.of(context).colorScheme.primary,
+                                Theme.of(context).colorScheme.onSurface,
+                                .4)),
+                        icon: const BeeLineIcon('Sparkles', size: 18),
+                        label: const Text('AI',
                             style: TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w600)))),
               BeeIconButton(

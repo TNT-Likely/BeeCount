@@ -47,7 +47,8 @@ class BeeCategoryIcon extends StatelessWidget {
                                     child: SizedBox(
                                         width: 12,
                                         height: 12,
-                                        child: BeeSpinner(strokeWidth: 1.5))),
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 1.5))),
                         errorBuilder: (_, error, stack) => fallback()))));
   }
 }

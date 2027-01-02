@@ -221,7 +221,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
             body: Column(children: [
               BeePageHeader(
                   title: l.categoryDetailTooltip,
-                  showBack: true,
+                  leading: const BackButton(),
                   actions: [
                     BeeIconButton(
                         label: l.commonMore,
@@ -282,7 +282,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
               const SizedBox(height: 8),
               Expanded(
                   child: c.loading
-                      ? const Center(child: BeeSpinner())
+                      ? const Center(child: CircularProgressIndicator())
                       : c.error != null
                           ? Center(
                               child: BeeStatus(

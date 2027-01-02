@@ -206,8 +206,7 @@ void main() {
     expect((await repo.getTagsForTransaction(saved.id)).single.id, tagId);
     expect(
         tester
-            .widget<BeeKeypadButton>(
-                find.byKey(const ValueKey('recording-save')))
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
             .onPressed,
         isNull);
     expect(tester.takeException(), isNull);

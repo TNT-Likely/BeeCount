@@ -5,10 +5,13 @@ import 'dart:io';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:crypto/crypto.dart';
 
 const rulesPath = 'tool/design/contracts/app-ui.json';
+const baselinePath = 'tool/design/native-control-baseline.json';
 
-typedef Hit = ({String path, int line, String name});
+typedef Hit = ({String path, int line, String name, String id});
+typedef Inventory = Map<String, List<String>>;
 
 class UiContract {
   UiContract(Map<String, dynamic> config)
@@ -65,10 +68,19 @@ class _Controls extends RecursiveAstVisitor<void> {
 
   void record(String name, AstNode call) {
     if (!contract.rules.containsKey(name)) return;
+    // Fingerprint Dart tokens rather than offsets. Comments and formatting
+    // outside string literals do not invalidate historical occurrences.
+    final tokens = <String>[];
+    for (var t = call.beginToken;; t = t.next!) {
+      tokens.add(t.lexeme);
+      if (t == call.endToken) break;
+    }
+    final hash = sha256.convert(utf8.encode(jsonEncode(tokens))).toString();
     hits.add((
       path: path,
       line: unit.lineInfo.getLocation(call.offset).lineNumber,
       name: name,
+      id: '$name:${hash.substring(0, 16)}'
     ));
   }
 
@@ -92,17 +104,54 @@ class _Controls extends RecursiveAstVisitor<void> {
   }
 }
 
+Inventory readInventory(String source) =>
+    (jsonDecode(source) as Map<String, dynamic>)
+        .map((path, ids) => MapEntry(path, List<String>.from(ids)));
+
+String encodeInventory(Inventory entries) =>
+    '{\n${entries.entries.map((e) => '  ${jsonEncode(e.key)}: ${jsonEncode(e.value)}').join(',\n')}\n}\n';
+
+({List<Hit> added, Inventory stale}) compare(List<Hit> hits, Inventory legacy) {
+  final remaining = legacy.map((path, ids) => MapEntry(path, [...ids]));
+  final added = <Hit>[];
+  for (final hit in hits) {
+    if (remaining[hit.path]?.remove(hit.id) != true) added.add(hit);
+  }
+  remaining.removeWhere((_, ids) => ids.isEmpty);
+  return (added: added, stale: remaining);
+}
+
 void main(List<String> args) {
   final contract = UiContract(jsonDecode(File(rulesPath).readAsStringSync()));
   final hits = contract.scan(Directory.current);
-  for (final hit in hits) {
+  final baseline = File(baselinePath);
+  final legacy = readInventory(baseline.readAsStringSync());
+  final diff = compare(hits, legacy);
+  for (final hit in args.contains('--audit') ? hits : diff.added) {
     final rule = contract.rules[hit.name]!;
     stdout.writeln(
         '${hit.path}:${hit.line}  ${rule.group}  ${hit.name} → ${rule.use}');
   }
-  if (hits.isNotEmpty) {
-    stderr.writeln('业务层禁止直接使用原生控件，请按 App 组件契约改用公共组件。');
+  if (diff.added.isNotEmpty) {
+    stderr.writeln('新增或改写的原生控件 ${diff.added.length} 处，请按 App 组件契约迁移。');
     exitCode = 1;
+  }
+  if (diff.stale.isNotEmpty) {
+    if (args.contains('--prune') && diff.added.isEmpty) {
+      for (final entry in diff.stale.entries) {
+        final ids = legacy[entry.key]!;
+        for (final id in entry.value) {
+          ids.remove(id);
+        }
+        if (ids.isEmpty) legacy.remove(entry.key);
+      }
+      baseline.writeAsStringSync(encodeInventory(legacy));
+    } else {
+      stderr.writeln(
+          '以下文件的旧记录已失效，请运行 dart tool/design/check_app_ui.dart --prune');
+      stderr.writeln(diff.stale.keys.join('\n'));
+      exitCode = 1;
+    }
   }
   stdout.writeln(
       'App UI · ${hits.length} 处直接调用，涉及 ${hits.map((h) => h.path).toSet().length} 个文件');

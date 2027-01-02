@@ -113,11 +113,11 @@ class BeeProfile extends StatelessWidget {
                 child: SizedBox(
                     width: 32,
                     height: 44,
-                    child: BeeIconButton(
-                        label: profileLabel ?? nickname,
-                        icon: BeeLineIcon('ChevronRight',
-                            size: 16, color: Theme.of(context).hintColor),
+                    child: IconButton(
+                        tooltip: profileLabel,
+                        padding: EdgeInsets.zero,
                         onPressed: onTap,
-                        compact: true)))
+                        icon: BeeLineIcon('ChevronRight',
+                            size: 16, color: Theme.of(context).hintColor))))
           ])));
 }

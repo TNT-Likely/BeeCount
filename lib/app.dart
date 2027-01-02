@@ -1119,26 +1119,27 @@ class _BeeAppState extends ConsumerState<BeeApp>
         // Scaffold 随导航栏实际高度摆放按钮，避免遮挡「我的」。
         floatingActionButton: kDebugMode &&
                 !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
-            ? Hero(
-                tag: 'themeSwitcher',
-                child: Material(
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    color: BeeCardTheme.of(context).surface,
-                    child: BeeIconButton(
-                        label: AppLocalizations.of(context).appearanceThemeMode,
-                        icon: BeeLineIcon(
-                            Theme.of(context).brightness == Brightness.dark
-                                ? 'Sun'
-                                : 'Moon',
-                            size: 20),
-                        onPressed: () {
-                          final current = ref.read(themeModeProvider);
-                          final next = current == ThemeMode.dark
-                              ? ThemeMode.light
-                              : ThemeMode.dark;
-                          ref.read(themeModeProvider.notifier).state = next;
-                        })))
+            ? FloatingActionButton.small(
+                heroTag: 'themeSwitcher',
+                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : Colors.black,
+                onPressed: () {
+                  final current = ref.read(themeModeProvider);
+                  final next = current == ThemeMode.dark
+                      ? ThemeMode.light
+                      : ThemeMode.dark;
+                  ref.read(themeModeProvider.notifier).state = next;
+                },
+                child: Icon(
+                  Theme.of(context).brightness == Brightness.dark
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white,
+                ),
+              )
             : null,
       ),
     );

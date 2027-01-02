@@ -54,7 +54,8 @@ class _HeaderSkinPageState extends ConsumerState<HeaderSkinPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final runtime = ref.watch(premiumSkinsProvider);
-    final header = BeePageHeader(title: l.headerSkinTitle, showBack: true);
+    final header =
+        BeePageHeader(title: l.headerSkinTitle, leading: const BackButton());
     if (!ref.watch(headerSkinsEnabledProvider)) {
       return V4PageScaffold(body: header);
     }

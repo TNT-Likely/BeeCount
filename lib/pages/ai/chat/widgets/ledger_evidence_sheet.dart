@@ -296,7 +296,7 @@ class _LedgerEvidenceSheetState extends ConsumerState<LedgerEvidenceSheet> {
                 snapshot.connectionState != ConnectionState.done)
               const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: BeeSpinner()))
+                  child: Center(child: CircularProgressIndicator.adaptive()))
             else if (snapshot.hasError || data == null)
               BeeEmptyState(
                   title: l.categoryDetailLoadFailed,
@@ -558,7 +558,7 @@ class _FrozenBillDetailState extends ConsumerState<_FrozenBillDetail> {
           future: _current,
           builder: (context, state) {
             if (state.connectionState != ConnectionState.done) {
-              return const Center(child: BeeSpinner());
+              return const Center(child: CircularProgressIndicator.adaptive());
             }
             if (state.hasError) return Text(l.categoryDetailLoadFailed);
             final current = state.data;
@@ -575,8 +575,9 @@ class _FrozenBillDetailState extends ConsumerState<_FrozenBillDetail> {
                   if (changed) ...[
                     const Divider(),
                     Text(l.agentAnswerBillChanged),
-                    BeeMenuRow(
-                        title: l.agentAnswerCurrentAmount,
+                    ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l.agentAnswerCurrentAmount),
                         trailing: Text(hidden
                             ? '••••'
                             : '${getDistinctCurrencySymbol(current['currency_code'] as String? ?? widget.currency)}${formatMoneyCompact((current['amount'] as num).toDouble(), trimZeros: false)}')),

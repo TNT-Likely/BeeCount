@@ -42,32 +42,27 @@ class _SkinTrialPageState extends State<SkinTrialPage> {
         _tone == Brightness.light ? ThemeData.light() : ThemeData.dark();
     return Scaffold(
       key: const ValueKey('skin-preview-full'),
-      appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(64),
-          child: BeePageHeader(
-              leading: BeeIconButton(
-                  key: ValueKey('skin-preview-close'),
-                  label: MaterialLocalizations.of(context).closeButtonTooltip,
-                  icon: const BeeLineIcon('X', size: 21),
-                  onPressed: () => Navigator.maybePop(context)),
-              actions: [
-                for (final tone in Brightness.values)
-                  BeeIconButton(
-                      key: ValueKey('skin-preview-${tone.name}'),
-                      label: tone == Brightness.light
-                          ? l.skinPreviewLight
-                          : l.skinPreviewDark,
-                      icon: _tone == tone
-                          ? Icon(tone == Brightness.light
-                              ? Icons.light_mode
-                              : Icons.dark_mode)
-                          : Icon(tone == Brightness.light
-                              ? Icons.light_mode_outlined
-                              : Icons.dark_mode_outlined),
-                      selected: _tone == tone,
-                      onPressed: () => _switchTone(tone)),
-              ],
-              title: premiumSkinName(context, widget.skin))),
+      appBar: AppBar(
+        leading: const CloseButton(key: ValueKey('skin-preview-close')),
+        title: Text(premiumSkinName(context, widget.skin)),
+        actions: [
+          for (final tone in Brightness.values)
+            IconButton(
+              key: ValueKey('skin-preview-${tone.name}'),
+              tooltip: tone == Brightness.light
+                  ? l.skinPreviewLight
+                  : l.skinPreviewDark,
+              isSelected: _tone == tone,
+              onPressed: () => _switchTone(tone),
+              icon: Icon(tone == Brightness.light
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined),
+              selectedIcon: Icon(tone == Brightness.light
+                  ? Icons.light_mode
+                  : Icons.dark_mode),
+            ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: Padding(

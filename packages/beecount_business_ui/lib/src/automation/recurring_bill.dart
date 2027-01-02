@@ -216,12 +216,14 @@ class BeeRecurringBillCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 if (busy) ...[
                   const SizedBox(
-                      width: 16, height: 16, child: BeeSpinner(strokeWidth: 2)),
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
                   const SizedBox(width: 4),
                 ],
                 Semantics(
                     label: toggleLabel,
-                    child: BeeToggle(
+                    child: Switch(
                         value: enabled, onChanged: busy ? null : onToggle)),
               ]),
               const SizedBox(height: 18),

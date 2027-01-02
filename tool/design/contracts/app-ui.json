@@ -9,12 +9,12 @@
     },
     {
       "group": "原生弹窗",
-      "use": "AppDialog / BeeDialog / BeeDialogFrame / showBeeConfirm",
+      "use": "AppDialog / BeeDialog / showBeeConfirm",
       "calls": ["AlertDialog", "SimpleDialog", "SimpleDialogOption", "Dialog", "CupertinoAlertDialog", "CupertinoDialogAction"]
     },
     {
       "group": "弹层路由",
-      "use": "showBeeSheet / showBeeSheetRoute / showBeeDialog / showBeeDialogRoute / showBeeConfirm",
+      "use": "showBeeSheet / showBeeDialog / showBeeConfirm",
       "calls": ["showModalBottomSheet", "showBottomSheet", "BottomSheet", "showGeneralDialog", "showDialog", "showAdaptiveDialog", "showCupertinoDialog", "showCupertinoModalPopup"]
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "group": "选项与开关",
-      "use": "BeeChoiceChip / BeeTag / BeeSegmented / BeeCheck / BeeCheckTile / BeeRadioTile / BeeToggle / BeeToggleRow / BeeSliderField",
+      "use": "BeeChoiceChip / BeeTag / BeeSegmented / BeeCheckTile / BeeRadioTile / BeeToggleRow / BeeSliderField",
       "calls": ["ActionChip", "ChoiceChip", "FilterChip", "InputChip", "Chip", "RawChip", "SegmentedButton", "ToggleButtons", "CupertinoSegmentedControl", "CupertinoSlidingSegmentedControl", "Checkbox", "CheckboxListTile", "CupertinoCheckbox", "Switch", "SwitchListTile", "CupertinoSwitch", "Radio", "RadioListTile", "CupertinoRadio", "Slider", "CupertinoSlider", "RangeSlider"]
     },
     {
@@ -34,17 +34,17 @@
     },
     {
       "group": "按钮",
-      "use": "BeeButton / BeeInlineAction / BeeKeypadButton / BeeIconButton / BeePageHeader.showBack / BeeBackButton",
+      "use": "BeeButton / BeeIconButton / BeePageHeader.onBack",
       "calls": ["BackButton", "CloseButton", "IconButton", "TextButton", "FilledButton", "ElevatedButton", "OutlinedButton", "CupertinoButton", "MaterialButton", "RawMaterialButton", "FloatingActionButton"]
     },
     {
       "group": "列表与导航",
-      "use": "BeeMenuRow / BeeAccordion / BeePageHeader / BeeBottomBar / BeeSegmented",
+      "use": "BeeMenuRow / BeePageHeader / BeeBottomBar / BeeSegmented",
       "calls": ["ListTile", "ExpansionTile", "CupertinoListTile", "AppBar", "CupertinoNavigationBar", "NavigationBar", "NavigationRail", "BottomNavigationBar", "TabBar", "CupertinoTabBar"]
     },
     {
       "group": "反馈与进度",
-      "use": "showBeeToast / showBeeUndo / BeeBadge / BeeStatus / BeeSpinner / BeeProgress / BeeSkeleton",
+      "use": "showBeeToast / BeeBadge / BeeStatus / BeeProgress / BeeSkeleton",
       "calls": ["Badge", "SnackBar", "MaterialBanner", "CircularProgressIndicator", "LinearProgressIndicator", "CupertinoActivityIndicator"]
     }
   ]

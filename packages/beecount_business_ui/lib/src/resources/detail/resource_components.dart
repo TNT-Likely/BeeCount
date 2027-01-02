@@ -186,11 +186,13 @@ class BeeResourceBreakdown extends StatelessWidget {
                                   fontSize: 10,
                                   color: Theme.of(context).hintColor)),
                           const SizedBox(height: 6),
-                          BeeProgress.bar(
+                          LinearProgressIndicator(
                               value: item.fraction.isFinite
                                   ? item.fraction.clamp(0, 1)
                                   : 0,
-                              height: 3),
+                              minHeight: 3,
+                              borderRadius: BorderRadius.circular(3),
+                              backgroundColor: BeeCardTheme.of(context).soft),
                         ])),
                     const SizedBox(width: 8),
                     const BeeLineIcon('ChevronRight', size: 14),

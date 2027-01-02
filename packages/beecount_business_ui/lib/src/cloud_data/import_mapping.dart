@@ -64,11 +64,10 @@ class BeeImportMapping extends StatelessWidget {
                       onChanged: (v) => onChanged(field.id, v)))
             ]))),
         if (extra != null)
-          BeeAccordion(
-              title: extraLabel ?? '',
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [extra!]))
+          ExpansionTile(
+              title:
+                  Text(extraLabel ?? '', style: const TextStyle(fontSize: 13)),
+              tilePadding: EdgeInsets.zero,
+              children: [extra!])
       ]);
 }

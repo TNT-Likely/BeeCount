@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'src/page_material.dart';
 import 'src/surface_scope.dart';
-export 'src/action_controls.dart';
 export 'src/line_icon.dart';
 export 'src/line_chart.dart';
 export 'src/column_chart.dart';

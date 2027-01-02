@@ -32,19 +32,24 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
             (ledgerId: ledgerId, month: _focusedMonth)));
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.calendarTitle, showBack: true, actions: [
-        BeeInlineAction(
-            onPressed: _jumpToToday,
-            compact: true,
-            child: Text(l.calendarToday))
-      ]),
+      BeePageHeader(
+          title: l.calendarTitle,
+          leading: const BackButton(),
+          actions: [
+            TextButton(
+                onPressed: _jumpToToday,
+                style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onSurface),
+                child: Text(l.calendarToday))
+          ]),
       Expanded(
           child: BeePageBody(eager: true, children: [
         totals.when(
             skipLoadingOnReload: true,
             loading: () => const BeeSurface(
-                child:
-                    SizedBox(height: 458, child: Center(child: BeeSpinner()))),
+                child: SizedBox(
+                    height: 458,
+                    child: Center(child: CircularProgressIndicator()))),
             error: (error, _) => BeeEmptyState(
                 title: 'Error: $error',
                 action: BeeButton(

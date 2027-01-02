@@ -106,13 +106,12 @@ class _LogShareContentState extends State<_LogShareContent> {
           return BeeStatus(
             label: l.logShareLoadFailed,
             tone: BeeTone.error,
-            action: BeeButton(
-                label: l.helpCenterRetry,
-                kind: BeeButtonKind.quiet,
-                compact: true,
-                onPressed: () => setState(() {
-                      _capture = LogExportSnapshot.capture(widget.logger);
-                    })),
+            action: TextButton(
+              onPressed: () => setState(() {
+                _capture = LogExportSnapshot.capture(widget.logger);
+              }),
+              child: Text(l.helpCenterRetry),
+            ),
           );
         }
         final snapshot = state.data;
@@ -265,13 +264,24 @@ class _FilePreviewState extends State<_FilePreview> {
     final fullscreen = Tooltip(
       message: l.logShareFullscreen,
       excludeFromSemantics: true,
-      child: BeeButton(
-          key: const ValueKey('log-share-preview-fullscreen'),
-          label: l.logShareFullscreen,
-          kind: BeeButtonKind.quiet,
-          compact: true,
-          icon: const BeeLineIcon('Expand', size: 15),
-          onPressed: widget.busy ? null : _openFullscreen),
+      child: TextButton.icon(
+        key: const ValueKey('log-share-preview-fullscreen'),
+        onPressed: widget.busy ? null : _openFullscreen,
+        icon: const BeeLineIcon('Expand', size: 15),
+        label: Text(l.logShareFullscreen),
+        style: TextButton.styleFrom(
+          backgroundColor: theme.colorScheme.primary.withValues(alpha: .20),
+          foregroundColor: ink,
+          iconColor: ink,
+          textStyle: theme.textTheme.labelLarge
+              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          minimumSize: const Size(44, 30),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
     );
     return Material(
       key: const ValueKey('log-share-preview-card'),
@@ -331,7 +341,7 @@ class _FullscreenPreview extends StatelessWidget {
         child: Column(children: [
           BeePageHeader(
               title: AppLocalizations.of(context).logSharePreview,
-              showBack: true),
+              leading: const BackButton()),
           Divider(height: 1, thickness: 1, color: cards.divider),
           Expanded(
             child: SafeArea(

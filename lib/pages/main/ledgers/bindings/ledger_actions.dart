@@ -733,7 +733,9 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
           String? initialCurrency,
           int? initialMonthStartDay}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showBeeDialogRoute(context,
+    return showDialog<({String name, String currency, int monthStartDay})>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: .26),
         builder: (_) => _LedgerEditorDialog(
             title: title,
             name: initialName ?? '',
@@ -755,63 +757,34 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
     final DateFormat dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
 
     var isProcessing = false;
-    await showBeeDialogRoute(context, dismissible: false,
-        builder: (dialogContext) {
-      return StatefulBuilder(
-        builder: (stateContext, setState) {
-          return BeeDialog(
-            showClose: !isProcessing,
-            title: Row(
-              children: [
-                const Icon(Icons.warning, color: Colors.red, size: 28),
-                const SizedBox(width: 12),
-                Expanded(child: Text(l10n.ledgersConflictTitle)),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (stateContext, setState) {
+            return BeeDialog(
+              showClose: !isProcessing,
+              title: Row(
                 children: [
-                  Text(
-                    l10n.ledgersConflictMessage,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 本地信息
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: BeeCardTheme.of(context).soft,
-                      borderRadius: BorderRadius.circular(8),
+                  const Icon(Icons.warning, color: Colors.red, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(l10n.ledgersConflictTitle)),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.ledgersConflictMessage,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w500),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.ledgersConflictLocalInfo(syncStatus.localCount),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.ledgersConflictLocalFingerprint(
-                            syncStatus.localFingerprint.substring(0,
-                                syncStatus.localFingerprint.length.clamp(0, 8)),
-                          ),
-                          style: TextStyle(
-                              fontSize: 12, color: Theme.of(context).hintColor),
-                        ),
-                      ],
-                    ),
-                  ),
+                    const SizedBox(height: 16),
 
-                  const SizedBox(height: 12),
-
-                  // 云端信息
-                  if (syncStatus.cloudFingerprint != null &&
-                      syncStatus.cloudExportedAt != null)
+                    // 本地信息
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -822,26 +795,16 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.ledgersConflictRemoteInfo(
-                                syncStatus.cloudCount ?? 0),
+                            l10n.ledgersConflictLocalInfo(
+                                syncStatus.localCount),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            l10n.ledgersConflictRemoteUpdated(
-                              dateFormat.format(
-                                  syncStatus.cloudExportedAt!.toLocal()),
-                            ),
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).hintColor),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.ledgersConflictRemoteFingerprint(
-                              syncStatus.cloudFingerprint!.substring(
+                            l10n.ledgersConflictLocalFingerprint(
+                              syncStatus.localFingerprint.substring(
                                   0,
-                                  syncStatus.cloudFingerprint!.length
+                                  syncStatus.localFingerprint.length
                                       .clamp(0, 8)),
                             ),
                             style: TextStyle(
@@ -851,27 +814,71 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                         ],
                       ),
                     ),
-                ],
+
+                    const SizedBox(height: 12),
+
+                    // 云端信息
+                    if (syncStatus.cloudFingerprint != null &&
+                        syncStatus.cloudExportedAt != null)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: BeeCardTheme.of(context).soft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.ledgersConflictRemoteInfo(
+                                  syncStatus.cloudCount ?? 0),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.ledgersConflictRemoteUpdated(
+                                dateFormat.format(
+                                    syncStatus.cloudExportedAt!.toLocal()),
+                              ),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).hintColor),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.ledgersConflictRemoteFingerprint(
+                                syncStatus.cloudFingerprint!.substring(
+                                    0,
+                                    syncStatus.cloudFingerprint!.length
+                                        .clamp(0, 8)),
+                              ),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).hintColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              if (isProcessing)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: BeeSpinner(strokeWidth: 2),
+              actions: [
+                if (isProcessing)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else ...[
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: Text(l10n.commonCancel),
                   ),
-                )
-              else ...[
-                BeeButton(
-                    label: l10n.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(dialogContext)),
-                BeeButton(
-                    label: l10n.ledgersConflictDownload,
-                    kind: BeeButtonKind.secondary,
+                  TextButton(
                     onPressed: () async {
                       setState(() => isProcessing = true);
                       try {
@@ -910,9 +917,10 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                           );
                         }
                       }
-                    }),
-                BeeButton(
-                    label: l10n.ledgersConflictUpload,
+                    },
+                    child: Text(l10n.ledgersConflictDownload),
+                  ),
+                  FilledButton(
                     onPressed: () async {
                       setState(() => isProcessing = true);
                       try {
@@ -943,13 +951,16 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
                           );
                         }
                       }
-                    }),
+                    },
+                    child: Text(l10n.ledgersConflictUpload),
+                  ),
+                ],
               ],
-            ],
-          );
-        },
-      );
-    });
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<bool> _confirmLedger(BuildContext _,

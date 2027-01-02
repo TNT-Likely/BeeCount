@@ -23,8 +23,10 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
 
   Future<void> _exportConfig() async {
     // Step 1: 显示选择导出内容对话框
-    final options = await showBeeDialogRoute<ExportOptions>(context,
-        builder: (context) => _ExportOptionsDialog(ref: ref));
+    final options = await showDialog<ExportOptions>(
+      context: context,
+      builder: (context) => _ExportOptionsDialog(ref: ref),
+    );
 
     if (options == null || !mounted) return;
 
@@ -48,8 +50,10 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
       if (!mounted) return;
 
       // Step 3: 显示预览并确认导出
-      final confirm = await showBeeDialogRoute<bool>(context,
-          builder: (context) => _ExportPreviewDialog(yamlContent: yamlContent));
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => _ExportPreviewDialog(yamlContent: yamlContent),
+      );
 
       if (confirm != true || !mounted) {
         return;
@@ -125,17 +129,19 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
       final l10n = AppLocalizations.of(context);
 
       if (!dialogContext.mounted) return;
-      await showBeeDialogRoute(dialogContext,
-          builder: (context) => _ConfigContentDialog(
-                content: content,
-                onCopy: () async {
-                  await Clipboard.setData(ClipboardData(text: content));
-                  if (!context.mounted || !dialogContext.mounted) return;
-                  Navigator.pop(context);
-                  showBeeToast(dialogContext, l10n.configExportContentCopied,
-                      tone: BeeTone.success);
-                },
-              ));
+      await showDialog(
+        context: dialogContext,
+        builder: (context) => _ConfigContentDialog(
+          content: content,
+          onCopy: () async {
+            await Clipboard.setData(ClipboardData(text: content));
+            if (!context.mounted || !dialogContext.mounted) return;
+            Navigator.pop(context);
+            showBeeToast(dialogContext, l10n.configExportContentCopied,
+                tone: BeeTone.success);
+          },
+        ),
+      );
     } catch (e) {
       logger.error('ConfigExport', '读取配置文件失败: $e');
       if (!mounted) return;
@@ -175,12 +181,14 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
 
       // Step 3: 显示预览并选择导入内容的对话框
       if (!mounted) return;
-      final options = await showBeeDialogRoute<ExportOptions>(context,
-          builder: (context) => _ImportPreviewDialog(
-                ref: ref,
-                yamlContent: yamlContent,
-                contentInfo: contentInfo,
-              ));
+      final options = await showDialog<ExportOptions>(
+        context: context,
+        builder: (context) => _ImportPreviewDialog(
+          ref: ref,
+          yamlContent: yamlContent,
+          contentInfo: contentInfo,
+        ),
+      );
 
       if (options == null || !mounted) {
         return;
@@ -229,7 +237,8 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
     required String title,
     required String message,
   }) =>
-      showBeeDialogRoute<void>(context,
+      showDialog<void>(
+          context: context,
           builder: (dialogContext) => BeeDialog(
                   title: Text(title),
                   content: Text(message.replaceAll(r'\n', '\n')),

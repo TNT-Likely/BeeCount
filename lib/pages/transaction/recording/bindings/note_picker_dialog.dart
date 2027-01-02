@@ -73,7 +73,7 @@ class _NotePickerDialogState extends ConsumerState<NotePickerDialog> {
                 constraints: BoxConstraints(
                     maxHeight: MediaQuery.sizeOf(context).height * .45),
                 child: _isLoading
-                    ? const Center(child: BeeSpinner())
+                    ? const Center(child: BeeProgress.bar())
                     : _notes.isEmpty
                         ? BeeEmptyState(title: l10n.commonEmpty)
                         : SingleChildScrollView(

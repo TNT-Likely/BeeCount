@@ -244,7 +244,7 @@ void main() {
       expect(parentChip, findsNothing);
       expect(
           tester
-              .widget<BeeKeypadButton>(
+              .widget<FilledButton>(
                   find.byKey(const ValueKey('recording-save')))
               .onPressed,
           isNotNull);
@@ -386,8 +386,7 @@ void main() {
     await open(tester);
     expect(
         tester
-            .widget<BeeKeypadButton>(
-                find.byKey(const ValueKey('recording-save')))
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
             .onPressed,
         isNull);
     await key(tester, '1');
@@ -460,7 +459,7 @@ void main() {
     await tester.tap(find.text('历史午餐 · 1'));
     await tester.pumpAndSettle();
     final note = find.byKey(const ValueKey('recording-note'));
-    expect(tester.widget<BeeField>(note).controller!.text, '历史午餐');
+    expect(tester.widget<TextField>(note).controller!.text, '历史午餐');
     await tester.enterText(note, '历史午餐修改');
     await key(tester, '9');
     await press(tester, 'recording-save');
@@ -482,7 +481,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       final note = find.byKey(const ValueKey('recording-note'));
-      final field = tester.widget<BeeField>(note);
+      final field = tester.widget<TextField>(note);
       expect(field.readOnly, isFalse);
       expect(field.enabled, isNot(false));
       expect(field.focusNode!.hasFocus, isTrue);
@@ -516,7 +515,7 @@ void main() {
     final note = find.byKey(const ValueKey('recording-note'));
     await tester.enterText(note, '直接编辑备注');
     expect(find.byType(Dialog), findsNothing);
-    expect(tester.widget<BeeField>(note).controller!.text, '直接编辑备注');
+    expect(tester.widget<TextField>(note).controller!.text, '直接编辑备注');
     final attachment = find.byKey(const ValueKey('recording-attachments'));
     expect(
         tester.getCenter(attachment).dy, closeTo(tester.getCenter(note).dy, 1));
@@ -676,7 +675,7 @@ void main() {
         findsOneWidget);
     expect(find.text(l.v4RecordingCategoryColumnsFour), findsOneWidget);
     await tester
-        .tap(find.widgetWithText(BeeToggleRow, l.txFlagExcludeFromBudget));
+        .tap(find.widgetWithText(SwitchListTile, l.txFlagExcludeFromBudget));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.v4RecordingCategoryColumnsFive));
     await tester.pumpAndSettle();
@@ -696,7 +695,7 @@ void main() {
     expect(find.descendant(of: more, matching: find.text(l.commonMore)),
         findsOneWidget);
     expect(tester.widget<Text>(amount).data, '32.00');
-    expect(tester.widget<BeeField>(note).controller!.text, '切换前的备注');
+    expect(tester.widget<TextField>(note).controller!.text, '切换前的备注');
 
     await category(tester, home.id);
     final children =
@@ -865,7 +864,7 @@ void main() {
     expect(children(), ['咖啡', '午餐']);
     expect(tester.widget<AmountEditorSheet>(editor).categoryId, lunchId);
     expect(tester.widget<Text>(amount).data, '32.00');
-    expect(tester.widget<BeeField>(note).controller!.text, '分类排序前的草稿');
+    expect(tester.widget<TextField>(note).controller!.text, '分类排序前的草稿');
     await capture(tester, 'category-sort-recent');
 
     await press(tester, 'recording-more-categories');
@@ -1332,8 +1331,7 @@ void main() {
     expect(failing.started.isCompleted, isTrue);
     expect(
         tester
-            .widget<BeeKeypadButton>(
-                find.byKey(const ValueKey('recording-save')))
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
             .onPressed,
         isNull);
     await tester.tap(find.byKey(const ValueKey('recording-save')),
@@ -1496,10 +1494,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final noteField = find.byKey(const ValueKey('recording-note'));
-      expect(tester.widget<BeeField>(noteField).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<TextField>(noteField).focusNode!.hasFocus, isTrue);
       await tester.enterText(noteField, '小屏外币备注');
       await tester.pump();
-      expect(tester.widget<BeeField>(noteField).controller!.text, '小屏外币备注');
+      expect(tester.widget<TextField>(noteField).controller!.text, '小屏外币备注');
 
       final save = find.byKey(const ValueKey('recording-save'));
       final saveRect = tester.getRect(save);
@@ -1756,8 +1754,7 @@ void main() {
     expect(find.textContaining('实际入账'), findsNothing);
     expect(
         tester
-            .widget<BeeKeypadButton>(
-                find.byKey(const ValueKey('recording-save')))
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
             .onPressed,
         isNull);
 
@@ -1823,12 +1820,12 @@ void main() {
     await category(tester, foodId);
     await category(tester, lunchId);
     final save = find.byKey(const ValueKey('recording-save'));
-    expect(tester.widget<BeeKeypadButton>(save).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
     await key(tester, '×');
     await key(tester, '9');
-    expect(tester.widget<BeeKeypadButton>(save).onPressed, isNull);
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
     await key(tester, '⌫');
-    expect(tester.widget<BeeKeypadButton>(save).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 
@@ -1854,8 +1851,7 @@ void main() {
         .data!;
     bool saveEnabled() =>
         tester
-            .widget<BeeKeypadButton>(
-                find.byKey(const ValueKey('recording-save')))
+            .widget<FilledButton>(find.byKey(const ValueKey('recording-save')))
             .onPressed !=
         null;
 

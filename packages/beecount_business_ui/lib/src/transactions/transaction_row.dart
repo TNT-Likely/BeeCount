@@ -437,7 +437,7 @@ class BeeTransactionRow extends StatelessWidget {
           return SizedBox(
               width: 20,
               height: 20,
-              child: BeeCheck(
+              child: BeeCheckTile.inline(
                   value: selected!,
                   onChanged: readOnly || onSelected == null
                       ? null

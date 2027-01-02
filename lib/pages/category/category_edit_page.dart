@@ -59,7 +59,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
         body: Column(children: [
       BeePageHeader(
           title: isEditing ? l.categoryEditTitle : l.categoryNewTitle,
-          showBack: true,
+          leading: const BackButton(),
           actions: isEditing
               ? [
                   BeeIconButton(
@@ -156,7 +156,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
                         BeeMenuRow(
                             title: l.categoryMoveOut,
                             leading: const BeeLineIcon('ArrowUp', size: 20),
-                            trailing: BeeCheck(
+                            trailing: BeeCheckTile.inline(
                                 value: !_isSubCategory,
                                 onChanged: _busy
                                     ? null
@@ -284,7 +284,7 @@ class _CategoryEditPageState extends ConsumerState<CategoryEditPage>
     return FutureBuilder<String?>(
         future: _resolvedIcon,
         builder: (context, snap) => snap.connectionState != ConnectionState.done
-            ? const Center(child: BeeSpinner(strokeWidth: 2))
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
             : snap.data == null
                 ? const BeeLineIcon('ImageOff')
                 : ClipRRect(

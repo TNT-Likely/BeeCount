@@ -39,12 +39,10 @@ class AgentWriteConfirmation extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(start: 12),
                     child: Text(quote)))),
         OverflowBar(alignment: MainAxisAlignment.end, children: [
-          BeeButton(
+          TextButton(
               key: const ValueKey('agent-write-cancel'),
-              label: l.commonCancel,
-              kind: BeeButtonKind.quiet,
-              compact: true,
-              onPressed: onCancel),
+              onPressed: onCancel,
+              child: Text(l.commonCancel)),
           BeeButton(
               key: const ValueKey('agent-write-confirm'),
               onPressed: onConfirm,

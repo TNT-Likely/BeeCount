@@ -93,50 +93,52 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     final kind = _tabController.index == 0 ? 'expense' : 'income';
     final kindName =
         kind == 'expense' ? l10n.categoryExpense : l10n.categoryIncome;
-    final useHierarchical =
-        await showBeeDialogRoute<bool>(context, builder: (dialogContext) {
-      var selectedMode = false;
-      return StatefulBuilder(
-        builder: (context, setDialogState) => BeeDialog(
-          title: Text('${l10n.categoryGenerateDefault} · $kindName'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              BeeRadioTile<bool>(
-                value: false,
-                groupValue: selectedMode,
-                label: l10n.categoryGenerateDefaultFlat,
-                onChanged: (value) =>
-                    setDialogState(() => selectedMode = value),
-              ),
-              BeeRadioTile<bool>(
-                value: true,
-                groupValue: selectedMode,
-                label: l10n.categoryGenerateDefaultHierarchical,
-                onChanged: (value) =>
-                    setDialogState(() => selectedMode = value),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.categoryGenerateDefaultHint,
-                  style: Theme.of(context).textTheme.bodySmall,
+    final useHierarchical = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        var selectedMode = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => BeeDialog(
+            title: Text('${l10n.categoryGenerateDefault} · $kindName'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BeeRadioTile<bool>(
+                  value: false,
+                  groupValue: selectedMode,
+                  label: l10n.categoryGenerateDefaultFlat,
+                  onChanged: (value) =>
+                      setDialogState(() => selectedMode = value),
                 ),
-              ),
+                BeeRadioTile<bool>(
+                  value: true,
+                  groupValue: selectedMode,
+                  label: l10n.categoryGenerateDefaultHierarchical,
+                  onChanged: (value) =>
+                      setDialogState(() => selectedMode = value),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.categoryGenerateDefaultHint,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              BeeButton(
+                  label: l10n.commonCancel,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.pop(dialogContext)),
+              BeeButton(
+                  label: l10n.commonConfirm,
+                  onPressed: () => Navigator.pop(dialogContext, selectedMode)),
             ],
           ),
-          actions: [
-            BeeButton(
-                label: l10n.commonCancel,
-                kind: BeeButtonKind.secondary,
-                onPressed: () => Navigator.pop(dialogContext)),
-            BeeButton(
-                label: l10n.commonConfirm,
-                onPressed: () => Navigator.pop(dialogContext, selectedMode)),
-          ],
-        ),
-      );
-    });
+        );
+      },
+    );
     if (useHierarchical == null || !mounted) return;
 
     try {
@@ -183,33 +185,35 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     final l10n = AppLocalizations.of(context);
 
     // 选择分享范围
-    final scope = await showBeeDialogRoute<String>(context,
-        builder: (context) => BeeDialog(
-              title: Text(l10n.categoryShareScopeTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  BeeMenuRow(
-                    leading: const BeeLineIcon('ListFilter'),
-                    title: _tabController.index == 0
-                        ? l10n.categoryShareScopeExpense
-                        : l10n.categoryShareScopeIncome,
-                    onTap: () => Navigator.pop(context, 'current'),
-                  ),
-                  BeeMenuRow(
-                    leading: const BeeLineIcon('Layers'),
-                    title: l10n.categoryShareScopeAll,
-                    onTap: () => Navigator.pop(context, 'all'),
-                  ),
-                ],
-              ),
-              actions: [
-                BeeButton(
-                    label: l10n.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(context)),
-              ],
-            ));
+    final scope = await showDialog<String>(
+      context: context,
+      builder: (context) => BeeDialog(
+        title: Text(l10n.categoryShareScopeTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BeeMenuRow(
+              leading: const BeeLineIcon('ListFilter'),
+              title: _tabController.index == 0
+                  ? l10n.categoryShareScopeExpense
+                  : l10n.categoryShareScopeIncome,
+              onTap: () => Navigator.pop(context, 'current'),
+            ),
+            BeeMenuRow(
+              leading: const BeeLineIcon('Layers'),
+              title: l10n.categoryShareScopeAll,
+              onTap: () => Navigator.pop(context, 'all'),
+            ),
+          ],
+        ),
+        actions: [
+          BeeButton(
+              label: l10n.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context)),
+        ],
+      ),
+    );
 
     if (scope == null || !mounted) return;
 
@@ -306,33 +310,35 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
       if (!mounted) return;
 
       // 选择导入模式
-      final mode = await showBeeDialogRoute<String>(context,
-          builder: (context) => BeeDialog(
-                title: Text(l10n.categoryImportModeTitle),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    BeeMenuRow(
-                      leading: const BeeLineIcon('GitMerge'),
-                      title: l10n.categoryImportModeMerge,
-                      subtitle: l10n.categoryImportModeMergeDesc,
-                      onTap: () => Navigator.pop(context, 'merge'),
-                    ),
-                    BeeMenuRow(
-                      leading: const BeeLineIcon('RefreshCw'),
-                      title: l10n.categoryImportModeOverwrite,
-                      subtitle: l10n.categoryImportModeOverwriteDesc,
-                      onTap: () => Navigator.pop(context, 'overwrite'),
-                    ),
-                  ],
-                ),
-                actions: [
-                  BeeButton(
-                      label: l10n.commonCancel,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(context)),
-                ],
-              ));
+      final mode = await showDialog<String>(
+        context: context,
+        builder: (context) => BeeDialog(
+          title: Text(l10n.categoryImportModeTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BeeMenuRow(
+                leading: const BeeLineIcon('GitMerge'),
+                title: l10n.categoryImportModeMerge,
+                subtitle: l10n.categoryImportModeMergeDesc,
+                onTap: () => Navigator.pop(context, 'merge'),
+              ),
+              BeeMenuRow(
+                leading: const BeeLineIcon('RefreshCw'),
+                title: l10n.categoryImportModeOverwrite,
+                subtitle: l10n.categoryImportModeOverwriteDesc,
+                onTap: () => Navigator.pop(context, 'overwrite'),
+              ),
+            ],
+          ),
+          actions: [
+            BeeButton(
+                label: l10n.commonCancel,
+                kind: BeeButtonKind.secondary,
+                onPressed: () => Navigator.pop(context)),
+          ],
+        ),
+      );
 
       if (mode == null || !mounted) return;
 
@@ -422,7 +428,8 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
         return;
       }
       final selected = <int>{};
-      final approved = await showBeeDialogRoute<bool>(context,
+      final approved = await showDialog<bool>(
+          context: context,
           builder: (ctx) => StatefulBuilder(
               builder: (ctx, change) => BeeDialog(
                       title: Text(l.categoryClearUnusedTitle),
@@ -433,8 +440,13 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
                                 '${kind == 'expense' ? l.categoryExpense : l.categoryIncome} · ${l.categoryClearScope}'),
                             const SizedBox(height: 8),
                             for (final c in choices)
-                              BeeCheckTile(
+                              CheckboxListTile(
                                   key: ValueKey('category-clean-${c.id}'),
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  dense: true,
+                                  title: Text(categoryPath(c, state.byId, l)),
                                   value: selected.contains(c.id),
                                   onChanged: (v) => change(() {
                                         final family =
@@ -445,9 +457,7 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
                                           selected.removeAll(family);
                                           selected.remove(c.parentId);
                                         }
-                                      }),
-                                  label: categoryPath(c, state.byId, l),
-                                  leading: true),
+                                      })),
                             if (protected.isNotEmpty) ...[
                               Text(l.categoryProtected,
                                   style: Theme.of(ctx).textTheme.bodySmall),

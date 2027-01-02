@@ -57,28 +57,31 @@ TextButton? old;
 void build() {
   TextButton.styleFrom();
   BeeIconButton();
-  BeeBackButton();
-  BeeInlineAction();
-  BeeSelectField<int>();
-  BeeSpinner();
-  BeeProgress.bar();
-  showBeeUndo(context);
   showBeeDialogRoute(builder: (_) => BeeDialog());
   showBeeSheet(builder: (_) => BeeChoiceChip());
 }
 '''), isEmpty);
   });
 
-  test('同一文件重复使用和跨文件复制分别报告，不允许存量豁免', () {
-    const source = "TextButton(child: Text('old'));";
-    expect(inspect("void build() { $source $source }").map((h) => h.name),
-        ['TextButton', 'TextButton']);
+  test('存量按文件和调用内容逐次扣除，不能用旧额度替换、复制或搬家', () {
+    const source = "final button = TextButton(child: Text('old'));";
+    final old = inspect(source).single;
+    final previous = ui.readInventory(ui.encodeInventory({
+      path: [old.id]
+    }));
+    final moved =
+        inspect("\nfinal button = TextButton( /* keep */ child: Text('old'));");
+    expect(ui.compare(moved, previous).added, isEmpty);
+    expect(ui.compare([...moved, old], previous).added, [old]);
     expect(
-        contract
-            .inspect('lib/other.dart', "void build() { $source }")
-            .single
-            .path,
-        'lib/other.dart');
+        ui.compare(contract.inspect('lib/other.dart', source), previous).added,
+        hasLength(1));
+    final edited =
+        ui.compare(inspect(source.replaceFirst('old', 'new')), previous);
+    expect(edited.added, hasLength(1));
+    expect(edited.stale, previous);
+    expect(ui.compare([], previous).stale, previous);
+    expect(ui.compare([old], previous).stale, isEmpty);
   });
 
   test('业务包和 App 一起检查，基础组件内部、开发目录和生成文件不计入', () {

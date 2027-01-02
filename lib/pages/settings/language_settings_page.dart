@@ -42,7 +42,7 @@ class _LanguageSettingsPageState extends ConsumerState<LanguageSettingsPage> {
     ];
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.languageTitle, showBack: true),
+      BeePageHeader(title: l.languageTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

@@ -132,8 +132,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     if (parsing) {
       return V4PageScaffold(
           body: Column(children: [
-        BeePageHeader(title: l.importPreparing, showBack: true),
-        const Expanded(child: Center(child: BeeSpinner())),
+        BeePageHeader(title: l.importPreparing, leading: const BackButton()),
+        const Expanded(child: Center(child: CircularProgressIndicator())),
       ]));
     }
     final columnCount =
@@ -198,7 +198,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           BeePageHeader(
               title:
                   step == 0 ? l.importConfirmMapping : l.importCategoryMapping,
-              showBack: true),
+              leading: const BackButton()),
           Expanded(
               child: BeePageBody(eager: true, children: [
             BeeImportSteps(labels: [
@@ -355,7 +355,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       );
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      final confirmed = await showBeeDialogRoute<bool>(context,
+      final confirmed = await showDialog<bool>(
+          context: context,
           builder: (ctx) => BeeDialog(
                 showClose: false,
                 title: Text(l10n.importAccountCurrencyPreview),
@@ -412,8 +413,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
         return BeeDialog(
             showClose: false,
             stackActions: true,
+            title: Text(AppLocalizations.of(context).importInProgress),
             content: BeeImportStatusPanel(
-              title: AppLocalizations.of(context).importInProgress,
               message: AppLocalizations.of(context)
                   .importProgressDetail(p.done, p.fail, p.ok, p.total),
               progress: percent > 0 && percent < 1 ? percent : null,
@@ -574,17 +575,20 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           .pop(); // Close ImportPage, back to DataManagementPage
     } else {
       // 有失败或跳过: 使用弹窗显示详细信息,等待用户确认后再关闭页面
-      await showBeeDialogRoute(currentContext,
-          builder: (ctx) => BeeDialog(
-                showClose: false,
-                title: Text(l10nToast.importCompleteTitle),
-                content: Text(message),
-                actions: [
-                  BeeButton(
-                      label: l10nToast.commonConfirm,
-                      onPressed: () => Navigator.pop(ctx)),
-                ],
-              ));
+      await showDialog(
+        context: currentContext,
+        builder: (ctx) => BeeDialog(
+          showClose: false,
+          title: Text(l10nToast.importCompleteTitle),
+          content: Text(message),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10nToast.commonConfirm),
+            ),
+          ],
+        ),
+      );
 
       // 用户确认后再关闭页面
       if (currentContext.mounted) {
@@ -955,18 +959,19 @@ List<List<String>> _parseRowsIsolate(String input) {
 }
 
 Future<List<schema.Category>> _loadAllCategories(WidgetRef ref) async {
-  // 一次读取，保持支出、收入、各父分类下的二级分类的原有顺序。
-  final categories = await ref.read(repositoryProvider).getAllCategories();
-  final parents = <schema.Category>[];
-  final children = <int, List<schema.Category>>{};
-  for (final kind in ['expense', 'income']) {
-    parents.addAll(categories
-        .where((c) => c.level == 1 && c.parentId == null && c.kind == kind));
+  final repo = ref.read(repositoryProvider);
+  final expenseTopLevel = await repo.getTopLevelCategories('expense');
+  final incomeTopLevel = await repo.getTopLevelCategories('income');
+
+  final allCategories = <schema.Category>[];
+  allCategories.addAll(expenseTopLevel);
+  allCategories.addAll(incomeTopLevel);
+
+  // 获取所有子分类
+  for (final category in [...expenseTopLevel, ...incomeTopLevel]) {
+    final subCategories = await repo.getSubCategories(category.id);
+    allCategories.addAll(subCategories);
   }
-  for (final category in categories) {
-    if (category.level == 2 && category.parentId != null) {
-      (children[category.parentId!] ??= []).add(category);
-    }
-  }
-  return [...parents, for (final parent in parents) ...?children[parent.id]];
+
+  return allCategories;
 }

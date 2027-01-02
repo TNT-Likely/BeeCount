@@ -65,21 +65,20 @@ class _EditDisplayNameDialogState extends State<_EditDisplayNameDialog> {
         },
       ),
       actions: [
-        BeeButton(
-            label: l10n.commonCancel,
-            kind: BeeButtonKind.secondary,
-            onPressed: () => Navigator.pop(context)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.commonCancel),
+        ),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _controller,
           builder: (context, value, _) {
             final canSave = value.text.trim().isNotEmpty;
-            return BeeButton(
-                label: l10n.commonSave,
-                kind: BeeButtonKind.quiet,
-                compact: true,
-                onPressed: canSave
-                    ? () => Navigator.pop(context, _controller.text)
-                    : null);
+            return TextButton(
+              onPressed: canSave
+                  ? () => Navigator.pop(context, _controller.text)
+                  : null,
+              child: Text(l10n.commonSave),
+            );
           },
         ),
       ],
@@ -131,52 +130,54 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
           ].join(' · ')
         : l10n.mineProfileBindGitHubSubtitle;
 
-    final result = await showBeeDialogRoute<String>(context,
-        builder: (context) => BeeDialog(
-              title: Text(l10n.mineProfileEditTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  BeeMenuRow(
-                    leading: const BeeLineIcon('PencilLine', size: 19),
-                    title: l10n.mineDisplayNameEditTitle,
-                    onTap: () => Navigator.pop(context, 'nickname'),
-                  ),
-                  BeeMenuRow(
-                    leading: const BeeLineIcon('ImagePlus', size: 19),
-                    title: l10n.mineAvatarFromGallery,
-                    onTap: () => Navigator.pop(context, 'gallery'),
-                  ),
-                  BeeMenuRow(
-                    leading: const BeeLineIcon('Camera', size: 19),
-                    title: l10n.mineAvatarFromCamera,
-                    onTap: () => Navigator.pop(context, 'camera'),
-                  ),
-                  BeeMenuRow(
-                    key: const ValueKey('mine-profile-bind-github'),
-                    leading: const BeeLineIcon('GitMerge', size: 19),
-                    title: communityProfile != null
-                        ? l10n.githubCommunityTitle
-                        : l10n.mineProfileBindGitHub,
-                    subtitle: githubSubtitle,
-                    onTap: () => Navigator.pop(context, 'github'),
-                  ),
-                  if (_avatarPath != null)
-                    BeeMenuRow(
-                      danger: true,
-                      leading: const BeeLineIcon('Trash2', size: 19),
-                      title: l10n.mineAvatarDelete,
-                      onTap: () => Navigator.pop(context, 'delete'),
-                    ),
-                ],
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => BeeDialog(
+        title: Text(l10n.mineProfileEditTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BeeMenuRow(
+              leading: const BeeLineIcon('PencilLine', size: 19),
+              title: l10n.mineDisplayNameEditTitle,
+              onTap: () => Navigator.pop(context, 'nickname'),
+            ),
+            BeeMenuRow(
+              leading: const BeeLineIcon('ImagePlus', size: 19),
+              title: l10n.mineAvatarFromGallery,
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            BeeMenuRow(
+              leading: const BeeLineIcon('Camera', size: 19),
+              title: l10n.mineAvatarFromCamera,
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            BeeMenuRow(
+              key: const ValueKey('mine-profile-bind-github'),
+              leading: const BeeLineIcon('GitMerge', size: 19),
+              title: communityProfile != null
+                  ? l10n.githubCommunityTitle
+                  : l10n.mineProfileBindGitHub,
+              subtitle: githubSubtitle,
+              onTap: () => Navigator.pop(context, 'github'),
+            ),
+            if (_avatarPath != null)
+              BeeMenuRow(
+                danger: true,
+                leading: const BeeLineIcon('Trash2', size: 19),
+                title: l10n.mineAvatarDelete,
+                onTap: () => Navigator.pop(context, 'delete'),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(context)),
-              ],
-            ));
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.commonCancel),
+          ),
+        ],
+      ),
+    );
 
     if (result == null || !mounted) return;
 
@@ -307,8 +308,10 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
   /// 仍挂载就释放 controller,会触发 "used after disposed" 红屏。
   Future<void> _showEditDisplayName() async {
     final current = ref.read(displayNameProvider);
-    final result = await showBeeDialogRoute<String>(context,
-        builder: (_) => _EditDisplayNameDialog(initial: current));
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditDisplayNameDialog(initial: current),
+    );
     if (result == null || !mounted) return;
     final name = result.trim();
     if (name.isEmpty || name == current) return; // v1 不清空;无变化不写
@@ -339,7 +342,7 @@ class MineProfileBindingState extends ConsumerState<MineProfileBinding> {
         activeTier != GitHubHonorTier.none;
     final l10n = AppLocalizations.of(context);
     final rawAvatar = showAvatarLoading
-        ? const BeeSpinner(strokeWidth: 2)
+        ? const CircularProgressIndicator(strokeWidth: 2)
         : avatar == null
             ? const MineDefaultAvatar()
             : Image.file(File(avatar),

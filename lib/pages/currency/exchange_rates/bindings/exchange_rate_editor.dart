@@ -54,10 +54,9 @@ class _ExchangeRateEditorState extends State<ExchangeRateEditor> {
                 const SizedBox(height: 12),
                 Align(
                     alignment: Alignment.centerLeft,
-                    child: BeeInlineAction(
+                    child: TextButton(
                         onPressed: () => Navigator.pop<ExchangeRateDraft>(
                             context, (reset: true, rate: '')),
-                        compact: true,
                         child: Text(l.rateResetToAuto)))
               ],
             ]),

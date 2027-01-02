@@ -98,7 +98,9 @@ class BeeAIAdvancedPermissionRow extends StatelessWidget {
             const SizedBox(width: 10),
             if (busy)
               const SizedBox(
-                  width: 20, height: 20, child: BeeSpinner(strokeWidth: 2))
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
             else
               ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),

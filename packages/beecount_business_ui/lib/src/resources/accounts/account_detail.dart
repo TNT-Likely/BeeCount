@@ -35,8 +35,12 @@ class BeeCreditCardTerms extends StatelessWidget {
           if (usage != null) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: BeeProgress.bar(
-                  value: usage!.clamp(0.0, 1.0), height: 5, color: usageColor),
+              child: LinearProgressIndicator(
+                value: usage!.clamp(0.0, 1.0),
+                minHeight: 5,
+                color: usageColor,
+                backgroundColor: BeeCardTheme.of(context).soft,
+              ),
             ),
             const SizedBox(height: 9),
           ],
@@ -425,16 +429,24 @@ class BeeCreditStatementCard extends StatelessWidget {
                 ),
               ),
               if (ruleActionLabel != null && onRuleTap != null)
-                BeeButton(
-                    label: ruleActionLabel!,
-                    kind: BeeButtonKind.quiet,
-                    compact: true,
-                    icon: BeeLineIcon(
-                      'SlidersHorizontal',
-                      size: 13,
-                      color: muted,
-                    ),
-                    onPressed: onRuleTap),
+                TextButton.icon(
+                  onPressed: onRuleTap,
+                  style: TextButton.styleFrom(
+                    foregroundColor: muted,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: BeeLineIcon(
+                    'SlidersHorizontal',
+                    size: 13,
+                    color: muted,
+                  ),
+                  label: Text(
+                    ruleActionLabel!,
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                ),
             ],
           ),
           if (unbilledHint != null) ...[
@@ -938,15 +950,16 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
                         SizedBox(
                           width: 28,
                           height: 28,
-                          child: BeeIconButton(
-                              label: privacyLabel ?? title,
-                              icon: BeeLineIcon(
-                                hidden ? 'EyeOff' : 'Eye',
-                                size: 14,
-                                color: muted,
-                              ),
-                              onPressed: onPrivacy,
-                              compact: true),
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            tooltip: privacyLabel,
+                            onPressed: onPrivacy,
+                            icon: BeeLineIcon(
+                              hidden ? 'EyeOff' : 'Eye',
+                              size: 14,
+                              color: muted,
+                            ),
+                          ),
                         ),
                       if (cycleLabel != null)
                         Container(
@@ -967,16 +980,24 @@ class BeeCreditStatementHeroCard extends StatelessWidget {
                   ),
                 ),
                 if (ruleActionLabel != null && onRuleTap != null)
-                  BeeButton(
-                      label: ruleActionLabel!,
-                      kind: BeeButtonKind.quiet,
-                      compact: true,
-                      icon: BeeLineIcon(
-                        'SlidersHorizontal',
-                        size: 12,
-                        color: muted,
-                      ),
-                      onPressed: onRuleTap),
+                  TextButton.icon(
+                    onPressed: onRuleTap,
+                    style: TextButton.styleFrom(
+                      foregroundColor: muted,
+                      minimumSize: const Size(44, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: BeeLineIcon(
+                      'SlidersHorizontal',
+                      size: 12,
+                      color: muted,
+                    ),
+                    label: Text(
+                      ruleActionLabel!,
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 2),
@@ -1616,11 +1637,12 @@ class BeeCreditSecondaryCard extends StatelessWidget {
             const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: BeeProgress.bar(
-                  value: usage!.clamp(0.0, 1.0),
-                  height: 4,
-                  color: usageColor,
-                  trackColor: cards.soft),
+              child: LinearProgressIndicator(
+                value: usage!.clamp(0.0, 1.0),
+                minHeight: 4,
+                color: usageColor,
+                backgroundColor: cards.soft,
+              ),
             ),
           ],
           if (expanded) ...[

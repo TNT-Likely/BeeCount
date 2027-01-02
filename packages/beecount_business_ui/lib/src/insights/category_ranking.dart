@@ -64,14 +64,13 @@ class BeeCategoryRanking extends StatelessWidget {
                                                       .hintColor)))
                                   ])))),
                   if (item.children.isNotEmpty)
-                    BeeIconButton(
-                        label: item.label,
+                    IconButton(
+                        onPressed: () => onExpand(item.id),
                         icon: BeeLineIcon(
                             expanded.contains(item.id)
                                 ? 'ChevronUp'
                                 : 'ChevronDown',
-                            size: 14),
-                        onPressed: () => onExpand(item.id))
+                            size: 14))
                 ]),
                 if (expanded.contains(item.id))
                   Padding(

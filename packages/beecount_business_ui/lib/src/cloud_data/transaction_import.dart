@@ -27,12 +27,19 @@ class BeeImportSourcePicker<T> extends StatelessWidget {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final option in options)
-            BeeChoiceChip(
-                selected: value == option.value,
-                onSelected:
-                    onChanged == null ? null : (_) => onChanged!(option.value),
-                label: option.label,
-                compact: true),
+            ChoiceChip(
+              label: Text(option.label),
+              selected: value == option.value,
+              onSelected:
+                  onChanged == null ? null : (_) => onChanged!(option.value),
+              showCheckmark: false,
+              side: BorderSide.none,
+              backgroundColor: BeeCardTheme.of(context).soft,
+              selectedColor:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: .2),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13)),
+            ),
         ]),
       ]);
 }
@@ -229,12 +236,13 @@ class BeeImportPreviewTable extends StatelessWidget {
 class BeeImportStatusPanel extends StatelessWidget {
   const BeeImportStatusPanel(
       {super.key,
-      required this.title,
+      this.title,
       required this.message,
       this.progress,
       this.showProgress = true,
       this.actions = const []});
-  final String title, message;
+  final String? title;
+  final String message;
   final double? progress;
   final bool showProgress;
   final List<Widget> actions;
@@ -243,14 +251,16 @@ class BeeImportStatusPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(
-                alignment: Alignment.centerLeft,
-                child: BeeLineIcon('FileInput', size: 28)),
-            const SizedBox(height: 12),
-            Text(title,
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
+            if (title != null) ...[
+              const Align(
+                  alignment: Alignment.centerLeft,
+                  child: BeeLineIcon('FileInput', size: 28)),
+              const SizedBox(height: 12),
+              Text(title!,
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+            ],
             Text(message,
                 style: TextStyle(
                     fontSize: 12,

@@ -38,7 +38,9 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
 
   Future<void> custom() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final color = await showBeeDialogRoute<Color>(context,
+    final color = await showDialog<Color>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: .26),
         builder: (_) => const ThemeColorDialog());
     if (mounted && color != null) {
       // Persist the same RGB bytes shown by the HSV preview.
@@ -56,7 +58,7 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
     final locked = skin?.hasFixedPalette ?? false;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.personalizeTitle, showBack: true),
+      BeePageHeader(title: l.personalizeTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
               controller: scroll,
@@ -75,12 +77,11 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
                     const SizedBox(height: 8),
                     Align(
                         alignment: Alignment.centerRight,
-                        child: BeeInlineAction(
+                        child: TextButton(
                             onPressed: () => Navigator.push(
                                 context,
                                 MaterialPageRoute<void>(
                                     builder: (_) => const HeaderSkinPage())),
-                            compact: true,
                             child: Text(l.personalizeFixedSkinAction))),
                   ])),
               const SizedBox(height: 16),

@@ -46,7 +46,7 @@ class _CloudSharedMembersControlsState
           BeePageHeader(
             title: l10n.sharedMembersPageTitle,
             subtitle: ledgerName,
-            showBack: true,
+            leading: const BackButton(),
             actions: [
               BeeIconButton(
                 label: l10n.v4RecordingRetry,
@@ -59,7 +59,7 @@ class _CloudSharedMembersControlsState
           Expanded(
             child: membersAsync.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: BeeSpinner()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $e',
                   action: BeeButton(
@@ -136,23 +136,26 @@ class _CloudSharedMembersControlsState
     if (_busy || !mounted) return;
     setState(() => _busy = true);
     try {
-      final ok = await showBeeDialogRoute<bool>(context,
-          builder: (_) => BeeDialog(
-                showClose: false,
-                title: Text(l10n.sharedMembersRemoveTitle),
-                content: Text(l10n.sharedMembersRemoveConfirm(
-                    target.displayName ?? target.email)),
-                actions: [
-                  BeeButton(
-                      label: l10n.commonCancel,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(context, false)),
-                  BeeButton(
-                      label: l10n.commonRemove,
-                      kind: BeeButtonKind.danger,
-                      onPressed: () => Navigator.pop(context, true)),
-                ],
-              ));
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => BeeDialog(
+          showClose: false,
+          title: Text(l10n.sharedMembersRemoveTitle),
+          content: Text(l10n
+              .sharedMembersRemoveConfirm(target.displayName ?? target.email)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.commonRemove),
+            ),
+          ],
+        ),
+      );
       if (ok != true || !mounted) return;
       try {
         await cloudSharedRemoveMember(
@@ -194,6 +197,7 @@ class _CloudSharedMembersControlsState
                       onPressed: () => Navigator.pop(context, false)),
                   BeeButton(
                       label: l10n.sharedMembersTransferConfirmCta,
+                      kind: BeeButtonKind.danger,
                       onPressed: () => Navigator.pop(context, true)),
                 ]));
     if (ok != true) return;
@@ -213,22 +217,25 @@ class _CloudSharedMembersControlsState
     if (_busy || !mounted) return;
     setState(() => _busy = true);
     try {
-      final ok = await showBeeDialogRoute<bool>(context,
-          builder: (_) => BeeDialog(
-                showClose: false,
-                title: Text(l10n.sharedMembersLeaveTitle),
-                content: Text(l10n.sharedMembersLeaveConfirm(ledgerName)),
-                actions: [
-                  BeeButton(
-                      label: l10n.commonCancel,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(context, false)),
-                  BeeButton(
-                      label: l10n.sharedMembersLeaveCta,
-                      kind: BeeButtonKind.danger,
-                      onPressed: () => Navigator.pop(context, true)),
-                ],
-              ));
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => BeeDialog(
+          showClose: false,
+          title: Text(l10n.sharedMembersLeaveTitle),
+          content: Text(l10n.sharedMembersLeaveConfirm(ledgerName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.sharedMembersLeaveCta),
+            ),
+          ],
+        ),
+      );
       if (ok != true || !mounted) return;
       try {
         await cloudSharedRemoveMember(

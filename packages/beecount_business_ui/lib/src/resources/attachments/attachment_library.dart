@@ -32,7 +32,7 @@ class BeeAttachmentLibrary extends StatelessWidget {
     if (loading) {
       return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const BeeSpinner(),
+        const CircularProgressIndicator(),
         if (loadingLabel.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(loadingLabel)

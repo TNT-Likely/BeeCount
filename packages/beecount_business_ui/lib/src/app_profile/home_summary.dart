@@ -85,12 +85,12 @@ class BeeSummaryCard extends StatelessWidget {
                       label: privacyLabel,
                       excludeSemantics: true,
                       onTap: onPrivacyTap,
-                      child: BeeIconButton(
-                          label: privacyLabel ?? title,
-                          icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye',
-                              size: 14, color: Theme.of(context).hintColor),
+                      child: IconButton(
+                          tooltip: privacyLabel,
+                          style: IconButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: onPrivacyTap,
-                          compact: true)))
+                          icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye',
+                              size: 14, color: Theme.of(context).hintColor))))
           ]),
         const SizedBox(height: 6),
         Align(
@@ -159,12 +159,12 @@ class BeeSummaryCard extends StatelessWidget {
                       label: privacyLabel,
                       excludeSemantics: true,
                       onTap: onPrivacyTap,
-                      child: BeeIconButton(
-                          label: privacyLabel ?? title,
-                          icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye',
-                              size: 15, color: Theme.of(context).hintColor),
+                      child: IconButton(
+                          tooltip: privacyLabel,
+                          style: IconButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: onPrivacyTap,
-                          compact: true)))
+                          icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye',
+                              size: 15, color: Theme.of(context).hintColor))))
           ]));
 
   Widget _compact(BuildContext context) => BeeSurface(

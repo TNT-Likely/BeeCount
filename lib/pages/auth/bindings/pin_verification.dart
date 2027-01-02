@@ -42,7 +42,7 @@ class _PinVerificationPageState extends State<PinVerificationPage> {
     final l = AppLocalizations.of(context);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.appLockVerifyPin, showBack: true),
+      BeePageHeader(title: l.appLockVerifyPin, leading: const BackButton()),
       Expanded(
           child: SafeArea(
               top: false,

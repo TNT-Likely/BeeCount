@@ -250,7 +250,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byType(CloseButton));
     await t.pumpAndSettle();
-    await t.tap(find.byType(BeeBackButton));
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(container.read(noteHistorySortProvider), NoteHistorySort.recent);
     expect(find.widgetWithText(TextFormField, '37'), findsOneWidget);

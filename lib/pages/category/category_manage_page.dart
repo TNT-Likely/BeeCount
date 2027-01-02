@@ -123,14 +123,15 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
         children: [
           BeePageHeader(
             title: l10n.categoryTitle,
-            showBack: true,
+            leading: const BackButton(),
             actions: _sorting
                 ? [
-                    BeeButton(
-                        label: l10n.commonFinish,
-                        kind: BeeButtonKind.quiet,
-                        compact: true,
-                        onPressed: () => setState(() => _sorting = false))
+                    TextButton(
+                        onPressed: () => setState(() => _sorting = false),
+                        child: Text(l10n.commonFinish,
+                            style: TextStyle(
+                                color:
+                                    Theme.of(context).colorScheme.onSurface)))
                   ]
                 : [
                     BeeIconButton(
@@ -174,7 +175,7 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
               skipLoadingOnReload: true,
               loading: () => fallbackSnapshot != null
                   ? buildTabs(fallbackSnapshot)
-                  : const Center(child: BeeSpinner()),
+                  : const Center(child: CircularProgressIndicator()),
               error: (error, stack) => Center(
                   child: Text(l10n.categoryLoadFailed(error.toString()))),
               data: buildTabs,

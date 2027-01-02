@@ -444,7 +444,11 @@ void main() {
     await tester.pump();
     for (final id in ['privacy', 'save', 'share']) {
       final finder = find.byKey(ValueKey('annual-poster-$id'));
-      expect(tester.widget<BeeButton>(finder).onPressed, isNull);
+      expect(
+          id == 'privacy'
+              ? tester.widget<ButtonStyleButton>(finder).onPressed
+              : tester.widget<BeeButton>(finder).onPressed,
+          isNull);
     }
     expect(close, 0);
     expect(tester.takeException(), isNull);

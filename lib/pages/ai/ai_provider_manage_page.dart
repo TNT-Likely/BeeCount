@@ -57,7 +57,7 @@ class AIProviderManagePage extends ConsumerWidget {
         children: [
           BeePageHeader(
             title: l.aiProviderManageTitle,
-            showBack: true,
+            leading: const BackButton(),
             actions: [
               BeeIconButton(
                 label: l.aiProviderAdd,

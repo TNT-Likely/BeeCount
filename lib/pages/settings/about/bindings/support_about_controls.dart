@@ -115,7 +115,8 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
 
   void _story() {
     final l = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
+    showDialog(
+        context: context,
         builder: (context) => BeeDialog(
                 title: Text(l.aboutDeveloperStoryTitle),
                 content: SingleChildScrollView(
@@ -126,10 +127,9 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                                 .colorScheme
                                 .onSurfaceVariant))),
                 actions: [
-                  BeeButton(
-                      label: l.commonConfirm,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(context))
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(l.commonConfirm))
                 ]));
   }
 
@@ -215,7 +215,8 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
               sourceLabel: l.v4SharePosterOpenSourceAction,
               recommendLabel: l.v4SharePosterRecommend,
               onSource: () => open('https://github.com/TNT-Likely/BeeCount'),
-              onRecommend: () => showBeeDialogRoute<void>(context,
+              onRecommend: () => showDialog<void>(
+                  context: context,
                   builder: (_) => const ShareCardDialog(type: 'app')),
               socials: [
                 social(l.aboutWebsite, 'website', WebsiteUrls.home(locale)),
@@ -315,9 +316,9 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                       ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: BeeSpinner(
-                              value: loading ? null : progress.progress,
-                              strokeWidth: 2))
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              value: loading ? null : progress.progress))
                       : null,
                   onTap: loading || progress.isActive
                       ? null
@@ -400,19 +401,17 @@ class _SupportAboutControlsState extends ConsumerState<SupportAboutControls> {
                 onOpen: () =>
                     platform.product(context, product.$1, product.$2)),
           Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-            BeeInlineAction(
+            TextButton(
                 key: const ValueKey('support-changelog'),
                 onPressed: () => _page(HelpCenterPage(
                     title: l.aboutChangelog,
                     initialUrl: WebsiteUrls.changelogEmbed(locale,
                         dark: Theme.of(context).brightness == Brightness.dark,
                         primaryHex: _hex(primary)))),
-                compact: true,
                 child: Text(l.aboutChangelog)),
-            BeeInlineAction(
+            TextButton(
                 key: const ValueKey('support-privacy'),
                 onPressed: () => _page(const PrivacyPolicyPage()),
-                compact: true,
                 child: Text(l.aboutPrivacyPolicy))
           ]),
           if (simplified)

@@ -155,19 +155,19 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
     setState(() => _clearing = true);
     final l = AppLocalizations.of(context);
     try {
-      final confirmed = await showBeeDialogRoute<bool>(context,
+      final confirmed = await showDialog<bool>(
+          context: context,
           builder: (ctx) => BeeDialog(
                   showClose: false,
                   title: Text(l.logCenterClearConfirmTitle),
                   content: Text(l.logCenterClearConfirmMessage),
                   actions: [
-                    BeeButton(
-                        label: l.commonCancel,
-                        kind: BeeButtonKind.secondary,
-                        onPressed: () => Navigator.pop(ctx, false)),
-                    BeeButton(
-                        label: l.commonConfirm,
-                        onPressed: () => Navigator.pop(ctx, true))
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(l.commonCancel)),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(l.commonConfirm))
                   ]));
       if (confirmed == true && mounted) {
         _logger.clear();
@@ -194,7 +194,8 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
   }
 
   void _details(LogEntry log) {
-    showBeeDialogRoute<void>(context,
+    showDialog<void>(
+        context: context,
         builder: (ctx) => BeeDialog(
                 showClose: false,
                 title: Text('[${log.tag}]'),
@@ -225,11 +226,11 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
                       ],
                     ])),
                 actions: [
-                  BeeButton(
-                      label: '复制',
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => _copy(log)),
-                  BeeButton(label: '关闭', onPressed: () => Navigator.pop(ctx))
+                  TextButton(
+                      onPressed: () => _copy(log), child: const Text('复制')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('关闭'))
                 ]));
   }
 
@@ -319,7 +320,7 @@ class _LogsState extends ConsumerState<MaintenanceLogsControls> {
         BeePageHeader(
           title: l.logCenterTitle,
           subtitle: l.logCenterSubtitle,
-          showBack: true,
+          leading: const BackButton(),
           actions: [
             Builder(
                 builder: (anchor) => BeeIconButton(

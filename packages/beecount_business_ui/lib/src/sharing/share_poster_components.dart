@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_ui/paper.dart';
 import 'package:flutter/material.dart';
 
@@ -277,13 +276,13 @@ class BeePosterRanking extends StatelessWidget {
                     const SizedBox(height: 8),
                     ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: BeeProgress.bar(
+                        child: LinearProgressIndicator(
                             value: item.ratio.isFinite
                                 ? item.ratio.clamp(0, 1)
                                 : 0,
-                            height: 5,
                             color: accent,
-                            trackColor: BeePaper.rule))
+                            backgroundColor: BeePaper.rule,
+                            minHeight: 5))
                   ]))
       ]);
 }

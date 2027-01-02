@@ -608,7 +608,7 @@ void main() {
                 find.byKey(const ValueKey('recurring-editor-save')))
             .onPressed,
         isNotNull);
-    await t.tap(find.byType(BeeBackButton));
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(result, isNull);
     expect((await repo.getAllRecurringTransactions()).single.amount, 123.45);

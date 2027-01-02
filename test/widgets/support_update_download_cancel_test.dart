@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:beecount/l10n/app_localizations.dart';
@@ -93,7 +92,7 @@ void main() {
       }
       expect(received.isCompleted, isTrue);
       expect(progress.any((event) => event.$1 > 0 && event.$1 < 1), isTrue);
-      expect(find.byType(BeeDialog), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
       await t.tap(find.text(AppLocalizationsEn().updateCancelButton));
       await t.pump();
       for (var i = 0; i < 100 && result == null; i++) {
@@ -104,7 +103,7 @@ void main() {
       expect(result?.type, UpdateResultType.userCancelled);
       await t.pumpAndSettle();
       expect(progress.last, (0.0, ''));
-      expect(find.byType(BeeDialog), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
       final files = await t.runAsync(() => directory!.list().toList());
       expect(
           files!

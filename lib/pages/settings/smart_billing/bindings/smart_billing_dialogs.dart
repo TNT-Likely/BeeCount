@@ -13,7 +13,8 @@ abstract final class SmartBillingDialogs {
       String? actionHint,
       bool requiresAI = true}) {
     final l = AppLocalizations.of(context);
-    showBeeDialogRoute<void>(context,
+    showDialog<void>(
+        context: context,
         builder: (ctx) => BeeDialog(
                 title: Text(title),
                 content: BeeBillingGuide(
@@ -22,29 +23,37 @@ abstract final class SmartBillingDialogs {
                     actionHint: actionHint ?? l.smartBillingGuideHint,
                     requiresAI: requiresAI),
                 actions: [
-                  BeeButton(
-                      label: l.commonKnow, onPressed: () => Navigator.pop(ctx))
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(l.commonKnow))
                 ]));
   }
 
   static void voice(
       BuildContext context, WidgetRef ref, VoiceTriggerMode current) {
     final l = AppLocalizations.of(context);
-    showBeeDialogRoute<void>(context,
+    showDialog<void>(
+        context: context,
         builder: (ctx) => BeeDialog(
                 title: Text(l.smartBillingVoiceTrigger),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   for (final mode in VoiceTriggerMode.values)
-                    BeeRadioTile<VoiceTriggerMode>(
+                    RadioListTile<VoiceTriggerMode>(
                         value: mode,
                         groupValue: current,
-                        label: mode == VoiceTriggerMode.auto
-                            ? l.voiceTriggerModeAuto
-                            : l.voiceTriggerModeHold,
-                        subtitle: mode == VoiceTriggerMode.auto
-                            ? l.voiceTriggerModeAutoDesc
-                            : l.voiceTriggerModeHoldDesc,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                            mode == VoiceTriggerMode.auto
+                                ? l.voiceTriggerModeAuto
+                                : l.voiceTriggerModeHold,
+                            style: const TextStyle(fontSize: 13)),
+                        subtitle: Text(
+                            mode == VoiceTriggerMode.auto
+                                ? l.voiceTriggerModeAutoDesc
+                                : l.voiceTriggerModeHoldDesc,
+                            style: const TextStyle(fontSize: 11)),
                         onChanged: (value) async {
+                          if (value == null) return;
                           Navigator.pop(ctx);
                           await ref
                               .read(voiceBillingSettingsProvider.notifier)
@@ -52,10 +61,9 @@ abstract final class SmartBillingDialogs {
                         })
                 ]),
                 actions: [
-                  BeeButton(
-                      label: l.commonCancel,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(ctx))
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(l.commonCancel))
                 ]));
   }
 }

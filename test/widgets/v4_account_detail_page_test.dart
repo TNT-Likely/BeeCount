@@ -601,8 +601,8 @@ void main() {
     expect(chart.items.length, 9);
     expect(chart.items.last.label, '其他');
     expect(chart.items.last.value, 3);
-    final other = find.widgetWithText(BeeChoiceChip,
-        '${chart.items.last.label} ${chart.items.last.valueLabel}');
+    final other = find.widgetWithText(
+        ActionChip, '${chart.items.last.label} ${chart.items.last.valueLabel}');
     await tester.ensureVisible(other);
     await tester.tap(other);
     await tester.pumpAndSettle();

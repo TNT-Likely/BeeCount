@@ -425,8 +425,8 @@ void main() {
   });
   scenario('备份自动同步开关沿用原偏好，不发上传', (t) async {
     await show(t);
-    await t.ensureVisible(find.byType(BeeToggleRow));
-    await t.tap(find.byType(BeeToggleRow));
+    await t.ensureVisible(find.byType(SwitchListTile));
+    await t.tap(find.byType(SwitchListTile));
     await flush(t);
     expect(
         (await SharedPreferences.getInstance()).getBool('auto_sync'), isTrue);
@@ -447,7 +447,8 @@ void main() {
     await show(t);
     expect(action(t, 'cb95-upload').enabled, isFalse);
     expect(find.text(l.mineLoginTitle), findsOneWidget);
-    expect(t.widget<BeeToggleRow>(find.byType(BeeToggleRow)).onChanged, isNull);
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+        isNull);
   });
   scenario('Supabase退出取消无副作用，确认走原auth并刷新', (t) async {
     config = const cloud.CloudServiceConfig(
@@ -661,7 +662,7 @@ void main() {
     expect(auth.reads, 0);
     expect(sync.statusCalls, 0);
     await t.ensureVisible(find.text(l.mineAutoSyncTitle));
-    await t.tap(find.byType(BeeToggleRow));
+    await t.tap(find.byType(SwitchListTile));
     await flush(t);
     expect(sync.uploads, 0);
     expect(

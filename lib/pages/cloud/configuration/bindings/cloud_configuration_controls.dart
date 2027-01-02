@@ -95,7 +95,7 @@ class _CloudConfigurationControlsState
         body: Column(children: [
       BeePageHeader(
           title: l.mineCloudService,
-          showBack: true,
+          leading: const BackButton(),
           actions: active != null &&
                   active.type != CloudBackendType.local &&
                   active.valid
@@ -106,7 +106,7 @@ class _CloudConfigurationControlsState
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: BeeSpinner(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2))
                           : const BeeLineIcon('Wifi', size: 22),
                       onPressed: _testingConnection
                           ? null
@@ -130,7 +130,7 @@ class _CloudConfigurationControlsState
       Expanded(
         child: activeAsync.when(
           skipLoadingOnReload: true,
-          loading: () => const Center(child: BeeSpinner()),
+          loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(
               child: Text('${AppLocalizations.of(context).commonError}: $e')),
           data: (active) {
@@ -176,7 +176,8 @@ class _CloudConfigurationControlsState
                   webdavAsync.when(
                     skipLoadingOnReload: true,
                     loading: () => const SizedBox(
-                        height: 100, child: Center(child: BeeSpinner())),
+                        height: 100,
+                        child: Center(child: CircularProgressIndicator())),
                     error: (e, _) => const SizedBox.shrink(),
                     data: (webdavCfg) => _buildServiceCard(
                       context: context,
@@ -207,7 +208,8 @@ class _CloudConfigurationControlsState
                   s3Async.when(
                     skipLoadingOnReload: true,
                     loading: () => const SizedBox(
-                        height: 100, child: Center(child: BeeSpinner())),
+                        height: 100,
+                        child: Center(child: CircularProgressIndicator())),
                     error: (e, _) => const SizedBox.shrink(),
                     data: (s3Cfg) => _buildServiceCard(
                       context: context,
@@ -236,7 +238,8 @@ class _CloudConfigurationControlsState
                   supabaseAsync.when(
                     skipLoadingOnReload: true,
                     loading: () => const SizedBox(
-                        height: 100, child: Center(child: BeeSpinner())),
+                        height: 100,
+                        child: Center(child: CircularProgressIndicator())),
                     error: (e, _) => const SizedBox.shrink(),
                     data: (supabaseCfg) => _buildServiceCard(
                       context: context,
@@ -271,7 +274,8 @@ class _CloudConfigurationControlsState
                   beecountCloudAsync.when(
                     skipLoadingOnReload: true,
                     loading: () => const SizedBox(
-                        height: 100, child: Center(child: BeeSpinner())),
+                        height: 100,
+                        child: Center(child: CircularProgressIndicator())),
                     error: (e, _) => const SizedBox.shrink(),
                     data: (bcCfg) => _buildServiceCard(
                       context: context,
@@ -336,99 +340,106 @@ class _CloudConfigurationControlsState
     final l10n = AppLocalizations.of(context);
     final primaryText = BeeTokens.textPrimary(context);
 
-    showBeeDialogRoute(context,
-        builder: (context) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      l10n.cloudSyncGuideTitle,
-                      style: TextStyle(
-                        color: primaryText,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // 工作原理
-                      _buildGuideSection(
-                        context,
-                        icon: Icons.sync,
-                        title: l10n.cloudSyncGuideHowItWorks,
-                        items: [
-                          l10n.cloudSyncGuideHowItem1,
-                          l10n.cloudSyncGuideHowItem2,
-                          l10n.cloudSyncGuideHowItem3,
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // 正确用法
-                      _buildGuideSection(
-                        context,
-                        icon: Icons.check_circle_outline,
-                        iconColor: Colors.green,
-                        title: l10n.cloudSyncGuideCorrect,
-                        items: [
-                          l10n.cloudSyncGuideCorrectItem1,
-                          l10n.cloudSyncGuideCorrectItem2,
-                          l10n.cloudSyncGuideCorrectItem3,
-                          l10n.cloudSyncGuideCorrectItem4,
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // 错误用法
-                      _buildGuideSection(
-                        context,
-                        icon: Icons.cancel_outlined,
-                        iconColor: Colors.red,
-                        title: l10n.cloudSyncGuideWrong,
-                        items: [
-                          l10n.cloudSyncGuideWrongItem1,
-                          l10n.cloudSyncGuideWrongItem2,
-                          l10n.cloudSyncGuideWrongItem3,
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // 已知限制
-                      _buildGuideSection(
-                        context,
-                        icon: Icons.warning_amber_rounded,
-                        iconColor: BeeTokens.warning(context),
-                        title: l10n.cloudSyncGuideLimitations,
-                        items: [
-                          l10n.cloudSyncGuideLimitItem1,
-                          l10n.cloudSyncGuideLimitItem2,
-                          l10n.cloudSyncGuideLimitItem3,
-                          l10n.cloudSyncGuideLimitItem4,
-                        ],
-                      ),
-                    ],
-                  ),
+    showDialog(
+      context: context,
+      builder: (context) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(
+              Icons.info_outline,
+              color: Theme.of(context).colorScheme.primary,
+              size: 24,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                l10n.cloudSyncGuideTitle,
+                style: TextStyle(
+                  color: primaryText,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.cloudSyncGuideGotIt,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(context)),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 工作原理
+                _buildGuideSection(
+                  context,
+                  icon: Icons.sync,
+                  title: l10n.cloudSyncGuideHowItWorks,
+                  items: [
+                    l10n.cloudSyncGuideHowItem1,
+                    l10n.cloudSyncGuideHowItem2,
+                    l10n.cloudSyncGuideHowItem3,
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // 正确用法
+                _buildGuideSection(
+                  context,
+                  icon: Icons.check_circle_outline,
+                  iconColor: Colors.green,
+                  title: l10n.cloudSyncGuideCorrect,
+                  items: [
+                    l10n.cloudSyncGuideCorrectItem1,
+                    l10n.cloudSyncGuideCorrectItem2,
+                    l10n.cloudSyncGuideCorrectItem3,
+                    l10n.cloudSyncGuideCorrectItem4,
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // 错误用法
+                _buildGuideSection(
+                  context,
+                  icon: Icons.cancel_outlined,
+                  iconColor: Colors.red,
+                  title: l10n.cloudSyncGuideWrong,
+                  items: [
+                    l10n.cloudSyncGuideWrongItem1,
+                    l10n.cloudSyncGuideWrongItem2,
+                    l10n.cloudSyncGuideWrongItem3,
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // 已知限制
+                _buildGuideSection(
+                  context,
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: BeeTokens.warning(context),
+                  title: l10n.cloudSyncGuideLimitations,
+                  items: [
+                    l10n.cloudSyncGuideLimitItem1,
+                    l10n.cloudSyncGuideLimitItem2,
+                    l10n.cloudSyncGuideLimitItem3,
+                    l10n.cloudSyncGuideLimitItem4,
+                  ],
+                ),
               ],
-            ));
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              l10n.cloudSyncGuideGotIt,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildGuideSection(
@@ -535,208 +546,210 @@ class _CloudConfigurationControlsState
 
   void _showSupabaseHelpDialog() {
     final l10n = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
-        builder: (dialogContext) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(Icons.cloud, color: BeeTokens.brandSupabase),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l10n.cloudSupabaseHelpTitle)),
+    showDialog(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(Icons.cloud, color: BeeTokens.brandSupabase),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.cloudSupabaseHelpTitle)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHelpSection(
+                l10n.cloudSupabaseHelpIntro,
+                [
+                  l10n.cloudSupabaseHelpIntro1,
+                  l10n.cloudSupabaseHelpIntro2,
+                  l10n.cloudSupabaseHelpIntro3,
                 ],
               ),
-              content: SingleChildScrollView(
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudSupabaseHelpSteps,
+                [
+                  l10n.cloudSupabaseHelpStep1,
+                  l10n.cloudSupabaseHelpStep2,
+                  l10n.cloudSupabaseHelpStep3,
+                  l10n.cloudSupabaseHelpStep4,
+                  l10n.cloudSupabaseHelpStep5,
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudSupabaseHelpFaq,
+                [
+                  '• ${l10n.cloudSupabaseHelpFaq1}',
+                  '• ${l10n.cloudSupabaseHelpFaq2}',
+                  '• ${l10n.cloudSupabaseHelpFaq3}',
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandSupabase.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline,
+                        color: BeeTokens.brandSupabase, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.cloudSupabaseHelpNote,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: BeeTokens.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => _openGuide(_kSupabaseGuideUrl),
+            child: Text(l10n.cloudDetailedTutorial),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonConfirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBeeCountCloudHelpDialog() {
+    final l10n = AppLocalizations.of(context);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(Icons.cloud_circle, color: BeeTokens.brandCloud),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.cloudTutorialTitle)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 介绍
+              Text(
+                l10n.cloudTutorialIntro,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: BeeTokens.textSecondary(context),
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+              // 4 步教程
+              _buildBeeCloudStep('1', l10n.cloudTutorialStep1Title,
+                  l10n.cloudTutorialStep1Desc),
+              _buildBeeCloudStep('2', l10n.cloudTutorialStep2Title,
+                  l10n.cloudTutorialStep2Desc),
+              _buildBeeCloudStep('3', l10n.cloudTutorialStep3Title,
+                  l10n.cloudTutorialStep3Desc),
+              _buildBeeCloudStep('4', l10n.cloudTutorialStep4Title,
+                  l10n.cloudTutorialStep4Desc),
+              const SizedBox(height: 4),
+              // 特色功能 —— 强调 Web + 多设备协同 + 多用户 + 共享账本
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandCloud.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildHelpSection(
-                      l10n.cloudSupabaseHelpIntro,
-                      [
-                        l10n.cloudSupabaseHelpIntro1,
-                        l10n.cloudSupabaseHelpIntro2,
-                        l10n.cloudSupabaseHelpIntro3,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudSupabaseHelpSteps,
-                      [
-                        l10n.cloudSupabaseHelpStep1,
-                        l10n.cloudSupabaseHelpStep2,
-                        l10n.cloudSupabaseHelpStep3,
-                        l10n.cloudSupabaseHelpStep4,
-                        l10n.cloudSupabaseHelpStep5,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudSupabaseHelpFaq,
-                      [
-                        '• ${l10n.cloudSupabaseHelpFaq1}',
-                        '• ${l10n.cloudSupabaseHelpFaq2}',
-                        '• ${l10n.cloudSupabaseHelpFaq3}',
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandSupabase.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
+                    Text(
+                      l10n.cloudTutorialFeaturesTitle,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: BeeTokens.brandCloud,
+                        fontSize: 13,
                       ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline,
-                              color: BeeTokens.brandSupabase, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.cloudSupabaseHelpNote,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(l10n.cloudTutorialFeature1,
+                        style: const TextStyle(fontSize: 12.5, height: 1.7)),
+                    Text(l10n.cloudTutorialFeature2,
+                        style: const TextStyle(fontSize: 12.5, height: 1.7)),
+                    Text(l10n.cloudTutorialFeature3,
+                        style: const TextStyle(fontSize: 12.5, height: 1.7)),
+                    Text(l10n.cloudTutorialFeature4,
+                        style: const TextStyle(fontSize: 12.5, height: 1.7)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Tip
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandCloud.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline,
+                        color: BeeTokens.brandCloud, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${l10n.cloudTutorialTipTitle}: ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: BeeTokens.textSecondary(context),
+                              ),
+                            ),
+                            TextSpan(
+                              text: l10n.cloudTutorialTipDesc,
                               style: TextStyle(
                                 fontSize: 13,
                                 color: BeeTokens.textSecondary(context),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.cloudDetailedTutorial,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => _openGuide(_kSupabaseGuideUrl)),
-                BeeButton(
-                    label: l10n.commonConfirm,
-                    onPressed: () => Navigator.of(dialogContext).pop()),
-              ],
-            ));
-  }
-
-  void _showBeeCountCloudHelpDialog() {
-    final l10n = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
-        builder: (dialogContext) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(Icons.cloud_circle, color: BeeTokens.brandCloud),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l10n.cloudTutorialTitle)),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 介绍
-                    Text(
-                      l10n.cloudTutorialIntro,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: BeeTokens.textSecondary(context),
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // 4 步教程
-                    _buildBeeCloudStep('1', l10n.cloudTutorialStep1Title,
-                        l10n.cloudTutorialStep1Desc),
-                    _buildBeeCloudStep('2', l10n.cloudTutorialStep2Title,
-                        l10n.cloudTutorialStep2Desc),
-                    _buildBeeCloudStep('3', l10n.cloudTutorialStep3Title,
-                        l10n.cloudTutorialStep3Desc),
-                    _buildBeeCloudStep('4', l10n.cloudTutorialStep4Title,
-                        l10n.cloudTutorialStep4Desc),
-                    const SizedBox(height: 4),
-                    // 特色功能 —— 强调 Web + 多设备协同 + 多用户 + 共享账本
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandCloud.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.cloudTutorialFeaturesTitle,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: BeeTokens.brandCloud,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(l10n.cloudTutorialFeature1,
-                              style:
-                                  const TextStyle(fontSize: 12.5, height: 1.7)),
-                          Text(l10n.cloudTutorialFeature2,
-                              style:
-                                  const TextStyle(fontSize: 12.5, height: 1.7)),
-                          Text(l10n.cloudTutorialFeature3,
-                              style:
-                                  const TextStyle(fontSize: 12.5, height: 1.7)),
-                          Text(l10n.cloudTutorialFeature4,
-                              style:
-                                  const TextStyle(fontSize: 12.5, height: 1.7)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // Tip
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandCloud.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.info_outline,
-                              color: BeeTokens.brandCloud, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${l10n.cloudTutorialTipTitle}: ',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: BeeTokens.textSecondary(context),
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: l10n.cloudTutorialTipDesc,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: BeeTokens.textSecondary(context),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                BeeButton(
-                    label: l10n.cloudTutorialGotIt,
-                    onPressed: () => Navigator.of(dialogContext).pop()),
-              ],
-            ));
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cloudTutorialGotIt),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildBeeCloudStep(String num, String title, String desc) {
@@ -791,247 +804,256 @@ class _CloudConfigurationControlsState
 
   void _showWebdavHelpDialog() {
     final l10n = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
-        builder: (dialogContext) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(Icons.folder_shared, color: BeeTokens.brandWebdav),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l10n.cloudWebdavHelpTitle)),
+    showDialog(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(Icons.folder_shared, color: BeeTokens.brandWebdav),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.cloudWebdavHelpTitle)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHelpSection(
+                l10n.cloudWebdavHelpIntro,
+                [
+                  l10n.cloudWebdavHelpIntro1,
+                  l10n.cloudWebdavHelpIntro2,
+                  l10n.cloudWebdavHelpIntro3,
                 ],
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudWebdavHelpProviders,
+                [
+                  l10n.cloudWebdavHelpProvider1,
+                  l10n.cloudWebdavHelpProvider2,
+                  l10n.cloudWebdavHelpProvider3,
+                  l10n.cloudWebdavHelpProvider4,
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudWebdavHelpSteps,
+                [
+                  l10n.cloudWebdavHelpStep1,
+                  l10n.cloudWebdavHelpStep2,
+                  l10n.cloudWebdavHelpStep3,
+                  l10n.cloudWebdavHelpStep4,
+                  l10n.cloudWebdavHelpStep5,
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandWebdav.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
                   children: [
-                    _buildHelpSection(
-                      l10n.cloudWebdavHelpIntro,
-                      [
-                        l10n.cloudWebdavHelpIntro1,
-                        l10n.cloudWebdavHelpIntro2,
-                        l10n.cloudWebdavHelpIntro3,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudWebdavHelpProviders,
-                      [
-                        l10n.cloudWebdavHelpProvider1,
-                        l10n.cloudWebdavHelpProvider2,
-                        l10n.cloudWebdavHelpProvider3,
-                        l10n.cloudWebdavHelpProvider4,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudWebdavHelpSteps,
-                      [
-                        l10n.cloudWebdavHelpStep1,
-                        l10n.cloudWebdavHelpStep2,
-                        l10n.cloudWebdavHelpStep3,
-                        l10n.cloudWebdavHelpStep4,
-                        l10n.cloudWebdavHelpStep5,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandWebdav.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline,
-                              color: BeeTokens.brandWebdav, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.cloudWebdavHelpNote,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: BeeTokens.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                        ],
+                    Icon(Icons.info_outline,
+                        color: BeeTokens.brandWebdav, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.cloudWebdavHelpNote,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: BeeTokens.textSecondary(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.commonConfirm,
-                    onPressed: () => Navigator.of(dialogContext).pop()),
-              ],
-            ));
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonConfirm),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showICloudHelpDialog() {
     final l10n = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
-        builder: (dialogContext) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(Icons.cloud, color: BeeTokens.brandIcloud),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l10n.cloudIcloudHelpTitle)),
+    showDialog(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(Icons.cloud, color: BeeTokens.brandIcloud),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.cloudIcloudHelpTitle)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHelpSection(
+                l10n.cloudIcloudHelpPrerequisites,
+                [
+                  l10n.cloudIcloudHelpPrereq1,
+                  l10n.cloudIcloudHelpPrereq2,
+                  l10n.cloudIcloudHelpPrereq3,
                 ],
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudIcloudHelpCheckTitle,
+                [
+                  l10n.cloudIcloudHelpCheck1,
+                  l10n.cloudIcloudHelpCheck2,
+                  l10n.cloudIcloudHelpCheck3,
+                  l10n.cloudIcloudHelpCheck4,
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudIcloudHelpFaqTitle,
+                [
+                  '• ${l10n.cloudIcloudHelpFaq1}',
+                  '• ${l10n.cloudIcloudHelpFaq2}',
+                  '• ${l10n.cloudIcloudHelpFaq3}',
+                  '• ${l10n.cloudIcloudHelpFaq4}',
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandIcloud.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
                   children: [
-                    _buildHelpSection(
-                      l10n.cloudIcloudHelpPrerequisites,
-                      [
-                        l10n.cloudIcloudHelpPrereq1,
-                        l10n.cloudIcloudHelpPrereq2,
-                        l10n.cloudIcloudHelpPrereq3,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudIcloudHelpCheckTitle,
-                      [
-                        l10n.cloudIcloudHelpCheck1,
-                        l10n.cloudIcloudHelpCheck2,
-                        l10n.cloudIcloudHelpCheck3,
-                        l10n.cloudIcloudHelpCheck4,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudIcloudHelpFaqTitle,
-                      [
-                        '• ${l10n.cloudIcloudHelpFaq1}',
-                        '• ${l10n.cloudIcloudHelpFaq2}',
-                        '• ${l10n.cloudIcloudHelpFaq3}',
-                        '• ${l10n.cloudIcloudHelpFaq4}',
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandIcloud.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline,
-                              color: BeeTokens.brandIcloud, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.cloudIcloudHelpNote,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: BeeTokens.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                        ],
+                    Icon(Icons.info_outline,
+                        color: BeeTokens.brandIcloud, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.cloudIcloudHelpNote,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: BeeTokens.textSecondary(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.commonConfirm,
-                    onPressed: () => Navigator.of(dialogContext).pop()),
-              ],
-            ));
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonConfirm),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showS3HelpDialog() {
     final l10n = AppLocalizations.of(context);
-    showBeeDialogRoute(context,
-        builder: (dialogContext) => BeeDialog(
-              showClose: false,
-              title: Row(
-                children: [
-                  Icon(Icons.storage, color: BeeTokens.brandS3),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l10n.cloudS3HelpTitle)),
+    showDialog(
+      context: context,
+      builder: (dialogContext) => BeeDialog(
+        showClose: false,
+        title: Row(
+          children: [
+            Icon(Icons.storage, color: BeeTokens.brandS3),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.cloudS3HelpTitle)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHelpSection(
+                l10n.cloudS3HelpIntro,
+                [
+                  l10n.cloudS3HelpIntro1,
+                  l10n.cloudS3HelpIntro2,
+                  l10n.cloudS3HelpIntro3,
                 ],
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudS3HelpProviders,
+                [
+                  l10n.cloudS3HelpProvider1,
+                  l10n.cloudS3HelpProvider2,
+                  l10n.cloudS3HelpProvider3,
+                  l10n.cloudS3HelpProvider4,
+                  l10n.cloudS3HelpProvider5,
+                  l10n.cloudS3HelpProvider6,
+                  l10n.cloudS3HelpProvider7,
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildHelpSection(
+                l10n.cloudS3HelpSteps,
+                [
+                  l10n.cloudS3HelpStep1,
+                  l10n.cloudS3HelpStep2,
+                  l10n.cloudS3HelpStep3,
+                  l10n.cloudS3HelpStep4,
+                  l10n.cloudS3HelpStep5,
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: BeeTokens.brandS3.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
                   children: [
-                    _buildHelpSection(
-                      l10n.cloudS3HelpIntro,
-                      [
-                        l10n.cloudS3HelpIntro1,
-                        l10n.cloudS3HelpIntro2,
-                        l10n.cloudS3HelpIntro3,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudS3HelpProviders,
-                      [
-                        l10n.cloudS3HelpProvider1,
-                        l10n.cloudS3HelpProvider2,
-                        l10n.cloudS3HelpProvider3,
-                        l10n.cloudS3HelpProvider4,
-                        l10n.cloudS3HelpProvider5,
-                        l10n.cloudS3HelpProvider6,
-                        l10n.cloudS3HelpProvider7,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _buildHelpSection(
-                      l10n.cloudS3HelpSteps,
-                      [
-                        l10n.cloudS3HelpStep1,
-                        l10n.cloudS3HelpStep2,
-                        l10n.cloudS3HelpStep3,
-                        l10n.cloudS3HelpStep4,
-                        l10n.cloudS3HelpStep5,
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: BeeTokens.brandS3.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline,
-                              color: BeeTokens.brandS3, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.cloudS3HelpNote,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: BeeTokens.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                        ],
+                    Icon(Icons.info_outline,
+                        color: BeeTokens.brandS3, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.cloudS3HelpNote,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: BeeTokens.textSecondary(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                BeeButton(
-                    label: l10n.commonConfirm,
-                    onPressed: () => Navigator.of(dialogContext).pop()),
-              ],
-            ));
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonConfirm),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildHelpSection(String title, List<String> items) {
@@ -1198,13 +1220,15 @@ class _CloudConfigurationControlsState
 
     if (!mounted) return;
 
-    final result = await showBeeDialogRoute<Map<String, dynamic>?>(context,
-        builder: (dialogContext) => _BeeCountCloudConfigDialog(
-              initialUrl: existing?.beecountCloudBaseUrl ?? '',
-              initialApiPrefix: existing?.beecountCloudApiPrefix ?? '/api/v1',
-              initialEmail: existing?.beecountCloudEmail ?? '',
-              initialPassword: existing?.beecountCloudPassword ?? '',
-            ));
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => _BeeCountCloudConfigDialog(
+        initialUrl: existing?.beecountCloudBaseUrl ?? '',
+        initialApiPrefix: existing?.beecountCloudApiPrefix ?? '/api/v1',
+        initialEmail: existing?.beecountCloudEmail ?? '',
+        initialPassword: existing?.beecountCloudPassword ?? '',
+      ),
+    );
 
     if (!mounted) return;
     if (result != null) {
@@ -1310,12 +1334,14 @@ class _CloudConfigurationControlsState
 
     if (!mounted) return;
 
-    final result = await showBeeDialogRoute<Map<String, dynamic>?>(context,
-        builder: (dialogContext) => _SupabaseConfigDialog(
-              initialUrl: existing?.supabaseUrl ?? '',
-              initialKey: existing?.supabaseAnonKey ?? '',
-              initialBucket: existing?.supabaseBucket ?? '',
-            ));
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => _SupabaseConfigDialog(
+        initialUrl: existing?.supabaseUrl ?? '',
+        initialKey: existing?.supabaseAnonKey ?? '',
+        initialBucket: existing?.supabaseBucket ?? '',
+      ),
+    );
 
     if (!mounted) return;
     if (result != null) {
@@ -1371,13 +1397,15 @@ class _CloudConfigurationControlsState
 
     if (!mounted) return;
 
-    final result = await showBeeDialogRoute<Map<String, dynamic>?>(context,
-        builder: (dialogContext) => _WebdavConfigDialog(
-              initialUrl: existing?.webdavUrl ?? '',
-              initialUsername: existing?.webdavUsername ?? '',
-              initialPassword: existing?.webdavPassword ?? '',
-              initialPath: existing?.webdavRemotePath ?? '/',
-            ));
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => _WebdavConfigDialog(
+        initialUrl: existing?.webdavUrl ?? '',
+        initialUsername: existing?.webdavUsername ?? '',
+        initialPassword: existing?.webdavPassword ?? '',
+        initialPath: existing?.webdavRemotePath ?? '/',
+      ),
+    );
 
     if (!mounted) return;
     if (result != null) {
@@ -1434,16 +1462,18 @@ class _CloudConfigurationControlsState
 
     if (!mounted) return;
 
-    final result = await showBeeDialogRoute<Map<String, dynamic>?>(context,
-        builder: (dialogContext) => _S3ConfigDialog(
-              initialEndpoint: existing?.s3Endpoint ?? '',
-              initialRegion: existing?.s3Region ?? 'us-east-1',
-              initialAccessKey: existing?.s3AccessKey ?? '',
-              initialSecretKey: existing?.s3SecretKey ?? '',
-              initialBucket: existing?.s3Bucket ?? '',
-              initialUseSSL: existing?.s3UseSSL ?? true,
-              initialPort: existing?.s3Port,
-            ));
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (dialogContext) => _S3ConfigDialog(
+        initialEndpoint: existing?.s3Endpoint ?? '',
+        initialRegion: existing?.s3Region ?? 'us-east-1',
+        initialAccessKey: existing?.s3AccessKey ?? '',
+        initialSecretKey: existing?.s3SecretKey ?? '',
+        initialBucket: existing?.s3Bucket ?? '',
+        initialUseSSL: existing?.s3UseSSL ?? true,
+        initialPort: existing?.s3Port,
+      ),
+    );
 
     if (!mounted) return;
     if (result != null) {

@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,11 +25,9 @@ class RecurringTransactionPage extends ConsumerWidget {
       data: (cloud) =>
           cloud ? const CloudRecurringPage() : const RecurringBillsControls(),
       error: (error, _) => Scaffold(
-          appBar: PreferredSize(
-              preferredSize: const Size.fromHeight(64),
-              child: BeePageHeader(title: '', showBack: true)),
-          body: Center(child: Text(error.toString()))),
-      loading: () => const Scaffold(body: Center(child: BeeSpinner())),
+          appBar: AppBar(), body: Center(child: Text(error.toString()))),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }
 }

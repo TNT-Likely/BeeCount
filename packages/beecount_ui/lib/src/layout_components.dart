@@ -12,21 +12,16 @@ class BeeIconButton extends StatelessWidget {
       required this.onPressed,
       this.selected = false,
       this.loading = false,
-      this.danger = false,
-      this.onMedia = false,
-      this.compact = false});
+      this.danger = false});
   final String label;
   final Widget icon;
   final VoidCallback? onPressed;
-  final bool selected, loading, danger, onMedia, compact;
+  final bool selected, loading, danger;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = danger
-        ? theme.colorScheme.error
-        : onMedia
-            ? Colors.white
-            : theme.colorScheme.onSurface;
+    final color =
+        danger ? theme.colorScheme.error : theme.colorScheme.onSurface;
     return Semantics(
         container: true,
         label: label,
@@ -42,12 +37,9 @@ class BeeIconButton extends StatelessWidget {
                 style: IconButton.styleFrom(
                     minimumSize: const Size(44, 44),
                     foregroundColor: color,
-                    padding: compact ? EdgeInsets.zero : null,
-                    backgroundColor: onMedia
-                        ? Colors.black54
-                        : selected
-                            ? theme.colorScheme.primary.withValues(alpha: .14)
-                            : Colors.transparent,
+                    backgroundColor: selected
+                        ? theme.colorScheme.primary.withValues(alpha: .14)
+                        : Colors.transparent,
                     disabledForegroundColor: color.withValues(alpha: .35),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13))),

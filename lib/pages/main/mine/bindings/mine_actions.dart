@@ -39,47 +39,49 @@ void showMineGitHubStarGuide(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   final screenHeight = MediaQuery.of(context).size.height;
 
-  showBeeDialogRoute(context,
-      builder: (context) => BeeDialog(
-            title: Text(l10n.githubStarGuideTitle),
-            content: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: screenHeight * 0.5,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.githubStarGuideContent,
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // 引导图片
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
-                        'assets/images/github_star_guide.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ],
+  showDialog(
+    context: context,
+    builder: (context) => BeeDialog(
+      title: Text(l10n.githubStarGuideTitle),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: screenHeight * 0.5,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.githubStarGuideContent,
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontSize: 14,
                 ),
               ),
-            ),
-            actions: [
-              BeeButton(
-                  label: l10n.githubStarGuideButton,
-                  onPressed: () {
-                    Navigator.pop(context);
-                    tryOpenMineUrl(
-                        Uri.parse('https://github.com/TNT-Likely/BeeCount'));
-                  }),
+              const SizedBox(height: 16),
+              // 引导图片
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/images/github_star_guide.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
             ],
-          ));
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context);
+            tryOpenMineUrl(Uri.parse('https://github.com/TNT-Likely/BeeCount'));
+          },
+          child: Text(l10n.githubStarGuideButton),
+        ),
+      ],
+    ),
+  );
 }
 
 /// 请求应用评分

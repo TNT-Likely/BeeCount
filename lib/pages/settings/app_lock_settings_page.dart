@@ -29,7 +29,7 @@ class _AppLockSettingsPageState extends ConsumerState<AppLockSettingsPage>
         timeout = ref.watch(appLockTimeoutProvider);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.appLockTitle, showBack: true),
+      BeePageHeader(title: l.appLockTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

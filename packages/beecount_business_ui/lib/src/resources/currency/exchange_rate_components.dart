@@ -115,19 +115,18 @@ class BeeExchangeRateField extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BeeField(
+            TextField(
                 controller: controller,
                 autofocus: autofocus,
-                inputFormatters: [const BeeDecimalInputFormatter()],
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [const BeeDecimalInputFormatter()],
                 onChanged: onChanged,
-                textStyle: const TextStyle(fontSize: 16),
-                prefixText: '1 $quote = ',
-                suffixText: base,
-                error: errorText,
-                label: base,
-                showLabel: false),
+                style: const TextStyle(fontSize: 16),
+                decoration: InputDecoration(
+                    prefixText: '1 $quote = ',
+                    suffixText: base,
+                    errorText: errorText)),
             const SizedBox(height: 10),
             Text(inverseLabel,
                 style: TextStyle(

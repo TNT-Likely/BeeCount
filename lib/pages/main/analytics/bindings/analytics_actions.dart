@@ -58,18 +58,18 @@ mixin _AnalyticsActions on ConsumerState<AnalyticsPage> {
 
   Future<void> _runRecalcForeignTx(int count) async {
     final l = AppLocalizations.of(context);
-    final confirmed = await showBeeDialogRoute<bool>(context,
+    final confirmed = await showDialog<bool>(
+        context: context,
         builder: (ctx) => BeeDialog(
                 title: Text(l.recalcForeignTxAction),
                 content: Text(l.recalcSyncCountHint(count)),
                 actions: [
-                  BeeButton(
-                      label: l.commonCancel,
-                      kind: BeeButtonKind.secondary,
-                      onPressed: () => Navigator.pop(ctx, false)),
-                  BeeButton(
-                      label: l.commonConfirm,
-                      onPressed: () => Navigator.pop(ctx, true))
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text(l.commonCancel)),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text(l.commonConfirm))
                 ]));
     if (confirmed != true || !mounted) return;
     final repo = ref.read(repositoryProvider),

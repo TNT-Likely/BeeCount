@@ -234,24 +234,20 @@ class _CloudSharedSyncControlsState
         if (mounted) _onRefresh();
       });
     }
-
     ref.listen<int>(currentLedgerIdProvider, (_, __) => resetReport());
     ref.listen(syncServiceProvider, (previous, next) {
       if (!identical(previous, next)) resetReport();
     });
     ref.listen(cloudSharedUserProvider, (previous, next) {
-      if (previous?.hasValue == true &&
-          next.hasValue &&
-          previous?.valueOrNull?.id != next.valueOrNull?.id) {
-        resetReport();
-      }
+      if (previous?.hasValue == true && next.hasValue &&
+          previous?.valueOrNull?.id != next.valueOrNull?.id) resetReport();
     });
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
           title: l10n.cloudSyncPageTitle,
           subtitle: l10n.cloudSyncPageSubtitle,
-          showBack: true,
+          leading: const BackButton(),
           actions: ledgerId <= 0
               ? const []
               : [
@@ -267,7 +263,7 @@ class _CloudSharedSyncControlsState
                 icon: const BeeLineIcon('BookOpen', size: 36))
             : ref.watch(cloudSharedUserProvider).when(
                 skipLoadingOnReload: true,
-                loading: () => const Center(child: BeeSpinner()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => BeeEmptyState(
                     title: '${l10n.commonError}: $error',
                     action: BeeButton(
@@ -414,36 +410,47 @@ class _CloudSharedSyncControlsState
     return Theme(
       // 去掉 ExpansionTile 默认的上下分割线,贴合 SectionCard 风格
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: BeeAccordion(
-          leading:
-              Icon(Icons.help_outline, color: BeeTokens.iconSecondary(context)),
-          title: l10n.cloudSyncHelpTitle,
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _helpBlock(context, l10n.cloudSyncHelpModesTitle,
-                    l10n.cloudSyncHelpModesBody),
-                _helpBlock(context, l10n.cloudSyncHelpWhenFullTitle,
-                    l10n.cloudSyncHelpWhenFullBody),
-                _helpBlock(context, l10n.cloudSyncHelpStuckTitle,
-                    l10n.cloudSyncHelpStuckBody),
-                _helpBlock(context, l10n.cloudSyncHelpTroubleshootTitle,
-                    l10n.cloudSyncHelpTroubleshootBody),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: BeeButton(
-                      label: l10n.cloudSyncHelpOpenLogCenter,
-                      kind: BeeButtonKind.quiet,
-                      compact: true,
-                      icon: const Icon(Icons.article_outlined, size: 18),
-                      onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const LogCenterPage()),
-                          )),
-                ),
-              ])),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 4),
+        leading:
+            Icon(Icons.help_outline, color: BeeTokens.iconSecondary(context)),
+        title: Text(
+          l10n.cloudSyncHelpTitle,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: BeeTokens.textPrimary(context),
+          ),
+        ),
+        children: [
+          _helpBlock(context, l10n.cloudSyncHelpModesTitle,
+              l10n.cloudSyncHelpModesBody),
+          _helpBlock(context, l10n.cloudSyncHelpWhenFullTitle,
+              l10n.cloudSyncHelpWhenFullBody),
+          _helpBlock(context, l10n.cloudSyncHelpStuckTitle,
+              l10n.cloudSyncHelpStuckBody),
+          _helpBlock(context, l10n.cloudSyncHelpTroubleshootTitle,
+              l10n.cloudSyncHelpTroubleshootBody),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LogCenterPage()),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: ref.watch(displaySkinPrimaryColorProvider),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.article_outlined, size: 18),
+              label: Text(l10n.cloudSyncHelpOpenLogCenter),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

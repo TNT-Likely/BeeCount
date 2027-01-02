@@ -152,10 +152,14 @@ class BeePromotionDialog extends StatelessWidget {
                       ),
                     ),
                     if (joinBetaLabel != null && onJoinBeta != null)
-                      BeeInlineAction(
-                          onPressed: onJoinBeta,
-                          compact: true,
-                          child: Text(joinBetaLabel)),
+                      TextButton(
+                        onPressed: onJoinBeta,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(ctx).colorScheme.onSurface,
+                          backgroundColor: themeColor.withValues(alpha: 0.12),
+                        ),
+                        child: Text(joinBetaLabel),
+                      ),
                   ],
                 ),
               ),
@@ -176,15 +180,32 @@ class BeePromotionDialog extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: BeeButton(
-                        label: texts.testFlightButton,
-                        kind: BeeButtonKind.secondary,
-                        onPressed: onTestFlight),
+                    child: OutlinedButton(
+                      onPressed: onTestFlight,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: themeColor,
+                        side: BorderSide(color: themeColor),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(texts.testFlightButton),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: BeeButton(
-                        label: texts.openStoreButton, onPressed: onStore),
+                    child: FilledButton(
+                      onPressed: onStore,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: themeColor,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: Text(texts.openStoreButton),
+                    ),
                   ),
                 ],
               ),
@@ -194,17 +215,26 @@ class BeePromotionDialog extends StatelessWidget {
       ),
       actions: [
         // 次要:前往官网 — 永远显示
-        BeeButton(
-            label: texts.websiteButton,
-            kind: BeeButtonKind.secondary,
-            onPressed: onWebsite),
+        TextButton(
+          onPressed: onWebsite,
+          style: TextButton.styleFrom(foregroundColor: themeColor),
+          child: Text(texts.websiteButton),
+        ),
         // 主行动:仅当上面没出 TF+商店并排行时,这里出商店或申请内测
         // (TF+商店已经在 content 第一排展示了,不再重复)
         if (!dualStore)
           if (hasStore)
-            BeeButton(label: texts.openStoreButton, onPressed: onStore)
+            FilledButton(
+              onPressed: onStore,
+              style: FilledButton.styleFrom(backgroundColor: themeColor),
+              child: Text(texts.openStoreButton),
+            )
           else
-            BeeButton(label: texts.emailButton, onPressed: onEmail),
+            FilledButton(
+              onPressed: onEmail,
+              style: FilledButton.styleFrom(backgroundColor: themeColor),
+              child: Text(texts.emailButton),
+            ),
       ],
     );
   }
@@ -383,12 +413,13 @@ class _PromotionGalleryState extends State<BeePromotionGallery> {
               Positioned(
                 top: 8,
                 right: 8,
-                child: BeeIconButton(
-                    label: MaterialLocalizations.of(context).closeButtonTooltip,
-                    icon:
-                        const Icon(Icons.close, color: Colors.white, size: 24),
-                    onPressed: widget.onClose,
-                    onMedia: true),
+                child: IconButton(
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.close, color: Colors.white, size: 24),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.4),
+                  ),
+                ),
               ),
               // 底部页码指示
               if (widget.assets.length > 1)

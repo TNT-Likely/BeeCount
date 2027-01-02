@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:io';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter/material.dart';
@@ -76,11 +75,15 @@ class AttachmentLibraryData {
 Future<void> showAttachmentLibraryItem(
     BuildContext context, AttachmentLibraryData data, int group, int index) {
   final item = data.items(group)[index];
-  return showBeeDialogRoute<void>(context,
+  return showDialog<void>(
+      context: context,
       barrierColor: Colors.black54,
-      builder: (dialog) => BeeDialogFrame(
-          background: Colors.black,
-          inset: const EdgeInsets.all(20),
+      builder: (dialog) => Dialog(
+          insetPadding: const EdgeInsets.all(20),
+          clipBehavior: Clip.antiAlias,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          backgroundColor: Colors.black,
           child: SizedBox(
               height: MediaQuery.sizeOf(dialog).height * .85,
               width: double.infinity,

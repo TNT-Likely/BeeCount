@@ -131,7 +131,8 @@ class _AndroidAutoBillingPageState extends ConsumerState<AndroidAutoBillingPage>
       final info = await _actions.batteryInfo();
       if (!mounted) return;
       final ignored = info['isIgnoring'] == true;
-      final request = await showBeeDialogRoute<bool>(context,
+      final request = await showDialog<bool>(
+          context: context,
           builder: (dialogContext) => BeeAutoBillingBatteryDialog(
                 title: l.reminderBatteryStatus,
                 deviceLines: [
@@ -196,12 +197,10 @@ class _AndroidAutoBillingPageState extends ConsumerState<AndroidAutoBillingPage>
                       children: [
                     BeeStatus(label: l.commonError, tone: BeeTone.error),
                     const SizedBox(height: 10),
-                    BeeButton(
+                    TextButton(
                         key: const ValueKey('auto-billing-retry'),
-                        label: l.helpCenterRetry,
-                        kind: BeeButtonKind.quiet,
-                        compact: true,
-                        onPressed: _loadMonitorStatus)
+                        onPressed: _loadMonitorStatus,
+                        child: Text(l.helpCenterRetry))
                   ])),
             BeeAutoBillingMonitorCard(
                 title: l.autoBilling,

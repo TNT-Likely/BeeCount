@@ -54,7 +54,9 @@ class BeeFileTransferStatus extends StatelessWidget {
                   })),
           trailing: busy
               ? const SizedBox(
-                  width: 20, height: 20, child: BeeSpinner(strokeWidth: 2))
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
               : onPreview != null
                   ? BeeIconButton(
                       icon: const BeeLineIcon('Eye', size: 20),

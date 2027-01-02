@@ -34,7 +34,8 @@ class _ConfigImportExportPageState extends ConsumerState<ConfigImportExportPage>
     return V4PageScaffold(
         backgroundColor: BeeCardTheme.of(context).canvas,
         body: Column(children: [
-          BeePageHeader(title: l.configImportExportTitle, showBack: true),
+          BeePageHeader(
+              title: l.configImportExportTitle, leading: const BackButton()),
           Expanded(
               child: ListView(
                   padding: EdgeInsets.fromLTRB(
@@ -67,7 +68,8 @@ class _ConfigImportExportPageState extends ConsumerState<ConfigImportExportPage>
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: BeeSpinner(strokeWidth: 1.5))
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 1.5))
                               : null),
                       const Divider(height: 1, indent: 12, endIndent: 12),
                       BeeMenuRow(
@@ -79,7 +81,8 @@ class _ConfigImportExportPageState extends ConsumerState<ConfigImportExportPage>
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: BeeSpinner(strokeWidth: 1.5))
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 1.5))
                               : null),
                     ])),
                 if (Platform.isAndroid && _lastExportedFilePath != null) ...[

@@ -118,7 +118,7 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
       BeePageHeader(
           title: l.cloudSyncPageTitle,
           subtitle: l.cloudSyncPageSubtitle,
-          showBack: true,
+          leading: const BackButton(),
           actions: ledgerId == 0
               ? const []
               : [
@@ -134,12 +134,14 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
                   icon: const BeeLineIcon('BookOpen', size: 36))
               : ref.watch(activeCloudConfigProvider).when(
                   skipLoadingOnReload: true,
-                  loading: () => const Center(child: BeeSpinner()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, _) => _error(
                       error, () => ref.invalidate(activeCloudConfigProvider)),
                   data: (config) => ref.watch(cloudBackupUserProvider).when(
                       skipLoadingOnReload: true,
-                      loading: () => const Center(child: BeeSpinner()),
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
                       error: (error, _) => _error(
                           error, () => ref.invalidate(cloudBackupUserProvider)),
                       data: (user) => _content(config, user, ledgerId)))),

@@ -44,21 +44,29 @@ class TransactionReceiptDialog extends StatefulWidget {
       if (row == null) throw StateError('Transaction no longer exists');
       final tags = await repo.getTagsForTransaction(tx.id);
       if (!context.mounted) return;
-      await showBeeDialogRoute<void>(context,
-          builder: (_) => BeeDialogFrame(
-              inset: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
-              child: SizedBox(
-                  width: 420,
-                  height: MediaQuery.sizeOf(context).height * .88,
-                  child: TransactionReceiptDialog(
-                    data: TransactionReceiptData(
-                        transaction: row.t,
-                        ledger: ledger,
-                        category: row.category,
-                        account: row.account,
-                        toAccount: row.toAccount,
-                        tags: tags),
-                  ))));
+      await showDialog<void>(
+          context: context,
+          builder: (_) => Dialog(
+                backgroundColor: BeeCardTheme.of(context).overlay,
+                surfaceTintColor: Colors.transparent,
+                insetPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(23)),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                    width: 420,
+                    height: MediaQuery.sizeOf(context).height * .88,
+                    child: TransactionReceiptDialog(
+                      data: TransactionReceiptData(
+                          transaction: row.t,
+                          ledger: ledger,
+                          category: row.category,
+                          account: row.account,
+                          toAccount: row.toAccount,
+                          tags: tags),
+                    )),
+              ));
     } catch (error, stack) {
       logger.error('TransactionReceipt', '加载小票失败', error, stack);
       if (context.mounted) {

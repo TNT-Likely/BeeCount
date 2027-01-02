@@ -253,7 +253,7 @@ class _CloudLoginControlsState extends ConsumerState<CloudLoginControls> {
     final config = ref.watch(activeCloudConfigProvider);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.authLogin, showBack: true),
+      BeePageHeader(title: l.authLogin, leading: const BackButton()),
       Expanded(
           child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(

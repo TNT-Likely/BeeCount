@@ -15,12 +15,14 @@ Future<List<SyncChange>?> showSyncPreviewDialog(
   required SyncPreview preview,
   required Color primaryColor,
 }) {
-  return showBeeDialogRoute<List<SyncChange>>(context,
-      dismissible: false,
-      builder: (ctx) => _SyncPreviewDialog(
-            preview: preview,
-            primaryColor: primaryColor,
-          ));
+  return showDialog<List<SyncChange>>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _SyncPreviewDialog(
+      preview: preview,
+      primaryColor: primaryColor,
+    ),
+  );
 }
 
 class _SyncPreviewDialog extends StatefulWidget {
@@ -94,7 +96,7 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
                     SizedBox(
                       width: 24,
                       height: 24,
-                      child: BeeCheck(
+                      child: BeeCheckTile.inline(
                           value: allSelected, onChanged: (_) => _toggleAll()),
                     ),
                     const SizedBox(width: 8),
@@ -277,7 +279,7 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
             SizedBox(
               width: 24,
               height: 24,
-              child: BeeCheck(
+              child: BeeCheckTile.inline(
                   value: change.selected,
                   onChanged: (v) {
                     setState(() {

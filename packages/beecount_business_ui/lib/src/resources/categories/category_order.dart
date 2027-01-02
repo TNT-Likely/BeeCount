@@ -97,10 +97,15 @@ class BeeCategoryOrderList extends StatelessWidget {
         itemBuilder: (context, index) {
           final item = items[index];
           Widget arrow(String label, String icon, VoidCallback? onPressed) =>
-              BeeIconButton(
-                  label: label,
-                  icon: BeeLineIcon(icon, size: 17),
-                  onPressed: onPressed);
+              IconButton(
+                  tooltip: label,
+                  style: IconButton.styleFrom(
+                      minimumSize: const Size(44, 48),
+                      foregroundColor: colors.onSurfaceVariant,
+                      disabledForegroundColor:
+                          colors.onSurface.withValues(alpha: .2)),
+                  onPressed: onPressed,
+                  icon: BeeLineIcon(icon, size: 17));
           return Column(
               key: ValueKey(item.id),
               mainAxisSize: MainAxisSize.min,

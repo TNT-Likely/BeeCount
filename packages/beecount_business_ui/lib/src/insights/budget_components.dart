@@ -29,11 +29,12 @@ class BeeBudgetProgress extends StatelessWidget {
     return Semantics(
         label: label,
         child: ExcludeSemantics(
-            child: BeeProgress.bar(
+            child: LinearProgressIndicator(
                 value: progress.isFinite ? progress.clamp(0, 1) : 0,
-                height: height,
+                minHeight: height,
                 color: color,
-                trackColor: color.withValues(alpha: .14))));
+                backgroundColor: color.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(height / 2))));
   }
 }
 
@@ -103,8 +104,7 @@ class BeeBudgetOverview extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w600))),
                 if (onEdit != null)
-                  BeeInlineAction(
-                      onPressed: onEdit, compact: true, child: Text(editLabel))
+                  TextButton(onPressed: onEdit, child: Text(editLabel))
               ])),
           const SizedBox(height: 12),
           LayoutBuilder(builder: (context, box) {
@@ -123,13 +123,14 @@ class BeeBudgetOverview extends StatelessWidget {
                         Positioned.fill(
                             child: Padding(
                                 padding: const EdgeInsets.all(5),
-                                child: BeeSpinner(
+                                child: CircularProgressIndicator(
                                     value: progress.isFinite
                                         ? progress.clamp(0, 1)
                                         : 0,
                                     strokeWidth: 10,
                                     color: color,
-                                    trackColor: color.withValues(alpha: .14)))),
+                                    backgroundColor:
+                                        color.withValues(alpha: .14)))),
                         Padding(
                             padding: const EdgeInsets.all(22),
                             child: FittedBox(
@@ -338,25 +339,29 @@ class BeeBudgetEditorForm extends StatelessWidget {
                       height: 1.4,
                       color: Theme.of(context).hintColor)),
               const SizedBox(height: 12),
-              BeeField(
+              TextField(
                   controller: amountController,
                   enabled: enabled,
-                  inputFormatters: const [
-                    BeeDecimalInputFormatter(maxFractionDigits: 2)
-                  ],
+                  onChanged: onAmountChanged,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.done,
-                  onChanged: onAmountChanged,
-                  textStyle: const TextStyle(
+                  inputFormatters: const [
+                    BeeDecimalInputFormatter(maxFractionDigits: 2)
+                  ],
+                  style: const TextStyle(
                       fontSize: 24, height: 1.4, fontWeight: FontWeight.w600),
-                  inline: true,
-                  minHeight: 64,
-                  prefixText: '$symbol ',
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  label: amountHint,
-                  showLabel: false,
-                  hint: amountHint),
+                  decoration: InputDecoration(
+                      prefixText: '$symbol ',
+                      hintText: amountHint,
+                      constraints: const BoxConstraints(minHeight: 64),
+                      filled: false,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      border: InputBorder.none,
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 12))),
               if (amountError != null) ...[
                 const SizedBox(height: 8),
                 Semantics(

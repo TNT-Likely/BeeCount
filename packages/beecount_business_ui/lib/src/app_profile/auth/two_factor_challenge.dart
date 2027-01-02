@@ -1,4 +1,3 @@
-import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -51,118 +50,136 @@ class BeeTwoFactorChallengeDialog extends StatelessWidget {
         fontSize: 14,
         letterSpacing: 0,
         fontWeight: FontWeight.normal);
-    return BeeDialog(
-        title: Text(title),
-        showClose: false,
-        content: SizedBox(
-          width: 320,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                email,
-                style: TextStyle(
-                  color: secondaryColor ??
-                      Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                ),
+    return AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              email,
+              style: TextStyle(
+                color: secondaryColor ??
+                    Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
               ),
-              const SizedBox(height: 12),
-              if (hasRecovery)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _TwoFactorMethodTab(
-                        label: totpLabel,
-                        selected: method == 'totp',
-                        onTap: verifying ? null : () => onMethodChanged('totp'),
-                      ),
+            ),
+            const SizedBox(height: 12),
+            if (hasRecovery)
+              Row(
+                children: [
+                  Expanded(
+                    child: _TwoFactorMethodTab(
+                      label: totpLabel,
+                      selected: method == 'totp',
+                      onTap: verifying ? null : () => onMethodChanged('totp'),
                     ),
+                  ),
+                  Expanded(
+                    child: _TwoFactorMethodTab(
+                      label: recoveryLabel,
+                      selected: method == 'recovery_code',
+                      onTap: verifying
+                          ? null
+                          : () => onMethodChanged('recovery_code'),
+                    ),
+                  ),
+                ],
+              ),
+            if (hasRecovery) const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              enabled: !verifying,
+              textAlign: TextAlign.center,
+              keyboardType:
+                  method == 'totp' ? TextInputType.number : TextInputType.text,
+              inputFormatters: method == 'totp'
+                  ? [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ]
+                  : [LengthLimitingTextInputFormatter(20)],
+              style: TextStyle(
+                fontSize: method == 'totp' ? 22 : 18,
+                letterSpacing: method == 'totp' ? 6 : 1.5,
+                fontFamily: 'monospace',
+                color:
+                    foregroundColor ?? Theme.of(context).colorScheme.onSurface,
+              ),
+              decoration: InputDecoration(
+                hintText: method == 'totp' ? totpHint : recoveryHint,
+                hintStyle: hintStyle,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              ),
+              onChanged: onCodeChanged,
+              onSubmitted: (_) {
+                if (canSubmit) onSubmit();
+              },
+            ),
+            if (errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.error.withValues(
+                        alpha: 0.08,
+                      ),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 16, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: _TwoFactorMethodTab(
-                        label: recoveryLabel,
-                        selected: method == 'recovery_code',
-                        onTap: verifying
-                            ? null
-                            : () => onMethodChanged('recovery_code'),
+                      child: Text(
+                        errorMessage!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              if (hasRecovery) const SizedBox(height: 12),
-              BeeField(
-                  controller: controller,
-                  enabled: !verifying,
-                  autofocus: true,
-                  textAlign: TextAlign.center,
-                  inputFormatters: method == 'totp'
-                      ? [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(6),
-                        ]
-                      : [LengthLimitingTextInputFormatter(20)],
-                  keyboardType: method == 'totp'
-                      ? TextInputType.number
-                      : TextInputType.text,
-                  onChanged: onCodeChanged,
-                  onSubmitted: (_) {
-                    if (canSubmit) onSubmit();
-                  },
-                  textStyle: TextStyle(
-                    fontSize: method == 'totp' ? 22 : 18,
-                    letterSpacing: method == 'totp' ? 6 : 1.5,
-                    fontFamily: 'monospace',
-                    color: foregroundColor ??
-                        Theme.of(context).colorScheme.onSurface,
-                  ),
-                  hintStyle: hintStyle,
-                  label: method == 'totp' ? totpHint : recoveryHint,
-                  showLabel: false,
-                  hint: method == 'totp' ? totpHint : recoveryHint),
-              if (errorMessage != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.error.withValues(
-                          alpha: 0.08,
-                        ),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.error_outline,
-                          size: 16, color: Theme.of(context).colorScheme.error),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          errorMessage!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
-        actions: [
-          BeeButton(
-              label: cancelLabel,
-              kind: BeeButtonKind.secondary,
-              onPressed: verifying ? null : onCancel),
-          BeeButton(
-              onPressed: canSubmit ? onSubmit : null,
-              label: verifyLabel,
-              loading: verifying),
-        ]);
+      ),
+      actions: [
+        TextButton(
+          onPressed: verifying ? null : onCancel,
+          child: Text(cancelLabel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor:
+                primaryColor ?? Theme.of(context).colorScheme.primary,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: canSubmit ? onSubmit : null,
+          child: verifying
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(verifyLabel),
+        ),
+      ],
+    );
   }
 }
 

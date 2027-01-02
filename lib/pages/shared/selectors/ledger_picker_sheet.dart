@@ -44,7 +44,7 @@ class LedgerPickerDialog extends ConsumerWidget {
                       }
                       Navigator.pop(context);
                     }),
-                loading: () => const Center(child: BeeSpinner()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (_, __) => BeeEmptyState(
                     title: l.commonError,
                     action: BeeButton(
@@ -67,5 +67,6 @@ class LedgerPickerDialog extends ConsumerWidget {
 }
 
 void showLedgerPicker(BuildContext context) {
-  showBeeDialogRoute<void>(context, builder: (_) => const LedgerPickerDialog());
+  showDialog<void>(
+      context: context, builder: (_) => const LedgerPickerDialog());
 }

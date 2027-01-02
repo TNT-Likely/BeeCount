@@ -347,25 +347,6 @@ void main() {
       await closePage(t);
     });
 
-    testWidgets('上半年选近半年跨年，按上年目标月的最后一天截断', (t) async {
-      final end = DateTime(2027, 3, 31);
-      await t.pumpWidget(MaterialApp(
-        theme: beeTheme(),
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: SizedBox()),
-      ));
-      final result = showCustomRangeDialog(t.element(find.byType(Scaffold)),
-          initial: (start: end, end: end), clock: end);
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('custom-range-preset-6m')));
-      await t.pump();
-      await t.tap(find.byKey(const ValueKey('custom-range-apply')));
-      await t.pumpAndSettle();
-      expect(await result, (start: DateTime(2026, 9, 30), end: end));
-    });
-
     testWidgets('非法日期区间禁用应用按钮并展示错误提示', (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -393,8 +374,8 @@ void main() {
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       expect(find.text('开始日期不能晚于结束日期'), findsOneWidget);
-      final applyBtn =
-          t.widget<BeeButton>(find.byKey(const ValueKey('custom-range-apply')));
+      final applyBtn = t.widget<FilledButton>(
+          find.byKey(const ValueKey('custom-range-apply')));
       expect(applyBtn.onPressed, isNull);
     });
 

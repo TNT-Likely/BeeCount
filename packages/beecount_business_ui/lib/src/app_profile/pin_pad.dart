@@ -119,9 +119,15 @@ class BeePinPad extends StatelessWidget {
                 : () => onDigit(value);
     return SizedBox(
         height: compact ? 48 : 57,
-        child: BeeKeypadButton(
-            pin: true,
+        child: FilledButton(
             onPressed: callback,
+            style: FilledButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: BeeCardTheme.of(context).surface,
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+                disabledBackgroundColor: BeeCardTheme.of(context).surface,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(17))),
             child: deleting
                 ? Semantics(
                     label: deleteLabel,

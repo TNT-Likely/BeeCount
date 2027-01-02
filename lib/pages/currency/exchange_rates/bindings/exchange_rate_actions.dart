@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers.dart';
@@ -39,7 +40,8 @@ mixin ExchangeRateActions<T extends ConsumerStatefulWidget>
   }
 
   Future<void> editRate(String quote, String base, EffectiveRate? rate) async {
-    final result = await showBeeDialogRoute<ExchangeRateDraft>(context,
+    final result = await showDialog<ExchangeRateDraft>(
+        context: context,
         builder: (_) => ExchangeRateEditor(
             quote: quote,
             base: base,

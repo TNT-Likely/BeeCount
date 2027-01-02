@@ -101,7 +101,8 @@ class _AppearanceSettingsPageState
 
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.appearanceSettingsPageTitle, showBack: true),
+      BeePageHeader(
+          title: l.appearanceSettingsPageTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
               controller: scroll,

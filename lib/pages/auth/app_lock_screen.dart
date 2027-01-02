@@ -125,8 +125,8 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                           auxiliaryKey: showBiometric
                               ? SizedBox(
                                   height: compact ? 48 : 57,
-                                  child: BeeIconButton(
-                                      label: l.appLockBiometric,
+                                  child: IconButton(
+                                      tooltip: l.appLockBiometric,
                                       icon: const Icon(Icons.fingerprint),
                                       onPressed: _authenticateWithBiometrics))
                               : null))))

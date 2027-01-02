@@ -69,7 +69,7 @@ class _AttachmentPreviewPageState extends ConsumerState<AttachmentPreviewPage>
       BeePageHeader(
           title: widget.title,
           subtitle: l.attachmentPreviewSubtitle(total),
-          showBack: true),
+          leading: const BackButton()),
       if (total > 0) ...[
         Padding(
             padding: const EdgeInsets.fromLTRB(17, 12, 17, 0),

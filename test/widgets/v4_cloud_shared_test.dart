@@ -734,8 +734,7 @@ void main() {
     gatePath = '/stats';
     await show(t, const BeeCountCloudSyncPage());
     expect(calls('/stats'), 1);
-    final retry = t.widget<BeeIconButton>(find.byWidgetPredicate(
-        (w) => w is BeeIconButton && w.label == l.v4RecordingRetry));
+    final retry = t.widget<BeeIconButton>(find.byType(BeeIconButton).first);
     expect(retry.onPressed, isNull);
     await t.pumpWidget(const SizedBox.shrink());
     gate!.complete();

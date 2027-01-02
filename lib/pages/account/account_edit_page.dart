@@ -53,7 +53,7 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                 child: Column(children: [
                   BeePageHeader(
                       title: isEditing ? l.accountEditTitle : l.accountNewTitle,
-                      showBack: true),
+                      leading: const BackButton()),
                   Expanded(
                       child: Form(
                           key: _formKey,
@@ -124,20 +124,21 @@ class _AccountEditPageState extends ConsumerState<AccountEditPage>
                                   readOnly:
                                       !_balanceLoaded || _balanceLoadFailed,
                                   suffixIcon: _balanceLoadFailed
-                                      ? BeeIconButton(
-                                          label: l.helpCenterRetry,
-                                          icon: const BeeLineIcon('RefreshCw',
-                                              size: 18),
+                                      ? IconButton(
+                                          tooltip: l.helpCenterRetry,
                                           onPressed:
-                                              _retryEditableCurrentBalance)
+                                              _retryEditableCurrentBalance,
+                                          icon: const BeeLineIcon('RefreshCw',
+                                              size: 18))
                                       : !_balanceLoaded
                                           ? const Padding(
                                               padding: EdgeInsets.all(14),
                                               child: SizedBox(
                                                   width: 16,
                                                   height: 16,
-                                                  child: BeeSpinner(
-                                                      strokeWidth: 2)))
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2)))
                                           : null,
                                   keyboardType: TextInputType.numberWithOptions(
                                       decimal: true, signed: !credit && !loan),
@@ -519,10 +520,10 @@ class _AccountCreditDayField extends StatelessWidget {
                               const SizedBox(width: 8),
                               Row(mainAxisSize: MainAxisSize.min, children: [
                                 if (value != null)
-                                  BeeIconButton(
-                                      label: l.commonRemove,
-                                      icon: const BeeLineIcon('X', size: 16),
-                                      onPressed: () => update(null)),
+                                  IconButton(
+                                      tooltip: l.commonRemove,
+                                      onPressed: () => update(null),
+                                      icon: const BeeLineIcon('X', size: 16)),
                                 const BeeLineIcon('ChevronDown', size: 16)
                               ]),
                             ])))),

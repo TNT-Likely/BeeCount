@@ -338,7 +338,7 @@ void main() {
     await t.pumpAndSettle();
     expect(prefs.getBool('reminder_enabled'), false);
     expect(os.canceled, [1001]);
-    await t.tap(find.byType(BeeBackButton));
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(
         t

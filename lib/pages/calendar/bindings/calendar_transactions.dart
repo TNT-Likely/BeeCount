@@ -38,7 +38,7 @@ class CalendarTransactions extends ConsumerWidget {
               skipLoadingOnReload: true,
               loading: () => const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Center(child: BeeSpinner())),
+                  child: Center(child: CircularProgressIndicator())),
               error: (error, _) => BeeEmptyState(
                   title: 'Error: $error',
                   action: BeeButton(

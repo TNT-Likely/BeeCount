@@ -13,7 +13,8 @@ class SmartBillingPage extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.smartBillingPageTitle, showBack: true),
+      BeePageHeader(
+          title: l.smartBillingPageTitle, leading: const BackButton()),
       Expanded(
           child: BeePageBody(eager: true, children: [
         Text(l.smartBillingPageSubtitle,

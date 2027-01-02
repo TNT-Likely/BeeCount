@@ -240,67 +240,67 @@ class _StorageState extends ConsumerState<MaintenanceStorageControls> {
       BeePageHeader(
           title: l.storageManagementTitle,
           subtitle: l.storageManagementSubtitle,
-          showBack: true),
+          leading: const BackButton()),
       Expanded(
           child: _scanning
-              ? const Center(child: BeeSpinner())
+              ? const Center(child: CircularProgressIndicator())
               : ListView(
                   padding: EdgeInsets.fromLTRB(
                       17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                      if (_error != null) ...[
-                        BeeStatus(
-                            label: '${l.commonError}: $_error',
-                            tone: BeeTone.error),
-                        const SizedBox(height: 10),
-                        BeeButton(
-                            label: l.v4RecordingRetry,
-                            kind: BeeButtonKind.secondary,
-                            onPressed: _busy ? null : _scan),
-                        const SizedBox(height: 12)
-                      ],
-                      BeeMaintenanceAction(
-                          key: const ValueKey('maintenance-clear-models'),
-                          title: l.storageAIModels,
-                          subtitle: _models.isEmpty
-                              ? l.storageNoData
-                              : '${_models.length} ${l.storageFiles}',
-                          value: _size(_modelsSize),
-                          icon: const BeeLineIcon('Brain', size: 22),
-                          busy: _busy,
-                          onTap: _modelsSize > 0 ? () => _clear(true) : null),
-                      const SizedBox(height: 12),
-                      BeeMaintenanceAction(
-                          key: const ValueKey('maintenance-clear-ai-tasks'),
-                          title: l.storageAiTaskCache,
-                          subtitle: _aiTaskFiles.isEmpty
-                              ? l.storageNoData
-                              : '${_aiTaskFiles.length} ${l.storageFiles}',
-                          value: _size(_aiTaskCacheSize),
-                          icon: const BeeLineIcon('Inbox', size: 22),
-                          busy: _busy,
-                          onTap:
-                              _aiTaskCacheSize > 0 ? _clearAiTaskCache : null),
-                      if (android) ...[
-                        const SizedBox(height: 12),
-                        BeeMaintenanceAction(
-                            key: const ValueKey('maintenance-clear-apks'),
-                            title: l.storageAPKFiles,
-                            subtitle: _apks.isEmpty
-                                ? l.storageNoData
-                                : '${_apks.length} ${l.storageFiles}',
-                            value: _size(_apkSize),
-                            icon: const BeeLineIcon('Package', size: 22),
-                            busy: _busy,
-                            onTap: _apkSize > 0 ? () => _clear(false) : null)
-                      ],
-                      const SizedBox(height: 16),
-                      Text(l.storageHint,
-                          style: TextStyle(
-                              fontSize: 12,
-                              height: 1.6,
-                              color: Theme.of(context).hintColor)),
-                    ]))
+                  if (_error != null) ...[
+                    BeeStatus(
+                        label: '${l.commonError}: $_error',
+                        tone: BeeTone.error),
+                    const SizedBox(height: 10),
+                    BeeButton(
+                        label: l.v4RecordingRetry,
+                        kind: BeeButtonKind.secondary,
+                        onPressed: _busy ? null : _scan),
+                    const SizedBox(height: 12)
+                  ],
+                  BeeMaintenanceAction(
+                      key: const ValueKey('maintenance-clear-models'),
+                      title: l.storageAIModels,
+                      subtitle: _models.isEmpty
+                          ? l.storageNoData
+                          : '${_models.length} ${l.storageFiles}',
+                      value: _size(_modelsSize),
+                      icon: const BeeLineIcon('Brain', size: 22),
+                      busy: _busy,
+                      onTap: _modelsSize > 0 ? () => _clear(true) : null),
+                  const SizedBox(height: 12),
+                  BeeMaintenanceAction(
+                      key: const ValueKey('maintenance-clear-ai-tasks'),
+                      title: l.storageAiTaskCache,
+                      subtitle: _aiTaskFiles.isEmpty
+                          ? l.storageNoData
+                          : '${_aiTaskFiles.length} ${l.storageFiles}',
+                      value: _size(_aiTaskCacheSize),
+                      icon: const BeeLineIcon('Inbox', size: 22),
+                      busy: _busy,
+                      onTap:
+                          _aiTaskCacheSize > 0 ? _clearAiTaskCache : null),
+                  if (android) ...[
+                    const SizedBox(height: 12),
+                    BeeMaintenanceAction(
+                        key: const ValueKey('maintenance-clear-apks'),
+                        title: l.storageAPKFiles,
+                        subtitle: _apks.isEmpty
+                            ? l.storageNoData
+                            : '${_apks.length} ${l.storageFiles}',
+                        value: _size(_apkSize),
+                        icon: const BeeLineIcon('Package', size: 22),
+                        busy: _busy,
+                        onTap: _apkSize > 0 ? () => _clear(false) : null)
+                  ],
+                  const SizedBox(height: 16),
+                  Text(l.storageHint,
+                      style: TextStyle(
+                          fontSize: 12,
+                          height: 1.6,
+                          color: Theme.of(context).hintColor)),
+                ]))
     ]));
   }
 }

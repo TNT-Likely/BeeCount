@@ -1,48 +1,17 @@
 import 'package:flutter/material.dart';
 import '../beecount_ui.dart';
 
-/// Edge-to-edge media or a custom panel (receipt, share card or progress).
-/// The content owns its scrolling and actions. Use BeeDialog for prompts.
-class BeeDialogFrame extends StatelessWidget {
-  const BeeDialogFrame(
-      {super.key,
-      required this.child,
-      this.background,
-      this.inset = const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      this.fullscreen = false});
-  final Widget child;
-  final Color? background;
-  final EdgeInsets inset;
-  final bool fullscreen;
-  @override
-  Widget build(BuildContext context) {
-    final color = background ?? BeeCardTheme.of(context).overlay;
-    if (fullscreen) {
-      return Dialog.fullscreen(backgroundColor: color, child: child);
-    }
-    return Dialog(
-      backgroundColor: color,
-      insetPadding: inset,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: color.a == 0 ? Clip.none : Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
-      child: child,
-    );
-  }
-}
-
 /// Card design dialog: 20 outer / 18 inner spacing, compact 16px header,
 /// independently scrolling content, equal-width actions, no Material tint.
 class BeeDialog extends StatelessWidget {
   const BeeDialog(
       {super.key,
-      this.title,
+      required this.title,
       this.content,
       this.actions = const [],
       this.showClose = true,
       this.stackActions = false});
-  final Widget? title;
+  final Widget title;
   final Widget? content;
   final List<Widget> actions;
   final bool showClose, stackActions;
@@ -108,29 +77,27 @@ class BeeDialog extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (title != null || showClose)
-                            Row(children: [
-                              Expanded(
-                                  child: DefaultTextStyle.merge(
-                                      style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                          color: dialogTheme
-                                              .colorScheme.onSurface),
-                                      child: title ?? const SizedBox.shrink())),
-                              if (showClose)
-                                SizedBox(
-                                    width: 36,
-                                    height: 36,
-                                    child: CloseButton(
-                                        style: IconButton.styleFrom(
-                                            padding: EdgeInsets.zero),
-                                        onPressed: () =>
-                                            Navigator.maybePop(context)))
-                            ]),
+                          Row(children: [
+                            Expanded(
+                                child: DefaultTextStyle.merge(
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color:
+                                            dialogTheme.colorScheme.onSurface),
+                                    child: title)),
+                            if (showClose)
+                              SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: CloseButton(
+                                      style: IconButton.styleFrom(
+                                          padding: EdgeInsets.zero),
+                                      onPressed: () =>
+                                          Navigator.maybePop(context)))
+                          ]),
                           if (content != null) ...[
-                            if (title != null || showClose)
-                              const SizedBox(height: 13),
+                            const SizedBox(height: 13),
                             Flexible(
                                 child: SingleChildScrollView(
                                     child: DefaultTextStyle.merge(
@@ -188,15 +155,13 @@ Future<T?> showBeeDialog<T>(BuildContext context,
 
 /// Use for editors that already build a BeeDialog and own their draft.
 Future<T?> showBeeDialogRoute<T>(BuildContext context,
-    {required WidgetBuilder builder,
-    bool dismissible = true,
-    Color? barrierColor}) {
+    {required WidgetBuilder builder, bool dismissible = true}) {
   // A previous editor must not regain focus and scroll the host on dismissal.
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<T>(
       context: context,
       barrierDismissible: dismissible,
-      barrierColor: barrierColor ?? Colors.black.withValues(alpha: .26),
+      barrierColor: Colors.black.withValues(alpha: .26),
       builder: builder);
 }
 

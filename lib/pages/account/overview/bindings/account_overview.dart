@@ -68,79 +68,76 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                     ),
                   )
                 else ...[
-                  // 资产汇总及图表分别使用受控业务组件。
-                  _buildNetWorthAndCompositionCard(
-                    context,
-                    ref,
-                    netWorthByCurrencyAsync,
-                    compositionAsync,
-                    primaryColor,
-                  ),
+              // 资产汇总及图表分别使用受控业务组件。
+              _buildNetWorthAndCompositionCard(
+                context,
+                ref,
+                netWorthByCurrencyAsync,
+                compositionAsync,
+                primaryColor,
+              ),
 
-                  BeeAssetAccountToolbar(
-                      items: [
-                        BeeSegment('all', l10n.v4AssetsAllAccounts),
-                        BeeSegment('assets', l10n.assetAccounts),
-                        BeeSegment('liabilities', l10n.liabilityAccounts)
-                      ],
-                      value: _assetAccountFilter,
-                      onChanged: (value) =>
-                          setState(() => _assetAccountFilter = value),
-                      searchLabel: l10n.commonSearch,
-                      onSearch: () => _showAssetSearch(accounts),
-                      orderLabel: l10n.v4AssetsOrder,
-                      onOrder: () => _showAssetOrder(accounts)),
+              BeeAssetAccountToolbar(
+                  items: [
+                    BeeSegment('all', l10n.v4AssetsAllAccounts),
+                    BeeSegment('assets', l10n.assetAccounts),
+                    BeeSegment('liabilities', l10n.liabilityAccounts)
+                  ],
+                  value: _assetAccountFilter,
+                  onChanged: (value) =>
+                      setState(() => _assetAccountFilter = value),
+                  searchLabel: l10n.commonSearch,
+                  onSearch: () => _showAssetSearch(accounts),
+                  orderLabel: l10n.v4AssetsOrder,
+                  onOrder: () => _showAssetOrder(accounts)),
 
-                  if ((_assetAccountFilter == 'assets' &&
-                          !accounts
-                              .any((a) => !a.hidden && isAssetType(a.type))) ||
-                      (_assetAccountFilter == 'liabilities' &&
-                          !accounts.any(
-                              (a) => !a.hidden && isLiabilityType(a.type))))
-                    BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
+              if ((_assetAccountFilter == 'assets' &&
+                      !accounts.any((a) => !a.hidden && isAssetType(a.type))) ||
+                  (_assetAccountFilter == 'liabilities' &&
+                      !accounts
+                          .any((a) => !a.hidden && isLiabilityType(a.type))))
+                BeeSurface(child: BeeStatus(label: l10n.widgetNoAccounts)),
 
-                  // 2. 统一 4 大分组（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
-                  ..._buildAccountGroupSections(
-                    context: context,
-                    l10n: l10n,
-                    groupsByType: groups,
-                    allStats: allStatsAsync.valueOrNull,
-                    allStatements: allStatementsAsync.valueOrNull,
-                    primaryColor: primaryColor,
-                    ledgerId: ledgerId,
-                    accountDisplay: accountDisplay,
-                  ),
+              // 2. 统一 4 大分组（日常资金 / 信用与负债 / 投资与储蓄 / 固定与应收）
+              ..._buildAccountGroupSections(
+                context: context,
+                l10n: l10n,
+                groupsByType: groups,
+                allStats: allStatsAsync.valueOrNull,
+                allStatements: allStatementsAsync.valueOrNull,
+                primaryColor: primaryColor,
+                ledgerId: ledgerId,
+                accountDisplay: accountDisplay,
+              ),
 
-                  // 3. 已隐藏账户分区(账户隐藏 #240,D2:主列表退场,
-                  // 分区头小计与净资产卡差额对账)
-                  HiddenAccountsSectionBinding(
-                    key: _assetHiddenKey,
-                    compact: true,
-                    accounts: accounts.where((a) => a.hidden).toList(),
-                    allStats: allStatsAsync.valueOrNull,
-                    allStatements: allStatementsAsync.valueOrNull,
-                    display: accountDisplay,
-                    primaryColor: primaryColor,
-                    onTap: (account) =>
-                        _viewAccountDetail(context, ref, account),
-                    onStatementTap: (account) => _viewAccountDetail(
-                      context,
-                      ref,
-                      account,
-                      expandStatement: true,
-                    ),
-                    onEdit: (account) =>
-                        _editAccount(context, ref, account, ledgerId),
-                    onRestore: (account) =>
-                        _restoreAccount(context, ref, account),
-                  ),
-                ],
-              ],
-            );
+              // 3. 已隐藏账户分区(账户隐藏 #240,D2:主列表退场,
+              // 分区头小计与净资产卡差额对账)
+              HiddenAccountsSectionBinding(
+                key: _assetHiddenKey,
+                compact: true,
+                accounts: accounts.where((a) => a.hidden).toList(),
+                allStats: allStatsAsync.valueOrNull,
+                allStatements: allStatementsAsync.valueOrNull,
+                display: accountDisplay,
+                primaryColor: primaryColor,
+                onTap: (account) => _viewAccountDetail(context, ref, account),
+                onStatementTap: (account) => _viewAccountDetail(
+                  context,
+                  ref,
+                  account,
+                  expandStatement: true,
+                ),
+                onEdit: (account) =>
+                    _editAccount(context, ref, account, ledgerId),
+                onRestore: (account) => _restoreAccount(context, ref, account),
+              ),
+            ],
+          ],
+        );
           },
         );
       },
-      loading: () => const Center(child: BeeSpinner()),
+      loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, stack) => BeeStatus(
           label: l10n.commonError,
           tone: BeeTone.error,
@@ -291,7 +288,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
           loading: () => const BeeSurface(
               child: SizedBox(
                   height: 160,
-                  child: Center(child: BeeSpinner(strokeWidth: 2)))),
+                  child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2)))),
           error: (_, __) => BeeStatus(
               label: l.commonError,
               tone: BeeTone.error,
@@ -367,7 +365,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
                   },
                   loading: () => const SizedBox(
                       height: 110,
-                      child: Center(child: BeeSpinner(strokeWidth: 2))),
+                      child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2))),
                   error: (_, __) =>
                       BeeStatus(label: l.commonError, tone: BeeTone.error)))
     ]);
@@ -655,7 +654,8 @@ mixin _AccountsOverviewBindings on ConsumerState<AccountsPage> {
         error: (_, __) => Padding(
             padding: const EdgeInsets.all(22), child: Text(l.commonError)),
         loading: () => const SizedBox(
-            height: 115, child: Center(child: BeeSpinner(strokeWidth: 2))));
+            height: 115,
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2))));
   }
 
   /// 净资产折算明细弹窗:每币种原币净值 + 折算后/未折算。复用 showAccountConversionDetailSheet。

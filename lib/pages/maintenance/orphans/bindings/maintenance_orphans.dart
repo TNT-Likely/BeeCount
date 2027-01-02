@@ -40,28 +40,30 @@ class _MaintenanceOrphansControlsState
           BeePageHeader(
             title: l10n.maintenanceOrphanCleanupTitle,
             subtitle: l10n.maintenanceOrphanCleanupSubtitle,
-            showBack: true,
+            leading: const BackButton(),
             actions: [
               // 仅 debug build 显示:塞各类孤儿数据用于联调
               if (kDebugMode)
-                BeeIconButton(
-                    label: 'Seed orphan data (debug)',
-                    icon: const Icon(Icons.bug_report_outlined),
-                    onPressed:
-                        (_cleaning || _confirming) ? null : _seedDebugOrphans),
-              BeeIconButton(
-                  label: l10n.maintenanceOrphanRescan,
-                  icon: const Icon(Icons.refresh),
-                  onPressed: (_cleaning || _confirming)
-                      ? null
-                      : () => ref.invalidate(orphanScanReportProvider)),
+                IconButton(
+                  tooltip: 'Seed orphan data (debug)',
+                  onPressed:
+                      (_cleaning || _confirming) ? null : _seedDebugOrphans,
+                  icon: const Icon(Icons.bug_report_outlined),
+                ),
+              IconButton(
+                tooltip: l10n.maintenanceOrphanRescan,
+                onPressed: (_cleaning || _confirming)
+                    ? null
+                    : () => ref.invalidate(orphanScanReportProvider),
+                icon: const Icon(Icons.refresh),
+              ),
             ],
           ),
           Expanded(
             child: reportAsync.when(
               skipLoadingOnReload: true,
               data: (report) => _buildBody(context, ref, l10n, report),
-              loading: () => const Center(child: BeeSpinner()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $err',
                   action: BeeButton(
@@ -188,14 +190,14 @@ class _MaintenanceOrphansControlsState
                       ),
                     ),
                   ),
-                  BeeInlineAction(
-                      onPressed: (_cleaning || _confirming)
-                          ? null
-                          : () => _toggleGroupSelected(records, !allSelected),
-                      compact: true,
-                      child: Text(allSelected
-                          ? l10n.maintenanceOrphanDeselectAll
-                          : l10n.maintenanceOrphanSelectAll)),
+                  TextButton(
+                    onPressed: (_cleaning || _confirming)
+                        ? null
+                        : () => _toggleGroupSelected(records, !allSelected),
+                    child: Text(allSelected
+                        ? l10n.maintenanceOrphanDeselectAll
+                        : l10n.maintenanceOrphanSelectAll),
+                  ),
                 ],
               ),
             ),
@@ -368,21 +370,24 @@ class _MaintenanceOrphansControlsState
   Future<bool> _showConfirm(
       {required String title, required String message}) async {
     final l10n = AppLocalizations.of(context);
-    final result = await showBeeDialogRoute<bool>(context,
-        builder: (ctx) => BeeDialog(
-              showClose: false,
-              title: Text(title),
-              content: Text(message),
-              actions: [
-                BeeButton(
-                    label: l10n.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.of(ctx).pop(false)),
-                BeeButton(
-                    label: l10n.commonOk,
-                    onPressed: () => Navigator.of(ctx).pop(true)),
-              ],
-            ));
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => BeeDialog(
+        showClose: false,
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.commonOk),
+          ),
+        ],
+      ),
+    );
     return result == true;
   }
 

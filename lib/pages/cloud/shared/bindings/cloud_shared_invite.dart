@@ -91,7 +91,7 @@ class _CloudSharedInviteControlsState
           BeePageHeader(
             title: l10n.sharedInvitePageTitle,
             subtitle: widget.ledgerName,
-            showBack: true,
+            leading: const BackButton(),
           ),
           Expanded(
             child: ListView(

@@ -82,7 +82,7 @@ void main() {
           isEmpty);
       expect(
           await db.customSelect('SELECT * FROM ledgers').get(), hasLength(1));
-      await t.tap(find.byType(BeeBackButton));
+      await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
       expect(find.text('进入'), findsOneWidget);
       expect(t.takeException(), isNull);

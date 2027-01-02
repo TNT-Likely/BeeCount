@@ -60,85 +60,51 @@ class _BeeSearchFieldState extends State<BeeSearchField> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<
-          TextEditingValue>(
-      valueListenable: controller,
-      builder: (context, value, _) => Semantics(
-          container: true,
-          child: TextField(
-              controller: controller,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                  hintText: widget.hint,
-                  filled: true,
-                  fillColor: widget.fillColor ?? BeeCardTheme.of(context).soft,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(13),
-                      borderSide: BorderSide.none),
-                  disabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(13),
-                      borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(13),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 1.2)),
-                  prefixIcon: const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: BeeLineIcon('Search', size: 18)),
-                  suffixIcon: widget.clearLabel != null && value.text.isNotEmpty
-                      ? BeeIconButton(
-                          label: widget.clearLabel!,
-                          icon: const BeeLineIcon('X', size: 18),
-                          onPressed: widget.enabled
-                              ? () {
-                                  controller.clear();
-                                  widget.onChanged('');
-                                }
-                              : null)
-                      : null))));
-}
-
-/// Switch aligned to the same 44 point slot used by BeeToggleRow.
-class BeeToggle extends StatelessWidget {
-  const BeeToggle({super.key, required this.value, required this.onChanged});
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context), cards = BeeCardTheme.of(context);
-    final accent = theme.colorScheme.primary;
-    final ink = theme.colorScheme.onPrimary;
-    const scale = 36 / 52;
-    return SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-            child: Transform.scale(
-                scale: scale,
-                child: Switch(
-                    value: value,
-                    onChanged: onChanged,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    trackOutlineWidth: WidgetStatePropertyAll(1 / scale),
-                    trackOutlineColor: WidgetStatePropertyAll(
-                        value ? accent : theme.hintColor),
-                    trackColor:
-                        WidgetStatePropertyAll(value ? accent : cards.soft),
-                    thumbColor:
-                        const WidgetStatePropertyAll(Colors.transparent),
-                    thumbIcon: WidgetStatePropertyAll(Icon(Icons.circle,
-                        size: 14 / scale,
-                        color: value ? ink : theme.hintColor))))));
-  }
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => Semantics(
+              container: true,
+              child: TextField(
+                  controller: controller,
+                  enabled: widget.enabled,
+                  autofocus: widget.autofocus,
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  textInputAction: TextInputAction.search,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                      hintText: widget.hint,
+                      filled: true,
+                      fillColor: widget.fillColor ?? BeeCardTheme.of(context).soft,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: BorderSide.none),
+                      disabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: BorderSide.none),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.2)),
+                      prefixIcon: const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: BeeLineIcon('Search', size: 18)),
+                      suffixIcon:
+                          widget.clearLabel != null && value.text.isNotEmpty
+                              ? BeeIconButton(
+                                  label: widget.clearLabel!,
+                                  icon: const BeeLineIcon('X', size: 18),
+                                  onPressed: widget.enabled
+                                      ? () {
+                                          controller.clear();
+                                          widget.onChanged('');
+                                        }
+                                      : null)
+                              : null))));
 }
 
 class BeeToggleRow extends StatelessWidget {
@@ -156,7 +122,10 @@ class BeeToggleRow extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = Theme.of(context), cards = BeeCardTheme.of(context);
+    final accent = theme.colorScheme.primary;
+    final ink = theme.colorScheme.onPrimary;
+    const scale = 36 / 52;
     return MergeSemantics(
         child: Semantics(
             toggled: value,
@@ -193,29 +162,35 @@ class BeeToggleRow extends StatelessWidget {
                                 ]
                               ])),
                           const SizedBox(width: 12),
-                          BeeToggle(value: value, onChanged: onChanged)
+                          SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                  child: Transform.scale(
+                                      scale: scale,
+                                      child: Switch(
+                                          value: value,
+                                          onChanged: onChanged,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          trackOutlineWidth:
+                                              WidgetStatePropertyAll(1 / scale),
+                                          trackOutlineColor:
+                                              WidgetStatePropertyAll(value
+                                                  ? accent
+                                                  : theme.hintColor),
+                                          trackColor: WidgetStatePropertyAll(
+                                              value ? accent : cards.soft),
+                                          thumbColor:
+                                              const WidgetStatePropertyAll(
+                                                  Colors.transparent),
+                                          thumbIcon: WidgetStatePropertyAll(
+                                              Icon(Icons.circle,
+                                                  size: 14 / scale,
+                                                  color: value
+                                                      ? ink
+                                                      : theme.hintColor))))))
                         ]))))));
-  }
-}
-
-/// Selection mark for rows where the parent already handles the full tap.
-class BeeCheck extends StatelessWidget {
-  const BeeCheck({super.key, required this.value, required this.onChanged});
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Checkbox(
-        value: value,
-        activeColor: scheme.primary,
-        checkColor: scheme.onPrimary,
-        onChanged: onChanged == null
-            ? null
-            : (checked) => onChanged!(checked ?? false),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact);
   }
 }
 
@@ -226,33 +201,48 @@ class BeeCheckTile extends StatelessWidget {
       required this.value,
       required this.onChanged,
       this.subtitle,
-      this.mixed = false,
-      this.leading = false,
-      this.trailing});
-  final bool mixed, leading;
-  final Widget? trailing;
+      this.mixed = false})
+      : _inline = false;
+
+  /// For a parent row that already owns the label and touch area.
+  const BeeCheckTile.inline(
+      {super.key, required this.value, required this.onChanged})
+      : label = '',
+        subtitle = null,
+        mixed = false,
+        _inline = true;
+  final bool mixed, _inline;
   final String label;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
   @override
-  Widget build(BuildContext context) => CheckboxListTile(
-      controlAffinity: leading
-          ? ListTileControlAffinity.leading
-          : ListTileControlAffinity.platform,
-      secondary: trailing,
-      checkboxShape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      title: Text(label, style: const TextStyle(fontSize: 14)),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!, style: const TextStyle(fontSize: 11)),
-      value: mixed ? null : value,
-      tristate: mixed,
-      onChanged: onChanged == null
-          ? null
-          : (v) => onChanged!(mixed ? true : v ?? false));
+  Widget build(BuildContext context) {
+    if (_inline) {
+      final scheme = Theme.of(context).colorScheme;
+      return Checkbox(
+          value: value,
+          activeColor: scheme.primary,
+          checkColor: scheme.onPrimary,
+          onChanged: onChanged == null
+              ? null
+              : (checked) => onChanged!(checked ?? false),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact);
+    }
+    return CheckboxListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        title: Text(label, style: const TextStyle(fontSize: 14)),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle!, style: const TextStyle(fontSize: 11)),
+        value: mixed ? null : value,
+        tristate: mixed,
+        onChanged: onChanged == null
+            ? null
+            : (v) => onChanged!(mixed ? true : v ?? false));
+  }
 }
 
 class BeeAvatar extends StatelessWidget {

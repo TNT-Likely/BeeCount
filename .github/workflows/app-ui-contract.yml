@@ -9,7 +9,6 @@ on:
       - 'tool/design/**'
       - 'tool/v4/**'
       - 'test/presentation/app_ui_contract_test.dart'
-      - 'test/presentation/bee_control_behaviors_test.dart'
       - 'pubspec.*'
       - '.github/workflows/app-ui-contract.yml'
 
@@ -27,10 +26,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - name: 校验契约与组件覆盖
+      - name: 校验契约、组件覆盖和存量变更
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 tool/design/check_contracts.py
+          python3 tool/design/check_contracts.py --base-ref "$BASE_SHA"
           python3 tool/v4/verify_component_coverage.py
       - uses: subosito/flutter-action@v2
         with:
@@ -38,4 +40,4 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart tool/design/check_app_ui.dart
-      - run: flutter test --no-pub test/presentation/app_ui_contract_test.dart test/presentation/bee_control_behaviors_test.dart
+      - run: flutter test --no-pub test/presentation/app_ui_contract_test.dart

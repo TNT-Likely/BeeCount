@@ -47,13 +47,16 @@ class _NetWorthTrendPageState extends ConsumerState<NetWorthTrendPage> {
         (ref.watch(usedCurrenciesProvider).valueOrNull?.length ?? 1) > 1;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.netWorthTrendTitle, showBack: true, actions: [
-        BeeIconButton(
-            label: hidden ? l.v4AmountsShow : l.v4AmountsHide,
-            icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye'),
-            onPressed: () =>
-                ref.read(hideAmountsProvider.notifier).state = !hidden),
-      ]),
+      BeePageHeader(
+          title: l.netWorthTrendTitle,
+          leading: const BackButton(),
+          actions: [
+            BeeIconButton(
+                label: hidden ? l.v4AmountsShow : l.v4AmountsHide,
+                icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye'),
+                onPressed: () =>
+                    ref.read(hideAmountsProvider.notifier).state = !hidden),
+          ]),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

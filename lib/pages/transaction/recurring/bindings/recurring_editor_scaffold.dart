@@ -29,7 +29,7 @@ class RecurringEditorScaffold extends StatelessWidget {
       BeePageHeader(
           title:
               editing ? l.recurringTransactionEdit : l.recurringTransactionAdd,
-          showBack: true,
+          leading: const BackButton(),
           actions: [
             if (editing)
               BeeIconButton(

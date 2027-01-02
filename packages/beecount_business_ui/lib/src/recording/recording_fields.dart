@@ -170,38 +170,45 @@ class RecordingNoteField extends StatelessWidget {
   final Key? historyKey;
   final bool inline;
   @override
-  Widget build(BuildContext context) => BeeField(
+  Widget build(BuildContext context) => TextField(
       key: fieldKey,
       controller: controller,
-      onChanged: onChanged,
       focusNode: focusNode,
-      textStyle: TextStyle(fontSize: inline ? 12 : null),
-      inline: inline,
-      prefixIconConstraints: onHistory == null
-          ? null
-          : BoxConstraints(
-              minWidth: inline ? 24 : 40, minHeight: inline ? 32 : 20),
-      prefixIcon: onHistory == null
-          ? null
-          : Tooltip(
-              message: historyLabel ?? '',
-              child: Semantics(
-                  label: historyLabel,
-                  button: true,
-                  child: InkWell(
-                      key: historyKey,
-                      onTap: onHistory,
-                      child: Padding(
-                          padding: EdgeInsets.only(right: inline ? 8 : 0),
-                          child: BeeLineIcon(inline ? 'PencilLine' : 'History',
-                              size: inline ? 16 : 20,
-                              color: Theme.of(context).hintColor))))),
-      contentPadding: inline
-          ? const EdgeInsets.symmetric(vertical: 12)
-          : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      label: hint,
-      showLabel: false,
-      hint: hint);
+      onChanged: onChanged,
+      style: TextStyle(fontSize: inline ? 12 : null),
+      decoration: InputDecoration(
+          hintText: hint,
+          isDense: true,
+          border: inline
+              ? InputBorder.none
+              : OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none),
+          filled: !inline,
+          fillColor: inline ? null : BeeCardTheme.of(context).soft,
+          contentPadding: inline
+              ? const EdgeInsets.symmetric(vertical: 12)
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          prefixIconConstraints: onHistory == null
+              ? null
+              : BoxConstraints(
+                  minWidth: inline ? 24 : 40, minHeight: inline ? 32 : 20),
+          prefixIcon: onHistory == null
+              ? null
+              : Tooltip(
+                  message: historyLabel ?? '',
+                  child: Semantics(
+                      label: historyLabel,
+                      button: true,
+                      child: InkWell(
+                          key: historyKey,
+                          onTap: onHistory,
+                          child: Padding(
+                              padding: EdgeInsets.only(right: inline ? 8 : 0),
+                              child: BeeLineIcon(
+                                  inline ? 'PencilLine' : 'History',
+                                  size: inline ? 16 : 20,
+                                  color: Theme.of(context).hintColor)))))));
 }
 
 class RecordingAttachmentControl extends StatelessWidget {
@@ -217,10 +224,9 @@ class RecordingAttachmentControl extends StatelessWidget {
   Widget build(BuildContext context) => BeeIconButton(
       label: label,
       onPressed: onTap,
-      icon: BeeBadge(
-          count: count,
-          label: '$count',
-          offset: const Offset(-11, -9),
+      icon: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
           child: BeeLineIcon('ImagePlus',
               size: 18, color: Theme.of(context).hintColor)));
 }
@@ -340,11 +346,12 @@ class RecordingNoteToggle extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => BeeIconButton(
-      label: label,
-      icon: BeeLineIcon(expanded ? 'ChevronUp' : 'PencilLine', size: 17),
+  Widget build(BuildContext context) => IconButton(
+      tooltip: label,
+      constraints: const BoxConstraints.tightFor(width: 32, height: 44),
+      padding: EdgeInsets.zero,
       onPressed: onTap,
-      compact: true);
+      icon: BeeLineIcon(expanded ? 'ChevronUp' : 'PencilLine', size: 17));
 }
 
 class RecordingLegacyAmount extends StatelessWidget {
@@ -505,10 +512,19 @@ class RecordingFlagsForm extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final option in options)
-              BeeToggleRow(
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(option.title,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: titleSize)),
+                  subtitle: Text(option.hint,
+                      style: TextStyle(
+                          color: Theme.of(context).hintColor,
+                          fontSize: hintSize)),
                   value: option.value,
-                  onChanged: option.onChanged,
-                  title: option.title,
-                  subtitle: option.hint)
+                  activeColor: Theme.of(context).colorScheme.primary,
+                  onChanged: option.onChanged)
           ]);
 }

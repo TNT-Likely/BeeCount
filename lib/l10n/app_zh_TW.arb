@@ -1456,7 +1456,7 @@
     "importCancelImport": "取消匯入",
     "importCancelled": "（已取消）",
     "importCategoryMapping": "分類對應",
-    "importCategoryMappingDescription": "為檔案中的分類選擇已有分類，或選擇「保持原名」自動建立或合併。",
+    "importCategoryMappingDescription": "請將左側\"源分類名\"對應到系統內已有分類（或保持原名自動建立/合併）",
     "importCategoryNotSelected": "未選擇\"分類\"列，請點擊\"上一步\"返回並設定\"分類\"的列，再繼續。",
     "importChooseFile": "選擇檔案",
     "importColumnNumber": "第{number}列",

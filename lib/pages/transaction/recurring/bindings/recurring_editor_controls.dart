@@ -257,7 +257,7 @@ class _RecurringEditorControlsState
           ? null
           : _saveRecurringTransaction,
       editor: _initializing
-          ? const Center(child: BeeSpinner())
+          ? const Center(child: CircularProgressIndicator())
           : _loadError != null
               ? BeeEmptyState(
                   title: '${l.commonError}: $_loadError',

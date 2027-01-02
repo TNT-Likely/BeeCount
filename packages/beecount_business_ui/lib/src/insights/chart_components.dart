@@ -89,15 +89,24 @@ class BeeDonutChart extends StatelessWidget {
                 .entries
                 .map((e) => Semantics(
                     selected: selected == e.key,
-                    child: BeeChoiceChip(
-                        label: '${e.value.label} ${e.value.valueLabel}',
-                        compact: true,
-                        selected: selected == e.key,
-                        leading: CircleAvatar(
-                            backgroundColor: e.value.color, radius: 4),
-                        onSelected: onSelected == null
+                    child: ActionChip(
+                        backgroundColor: selected == e.key
+                            ? BeeCardTheme.of(context).soft
+                            : Theme.of(context).colorScheme.surface,
+                        surfaceTintColor: Colors.transparent,
+                        side: BorderSide(
+                            color: selected == e.key
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).dividerColor),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9)),
+                        onPressed: onSelected == null
                             ? null
-                            : (_) => onSelected!(e.key))))
+                            : () => onSelected!(e.key),
+                        avatar: CircleAvatar(
+                            backgroundColor: e.value.color, radius: 4),
+                        label: Text('${e.value.label} ${e.value.valueLabel}',
+                            style: const TextStyle(fontSize: 11)))))
                 .toList()),
       ]);
 }

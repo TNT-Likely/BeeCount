@@ -14,7 +14,8 @@ Future<int?> showLedgerSelector(
   List<Ledger>? candidates,
   String? title,
 }) =>
-    showBeeDialogRoute<int>(context,
+    showDialog<int>(
+        context: context,
         builder: (_) => LedgerSelectorDialog(
             currentLedgerId: currentLedgerId,
             candidates: candidates,
@@ -85,7 +86,7 @@ class _LedgerSelectorDialogState extends ConsumerState<LedgerSelectorDialog> {
                     ]);
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: BeeSpinner());
+                    return const Center(child: CircularProgressIndicator());
                   }
                   return _picker(context, l, snapshot.data!);
                 }));

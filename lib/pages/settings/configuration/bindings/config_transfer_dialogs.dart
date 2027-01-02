@@ -46,10 +46,9 @@ class _ConfigContentDialog extends StatelessWidget {
         title: Text(l.configExportViewContent),
         content: BeeConfigurationPreview(content: content, label: 'YAML'),
         actions: [
-          BeeButton(
-              label: l.commonClose,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context)),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.commonClose)),
           BeeButton(label: l.configExportCopyContent, onPressed: onCopy)
         ]);
   }
@@ -83,10 +82,9 @@ class _ExportOptionsDialogState extends State<_ExportOptionsDialog> {
             selected: selected,
             onChanged: (v) => setState(() => selected = v)),
         actions: [
-          BeeButton(
-              label: l.commonCancel,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context)),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.commonCancel)),
           BeeButton(
               label: l.commonNext,
               onPressed: () => Navigator.pop(context, _configOptions(selected)))
@@ -104,10 +102,9 @@ class _ExportPreviewDialog extends StatelessWidget {
         title: Text(l.configExportPreviewTitle),
         content: BeeConfigurationPreview(content: yamlContent, label: 'YAML'),
         actions: [
-          BeeButton(
-              label: l.commonCancel,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context, false)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.commonCancel)),
           BeeButton(
               label: l.configExportConfirmTitle,
               onPressed: () => Navigator.pop(context, true))
@@ -155,10 +152,9 @@ class _ImportPreviewDialogState extends State<_ImportPreviewDialog> {
                   onChanged: (v) => setState(() => selected = v))
             ]),
         actions: [
-          BeeButton(
-              label: l.commonCancel,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context)),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.commonCancel)),
           BeeButton(
               label: l.configImportConfirmTitle,
               onPressed: () => Navigator.pop(context, _configOptions(selected)))

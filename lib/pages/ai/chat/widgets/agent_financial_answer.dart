@@ -384,9 +384,13 @@ class AgentFinancialAnswer extends ConsumerWidget {
         size: presentation.isCompact ? 36 : 31,
         hidden: hidden,
         alignment: Alignment.centerLeft);
-    final bills = BeeInlineAction(
+    final bills = TextButton(
         onPressed: () => onEvidence(presentation.evidence),
-        compact: true,
+        style: TextButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            minimumSize: const Size(44, 44),
+            foregroundColor: Theme.of(context).colorScheme.onSurface),
         child: Row(
             mainAxisSize:
                 presentation.isCompact ? MainAxisSize.min : MainAxisSize.max,
@@ -532,10 +536,11 @@ class _Metric extends StatelessWidget {
         ExcludeSemantics(
             child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: BeeProgress.bar(
-                    value: divisor == 0 ? 0 : (amount / divisor).clamp(0, 1),
-                    height: 3,
-                    color: color)))
+                child: LinearProgressIndicator(
+                    minHeight: 3,
+                    color: color,
+                    backgroundColor: BeeCardTheme.of(context).soft,
+                    value: divisor == 0 ? 0 : (amount / divisor).clamp(0, 1))))
       ],
     ]);
   }

@@ -500,8 +500,8 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                       onPressed: menu,
                       icon: const BeeLineIcon('Ellipsis'))
                 ]),
-            BeeToggleRow(
-                title: '显示品牌',
+            SwitchListTile(
+                title: const Text('显示品牌'),
                 value: brand,
                 onChanged: (v) => setState(() => brand = v)),
             const Text('紧凑屏：上滑顶部卡片，保留账单列表的滚动区域'),
@@ -527,8 +527,8 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                     ])))),
           ]),
         1 => Column(children: [
-            BeeToggleRow(
-                title: '紧凑同屏汇总',
+            SwitchListTile(
+                title: const Text('紧凑同屏汇总'),
                 value: homeSummaryCompact,
                 onChanged: (v) => setState(() => homeSummaryCompact = v)),
             BeeSummaryCard(
@@ -561,8 +561,8 @@ class _BusinessAcceptancePageState extends State<BusinessAcceptancePage> {
                     label: hidden ? '月预算 ••••' : '月预算 ¥5,000.00',
                     remaining: hidden ? '剩余 ••••' : '剩余 ¥1,713.50',
                     onTap: () => record('预算管理'))),
-            BeeToggleRow(
-                title: '隐藏金额与折算',
+            SwitchListTile(
+                title: const Text('隐藏金额与折算'),
                 value: hidden,
                 onChanged: (v) => setState(() => hidden = v))
           ]),

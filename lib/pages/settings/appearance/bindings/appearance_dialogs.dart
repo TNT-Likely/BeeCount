@@ -13,7 +13,9 @@ Future<T?> showAppearanceChoice<T>(BuildContext context,
     required List<({T value, String title, String? subtitle, String icon})>
         options}) {
   FocusManager.instance.primaryFocus?.unfocus();
-  return showBeeDialogRoute<T>(context,
+  return showDialog<T>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .26),
       builder: (dialog) => BeeDialog(
           title: Text(title),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -39,7 +41,9 @@ String noteHistorySummary(WidgetRef ref, AppLocalizations l) {
 
 Future<void> showNoteHistoryPreferences(BuildContext context) {
   FocusManager.instance.primaryFocus?.unfocus();
-  return showBeeDialogRoute<void>(context,
+  return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .26),
       builder: (_) => const _NoteHistoryDialog());
 }
 
@@ -69,10 +73,9 @@ class _NoteHistoryDialogState extends ConsumerState<_NoteHistoryDialog> {
               }
             }),
         actions: [
-          BeeButton(
-              label: l.commonClose,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context))
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.commonClose))
         ]);
   }
 }

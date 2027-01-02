@@ -245,22 +245,24 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
       AICapabilityType.vision => l.aiOnDeviceVisionRemoveConfirm,
       AICapabilityType.speech => l.aiOnDeviceSpeechRemoveConfirm,
     };
-    final confirm = await showBeeDialogRoute<bool>(context,
-        builder: (dialog) => BeeDialog(
-              title: Text(label),
-              content: Text(detail),
-              actions: [
-                BeeButton(
-                    label: l.commonCancel,
-                    kind: BeeButtonKind.secondary,
-                    onPressed: () => Navigator.pop(dialog, false)),
-                BeeButton(
-                  label: label,
-                  kind: BeeButtonKind.danger,
-                  onPressed: () => Navigator.pop(dialog, true),
-                ),
-              ],
-            ));
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => BeeDialog(
+        title: Text(label),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(l.commonCancel),
+          ),
+          BeeButton(
+            label: label,
+            kind: BeeButtonKind.danger,
+            onPressed: () => Navigator.pop(dialog, true),
+          ),
+        ],
+      ),
+    );
     if (confirm != true || !mounted) return;
     setState(() {
       _removing = model;
@@ -283,7 +285,8 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
     return V4PageScaffold(
       body: Column(
         children: [
-          BeePageHeader(title: l.aiOnDeviceProvider, showBack: true),
+          BeePageHeader(
+              title: l.aiOnDeviceProvider, leading: const BackButton()),
           Expanded(
             child: ListenableBuilder(
               listenable: _packages,
@@ -337,32 +340,34 @@ class _OnDeviceModelPageState extends State<OnDeviceModelPage> {
 
   void _chooseSource(BuildContext context) {
     final l = AppLocalizations.of(context);
-    showBeeDialogRoute<void>(context,
-        builder: (dialog) => BeeDialog(
-              title: Text(l.aiOnDeviceSourceTitle),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final source in ModelDownloadSource.values)
-                    BeeMenuRow(
-                      title: source.label(l),
-                      subtitle: source.hint(l),
-                      selected: source == _sources.choice,
-                      leading: BeeLineIcon(
-                          source == _sources.choice ? 'CircleCheck' : 'Circle',
-                          size: 20),
-                      // 菜单行默认带箭头，这里只在当前项上打勾。
-                      trailing: source == _sources.choice
-                          ? const BeeLineIcon('Check', size: 18)
-                          : const SizedBox.shrink(),
-                      onTap: () {
-                        Navigator.pop(dialog);
-                        unawaited(_sources.select(source));
-                      },
-                    ),
-                ],
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => BeeDialog(
+        title: Text(l.aiOnDeviceSourceTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final source in ModelDownloadSource.values)
+              BeeMenuRow(
+                title: source.label(l),
+                subtitle: source.hint(l),
+                selected: source == _sources.choice,
+                leading: BeeLineIcon(
+                    source == _sources.choice ? 'CircleCheck' : 'Circle',
+                    size: 20),
+                // 菜单行默认带箭头，这里只在当前项上打勾。
+                trailing: source == _sources.choice
+                    ? const BeeLineIcon('Check', size: 18)
+                    : const SizedBox.shrink(),
+                onTap: () {
+                  Navigator.pop(dialog);
+                  unawaited(_sources.select(source));
+                },
               ),
-            ));
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _packageCard(

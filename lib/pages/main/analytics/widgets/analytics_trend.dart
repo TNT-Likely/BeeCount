@@ -62,20 +62,19 @@ class _AnalyticsTrendState extends State<AnalyticsTrend> {
           textScaler: MediaQuery.textScalerOf(context))
         ..layout();
       final showText = painter.width <= 70;
-      // Include the arrow and both sides of the compact action padding.
-      final width = showText
-          ? (painter.width.ceilToDouble() + 20)
-              .clamp(BeeUiTokens.touchTarget, double.infinity)
-              .toDouble()
-          : BeeUiTokens.touchTarget;
+      final width = showText ? painter.width.ceilToDouble() + 16 : 36.0;
       painter.dispose();
       return Tooltip(
           message: label,
           child: SizedBox(
               width: width,
-              child: BeeInlineAction(
+              child: TextButton(
                   onPressed: action,
-                  compact: true,
+                  style: TextButton.styleFrom(
+                      foregroundColor: theme.hintColor,
+                      minimumSize: const Size(0, 32),
+                      padding: EdgeInsets.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

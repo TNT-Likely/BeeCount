@@ -34,10 +34,11 @@ class _CategoryMigrationPageState extends ConsumerState<CategoryMigrationPage>
         c == null ? null : CategoryUtils.getDisplayName(c.name, context);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.categoryMigrationTitle, showBack: true),
+      BeePageHeader(
+          title: l.categoryMigrationTitle, leading: const BackButton()),
       Expanded(
           child: categories.when(
-              loading: () => const Center(child: BeeSpinner()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stack) => BeeEmptyState(
                   title: l.categoryLoadFailed(error.toString()),
                   icon: const BeeLineIcon('CircleAlert', size: 36),

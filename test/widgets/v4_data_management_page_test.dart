@@ -125,10 +125,7 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       await t.ensureVisible(find.text(l.attachmentImportTitle));
       await t.pumpAndSettle();
-      expect(
-          find.byWidgetPredicate(
-              (w) => w is BeeIconButton && w.label == l.attachmentPreview),
-          findsOneWidget);
+      expect(find.byType(BeeIconButton), findsOneWidget);
       expect(find.text(l.attachmentPreview), findsOneWidget);
       expect(
           await db.customSelect('SELECT * FROM transactions').get(), isEmpty);

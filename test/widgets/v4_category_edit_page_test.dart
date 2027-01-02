@@ -239,7 +239,7 @@ void main() {
     await touch(tester, find.text(l(tester).categoryCustomIconTapToChange));
     expect((await repo.getCategoryById(id))!.toJson(), initial.toJson());
     expect(icons.saves, 0);
-    await tester.tap(find.byType(BeeBackButton));
+    await tester.tap(find.byType(BackButton));
     await idle(tester);
     expect(original.readAsBytesSync(), originalBytes);
     expect(icons.saves, 0);
@@ -271,7 +271,7 @@ void main() {
     expect((await repo.getCategoryById(id))!.toJson(), before.toJson());
     await tester.tap(find.byType(CloseButton));
     await idle(tester);
-    await tester.tap(find.byType(BeeBackButton));
+    await tester.tap(find.byType(BackButton));
     await idle(tester);
     await open(tester, const CategoryEditPage(kind: 'income'));
     await tester.enterText(find.byType(TextFormField), '创建回滚');
@@ -301,7 +301,7 @@ void main() {
     expect(await repo.getCategoryById(parentId), isNotNull);
     await tester.tap(find.byType(CloseButton));
     await idle(tester);
-    await tester.tap(find.byType(BeeBackButton));
+    await tester.tap(find.byType(BackButton));
     await idle(tester);
     final tracker = ChangeTracker(db);
     repo.changeTracker = tracker;

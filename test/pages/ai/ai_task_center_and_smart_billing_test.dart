@@ -349,7 +349,7 @@ void main() {
           expect(page.transactionId, bill.id);
           expect(page.ledgerId, bill.ledgerId);
           expect(find.text('车票 $i'), findsWidgets);
-          await tester.tap(find.byType(BeeBackButton));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(BeeSheet), findsOneWidget);
         }

@@ -97,14 +97,12 @@ class TransferFormState extends ConsumerState<TransferForm> {
     final available = ref.watch(transferInlineAccountsProvider(query));
     return available.when(
       skipLoadingOnReload: true,
-      loading: () => const Center(child: BeeSpinner()),
+      loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(
-          child: BeeButton(
-              label: l.v4RecordingRetry,
-              kind: BeeButtonKind.quiet,
-              compact: true,
+          child: TextButton(
               onPressed: () =>
-                  ref.invalidate(transferInlineAccountsProvider(query)))),
+                  ref.invalidate(transferInlineAccountsProvider(query)),
+              child: Text(l.v4RecordingRetry))),
       data: (all) {
         final pins = {
           if (query.fromPin != null) query.fromPin!,
