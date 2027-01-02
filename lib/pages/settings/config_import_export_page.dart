@@ -39,7 +39,8 @@ class _ConfigImportExportPageState extends ConsumerState<ConfigImportExportPage>
               title: l.configImportExportTitle, leading: const BackButton()),
           Expanded(
               child: ListView(
-                  padding: const EdgeInsets.fromLTRB(17, 4, 17, 24),
+                  padding: EdgeInsets.fromLTRB(
+                      17, 4, 17, 24 + MediaQuery.paddingOf(context).bottom),
                   children: [
                 BeeSurface(
                     child: Column(

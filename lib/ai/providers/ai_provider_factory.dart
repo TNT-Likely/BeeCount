@@ -15,12 +15,14 @@ import '../../l10n/app_localizations.dart';
 import '../../services/ai/ai_chat_request_options.dart';
 import '../../services/system/logger_service.dart';
 import '../../utils/app_localizations_resolver.dart';
+import '../core/speech_wav.dart';
 import '../local/on_device_model.dart';
 import '../local/on_device_text.dart';
 import '../local/on_device_vision.dart';
 import '../privacy/ai_privacy_consent.dart';
 import 'ai_domestic_compliance.dart';
 import 'ai_provider_config.dart';
+import 'ai_provider_headers.dart';
 import 'ai_provider_manager.dart';
 import 'ai_provider_templates.dart';
 
@@ -105,7 +107,10 @@ class AIProviderFactory {
             : _defaultConnectTimeout);
     final effectiveSend = sendTimeout ?? _defaultSendTimeout;
     final baseUrl = _effectiveBaseUrl(config);
-    final apiKey = config.apiKey.trim();
+    final chat = AIProviderManager.currentChatRequestOptions;
+    final routingSessionId = chat?.selection?.provider.id == config.id
+        ? chat?.routingSessionId
+        : null;
     return Dio(
       BaseOptions(
         baseUrl: baseUrl,
@@ -113,7 +118,7 @@ class AIProviderFactory {
         receiveTimeout: effectiveReceive,
         sendTimeout: effectiveSend,
         headers: {
-          if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+          ...config.requestHeaders(routingSessionId: routingSessionId),
           'Content-Type': 'application/json',
         },
       ),
@@ -249,7 +254,7 @@ class AIProviderFactory {
 
     if (config?.isOnDevice == true) {
       try {
-        return await OnDeviceText.shared.chat(
+        return await OnDeviceText.forModel(config!.textModel).chat(
           onDevicePrompt ?? prompt,
           systemPrompt,
           maxTokens: onDeviceMaxTokens ?? 768,
@@ -402,9 +407,12 @@ class AIProviderFactory {
     AgentGenerationOptions? generationOptions,
   }) {
     if (config.isLegacyUnavailable) {
-      return Stream<Map<String, dynamic>>.error(_unavailableProviderException());
+      return Stream<Map<String, dynamic>>.error(
+          _unavailableProviderException());
     }
-    if (config.isOnDevice) return _localToolStream(messages, tools);
+    if (config.isOnDevice) {
+      return _localToolStream(config.textModel, messages, tools);
+    }
 
     final injectedClient = dioOverride ?? client;
     final receiveTimeout = _receiveTimeoutFor(generationOptions);
@@ -449,19 +457,28 @@ class AIProviderFactory {
   }
 
   static Stream<Map<String, dynamic>> _localToolStream(
+    String modelId,
     List<Map<String, dynamic>> messages,
     List<Map<String, dynamic>> tools,
-  ) =>
-      OnDeviceText.shared.stream(messages: messages, tools: tools).transform(
-            StreamTransformer.fromHandlers(
-              handleError: (error, stack, sink) => sink.addError(
-                error is LocalInferenceError
-                    ? _localException(error, capability: AICapabilityType.chat)
-                    : error,
-                stack,
-              ),
+  ) {
+    final model = OnDeviceModel.find(modelId);
+    if (model == null) {
+      return Stream.error(_localException(LocalInferenceError.modelUnavailable,
+          capability: AICapabilityType.chat));
+    }
+    return OnDeviceText(model.generate)
+        .stream(messages: messages, tools: tools)
+        .transform(
+          StreamTransformer.fromHandlers(
+            handleError: (error, stack, sink) => sink.addError(
+              error is LocalInferenceError
+                  ? _localException(error, capability: AICapabilityType.chat)
+                  : error,
+              stack,
             ),
-          );
+          ),
+        );
+  }
 
   static Future<void> _requireCloudConsent({
     AICapabilityType? scene,
@@ -1325,10 +1342,11 @@ class AIProviderFactory {
 
     if (config?.isOnDevice == true) {
       try {
-        if (!await OnDeviceModel.visionReady()) {
+        final model = OnDeviceModel.require(config!.visionModel);
+        if (!await model.visionReady()) {
           throw LocalInferenceError.modelUnavailable;
         }
-        return await OnDeviceVision.shared.extract(
+        return await OnDeviceVision.forModel(model).extract(
           image,
           onDevicePrompt ?? prompt,
         );
@@ -1392,6 +1410,7 @@ class AIProviderFactory {
     String? logTag,
     AIServiceProviderConfig? configOverride,
     Dio? dioOverride,
+    CancelToken? cancelToken,
   }) async {
     final tag = logTag ?? 'AIFactory';
 
@@ -1429,18 +1448,15 @@ class AIProviderFactory {
       scene: AICapabilityType.speech,
       config: config,
     );
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     final modelId = config.modelIdForScene(AICapabilityType.speech);
     logger.debug(tag, '发起语音转文字 (${config.name}, 模型: $modelId)');
 
     final pinned = config.copyWith(audioModel: modelId);
-    final text =
-        (pinned.protocol == AIProviderProtocol.zhipu && dioOverride == null)
-            ? await _speechToTextZhipu(pinned, audio)
-            : await _speechToTextStandard(
-                pinned,
-                audio,
-                dioOverride: dioOverride,
-              );
+    final text = _useZhipuVoice(pinned, dioOverride)
+        ? await _speechToTextZhipu(pinned, audio, cancelToken: cancelToken)
+        : await _speechToTextStandard(pinned, audio,
+            dioOverride: dioOverride, cancelToken: cancelToken);
     return (text: text, onDevice: false);
   }
 
@@ -1457,7 +1473,9 @@ class AIProviderFactory {
     String? localeCode,
   }) async {
     if (config.isOnDevice) {
-      final ready = await OnDeviceModel.shared.ready();
+      final ready = await AIProviderManager.isOnDeviceReady(
+          AICapabilityType.text,
+          modelId: config.textModel);
       return ready
           ? (ok: true, errorCategory: null, message: null)
           : (
@@ -1646,13 +1664,15 @@ class AIProviderFactory {
       bool? speechOk;
       try {
         if (testText) {
-          await OnDeviceText.shared.test();
+          await OnDeviceText.forModel(normalizedModelId).test();
           textOk = true;
           streamOk = true;
           toolsOk = true;
         }
         if (testVision) {
-          await OnDeviceVision.shared.test();
+          await OnDeviceVision.forModel(
+                  OnDeviceModel.require(normalizedModelId))
+              .test();
           visionOk = true;
         }
         if (testSpeech) {
@@ -1848,8 +1868,7 @@ class AIProviderFactory {
           _createMinimalWav(),
         );
         try {
-          if (pinned.protocol == AIProviderProtocol.zhipu &&
-              dioOverride == null) {
+          if (_useZhipuVoice(pinned, dioOverride)) {
             await _speechToTextZhipu(pinned, tempFile);
           } else {
             await _speechToTextStandard(pinned, tempFile, dioOverride: dio);
@@ -2175,7 +2194,7 @@ class AIProviderFactory {
   }) async {
     if (config.isOnDevice) {
       try {
-        await OnDeviceText.shared.test();
+        await OnDeviceText.forModel(config.textModel).test();
         onCapabilities?.call(await probeAgentCapabilities(config));
         return (true, null);
       } on LocalInferenceError catch (error) {
@@ -2259,7 +2278,9 @@ class AIProviderFactory {
       );
     }
     if (config.isOnDevice) {
-      final ready = await OnDeviceModel.shared.ready();
+      final ready = await AIProviderManager.isOnDeviceReady(
+          AICapabilityType.text,
+          modelId: config.textModel);
       final support = ready
           ? AgentCapabilitySupport.supported
           : AgentCapabilitySupport.unknown;
@@ -2466,7 +2487,8 @@ class AIProviderFactory {
   }) async {
     if (config.isOnDevice) {
       try {
-        await OnDeviceVision.shared.test();
+        await OnDeviceVision.forModel(OnDeviceModel.require(config.visionModel))
+            .test();
         return (true, null);
       } on LocalInferenceError catch (error) {
         return (
@@ -2572,11 +2594,14 @@ class AIProviderFactory {
       );
 
       try {
-        if (config.protocol == AIProviderProtocol.zhipu && dioOverride == null) {
-          await _speechToTextZhipu(config, testAudio);
+        final pinned = config.copyWith(
+          audioModel: config.modelIdForScene(AICapabilityType.speech),
+        );
+        if (_useZhipuVoice(pinned, dioOverride)) {
+          await _speechToTextZhipu(pinned, testAudio);
         } else {
           await _speechToTextStandard(
-            config,
+            pinned,
             testAudio,
             dioOverride: dioOverride,
           );
@@ -2642,48 +2667,8 @@ class AIProviderFactory {
   }
 
   /// 创建最小的 WAV 音频（1秒静音）
-  static List<int> _createMinimalWav() {
-    const sampleRate = 8000;
-    const numSamples = sampleRate; // 1秒
-    const dataSize = numSamples * 2; // 16-bit = 2 bytes per sample
-    const fileSize = 36 + dataSize;
-
-    final buffer = <int>[];
-
-    // RIFF header
-    buffer.addAll([0x52, 0x49, 0x46, 0x46]); // "RIFF"
-    buffer.addAll(_intToBytes(fileSize, 4)); // file size - 8
-    buffer.addAll([0x57, 0x41, 0x56, 0x45]); // "WAVE"
-
-    // fmt chunk
-    buffer.addAll([0x66, 0x6D, 0x74, 0x20]); // "fmt "
-    buffer.addAll(_intToBytes(16, 4)); // chunk size
-    buffer.addAll(_intToBytes(1, 2)); // audio format (PCM)
-    buffer.addAll(_intToBytes(1, 2)); // num channels
-    buffer.addAll(_intToBytes(sampleRate, 4)); // sample rate
-    buffer.addAll(_intToBytes(sampleRate * 2, 4)); // byte rate
-    buffer.addAll(_intToBytes(2, 2)); // block align
-    buffer.addAll(_intToBytes(16, 2)); // bits per sample
-
-    // data chunk
-    buffer.addAll([0x64, 0x61, 0x74, 0x61]); // "data"
-    buffer.addAll(_intToBytes(dataSize, 4)); // data size
-
-    for (var i = 0; i < numSamples; i++) {
-      buffer.addAll([0x00, 0x00]); // 16-bit silence
-    }
-
-    return buffer;
-  }
-
-  /// 整数转字节数组（小端序）
-  static List<int> _intToBytes(int value, int length) {
-    final result = <int>[];
-    for (var i = 0; i < length; i++) {
-      result.add((value >> (i * 8)) & 0xFF);
-    }
-    return result;
-  }
+  static List<int> _createMinimalWav() =>
+      createSpeechWav(speechPcmBytesPerSecond);
 
   // ============================================================
   // 智谱 GLM 专有视觉/语音实现（仅按 protocol == AIProviderProtocol.zhipu 分派）
@@ -2719,14 +2704,25 @@ class AIProviderFactory {
     return result.data!;
   }
 
+  // 只有旧的 GLM-4-Voice 使用对话式音频输入。GLM-ASR 与其他转写
+  // 模型通过 /audio/transcriptions 上传文件，并从 text 字段读取结果。
+  static bool _useZhipuVoice(AIServiceProviderConfig config, Dio? dioOverride) =>
+      dioOverride == null &&
+      config.protocol == AIProviderProtocol.zhipu &&
+      config.audioModel.toLowerCase() == 'glm-4-voice';
+
   static Future<String> _speechToTextZhipu(
     AIServiceProviderConfig config,
-    File audio,
-  ) async {
+    File audio, {
+    CancelToken? cancelToken,
+  }) async {
     final provider = ZhipuGLMProvider(
       apiKey: config.apiKey,
       model: config.audioModel,
       audioFile: audio,
+      // 旧版语音也只能发往本次授权的服务地址。
+      baseUrl: _effectiveBaseUrl(config),
+      cancelToken: cancelToken,
       // 语音需上传音频文件，给更长的发送和接收超时
       receiveTimeout: const Duration(seconds: 120),
       sendTimeout: const Duration(seconds: 120),
@@ -2735,6 +2731,7 @@ class AIProviderFactory {
     final task = _SimpleTask('请将语音内容转换为文字，只返回识别的文字内容，不要添加任何解释或标点修饰。');
     final result = await provider.execute(task);
 
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     if (!result.success) {
       logger.warning('AIFactory', '智谱GLM语音识别失败: ${result.error}');
       final code = classifyProviderError(null, result.error);
@@ -2944,6 +2941,7 @@ class AIProviderFactory {
     AIServiceProviderConfig config,
     File audio, {
     Dio? dioOverride,
+    CancelToken? cancelToken,
   }) async {
     final ownsDio = dioOverride == null;
     final dio = dioOverride ??
@@ -2969,6 +2967,7 @@ class AIProviderFactory {
       final response = await dio.post(
         '/audio/transcriptions',
         data: formData,
+        cancelToken: cancelToken,
         options: Options(
           headers: {'Content-Type': 'multipart/form-data'},
         ),

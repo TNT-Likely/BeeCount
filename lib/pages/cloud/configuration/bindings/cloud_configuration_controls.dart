@@ -137,7 +137,8 @@ class _CloudConfigurationControlsState
             if (_selectedTab == 'offline') {
               // ===== 离线模式 =====
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   _buildServiceCard(
                     context: context,
@@ -155,7 +156,8 @@ class _CloudConfigurationControlsState
             } else if (_selectedTab == 'backup') {
               // ===== 备份同步 =====
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   // 多设备同步警告
                   if (active.type != CloudBackendType.local &&
@@ -266,7 +268,8 @@ class _CloudConfigurationControlsState
             } else {
               // ===== 云端协同 (BeeCount Cloud) =====
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   beecountCloudAsync.when(
                     skipLoadingOnReload: true,

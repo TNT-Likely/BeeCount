@@ -66,7 +66,8 @@ class BudgetOverviewContent extends ConsumerWidget {
   final bool canEdit, showHomeSetting;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context), total = overview.totalBudget!;
+    final l = AppLocalizations.of(context), total = overview.totalBudget;
+    if (total == null) return _categoryCard(context, ref);
     final used = '$symbol${total.used.toStringAsFixed(2)}',
         remaining = '$symbol${total.remaining.toStringAsFixed(2)}';
     final ledger =
@@ -138,47 +139,7 @@ class BudgetOverviewContent extends ConsumerWidget {
       ],
       if (overview.categoryBudgets.isNotEmpty) ...[
         const SizedBox(height: 12),
-        BeeSurface(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-              ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(children: [
-                    Expanded(
-                        child: Text(l.budgetCategoryBudgets,
-                            style: const TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w600))),
-                    if (canEdit)
-                      TextButton(
-                          style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 44),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                          onPressed: () =>
-                              openBudgetEditor(context, ref, category: true),
-                          child: Text(l.commonAdd))
-                  ])),
-              for (final item in overview.categoryBudgets)
-                BeeBudgetCategoryRow(
-                    name: CategoryUtils.getDisplayName(
-                        item.categoryName, context),
-                    amounts:
-                        '$symbol${item.usage.used.toStringAsFixed(0)} / $symbol${item.usage.budget.toStringAsFixed(0)}',
-                    percent: '${(item.usage.rate * 100).toStringAsFixed(0)}%',
-                    progress: item.usage.rate,
-                    tone: budgetTone(item.usage),
-                    icon: item.category == null
-                        ? BeeLineIcon(
-                            categoryLineIconNames[item.categoryIcon] ??
-                                'Shapes',
-                            size: 20)
-                        : RecordingCategoryIcon(
-                            category: item.category!, size: 20),
-                    onTap: canEdit
-                        ? () => openBudgetEditor(context, ref,
-                            budgetId: item.budgetId)
-                        : null)
-            ]))
+        _categoryCard(context, ref)
       ],
       if (showHomeSetting) ...[
         const SizedBox(height: 12),
@@ -193,6 +154,50 @@ class BudgetOverviewContent extends ConsumerWidget {
                     .toggle(value)))
       ]
     ]);
+  }
+
+  Widget _categoryCard(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    return BeeSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(children: [
+                Expanded(
+                    child: Text(l.budgetCategoryBudgets,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w600))),
+                if (canEdit)
+                  TextButton(
+                      style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                      onPressed: () =>
+                          openBudgetEditor(context, ref, category: true),
+                      child: Text(l.commonAdd))
+              ])),
+          for (final item in overview.categoryBudgets)
+            BeeBudgetCategoryRow(
+                name: CategoryUtils.getDisplayName(item.categoryName, context),
+                amounts:
+                    '$symbol${item.usage.used.toStringAsFixed(0)} / $symbol${item.usage.budget.toStringAsFixed(0)}',
+                percent: '${(item.usage.rate * 100).toStringAsFixed(0)}%',
+                progress: item.usage.rate,
+                tone: budgetTone(item.usage),
+                icon: item.category == null
+                    ? BeeLineIcon(
+                        categoryLineIconNames[item.categoryIcon] ?? 'Shapes',
+                        size: 20)
+                    : RecordingCategoryIcon(category: item.category!, size: 20),
+                onTap: canEdit
+                    ? () =>
+                        openBudgetEditor(context, ref, budgetId: item.budgetId)
+                    : null),
+        ],
+      ),
+    );
   }
 
   Widget _reserveValue(BuildContext context, String label, double value,

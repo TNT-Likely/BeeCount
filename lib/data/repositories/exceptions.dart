@@ -3,6 +3,11 @@
 /// 用于让 caller 把"撞了不允许的状态"显式 handle,而不是被静默吞掉。
 library;
 
+/// 同一账本的同一分类已有预算，新增操作应保留原记录。
+class DuplicateCategoryBudgetException implements Exception {
+  const DuplicateCategoryBudgetException();
+}
+
 /// 创建实体时撞了已有的同名条目。
 ///
 /// 抛它的场景:`createCategory` / `createSubCategory` / `createTag` /

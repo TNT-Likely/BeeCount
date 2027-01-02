@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
 import '../budget_repository.dart';
+import '../exceptions.dart';
 import '../../../utils/month_range.dart';
 
 const _uuid = Uuid();
@@ -40,20 +41,76 @@ class LocalBudgetRepository implements BudgetRepository {
     required double amount,
     String period = 'monthly',
     int startDay = 1,
+  }) async =>
+      (await createOrRestoreBudget(
+          ledgerId: ledgerId,
+          type: type,
+          categoryId: categoryId,
+          amount: amount,
+          period: period,
+          startDay: startDay)).id;
+
+  Future<void> _checkCategoryOwner(int ledgerId) async {
+    // 兼容没有账本记录的旧数据，但写入鉴权时不能吞掉查询异常。
+    final ledger = await (db.select(db.ledgers)
+          ..where((l) => l.id.equals(ledgerId)))
+        .getSingleOrNull();
+    if (ledger != null && ledger.isShared && ledger.myRole != 'owner') {
+      throw StateError('Budget is owner-only');
+    }
+  }
+
+  Future<({int id, bool restored})> createOrRestoreBudget({
+    required int ledgerId,
+    required String type,
+    required int? categoryId,
+    required double amount,
+    required String period,
+    required int startDay,
   }) async {
     // 每条新建预算分配一个 UUID,跨设备 LWW 用。syncId 在 DB schema 上允许
     // NULL,只是为了 v22 migration 对老数据兼容;新建走这里永远填。
-    return await db.into(db.budgets).insert(
-      BudgetsCompanion.insert(
-        ledgerId: ledgerId,
-        type: d.Value(type),
-        categoryId: d.Value(categoryId),
-        amount: amount,
-        period: d.Value(period),
-        startDay: d.Value(startDay),
-        syncId: d.Value(_uuid.v4()),
-      ),
+    final row = BudgetsCompanion.insert(
+      ledgerId: ledgerId,
+      type: d.Value(type),
+      categoryId: d.Value(categoryId),
+      amount: amount,
+      period: d.Value(period),
+      startDay: d.Value(startDay),
+      syncId: d.Value(_uuid.v4()),
     );
+    if (type != 'category' || categoryId == null) {
+      return (id: await db.into(db.budgets).insert(row), restored: false);
+    }
+    // 选择分类后可能又收到同步数据。检查和写入在同一事务里完成。
+    return db.transaction(() async {
+      await _checkCategoryOwner(ledgerId);
+      final current = await _categoryBudget(ledgerId, categoryId);
+      if (current == null) {
+        return (id: await db.into(db.budgets).insert(row), restored: false);
+      }
+      if (current.enabled) throw const DuplicateCategoryBudgetException();
+      // 同步端按分类唯一。重新设置时复用停用项，并写入本次输入的值。
+      await (db.update(db.budgets)..where((b) => b.id.equals(current.id)))
+          .write(row.copyWith(
+        enabled: const d.Value(true),
+        syncId: current.syncId?.isNotEmpty == true
+            ? d.Value(current.syncId)
+            : row.syncId,
+        updatedAt: d.Value(DateTime.now()),
+      ));
+      return (id: current.id, restored: true);
+    });
+  }
+
+  /// 只在删除生效行会使历史副本重新出现时保留停用标记。
+  Future<bool> hasHiddenCategoryBudgets(Budget budget) async {
+    await _checkCategoryOwner(budget.ledgerId);
+    final rows = await (_categoryQuery(budget.ledgerId)
+          ..where((b) => b.categoryId.equals(budget.categoryId!))
+          ..limit(2))
+        .get();
+    return rows.length > 1 && rows.first.id == budget.id;
   }
 
   @override
@@ -103,22 +160,41 @@ class LocalBudgetRepository implements BudgetRepository {
     return budgets.firstOrNull;
   }
 
+  // 与 Cloud 预算列表及用量接口一致，重复项取 syncId 字典序最大的一条。
+  // 旧库缺失 syncId 时以本地 id 稳定排序，原始行仍供全量同步使用。
+  static final _categoryOrder = <d.OrderingTerm Function($BudgetsTable)>[
+    (b) => d.OrderingTerm.desc(b.syncId),
+    (b) => d.OrderingTerm.desc(b.id),
+  ];
+
+  d.SimpleSelectStatement<$BudgetsTable, Budget> _categoryQuery(int ledgerId) =>
+      db.select(db.budgets)
+        ..where((b) =>
+            b.ledgerId.equals(ledgerId) &
+            b.type.equals('category') &
+            b.categoryId.isNotNull())
+        ..orderBy(_categoryOrder);
+
+  Future<Budget?> _categoryBudget(int ledgerId, int categoryId) =>
+      (_categoryQuery(ledgerId)
+            ..where((b) => b.categoryId.equals(categoryId))
+            ..limit(1))
+          .getSingleOrNull();
+
   @override
   Future<List<Budget>> getCategoryBudgets(int ledgerId) async {
-    return await (db.select(db.budgets)
-          ..where((b) => b.ledgerId.equals(ledgerId) & b.type.equals('category') & b.enabled.equals(true)))
-        .get();
+    final rows = await _categoryQuery(ledgerId).get();
+    final seen = <int>{};
+    return [
+      for (final row in rows)
+        if (seen.add(row.categoryId!) && row.enabled) row,
+    ];
   }
 
   @override
   Future<Budget?> getBudgetByCategory(int ledgerId, int categoryId) async {
-    return await (db.select(db.budgets)
-          ..where((b) =>
-              b.ledgerId.equals(ledgerId) &
-              b.type.equals('category') &
-              b.categoryId.equals(categoryId) &
-              b.enabled.equals(true)))
-        .getSingleOrNull();
+    final row = await _categoryBudget(ledgerId, categoryId);
+    return row?.enabled == true ? row : null;
   }
 
   @override
@@ -134,13 +210,24 @@ class LocalBudgetRepository implements BudgetRepository {
 
   @override
   Future<List<Budget>> getAllBudgetsForExport() async {
-    return await (db.select(db.budgets)
+    final rows = await (db.select(db.budgets)
           ..orderBy([
             (b) => d.OrderingTerm(expression: b.ledgerId),
             (b) => d.OrderingTerm(expression: b.type),
-            (b) => d.OrderingTerm(expression: b.createdAt),
+            (b) => d.OrderingTerm.asc(b.type.caseMatch(
+                  when: {const d.Constant('total'): b.createdAt},
+                )),
+            ..._categoryOrder,
           ]))
         .get();
+    // 先按账本和分类去重，保留胜出行的停用状态供配置导入判重。
+    final seen = <(int, int?)>{};
+    return [
+      for (final b in rows)
+        if (b.type != 'category' ||
+            (b.categoryId != null && seen.add((b.ledgerId, b.categoryId))))
+          b,
+    ];
   }
 
   // ============================================

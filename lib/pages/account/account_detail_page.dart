@@ -114,7 +114,6 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
               final legacyNotice = c.legacyNotice;
               final showBack = widget.showBackButton &&
                   !ParallelWorkspaceScope.shouldHideBackButton(context);
-              final inParallel = ParallelWorkspaceScope.isParallelOf(context);
               final content = Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
@@ -149,10 +148,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                   17,
                                   4,
                                   17,
-                                  !inParallel && widget.embedded
-                                      ? MediaQuery.paddingOf(context).bottom +
-                                          28
-                                      : 28,
+                                  28 + MediaQuery.paddingOf(context).bottom,
                                 ),
                                 itemCount: c.rows.length + 2,
                                 itemBuilder: (context, index) {

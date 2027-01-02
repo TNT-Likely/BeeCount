@@ -32,7 +32,8 @@ class _AppLockSettingsPageState extends ConsumerState<AppLockSettingsPage>
       BeePageHeader(title: l.appLockTitle, leading: const BackButton()),
       Expanded(
           child: ListView(
-              padding: const EdgeInsets.fromLTRB(17, 12, 17, 24),
+              padding: EdgeInsets.fromLTRB(
+                  17, 12, 17, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
             BeeSurface(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),

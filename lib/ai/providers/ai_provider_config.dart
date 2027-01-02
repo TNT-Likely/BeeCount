@@ -1,3 +1,4 @@
+import 'ai_constants.dart';
 import 'ai_domestic_compliance.dart';
 
 /// Protocol family used to talk to an AI service provider.
@@ -263,6 +264,7 @@ class AIServiceProviderConfig {
 
   static AIServiceProviderConfig onDevice(
     String model, {
+    Iterable<String> additionalModels = const [],
     bool vision = false,
     String audioModel = '',
   }) =>
@@ -274,10 +276,10 @@ class AIServiceProviderConfig {
         audioModel: audioModel,
         protocol: AIProviderProtocol.onDevice,
         savedModels: [
-          if (model.isNotEmpty)
+          for (final name
+              in [model, ...additionalModels].where((id) => id.isNotEmpty))
             AIModelEntry(
-              id: model,
-              displayName: model,
+              id: name,
               capabilities: {
                 AIModelCapability.text,
                 AIModelCapability.chatTools,
@@ -311,7 +313,7 @@ class AIServiceProviderConfig {
         baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
         textModel: 'glm-4-flash',
         visionModel: 'glm-4v-flash',
-        audioModel: 'glm-4-voice',
+        audioModel: AIConstants.defaultGlmAudioModel,
         createdAt: DateTime(2024, 1, 1),
       );
 

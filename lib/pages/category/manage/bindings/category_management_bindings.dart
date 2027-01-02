@@ -4,12 +4,17 @@ class _CategoryGridView extends ConsumerStatefulWidget {
   final Widget tools, transferSetting;
   final List<({db.Category category, int transactionCount})>
       categoriesWithCount;
-  final String kind;
+  final String kind, search;
+  final bool sorting;
+  final int? focusParentId;
   final VoidCallback onAddCategory;
 
   const _CategoryGridView({
     required this.categoriesWithCount,
     required this.kind,
+    required this.search,
+    required this.sorting,
+    required this.focusParentId,
     required this.tools,
     required this.transferSetting,
     required this.onAddCategory,
@@ -20,68 +25,45 @@ class _CategoryGridView extends ConsumerStatefulWidget {
 }
 
 class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
-  List<_CategoryItem> _flatList = [];
-  bool _isLoading = true;
+  List<db.Category> _flatList = [];
   Future<void> _sortWrites = Future<void>.value();
   int _pendingSortWrites = 0;
 
   @override
   void initState() {
     super.initState();
+    if (widget.focusParentId != null) {
+      _reveal = (parent: '${widget.focusParentId}', children: <String>{});
+    }
     _loadData();
   }
 
   @override
   void didUpdateWidget(_CategoryGridView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.search != oldWidget.search) _reveal = null;
     if (widget.categoriesWithCount != oldWidget.categoriesWithCount ||
         widget.kind != oldWidget.kind) {
       _loadData();
     }
   }
 
-  /// 加载数据：只构建一级分类列表，从已有数据判断是否有子分类
   void _loadData() {
-    // 获取当前类型的一级分类
-    final topLevelCategories = widget.categoriesWithCount
-        .where((item) =>
-            item.category.kind == widget.kind && item.category.level == 1)
-        .toList();
-
-    // 按 sortOrder 排序
-    topLevelCategories
-        .sort((a, b) => a.category.sortOrder.compareTo(b.category.sortOrder));
-
-    // 构建父分类ID集合，用于快速判断是否有子分类
-    final parentIds = widget.categoriesWithCount
-        .where((item) => item.category.parentId != null)
-        .map((item) => item.category.parentId!)
-        .toSet();
-
-    final flatList = <_CategoryItem>[];
-
-    for (final topItem in topLevelCategories) {
-      // 直接从内存数据判断是否有子分类
-      final hasSubCategories = parentIds.contains(topItem.category.id);
-
-      // transactionCount 已经包含了所有子分类的交易数，不需要再累加
-      flatList.add(_CategoryItem(
-        category: topItem.category,
-        transactionCount: topItem.transactionCount,
-        isDefault: false,
-        isSubCategory: false,
-        hasSubCategories: hasSubCategories,
-      ));
-    }
-
+    final flatList = widget.categoriesWithCount
+        .map((row) => row.category)
+        .where((c) => c.kind == widget.kind && c.level == 1)
+        .toList()
+      ..sort((a, b) => a.sortOrder != b.sortOrder
+          ? a.sortOrder.compareTo(b.sortOrder)
+          : a.id.compareTo(b.id));
     // A database snapshot from an earlier drop must not undo a later drop
     // that is still waiting to be persisted. Keep current IDs in their local
     // order, while accepting updated names, icons, counts and newly added rows.
     if (_pendingSortWrites > 0) {
-      final incoming = {for (final item in flatList) item.category.id: item};
-      final ordered = <_CategoryItem>[];
+      final incoming = {for (final item in flatList) item.id: item};
+      final ordered = <db.Category>[];
       for (final item in _flatList) {
-        final updated = incoming.remove(item.category.id);
+        final updated = incoming.remove(item.id);
         if (updated != null) ordered.add(updated);
       }
       ordered.addAll(incoming.values);
@@ -89,72 +71,264 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
         ..clear()
         ..addAll(ordered);
     }
-    setState(() {
-      _flatList = flatList;
-      _isLoading = false;
-    });
+    _flatList = flatList;
   }
 
   @override
   Widget build(BuildContext context) {
-    // 数据还未加载完成
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    // 过滤出一级分类
-    final topLevelCategories =
-        _flatList.where((item) => !item.isSubCategory).toList();
-
-    final l10n = AppLocalizations.of(context);
+    final topLevelCategories = _flatList;
+    final l = AppLocalizations.of(context);
     final byId = {
       for (final row in widget.categoriesWithCount)
         row.category.id: row.category
     };
-    BeeManagedCategory data(db.Category cat, int count,
-            {List<BeeManagedCategory> children = const [],
-            bool isDefault = false}) =>
+    final counts = {
+      for (final row in widget.categoriesWithCount)
+        row.category.id: row.transactionCount
+    };
+    final groups = <int, List<db.Category>>{};
+    for (final c in byId.values) {
+      if (c.parentId != null) groups.putIfAbsent(c.parentId!, () => []).add(c);
+    }
+    for (final children in groups.values) {
+      children.sort((a, b) => a.sortOrder != b.sortOrder
+          ? a.sortOrder.compareTo(b.sortOrder)
+          : a.id.compareTo(b.id));
+    }
+    String name(db.Category c) =>
+        CategoryUtils.getDisplayName(c.name, context, kind: c.kind);
+    bool matches(db.Category c) =>
+        name(c).toLowerCase().contains(widget.search);
+    BeeManagedCategory data(db.Category c,
+            {List<BeeManagedCategory> children = const []}) =>
         BeeManagedCategory(
-            id: '${cat.id}',
-            name: CategoryUtils.getDisplayName(cat.name, context),
+            id: '${c.id}',
+            name: name(c),
             icon: RecordingCategoryIcon(
-                category: cat,
+                category: c,
                 size: 19,
                 color: Theme.of(context).colorScheme.onSurface),
-            detail:
-                '${children.isEmpty ? '' : '${children.length} ${l10n.categorySubCategoryTitle} · '}${l10n.ledgersRecords('$count')}',
-            children: children,
-            isDefault: isDefault);
+            detail: [
+              if (children.isNotEmpty) l.categoryChildCount(children.length),
+              if (c.parentId == null)
+                l.tagTransactionCount(counts[c.id] ?? 0)
+              else
+                '· ${counts[c.id] ?? 0}'
+            ].join(' · '),
+            children: children);
+    final items = <BeeManagedCategory>[];
+    for (final c in topLevelCategories) {
+      final children = groups[c.id] ?? [];
+      if (matches(c) ||
+          children.any(matches) ||
+          (_reveal?.children.isNotEmpty == true &&
+              _reveal?.parent == '${c.id}')) {
+        items.add(
+            data(c, children: children.map((child) => data(child)).toList()));
+      }
+    }
     return BeeCategoryManagementList(
-      reorderLabel: l10n.categoryDetailSortTitle,
-      manageLabel: l10n.categoryManageChildren,
-      empty: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 36),
-          child: BeeStatus(
-              label: l10n.categoryEmpty,
-              action: BeeButton(
-                  label: l10n.categoryNew, onPressed: widget.onAddCategory))),
-      items: topLevelCategories
-          .map((item) => data(item.category, item.transactionCount,
-              isDefault: item.isDefault,
-              children: (widget.categoriesWithCount
-                      .where((r) => r.category.parentId == item.category.id)
-                      .toList()
-                    ..sort((a, b) =>
-                        a.category.sortOrder.compareTo(b.category.sortOrder)))
-                  .map((r) => data(r.category, r.transactionCount))
-                  .toList()))
-          .toList(),
-      onEdit: (id) => _onEditCategory(byId[int.parse(id)]!),
-      onManageChildren: (id) => _showSubcategoryDialog(byId[int.parse(id)]!),
-      onReorder: (oldIndex, newIndex) =>
-          _onReorderTopLevel(oldIndex, newIndex, topLevelCategories),
-      footer: Column(children: [widget.transferSetting, widget.tools]),
-    );
+        sorting: widget.sorting,
+        search: widget.search,
+        reveal: _reveal,
+        reorderLabel: l.categoryDetailSortTitle,
+        manageLabel: l.categoryManageChildren,
+        addLabel: l.categoryAddUnder,
+        editLabel: l.commonEdit,
+        upLabel: l.categorySortUp,
+        downLabel: l.categorySortDown,
+        empty: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 36),
+            child: BeeStatus(
+                label: l.categoryEmpty,
+                action: widget.search.isEmpty
+                    ? BeeButton(
+                        label: l.categoryNew, onPressed: widget.onAddCategory)
+                    : null)),
+        items: items,
+        onEdit: (id) => _onEditCategory(byId[int.parse(id)]!),
+        onAddChild: (id) => _onAddSubCategory(byId[int.parse(id)]!),
+        onManageChildren: (id) => _showSubcategoryDialog(byId[int.parse(id)]!),
+        expandedActions: (id) {
+          final c = byId[int.parse(id)]!;
+          final children = groups[c.id] ?? [];
+          final direct = counts[c.id]! -
+              children.fold<int>(0, (v, child) => v + counts[child.id]!);
+          Widget action(String title, VoidCallback tap) => TextButton(
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  textStyle: Theme.of(context)
+                      .textTheme
+                      .labelMedium
+                      ?.copyWith(fontSize: 12, fontWeight: FontWeight.w500)),
+              onPressed: tap,
+              child: Text(title));
+          return [
+            if (direct > 0)
+              action(
+                  '${l.analyticsCategoryUnspecified} ${l.tagTransactionCount(direct)}',
+                  () => _openGroupAction(() => _history(c))),
+            action(l.categoryMoveExisting,
+                () => _openGroupAction(() => _moveIn(c))),
+            if (children.length > 1)
+              action(
+                  l.categoryDetailSortTitle, () => _sortChildren(c, children))
+          ];
+        },
+        onReorder: (oldIndex, newIndex) =>
+            _onReorderTopLevel(oldIndex, newIndex, topLevelCategories),
+        footer: widget.search.isEmpty && !widget.sorting
+            ? Column(children: [widget.transferSetting, widget.tools])
+            : null);
+  }
+
+  ({String parent, Set<String> children})? _reveal;
+  Timer? _highlight;
+
+  @override
+  void dispose() {
+    _highlight?.cancel();
+    super.dispose();
+  }
+
+  void _showSaved(db.Category parent, int childId) {
+    if (!mounted) return;
+    setState(() => _reveal = (parent: '${parent.id}', children: {'$childId'}));
+    _highlight?.cancel();
+    _highlight = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _reveal = null);
+    });
+  }
+
+  bool _opening = false;
+  Future<void> _openGroupAction(Future<void> Function() action) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await action();
+    } catch (e, s) {
+      logger.error('CategoryManage', '读取分类信息失败', e, s);
+      if (mounted) {
+        showBeeToast(context, AppLocalizations.of(context).commonFailed,
+            tone: BeeTone.error);
+      }
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<void> _history(db.Category parent) async {
+    final l = AppLocalizations.of(context);
+    final current = ref.read(currentLedgerIdProvider);
+    final rows = await categoryLibrary(ref).usage(parent.id);
+    if (!mounted) return;
+    final local = rows.where((r) => r.ledgerId == current).firstOrNull;
+    final mode = await showBeeSheet<String>(context,
+        title: '${parent.name} · ${l.analyticsCategoryUnspecified}',
+        child: SingleChildScrollView(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l.categoryActionScope),
+          const SizedBox(height: 12),
+          Text(rows.isEmpty
+              ? l.ledgersRecords('0')
+              : categoryUsageText(rows, l)),
+          const SizedBox(height: 12),
+          if (local != null)
+            BeeMenuRow(
+                title: l.categoryHistoryPick,
+                subtitle: local.name,
+                leading: const BeeLineIcon('ListChecks'),
+                onTap: () => Navigator.pop(context, 'pick')),
+          if (rows.isNotEmpty)
+            BeeMenuRow(
+                title: l.categoryHistoryAll,
+                leading: const BeeLineIcon('ArrowLeftRight'),
+                onTap: () => Navigator.pop(context, 'all')),
+        ])));
+    if (!mounted ||
+        mode == null ||
+        current != ref.read(currentLedgerIdProvider)) {
+      return;
+    }
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => mode == 'pick'
+                ? SearchPage(
+                    initialBatchMode: true,
+                    initialFilter: TransactionSearchFilter(
+                        category: parent, kind: parent.kind, directOnly: true))
+                : CategoryMigrationPage(preselectedFromCategory: parent)));
+  }
+
+  Future<void> _moveIn(db.Category parent) async {
+    final l = AppLocalizations.of(context);
+    final state = await categoryLibrary(ref).snapshot();
+    if (!mounted) return;
+    final candidates = state.all
+        .where((c) =>
+            c.kind == parent.kind &&
+            c.id != parent.id &&
+            c.parentId != parent.id)
+        .toList();
+    var q = '';
+    final picked =
+        await showBeeSheet<db.Category>(context, title: l.categoryMoveExisting,
+            child: StatefulBuilder(builder: (ctx, change) {
+      final visible = candidates
+          .where(
+              (c) => categoryPath(c, state.byId, l).toLowerCase().contains(q))
+          .toList();
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        BeeSearchField(
+            hint: l.searchCategoryHint,
+            onChanged: (v) => change(() => q = v.trim().toLowerCase())),
+        Flexible(
+            child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (_, i) {
+                  final c = visible[i];
+                  return ListTile(
+                      leading: RecordingCategoryIcon(category: c, size: 20),
+                      enabled: state.canMove(c),
+                      title: Text(categoryPath(c, state.byId, l)),
+                      subtitle: Text(state.canMove(c)
+                          ? l.tagTransactionCount(state.counts[c.id] ?? 0)
+                          : l.categoryMoveBlocked),
+                      onTap: () => Navigator.pop(ctx, c));
+                })),
+        if (visible.isEmpty) BeeStatus(label: l.categoryEmpty),
+      ]);
+    }));
+    if (!mounted || picked == null) return;
+    final moved = await moveCategory(context, ref, picked, parent);
+    if (mounted && moved != null) {
+      _showSaved(parent, moved.id);
+      showBeeToast(context, l.commonSaved, tone: BeeTone.success);
+    }
+  }
+
+  Future<void> _sortChildren(
+      db.Category parent, List<db.Category> entries) async {
+    final l = AppLocalizations.of(context);
+    final name =
+        CategoryUtils.getDisplayName(parent.name, context, kind: parent.kind);
+    await showBeeSheet<void>(context,
+        title: l.categoryChildSortTitle(name),
+        child: _CategoryOrderSheet(
+            entries: entries,
+            onSave: (ordered) async {
+              await categoryLibrary(ref).reorder(ordered);
+              if (mounted) refreshCategoryLibrary(ref);
+            }));
   }
 
   Future<void> _onReorderTopLevel(
-      int oldIndex, int newIndex, List<_CategoryItem> topLevelCategories) {
+      int oldIndex, int newIndex, List<db.Category> topLevelCategories) {
     if (oldIndex < 0 ||
         oldIndex >= topLevelCategories.length ||
         newIndex < 0 ||
@@ -164,23 +338,21 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     if (oldIndex < newIndex) newIndex -= 1;
     if (oldIndex == newIndex) return Future<void>.value();
 
-    final reorderedItems = List<_CategoryItem>.from(topLevelCategories);
+    final reorderedItems = List<db.Category>.from(topLevelCategories);
     final movedItem = reorderedItems.removeAt(oldIndex);
     reorderedItems.insert(newIndex, movedItem);
     setState(() => _flatList = reorderedItems);
 
-    final repo = ref.read(repositoryProvider);
+    final library = categoryLibrary(ref);
     final activeLedgerId = ref.read(currentLedgerIdProvider);
-    final updates = reorderedItems.asMap().entries.map((entry) {
-      return (id: entry.value.category.id, sortOrder: entry.key);
-    }).toList();
+
     _pendingSortWrites++;
     var failed = false;
 
     // Keep accepted drops in order even if a first database write is slow.
     // The repository stays valid after this page is closed; WidgetRef does not.
     _sortWrites = _sortWrites.then((_) async {
-      await repo.updateCategorySortOrders(updates);
+      await library.reorder(reorderedItems);
       if (!mounted) return;
       ref.read(categoryListRefreshProvider.notifier).state++;
       ref.invalidate(categoriesProvider);
@@ -198,7 +370,7 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
       }
     }).whenComplete(() {
       _pendingSortWrites--;
-      if (mounted && failed && _pendingSortWrites == 0) _loadData();
+      if (mounted && failed && _pendingSortWrites == 0) setState(_loadData);
     });
     return _sortWrites;
   }
@@ -237,33 +409,9 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
     );
   }
 
-  Future<void> _onAddSubCategory(db.Category parent) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CategoryEditPage(
-          kind: parent.kind,
-          parentCategory: parent,
-        ),
-      ),
-    );
-    if (mounted) _loadData();
-  }
-}
-
-class _CategoryItem {
-  final db.Category category;
-  final int transactionCount;
-  final bool isDefault;
-  final bool isSubCategory;
-  final bool hasSubCategories;
-
-  _CategoryItem({
-    required this.category,
-    required this.transactionCount,
-    required this.isDefault,
-    required this.isSubCategory,
-    this.hasSubCategories = false,
-  });
+  Future<void> _onAddSubCategory(db.Category parent) =>
+      CategoryEditPage.addChild(context, parent,
+          onCreated: (id) => _showSaved(parent, id));
 }
 
 class _SubcategoryDialog extends ConsumerStatefulWidget {
@@ -371,17 +519,17 @@ class _SubcategoryDialogState extends ConsumerState<_SubcategoryDialog> {
                     label: l.helpCenterRetry, onPressed: _loadSubCategories))
             : BeeCategoryChildrenGrid(
                 items: [
-                  for (final row in _subCategories)
-                    BeeManagedCategory(
-                        id: '${row.category.id}',
-                        name: CategoryUtils.getDisplayName(
-                            row.category.name, context),
-                        icon: RecordingCategoryIcon(
-                            category: row.category,
-                            size: 20,
-                            color: Theme.of(context).colorScheme.onSurface),
-                        detail: l.ledgersRecords('${row.transactionCount}'))
-                ],
+                    for (final row in _subCategories)
+                      BeeManagedCategory(
+                          id: '${row.category.id}',
+                          name: CategoryUtils.getDisplayName(
+                              row.category.name, context),
+                          icon: RecordingCategoryIcon(
+                              category: row.category,
+                              size: 20,
+                              color: Theme.of(context).colorScheme.onSurface),
+                          detail: l.ledgersRecords('${row.transactionCount}'))
+                  ],
                 emptyLabel: l.categoryEmpty,
                 onEdit: (id) => widget.onSubCategoryTap(_subCategories
                     .firstWhere((row) => row.category.id == int.parse(id))

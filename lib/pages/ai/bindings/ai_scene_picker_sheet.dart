@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 
-import '../../../ai/local/native_local_model.dart';
+import '../../../ai/local/on_device_model.dart';
 import '../../../ai/providers/ai_provider_config.dart';
 import '../../../ai/providers/ai_provider_manager.dart';
 import '../../../ai/providers/ai_provider_templates.dart';
@@ -106,17 +106,22 @@ Future<AiSceneModelPickResult?> showAiSceneModelPicker(
 
   // On-device readiness check.
   if (picked.isOnDevice) {
-    final ready = await AIProviderManager.isOnDeviceReady(scene);
-    if (!ready) {
+    final id = picked.model.id;
+    Future<bool> ready() =>
+        AIProviderManager.isOnDeviceReady(scene, modelId: id);
+    if (!await ready()) {
       if (!context.mounted) return null;
       await Navigator.push<void>(
         context,
-        MaterialPageRoute<void>(builder: (_) => const OnDeviceModelPage()),
+        MaterialPageRoute<void>(
+            builder: (_) => OnDeviceModelPage(base: OnDeviceModel.find(id))),
       );
+      if (!context.mounted) return null;
       ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
       ref.read(aiProviderListForCapabilityRefreshProvider.notifier).state++;
-      if (!await AIProviderManager.isOnDeviceReady(scene)) return null;
+      if (!await ready()) return null;
     }
+    if (!context.mounted) return null;
   }
 
   // Cloud privacy consent + cross-recipient history toggle.
@@ -155,6 +160,7 @@ Future<AiSceneModelPickResult?> showAiSceneModelPicker(
         providerId: picked.provider.id,
         modelId: picked.model.id,
       );
+      if (!context.mounted) return null;
       ref.read(aiCapabilityBindingRefreshProvider.notifier).state++;
       ref.read(aiProviderListForCapabilityRefreshProvider.notifier).state++;
     } on LocalInferenceError {
@@ -169,6 +175,30 @@ Future<AiSceneModelPickResult?> showAiSceneModelPicker(
     selection: selection,
     includeHistory: includeHistory,
   );
+}
+
+String? onDeviceSceneIssue(
+  WidgetRef ref,
+  AICapabilityType scene,
+  String modelId,
+  AppLocalizations l,
+) {
+  final phase = switch (scene) {
+        AICapabilityType.chat ||
+        AICapabilityType.text =>
+          ref.watch(aiOnDeviceModelPhasesProvider)[modelId],
+        AICapabilityType.vision =>
+          ref.watch(aiOnDeviceVisionPhasesProvider)[modelId],
+        AICapabilityType.speech => ref.watch(aiOnDeviceSpeechPhaseProvider),
+      } ??
+      OnDeviceModelPhase.unavailable;
+  if (scene == AICapabilityType.vision &&
+      phase != OnDeviceModelPhase.unavailable &&
+      ref.watch(aiOnDeviceModelPhasesProvider)[modelId] !=
+          OnDeviceModelPhase.ready) {
+    return l.aiOnDeviceVisionNeedsBase;
+  }
+  return phase == OnDeviceModelPhase.ready ? null : phase.label(l);
 }
 
 class _AiSceneModelPickerBody extends StatelessWidget {
@@ -191,11 +221,13 @@ class _AiSceneModelPickerBody extends StatelessWidget {
         AICapabilityType.speech => l.aiScenePickerSpeechNote,
       };
 
-  String _subtitleFor(AppLocalizations l, AiSceneModelCandidate candidate) {
+  String _subtitleFor(
+      WidgetRef ref, AppLocalizations l, AiSceneModelCandidate candidate) {
     final where =
         candidate.isOnDevice ? l.aiRouteLocalTag : candidate.provider.name;
     if (candidate.isOnDevice) {
-      return '$where · ${l.aiOnDeviceReady}';
+      final issue = onDeviceSceneIssue(ref, scene, candidate.model.id, l);
+      return '$where · ${issue ?? l.aiOnDeviceReady}';
     }
     if (scene == AICapabilityType.chat) {
       final thinking = AIProviderTemplates.inferThinkingControl(
@@ -275,8 +307,8 @@ class _AiSceneModelPickerBody extends StatelessWidget {
                   for (var i = 0; i < candidates.length; i++) ...[
                     if (i > 0)
                       const Divider(height: 1, indent: 12, endIndent: 12),
-                    Builder(
-                      builder: (context) {
+                    Consumer(
+                      builder: (context, ref, _) {
                         final item = candidates[i];
                         final selected = _isSelected(item);
                         return BeeMenuRow(
@@ -294,7 +326,7 @@ class _AiSceneModelPickerBody extends StatelessWidget {
                                   size: 28,
                                 ),
                           title: item.model.displayName,
-                          subtitle: _subtitleFor(l, item),
+                          subtitle: _subtitleFor(ref, l, item),
                           trailing: BeeLineIcon(
                             selected ? 'CircleCheck' : 'Circle',
                             size: 20,

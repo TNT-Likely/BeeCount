@@ -83,7 +83,8 @@ class _CloudSharedMembersControlsState
     final me = members.where((m) => m.isSelf).firstOrNull;
     final amOwner = me?.role == 'owner';
     return ListView(
-      padding: const EdgeInsets.all(17),
+      padding: EdgeInsets.fromLTRB(
+          17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
       children: [
         BeeCloudSharedCard(
           child: Column(

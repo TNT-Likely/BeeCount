@@ -2,6 +2,8 @@ part of '../../category_manage_page.dart';
 
 mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
   TabController get _tabController;
+  bool _sorting = false, _searching = false;
+  String _query = '';
 
   void _addCategory({String? kind}) async {
     final categoryKind =
@@ -44,9 +46,9 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
                 label: l.categoryShare,
                 icon: const BeeLineIcon('Share2')),
             BeeAction(
-                id: 'add',
-                label: l.categoryNew,
-                icon: const BeeLineIcon('Plus')),
+                id: 'sort',
+                label: l.categoryDetailSortTitle,
+                icon: const BeeLineIcon('ArrowUpDown')),
             BeeAction(
                 id: 'import',
                 label: l.categoryImport,
@@ -67,8 +69,12 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
       case 'share':
         await _shareCategories();
         break;
-      case 'add':
-        _addCategory();
+      case 'sort':
+        setState(() {
+          _sorting = true;
+          _searching = false;
+          _query = '';
+        });
         break;
       case 'import':
         await _importCategories();
@@ -136,25 +142,34 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     if (useHierarchical == null || !mounted) return;
 
     try {
-      final createdCount = await SeedService.addDefaultCategories(
-        repository: ref.read(repositoryProvider),
-        l10n: l10n,
-        kind: kind,
-        hierarchical: useHierarchical,
-      );
+      final library = categoryLibrary(ref);
+      final plan = SeedService.planDefaults(
+          await library.repo.getAllCategories(), l10n, kind, useHierarchical);
+      if (!mounted) return;
+      if (plan.entries.isEmpty) {
+        showBeeToast(context, l10n.categoryGenerateDefaultNoChanges);
+        return;
+      }
+      final approved = await _preview([
+        for (final e in plan.entries)
+          [if (e.parent != null) e.parent!, e.name].join(' › ')
+      ], plan.skipped);
+      if (!approved || !mounted) return;
+      final createdCount =
+          await library.db.transaction(() => SeedService.addDefaultCategories(
+                repository: library.repo,
+                approved: plan,
+                l10n: l10n,
+                kind: kind,
+                hierarchical: useHierarchical,
+              ));
       if (!mounted) return;
       if (createdCount == 0) {
         showBeeToast(context, l10n.categoryGenerateDefaultNoChanges);
         return;
       }
 
-      final activeLedgerId = ref.read(currentLedgerIdProvider);
-      if (activeLedgerId > 0) {
-        unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
-      }
-      ref.read(categoryListRefreshProvider.notifier).state++;
-      ref.invalidate(categoriesProvider);
-      ref.invalidate(categoriesWithCountProvider);
+      refreshCategoryLibrary(ref);
       showBeeToast(context, l10n.categoryGenerateDefaultSuccess(createdCount),
           tone: BeeTone.success);
     } catch (e) {
@@ -327,21 +342,15 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
 
       if (mode == null || !mounted) return;
 
-      // 执行导入
-      final repo = ref.read(repositoryProvider);
-
-      if (mode == 'overwrite') {
-        // 覆盖模式：先清空未使用的分类
-        // 注意：有交易记录的分类不会被删除
-        await _clearUnusedCategoriesSilent();
-      }
-
-      final importResult = await CategoryPackageService.importPackage(
-        filePath: filePath,
-        repository: repo,
-        mode: mode,
-      );
-
+      final plan = await CategoryPackageService.prepareImport(
+          filePath: filePath,
+          library: categoryLibrary(ref),
+          overwrite: mode == 'overwrite');
+      if (!mounted) return;
+      final approved = await _preview(plan.additions(l10n), plan.retained(l10n),
+          removed: plan.deletions(l10n));
+      if (!approved || !mounted) return;
+      final importResult = await plan.apply();
       if (!mounted) return;
       showBeeToast(
           context,
@@ -351,9 +360,7 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
             importResult.iconsImported,
           ),
           tone: BeeTone.success);
-      ref.read(categoryListRefreshProvider.notifier).state++;
-      ref.invalidate(categoriesProvider);
-      ref.invalidate(categoriesWithCountProvider);
+      refreshCategoryLibrary(ref);
     } catch (e) {
       logger.error('CategoryManage', '导入分类失败: $e');
       if (!mounted) return;
@@ -361,124 +368,135 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     }
   }
 
-  /// 清空未使用的分类
-  Future<void> _clearUnusedCategories() async {
-    final l10n = AppLocalizations.of(context);
-    final categoriesWithCount =
-        ref.read(categoriesWithCountProvider).valueOrNull ?? [];
-
-    // 找出交易数为0的分类（统计已包含子分类交易数）
-    final unusedCategories = categoriesWithCount
-        .where((item) => item.transactionCount == 0)
-        .toList();
-
-    if (unusedCategories.isEmpty) {
-      showBeeToast(context, l10n.categoryClearUnusedEmpty);
-      return;
-    }
-
-    // 收集将被删除的分类信息（包括子分类）
-    final toDeleteList = <String>[];
-    for (final item in unusedCategories) {
-      final categoryName =
-          CategoryUtils.getDisplayName(item.category.name, context);
-      toDeleteList.add(categoryName);
-
-      // 如果是父分类，添加其所有将被删除的子分类
-      if (item.category.level == 1) {
-        final children = unusedCategories
-            .where((c) => c.category.parentId == item.category.id)
-            .toList();
-        for (final child in children) {
-          final childName =
-              CategoryUtils.getDisplayName(child.category.name, context);
-          toDeleteList.add('  ├─ $childName');
-        }
-      }
-    }
-
-    // 确认对话框
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => BeeDialog(
-        title: Text(l10n.categoryClearUnusedTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.categoryClearUnusedMessage(unusedCategories.length)),
-            const SizedBox(height: 16),
-            Text(
-              l10n.categoryClearUnusedListTitle,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              toDeleteList.join('\n'),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
-        actions: [
-          BeeButton(
-              label: l10n.commonCancel,
-              kind: BeeButtonKind.secondary,
-              onPressed: () => Navigator.pop(context, false)),
-          BeeButton(
-              label: l10n.commonDelete,
-              kind: BeeButtonKind.danger,
-              onPressed: () => Navigator.pop(context, true)),
-        ],
-      ),
-    );
-
-    if (confirm != true || !mounted) return;
-
-    try {
-      final repo = ref.read(repositoryProvider);
-      final ids = unusedCategories.map((item) => item.category.id).toList();
-      await repo.deleteCategoriesByIds(ids);
-
-      // 把批量删除推到服务端（分类是 user-scoped ledgerId=0 变更）。
-      final activeLedgerId = ref.read(currentLedgerIdProvider);
-      if (activeLedgerId > 0) {
-        unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
-      }
-
-      if (!mounted) return;
-      showBeeToast(context, l10n.categoryClearUnusedSuccess(ids.length),
-          tone: BeeTone.success);
-      ref.read(categoryListRefreshProvider.notifier).state++;
-      ref.invalidate(categoriesProvider);
-      ref.invalidate(categoriesWithCountProvider);
-    } catch (e) {
-      logger.error('CategoryManage', '清空未使用分类失败: $e');
-      if (!mounted) return;
-      showBeeToast(context, l10n.categoryClearUnusedFailed,
-          tone: BeeTone.error);
-    }
+  Future<bool> _preview(List<String> added, List<String> skipped,
+      {List<String> removed = const []}) async {
+    final l = AppLocalizations.of(context);
+    return await showBeeDialog<bool>(context,
+            title: l.categoryImportPreview,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final section in [
+                (l.categoryPreviewAdd, added),
+                (l.categoryPreviewSkip, skipped),
+                (l.categoryClearUnusedListTitle, removed)
+              ])
+                if (section.$2.isNotEmpty) ...[
+                  Text('${section.$1} · ${section.$2.length}',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: section.$2 == removed
+                              ? Theme.of(context).colorScheme.error
+                              : null)),
+                  const SizedBox(height: 6),
+                  Text(section.$2.join('、')),
+                  const SizedBox(height: 12),
+                ]
+            ]),
+            actions: [
+              BeeButton(
+                  label: l.commonCancel,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.pop(context)),
+              BeeButton(
+                  label: l.commonConfirm,
+                  kind: removed.isNotEmpty
+                      ? BeeButtonKind.danger
+                      : BeeButtonKind.primary,
+                  onPressed: () => Navigator.pop(context, true))
+            ]) ??
+        false;
   }
 
-  /// 静默清空未使用的分类（用于覆盖导入）
-  Future<void> _clearUnusedCategoriesSilent() async {
-    final categoriesWithCount =
-        ref.read(categoriesWithCountProvider).valueOrNull ?? [];
-    final unusedCategories = categoriesWithCount
-        .where((item) => item.transactionCount == 0)
-        .toList();
-
-    if (unusedCategories.isEmpty) return;
-
-    final repo = ref.read(repositoryProvider);
-    final ids = unusedCategories.map((item) => item.category.id).toList();
-    await repo.deleteCategoriesByIds(ids);
-
-    // 跟非 silent 版本对齐:显式 sync 触发,user-global category:delete change
-    // 才能跨设备 push 到 server。覆盖导入流程后续也会再触发一次 sync,这里
-    // 重复 trigger 也无害(SyncEngine 单飞 + 2s debounce 自动合并)。
-    final activeLedgerId = ref.read(currentLedgerIdProvider);
-    if (activeLedgerId > 0) {
-      unawaited(PostProcessor.sync(ref, ledgerId: activeLedgerId));
+  Future<void> _clearUnusedCategories() async {
+    final l = AppLocalizations.of(context), library = categoryLibrary(ref);
+    final kind = _tabController.index == 0 ? 'expense' : 'income';
+    try {
+      final state = await library.snapshot();
+      if (!mounted) return;
+      final choices = state.all
+          .where((c) => c.kind == kind && !state.protectedIds.contains(c.id))
+          .toList();
+      final protected = state.all
+          .where((c) =>
+              c.kind == kind &&
+              (state.rules.contains(c.id) ||
+                  state.budgets.contains(c.id) ||
+                  state.drafts.contains(c.id)))
+          .toList();
+      if (choices.isEmpty && protected.isEmpty) {
+        showBeeToast(context, l.categoryClearUnusedEmpty);
+        return;
+      }
+      final selected = <int>{};
+      final approved = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => StatefulBuilder(
+              builder: (ctx, change) => BeeDialog(
+                      title: Text(l.categoryClearUnusedTitle),
+                      content: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                '${kind == 'expense' ? l.categoryExpense : l.categoryIncome} · ${l.categoryClearScope}'),
+                            const SizedBox(height: 8),
+                            for (final c in choices)
+                              CheckboxListTile(
+                                  key: ValueKey('category-clean-${c.id}'),
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  dense: true,
+                                  title: Text(categoryPath(c, state.byId, l)),
+                                  value: selected.contains(c.id),
+                                  onChanged: (v) => change(() {
+                                        final family =
+                                            state.family(c.id).map((c) => c.id);
+                                        if (v == true) {
+                                          selected.addAll(family);
+                                        } else {
+                                          selected.removeAll(family);
+                                          selected.remove(c.parentId);
+                                        }
+                                      })),
+                            if (protected.isNotEmpty) ...[
+                              Text(l.categoryProtected,
+                                  style: Theme.of(ctx).textTheme.bodySmall),
+                              Text(protected
+                                  .map((c) => categoryPath(c, state.byId, l))
+                                  .join('、'))
+                            ],
+                          ]),
+                      actions: [
+                        BeeButton(
+                            label: l.commonCancel,
+                            kind: BeeButtonKind.secondary,
+                            onPressed: () => Navigator.pop(ctx)),
+                        BeeButton(
+                            label: selected.isEmpty
+                                ? l.commonDelete
+                                : '${l.commonDelete} (${selected.length})',
+                            kind: BeeButtonKind.danger,
+                            onPressed: selected.isEmpty
+                                ? null
+                                : () => Navigator.pop(ctx, true))
+                      ])));
+      if (approved != true || !mounted) return;
+      final rows = choices.where((c) => selected.contains(c.id)).toList();
+      await library.remove(rows);
+      if (!mounted) return;
+      refreshCategoryLibrary(ref);
+      showBeeToast(context, l.categoryClearUnusedSuccess(rows.length),
+          tone: BeeTone.success);
+    } catch (e, s) {
+      logger.error('CategoryManage', '清理分类失败', e, s);
+      if (mounted) {
+        showBeeToast(
+            context,
+            e is CategoryChanged
+                ? l.categoryQuickChanged
+                : l.categoryClearUnusedFailed,
+            tone: BeeTone.error);
+      }
     }
   }
 

@@ -13,26 +13,64 @@ abstract final class BeeUiTokens {
   static const spaces = [4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 24.0, 32.0];
 }
 
+// Material stores the canvas separately from its color scheme. Floating
+// surfaces (including Flutter's default reorder proxy) must stay opaque,
+// even when a skin uses translucent cards on the underlying page.
+ColorScheme _materialColors(BeeCardTheme cards, Brightness brightness,
+    Color accent, Color ink, Color onAccent,
+    {ColorScheme? host}) {
+  final dark = brightness == Brightness.dark;
+  return ColorScheme.fromSeed(
+    brightness: brightness,
+    seedColor: accent,
+    primary: accent,
+    onPrimary: onAccent,
+    primaryContainer:
+        Color.alphaBlend(accent.withValues(alpha: .16), cards.soft),
+    onPrimaryContainer: ink,
+    secondary: host?.secondary,
+    onSecondary: host?.onSecondary,
+    secondaryContainer: cards.soft,
+    onSecondaryContainer: ink,
+    surface: cards.overlay,
+    onSurface: ink,
+    onSurfaceVariant:
+        Color.alphaBlend(ink.withValues(alpha: .68), cards.overlay),
+    surfaceTint: Colors.transparent,
+    surfaceDim: dark ? cards.canvas : cards.divider,
+    surfaceBright: dark ? cards.divider : cards.overlay,
+    surfaceContainerLowest: dark ? cards.canvas : cards.overlay,
+    surfaceContainerLow: dark ? cards.overlay : cards.canvas,
+    surfaceContainer: cards.soft,
+    surfaceContainerHigh: Color.lerp(cards.soft, cards.divider, .5),
+    surfaceContainerHighest: cards.divider,
+    outlineVariant: cards.divider,
+    error: host?.error,
+    onError: host?.onError,
+    errorContainer: host?.errorContainer,
+    onErrorContainer: host?.onErrorContainer,
+  );
+}
+
 /// Theme is assembled by the host; semantic tag/finance colors stay independent.
 ThemeData beeTheme(
     {Brightness brightness = Brightness.light,
     Color accent = const Color(0xfffacb16)}) {
   final cards = BeeCardTheme.fromBrightness(brightness);
-  final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
-      .copyWith(
-          surface: cards.surface,
-          outlineVariant: cards.divider,
-          onSurface: brightness == Brightness.light
-              ? const Color(0xff262829)
-              : const Color(0xffe5e7eb),
-          primary: accent,
-          onPrimary:
-              ThemeData.estimateBrightnessForColor(accent) == Brightness.light
-                  ? const Color(0xff262829)
-                  : Colors.white);
+  final scheme = _materialColors(
+      cards,
+      brightness,
+      accent,
+      brightness == Brightness.light
+          ? const Color(0xff262829)
+          : const Color(0xffe5e7eb),
+      ThemeData.estimateBrightnessForColor(accent) == Brightness.light
+          ? const Color(0xff262829)
+          : Colors.white);
   return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      canvasColor: cards.overlay,
       scaffoldBackgroundColor: cards.canvas,
       progressIndicatorTheme: ProgressIndicatorThemeData(
           color: accent,
@@ -848,6 +886,8 @@ ThemeData applyBeeCardTheme(ThemeData source) {
           ? const Color(0xff25282c)
           : Colors.white;
   return source.copyWith(
+    canvasColor: cards.overlay,
+    cardColor: cards.overlay,
     scaffoldBackgroundColor: cards.canvas,
     dividerColor: cards.divider,
     dividerTheme:
@@ -856,12 +896,9 @@ ThemeData applyBeeCardTheme(ThemeData source) {
       ...source.extensions.values.where((e) => e is! BeeCardTheme),
       cards
     ],
-    colorScheme: source.colorScheme.copyWith(
-        surface: cards.surface,
-        onPrimary: contrast,
-        secondaryContainer: cards.soft,
-        onSecondaryContainer: source.colorScheme.onSurface,
-        outlineVariant: cards.divider),
+    colorScheme: _materialColors(cards, source.brightness,
+        source.colorScheme.primary, source.colorScheme.onSurface, contrast,
+        host: source.colorScheme),
     progressIndicatorTheme: ProgressIndicatorThemeData(
         color: source.colorScheme.primary,
         linearTrackColor: cards.soft,

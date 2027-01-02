@@ -3,11 +3,13 @@ part of '../../category_edit_page.dart';
 mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
+  final _nameFocus = FocusNode();
   Timer? _debounce;
   bool _busy = false,
       _picking = false,
       _duplicate = false,
       _isSubCategory = false;
+  String? _conflictPath;
   String _icon = 'category';
   String? _customPath;
   bool _newImage = false;
@@ -31,17 +33,27 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     _isSubCategory =
         category != null ? category.level == 2 : widget.parentCategory != null;
     _parent = widget.parentCategory;
+    if (!isEditing && _parent != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nameFocus.requestFocus();
+      });
+    }
     if (_isSubCategory && category?.parentId != null) {
       ref
           .read(repositoryProvider)
           .getCategoryById(category!.parentId!)
           .then((v) {
-        if (mounted) setState(() => _parent = v);
+        if (mounted && _parent == null) setState(() => _parent = v);
       });
     }
     _nameController.addListener(() {
       _debounce?.cancel();
-      if (_duplicate && mounted) setState(() => _duplicate = false);
+      if (_duplicate && mounted) {
+        setState(() {
+          _duplicate = false;
+          _conflictPath = null;
+        });
+      }
       _debounce = Timer(const Duration(milliseconds: 500), _checkDuplicate);
     });
   }
@@ -49,6 +61,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _nameFocus.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -66,11 +79,21 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
     final name = _nameController.text.trim();
     if (name.isEmpty || _busy) return;
     try {
-      final result = await ref.read(repositoryProvider).isCategoryNameDuplicate(
-          name: name, kind: widget.kind, excludeId: widget.category?.id);
-      if (mounted && name == _nameController.text.trim()) {
-        setState(() => _duplicate = result);
-      }
+      final rows = await ref.read(repositoryProvider).getAllCategories();
+      if (!mounted || name != _nameController.text.trim()) return;
+      final match = rows
+          .where((c) =>
+              c.kind == widget.kind &&
+              c.name == name &&
+              c.id != widget.category?.id)
+          .firstOrNull;
+      setState(() {
+        _duplicate = match != null;
+        _conflictPath = match == null
+            ? null
+            : categoryPath(match, {for (final c in rows) c.id: c},
+                AppLocalizations.of(context));
+      });
     } catch (e, s) {
       logger.error('CategoryEditPage', '分类重名检查失败', e, s);
     }
@@ -210,16 +233,41 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
         return;
       }
       if (!mounted) return;
-      await database.transaction(() async {
+      final library = categoryLibrary(ref);
+      final target = _isSubCategory ? _parent : null;
+      final moving = isEditing && widget.category!.parentId != target?.id;
+      final approved = moving
+          ? await confirmCategoryMove(
+              context, library, widget.category!, target)
+          : null;
+      if (!mounted || (moving && approved == null)) return;
+      final savedId = await database.transaction(() async {
+        if (isEditing &&
+            !CategoryLibrary.same(
+                await repo.getCategoryById(widget.category!.id),
+                widget.category!)) {
+          throw const CategoryChanged();
+        }
+        if (moving) {
+          await library.move(widget.category!, target, approved!);
+        } else if (target != null) {
+          await library.checkParent(target, widget.kind);
+        }
         final id = widget.category?.id ??
             (_isSubCategory
                 ? await repo.createSubCategory(
                     parentId: _parent!.id,
+                    sortOrder: CategoryLibrary.nextOrder(
+                        await repo.getSubCategories(_parent!.id)),
                     name: name,
                     kind: widget.kind,
                     icon: _icon)
                 : await repo.createCategory(
-                    name: name, kind: widget.kind, icon: _icon));
+                    name: name,
+                    kind: widget.kind,
+                    icon: _icon,
+                    sortOrder: CategoryLibrary.nextOrder(
+                        await repo.getTopLevelCategories(widget.kind))));
         if (_iconSource == BeeCategoryIconSource.custom && _newImage) {
           // Promotion may remove the temporary crop; retain its saved path for a
           // retry if a later database operation rolls back. Never remove old or
@@ -229,10 +277,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
           _resolvePreview();
         }
         if (isEditing) {
-          await repo.updateCategory(id,
-              name: name,
-              icon: _icon,
-              parentId: _isSubCategory ? _parent?.id : null);
+          await repo.updateCategory(id, name: name, icon: _icon);
         }
         await repo.updateCategoryIcon(id,
             iconType: _iconSource == BeeCategoryIconSource.custom
@@ -242,59 +287,75 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
             customIconPath: _iconSource == BeeCategoryIconSource.custom
                 ? _customPath
                 : null);
+        return id;
       });
       if (!mounted) return;
       _refresh();
-      showBeeToast(
-          context,
-          isEditing
-              ? l.categoryUpdated(name)
-              : _isSubCategory
-                  ? l.categorySubCategoryCreated(name)
-                  : l.categoryCreated(name),
+      if (!isEditing) widget.onCreated?.call(savedId);
+      showBeeToast(context,
+          isEditing ? l.categoryUpdated(name) : l.categoryCreated(name),
           tone: BeeTone.success);
       Navigator.pop(context, true);
     } catch (e, s) {
       logger.error('CategoryEditPage', '保存分类失败', e, s);
-      if (mounted) await _message(l.categorySaveError, '$e');
+      if (mounted) {
+        await _message(l.categorySaveError,
+            e is CategoryChanged ? l.categoryQuickChanged : '$e');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   void _refresh() {
-    ref.read(categoryListRefreshProvider.notifier).state++;
-    ref.invalidate(categoriesProvider);
+    refreshCategoryLibrary(ref);
     if (widget.kind == 'transfer') ref.invalidate(transferCategoryProvider);
-    final ledgerId = ref.read(currentLedgerIdProvider);
-    if (ledgerId > 0) unawaited(PostProcessor.sync(ref, ledgerId: ledgerId));
   }
 
   Future<void> _deleteCategory() async {
     if (!isEditing || _busy || _picking) return;
     setState(() => _busy = true);
-    final l = AppLocalizations.of(context), repo = ref.read(repositoryProvider);
+    final l = AppLocalizations.of(context), library = categoryLibrary(ref);
+    final c = widget.category!;
     try {
-      var count = await repo.getTransactionCountByCategory(widget.category!.id);
-      if (widget.category!.level == 1) {
-        for (final c in await repo.getSubCategories(widget.category!.id)) {
-          count += await repo.getTransactionCountByCategory(c.id);
-        }
-      }
+      final state = await library.snapshot();
       if (!mounted) return;
-      if (count > 0) {
-        await _message(
-            l.categoryCannotDelete, l.categoryCannotDeleteMessage(count));
+      if (!CategoryLibrary.same(state.byId[c.id], c)) {
+        throw const CategoryChanged();
+      }
+      final family = state.family(c.id);
+      final count =
+          family.fold<int>(0, (n, row) => n + (state.counts[row.id] ?? 0));
+      if (state.protectedIds.contains(c.id)) {
+        final reasons = [
+          if (count > 0) l.categoryCannotDeleteMessage(count),
+          for (final row in family)
+            if (state.budgets.contains(row.id) ||
+                state.rules.contains(row.id) ||
+                state.drafts.contains(row.id))
+              [
+                categoryPath(row, state.byId, l),
+                if (state.budgets.contains(row.id)) l.budgetTitle,
+                if (state.rules.contains(row.id)) l.recurringTransactionTitle,
+                if (state.drafts.contains(row.id)) l.categoryPendingDraft
+              ].join(' · ')
+        ];
+        await _message(l.categoryCannotDelete,
+            reasons.isEmpty ? l.categoryCannotDelete : reasons.join('\n'));
         return;
       }
       final confirmed = await showBeeConfirm(context,
           title: l.categoryDeleteConfirmTitle,
-          message: l.categoryDeleteConfirmMessage(widget.category!.name),
+          message: [
+            l.categoryDeleteConfirmMessage(categoryPath(c, state.byId, l)),
+            for (final child in family)
+              if (child.id != c.id) categoryPath(child, state.byId, l)
+          ].join('\n'),
           confirmLabel: l.commonDelete,
           cancelLabel: l.commonCancel,
           danger: true);
       if (!confirmed || !mounted) return;
-      await repo.deleteCategory(widget.category!.id);
+      await library.remove(family);
       if (!mounted) return;
       _refresh();
       showBeeToast(context, l.categoryDeleted(widget.category!.name),
@@ -302,7 +363,10 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
       Navigator.pop(context, true);
     } catch (e, s) {
       logger.error('CategoryEditPage', '删除分类失败', e, s);
-      if (mounted) await _message(l.categoryDeleteError, '$e');
+      if (mounted) {
+        await _message(l.categoryDeleteError,
+            e is CategoryChanged ? l.categoryQuickChanged : '$e');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

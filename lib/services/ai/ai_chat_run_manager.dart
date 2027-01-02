@@ -15,6 +15,7 @@ import '../../agent/policy/p0_agent_policy.dart';
 import '../../agent/runtime/agent_execution_settings.dart';
 import '../../ai/core/bill_info.dart';
 import '../../ai/providers/ai_provider_config.dart';
+import '../../ai/providers/ai_provider_headers.dart';
 import '../../ai/providers/ai_provider_manager.dart';
 import '../../data/db.dart';
 import '../../data/repositories/base_repository.dart';
@@ -549,6 +550,7 @@ class AiChatRunManager extends ChangeNotifier {
   String? _activeUserId;
   bool _hasActiveUserOverride = false;
   int _accountEpoch = 0;
+  late final _routingNamespace = const Uuid().v4();
   Future<void> _snapshotWriteChain = Future<void>.value();
   bool _recovered = false;
   bool _disposed = false;
@@ -934,6 +936,13 @@ class AiChatRunManager extends ChangeNotifier {
       final selection = requestOptions?.selection ??
           oneOff?.selection ??
           await _chatSelectionResolver();
+      // 同一会话的多轮请求复用路由，切换账号或服务商后隔离。
+      // 随机命名空间仅保留在内存中，账本及对话编号不直接发送给服务商。
+      final provider = selection?.provider;
+      final routingSessionId = provider != null && provider.usesOpenCodeSession
+          ? const Uuid().v5(_routingNamespace,
+              '$startEpoch/$ledgerId/$conversationId/${provider.id}')
+          : null;
 
       final prefs = await _getPreferences();
       final storedBoundary = _historyBoundaries[conversationId] ??
@@ -948,11 +957,13 @@ class AiChatRunManager extends ChangeNotifier {
       final effectiveOptions = requestOptions != null
           ? requestOptions.copyWith(
               selection: selection,
+              routingSessionId: routingSessionId,
               historyBoundaryMessageId:
                   requestOptions.historyBoundaryMessageId ?? storedBoundary,
             )
           : AiChatRequestOptions(
               selection: selection,
+              routingSessionId: routingSessionId,
               thinkingMode:
                   oneOff?.thinkingMode ?? executionSettings.thinkingMode,
               thinkingEffort:

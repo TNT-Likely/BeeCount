@@ -256,7 +256,8 @@ class _CloudLoginControlsState extends ConsumerState<CloudLoginControls> {
       BeePageHeader(title: l.authLogin, leading: const BackButton()),
       Expanded(
           child: SingleChildScrollView(
-              padding: const EdgeInsets.all(17),
+              padding: EdgeInsets.fromLTRB(
+                  17, 17, 17, 17 + MediaQuery.paddingOf(context).bottom),
               child: Align(
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(

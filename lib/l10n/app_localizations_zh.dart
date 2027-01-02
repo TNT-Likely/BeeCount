@@ -419,6 +419,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingInProgress => '正在录音...';
 
   @override
+  String get voiceRecordingPreview => '云端转写预览';
+
+  @override
+  String get voiceRecordingReleaseButton => '松手结束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按钮开始录音';
+
+  @override
+  String get voiceRecordingHoldHint => '松手后自动识别';
+
+  @override
   String get voiceRecordingProcessing => '正在识别...';
 
   @override
@@ -471,7 +483,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceRecordingNoSpeech => '未检测到语音输入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 说话';
+  String get voiceRecordingHoldToTalk => '按住说话';
 
   @override
   String get voiceRecordingReleaseToFinish => '松手结束录音';
@@ -1164,7 +1176,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryIconGroupOtherIncome => '其他收入';
 
   @override
-  String get categoryGenerateDefault => '生成默认分类';
+  String get categoryGenerateDefault => '补充默认分类';
 
   @override
   String get categoryGenerateDefaultFlat => '一级分类';
@@ -2288,7 +2300,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryMigrationDescription => '分类迁移说明';
 
   @override
-  String get categoryMigrationDescriptionContent => '• 将指定分类的所有交易记录迁移到另一个分类\n• 迁移后，原分类的交易数据将全部转移到目标分类\n• 此操作不可撤销，请谨慎选择';
+  String get categoryMigrationDescriptionContent => '• 迁移所有个人账本中直接记到来源分类的账单。\n• 子分类及其账单保留原样。\n• 确认前请核对各账本笔数，迁移无法撤销。';
 
   @override
   String get categoryMigrationTypeLabel => '选择类型';
@@ -2399,10 +2411,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryImport => '导入分类';
 
   @override
-  String get categoryClearUnused => '清空未使用分类';
+  String get categoryClearUnused => '清理未使用分类';
 
   @override
-  String get categoryClearUnusedTitle => '清空未使用分类';
+  String get categoryClearUnusedTitle => '清理未使用分类';
 
   @override
   String categoryClearUnusedMessage(int count) {
@@ -2462,7 +2474,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryImportModeOverwrite => '覆盖';
 
   @override
-  String get categoryImportModeOverwriteDesc => '清空未使用分类后导入';
+  String get categoryImportModeOverwriteDesc => '预览并删除包内收支类型下未使用的分类';
 
   @override
   String get categoryImportSuccess => '导入成功';
@@ -5230,10 +5242,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartBillingAIRequired => '语音记账必须配置 AI 语音识别服务，请先在「我的 → AI 设置」中配置';
 
   @override
-  String get smartBillingAutoTags => '自动关联标签';
+  String get smartBillingAutoTags => '添加记账方式标签';
 
   @override
-  String get smartBillingAutoTagsDesc => '智能记账时自动根据分类关联常用标签';
+  String get smartBillingAutoTagsDesc => '添加「AI记账」「图片记账」等标签。关闭后仍保留 AI 识别出的标签。';
 
   @override
   String get smartBillingAutoAttachment => '自动添加附件';
@@ -6775,6 +6787,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budgetCategoryHint => '请选择预算分类';
 
   @override
+  String get budgetCategoryAlreadySet => '该分类已有预算，请选择其他分类';
+
+  @override
+  String get budgetNoAvailableCategory => '没有可选的预算分类';
+
+  @override
   String get budgetStartDayLabel => '起始日';
 
   @override
@@ -7535,6 +7553,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String cloudSyncPushUnconfirmed(int count) {
     return '$count 项变更尚未得到确认，已保留待传。';
   }
+
+  @override
+  String get syncPullBlocked => '云端更新受阻';
+
+  @override
+  String syncPullInvalidField(String field) {
+    return '无法识别这笔账单的$field';
+  }
+
+  @override
+  String syncPullAmbiguousName(String field) {
+    return '有多个同名$field，无法确定这笔账单用的是哪一个';
+  }
+
+  @override
+  String get syncPullInvalidFormat => '本机无法读取云端发来的部分内容';
+
+  @override
+  String get syncPullMultipleMatches => '找到了多条相符的记录，无法确定该用哪一条';
+
+  @override
+  String get syncPullUnknownError => '这次云端更新未能保存到本机，原因暂时不明';
+
+  @override
+  String get syncPullTransaction => '账单';
+
+  @override
+  String syncPullTransactionTime(String time) {
+    return '账单时间 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有账本暂时收不到云端更新，你仍可在本机记账。';
 
   @override
   String get syncHealthTitle => '同步状态';
@@ -11724,6 +11775,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskDoneRetentionHint => '本地保留 7 天，过期自动清理暂存文件';
 
   @override
+  String aiTaskBookedBills(int count) {
+    return '本次入账 · $count 笔';
+  }
+
+  @override
   String get aiTaskEmptyPendingTitle => '暂无待确认账单';
 
   @override
@@ -12827,6 +12883,91 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get annualReportPreferences => '年度账单偏好';
+
+  @override
+  String get categoryChildTitle => '添加子分类';
+
+  @override
+  String categoryAddUnder(String name) {
+    return '为「$name」添加子分类';
+  }
+
+  @override
+  String categoryChildCount(int count) {
+    return '$count 个子分类';
+  }
+
+  @override
+  String categoryQuickExisting(String path) {
+    return '已有分类  $path';
+  }
+
+  @override
+  String get categoryQuickChanged => '分类或使用情况已变化，请重新检查。';
+
+  @override
+  String get categoryMoveExisting => '移入已有分类';
+
+  @override
+  String get categoryMoveOut => '移出，独立使用';
+
+  @override
+  String get categoryMoveTitle => '调整分类归属';
+
+  @override
+  String get categoryMoveHint => '账单仍关联原分类。历史分组和预算用量可能变化。';
+
+  @override
+  String get categoryMoveBlocked => '请先处理子分类、预算、周期账单或待确认草稿。';
+
+  @override
+  String get categoryActionScope => '所有个人账本 · 仅直属账单，不含子分类';
+
+  @override
+  String get categoryHistoryPick => '在当前账本中选择账单';
+
+  @override
+  String get categoryHistoryAll => '迁移全部直属账单';
+
+  @override
+  String get categoryClearScope => '仅当前收支类型，已检查所有个人账本。勾选父分类会同时勾选其子分类。';
+
+  @override
+  String get categoryProtected => '受保护 · 预算、周期账单或待确认草稿';
+
+  @override
+  String get categoryPendingDraft => '待确认草稿';
+
+  @override
+  String get categoryImportPreview => '确认分类变更';
+
+  @override
+  String get categoryPreviewSkip => '保留已有';
+
+  @override
+  String get categoryPreviewAdd => '将新增';
+
+  @override
+  String categoryChildSortTitle(String name) {
+    return '$name · 子分类排序';
+  }
+
+  @override
+  String categorySortHint(String mode) {
+    return '记账页使用「$mode」，切到「自定义」后生效。';
+  }
+
+  @override
+  String get categoryOrderSaveError => '保存失败，已保留本次调整。请重试。';
+
+  @override
+  String get categoryOrderRetry => '重新保存';
+
+  @override
+  String get categorySortUp => '上移';
+
+  @override
+  String get categorySortDown => '下移';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -13244,6 +13385,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingInProgress => '正在錄音...';
 
   @override
+  String get voiceRecordingPreview => '雲端轉寫預覽';
+
+  @override
+  String get voiceRecordingReleaseButton => '鬆手結束';
+
+  @override
+  String get voiceRecordingHoldWaiting => '按住下方按鈕開始錄音';
+
+  @override
+  String get voiceRecordingHoldHint => '鬆手後自動辨識';
+
+  @override
   String get voiceRecordingProcessing => '正在識別...';
 
   @override
@@ -13296,7 +13449,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get voiceRecordingNoSpeech => '未檢測到語音輸入';
 
   @override
-  String get voiceRecordingHoldToTalk => '按住 說話';
+  String get voiceRecordingHoldToTalk => '按住說話';
 
   @override
   String get voiceRecordingReleaseToFinish => '鬆手結束錄音';
@@ -13989,7 +14142,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryIconGroupOtherIncome => '其他收入';
 
   @override
-  String get categoryGenerateDefault => '產生預設分類';
+  String get categoryGenerateDefault => '補充預設分類';
 
   @override
   String get categoryGenerateDefaultFlat => '一級分類';
@@ -15113,7 +15266,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryMigrationDescription => '分類遷移說明';
 
   @override
-  String get categoryMigrationDescriptionContent => '• 將指定分類的所有交易記錄遷移到另一個分類\n• 遷移後，原分類的交易資料將全部轉移到目標分類\n• 此操作不可撤銷，請謹慎選擇';
+  String get categoryMigrationDescriptionContent => '• 移轉所有個人帳本中直接記到來源分類的帳單。\n• 子分類及其帳單維持原樣。\n• 確認前請核對各帳本筆數，移轉後無法復原。';
 
   @override
   String get categoryMigrationTypeLabel => '選擇類型';
@@ -15224,10 +15377,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryImport => '匯入分類';
 
   @override
-  String get categoryClearUnused => '清空未使用分類';
+  String get categoryClearUnused => '清理未使用分類';
 
   @override
-  String get categoryClearUnusedTitle => '清空未使用分類';
+  String get categoryClearUnusedTitle => '清理未使用分類';
 
   @override
   String categoryClearUnusedMessage(int count) {
@@ -15287,7 +15440,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryImportModeOverwrite => '覆蓋';
 
   @override
-  String get categoryImportModeOverwriteDesc => '清空未使用分類後匯入';
+  String get categoryImportModeOverwriteDesc => '預覽並刪除套件內收支類型下未使用的分類';
 
   @override
   String get categoryImportSuccess => '匯入成功';
@@ -18055,10 +18208,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get smartBillingAIRequired => '語音記帳必須配置 AI 語音辨識服務，請先在「我的 → AI 設定」中配置';
 
   @override
-  String get smartBillingAutoTags => '自動關聯標籤';
+  String get smartBillingAutoTags => '加入記帳方式標籤';
 
   @override
-  String get smartBillingAutoTagsDesc => '智慧記帳時自動根據分類關聯常用標籤';
+  String get smartBillingAutoTagsDesc => '加入「AI 記帳」「圖片記帳」等標籤。關閉後仍保留 AI 辨識出的標籤。';
 
   @override
   String get smartBillingAutoAttachment => '自動新增附件';
@@ -19600,6 +19753,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get budgetCategoryHint => '請選擇預算分類';
 
   @override
+  String get budgetCategoryAlreadySet => '此分類已有預算，請選擇其他分類';
+
+  @override
+  String get budgetNoAvailableCategory => '沒有可選的預算分類';
+
+  @override
   String get budgetStartDayLabel => '起始日';
 
   @override
@@ -20360,6 +20519,39 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String cloudSyncPushUnconfirmed(int count) {
     return '$count 項變更尚未得到確認，已保留待傳。';
   }
+
+  @override
+  String get syncPullBlocked => '雲端更新受阻';
+
+  @override
+  String syncPullInvalidField(String field) {
+    return '無法辨識這筆帳單的$field';
+  }
+
+  @override
+  String syncPullAmbiguousName(String field) {
+    return '有多個同名$field，無法確定這筆帳單用的是哪一個';
+  }
+
+  @override
+  String get syncPullInvalidFormat => '本機無法讀取雲端傳來的部分內容';
+
+  @override
+  String get syncPullMultipleMatches => '找到多筆相符的紀錄，無法確定該用哪一筆';
+
+  @override
+  String get syncPullUnknownError => '這次雲端更新未能儲存到本機，原因暫時不明';
+
+  @override
+  String get syncPullTransaction => '帳單';
+
+  @override
+  String syncPullTransactionTime(String time) {
+    return '帳單時間 $time';
+  }
+
+  @override
+  String get syncPullImpact => '所有帳本暫時收不到雲端更新，你仍可在本機記帳。';
 
   @override
   String get syncHealthTitle => '同步狀態';
@@ -24549,6 +24741,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get aiTaskDoneRetentionHint => '本機保留 7 天，過期自動清理暫存檔案';
 
   @override
+  String aiTaskBookedBills(int count) {
+    return '本次入帳 · $count 筆';
+  }
+
+  @override
   String get aiTaskEmptyPendingTitle => '暫無待確認帳單';
 
   @override
@@ -25652,4 +25849,89 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get annualReportPreferences => '年度帳單偏好';
+
+  @override
+  String get categoryChildTitle => '新增子分類';
+
+  @override
+  String categoryAddUnder(String name) {
+    return '為「$name」新增子分類';
+  }
+
+  @override
+  String categoryChildCount(int count) {
+    return '$count 個子分類';
+  }
+
+  @override
+  String categoryQuickExisting(String path) {
+    return '已有分類  $path';
+  }
+
+  @override
+  String get categoryQuickChanged => '分類或使用情況已變更，請重新檢查。';
+
+  @override
+  String get categoryMoveExisting => '移入已有分類';
+
+  @override
+  String get categoryMoveOut => '移出，獨立使用';
+
+  @override
+  String get categoryMoveTitle => '調整分類歸屬';
+
+  @override
+  String get categoryMoveHint => '帳單仍關聯原分類。歷史分組和預算用量可能改變。';
+
+  @override
+  String get categoryMoveBlocked => '請先處理子分類、預算、週期帳單或待確認草稿。';
+
+  @override
+  String get categoryActionScope => '所有個人帳本 · 僅直屬帳單，不含子分類';
+
+  @override
+  String get categoryHistoryPick => '在目前帳本中選擇帳單';
+
+  @override
+  String get categoryHistoryAll => '移轉全部直屬帳單';
+
+  @override
+  String get categoryClearScope => '僅目前收支類型，已檢查所有個人帳本。勾選父分類會同時勾選其子分類。';
+
+  @override
+  String get categoryProtected => '受保護 · 預算、週期帳單或待確認草稿';
+
+  @override
+  String get categoryPendingDraft => '待確認草稿';
+
+  @override
+  String get categoryImportPreview => '確認分類變更';
+
+  @override
+  String get categoryPreviewSkip => '保留已有';
+
+  @override
+  String get categoryPreviewAdd => '將新增';
+
+  @override
+  String categoryChildSortTitle(String name) {
+    return '$name · 子分類排序';
+  }
+
+  @override
+  String categorySortHint(String mode) {
+    return '記帳頁使用「$mode」，切換到「自訂」後生效。';
+  }
+
+  @override
+  String get categoryOrderSaveError => '儲存失敗，已保留本次調整。請重試。';
+
+  @override
+  String get categoryOrderRetry => '重新儲存';
+
+  @override
+  String get categorySortUp => '上移';
+
+  @override
+  String get categorySortDown => '下移';
 }

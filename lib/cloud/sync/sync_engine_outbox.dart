@@ -26,8 +26,12 @@ class _PushTally {
     return accepted;
   }
 
-  SyncResult syncResult(int pulled) => SyncResult(
-      pushed: accepted, pulled: pulled, conflicts: conflicts, error: error);
+  SyncResult syncResult(int pulled, {SyncPullBlock? pullBlock}) => SyncResult(
+      pushed: accepted,
+      pulled: pulled,
+      conflicts: conflicts,
+      error: error,
+      pullBlock: pullBlock);
 }
 
 extension _SyncEngineOutbox on SyncEngine {

@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beecount/ai/core/ai_extraction_context.dart';
 import 'package:beecount/ai/core/ai_extraction_engine.dart';
 import 'package:beecount/ai/core/bill_info.dart';
-import 'package:beecount/ai/providers/ai_provider_config.dart';
 import 'package:beecount/ai/providers/ai_provider_factory.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
@@ -24,6 +23,7 @@ import 'package:beecount/services/billing/bill_creation_service.dart';
 class _ProgrammableEngine implements AiExtractionEngine {
   Future<List<BillInfo>> Function(File image)? onImage;
   Future<AudioExtractionResult> Function(File audio)? onAudio;
+  String? transcript;
   Future<List<BillInfo>> Function(String text)? onText;
 
   @override
@@ -37,9 +37,14 @@ class _ProgrammableEngine implements AiExtractionEngine {
   @override
   Future<AudioExtractionResult> extractFromAudio(
     File audio,
-    AiExtractionContext ctx,
-  ) async =>
-      onAudio != null ? await onAudio!(audio) : const AudioExtractionResult();
+    AiExtractionContext ctx, {
+    Future<void> Function(String text)? onTranscribed,
+  }) async {
+    if (transcript != null) await onTranscribed?.call(transcript!);
+    return onAudio != null
+        ? await onAudio!(audio)
+        : const AudioExtractionResult();
+  }
 
   @override
   Future<List<BillInfo>> extractFromText(
@@ -51,6 +56,31 @@ class _ProgrammableEngine implements AiExtractionEngine {
 
   @override
   Future<String?> speechToText(File audio) async => null;
+}
+
+class _GatedStageMediaStore extends AiTaskMediaStore {
+  _GatedStageMediaStore({required super.supportDirectory});
+
+  final Completer<String> imageStaged = Completer<String>();
+  final Completer<void> allowStageReturn = Completer<void>();
+
+  @override
+  Future<({String originalPath, String? recognitionPath})> stageImage({
+    required String taskId,
+    required File originalFile,
+    File? recognitionFile,
+  }) async {
+    final result = await super.stageImage(
+      taskId: taskId,
+      originalFile: originalFile,
+      recognitionFile: recognitionFile,
+    );
+    if (!imageStaged.isCompleted) {
+      imageStaged.complete(taskId);
+    }
+    await allowStageReturn.future;
+    return result;
+  }
 }
 
 void main() {
@@ -110,6 +140,32 @@ void main() {
     return f;
   }
 
+  test('完整转写立即更新当前语音任务，提取完成前不入账', () async {
+    final gate = Completer<AudioExtractionResult>();
+    final inferring = Completer<void>();
+    engine.transcript = '午饭花了二十八元';
+    engine.onAudio = (_) {
+      inferring.complete();
+      return gate.future;
+    };
+    final id = await service.enqueueAudio(
+      audioFile: await makeTempFile('voice.wav', 'RIFF'),
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['voice', 'ai'],
+      reviewBeforeSave: true,
+    );
+    final done = service.waitForTask(id);
+    await inferring.future;
+    final running = (await service.getTaskWithDrafts(id))!;
+    expect(running.task.status, AiTaskStatus.running);
+    expect(running.task.stage, AiTaskStage.inferring);
+    expect(running.task.rawText, engine.transcript);
+    expect(running.drafts, isEmpty);
+    gate.complete(AudioExtractionResult(recognizedText: engine.transcript));
+    expect((await done)!.task.rawText, engine.transcript);
+  });
+
   test('默认 auto_book 模式：自动写入正式账本、生成历史并回收暂存图', () async {
     engine.onImage = (_) async => [
           BillInfo(
@@ -149,6 +205,38 @@ void main() {
     final stagedDir = Directory('${tempRoot.path}/ai_tasks/$taskId');
     expect(await stagedDir.exists(), isFalse);
   });
+
+  for (final review in [false, true]) {
+    test('关闭记账方式标签后仍保留识别标签和分类，待确认=$review', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('smartBillingAutoTags', false);
+      engine.onText = (_) async => [
+            const BillInfo(
+              amount: -28,
+              category: '餐饮',
+              type: BillType.expense,
+              tags: ['出差'],
+            ),
+          ];
+      final taskId = await service.enqueueText(
+        text: '出差午饭28元',
+        ledgerId: ledgerId,
+        ledgerName: '默认账本',
+        billingTypes: const ['ai'],
+        reviewBeforeSave: review,
+      );
+      final draft = (await service.waitForTask(taskId))!.drafts.single;
+      final id = review
+          ? await service.confirmDraft(draft.id)
+          : draft.confirmedTransactionId;
+      final tx = await repo.getTransactionById(id!);
+      final category = await repo.getCategoryById(tx!.categoryId!);
+      expect(category!.name, '餐饮');
+      final tags = await repo.getTagsForTransaction(id);
+      expect(tags.map((tag) => tag.name), ['出差']);
+      expect(await repo.getTagByName('AI记账'), isNull);
+    });
+  }
 
   test('待确认模式：暂不写账本，生成风险标签，并发双击 confirmDraft 仅写入 1 笔', () async {
     // 先插入一笔同日同金额记录以触发疑似重复预警
@@ -460,6 +548,10 @@ void main() {
   });
 
   test('语音任务在语音与文本服务商不同时合并展示双阶段 providerLabel', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('ai_speech_on_device_v1', true);
+    await prefs.setBool('ai_text_on_device_v1', true);
+    await prefs.setString('ai_text_on_device_model_v1', 'MiniCPM-V 4.7 1B');
     final dualService = AiTaskQueueService(
       db: db,
       repository: repo,
@@ -471,12 +563,6 @@ void main() {
       mediaStore: mediaStore,
       backgroundBridge: AiTaskBackgroundBridge(enabled: false),
       l10nResolver: () => AppLocalizationsZh(),
-      providerLabelResolver: (cap) async => switch (cap) {
-        AICapabilityType.chat => '本机 · Qwen3.5 2B',
-        AICapabilityType.speech => '本机 · SenseVoice Small',
-        AICapabilityType.text => '本机 · Qwen3.5 2B',
-        AICapabilityType.vision => '本机 · Qwen3.5 2B',
-      },
       now: () => clock,
     );
     addTearDown(dualService.dispose);
@@ -505,7 +591,7 @@ void main() {
 
     final done = await dualService.waitForTask(taskId);
     expect(done, isNotNull);
-    expect(done!.task.providerLabel, '本机 · SenseVoice Small + Qwen3.5 2B');
+    expect(done!.task.providerLabel, '本机 · SenseVoice Small + MiniCPM-V 4.7 1B');
   });
 
   test('waitForTask(suppressForegroundToast: false) 保留前台 Toast 事件供分享/自动渠道使用',
@@ -543,5 +629,172 @@ void main() {
         await toastReceived.future.timeout(const Duration(seconds: 5));
     expect(event.taskId, taskId);
     expect(event.status, AiTaskStatus.pendingReview);
+  });
+
+  test('冷启动并发竞态：enqueueImage 落盘未入库时 recoverInterruptedOnStartup 不误删暂存图',
+      () async {
+    final gatedStore = _GatedStageMediaStore(
+      supportDirectory: () async => tempRoot,
+    );
+    final racedService = AiTaskQueueService(
+      db: db,
+      repository: repo,
+      bookkeeper: AiBookkeeper(
+        repository: repo,
+        engine: engine,
+        persister: BillCreationService(repo),
+      ),
+      mediaStore: gatedStore,
+      backgroundBridge: AiTaskBackgroundBridge(enabled: false),
+      l10nResolver: () => AppLocalizationsZh(),
+      providerLabelResolver: (_) async => '本机 · Qwen3.5 2B',
+      now: () => clock,
+    );
+    addTearDown(racedService.dispose);
+
+    engine.onImage = (_) async => [
+          BillInfo(
+            amount: -4.00,
+            type: BillType.expense,
+            category: '餐饮',
+            account: '微信零钱',
+            time: clock,
+            note: '冷启动自动截图',
+          ),
+        ];
+
+    // 预先制造一个真正的孤儿目录，验证正常孤儿清理仍然生效
+    final orphanDir = Directory('${tempRoot.path}/ai_tasks/real-orphan');
+    await orphanDir.create(recursive: true);
+    await File('${orphanDir.path}/stale.jpg').writeAsString('old');
+
+    final orig = await makeTempFile('shortcut_orig.jpg', 'orig-bytes');
+    final rec = await makeTempFile('shortcut_rec.jpg', 'rec-bytes');
+
+    final enqueueFuture = racedService.enqueueImage(
+      originalFile: orig,
+      recognitionFile: rec,
+      sourceType: AiTaskSourceType.screenshot,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['image', 'ai'],
+      reviewBeforeSave: false,
+      autoAddAttachment: false,
+      keepOriginal: false,
+    );
+
+    // 等待截图文件已落盘但尚未写入 SQLite 时，并发触发冷启动恢复与孤儿清理
+    final stagingTaskId = await gatedStore.imageStaged.future;
+    await racedService.recoverInterruptedOnStartup();
+
+    expect(await orphanDir.exists(), isFalse);
+    expect(
+      await Directory('${tempRoot.path}/ai_tasks/$stagingTaskId').exists(),
+      isTrue,
+    );
+
+    // 放行入库与执行，任务应正常自动入账而非报“原始图片或录音文件已不存在”
+    gatedStore.allowStageReturn.complete();
+    final taskId = await enqueueFuture;
+    final done = await racedService.waitForTask(taskId);
+    expect(done, isNotNull);
+    expect(done!.task.status, AiTaskStatus.autoBooked);
+    expect(done.task.errorMessage, isNull);
+
+    final txs = await db.select(db.transactions).get();
+    expect(txs.length, 1);
+    expect(txs.first.note, '冷启动自动截图');
+  });
+
+  test('cleanupOrphanDirs 在列完目录后再解析受保护集合，避免快照过期误删新目录', () async {
+    final orphanDir = Directory('${tempRoot.path}/ai_tasks/orphan-1');
+    final freshDir = Directory('${tempRoot.path}/ai_tasks/fresh-1');
+    final lateDir = Directory('${tempRoot.path}/ai_tasks/created-during-resolve');
+    await orphanDir.create(recursive: true);
+    await freshDir.create(recursive: true);
+
+    await mediaStore.cleanupOrphanDirs(
+      const <String>{},
+      resolveProtectedTaskIds: () async {
+        // 模拟枚举完成后并发新建的目录（即便不在返回集合里，也不应被本次清理误删）
+        await lateDir.create(recursive: true);
+        return {'fresh-1'};
+      },
+    );
+
+    expect(await orphanDir.exists(), isFalse);
+    expect(await freshDir.exists(), isTrue);
+    expect(await lateDir.exists(), isTrue);
+  });
+
+  test('冷启动恢复不重置当前进程已启动并正在执行的 running 任务', () async {
+    final inferStarted = Completer<void>();
+    final allowInferFinish = Completer<void>();
+    engine.onImage = (_) async {
+      if (!inferStarted.isCompleted) inferStarted.complete();
+      await allowInferFinish.future;
+      return [
+        BillInfo(
+          amount: -15.00,
+          type: BillType.expense,
+          category: '餐饮',
+          account: '微信零钱',
+          time: clock,
+          note: '冷启动进行中任务',
+        ),
+      ];
+    };
+    engine.onText = (_) async => [
+          BillInfo(
+            amount: -9.00,
+            type: BillType.expense,
+            category: '餐饮',
+            time: clock,
+            note: '上次残留中断任务',
+          ),
+        ];
+
+    // 插入一条上次进程残留的 running 任务
+    const staleRunningId = 'prev-crashed-running';
+    await db.into(db.aiRecognitionTasks).insert(
+          AiRecognitionTasksCompanion.insert(
+            id: staleRunningId,
+            sourceType: AiTaskSourceType.shortcutText,
+            status: AiTaskStatus.running,
+            landingMode: AiTaskLandingMode.review,
+            targetLedgerId: ledgerId,
+            rawText: const Value('奶茶9元'),
+          ),
+        );
+
+    final img = await makeTempFile('cold_running.jpg', 'img-bytes');
+    final liveTaskId = await service.enqueueImage(
+      originalFile: img,
+      sourceType: AiTaskSourceType.screenshot,
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['image', 'ai'],
+      reviewBeforeSave: false,
+      autoAddAttachment: false,
+      keepOriginal: false,
+    );
+
+    await inferStarted.future;
+    await service.recoverInterruptedOnStartup();
+
+    final liveMid = await service.getTaskWithDrafts(liveTaskId);
+    expect(liveMid!.task.status, AiTaskStatus.running);
+    expect(liveMid.task.retryCount, 0);
+
+    final staleMid = await service.getTaskWithDrafts(staleRunningId);
+    expect(staleMid!.task.status, AiTaskStatus.queued);
+    expect(staleMid.task.retryCount, 1);
+
+    allowInferFinish.complete();
+    final liveDone = await service.waitForTask(liveTaskId);
+    final staleDone = await service.waitForTask(staleRunningId);
+    expect(liveDone!.task.status, AiTaskStatus.autoBooked);
+    expect(liveDone.task.retryCount, 0);
+    expect(staleDone!.task.status, AiTaskStatus.pendingReview);
   });
 }

@@ -176,6 +176,13 @@ void main() {
     await next(t);
   }
 
+  Future<void> confirmAccountCurrencies(WidgetTester t) async {
+    expect(find.text(l.importAccountCurrencyPreview), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, l.importStartImport).last);
+    await flush(t, cycles: 20);
+    await t.pump(const Duration(seconds: 6));
+  }
+
   for (final brightness in Brightness.values) {
     scenario('纯导入组件320与1.4字号长文本无溢出 $brightness', (t) async {
       t.view.physicalSize = const Size(320, 568);
@@ -420,6 +427,98 @@ void main() {
     await t.pumpAndSettle();
     expect(await db.select(db.transactions).get(), isEmpty);
   });
+
+  scenario('繁体交易類型为收入时保留金额、分类和标签', (t) async {
+    await chooseAndConfirm(t,
+        csv: '時間,交易類型,金額,分類,標籤,備註\n'
+            '2026-10-21,收入,128,QA 工资,稿費,工资');
+    await t.tap(find.text(l.importStartImport));
+    await flush(t);
+    await confirmAccountCurrencies(t);
+
+    final tx = (await db.select(db.transactions).get()).single;
+    expect((tx.type, tx.amount, tx.categoryId), ('income', 128.0, 10));
+    expect((await repo.getTagsForTransaction(tx.id)).single.name, '稿費');
+  });
+
+  scenario('收支和转账混合时，单数 Tag 保留旧表的收支分类', (t) async {
+    await chooseAndConfirm(t,
+        csv: 'Date,Type,Amount,Account,From Account,To Account,Tag,Note\n'
+            '2026-10-20,transfer,50,,QA 现金,QA 卡,,转账\n'
+            '2026-10-21,expense,32.5,QA 现金,,,QA 餐饮,午饭\n'
+            '2026-10-22,income,128,QA 卡,,,QA 工资,工资');
+    final categories = t.widgetList<BeeImportMappingField<int?>>(
+        find.byType(BeeImportMappingField<int?>));
+    expect(categories.map((field) => field.value), unorderedEquals([9, 10]));
+    await t.tap(find.text(l.importStartImport));
+    await flush(t);
+    await confirmAccountCurrencies(t);
+
+    final transactions = await db.select(db.transactions).get();
+    expect(transactions.map((tx) => (tx.type, tx.categoryId)),
+        unorderedEquals([('transfer', null), ('expense', 9), ('income', 10)]));
+    expect(await repo.getAllTags(), isEmpty);
+  });
+
+  scenario('纯转账表的单数 Tag 直接关联到转账交易', (t) async {
+    await chooseAndConfirm(t,
+        csv: 'Date,Type,Amount,From Account,To Account,Tag,Note\n'
+            '2026-10-20,transfer,50,QA 现金,QA 卡,调拨,转账');
+    await confirmAccountCurrencies(t);
+
+    final tx = (await db.select(db.transactions).get()).single;
+    expect(tx.type, 'transfer');
+    expect(tx.categoryId, isNull);
+    expect((await repo.getTagsForTransaction(tx.id)).single.name, '调拨');
+  });
+
+  for (final (label, csv) in [
+    (
+      'Tag 在分类前',
+      'Time,Type,Amount,Tag,Category,Note\n'
+          '2026-10-20,expense,32.5,"差旅,报销,差旅",QA 餐饮,午饭'
+    ),
+    (
+      'Tag 在分类后',
+      'Time,Type,Amount,Category,TAG,Note\n'
+          '2026-10-20,expense,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+    (
+      '旧表的 Category 整列空白，Tag 和 Tags 分别保存分类和标签',
+      'Date,Type,Amount,Tag,Category,Tags,Note\n'
+          '2026-10-20,expense,32.5,QA 餐饮, ,"差旅,报销,差旅",午饭'
+    ),
+    (
+      '旧表省略类型列，同时有转入账户、Tag 和 Tags',
+      '日期,金额,账户,转入账户,Tag,Tags,备注\n'
+          '2026-10-20,32.5,QA 现金,,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+    (
+      '繁体表头',
+      '時間,類型,金額,分類,標籤,備註\n'
+          '2026-10-20,支出,32.5,QA 餐饮,"差旅,报销,差旅",午饭'
+    ),
+  ]) {
+    scenario('外部账单 $label 可分别匹配分类和标签并关联已有标签', (t) async {
+      final existing = await repo.createTag(name: '差旅');
+      await chooseAndConfirm(t, csv: csv);
+      expect(
+          find.byKey(const ValueKey('import-category-QA 餐饮')), findsOneWidget);
+      await t.tap(find.text(l.importStartImport));
+      await flush(t);
+      await confirmAccountCurrencies(t);
+
+      final tx = (await db.select(db.transactions).get()).single;
+      expect(tx.type, 'expense');
+      expect(tx.categoryId, 9);
+      expect(tx.amount, 32.5);
+      expect(tx.note, '午饭');
+      final tags = await repo.getTagsForTransaction(tx.id);
+      expect(tags.map((tag) => tag.name), unorderedEquals(['差旅', '报销']));
+      expect(tags.singleWhere((tag) => tag.name == '差旅').id, existing);
+      expect(await db.select(db.transactionTags).get(), hasLength(2));
+    });
+  }
 
   scenario('真实本地服务写入金额、币种、子分类、账户、备注、标签及附件名', (t) async {
     await chooseAndConfirm(t);

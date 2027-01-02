@@ -39,8 +39,10 @@ class AIProviderManager {
   static final _chatRequestScope = Object();
 
   static AIServiceProviderConfig get onDeviceConfig =>
-      AIServiceProviderConfig.onDevice(OnDeviceModel.displayName,
-          vision: OnDeviceModel.visionProjector.supported,
+      AIServiceProviderConfig.onDevice(OnDeviceModel.shared.name,
+          additionalModels:
+              OnDeviceModel.models.skip(1).map((model) => model.name),
+          vision: OnDeviceModel.shared.projector?.supported == true,
           audioModel: OnDeviceModel.speechModel.supported
               ? OnDeviceModel.speechDisplayName
               : '');
@@ -75,12 +77,32 @@ class AIProviderManager {
     return (await SharedPreferences.getInstance()).getBool(key) ?? false;
   }
 
-  static Future<bool> isOnDeviceReady(AICapabilityType type) => switch (type) {
-        AICapabilityType.chat => OnDeviceModel.shared.ready(),
-        AICapabilityType.text => OnDeviceModel.shared.ready(),
-        AICapabilityType.vision => OnDeviceModel.visionReady(),
-        AICapabilityType.speech => OnDeviceModel.speechModel.ready(),
-      };
+  // 旧版本只保存本机覆写开关，缺少模型 ID 时继续使用原构建的默认模型。
+  static String _deviceModelId(
+      SharedPreferences prefs, AICapabilityType scene) {
+    if (scene == AICapabilityType.speech) {
+      return OnDeviceModel.speechDisplayName;
+    }
+    return prefs.getString(_modelKey(scene)) ?? OnDeviceModel.shared.name;
+  }
+
+  static String _modelKey(AICapabilityType scene) =>
+      'ai_${scene.name}_on_device_model_v1';
+
+  static Future<bool> isOnDeviceReady(AICapabilityType type,
+      {String? modelId}) async {
+    if (type == AICapabilityType.speech) {
+      return (modelId == null || modelId == OnDeviceModel.speechDisplayName) &&
+          await OnDeviceModel.speechModel.ready();
+    }
+    final id =
+        modelId ?? _deviceModelId(await SharedPreferences.getInstance(), type);
+    final model = OnDeviceModel.find(id);
+    if (model == null) return false;
+    return type == AICapabilityType.vision
+        ? model.visionReady()
+        : model.ready();
+  }
 
   /// Idempotent one-time upgrade migration from 3-capability binding
   /// (`text`/`vision`/`speech`) to 4-scene binding
@@ -118,6 +140,10 @@ class AIProviderManager {
 
     if (prefs.getBool(_keyOnDeviceText) == true &&
         !prefs.containsKey(_keyOnDeviceChat)) {
+      final model = prefs.getString(_modelKey(AICapabilityType.text));
+      if (model != null) {
+        await prefs.setString(_modelKey(AICapabilityType.chat), model);
+      }
       await prefs.setBool(_keyOnDeviceChat, true);
     }
 
@@ -795,7 +821,7 @@ class AIProviderManager {
 
   /// 设置单个场景的服务商和具体模型。
   ///
-  /// 选择本机模型时仅更新本机覆写标记，不覆盖云端绑定、不触发 `onConfigChanged`；
+  /// 选择本机模型时仅保存本机模型 ID 和覆写开关，不覆盖云端绑定、不触发 `onConfigChanged`；
   /// 选择云端模型时更新云端绑定并清除该场景的本机覆写标记。
   static Future<void> setSceneSelection(
     AICapabilityType scene, {
@@ -806,11 +832,17 @@ class AIProviderManager {
     final key = _onDeviceBindingKey(scene);
 
     if (providerId == AIServiceProviderConfig.onDeviceId) {
-      if (!await isOnDeviceReady(scene)) {
+      final prefs = await SharedPreferences.getInstance();
+      final selected = modelId ?? _deviceModelId(prefs, scene);
+      if (!await isOnDeviceReady(scene, modelId: selected)) {
         throw LocalInferenceError.modelUnavailable;
       }
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setBool(key, true)) {
+      if (scene != AICapabilityType.speech &&
+          !await prefs.setString(_modelKey(scene), selected)) {
+        await prefs.reload();
+        throw StateError('Could not save the on-device model');
+      }
+      if (prefs.getBool(key) != true && !await prefs.setBool(key, true)) {
         await prefs.reload();
         throw StateError('Could not save the on-device binding');
       }
@@ -846,32 +878,20 @@ class AIProviderManager {
     await ensureChatSceneMigrated();
     final binding = await getCapabilityBinding();
     final prefs = await SharedPreferences.getInstance();
-    final chatOnDevice = prefs.getBool(_keyOnDeviceChat) == true;
-    final textOnDevice = prefs.getBool(_keyOnDeviceText) == true;
-    final visionOnDevice = prefs.getBool(_keyOnDeviceVision) == true;
-    final speechOnDevice = prefs.getBool(_keyOnDeviceSpeech) == true;
-
-    return binding.copyWith(
-      chatProviderId: chatOnDevice
-          ? AIServiceProviderConfig.onDeviceId
-          : binding.providerIdFor(AICapabilityType.chat),
-      chatModelId: chatOnDevice
-          ? null
-          : binding.modelIdFor(AICapabilityType.chat),
-      clearChatModelId: chatOnDevice,
-      textProviderId: textOnDevice
-          ? AIServiceProviderConfig.onDeviceId
-          : binding.textProviderId,
-      clearTextModelId: textOnDevice,
-      visionProviderId: visionOnDevice
-          ? AIServiceProviderConfig.onDeviceId
-          : binding.visionProviderId,
-      clearVisionModelId: visionOnDevice,
-      speechProviderId: speechOnDevice
-          ? AIServiceProviderConfig.onDeviceId
-          : binding.speechProviderId,
-      clearSpeechModelId: speechOnDevice,
+    // 先保留旧版聊天对文字场景的回退，再独立应用各场景的本机选择。
+    var effective = binding.copyWith(
+      chatProviderId: binding.providerIdFor(AICapabilityType.chat),
+      chatModelId: binding.modelIdFor(AICapabilityType.chat),
+      clearChatModelId: binding.modelIdFor(AICapabilityType.chat) == null,
     );
+    for (final scene in AICapabilityType.values) {
+      if (prefs.getBool(_onDeviceBindingKey(scene)) == true) {
+        effective = effective.withSceneSelection(scene,
+            providerId: AIServiceProviderConfig.onDeviceId,
+            modelId: _deviceModelId(prefs, scene));
+      }
+    }
+    return effective;
   }
 
   /// 解析单个场景的完整服务商与模型选择快照。
@@ -904,13 +924,10 @@ class AIProviderManager {
 
     await ensureChatSceneMigrated();
 
-    if (await isOnDeviceSelected(scene)) {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_onDeviceBindingKey(scene)) == true) {
       final cfg = onDeviceConfig;
-      final modelId = switch (scene) {
-        AICapabilityType.chat || AICapabilityType.text => cfg.textModel,
-        AICapabilityType.vision => cfg.visionModel,
-        AICapabilityType.speech => cfg.audioModel,
-      };
+      final modelId = _deviceModelId(prefs, scene);
       return ResolvedAIModelSelection(
         scene: scene,
         provider: cfg,
@@ -970,7 +987,9 @@ class AIProviderManager {
   static Future<bool> isSceneConfigured(AICapabilityType scene) async {
     final selection = await resolveSceneSelection(scene);
     if (selection == null || selection.isLegacyUnavailable) return false;
-    if (selection.isOnDevice) return isOnDeviceReady(scene);
+    if (selection.isOnDevice) {
+      return isOnDeviceReady(scene, modelId: selection.modelId);
+    }
     return selection.isValid;
   }
 
@@ -1022,8 +1041,8 @@ class AIProviderManager {
     final glmTextModel = prefs.getString('ai_glm_model') ?? 'glm-4-flash';
     final glmVisionModel =
         prefs.getString('ai_glm_vision_model') ?? 'glm-4v-flash';
-    final glmAudioModel =
-        prefs.getString('ai_glm_audio_model') ?? 'glm-4-voice';
+    final glmAudioModel = prefs.getString(AIConstants.keyGlmAudioModel) ??
+        AIConstants.defaultGlmAudioModel;
 
     logger.info(_tag, '迁移智谱配置: apiKey=${glmApiKey.isNotEmpty ? "已配置" : "未配置"}');
 

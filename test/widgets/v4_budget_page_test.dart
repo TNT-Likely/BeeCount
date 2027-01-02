@@ -498,6 +498,32 @@ void main() {
     await close(t);
   });
   for (final shared in [false, true]) {
+    testWidgets('仅有分类预算时显示原用量并遵守编辑权限 shared=$shared', (t) async {
+      // 模拟云端只同步了分类预算，直接删除总预算行以避开主动删除的级联。
+      await db.customStatement('DELETE FROM budgets WHERE id = ?', [total]);
+      if (shared) {
+        await db.customStatement(
+            "UPDATE ledgers SET is_shared=1,my_role='editor' WHERE id=1");
+      }
+      await open(t, target: find.byType(BeeBudgetCategoryRow));
+      final row =
+          t.widget<BeeBudgetCategoryRow>(find.byType(BeeBudgetCategoryRow));
+      expect(row.amounts, '\$215 / \$100');
+      expect(find.byType(BeeBudgetOverview), findsNothing);
+      expect(find.text(l(t).budgetEmptyHint), findsNothing);
+      expect(find.text(l(t).budgetReserveToggle), findsNothing);
+      if (shared) {
+        expect(row.onTap, isNull);
+        expect(find.byTooltip(l(t).commonAdd), findsNothing);
+      } else {
+        expect(find.byTooltip(l(t).commonAdd), findsOneWidget);
+        await t.tap(find.byType(BeeBudgetCategoryRow));
+        await ready(t, find.byType(BudgetEditPage));
+        expect(t.widget<BudgetEditPage>(find.byType(BudgetEditPage)).budget!.id,
+            category);
+      }
+      await close(t);
+    });
     testWidgets('原空预算 shared=$shared 保留原所有者新增权限与路由', (t) async {
       await repo.deleteBudget(total);
       if (shared) {

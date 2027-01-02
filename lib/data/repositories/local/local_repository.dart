@@ -3180,7 +3180,7 @@ class LocalRepository extends BaseRepository {
     String period = 'monthly',
     int startDay = 1,
   }) async {
-    final id = await _budgetRepo.createBudget(
+    final result = await _budgetRepo.createOrRestoreBudget(
       ledgerId: ledgerId,
       type: type,
       categoryId: categoryId,
@@ -3188,6 +3188,7 @@ class LocalRepository extends BaseRepository {
       period: period,
       startDay: startDay,
     );
+    final id = result.id;
     if (changeTracker != null) {
       final row = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
           .getSingleOrNull();
@@ -3197,7 +3198,7 @@ class LocalRepository extends BaseRepository {
           entityId: id,
           entitySyncId: row!.syncId!,
           ledgerId: ledgerId,
-          action: 'create',
+          action: result.restored ? 'update' : 'create',
         );
       }
     }
@@ -3233,13 +3234,24 @@ class LocalRepository extends BaseRepository {
   }
 
   @override
-  Future<void> deleteBudget(int id) async {
+  Future<void> deleteBudget(int id) =>
+      db.transaction(() => _deleteBudget(id));
+
+  Future<void> _deleteBudget(int id) async {
     // 先拿到要删的行(syncId / ledgerId),再走仓库的级联删除。删总预算会连同
     // 带所有分类预算一起清;这里需要为每条挂掉的 budget 登记一条 delete change,
     // 否则对端的总预算删不掉。
     final target = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
         .getSingleOrNull();
     if (target == null) return;
+
+    if (target.type == 'category' &&
+        target.categoryId != null &&
+        await _budgetRepo.hasHiddenCategoryBudgets(target)) {
+      // 同步停用当前项，既不批量删除历史记录，也不让旧金额重新生效。
+      await updateBudget(id, enabled: false);
+      return;
+    }
 
     List<Budget> toRecord = [target];
     if (target.type == 'total') {

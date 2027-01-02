@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/system/logger_service.dart';
 import 'ai_domestic_compliance.dart';
 import 'ai_provider_config.dart';
+import 'ai_provider_headers.dart';
 import 'ai_provider_templates.dart';
 
 /// Typed failure categories for remote model catalog discovery.
@@ -316,8 +317,7 @@ class AIModelDiscoveryService {
     final endpoint = '$normalizedBaseUrl/models';
     final headers = <String, dynamic>{
       'Accept': 'application/json',
-      if (config.apiKey.trim().isNotEmpty)
-        'Authorization': 'Bearer ${config.apiKey.trim()}',
+      ...config.requestHeaders(),
     };
 
     final ownsDio = dioOverride == null;

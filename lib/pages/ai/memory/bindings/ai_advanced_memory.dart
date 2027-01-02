@@ -107,7 +107,8 @@ class _MemoryState extends ConsumerState<AIAdvancedMemoryControls> {
           child: memories == null && _error == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(17, 16, 17, 28),
+                  padding: EdgeInsets.fromLTRB(
+                      17, 16, 17, 28 + MediaQuery.paddingOf(context).bottom),
                   children: [
                       BeeAIAdvancedNotice(
                           text: l.agentMemoryIntro,
