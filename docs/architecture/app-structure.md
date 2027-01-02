@@ -21,6 +21,19 @@
 - 页面优先订阅已有 Provider，或补只读投影。新财务操作复用受保护的公开入口，缺失时先在仓储补齐原子能力。页面不得新增事务、直接写表、拿原始子仓储或强转 `LocalRepository`。读快照的一致性由查询实现保证。
 - 以批量改备注的迁移为例，搜索页管理选择和确认，Provider 提供操作，`recording` 规定整批成功或失败，现有仓储用同一事务提交备注和必要的待推记录。第二笔登记失败时，第一笔也必须回滚。业务校验仍遵循 [记账约定](recording-flow.md)。
 
+## 已迁移的操作
+
+### 搜索页批量改备注
+
+| 职责 | 代码和边界 |
+|---|---|
+| 选择与确认 | [搜索页](../../lib/pages/transaction/search_page.dart)保存这次选中的 ID。取消不写，确认时校验选中的账本和仓储仍属于当前页面。提交后按原作用域刷新并唤醒同步，页面离开只影响提示与选择状态 |
+| 取得操作 | [Provider](../../lib/providers/recording/change_notes_provider.dart)观察当前仓储，由[装配函数](../../lib/app/composition/recording.dart)只取备注写入能力。切换仓储重新装配，缺少实现时拒绝，不回退到默认数据库 |
+| 输入和结果 | 通过 [recording.dart](../../lib/modules/recording/recording.dart) 公开 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)。一次去重、保留顺序、空集合不访问数据库。提交空白代表清空，整批完成才返回笔数 |
+| 提交和追踪 | [窄接口](../../lib/data/repositories/transaction_note_writer.dart)只接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_transaction_writes.dart)先检查权限、全部归属与必要同步身份，再分块更新。开启追踪时在同一外层事务内按选择顺序[登记备注变更](../../lib/cloud/sync/change_tracker.dart)，只声明 `note`，保留其他端改动的金额 |
+
+旧的 `TransactionBatchBinding.replaceNotes` 只转发给同一个用例，供目标分支原有财务测试验证候选实现。当前测试和页面都已迁走，等基准分支也切到新入口后即可删除转发。分类、标签保留原事务和快照校验。每次迁移都应像[本例的测试](../../tool/financial/README.md)一样，先固定行为，再迁移调用，并用反例防止重新引入旧写法。
+
 ## 本地检查
 
 在仓库根目录运行。首次使用或工具依赖变更后先安装独立的 Dart 依赖。对比前更新目标分支引用。
@@ -54,6 +67,7 @@ dart tool/architecture/check.dart origin/main
 | `R06` | AI、Agent 和自动化服务不能直接引入具体记账仓储或直接操作财务表。覆盖预算仓储、表的初始化别名和已识别的表管理器。会话、任务和草稿可以独立存储 |
 | `R08` | App 不得直接引用 `beecount_ui`、`beecount_business_ui` 或 `agentcore` 的 `src/`。CI 同时运行包边界测试 |
 | `R09` | 交易批量写入、删除、更新及 `importData`、`importTransactions`、`importAccounts` 等导入入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
+| `R11` | 已迁移的批量备注操作只经 `changeNotesProvider` 提交。页面不得再调用旧批量方法、直接调用窄接口或用 `updateTransactionFields` 写备注 |
 | `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

@@ -21,7 +21,8 @@ const requiredBlocks = {
   'R06',
   'R07',
   'R08',
-  'R09'
+  'R09',
+  'R11',
 };
 final verifiedBlocks = <String>{};
 
@@ -276,6 +277,7 @@ void main() {
   }, []);
   _databaseScopeCases(page);
   _writeBoundaryCases();
+  _noteEntryCases();
   _writeRegressionCases(page);
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
@@ -771,4 +773,38 @@ void _writeRegressionCases(String page) {
         {page: source.replaceFirst('edit', 'create')}, ['R04'],
         removed: 1);
   }
+}
+
+void _noteEntryCases() {
+  const page = 'lib/pages/transaction/search_page.dart';
+  const args = 'ledgerId: id, transactionIds: ids, note: text';
+  const current = 'void f() {ref.read(changeNotesProvider)($args);}';
+  const old = 'void f() {binding.replaceNotes($args);}';
+  check('搜索页调用公开操作', {}, {page: current}, []);
+  check('切回旧备注入口', {page: current}, {page: old}, ['R11']);
+  check('移除旧调用', {page: old}, {page: current}, [], removed: 1);
+  check('将旧方法保存成回调', {}, {page: 'final save = binding.replaceNotes;'}, ['R11']);
+  check('页面绕过用例调用存储', {}, {
+    page: 'void f() { repo.transactionNotes.replaceNotesAtomically($args); }'
+  }, [
+    'R11'
+  ]);
+  for (final flag in ['true', 'enabled']) {
+    check('旧字段入口写备注 $flag', {}, {
+      page:
+          'void save() {repo.updateTransactionFields(id: id, writeNote: $flag);}'
+    }, [
+      'R11'
+    ]);
+  }
+  check('保留分类操作和无关的同名方法', {}, {
+    page: '''void save() {
+      repo.updateTransactionFields(id: id, writeCategory: true, writeNote: false);
+      editor.replaceNotes(selection);
+    }''',
+  }, []);
+  check('模块可以调用窄接口', {}, {
+    'lib/modules/recording/application/change_notes.dart':
+        'void f() {writer.replaceNotesAtomically($args);}'
+  }, []);
 }

@@ -20,6 +20,7 @@ const guidance = {
   'R08': '使用展示包和通用 SDK 的公开入口，不直接依赖 src 下的文件。',
   'R09': '用户写入保留待推登记。远端回放和完整恢复使用各自的受控入口。',
   'R09?': '核实 recordChanges 的来源，确保用户写入时不会丢失待推登记。',
+  'R11': '批量改备注通过 changeNotesProvider 提交，页面不能再调用旧绑定、窄接口或自行逐笔写备注。',
   'PART': 'part 与主库应在同一层，避免用分文件绕过依赖限制。',
 };
 
@@ -484,6 +485,37 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       }
     }
     super.visitMethodInvocation(node);
+  }
+
+  // 只收紧已经迁移的备注操作。分类、标签仍使用原来的受保护路径。
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    if (!_collecting && _page(file) && node.isQualified) {
+      final name = node.name;
+      final call = node.parent;
+      if (name == 'replaceNotesAtomically' || name == 'replaceNotes') {
+        // 普通编辑器也可能有 replaceNotes(text)。调用时要匹配批量签名。
+        final batch = call is MethodInvocation
+            ? call.argumentList.arguments
+                .whereType<NamedExpression>()
+                .any((arg) => arg.name.label.name == 'transactionIds')
+            : file.startsWith('lib/pages/transaction/');
+        if (batch || name == 'replaceNotesAtomically') {
+          _report(node, 'R11', name, node.offset);
+        }
+      } else if (name == 'updateTransactionFields' &&
+          call is MethodInvocation) {
+        for (final arg
+            in call.argumentList.arguments.whereType<NamedExpression>()) {
+          if (arg.name.label.name != 'writeNote') continue;
+          final flag = arg.expression.unParenthesized;
+          if (flag is BooleanLiteral && !flag.value) continue;
+          _report(
+              node, 'R11', '$name(writeNote: ${flag.toSource()})', node.offset);
+        }
+      }
+    }
+    super.visitSimpleIdentifier(node);
   }
 
   @override
