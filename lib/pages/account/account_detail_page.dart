@@ -9,6 +9,7 @@ import 'detail/bindings/account_detail.dart';
 import 'detail/controllers/account_detail_controller.dart';
 import 'detail/widgets/account_detail_sections.dart';
 import 'detail/widgets/account_reconcile_sheet.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/resources/widgets/detail_period_controls.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import '../shared/transactions/bindings/transaction_tile.dart';
@@ -34,9 +35,19 @@ class AccountDetailPage extends ConsumerStatefulWidget {
     super.key,
     required this.account,
     this.initialExpandStatement = false,
+    this.embedded = false,
+    this.showBackButton = true,
+    this.onClose,
   });
   final db.Account account;
   final bool initialExpandStatement;
+
+  /// True when hosted inside the Assets dual-pane (or narrowed-from-dual-pane)
+  /// container; omits nested [V4PageScaffold] and notifies [onClose] instead of
+  /// popping the outer route.
+  final bool embedded;
+  final bool showBackButton;
+  final VoidCallback? onClose;
   @override
   ConsumerState<AccountDetailPage> createState() => _AccountDetailPageState();
 }
@@ -101,11 +112,16 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                       ? money(v.abs())
                       : money(v));
               final legacyNotice = c.legacyNotice;
-              return V4PageScaffold(
-                  body: Column(children: [
+              final showBack = widget.showBackButton &&
+                  !ParallelWorkspaceScope.shouldHideBackButton(context);
+              final content = Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
-                    leading: const BackButton(),
+                    onBack: !showBack
+                        ? null
+                        : widget.embedded && widget.onClose != null
+                            ? widget.onClose
+                            : () => Navigator.maybePop(context),
                     actions: [
                       BeeIconButton(
                           label: l.commonMore,
@@ -456,7 +472,9 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                           const Divider(height: 1, indent: 46)
                                       ]));
                                 }))
-              ]));
+              ]);
+              if (widget.embedded) return content;
+              return V4PageScaffold(body: content);
             }));
   }
 }

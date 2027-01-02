@@ -27,6 +27,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../services/attachment_service.dart';
 import '../../../../utils/month_range.dart';
 import '../../../shared/transactions/bindings/transaction_list_metadata.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 import '../../../../models/home_transaction_preview.dart';
 
 /// 可复用的交易列表组件
@@ -152,6 +153,48 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
   bool _showingTransactionActions = false;
 
+  bool _isInPrimaryPane() {
+    final scope = ParallelWorkspaceScope.readOf(context);
+    return scope != null &&
+        scope.isParallel &&
+        scope.paneRole == ParallelPaneRole.primary;
+  }
+
+  void _clearParallelSelectionIfPrimary() {
+    if (_isInPrimaryPane()) {
+      ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+    }
+  }
+
+  Future<void> _openTransactionDetail(Transaction transaction) async {
+    switchToStreamMode();
+    final isPrimary = _isInPrimaryPane();
+    if (isPrimary) {
+      ref.read(parallelSelectedTransactionIdProvider.notifier).state =
+          transaction.id;
+    }
+    await ParallelWorkspaceScope.openDetail<void>(
+      context,
+      (_) => TransactionDetailPage(
+        transactionId: transaction.id,
+        ledgerId: transaction.ledgerId,
+      ),
+      selectionKey: 'tx:${transaction.id}',
+    );
+    if (isPrimary && mounted) {
+      final scope = ParallelWorkspaceScope.readOf(context);
+      final rightNav = scope?.controller
+          .secondaryNavigatorKeys[scope.controller.activeTabIndex].currentState;
+      if (scope != null &&
+          scope.isParallel &&
+          rightNav != null &&
+          !rightNav.canPop() &&
+          ref.read(parallelSelectedTransactionIdProvider) == transaction.id) {
+        ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
+      }
+    }
+  }
+
   Future<void> _showTransactionActions(
     Transaction transaction,
     BuildContext rowContext,
@@ -161,13 +204,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
     try {
       final action = await _pickTransactionAction(transaction, rowContext);
       if (action == 'detail' && mounted) {
-        switchToStreamMode();
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => TransactionDetailPage(
-                transactionId: transaction.id,
-                ledgerId: transaction.ledgerId)));
+        await _openTransactionDetail(transaction);
       } else if (action == 'copy' && mounted) {
         switchToStreamMode();
+        _clearParallelSelectionIfPrimary();
         await TransactionEditUtils.copyTransaction(context, ref, transaction);
       } else if (action == 'move' && mounted) {
         switchToStreamMode();
@@ -454,6 +494,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
 
   @override
   Widget build(BuildContext context) {
+    final isPrimaryPane = ParallelWorkspaceScope.isPrimaryPaneOf(context);
+    final selectedTxId = isPrimaryPane
+        ? ref.watch(parallelSelectedTransactionIdProvider)
+        : null;
     ref.watch(transactionMoveAvailableProvider);
     // A relationship refresh is one snapshot, never two independent paints.
     final tagVersion = ref.watch(tagListRefreshProvider);
@@ -621,23 +665,36 @@ class TransactionListState extends ConsumerState<TransactionList> {
               if (isTransfer) toAccountName = it.toAccount?.name;
             }
 
+            final isSelected = isPrimaryPane && selectedTxId == it.t.id;
+            final baseColor = widget.flatSurface
+                ? Colors.transparent
+                : BeeCardTheme.of(context).surface;
+            final itemColor = isSelected
+                ? (widget.flatSurface
+                    ? parallelSelectedTileColor(context)
+                    : Color.alphaBlend(
+                        parallelSelectedTileColor(context),
+                        baseColor,
+                      ))
+                : baseColor;
+
             return Container(
               key: Key('tx-${it.t.id}-$index'),
               margin: widget.flatSurface
                   ? EdgeInsets.zero
                   : const EdgeInsets.symmetric(horizontal: 17),
               decoration: BoxDecoration(
-                  color: widget.flatSurface
-                      ? Colors.transparent
-                      : BeeCardTheme.of(context).surface,
-                  borderRadius: BorderRadius.vertical(
-                      top: !widget.flatSurface &&
-                              allItemsInDay.first.t.id == it.t.id
-                          ? const Radius.circular(22)
-                          : Radius.zero,
-                      bottom: !widget.flatSurface && isLastInGroup
-                          ? const Radius.circular(22)
-                          : Radius.zero)),
+                  color: itemColor,
+                  borderRadius: widget.flatSurface && isSelected
+                      ? BorderRadius.circular(12)
+                      : BorderRadius.vertical(
+                          top: !widget.flatSurface &&
+                                  allItemsInDay.first.t.id == it.t.id
+                              ? const Radius.circular(22)
+                              : Radius.zero,
+                          bottom: !widget.flatSurface && isLastInGroup
+                              ? const Radius.circular(22)
+                              : Radius.zero)),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
@@ -668,6 +725,15 @@ class TransactionListState extends ConsumerState<TransactionList> {
                           await repo.deleteTransaction(it.t.id);
 
                           if (!context.mounted) return;
+                          if (isPrimaryPane &&
+                              ref.read(parallelSelectedTransactionIdProvider) ==
+                                  it.t.id) {
+                            ref
+                                .read(parallelSelectedTransactionIdProvider
+                                    .notifier)
+                                .state = null;
+                            ParallelWorkspaceScope.resetDetailToRoot(context);
+                          }
                           final curLedger = ref.read(currentLedgerIdProvider);
                           ref.invalidate(countsForLedgerProvider(curLedger));
                           ref.read(statsRefreshProvider.notifier).state++;
@@ -706,28 +772,31 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         onAttachmentTap: attachmentCount > 0
                             ? () async {
                                 switchToStreamMode(); // 用户交互，切换到 Stream 模式
-                                await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        AttachmentPreviewPage.fromTransaction(
-                                      transactionId: it.t.id,
-                                    ),
+                                _clearParallelSelectionIfPrimary();
+                                await ParallelWorkspaceScope.openDetail<void>(
+                                  context,
+                                  (_) => AttachmentPreviewPage.fromTransaction(
+                                    transactionId: it.t.id,
                                   ),
                                 );
                               }
                             : null,
                         onTagTap: (tagId, tagName) async {
                           switchToStreamMode(); // 用户交互，切换到 Stream 模式
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => TagDetailPage(
-                                tagId: tagId,
-                                tagName: tagName,
-                              ),
+                          _clearParallelSelectionIfPrimary();
+                          await ParallelWorkspaceScope.openDetail<void>(
+                            context,
+                            (_) => TagDetailPage(
+                              tagId: tagId,
+                              tagName: tagName,
                             ),
                           );
                         },
                         onTap: () async {
+                          if (isPrimaryPane) {
+                            await _openTransactionDetail(it.t);
+                            return;
+                          }
                           switchToStreamMode(); // 用户交互，切换到 Stream 模式
                           await TransactionEditUtils.editTransaction(
                             context,
@@ -741,12 +810,12 @@ class TransactionListState extends ConsumerState<TransactionList> {
                         onCategoryTap: !isTransfer && it.category?.id != null
                             ? () async {
                                 switchToStreamMode(); // 用户交互，切换到 Stream 模式
-                                await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => CategoryDetailPage(
-                                      categoryId: it.category!.id,
-                                      categoryName: categoryName,
-                                    ),
+                                _clearParallelSelectionIfPrimary();
+                                await ParallelWorkspaceScope.openDetail<void>(
+                                  context,
+                                  (_) => CategoryDetailPage(
+                                    categoryId: it.category!.id,
+                                    categoryName: categoryName,
                                   ),
                                 );
                               }

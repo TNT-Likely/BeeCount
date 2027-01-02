@@ -185,8 +185,8 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     final l10n = AppLocalizations.of(context);
 
     // 选择分享范围
-    final scope = await showDialog<String>(
-      context: context,
+    final scope = await showBeeDialogRoute<String>(
+      context,
       builder: (context) => BeeDialog(
         title: Text(l10n.categoryShareScopeTitle),
         content: Column(
@@ -266,6 +266,7 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
         await SharePlus.instance.share(ShareParams(
           files: [XFile(outputPath)],
           subject: l10n.categoryShareSubject,
+          sharePositionOrigin: resolveSharePositionOrigin(context),
         ));
       }
     } catch (e) {

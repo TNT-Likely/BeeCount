@@ -3,6 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../utils/share_origin.dart';
+
 class TagLibraryMissingPath implements Exception {}
 
 /// Platform I/O is an App adapter, independent of the controlled tag widgets.
@@ -38,8 +40,11 @@ class TagLibraryFiles {
     if (Platform.isAndroid) {
       return file.path.replaceAll('/storage/emulated/0/', '');
     }
-    await SharePlus.instance
-        .share(ShareParams(files: [XFile(file.path)], subject: subject));
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(file.path)],
+      subject: subject,
+      sharePositionOrigin: resolveSharePositionOrigin(null),
+    ));
     return null;
   }
 }

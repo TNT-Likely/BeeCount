@@ -1,4 +1,6 @@
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,19 +33,68 @@ class MinePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    void open(Widget page) => Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => page));
+    final isParallelPrimary = ParallelWorkspaceScope.isPrimaryPaneOf(context);
+    final selectedMineKey =
+        isParallelPrimary ? ref.watch(parallelSelectedMineKeyProvider) : null;
+    void open(Widget page, {required String key}) {
+      ref.read(parallelSelectedMineKeyProvider.notifier).state = key;
+      if (isParallelPrimary && key == 'appearance') {
+        ParallelWorkspaceScope.resetDetailToRoot(context, tabIndex: 3);
+        return;
+      }
+      final future = ParallelWorkspaceScope.openDetail(
+        context,
+        (_) => page,
+        replaceRoot: true,
+        selectionKey: key,
+      );
+      if (isParallelPrimary) {
+        unawaited(future.whenComplete(() {
+          if (!context.mounted) return;
+          final scope = ParallelWorkspaceScope.readOf(context);
+          final rightNav =
+              scope?.controller.secondaryNavigatorKeys[3].currentState;
+          if (rightNav != null &&
+              !rightNav.canPop() &&
+              ref.read(parallelSelectedMineKeyProvider) == key) {
+            ref.read(parallelSelectedMineKeyProvider.notifier).state =
+                'appearance';
+          }
+        }));
+      }
+    }
+
+    Widget wrapSelected(String? selectionKey, Widget child) {
+      if (!isParallelPrimary ||
+          selectionKey == null ||
+          selectedMineKey != selectionKey) {
+        return child;
+      }
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: parallelSelectedTileColor(context),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child,
+      );
+    }
+
     Widget row(String title, String subtitle, String icon, VoidCallback onTap,
-            {bool highlight = false, Widget? trailing}) =>
-        BeeMenuRow(
-            title: title,
-            subtitle: subtitle,
-            onTap: onTap,
-            trailing: trailing,
-            leading: highlight
-                ? FeatureDot(
-                    anchor: 'personalize', child: BeeLineIcon(icon, size: 19))
-                : BeeLineIcon(icon, size: 19));
+            {bool highlight = false,
+            Widget? trailing,
+            String? selectionKey}) =>
+        wrapSelected(
+            selectionKey,
+            BeeMenuRow(
+                title: title,
+                subtitle: subtitle,
+                onTap: onTap,
+                trailing: trailing,
+                leading: highlight
+                    ? FeatureDot(
+                        anchor: 'personalize',
+                        child: BeeLineIcon(icon, size: 19))
+                    : BeeLineIcon(icon, size: 19)));
     Widget group(String label, List<Widget> rows) =>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
@@ -128,16 +179,13 @@ class MinePage extends ConsumerWidget {
           tone: BeeTone.success,
         );
       }
-      if (trailing == null) {
-        return row(l.smartBilling, l.smartBillingDesc, 'Sparkles',
-            () => open(const SmartBillingPage()));
-      }
-      return BeeMenuRow(
-        title: l.smartBilling,
-        subtitle: l.smartBillingDesc,
-        leading: const BeeLineIcon('Sparkles', size: 19),
+      return row(
+        l.smartBilling,
+        l.smartBillingDesc,
+        'Sparkles',
+        () => open(const SmartBillingPage(), key: 'smart_billing'),
         trailing: trailing,
-        onTap: () => open(const SmartBillingPage()),
+        selectionKey: 'smart_billing',
       );
     }
     // APK 渠道发现新版本时的持久入口；提醒条被关闭后仍然可见。
@@ -150,7 +198,8 @@ class MinePage extends ConsumerWidget {
             BeeIconButton(
                 label: l.commonSettings,
                 icon: const BeeLineIcon('Settings2'),
-                onPressed: () => open(const AppearanceSettingsPage()))
+                onPressed: () =>
+                    open(const AppearanceSettingsPage(), key: 'appearance'))
           ]),
           Expanded(
               child: ListView(
@@ -164,18 +213,30 @@ class MinePage extends ConsumerWidget {
                 group(l.v4MineCloudGroup, [const MineCloudBinding()]),
                 group(l.v4MineFeaturesGroup, [
                   smartBillingRow(),
-                  row(l.dataManagement, l.dataManagementDesc, 'Database',
-                      () => open(const DataManagementPage())),
+                  row(
+                      l.dataManagement,
+                      l.dataManagementDesc,
+                      'Database',
+                      () => open(const DataManagementPage(),
+                          key: 'data_management'),
+                      selectionKey: 'data_management'),
                   row(l.automation, l.automationDesc, 'Clock',
-                      () => open(const AutomationPage())),
-                  row(l.appearanceSettings, l.appearanceSettingsDesc, 'Palette',
-                      () => open(const AppearanceSettingsPage()),
-                      highlight: true)
+                      () => open(const AutomationPage(), key: 'automation'),
+                      selectionKey: 'automation'),
+                  row(
+                      l.appearanceSettings,
+                      l.appearanceSettingsDesc,
+                      'Palette',
+                      () => open(const AppearanceSettingsPage(),
+                          key: 'appearance'),
+                      highlight: true,
+                      selectionKey: 'appearance')
                 ]),
                 group(l.v4MineHelpGroup, [
                   if (pollRow != null) pollRow,
                   row(l.about, l.aboutDesc, 'Info',
-                      () => open(const AboutPage()),
+                      () => open(const AboutPage(), key: 'about'),
+                      selectionKey: 'about',
                       trailing: appUpdate == null
                           ? null
                           : BeeStatusPill(
@@ -187,17 +248,18 @@ class MinePage extends ConsumerWidget {
                                   color: beeToneColor(context, BeeTone.warning)))),
                   row(l.mineHelp, l.mineHelpSubtitle, 'CircleHelp', () async {
                     if (kHelpCenterInApp) {
-                      open(const HelpCenterPage());
+                      open(const HelpCenterPage(), key: 'help');
                     } else {
                       await tryOpenMineUrl(Uri.parse(
                           WebsiteUrls.docs(Localizations.localeOf(context))));
                     }
-                  })
+                  }, selectionKey: 'help')
                 ]),
                 group(l.v4MineSupportGroup, [
                   if (Platform.isIOS)
                     row(l.donationTitle, l.donationEntrySubtitle, 'Heart',
-                        () => open(const DonationPage())),
+                        () => open(const DonationPage(), key: 'donation'),
+                        selectionKey: 'donation'),
                   row(
                       l.mineSupportAuthor,
                       l.mineSupportAuthorSubtitle(stars.toString()),
@@ -207,7 +269,9 @@ class MinePage extends ConsumerWidget {
                       l.annualReportTitle,
                       l.annualReportEntrySubtitle,
                       'ChartNoAxesCombined',
-                      () => open(const AnnualReportPage())),
+                      () =>
+                          open(const AnnualReportPage(), key: 'annual_report'),
+                      selectionKey: 'annual_report'),
                   row(
                       l.mineShareApp,
                       l.mineShareWithFriends,

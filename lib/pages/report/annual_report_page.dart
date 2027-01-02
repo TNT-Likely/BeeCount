@@ -13,6 +13,7 @@ import '../../data/category_rollup.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../utils/month_range.dart';
+import '../../utils/share_origin.dart';
 import 'annual/annual_story_page.dart';
 import 'annual/annual_reminder.dart';
 import 'annual/bindings/annual_poster_projection.dart';
@@ -822,7 +823,7 @@ class _AnnualReportPosterPreviewState
     try {
       await SharePosterService.sharePoster(
         _imageBytes,
-        sharePositionOrigin: anchor,
+        sharePositionOrigin: anchor ?? resolveSharePositionOrigin(context),
       );
     } finally {
       if (mounted) setState(() => _isExporting = false);

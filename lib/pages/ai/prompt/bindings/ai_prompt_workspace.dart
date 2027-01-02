@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../ai/core/prompt_builder.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../utils/share_origin.dart';
 import '../controllers/ai_prompt_controller.dart';
 import '../../../shared/scaffold/widgets/page_scaffold.dart';
 
@@ -47,11 +48,12 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
         tone: BeeTone.success);
   }
 
-  Future<void> share() async {
+  Future<void> share(BuildContext button) async {
     if (c.text.text.isEmpty) return;
     await SharePlus.instance.share(ShareParams(
         text: c.text.text,
-        subject: AppLocalizations.of(context).aiPromptEditTitle));
+        subject: AppLocalizations.of(context).aiPromptEditTitle,
+        sharePositionOrigin: resolveSharePositionOrigin(button)));
   }
 
   Future<void> reset() async {
@@ -108,10 +110,11 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
                   title: l.aiPromptEditTitle,
                   leading: const BackButton(),
                   actions: [
-                    BeeIconButton(
-                        label: l.aiPromptShare,
-                        icon: const BeeLineIcon('Share2'),
-                        onPressed: c.loading ? null : share),
+                    Builder(
+                        builder: (button) => BeeIconButton(
+                            label: l.aiPromptShare,
+                            icon: const BeeLineIcon('Share2'),
+                            onPressed: c.loading ? null : () => share(button))),
                     BeeIconButton(
                         label: l.aiPromptPaste,
                         icon: const BeeLineIcon('ClipboardPlus'),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart' show Category;
 import '../../../../l10n/app_localizations.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 import '../../../transaction/category_detail_page.dart';
 import '../../../../providers.dart';
 import '../../../../utils/category_utils.dart';
@@ -16,9 +17,11 @@ class AnalyticsRanking extends ConsumerStatefulWidget {
       {super.key,
       required this.data,
       required this.scope,
-      required this.month});
+      required this.month,
+      this.type = 'expense'});
   final AnalyticsResult data;
   final String scope;
+  final String type;
   final DateTime month;
   @override
   ConsumerState<AnalyticsRanking> createState() => _AnalyticsRankingState();
@@ -30,7 +33,8 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
-        hide = ref.watch(hideAmountsProvider);
+        hide = ref.watch(hideAmountsProvider),
+        isParallelPrimary = ParallelWorkspaceScope.isPrimaryPaneOf(context);
     String amount(double n) =>
         hide ? '****' : formatMoneyCompact(n, signed: false);
     BeeRankItem item(String id, String name, Category? category, double total,
@@ -81,7 +85,37 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
         for (final e in widget.data.categories)
           for (final s in e.subCategories) s.id: s.name
       };
-      final name = names[categoryId]!;
+      final name = names[categoryId];
+      if (name == null) return;
+      final startDate = widget.scope == 'all' ? null : widget.data.start;
+      final endDate = widget.scope == 'all' ? null : widget.data.end;
+      final periodLabel = widget.scope == 'all'
+          ? null
+          : widget.scope == 'year'
+              ? '${widget.month.year}'
+              : widget.scope == 'custom'
+                  ? formatCustomRangeLabel(
+                      widget.data.start,
+                      widget.data.end.subtract(const Duration(days: 1)))
+                  : '${widget.month.year}.${widget.month.month.toString().padLeft(2, '0')}';
+      if (isParallelPrimary) {
+        ref.read(parallelInsightsSelectionProvider.notifier).state =
+            ParallelInsightsSelection(
+          categoryId: categoryId,
+          categoryName: name,
+          ledgerId: ref.read(currentLedgerIdProvider),
+          scope: widget.scope,
+          type: widget.type,
+          directOnly: directOnly,
+          startDate: startDate,
+          endDate: endDate,
+          periodLabel: periodLabel,
+          selectionKey: id,
+          userSelected: true,
+        );
+        ParallelWorkspaceScope.resetDetailToRoot(context, tabIndex: 1);
+        return;
+      }
       Navigator.push(
           context,
           MaterialPageRoute<void>(
@@ -89,18 +123,9 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
                   categoryId: categoryId,
                   categoryName: name,
                   directOnly: directOnly,
-                  startDate: widget.scope == 'all' ? null : widget.data.start,
-                  endDate: widget.scope == 'all' ? null : widget.data.end,
-                  periodLabel: widget.scope == 'all'
-                      ? null
-                      : widget.scope == 'year'
-                          ? '${widget.month.year}'
-                          : widget.scope == 'custom'
-                              ? formatCustomRangeLabel(
-                                  widget.data.start,
-                                  widget.data.end
-                                      .subtract(const Duration(days: 1)))
-                              : '${widget.month.year}.${widget.month.month.toString().padLeft(2, '0')}')));
+                  startDate: startDate,
+                  endDate: endDate,
+                  periodLabel: periodLabel)));
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

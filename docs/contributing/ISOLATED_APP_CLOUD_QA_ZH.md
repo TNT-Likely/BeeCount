@@ -8,6 +8,8 @@
 
 Android 角标已有仅 App 入口 `scripts/qa/android_notification_badge.py`，提供 `prepare / build / run / review`。它创建私有 Android AVD 和独立 QA 包，使用正常入口 APK 验证实际桌面角标、点击通知、持续任务及未来提醒，不启动 Cloud。环境要求、命令与范围见 [Android 角标专项](../../.agents/skills/isolated-app-cloud-qa/references/beecount.md#android-角标专项)。交接后只使用 `review`，不重放 fixture。
 
+折叠屏验收在同一 runner 的 `prepare` 增加 `--device-profile foldable`。用独立 APK 和设备工具操作正常入口，再核对运行进程与已安装包。具体步骤见 [Android 折叠屏正常入口](../../.agents/skills/isolated-app-cloud-qa/references/beecount.md#android-折叠屏正常入口)。
+
 以下环境和命令用于联调。当前支持首页复制交易、交易小票、父子分类改名同步、Web 交易图片、MCP 小票附件和账户金额可信度六种联调场景。单元/widget 测试与 fake-provider 同步测试仍是快速回归层，实服同步另行执行。
 
 ## 联调环境要求

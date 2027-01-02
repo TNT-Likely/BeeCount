@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../category/category_manage_page.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 import '../../../../providers.dart';
 import '../../../../utils/format_money.dart';
 import '../bindings/analytics_data.dart';
@@ -239,36 +240,26 @@ class AnalyticsContent extends ConsumerWidget {
                 l.v4InsightsCategoryShare,
                 AnalyticsPie(
                     key: ValueKey((scope, month, type, data)), data: data),
-                action: TextButton(
-                    style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: theme.hintColor),
+                action: BeeButton(
+                    kind: BeeButtonKind.quiet,
+                    compact: true,
+                    label: l.categoryTitle,
                     onPressed: () async {
-                      await Navigator.push(
+                      await ParallelWorkspaceScope.openDetail<void>(
                           context,
-                          MaterialPageRoute<void>(
-                              builder: (_) => CategoryManagePage(
-                                  initialTabIndex: type == 'income' ? 1 : 0)));
+                          (_) => CategoryManagePage(
+                              initialTabIndex: type == 'income' ? 1 : 0));
                       if (context.mounted) {
                         ref.read(statsRefreshProvider.notifier).state++;
                       }
-                    },
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(
-                          child: Text(l.categoryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10))),
-                      const BeeLineIcon('ChevronRight', size: 12)
-                    ]))),
+                    })),
           card(
               l.analyticsCategoryRanking,
               AnalyticsRanking(
                   key: ValueKey((scope, month, type, data.total)),
                   data: data,
                   scope: scope,
+                  type: type,
                   month: month),
               action: Text(l.v4InsightsSortedByAmount,
                   style: TextStyle(fontSize: 10, color: theme.hintColor)))

@@ -1,4 +1,5 @@
 import 'overview/widgets/account_sections.dart';
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
@@ -110,7 +111,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
         body: Column(children: [
       BeePageHeader(
           title: widget.asTab ? l.tabAssets : l.accountsTitle,
-          leading: widget.asTab ? null : const BackButton(),
+          leading:
+              widget.asTab || ParallelWorkspaceScope.shouldHideBackButton(context)
+                  ? null
+                  : const BackButton(),
           actions: [
             DecoratedBox(
                 decoration: BoxDecoration(

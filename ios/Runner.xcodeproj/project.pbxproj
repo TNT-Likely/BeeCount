@@ -26,6 +26,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		BCEA08F1000000000000C0F1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = BCEA08F0000000000000B0F1 /* InfoPlist.strings */; };
 		BCEA09F1000000000000C0F1 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BCEA09F0000000000000B0F1 /* Localizable.strings */; };
+		BCEA0BF1000000000000C0F1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BCEA0BF0000000000000B0F1 /* PrivacyInfo.xcprivacy */; };
 		C77A0A7A5CF41755AA72984A /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FC45D84F7DFDF5967AFB7665 /* Pods_RunnerTests.framework */; };
 		EF1FAB659C35D9BE1FC671E2 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3B88E76BEDC512A92BA874CF /* Pods_Runner.framework */; };
 /* End PBXBuildFile section */
@@ -103,6 +104,7 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BCEA0BF0000000000000B0F1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B6CC2EC3665DE5F7DF5FBCEC /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		BCEA0801000000000000A0E1 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		BCEA0802000000000000A0E2 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -240,6 +242,7 @@
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
+				BCEA0BF0000000000000B0F1 /* PrivacyInfo.xcprivacy */,
 				BCEA08F0000000000000B0F1 /* InfoPlist.strings */,
 				BCEA09F0000000000000B0F1 /* Localizable.strings */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
@@ -400,6 +403,7 @@
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				BCEA08F1000000000000C0F1 /* InfoPlist.strings in Resources */,
 				BCEA09F1000000000000C0F1 /* Localizable.strings in Resources */,
+				BCEA0BF1000000000000C0F1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -650,7 +654,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Profile;
@@ -909,7 +913,7 @@
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -962,7 +966,7 @@
 				SUPPORTED_PLATFORMS = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;

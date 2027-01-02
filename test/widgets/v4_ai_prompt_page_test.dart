@@ -55,6 +55,32 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('分享提示词时以当前分享按钮为 iPad 弹窗锚点', (t) async {
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    MethodCall? request;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      request = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await open(t);
+    t.view.physicalSize = const Size(1210, 834);
+    await t.pumpAndSettle();
+    final button = find.byTooltip(l(t).aiPromptShare);
+    final rect = t.getRect(button);
+    await tap(t, button);
+    expect(request?.method, 'share');
+    expect(request?.arguments, containsPair('text', '原草稿 {{OCR_TEXT}}'));
+    final args = request!.arguments as Map;
+    final origin = Rect.fromLTWH(args['originX'], args['originY'],
+        args['originWidth'], args['originHeight']);
+    expect(origin.isEmpty, isFalse);
+    expect(origin.contains(rect.center), isTrue);
+  });
+
   testWidgets('缺失提示出现与消失时保留正在输入的焦点和光标', (t) async {
     SharedPreferences.setMockInitialValues(
         {'ai_custom_prompt': PromptBuilder.defaultTemplate});

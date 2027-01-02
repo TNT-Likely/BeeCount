@@ -12,6 +12,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../cloud/cloud_service_page.dart';
 import '../../../cloud/cloud_sync_page.dart';
 import '../../../cloud/beecount_cloud_sync_page.dart';
+import '../../../shared/navigation/parallel_workspace.dart';
 
 /// Local-First auth snapshot for the Mine tab: returns the persisted session
 /// immediately without blocking on a network token refresh, validates in the
@@ -140,38 +141,82 @@ class MineCloudBinding extends ConsumerWidget {
       };
     }
 
-    void open(Widget page) =>
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    final isParallelPrimary = ParallelWorkspaceScope.isPrimaryPaneOf(context);
+    final selectedMineKey =
+        isParallelPrimary ? ref.watch(parallelSelectedMineKeyProvider) : null;
+    Widget wrapSelected(String selectionKey, Widget child) {
+      if (!isParallelPrimary || selectedMineKey != selectionKey) {
+        return child;
+      }
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: parallelSelectedTileColor(context),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child,
+      );
+    }
+
+    void open(Widget page, {required String key}) {
+      ref.read(parallelSelectedMineKeyProvider.notifier).state = key;
+      final future = ParallelWorkspaceScope.openDetail(
+        context,
+        (_) => page,
+        replaceRoot: true,
+        selectionKey: key,
+      );
+      if (isParallelPrimary) {
+        unawaited(future.whenComplete(() {
+          if (!context.mounted) return;
+          final scope = ParallelWorkspaceScope.readOf(context);
+          final rightNav =
+              scope?.controller.secondaryNavigatorKeys[3].currentState;
+          if (rightNav != null &&
+              !rightNav.canPop() &&
+              ref.read(parallelSelectedMineKeyProvider) == key) {
+            ref.read(parallelSelectedMineKeyProvider.notifier).state =
+                'appearance';
+          }
+        }));
+      }
+    }
+
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      BeeMenuRow(
-          title: l.mineCloudService,
-          leading: const BeeLineIcon('Cloud', size: 19),
-          subtitle: cfg.when(
-              loading: () => l.mineCloudServiceLoading,
-              error: (e, _) => '${l.commonError}: $e',
-              data: (value) => switch (value.type) {
-                    CloudBackendType.local => l.mineCloudServiceOffline,
-                    CloudBackendType.webdav => l.mineCloudServiceWebDAV,
-                    CloudBackendType.icloud => 'iCloud',
-                    CloudBackendType.supabase => l.mineCloudServiceCustom,
-                    CloudBackendType.s3 => 'S3',
-                    CloudBackendType.beecountCloud => cloudServiceLabel()
-                  }),
-          onTap: () => open(const CloudServicePage())),
+      wrapSelected(
+          'cloud_service',
+          BeeMenuRow(
+              title: l.mineCloudService,
+              leading: const BeeLineIcon('Cloud', size: 19),
+              subtitle: cfg.when(
+                  loading: () => l.mineCloudServiceLoading,
+                  error: (e, _) => '${l.commonError}: $e',
+                  data: (value) => switch (value.type) {
+                        CloudBackendType.local => l.mineCloudServiceOffline,
+                        CloudBackendType.webdav => l.mineCloudServiceWebDAV,
+                        CloudBackendType.icloud => 'iCloud',
+                        CloudBackendType.supabase => l.mineCloudServiceCustom,
+                        CloudBackendType.s3 => 'S3',
+                        CloudBackendType.beecountCloud => cloudServiceLabel()
+                      }),
+              onTap: () =>
+                  open(const CloudServicePage(), key: 'cloud_service'))),
       const Divider(height: 1, indent: 12, endIndent: 12),
-      Opacity(
-          opacity: local ? .45 : 1,
-          child: BeeSyncStatus(
-              state: state,
-              title: l.mineSyncTitle,
-              label: syncLabel(),
-              detail: pullBlocked ? null : error?.toString(),
-              onTap: local
-                  ? null
-                  : () => open(
-                      cfg.valueOrNull?.type == CloudBackendType.beecountCloud
-                          ? const BeeCountCloudSyncPage()
-                          : const CloudSyncPage())))
+      wrapSelected(
+          'cloud_sync',
+          Opacity(
+              opacity: local ? .45 : 1,
+              child: BeeSyncStatus(
+                  state: state,
+                  title: l.mineSyncTitle,
+                  label: syncLabel(),
+                  detail: pullBlocked ? null : error?.toString(),
+                  onTap: local
+                      ? null
+                      : () => open(
+                          isBeeCountCloud
+                              ? const BeeCountCloudSyncPage()
+                              : const CloudSyncPage(),
+                          key: 'cloud_sync'))))
     ]);
   }
 }

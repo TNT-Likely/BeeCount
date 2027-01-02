@@ -1122,6 +1122,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  recordingTest('双栏录入确认换账本后保留金额，左栏换账本时隔离草稿', (tester) async {
+    await repo.createLedger(name: '旅行');
+    await open(tester,
+        size: const Size(560, 844),
+        page: const TransactionEditorPage(
+            initialKind: 'expense', quickAdd: true, embeddedInParallelPane: true));
+    await key(tester, '7');
+    await tester.tap(find.text('日常生活'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    final amount = find.byKey(const ValueKey('recording-amount'));
+    expect(tester.widget<Text>(amount).data, '7.00');
+    expect(find.text('旅行'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(TransactionEditorPage)),
+        listen: false);
+    container.read(currentLedgerIdProvider.notifier).state = 1;
+    await tester.pumpAndSettle();
+    expect(find.text('日常生活'), findsOneWidget);
+    expect(tester.widget<Text>(amount).data, '0.00');
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
   recordingTest('外币编辑保留原汇率快照；取消返回保留草稿', (tester) async {
     final id = await repo.addTransaction(
         ledgerId: 1,

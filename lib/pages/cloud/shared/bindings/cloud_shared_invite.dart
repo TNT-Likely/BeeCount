@@ -6,6 +6,8 @@ import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../utils/share_origin.dart';
+
 import '../../../../l10n/app_localizations.dart';
 import 'cloud_shared_actions.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -71,9 +73,10 @@ class _CloudSharedInviteControlsState
       invite.formattedCode,
       invite.shareUrl,
     );
-    // Preserve the original platform sharing contract during this UI migration.
-    // ignore: deprecated_member_use
-    await Share.share(message);
+    await SharePlus.instance.share(ShareParams(
+      text: message,
+      sharePositionOrigin: resolveSharePositionOrigin(context),
+    ));
   }
 
   String _expiryLabel(int hours, AppLocalizations l10n) {

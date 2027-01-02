@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../utils/share_origin.dart';
+
 /// App-owned boundary for the existing system save/share contract.
 abstract interface class TransactionExportPlatform {
   bool get shareAfterSave;
@@ -48,8 +50,10 @@ class SystemTransactionExportPlatform implements TransactionExportPlatform {
 
   @override
   Future<void> shareCsv(String path, String text) async {
-    // Keep the original sharing API and dismissal contract for this UI migration.
-    // ignore: deprecated_member_use
-    await Share.shareXFiles([XFile(path)], text: text);
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(path)],
+      text: text,
+      sharePositionOrigin: resolveSharePositionOrigin(null),
+    ));
   }
 }

@@ -93,7 +93,8 @@ mixin _ConfigTransferActions on ConsumerState<ConfigImportExportPage> {
 
         final result = await SharePlus.instance.share(ShareParams(
             files: [XFile(filePath)],
-            subject: AppLocalizations.of(context).configExportShareSubject));
+            subject: AppLocalizations.of(context).configExportShareSubject,
+            sharePositionOrigin: resolveSharePositionOrigin(context)));
 
         if (result.status == ShareResultStatus.success) {
           if (!mounted) return;

@@ -7,6 +7,7 @@ import '../../../../providers/theme_providers.dart';
 import '../../../../styles/header_skins.dart';
 import '../../appearance/page_skin_scope.dart';
 import '../../appearance/skin_animation_scope.dart';
+import '../../navigation/parallel_workspace.dart';
 
 /// The scene and shared material never reserve header space, change the body's
 /// constraints, or recreate its scroll/data subtree when a skin changes.
@@ -47,7 +48,12 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
             : HeaderSkinPageRole.detail;
     final paidSkinActive = ref.watch(headerSkinsEnabledProvider) &&
         ref.watch(premiumSkinsProvider).active;
-    final canvas = paidSkinActive
+    final inParallelPane = ParallelWorkspaceScope.isParallelOf(context);
+    // In parallel mode, ParallelWorkspace paints ONE continuous full-screen
+    // HeaderSkin canvas behind both 50:50 panes so artwork & watermarks are
+    // never duplicated side-by-side.
+    final paintLocalSkin = skin != null && !inParallelPane;
+    final canvas = paidSkinActive || (inParallelPane && skin != null)
         ? Colors.transparent
         : widget.backgroundColor ?? BeeCardTheme.of(context).canvas;
     scene.scheduleMeasure();
@@ -69,7 +75,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                         key: scene.canvasKey,
                         fit: StackFit.expand,
                         children: [
-                          if (skin != null)
+                          if (paintLocalSkin)
                             decoration(DecoratedBox(
                                 decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -83,7 +89,7 @@ class _V4PageScaffoldState extends ConsumerState<V4PageScaffold> {
                                         stops: dark
                                             ? const [0, .34, .76, 1]
                                             : const [0, .29, .68, 1])))),
-                          if (skin != null)
+                          if (paintLocalSkin)
                             decoration(SkinAnimationScope(
                               child: ValueListenableBuilder<Rect?>(
                                   valueListenable: scene,

@@ -37,6 +37,30 @@ python3 scripts/qa/android_notification_badge.py review --run "$qa_run_dir"
 
 失败证据按 attempt 保留。`run` 是自动 fixture 回放，交接后禁止再运行；`review` 只核对已安装产物并恢复同一正常 App，不重装或改写人工数据。清理时按实际 serial、AVD 名称、PID 和本轮私有目录核对，只关闭该模拟器并删除私有 AVD / run，不删除 SDK、已有 AVD 或已连接手机上的 App。
 
+### Android 折叠屏正常入口
+
+在同一 Android SDK 镜像上使用 `--device-profile foldable` 创建轮次专属的 `7.6in Foldable` AVD。用同一 run 分别构建已固定的基线和候选。每次安装前核对独立 QA APK 的实际应用 ID、FileProvider、签名和文件摘要，有数据时执行私有备份。
+
+```sh
+python3 scripts/qa/android_notification_badge.py prepare --round "$qa_round" --app-repo "$PWD" --device-profile foldable
+qa_run_dir='<本次输出的 Android 私有 run 目录>'
+python3 scripts/qa/android_notification_badge.py build --run "$qa_run_dir" --app-repo "$PWD"
+# 确认本轮模拟器已完成开机
+python3 scripts/qa/android_notification_badge.py install --run "$qa_run_dir"
+```
+
+用验收客户端的设备工具选择本轮模拟器，打开 `com.tntlikely.beecount.qa.dev.debug`，完成首次设置和实际界面操作并截图。设备工具需要支持验证所使用的姿态。按实际窗口与折叠信号记录结果，单纯缩放窗口的结果单列。
+
+```sh
+python3 scripts/qa/android_notification_badge.py check-installed --run "$qa_run_dir"
+# 人工验收交接时保护本轮环境与数据
+python3 scripts/qa/android_notification_badge.py check-installed --run "$qa_run_dir" --handoff
+```
+
+`check-installed` 校验运行进程和已安装 APK 的摘要。界面可操作、姿态变化和本地结果由对应操作证据证明。角标的自动 fixture 与 `review` 命令仅适用于原 Pixel 配置。
+
+如果原 run 的设备尚未就绪，`prepare` 保留该 run，待本轮设备可用后复用。确需更换设备时提供 `--new-run --reason "<原因>"`。
+
 ## App 与 Cloud 联调
 
 涉及双向同步、附件、业务写入、Cloud 投影或迁移时，按 [双向同步基线](../../../../qa/cloud_sync/README.md) 运行 `scripts/qa/cloud_sync_baseline.py`。指定候选 Cloud 提交，在 SQLite 与 PostgreSQL 核对四向同步，并把同一轮 JSON、HTML、ZIP 和对应提交附在相关 PR。宿主基线与下方设备界面验收分别登记。

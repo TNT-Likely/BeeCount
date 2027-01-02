@@ -18,8 +18,9 @@ class UIScaleService {
     // 基于屏幕密度的补偿
     final densityCompensation = devicePixelRatio / baseDevicePixelRatio;
 
-    // 基于屏幕宽度的补偿
-    final widthCompensation = screenWidth / baseScreenWidth;
+    // 基于屏幕宽度的补偿（对平板/折叠屏展开大屏夹紧上限，避免字体异常放大）
+    final clampedWidth = screenWidth.clamp(320.0, 440.0);
+    final widthCompensation = clampedWidth / baseScreenWidth;
 
     // 组合补偿系数，密度占80%权重，宽度占20%权重
     final deviceCompensation = (densityCompensation * 0.8) + (widthCompensation * 0.2);

@@ -1,3 +1,4 @@
+import '../shared/navigation/parallel_workspace.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
 import 'dart:async';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -34,13 +35,14 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
       this.endDate,
       this.periodLabel,
       this.directOnly = false,
-      this.allLedgers = false});
+      this.allLedgers = false,
+      this.showBackButton = true});
   final int categoryId;
   final int? tagId;
   final String categoryName;
   final DateTime? startDate, endDate;
   final String? periodLabel;
-  final bool allLedgers, directOnly;
+  final bool allLedgers, directOnly, showBackButton;
   @override
   ConsumerState<CategoryDetailPage> createState() => _CategoryDetailState();
 }
@@ -48,6 +50,19 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
 class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
   CategoryDetailController? _data;
   bool _showAll = false;
+
+  @override
+  void didUpdateWidget(covariant CategoryDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categoryId != widget.categoryId ||
+        oldWidget.directOnly != widget.directOnly ||
+        oldWidget.startDate != widget.startDate ||
+        oldWidget.endDate != widget.endDate ||
+        oldWidget.allLedgers != widget.allLedgers) {
+      _showAll = false;
+    }
+  }
+
   @override
   void dispose() {
     _data?.dispose();
@@ -66,6 +81,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
       return;
     }
     _data?.dispose();
+    _showAll = false;
     _data = CategoryDetailController(
         repository: ref.read(repositoryProvider),
         categoryId: widget.categoryId,
@@ -219,7 +235,10 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
             body: Column(children: [
               BeePageHeader(
                   title: l.categoryDetailTooltip,
-                  leading: const BackButton(),
+                  leading: widget.showBackButton &&
+                          !ParallelWorkspaceScope.shouldHideBackButton(context)
+                      ? const BackButton()
+                      : null,
                   actions: [
                     BeeIconButton(
                         label: l.commonMore,
