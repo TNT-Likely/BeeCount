@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
@@ -155,6 +156,55 @@ void main() {
         .read(attachmentKeepOriginalProvider.notifier)
         .setEnabled(enabled);
   }
+
+  test('删除交易后外层事务回滚保留原图和缩略图，提交后再清理', () async {
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => directory.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final repo = container.read(repositoryProvider);
+    final saved =
+        await container.read(attachmentServiceProvider).saveAttachment(
+              transactionId: transactionId,
+              sourceFile: source,
+              index: 0,
+              urgent: true,
+            );
+    final original = File('${directory.path}/attachments/${saved!.fileName}');
+    final thumbs =
+        await Directory('${directory.path}/attachment_thumbs').create();
+    final thumb = await File(
+            '${thumbs.path}/${saved.fileName.split('.').first}_thumb.jpg')
+        .writeAsBytes(compressedBytes);
+    await expectLater(db.transaction(() async {
+      await repo.deleteTransaction(transactionId);
+      throw StateError('模拟批量删除失败');
+    }), throwsStateError);
+    expect(await repo.getTransactionById(transactionId), isNotNull);
+    expect(await repo.getAttachmentsByTransaction(transactionId), hasLength(1));
+    expect(await original.exists(), isTrue);
+    expect(await thumb.exists(), isTrue);
+    // 另一笔引用同一张图时，即使成功提交也必须保留文件。
+    final other = await db.into(db.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1, type: 'expense', amount: 20),
+        );
+    final shared =
+        await container.read(attachmentServiceProvider).saveAttachment(
+              transactionId: other,
+              sourceFile: source,
+              index: 0,
+              urgent: true,
+            );
+    expect(shared!.fileName, saved.fileName);
+    await repo.deleteTransaction(other);
+    expect(await original.exists(), isTrue);
+    expect(await thumb.exists(), isTrue);
+    await repo.deleteTransaction(transactionId);
+    expect(await original.exists(), isFalse);
+    expect(await thumb.exists(), isFalse);
+  });
 
   test('附件容量为零时不打开系统相册', () async {
     final service = container.read(attachmentServiceProvider);

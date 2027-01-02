@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:drift/drift.dart' as d;
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
@@ -743,37 +740,11 @@ class LocalTransactionRepository implements TransactionRepository {
 
       if (attachments.isEmpty) return;
 
-      // 获取附件存储目录
-      final appDir = await getApplicationDocumentsDirectory();
-      final attachmentDir = Directory('${appDir.path}/attachments');
-      final cacheDir = await getTemporaryDirectory();
-      final thumbDir = Directory('${cacheDir.path}/attachment_thumbs');
-
-      final fileNames = attachments.map((a) => a.fileName).toSet();
-
-      // 先删数据库记录,再按引用计数删物理文件:多笔共享同一文件时,仅当没有
-      // 其他行引用该 fileName 才删物理文件,避免误删别笔还在用的图。
       await (db.delete(db.transactionAttachments)
             ..where((a) => a.transactionId.equals(transactionId)))
           .go();
-
-      for (final fileName in fileNames) {
-        final stillRef = await (db.select(db.transactionAttachments)
-              ..where((a) => a.fileName.equals(fileName)))
-            .getSingleOrNull();
-        if (stillRef != null) continue; // 仍有其他行引用,保留物理文件
-
-        final file = File('${attachmentDir.path}/$fileName');
-        if (await file.exists()) {
-          await file.delete();
-          logger.debug('LocalTransactionRepository', '删除附件文件: $fileName');
-        }
-        final thumbName =
-            '${path.basenameWithoutExtension(fileName)}_thumb.jpg';
-        final thumbFile = File('${thumbDir.path}/$thumbName');
-        if (await thumbFile.exists()) {
-          await thumbFile.delete();
-        }
+      for (final name in attachments.map((a) => a.fileName).toSet()) {
+        await db.deferAttachmentDeletion(name);
       }
 
       logger.info('LocalTransactionRepository',
