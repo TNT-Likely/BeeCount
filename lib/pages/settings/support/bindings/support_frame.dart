@@ -17,10 +17,7 @@ class SupportFrame extends StatelessWidget {
   Widget build(BuildContext context) => V4PageScaffold(
           body: Column(children: [
         BeePageHeader(
-            title: title,
-            subtitle: subtitle,
-            leading: const BackButton(),
-            actions: actions),
+            title: title, subtitle: subtitle, showBack: true, actions: actions),
         Expanded(child: body)
       ]));
 }

@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
@@ -25,11 +26,9 @@ class Login2FAChallengeDialog extends ConsumerStatefulWidget {
     BuildContext context,
     TwoFactorChallengeRequest request,
   ) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => Login2FAChallengeDialog(request: request),
-    );
+    final result = await showBeeDialogRoute<bool>(context,
+        dismissible: false,
+        builder: (_) => Login2FAChallengeDialog(request: request));
     return result ?? false;
   }
 

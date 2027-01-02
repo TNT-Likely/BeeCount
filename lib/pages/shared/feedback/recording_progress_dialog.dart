@@ -100,11 +100,9 @@ class _RecordingProgressDialogState extends State<RecordingProgressDialog> {
             : l.aiTaskEditorBannerVoice(transcript);
     return PopScope(
         canPop: false,
-        child: Dialog(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+        child: BeeDialogFrame(
+            background: Colors.transparent,
+            inset: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: SingleChildScrollView(
                 child: ValueListenableBuilder<bool>(
                     valueListenable: widget.saving,

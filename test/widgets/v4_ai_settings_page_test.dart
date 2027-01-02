@@ -244,7 +244,7 @@ void main() {
     // AI 聊天行点击进入聊天设置页
     await tapFinder(t, find.byKey(const Key('ai-scene-row-chat')));
     expect(find.byType(AgentAssistantSettingsPage), findsOneWidget);
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byType(BeeBackButton));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
@@ -378,7 +378,7 @@ void main() {
       await tapFinder(t, miniRow);
       expect(find.text(mini), findsOneWidget);
       expect(find.text('Qwen3.5 2B'), findsNothing);
-      await t.tap(find.byType(BackButton));
+      await t.tap(find.byType(BeeBackButton));
       await t.pumpAndSettle();
       expect(
           (await AIProviderManager.resolveSceneSelection(AICapabilityType.text))
@@ -387,9 +387,11 @@ void main() {
       await tapFinder(t, find.byKey(const Key('ai-scene-row-text')));
     }
     await tapFinder(
-        t, find.byKey(const ValueKey('scene-model-beecount_on_device-Qwen3.5 2B')));
+        t,
+        find.byKey(
+            const ValueKey('scene-model-beecount_on_device-Qwen3.5 2B')));
     expect(find.text(s.aiOnDeviceUnsupported), findsOneWidget);
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byType(BeeBackButton));
     await t.pumpAndSettle();
     expect(await AIProviderManager.isOnDeviceTextSelected(), isTrue);
 

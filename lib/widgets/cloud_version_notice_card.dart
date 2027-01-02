@@ -137,20 +137,16 @@ class CloudVersionNoticeCard extends StatelessWidget {
               ),
               if (secondaryLabel != null && onSecondary != null)
                 compact
-                    ? TextButton(
+                    ? BeeInlineAction(
                         onPressed: onSecondary,
-                        style: TextButton.styleFrom(
-                          foregroundColor: fg,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
+                        compact: true,
                         child: Text(
                           secondaryLabel!,
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
-                        ),
-                      )
+                        ))
                     : BeeButton(
                         label: secondaryLabel!,
                         kind: BeeButtonKind.secondary,

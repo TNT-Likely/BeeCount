@@ -46,7 +46,7 @@ class _CloudSharedStatsControlsState
           BeePageHeader(
             title: l10n.sharedMembersStatsTitle,
             subtitle: widget.ledgerName,
-            leading: const BackButton(),
+            showBack: true,
             actions: [
               BeeIconButton(
                 label: l10n.v4RecordingRetry,
@@ -73,7 +73,7 @@ class _CloudSharedStatsControlsState
           Expanded(
             child: statsAsync.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: BeeSpinner()),
               error: (e, _) => BeeEmptyState(
                   title: '${l10n.commonError}: $e',
                   action: BeeButton(

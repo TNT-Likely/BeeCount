@@ -126,8 +126,8 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     if (parsing) {
       return V4PageScaffold(
           body: Column(children: [
-        BeePageHeader(title: l.importPreparing, leading: const BackButton()),
-        const Expanded(child: Center(child: CircularProgressIndicator())),
+        BeePageHeader(title: l.importPreparing, showBack: true),
+        const Expanded(child: Center(child: BeeSpinner())),
       ]));
     }
     final columnCount =
@@ -192,7 +192,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           BeePageHeader(
               title:
                   step == 0 ? l.importConfirmMapping : l.importCategoryMapping,
-              leading: const BackButton()),
+              showBack: true),
           Expanded(
               child: BeePageBody(eager: true, children: [
             BeeImportSteps(labels: [
@@ -367,8 +367,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       );
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      final confirmed = await showDialog<bool>(
-          context: context,
+      final confirmed = await showBeeDialogRoute<bool>(context,
           builder: (ctx) => BeeDialog(
                 showClose: false,
                 title: Text(l10n.importAccountCurrencyPreview),
@@ -418,17 +417,13 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     if (!currentContext.mounted) return;
     bool dialogOpen = true;
     // 进度弹窗（可转后台）
-    showDialog(
-      context: currentContext,
-      barrierDismissible: false,
-      builder: (dctx) {
-        return Consumer(builder: (dctx, r, _) {
-          final p = r.watch(importProgressProvider);
-          final percent =
-              p.total == 0 ? 0.0 : (p.done / p.total).clamp(0.0, 1.0);
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    showBeeDialogRoute(currentContext, dismissible: false, builder: (dctx) {
+      return Consumer(builder: (dctx, r, _) {
+        final p = r.watch(importProgressProvider);
+        final percent = p.total == 0 ? 0.0 : (p.done / p.total).clamp(0.0, 1.0);
+        return BeeDialog(
+            showClose: false,
+            stackActions: true,
             content: BeeImportStatusPanel(
               title: AppLocalizations.of(context).importInProgress,
               message: AppLocalizations.of(context)
@@ -436,35 +431,32 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
               progress: percent > 0 && percent < 1 ? percent : null,
             ),
             actions: [
-              TextButton(
-                onPressed: () {
-                  dialogOpen = false;
-                  Navigator.of(dctx).pop();
-                  // 返回到数据管理页面继续后台导入
-                  if (mounted) {
-                    // Pop回DataManagementPage: ImportConfirmControls -> ImportPage
-                    Navigator.of(currentContext)
-                        .pop(); // Close ImportConfirmControls
-                    Navigator.of(currentContext)
-                        .pop(); // Close ImportPage, back to DataManagementPage
-                  }
-                },
-                child:
-                    Text(AppLocalizations.of(context).importBackgroundImport),
-              ),
-              TextButton(
-                onPressed: () {
-                  _cancelled = true;
-                  dialogOpen = false;
-                  Navigator.of(dctx).pop();
-                },
-                child: Text(AppLocalizations.of(context).importCancelImport),
-              ),
-            ],
-          );
-        });
-      },
-    );
+              BeeButton(
+                  label: AppLocalizations.of(context).importBackgroundImport,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () {
+                    dialogOpen = false;
+                    Navigator.of(dctx).pop();
+                    // 返回到数据管理页面继续后台导入
+                    if (mounted) {
+                      // Pop回DataManagementPage: ImportConfirmControls -> ImportPage
+                      Navigator.of(currentContext)
+                          .pop(); // Close ImportConfirmControls
+                      Navigator.of(currentContext)
+                          .pop(); // Close ImportPage, back to DataManagementPage
+                    }
+                  }),
+              BeeButton(
+                  label: AppLocalizations.of(context).importCancelImport,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () {
+                    _cancelled = true;
+                    dialogOpen = false;
+                    Navigator.of(dctx).pop();
+                  }),
+            ]);
+      });
+    });
 
     // 定义进度变量
     int done = 0;
@@ -594,20 +586,17 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
           .pop(); // Close ImportPage, back to DataManagementPage
     } else {
       // 有失败或跳过: 使用弹窗显示详细信息,等待用户确认后再关闭页面
-      await showDialog(
-        context: currentContext,
-        builder: (ctx) => BeeDialog(
-          showClose: false,
-          title: Text(l10nToast.importCompleteTitle),
-          content: Text(message),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10nToast.commonConfirm),
-            ),
-          ],
-        ),
-      );
+      await showBeeDialogRoute(currentContext,
+          builder: (ctx) => BeeDialog(
+                showClose: false,
+                title: Text(l10nToast.importCompleteTitle),
+                content: Text(message),
+                actions: [
+                  BeeButton(
+                      label: l10nToast.commonConfirm,
+                      onPressed: () => Navigator.pop(ctx)),
+                ],
+              ));
 
       // 用户确认后再关闭页面
       if (currentContext.mounted) {

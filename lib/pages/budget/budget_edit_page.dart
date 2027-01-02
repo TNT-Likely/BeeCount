@@ -35,8 +35,7 @@ class _BudgetEditPageState extends ConsumerState<BudgetEditPage>
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeePageHeader(
           title: widget.budget == null ? l.budgetAddTitle : l.budgetEditTitle,
-          leading: BackButton(
-              onPressed: _saving ? null : () => Navigator.maybePop(context)),
+          leading: BeeBackButton(enabled: !_saving),
           actions: [
             if (widget.budget != null && permitted)
               BeeIconButton(
@@ -46,7 +45,7 @@ class _BudgetEditPageState extends ConsumerState<BudgetEditPage>
           ]),
       Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: BeeSpinner())
               : _loadError != null
                   ? BeeEmptyState(
                       title: '${l.commonError}: $_loadError',

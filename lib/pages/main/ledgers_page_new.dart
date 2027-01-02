@@ -66,21 +66,18 @@ class _LedgersPageNewState extends ConsumerState<LedgersPageNew>
     });
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.ledgersTitle,
-          leading: const BackButton(),
-          actions: [
-            BeeIconButton(
-                label: l.ledgersCreate,
-                icon: const BeeLineIcon('Plus'),
-                onPressed: () => _showCreateLedgerDialog(context)),
-            BeeIconButton(
-                label: MaterialLocalizations.of(context)
-                    .refreshIndicatorSemanticLabel,
-                icon: const BeeLineIcon('RefreshCw'),
-                onPressed: () =>
-                    ref.read(ledgerListRefreshProvider.notifier).state++),
-          ]),
+      BeePageHeader(title: l.ledgersTitle, showBack: true, actions: [
+        BeeIconButton(
+            label: l.ledgersCreate,
+            icon: const BeeLineIcon('Plus'),
+            onPressed: () => _showCreateLedgerDialog(context)),
+        BeeIconButton(
+            label:
+                MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+            icon: const BeeLineIcon('RefreshCw'),
+            onPressed: () =>
+                ref.read(ledgerListRefreshProvider.notifier).state++),
+      ]),
       Expanded(
           child: _buildProgressiveList(context, ref, currentId, local, remote)),
     ]));

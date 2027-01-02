@@ -72,7 +72,9 @@ class BeeAIConsentContent extends StatelessWidget {
             const SizedBox(height: 4),
             Align(
                 alignment: Alignment.centerLeft,
-                child:
-                    TextButton(onPressed: onPolicy, child: Text(policyLabel))),
+                child: BeeInlineAction(
+                    onPressed: onPolicy,
+                    compact: true,
+                    child: Text(policyLabel))),
           ]);
 }

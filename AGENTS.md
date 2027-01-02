@@ -32,7 +32,7 @@ BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与�
 
 - 修改页面、弹层和业务组件前先读 [UI 改动完成标准](docs/contributing/ui-quality.md) 和 [控件替代表](tool/design/contracts/app-ui.json)。业务层复用 `beecount_ui` 与 `beecount_business_ui`，禁止直接新建或改写原生 Material / Cupertino 控件，也不能自行仿制同用途控件。缺少能力时先在公共组件中补齐并测试。
 - 更多、排序和筛选入口使用有语义标签的 Bee 控件，菜单、弹层、表单、按钮和加载反馈使用统一组件及主题令牌。验收窄屏、大字、暗色、取消和返回。静态检查不能替代整页验收。
-- 提交前执行 `python3 tool/design/check_contracts.py`、`python3 tool/v4/verify_component_coverage.py` 和 `dart tool/design/check_app_ui.dart`。用 `--audit` 定位存量，迁移后用 `--prune` 删除失效记录。不得扩大存量清单或将业务代码移入排除目录。
+- 提交前执行 `python3 tool/design/check_contracts.py`、`python3 tool/v4/verify_component_coverage.py` 和 `dart tool/design/check_app_ui.dart`。业务层直接调用必须为零，不得添加豁免或将业务代码移入排除目录。
 
 ## Delivery Workflow
 

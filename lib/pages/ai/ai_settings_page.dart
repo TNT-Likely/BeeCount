@@ -41,7 +41,7 @@ class _AISettingsPageState extends ConsumerState<AISettingsPage> {
     final l = AppLocalizations.of(context);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.aiSettingsTitle, leading: const BackButton()),
+      BeePageHeader(title: l.aiSettingsTitle, showBack: true),
       Expanded(
           child: BeePageBody(eager: true, children: [
         Text(l.aiSettingsSubtitle,

@@ -11,7 +11,7 @@ mixin _LedgerOverview on ConsumerState<LedgersPageNew>, _LedgerActions {
     final local = localAsync.valueOrNull ?? [];
     final remote = remoteAsync.valueOrNull ?? [];
     if (localAsync.isLoading && local.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: BeeSpinner());
     }
     if (localAsync.hasError && local.isEmpty) {
       return SingleChildScrollView(

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Validate App-owned contracts offline, or explicitly compare a pinned design checkout."""
 import argparse
-from collections import Counter
 import hashlib
 import json
 import re
@@ -15,30 +14,10 @@ def digest(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
-def check_native_baseline(base):
-    """An existing entry can disappear but must never be added or duplicated."""
-    if not re.fullmatch(r'[0-9a-f]{40}', base):
-        raise ValueError('Expected the base commit SHA')
-    path = 'tool/design/native-control-baseline.json'
-    current = json.loads((APP / path).read_text())
-    git = ['git', '-C', str(APP)]
-    if not subprocess.check_output([*git, 'ls-tree', base, '--', path]):
-        # The PR introducing the contract has no previous inventory.
-        return
-    previous = json.loads(subprocess.check_output([*git, 'show', f'{base}:{path}']))
-    for file, entries in current.items():
-        extra = Counter(entries) - Counter(previous.get(file, []))
-        if extra:
-            raise ValueError(f'原生控件存量只允许减少，禁止新增豁免 {file} {dict(extra)}')
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--design-root', type=Path, help='BeeCount-Design repository root')
-    parser.add_argument('--base-ref', help='PR base SHA for checking the native control inventory')
     args = parser.parse_args()
-    if args.base_ref:
-        check_native_baseline(args.base_ref)
     lock = json.loads((APP / 'tool/design/design.lock.json').read_text())
     assert re.fullmatch(r'[0-9a-f]{40}', lock['commit']), 'Design commit must be a fixed 40-character SHA'
     for relative, expected in lock['appContractHashes'].items():

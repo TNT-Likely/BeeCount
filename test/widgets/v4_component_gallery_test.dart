@@ -198,7 +198,7 @@ void main() {
       if (group == 'foundation') {
         await tester.tap(find.widgetWithText(BeeButton, '保存').first);
       } else {
-        await tester.tap(find.widgetWithText(SwitchListTile, '显示品牌'));
+        await tester.tap(find.widgetWithText(BeeToggleRow, '显示品牌'));
       }
       await tester.pumpAndSettle();
       await shot(tester, 'flat-$group');
@@ -228,8 +228,7 @@ void main() {
       } else {
         expect(
             tester
-                .widget<SwitchListTile>(
-                    find.widgetWithText(SwitchListTile, '显示品牌'))
+                .widget<BeeToggleRow>(find.widgetWithText(BeeToggleRow, '显示品牌'))
                 .value,
             isFalse);
       }

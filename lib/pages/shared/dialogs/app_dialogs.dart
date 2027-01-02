@@ -128,27 +128,33 @@ class AppDialog {
   }) {
     final l10n = AppLocalizations.of(context);
     actions ??= [
-      (label: l10n.commonCancel, onTap: () => Navigator.pop(context), primary: false),
-      (label: l10n.commonConfirm, onTap: () => Navigator.pop(context), primary: true),
+      (
+        label: l10n.commonCancel,
+        onTap: () => Navigator.pop(context),
+        primary: false
+      ),
+      (
+        label: l10n.commonConfirm,
+        onTap: () => Navigator.pop(context),
+        primary: true
+      ),
     ];
 
-
-    return showDialog<T>(
-      context: context,
-      builder: (ctx) => BeeDialog(
-        showClose: false,
-        title: Text(title),
-        content: Text(message.replaceAll('\\n', '\n')),
-        actions: [
-          for (final a in actions!)
-            BeeButton(
-              label: a.label,
-              kind: a.primary ? BeeButtonKind.primary : BeeButtonKind.secondary,
-              onPressed: a.onTap,
-            ),
-        ],
-      ),
-    );
+    return showBeeDialogRoute<T>(context,
+        builder: (ctx) => BeeDialog(
+              showClose: false,
+              title: Text(title),
+              content: Text(message.replaceAll('\\n', '\n')),
+              actions: [
+                for (final a in actions!)
+                  BeeButton(
+                    label: a.label,
+                    kind: a.primary
+                        ? BeeButtonKind.primary
+                        : BeeButtonKind.secondary,
+                    onPressed: a.onTap,
+                  ),
+              ],
+            ));
   }
-
 }

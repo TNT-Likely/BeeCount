@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -178,12 +179,16 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
         return Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l.commonError),
-          TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
+          BeeButton(
+              label: l.v4RecordingRetry,
+              kind: BeeButtonKind.quiet,
+              compact: true,
+              onPressed: _retry),
         ]));
       }
       return const Center(
           child: SizedBox.square(
-              dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+              dimension: 22, child: BeeSpinner(strokeWidth: 2)));
     }
     return TransactionList(
         key: widget.listKey,

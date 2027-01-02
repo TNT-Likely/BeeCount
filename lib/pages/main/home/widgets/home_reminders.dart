@@ -248,10 +248,11 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                 size: 20,
                 color: Theme.of(context).hintColor,
               ),
-              action: TextButton(
-                onPressed: onTapBanner,
-                child: Text(actionText, style: const TextStyle(fontSize: 12)),
-              ),
+              action: BeeButton(
+                  label: actionText,
+                  kind: BeeButtonKind.quiet,
+                  compact: true,
+                  onPressed: onTapBanner),
             ),
           ),
         ),
@@ -351,9 +352,10 @@ class _HomeRemindersState extends ConsumerState<HomeReminders> {
                       detailMaxLines == null ? null : TextOverflow.ellipsis,
                   icon: BeeLineIcon(icon,
                       size: 20, color: Theme.of(context).hintColor),
-                  action: TextButton(
-                      onPressed: onOpen,
-                      child:
-                          Text(action, style: const TextStyle(fontSize: 12))),
+                  action: BeeButton(
+                      label: action,
+                      kind: BeeButtonKind.quiet,
+                      compact: true,
+                      onPressed: onOpen),
                   onDismiss: onDismiss)));
 }

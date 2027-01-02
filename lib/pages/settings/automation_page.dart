@@ -16,7 +16,7 @@ class AutomationPage extends StatelessWidget {
         .push(MaterialPageRoute<void>(builder: (_) => page));
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.automationPageTitle, leading: const BackButton()),
+      BeePageHeader(title: l.automationPageTitle, showBack: true),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

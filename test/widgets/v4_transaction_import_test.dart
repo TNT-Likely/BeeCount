@@ -259,7 +259,8 @@ void main() {
 
   scenario('默认通用CSV及原四种后缀、取消文件选择不导航', (t) async {
     await t.pumpWidget(host(const ImportPage()));
-    final chips = t.widgetList<ChoiceChip>(find.byType(ChoiceChip)).toList();
+    final chips =
+        t.widgetList<BeeChoiceChip>(find.byType(BeeChoiceChip)).toList();
     expect(chips.length, 3);
     expect(chips.first.selected, isTrue);
     await t.tap(find.text(l.importBillTypeWechat));
@@ -269,7 +270,8 @@ void main() {
     expect(picker.extensions, ['csv', 'tsv', 'txt', 'xlsx']);
     expect(picker.requestedData, isTrue);
     expect(find.byType(ImportConfirmControls), findsNothing);
-    expect(t.widgetList<ChoiceChip>(find.byType(ChoiceChip)).last.selected,
+    expect(
+        t.widgetList<BeeChoiceChip>(find.byType(BeeChoiceChip)).last.selected,
         isTrue);
   });
 

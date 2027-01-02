@@ -899,6 +899,84 @@
         "dark"
       ],
       "sampleCoverage": "组件示例可达；原生验收与当前回归分别记录，不由清单推断。"
+    },
+    {
+      "component": "BeeKeypadButton",
+      "cases": [
+        0
+      ],
+      "supportedStates": [
+        "digit",
+        "disabled"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeInlineAction",
+      "cases": [
+        0
+      ],
+      "supportedStates": [
+        "text",
+        "icon",
+        "compact"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeCheck",
+      "cases": [
+        3
+      ],
+      "supportedStates": [
+        "checked",
+        "unchecked"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeToggle",
+      "cases": [
+        2
+      ],
+      "supportedStates": [
+        "on",
+        "off"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeDialogFrame",
+      "cases": [
+        6
+      ],
+      "supportedStates": [
+        "content",
+        "dismiss"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeBackButton",
+      "cases": [
+        16
+      ],
+      "supportedStates": [
+        "default",
+        "custom"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
+    },
+    {
+      "component": "BeeSpinner",
+      "cases": [
+        18
+      ],
+      "supportedStates": [
+        "determinate",
+        "indeterminate"
+      ],
+      "sampleCoverage": "Representative states are on the flat Flutter page; see docs for test/device coverage"
     }
   ]
 }

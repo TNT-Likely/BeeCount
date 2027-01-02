@@ -53,8 +53,7 @@ Future<void> showReminderBatteryInfo(
   final info = await diagnostics.batteryInfo();
   if (!context.mounted) return;
   final ignored = info['isIgnoring'] == true;
-  final request = await showDialog<bool>(
-      context: context,
+  final request = await showBeeDialogRoute<bool>(context,
       builder: (dialog) => BeeDialog(
             title: Text(l.reminderBatteryStatus),
             content: _DiagnosticBody(children: [
@@ -76,9 +75,10 @@ Future<void> showReminderBatteryInfo(
             ]),
             actions: [
               if (!ignored && info['canRequest'] == true)
-                TextButton(
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: Text(l.commonSettings)),
+                BeeButton(
+                    label: l.commonSettings,
+                    kind: BeeButtonKind.secondary,
+                    onPressed: () => Navigator.pop(dialog, true)),
               BeeButton(
                   label: l.commonConfirm,
                   compact: true,
@@ -97,8 +97,7 @@ Future<void> showReminderChannelInfo(
   if (!context.mounted) return;
   final warning = info['isEnabled'] != true ||
       ['none', 'min', 'low'].contains(info['importance']);
-  final settings = await showDialog<bool>(
-      context: context,
+  final settings = await showBeeDialogRoute<bool>(context,
       builder: (dialog) => BeeDialog(
             title: Text(l.reminderChannelStatus),
             content: _DiagnosticBody(children: [
@@ -130,9 +129,10 @@ Future<void> showReminderChannelInfo(
               ],
             ]),
             actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(dialog, true),
-                  child: Text(l.commonSettings)),
+              BeeButton(
+                  label: l.commonSettings,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.pop(dialog, true)),
               BeeButton(
                   label: l.commonConfirm,
                   compact: true,

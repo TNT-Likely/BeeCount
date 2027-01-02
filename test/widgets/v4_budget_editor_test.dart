@@ -335,7 +335,7 @@ void main() {
     await t.tap(find.widgetWithText(BeeButton, l(t).commonSave));
     await t.pump();
     expect(await repo.getAllBudgets(1), isEmpty);
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byType(BeeBackButton));
     await ready(t, find.text('open'));
     expect(await repo.getAllBudgets(1), isEmpty);
     await close(t);

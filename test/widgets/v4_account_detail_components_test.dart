@@ -100,7 +100,7 @@ void main() {
     await tester.tapAt(center);
     await tester.pump();
     expect(selected, -1);
-    await tester.tap(find.widgetWithText(ActionChip, '餐饮 60.00'));
+    await tester.tap(find.widgetWithText(BeeChoiceChip, '餐饮 60.00'));
     await tester.pump();
     expect(selected, 0);
     expect(tester.takeException(), isNull);
@@ -129,7 +129,7 @@ void main() {
   });
   testWidgets('App内图表验收示例实际更新选中分类和中心金额', (tester) async {
     await open(tester, const BusinessAcceptancePage(isolatedCase: 21));
-    final chip = find.widgetWithText(ActionChip, '购物 ¥920.22');
+    final chip = find.widgetWithText(BeeChoiceChip, '购物 ¥920.22');
     await tester.ensureVisible(chip);
     await tester.tap(chip);
     await tester.pumpAndSettle();
@@ -137,8 +137,13 @@ void main() {
         '购物\n¥920.22');
     expect(
         tester.widget<BeeDonutChart>(find.byType(BeeDonutChart)).selected, 1);
-    expect(tester.widget<ActionChip>(chip).backgroundColor,
-        BeeCardTheme.of(tester.element(chip)).soft);
+    expect(tester.widget<BeeChoiceChip>(chip).selected, isTrue);
+    expect(
+        find.descendant(
+            of: chip,
+            matching: find.byWidgetPredicate(
+                (w) => w is BeeLineIcon && w.name == 'Check')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

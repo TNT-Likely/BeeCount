@@ -82,7 +82,7 @@ class _ReminderSettingsPageState extends ConsumerState<ReminderSettingsPage> {
                 onPressed: _busy ? null : () => _run(onPressed)));
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.reminderTitle, leading: const BackButton()),
+      BeePageHeader(title: l.reminderTitle, showBack: true),
       Expanded(
           child: ListView(
               controller: _scroll,

@@ -177,8 +177,7 @@ class ProductPromoLauncher {
         ? info.androidBetaUrl
         : null;
 
-    await showDialog<void>(
-        context: context,
+    await showBeeDialogRoute<void>(context,
         builder: (ctx) => BeePromotionDialog(
               info: _promotionData(info),
               texts: _promotionTexts(texts),

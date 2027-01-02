@@ -184,7 +184,7 @@ class _CloudSharedJoinControlsState
           BeePageHeader(
             title: l10n.sharedJoinPageTitle,
             subtitle: l10n.sharedJoinPageSubtitle,
-            leading: const BackButton(),
+            showBack: true,
           ),
           Expanded(
             child: ListView(
@@ -207,46 +207,44 @@ class _CloudSharedJoinControlsState
   Widget _buildInputCard(AppLocalizations l10n) => BeeCloudSharedJoinForm(
         title: l10n.sharedJoinEnterCode,
         hint: l10n.sharedJoinEnterCodeHint,
-        input: TextField(
-          controller: _codeController,
-          autofocus: true,
-          enabled: !_busy,
-          textAlign: TextAlign.center,
-          maxLength: 7, // 6 chars + 1 space
-          textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(
-            fontSize: 28,
-            letterSpacing: 6,
-            fontFamily: 'monospace',
-            fontWeight: FontWeight.w600,
-          ),
-          decoration: InputDecoration(
-            hintText: 'ABC 123',
-            border: const OutlineInputBorder(),
-            counterText: '',
-            errorText: _error,
-          ),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(
-              RegExp(r'[A-Za-z2-9\s]'),
+        input: BeeField(
+            controller: _codeController,
+            enabled: !_busy,
+            autofocus: true,
+            textAlign: TextAlign.center,
+            textCapitalization: TextCapitalization.characters,
+            maxLength: 7,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(
+                RegExp(r'[A-Za-z2-9\s]'),
+              ),
+            ],
+            onChanged: (raw) {
+              final normalized = _normalizeForInput(raw);
+              if (normalized != raw) {
+                _codeController.value = TextEditingValue(
+                  text: normalized,
+                  selection: TextSelection.collapsed(offset: normalized.length),
+                );
+              }
+              if (_error != null) {
+                setState(() => _error = null);
+              }
+            },
+            onSubmitted: (_) {
+              if (mounted) _doPreview();
+            },
+            textStyle: const TextStyle(
+              fontSize: 28,
+              letterSpacing: 6,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w600,
             ),
-          ],
-          onChanged: (raw) {
-            final normalized = _normalizeForInput(raw);
-            if (normalized != raw) {
-              _codeController.value = TextEditingValue(
-                text: normalized,
-                selection: TextSelection.collapsed(offset: normalized.length),
-              );
-            }
-            if (_error != null) {
-              setState(() => _error = null);
-            }
-          },
-          onSubmitted: (_) {
-            if (mounted) _doPreview();
-          },
-        ),
+            showCounter: false,
+            error: _error,
+            label: 'ABC 123',
+            showLabel: false,
+            hint: 'ABC 123'),
         previewLabel: l10n.sharedJoinPreviewButton,
         onPreview: _doPreview,
         busy: _busy,

@@ -105,7 +105,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                   body: Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
-                    leading: const BackButton(),
+                    showBack: true,
                     actions: [
                       BeeIconButton(
                           label: l.commonMore,
@@ -122,7 +122,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                     label: l.v4RecordingRetry,
                                     onPressed: _refresh)))
                         : c.loading && !c.hasLoaded
-                            ? const Center(child: CircularProgressIndicator())
+                            ? const Center(child: BeeSpinner())
                             : ListView.builder(
                                 key: const ValueKey('account-detail-content'),
                                 controller: _scroll,
@@ -391,8 +391,7 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
                                                     onPressed: _refresh))
                                             : c.loadingMore
                                                 ? const Center(
-                                                    child:
-                                                        CircularProgressIndicator())
+                                                    child: BeeSpinner())
                                                 : c.rows.isEmpty
                                                     ? BeeEmptyState(
                                                         title: l

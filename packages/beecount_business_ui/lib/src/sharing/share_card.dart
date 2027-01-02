@@ -70,24 +70,14 @@ class BeeShareCard extends StatelessWidget {
                 ConstrainedBox(
                   constraints:
                       BoxConstraints(maxWidth: constraints.maxWidth * 0.46),
-                  child: TextButton.icon(
-                    key: const ValueKey('share-card-privacy'),
-                    style: TextButton.styleFrom(
-                      backgroundColor: cards.soft,
-                      foregroundColor: Theme.of(context).colorScheme.onSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      minimumSize: const Size(0, 34),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: generating || busy ? null : onPrivacy,
-                    icon: BeeLineIcon(hideIncome ? 'EyeOff' : 'Eye', size: 15),
-                    label: Text(privacyLabel!,
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
+                  child: BeeButton(
+                      key: const ValueKey('share-card-privacy'),
+                      label: privacyLabel!,
+                      kind: BeeButtonKind.quiet,
+                      compact: true,
+                      icon:
+                          BeeLineIcon(hideIncome ? 'EyeOff' : 'Eye', size: 15),
+                      onPressed: generating || busy ? null : onPrivacy),
                 ),
               BeeIconButton(
                 key: const ValueKey('share-card-close'),
@@ -114,7 +104,7 @@ class BeeShareCard extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const CircularProgressIndicator(),
+                        const BeeSpinner(),
                         const SizedBox(height: 12),
                         Text(generatingLabel, textAlign: TextAlign.center),
                       ]),
@@ -142,9 +132,10 @@ class BeeShareCard extends StatelessWidget {
                       style: TextStyle(
                           color: Theme.of(context).colorScheme.error))),
               if (onRetry != null)
-                TextButton(
+                BeeInlineAction(
                     key: const ValueKey('share-card-retry'),
                     onPressed: generating || busy ? null : onRetry,
+                    compact: true,
                     child: Text(retryLabel)),
             ]),
           ),

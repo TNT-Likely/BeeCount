@@ -592,15 +592,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Widget _editorDialog(
           {required Widget title,
           required Widget content,
-          required List<Widget> actions,
-          Color? backgroundColor}) =>
-      widget.cardLayout
-          ? BeeDialog(title: title, content: content, actions: actions)
-          : AlertDialog(
-              title: title,
-              content: content,
-              actions: actions,
-              backgroundColor: backgroundColor);
+          required List<Widget> actions}) =>
+      BeeDialog(title: title, content: content, actions: actions);
 
   Future<void> _editRate() async {
     final l10n = AppLocalizations.of(context);
@@ -634,31 +627,29 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     }
     final ctrl = TextEditingController(
         text: _rateStr ?? _currentRate()?.toStringAsPrecision(6) ?? '');
-    final entered = await showDialog<String>(
-      context: context,
-      builder: (dctx) => _editorDialog(
-        title: Text(l10n.txRateLabel),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            hintText:
-                '1 ${_txCurrency()} = ? ${ref.read(currentLedgerCurrencyProvider)}',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dctx),
-            child: Text(AppLocalizations.of(dctx).commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dctx, ctrl.text.trim()),
-            child: Text(AppLocalizations.of(dctx).commonConfirm),
-          ),
-        ],
-      ),
-    );
+    final entered = await showBeeDialogRoute<String>(context,
+        builder: (dctx) => _editorDialog(
+              title: Text(l10n.txRateLabel),
+              content: BeeField(
+                  controller: ctrl,
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  label:
+                      '1 ${_txCurrency()} = ? ${ref.read(currentLedgerCurrencyProvider)}',
+                  showLabel: false,
+                  hint:
+                      '1 ${_txCurrency()} = ? ${ref.read(currentLedgerCurrencyProvider)}'),
+              actions: [
+                BeeButton(
+                    label: AppLocalizations.of(dctx).commonCancel,
+                    kind: BeeButtonKind.secondary,
+                    onPressed: () => Navigator.pop(dctx)),
+                BeeButton(
+                    label: AppLocalizations.of(dctx).commonConfirm,
+                    onPressed: () => Navigator.pop(dctx, ctrl.text.trim())),
+              ],
+            ));
     if (entered == null || !mounted) return;
     final v = double.tryParse(entered);
     if (v == null || !v.isFinite || v <= 0) return;
@@ -932,22 +923,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 inline: false,
                 historyLabel:
                     AppLocalizations.of(context).appearanceNoteHistory,
-                onHistory: _frequentNotes.isEmpty
-                    ? null
-                    : () async {
-                        await showDialog(
-                            context: context,
-                            builder: (context) => NotePickerDialog(
-                                ledgerId: widget.ledgerId,
-                                categoryId: widget.categoryId,
-                                categorySyncId: widget.categorySyncId,
-                                onNotePicked: (note) => setState(() {
-                                      _noteCtrl.text = note;
-                                      _noteCtrl.selection =
-                                          TextSelection.collapsed(
-                                              offset: note.length);
-                                    })));
-                      }),
+                onHistory: _frequentNotes.isEmpty ? null : _pickHistory),
             // 账户选择（仅在启用时显示）
             if (widget.showAccountPicker) ...[
               const SizedBox(height: 8),
@@ -1064,18 +1040,18 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       return;
     }
     final l10n = AppLocalizations.of(context);
-    final discard = await showDialog<bool>(
-        context: context,
+    final discard = await showBeeDialogRoute<bool>(context,
         builder: (context) => _editorDialog(
               title: Text(l10n.v4RecordingDiscardTitle),
               content: Text(l10n.v4RecordingDiscardMessage),
               actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: Text(l10n.commonCancel)),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: Text(l10n.commonConfirm)),
+                BeeButton(
+                    label: l10n.commonCancel,
+                    kind: BeeButtonKind.secondary,
+                    onPressed: () => Navigator.pop(context, false)),
+                BeeButton(
+                    label: l10n.commonConfirm,
+                    onPressed: () => Navigator.pop(context, true)),
               ],
             ));
     if (discard != true || !mounted) return;
@@ -1115,12 +1091,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  Future<void> _pickCardHistory() async {
+  Future<void> _pickHistory() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    await showDialog<void>(
-        context: context,
+    await showBeeDialogRoute<void>(context,
         builder: (_) => NotePickerDialog(
-            useV4: true,
             ledgerId: widget.ledgerId,
             categoryId: widget.categoryId,
             categorySyncId: widget.categorySyncId,
@@ -1150,8 +1124,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         child: Consumer(
             builder: (context, ref, _) => ref.watch(ledgersStreamProvider).when(
                   skipLoadingOnReload: true,
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const Center(child: BeeSpinner()),
                   error: (_, __) => Center(child: Text(l10n.commonFailed)),
                   data: (ledgers) => BeeLedgerPicker(
                       ledgers: ledgers
@@ -1278,7 +1251,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               onChanged: (_) => setState(() {}),
               historyLabel: l10n.appearanceNoteHistory,
               historyKey: const ValueKey('recording-note-history'),
-              onHistory: _pickCardHistory),
+              onHistory: _pickHistory),
           attachment: RecordingAttachmentControl(
               key: const ValueKey('recording-attachments'),
               label:
@@ -1428,116 +1401,107 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   Future<void> _showFlagsDialog({bool showCategoryPreferences = false}) async {
     if (widget.transactionKind == 'transfer') return;
     final l10n = AppLocalizations.of(context);
-    final primary = ref.read(displaySkinPrimaryColorProvider);
     final showBudget = widget.transactionKind == 'expense';
 
     bool stats = _excludeFromStats;
     bool budget = _excludeFromBudget;
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final titleSize = 15.0.scaled(context, ref);
-            final headingStyle = TextStyle(
-              color: BeeTokens.textPrimary(context),
-              fontSize: titleSize,
-              fontWeight: FontWeight.w600,
-            );
-            final flags = RecordingFlagsForm(
-              titleSize: titleSize,
-              hintSize: 12.0.scaled(context, ref),
-              options: [
+    await showBeeDialogRoute<void>(context, builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final titleSize = 15.0.scaled(context, ref);
+          final headingStyle = TextStyle(
+            color: BeeTokens.textPrimary(context),
+            fontSize: titleSize,
+            fontWeight: FontWeight.w600,
+          );
+          final flags = RecordingFlagsForm(
+            titleSize: titleSize,
+            hintSize: 12.0.scaled(context, ref),
+            options: [
+              RecordingFlagOption(
+                title: l10n.txFlagExcludeFromStats,
+                hint: l10n.txFlagExcludeFromStatsHint,
+                value: stats,
+                onChanged: (value) {
+                  setDialogState(() => stats = value);
+                  setState(() => _excludeFromStats = value);
+                },
+              ),
+              if (showBudget)
                 RecordingFlagOption(
-                  title: l10n.txFlagExcludeFromStats,
-                  hint: l10n.txFlagExcludeFromStatsHint,
-                  value: stats,
+                  title: l10n.txFlagExcludeFromBudget,
+                  hint: l10n.txFlagExcludeFromBudgetHint,
+                  value: budget,
                   onChanged: (value) {
-                    setDialogState(() => stats = value);
-                    setState(() => _excludeFromStats = value);
+                    setDialogState(() => budget = value);
+                    setState(() => _excludeFromBudget = value);
                   },
                 ),
-                if (showBudget)
-                  RecordingFlagOption(
-                    title: l10n.txFlagExcludeFromBudget,
-                    hint: l10n.txFlagExcludeFromBudgetHint,
-                    value: budget,
-                    onChanged: (value) {
-                      setDialogState(() => budget = value);
-                      setState(() => _excludeFromBudget = value);
-                    },
-                  ),
-              ],
-            );
-            return _editorDialog(
-              backgroundColor: BeeTokens.surface(context),
-              title: Text(
-                showCategoryPreferences
-                    ? l10n.txFlagMoreOptions
-                    : l10n.txFlagDialogTitle,
-                style:
-                    headingStyle.copyWith(fontSize: 17.0.scaled(context, ref)),
-              ),
-              content: showCategoryPreferences
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _RecordingCategoryPreferenceControl<int>(
-                          heading: l10n.v4RecordingCategoryColumns,
-                          headingStyle: headingStyle,
-                          hint: l10n.v4RecordingCategoryColumnsScope,
-                          items: [
-                            BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
-                            BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
-                          ],
-                          preference: recordingCategoryColumnsProvider,
-                          defaultValue: 4,
-                          save: (ref, value) => ref
-                              .read(recordingCategoryColumnsProvider.notifier)
-                              .setColumns(value),
-                        ),
-                        const SizedBox(height: 14),
-                        _RecordingCategoryPreferenceControl<
-                            RecordingCategorySort>(
-                          heading: l10n.v4RecordingCategorySort,
-                          headingStyle: headingStyle,
-                          hint: l10n.v4RecordingCategorySortHint,
-                          items: [
-                            BeeSegment(RecordingCategorySort.custom,
-                                l10n.v4RecordingCategorySortCustom),
-                            BeeSegment(RecordingCategorySort.count,
-                                l10n.v4RecordingCategorySortCount),
-                            BeeSegment(RecordingCategorySort.recent,
-                                l10n.v4RecordingCategorySortRecent),
-                          ],
-                          preference: recordingCategorySortProvider,
-                          defaultValue: RecordingCategorySort.custom,
-                          save: (ref, value) => ref
-                              .read(recordingCategorySortProvider.notifier)
-                              .setSort(value),
-                        ),
-                        const Divider(height: 24),
-                        Text(l10n.txFlagDialogTitle, style: headingStyle),
-                        flags,
-                      ],
-                    )
-                  : flags,
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(
-                    l10n.commonConfirm,
-                    style: TextStyle(color: primary),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+            ],
+          );
+          return _editorDialog(
+            title: Text(
+              showCategoryPreferences
+                  ? l10n.txFlagMoreOptions
+                  : l10n.txFlagDialogTitle,
+              style: headingStyle.copyWith(fontSize: 17.0.scaled(context, ref)),
+            ),
+            content: showCategoryPreferences
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _RecordingCategoryPreferenceControl<int>(
+                        heading: l10n.v4RecordingCategoryColumns,
+                        headingStyle: headingStyle,
+                        hint: l10n.v4RecordingCategoryColumnsScope,
+                        items: [
+                          BeeSegment(4, l10n.v4RecordingCategoryColumnsFour),
+                          BeeSegment(5, l10n.v4RecordingCategoryColumnsFive),
+                        ],
+                        preference: recordingCategoryColumnsProvider,
+                        defaultValue: 4,
+                        save: (ref, value) => ref
+                            .read(recordingCategoryColumnsProvider.notifier)
+                            .setColumns(value),
+                      ),
+                      const SizedBox(height: 14),
+                      _RecordingCategoryPreferenceControl<
+                          RecordingCategorySort>(
+                        heading: l10n.v4RecordingCategorySort,
+                        headingStyle: headingStyle,
+                        hint: l10n.v4RecordingCategorySortHint,
+                        items: [
+                          BeeSegment(RecordingCategorySort.custom,
+                              l10n.v4RecordingCategorySortCustom),
+                          BeeSegment(RecordingCategorySort.count,
+                              l10n.v4RecordingCategorySortCount),
+                          BeeSegment(RecordingCategorySort.recent,
+                              l10n.v4RecordingCategorySortRecent),
+                        ],
+                        preference: recordingCategorySortProvider,
+                        defaultValue: RecordingCategorySort.custom,
+                        save: (ref, value) => ref
+                            .read(recordingCategorySortProvider.notifier)
+                            .setSort(value),
+                      ),
+                      const Divider(height: 24),
+                      Text(l10n.txFlagDialogTitle, style: headingStyle),
+                      flags,
+                    ],
+                  )
+                : flags,
+            actions: [
+              BeeButton(
+                  label: l10n.commonConfirm,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.of(dialogContext).pop()),
+            ],
+          );
+        },
+      );
+    });
   }
 
   BeeTagData _tagPresentation(Tag tag) {
@@ -1682,18 +1646,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       }
     }
 
-    await showModalBottomSheet<void>(
-        context: context,
-        builder: (_) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                  leading: const Icon(Icons.camera_alt),
-                  title: Text(l10n.attachmentTakePhoto),
-                  onTap: camera),
-              ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: Text(l10n.attachmentChooseFromGallery),
-                  onTap: gallery),
-            ])));
+    await showBeeSheet<void>(context,
+        title: l10n.attachmentAdd,
+        child: BeeAttachmentSources(
+            cameraLabel: l10n.attachmentTakePhoto,
+            galleryLabel: l10n.attachmentChooseFromGallery,
+            onCamera: camera,
+            onGallery: gallery));
   }
 }

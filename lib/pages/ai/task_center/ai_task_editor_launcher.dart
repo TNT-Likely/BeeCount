@@ -153,54 +153,51 @@ class AiTaskEditorLauncher {
     final file = File(imagePath);
     if (!await file.exists() || !context.mounted) return;
     final l10n = AppLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (ctx) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const BeeLineIcon('X',
-                          size: 22, color: Colors.white),
-                      tooltip: l10n.commonClose,
+    await showBeeDialogRoute<void>(context,
+        barrierColor: Colors.black87,
+        builder: (ctx) => BeeDialogFrame(
+            fullscreen: true,
+            background: Colors.black,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        BeeIconButton(
+                            label: l10n.commonClose,
+                            icon: const BeeLineIcon('X',
+                                size: 22, color: Colors.white),
+                            onPressed: () => Navigator.pop(ctx)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            caption ?? l10n.aiTaskEvidenceImageTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        caption ?? l10n.aiTaskEvidenceImageTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500),
+                  ),
+                  Expanded(
+                    child: InteractiveViewer(
+                      minScale: 0.8,
+                      maxScale: 4.0,
+                      child: Center(
+                        child: Image.file(file, fit: BoxFit.contain),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: InteractiveViewer(
-                  minScale: 0.8,
-                  maxScale: 4.0,
-                  child: Center(
-                    child: Image.file(file, fit: BoxFit.contain),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
+            )));
   }
 
   static Widget? _buildSourceBanner(
@@ -254,27 +251,22 @@ class AiTaskEditorLauncher {
             ),
             if (isImage) ...[
               const SizedBox(width: 8),
-              TextButton(
-                onPressed: () => showOriginalImagePreview(
-                  context,
-                  imagePath: task.stagedMediaPath!,
-                  caption: sourceLabel(l10n, task.sourceType),
-                ),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 28),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  l10n.aiTaskActionViewOriginal,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        Color.lerp(accent, theme.colorScheme.onSurface, 0.42),
-                  ),
-                ),
-              ),
+              BeeInlineAction(
+                  onPressed: () => showOriginalImagePreview(
+                        context,
+                        imagePath: task.stagedMediaPath!,
+                        caption: sourceLabel(l10n, task.sourceType),
+                      ),
+                  compact: true,
+                  child: Text(
+                    l10n.aiTaskActionViewOriginal,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          Color.lerp(accent, theme.colorScheme.onSurface, 0.42),
+                    ),
+                  )),
             ],
           ],
         ),

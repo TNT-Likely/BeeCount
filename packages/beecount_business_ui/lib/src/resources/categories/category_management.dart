@@ -268,13 +268,10 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                       if (item.isDefault) const BeeLineIcon('Check', size: 15),
                       if (!widget.sorting) ...[
                         if (editable)
-                          IconButton(
+                          BeeIconButton(
                               key: ValueKey('category-add-${item.id}'),
-                              tooltip: widget.addLabel?.call(item.name),
-                              constraints: const BoxConstraints(
-                                  minWidth: 44, minHeight: 44),
-                              onPressed: () => widget.onAddChild!(item.id),
-                              padding: EdgeInsets.zero,
+                              label:
+                                  widget.addLabel?.call(item.name) ?? item.name,
                               icon: Container(
                                   width: 32,
                                   height: 32,
@@ -282,28 +279,30 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                                       color: BeeCardTheme.of(context).soft,
                                       borderRadius: BorderRadius.circular(11)),
                                   child: const Center(
-                                      child: BeeLineIcon('Plus', size: 18)))),
-                        IconButton(
-                            tooltip: widget.editLabel == null
-                                ? null
+                                      child: BeeLineIcon('Plus', size: 18))),
+                              onPressed: () => widget.onAddChild!(item.id),
+                              compact: true),
+                        BeeIconButton(
+                            label: widget.editLabel == null
+                                ? item.name
                                 : '${widget.editLabel} ${item.name}',
-                            onPressed: () => widget.onEdit(item.id),
                             icon: BeeLineIcon(
                                 editable ? 'PencilLine' : 'ChevronRight',
-                                size: 17)),
+                                size: 17),
+                            onPressed: () => widget.onEdit(item.id)),
                       ] else ...[
-                        IconButton(
-                            tooltip: widget.upLabel,
+                        BeeIconButton(
+                            label: widget.upLabel ?? widget.reorderLabel,
+                            icon: const BeeLineIcon('ArrowUp', size: 17),
                             onPressed: index > 0
                                 ? () => widget.onReorder(index, index - 1)
-                                : null,
-                            icon: const BeeLineIcon('ArrowUp', size: 17)),
-                        IconButton(
-                            tooltip: widget.downLabel,
+                                : null),
+                        BeeIconButton(
+                            label: widget.downLabel ?? widget.reorderLabel,
+                            icon: const BeeLineIcon('ArrowDown', size: 17),
                             onPressed: index < widget.items.length - 1
                                 ? () => widget.onReorder(index, index + 2)
-                                : null,
-                            icon: const BeeLineIcon('ArrowDown', size: 17)),
+                                : null),
                       ],
                       if (widget.sorting || !editable)
                         _CategoryDragHandle(

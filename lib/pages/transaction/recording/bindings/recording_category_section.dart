@@ -223,8 +223,7 @@ class _RecordingCategorySectionState
                   .watch(_orderedCategoriesProvider(draft))
                   .when(
                       skipLoadingOnReload: true,
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
+                      loading: () => const Center(child: BeeSpinner()),
                       error: (_, __) => BeeStatus(
                           label: l10n.v4RecordingCategoriesFailed,
                           tone: BeeTone.error,
@@ -264,11 +263,13 @@ class _RecordingCategorySectionState
                                   onConfirm: (id) => Navigator.pop(sheetContext,
                                       all.firstWhere((c) => '${c.id}' == id)),
                                   onCancel: () => Navigator.pop(sheetContext))),
-                          TextButton.icon(
-                              onPressed: _manage,
+                          BeeButton(
+                              label: l10n.mineCategoryManagement,
+                              kind: BeeButtonKind.quiet,
+                              compact: true,
                               icon: const BeeLineIcon('SlidersHorizontal',
                                   size: 18),
-                              label: Text(l10n.mineCategoryManagement)),
+                              onPressed: _manage),
                         ]);
                       }))),
     );
@@ -526,11 +527,12 @@ class _RecordingCategorySectionState
         children: [
           ...rows,
           if (widget.showAll)
-            TextButton.icon(
-              onPressed: _manage,
-              icon: const Icon(Icons.tune, size: 18),
-              label: Text(l10n.mineCategoryManagement),
-            ),
+            BeeButton(
+                label: l10n.mineCategoryManagement,
+                kind: BeeButtonKind.quiet,
+                compact: true,
+                icon: const Icon(Icons.tune, size: 18),
+                onPressed: _manage),
         ],
       ),
     );
@@ -549,8 +551,7 @@ class _RecordingCategorySectionState
       skipLoadingOnReload: true,
       loading: () {
         _placeMoreInDetails(false);
-        return const BeeSurface(
-            child: Center(child: CircularProgressIndicator()));
+        return const BeeSurface(child: Center(child: BeeSpinner()));
       },
       error: (_, __) {
         _placeMoreInDetails(false);
@@ -558,11 +559,12 @@ class _RecordingCategorySectionState
           child: SingleChildScrollView(
             child: Column(children: [
               Text(l10n.v4RecordingCategoriesFailed),
-              TextButton(
-                onPressed: () =>
-                    ref.invalidate(recordingCategoriesProvider(query)),
-                child: Text(l10n.v4RecordingRetry),
-              ),
+              BeeButton(
+                  label: l10n.v4RecordingRetry,
+                  kind: BeeButtonKind.quiet,
+                  compact: true,
+                  onPressed: () =>
+                      ref.invalidate(recordingCategoriesProvider(query))),
             ]),
           ),
         );
@@ -575,11 +577,12 @@ class _RecordingCategorySectionState
             child: SingleChildScrollView(
               child: Column(children: [
                 Text(l10n.categoryEmpty),
-                TextButton.icon(
-                  onPressed: () => _manage(create: true),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.categoryNew),
-                ),
+                BeeButton(
+                    label: l10n.categoryNew,
+                    kind: BeeButtonKind.quiet,
+                    compact: true,
+                    icon: const Icon(Icons.add),
+                    onPressed: () => _manage(create: true)),
               ]),
             ),
           );

@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'dart:ui' as ui;
 import 'dart:io';
 
@@ -295,22 +296,18 @@ class SharePosterService {
     int? year,
     int? month,
   }) async {
-    await showDialog(
-      context: context,
-      builder: (context) => ShareCardDialog(
-        year: year,
-        month: month,
-      ),
-    );
+    await showBeeDialogRoute(context,
+        builder: (context) => ShareCardDialog(
+              year: year,
+              month: month,
+            ));
   }
 
   /// 显示海报预览对话框
   static Future<void> showPosterPreview(
       BuildContext context, Uint8List imageBytes) async {
-    await showDialog(
-      context: context,
-      builder: (context) => ShareCardDialog(imageBytes: imageBytes),
-    );
+    await showBeeDialogRoute(context,
+        builder: (context) => ShareCardDialog(imageBytes: imageBytes));
   }
 
   /// 显示可动态生成的海报预览对话框（支持隐藏收入）
@@ -324,16 +321,14 @@ class SharePosterService {
     DateTime? customStart,
     DateTime? customEnd,
   }) async {
-    await showDialog(
-      context: context,
-      builder: (context) => ShareCardDialog(
-        type: type,
-        ledgerId: ledgerId,
-        year: year,
-        month: month,
-        customStart: customStart,
-        customEnd: customEnd,
-      ),
-    );
+    await showBeeDialogRoute(context,
+        builder: (context) => ShareCardDialog(
+              type: type,
+              ledgerId: ledgerId,
+              year: year,
+              month: month,
+              customStart: customStart,
+              customEnd: customEnd,
+            ));
   }
 }

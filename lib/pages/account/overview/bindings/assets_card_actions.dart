@@ -233,15 +233,11 @@ extension _AssetsCardActions on _AccountsOverviewBindings {
                               itemCount: groups[type]!.length,
                               itemBuilder: (context, index) {
                                 final account = groups[type]![index];
-                                return ListTile(
+                                return BeeMenuRow(
                                     key: ValueKey('asset-sort-${account.id}'),
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(account.name,
-                                        style: const TextStyle(fontSize: 13)),
-                                    subtitle: Text(
+                                    title: account.name,
+                                    subtitle:
                                         '${account.currency}${account.hidden ? ' · ${l.accountHiddenTag}' : ''}',
-                                        style: const TextStyle(fontSize: 10)),
                                     trailing: ReorderableDragStartListener(
                                         index: index,
                                         child: Container(

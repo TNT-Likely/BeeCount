@@ -72,21 +72,18 @@ class _BudgetPageState extends ConsumerState<BudgetPage>
         ledger == null || !ledger.isShared || ledger.myRole == 'owner';
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.budgetTitle,
-          leading: const BackButton(),
-          actions: [
-            if (canEdit)
-              BeeIconButton(
-                  label: l.commonAdd,
-                  icon: const BeeLineIcon('Plus'),
-                  onPressed: () => openBudgetEditor(context, ref))
-          ]),
+      BeePageHeader(title: l.budgetTitle, showBack: true, actions: [
+        if (canEdit)
+          BeeIconButton(
+              label: l.commonAdd,
+              icon: const BeeLineIcon('Plus'),
+              onPressed: () => openBudgetEditor(context, ref))
+      ]),
       Expanded(
           child: overview.when(
               skipLoadingOnReload: keepOverviewOnReload,
               skipLoadingOnRefresh: keepOverviewOnReload,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: BeeSpinner()),
               error: (error, _) => BeeEmptyState(
                   title: 'Error: $error',
                   icon: const BeeLineIcon('CircleAlert', size: 36),

@@ -52,19 +52,15 @@ class SkinStoreActions extends ConsumerWidget {
       spacing: 4,
       children: [
         for (final action in _StoreAction.values)
-          TextButton(
-            key: ValueKey(
-                'official-${action.name}-${fromPreview ? 'preview' : pack.id}'),
-            style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 7),
-                minimumSize: const Size(44, 44),
-                visualDensity: VisualDensity.standard),
-            onPressed: () => showBeeSheet<void>(context,
-                title: action.label(context),
-                child: _StoreActionBody(action, pack)),
-            child: Text(action.label(context),
-                style: const TextStyle(fontSize: 12)),
-          ),
+          BeeInlineAction(
+              key: ValueKey(
+                  'official-${action.name}-${fromPreview ? 'preview' : pack.id}'),
+              onPressed: () => showBeeSheet<void>(context,
+                  title: action.label(context),
+                  child: _StoreActionBody(action, pack)),
+              compact: true,
+              child: Text(action.label(context),
+                  style: const TextStyle(fontSize: 12))),
       ],
     );
   }
@@ -184,7 +180,7 @@ class _StoreActionBodyState extends ConsumerState<_StoreActionBody> {
           if (status == _StoreStatus.working)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),
-              child: LinearProgressIndicator(),
+              child: BeeProgress.bar(),
             ),
           Semantics(
             liveRegion: true,
@@ -193,10 +189,9 @@ class _StoreActionBodyState extends ConsumerState<_StoreActionBody> {
           ),
           if (status != _StoreStatus.working) ...[
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: done ? () => Navigator.of(context).pop() : _run,
-              child: Text(label),
-            ),
+            BeeButton(
+                label: label,
+                onPressed: done ? () => Navigator.of(context).pop() : _run),
           ],
         ],
       ),

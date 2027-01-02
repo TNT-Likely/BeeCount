@@ -134,7 +134,7 @@ class _BeeCategoryIconEditorState extends State<BeeCategoryIconEditor> {
                           child: SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2)))
+                              child: BeeSpinner(strokeWidth: 2)))
                       : widget.preview ??
                           const Center(
                               child: BeeLineIcon('ImagePlus', size: 28))),

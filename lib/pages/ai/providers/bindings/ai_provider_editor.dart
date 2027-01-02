@@ -141,27 +141,21 @@ Future<bool> confirmAndDeleteProvider(
     return false;
   }
 
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => BeeDialog(
-      title: Text(l.aiProviderDeleteConfirmTitle(provider.name)),
-      content: Text(l.aiProviderDeleteConfirmBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(l.commonCancel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(ctx).colorScheme.error,
-            foregroundColor: Theme.of(ctx).colorScheme.onError,
-          ),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(l.commonDelete),
-        ),
-      ],
-    ),
-  );
+  final confirmed = await showBeeDialogRoute<bool>(context,
+      builder: (ctx) => BeeDialog(
+            title: Text(l.aiProviderDeleteConfirmTitle(provider.name)),
+            content: Text(l.aiProviderDeleteConfirmBody),
+            actions: [
+              BeeButton(
+                  label: l.commonCancel,
+                  kind: BeeButtonKind.secondary,
+                  onPressed: () => Navigator.pop(ctx, false)),
+              BeeButton(
+                  label: l.commonDelete,
+                  kind: BeeButtonKind.danger,
+                  onPressed: () => Navigator.pop(ctx, true)),
+            ],
+          ));
   if (confirmed != true || !context.mounted) return false;
 
   final success = await AIProviderManager.deleteProvider(provider.id);
@@ -323,34 +317,31 @@ Future<void> _showInUseDialog(
   List<AICapabilityType> usedScenes,
 ) {
   final l = AppLocalizations.of(context);
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => BeeDialog(
-      title: Text(l.aiProviderInUseTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.aiProviderInUseBody),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final scene in usedScenes)
-                BeeLabel(label: _sceneDisplayName(l, scene), accent: true),
+  return showBeeDialogRoute<void>(context,
+      builder: (ctx) => BeeDialog(
+            title: Text(l.aiProviderInUseTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.aiProviderInUseBody),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final scene in usedScenes)
+                      BeeLabel(
+                          label: _sceneDisplayName(l, scene), accent: true),
+                  ],
+                ),
+              ],
+            ),
+            actions: [
+              BeeButton(
+                  label: l.commonKnow, onPressed: () => Navigator.pop(ctx)),
             ],
-          ),
-        ],
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(l.commonKnow),
-        ),
-      ],
-    ),
-  );
+          ));
 }
 
 /// Dialog-based provider editor (preserved for backwards-compatible dialog flows).
@@ -402,39 +393,33 @@ class _AIProviderEditorState extends ConsumerState<AIProviderEditor> {
           inDialog: true,
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton(
-            onPressed: c.saving || c.busy
-                ? null
-                : () async {
-                    final result = await c.save();
-                    if (!context.mounted) return;
-                    if (result.$1) {
-                      ref
-                          .read(aiProviderListForCapabilityRefreshProvider
-                              .notifier)
-                          .state++;
-                      ref
-                          .read(aiCapabilityBindingRefreshProvider.notifier)
-                          .state++;
-                      showBeeToast(context, l.commonSaved,
-                          tone: BeeTone.success);
-                      Navigator.pop(context, true);
-                    } else if (result.$2 != null) {
-                      showBeeToast(context, result.$2!, tone: BeeTone.error);
-                    }
-                  },
-            child: c.saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(l.commonSave),
-          ),
+          BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context, false)),
+          BeeButton(
+              onPressed: c.saving || c.busy
+                  ? null
+                  : () async {
+                      final result = await c.save();
+                      if (!context.mounted) return;
+                      if (result.$1) {
+                        ref
+                            .read(aiProviderListForCapabilityRefreshProvider
+                                .notifier)
+                            .state++;
+                        ref
+                            .read(aiCapabilityBindingRefreshProvider.notifier)
+                            .state++;
+                        showBeeToast(context, l.commonSaved,
+                            tone: BeeTone.success);
+                        Navigator.pop(context, true);
+                      } else if (result.$2 != null) {
+                        showBeeToast(context, result.$2!, tone: BeeTone.error);
+                      }
+                    },
+              label: l.commonSave,
+              loading: c.saving),
         ],
       ),
     );
@@ -546,7 +531,7 @@ class _AIProviderConfigPageState extends ConsumerState<AIProviderConfigPage> {
           children: [
             BeePageHeader(
               title: _pageTitle(l, c),
-              leading: const BackButton(),
+              showBack: true,
               actions: [
                 BeeIconButton(
                   label: l.aiProviderHelpAction,
@@ -846,14 +831,14 @@ class _EditorFormBody extends ConsumerWidget {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             children: [
-              TextButton(
-                onPressed: _openKey,
-                child: Text(l.aiCloudApiGetKey),
-              ),
-              TextButton(
-                onPressed: () => showAiProviderHelpSheet(context),
-                child: Text(l.aiCloudApiTutorial),
-              ),
+              BeeInlineAction(
+                  onPressed: _openKey,
+                  compact: true,
+                  child: Text(l.aiCloudApiGetKey)),
+              BeeInlineAction(
+                  onPressed: () => showAiProviderHelpSheet(context),
+                  compact: true,
+                  child: Text(l.aiCloudApiTutorial)),
             ],
           ),
         ],

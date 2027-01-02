@@ -72,11 +72,11 @@ class BeeLedgerBalance extends StatelessWidget {
                 SizedBox(
                     width: 30,
                     height: 30,
-                    child: IconButton(
-                        tooltip: privacyLabel,
+                    child: BeeIconButton(
+                        label: privacyLabel,
+                        icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye', size: 15),
                         onPressed: onPrivacyTap,
-                        padding: EdgeInsets.zero,
-                        icon: BeeLineIcon(hidden ? 'EyeOff' : 'Eye', size: 15)))
+                        compact: true))
               ]),
               const SizedBox(height: 1),
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

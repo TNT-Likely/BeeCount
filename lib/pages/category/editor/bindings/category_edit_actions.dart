@@ -147,7 +147,7 @@ mixin _CategoryEditActions on ConsumerState<CategoryEditPage> {
                             onPressed: () => Navigator.pop(context)));
                   }
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: BeeSpinner());
                   }
                   return BeeCategoryPicker(
                       immediate: true,

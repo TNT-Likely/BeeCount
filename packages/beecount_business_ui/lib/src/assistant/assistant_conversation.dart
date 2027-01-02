@@ -103,10 +103,12 @@ class BeeAssistantBillCard extends StatelessWidget {
         const SizedBox(height: 4),
         Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-                onPressed: undone ? null : onChangeLedger,
+            child: BeeButton(
+                label: ledger,
+                kind: BeeButtonKind.quiet,
+                compact: true,
                 icon: const BeeLineIcon('BookOpen', size: 16),
-                label: Text(ledger))),
+                onPressed: undone ? null : onChangeLedger)),
         const Divider(height: 20),
         for (final field in fields)
           Padding(

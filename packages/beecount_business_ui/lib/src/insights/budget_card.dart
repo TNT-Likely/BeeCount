@@ -46,12 +46,11 @@ class BeeBudgetCard extends StatelessWidget {
                   ]))
             ]),
             const SizedBox(height: 12),
-            LinearProgressIndicator(
+            BeeProgress.bar(
                 value: progress.isFinite ? progress.clamp(0, 1) : 0,
                 color: overBudget
                     ? Theme.of(context).colorScheme.error
-                    : Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(4)),
+                    : Theme.of(context).colorScheme.primary),
             if (warning != null) ...[
               const SizedBox(height: 12),
               BeeStatus(

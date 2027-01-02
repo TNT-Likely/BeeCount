@@ -81,9 +81,7 @@ class BeeMaintenanceAction extends StatelessWidget {
                 const SizedBox(width: 10),
                 if (busy)
                   const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      width: 18, height: 18, child: BeeSpinner(strokeWidth: 2))
                 else
                   ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 160),
@@ -814,17 +812,14 @@ class BeeMaintenanceSelectionRow extends StatelessWidget {
   final ValueChanged<bool?>? onChanged;
   final VoidCallback? onDelete;
   @override
-  Widget build(BuildContext context) => CheckboxListTile(
+  Widget build(BuildContext context) => BeeCheckTile(
       value: selected,
       onChanged: onChanged,
-      title: Text(title, style: const TextStyle(fontSize: 14)),
-      subtitle: Text(subtitle,
-          style: TextStyle(
-              fontSize: 12, height: 1.5, color: Theme.of(context).hintColor)),
-      secondary: BeeIconButton(
+      label: title,
+      subtitle: subtitle,
+      leading: true,
+      trailing: BeeIconButton(
           label: deleteLabel,
           icon: const BeeLineIcon('Trash2', size: 19),
-          onPressed: onDelete),
-      controlAffinity: ListTileControlAffinity.leading,
-      dense: true);
+          onPressed: onDelete));
 }

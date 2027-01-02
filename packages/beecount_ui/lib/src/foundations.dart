@@ -109,12 +109,13 @@ class BeeButton extends StatelessWidget {
       this.icon,
       this.kind = BeeButtonKind.primary,
       this.loading = false,
+      this.autofocus = false,
       this.compact = false});
   final String label;
   final VoidCallback? onPressed;
   final Widget? icon;
   final BeeButtonKind kind;
-  final bool loading, compact;
+  final bool loading, compact, autofocus;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -131,7 +132,10 @@ class BeeButton extends StatelessWidget {
     };
     return Semantics(
         liveRegion: loading,
+        button: true,
+        enabled: !loading && onPressed != null,
         child: FilledButton(
+            autofocus: autofocus,
             onPressed: loading ? null : onPressed,
             style: FilledButton.styleFrom(
                 backgroundColor: bg,
@@ -146,8 +150,8 @@ class BeeButton extends StatelessWidget {
                     loading ? fg : scheme.onSurface.withValues(alpha: .35),
                 textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontSize: compact ? 11 : 13, fontWeight: FontWeight.w500),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 8 : 16, vertical: compact ? 4 : 10),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -170,6 +174,18 @@ class BeeField extends StatelessWidget {
       required this.label,
       this.showLabel = true,
       this.controller,
+      this.initialValue,
+      this.prefixText,
+      this.suffixText,
+      this.hintStyle,
+      this.prefixIconConstraints,
+      this.inline = false,
+      this.textAlign = TextAlign.start,
+      this.textCapitalization = TextCapitalization.none,
+      this.contentPadding,
+      this.minHeight,
+      this.showCounter = true,
+      this.onEditingComplete,
       this.hint,
       this.helper,
       this.error,
@@ -194,7 +210,15 @@ class BeeField extends StatelessWidget {
       this.autovalidateMode = AutovalidateMode.disabled});
   final String label;
   final TextEditingController? controller;
-  final String? hint, helper, error;
+  final String? hint, helper, error, initialValue, prefixText, suffixText;
+  final bool inline, showCounter;
+  final TextStyle? hintStyle;
+  final TextAlign textAlign;
+  final TextCapitalization textCapitalization;
+  final BoxConstraints? prefixIconConstraints;
+  final EdgeInsetsGeometry? contentPadding;
+  final double? minHeight;
+  final VoidCallback? onEditingComplete;
   final bool enabled, obscure, showLabel;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
@@ -217,6 +241,10 @@ class BeeField extends StatelessWidget {
       label: showLabel ? null : label,
       child: TextFormField(
           controller: controller,
+          initialValue: initialValue,
+          onEditingComplete: onEditingComplete,
+          textAlign: textAlign,
+          textCapitalization: textCapitalization,
           readOnly: readOnly,
           autofocus: autofocus,
           focusNode: focusNode,
@@ -235,6 +263,17 @@ class BeeField extends StatelessWidget {
           minLines: minLines,
           style: textStyle ?? const TextStyle(fontSize: 13),
           decoration: InputDecoration(
+              prefixText: prefixText,
+              suffixText: suffixText,
+              helperMaxLines: 3,
+              errorMaxLines: 3,
+              hintStyle: hintStyle,
+              constraints: minHeight == null
+                  ? null
+                  : BoxConstraints(minHeight: minHeight!),
+              counterText: showCounter ? null : '',
+              isDense: inline,
+              prefixIconConstraints: prefixIconConstraints,
               prefixIcon: prefixIcon,
               suffixIcon: suffixIcon,
               labelText: showLabel ? label : null,
@@ -245,21 +284,28 @@ class BeeField extends StatelessWidget {
               floatingLabelStyle: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
-              contentPadding:
+              contentPadding: contentPadding ??
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               hintText: hint,
+              hintMaxLines: inline ? 1 : null,
               helperText: helper,
               errorText: error,
-              filled: true,
-              fillColor: BeeCardTheme.of(context).soft,
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(13),
-                  borderSide: BorderSide.none),
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(13),
-                  borderSide: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 1.2)))));
+              filled: !inline,
+              fillColor: inline ? null : BeeCardTheme.of(context).soft,
+              border: inline ? InputBorder.none : null,
+              disabledBorder: inline ? InputBorder.none : null,
+              enabledBorder: inline
+                  ? InputBorder.none
+                  : OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: BorderSide.none),
+              focusedBorder: inline
+                  ? InputBorder.none
+                  : OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.2)))));
 }
 
 class BeeSegment<T> {
@@ -389,6 +435,7 @@ class BeeMenuRow extends StatelessWidget {
       this.trailing,
       this.onTap,
       this.onLongPress,
+      this.enabled = true,
       this.selected = false,
       this.danger = false,
       this.divider = false});
@@ -396,53 +443,58 @@ class BeeMenuRow extends StatelessWidget {
   final String? subtitle;
   final Widget? leading, trailing;
   final VoidCallback? onTap, onLongPress;
-  final bool selected, danger, divider;
+  final bool enabled, selected, danger, divider;
   @override
   Widget build(BuildContext context) => Semantics(
       container: true,
       selected: selected,
-      child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Container(
-              constraints: const BoxConstraints(minHeight: 53),
-              decoration: BoxDecoration(
-                  border: divider
-                      ? Border(
-                          bottom: BorderSide(
-                              color: Theme.of(context).dividerColor, width: .6))
-                      : null),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-              child: Row(children: [
-                if (leading != null) ...[
-                  SizedBox(width: 28, child: leading!),
-                  const SizedBox(width: 10)
-                ],
-                Expanded(
-                    child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: danger
-                                  ? Theme.of(context).colorScheme.error
-                                  : null)),
-                      if (subtitle != null)
-                        Text(subtitle!,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(context).hintColor)),
-                    ])),
-                const SizedBox(width: 8),
-                if (trailing != null)
-                  trailing!
-                else if (selected)
-                  const BeeLineIcon('Check', size: 18)
-                else if (onTap != null)
-                  const BeeLineIcon('ChevronRight', size: 16),
-              ]))));
+      enabled: enabled,
+      child: Opacity(
+          opacity: enabled ? 1 : .45,
+          child: InkWell(
+              onTap: enabled ? onTap : null,
+              onLongPress: enabled ? onLongPress : null,
+              child: Container(
+                  constraints: const BoxConstraints(minHeight: 53),
+                  decoration: BoxDecoration(
+                      border: divider
+                          ? Border(
+                              bottom: BorderSide(
+                                  color: Theme.of(context).dividerColor,
+                                  width: .6))
+                          : null),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  child: Row(children: [
+                    if (leading != null) ...[
+                      SizedBox(width: 28, child: leading!),
+                      const SizedBox(width: 10)
+                    ],
+                    Expanded(
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(title,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  color: danger
+                                      ? Theme.of(context).colorScheme.error
+                                      : null)),
+                          if (subtitle != null)
+                            Text(subtitle!,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(context).hintColor)),
+                        ])),
+                    const SizedBox(width: 8),
+                    if (trailing != null)
+                      trailing!
+                    else if (selected)
+                      const BeeLineIcon('Check', size: 18)
+                    else if (onTap != null)
+                      const BeeLineIcon('ChevronRight', size: 16),
+                  ])))));
 }
 
 /// Quiet label above a settings or information group.
@@ -603,12 +655,23 @@ class BeeProgress extends StatelessWidget {
       required this.label,
       this.trailing,
       this.semanticsLabel})
-      : _bar = false;
-  const BeeProgress.bar({super.key, this.value, this.semanticsLabel})
+      : _bar = false,
+        height = 5,
+        color = null,
+        trackColor = null;
+  const BeeProgress.bar(
+      {super.key,
+      this.value,
+      this.semanticsLabel,
+      this.height = 2,
+      this.color,
+      this.trackColor})
       : _bar = true,
         label = '',
         trailing = null;
   final bool _bar;
+  final double height;
+  final Color? color, trackColor;
   final double? value;
   final String label;
   final String? trailing;
@@ -624,8 +687,8 @@ class BeeProgress extends StatelessWidget {
           const SizedBox(height: 8),
         ],
         LinearProgressIndicator(
-            color: Theme.of(context).colorScheme.primary,
-            backgroundColor: BeeCardTheme.of(context).soft,
+            color: color ?? Theme.of(context).colorScheme.primary,
+            backgroundColor: trackColor ?? BeeCardTheme.of(context).soft,
             value: value == null
                 ? null
                 : value!.isFinite
@@ -633,7 +696,7 @@ class BeeProgress extends StatelessWidget {
                     : 0,
             semanticsLabel: semanticsLabel ?? label,
             borderRadius: BorderRadius.circular(4),
-            minHeight: _bar ? 2 : 5)
+            minHeight: height)
       ]);
 }
 
@@ -707,17 +770,23 @@ Future<T?> showBeeSheet<T>(BuildContext context,
 
 /// For stateful pickers that already own a BeeSheet and its draft.
 Future<T?> showBeeSheetRoute<T>(BuildContext context,
-    {required WidgetBuilder builder}) {
+    {required WidgetBuilder builder,
+    bool draggable = true,
+    bool showHandle = false,
+    double? maxWidth}) {
   FocusManager.instance.primaryFocus?.unfocus();
   const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(25)));
   return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      enableDrag: draggable,
+      showDragHandle: showHandle,
       useSafeArea: true,
       backgroundColor: BeeCardTheme.of(context).overlay,
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+      constraints: BoxConstraints(
+          maxWidth: maxWidth ?? double.infinity,
+          maxHeight: MediaQuery.sizeOf(context).height * .9),
       shape: shape,
       // The route keeps its opening color. Paint the current surface on its
       // Material so an already visible sheet follows the theme of its contents.

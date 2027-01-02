@@ -30,13 +30,9 @@ class BeeSearchSummary extends StatelessWidget {
               if (actionLabel != null)
                 SizedBox(
                     height: MediaQuery.textScalerOf(context).scale(26),
-                    child: TextButton(
+                    child: BeeInlineAction(
                         onPressed: onAction,
-                        style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).hintColor,
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(0, 26),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        compact: true,
                         child: Text(actionLabel!,
                             style: const TextStyle(fontSize: 11, height: 1.5))))
             ]),
@@ -140,24 +136,15 @@ class BeeBatchActionBar extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 11),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (busy) const LinearProgressIndicator(minHeight: 2),
+                    if (busy) const BeeProgress.bar(height: 2),
                     Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: actions
                             .map((a) => Expanded(
-                                child: TextButton(
+                                child: BeeInlineAction(
                                     onPressed: busy ? null : a.onPressed,
-                                    style: TextButton.styleFrom(
-                                        foregroundColor: a.danger
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .error
-                                            : Theme.of(context)
-                                                .colorScheme
-                                                .onSurface,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 3, vertical: 8),
-                                        minimumSize: const Size(44, 52)),
+                                    compact: true,
+                                    danger: a.danger,
                                     child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [

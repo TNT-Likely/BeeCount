@@ -101,15 +101,14 @@ class BeeAIModelTestField extends StatelessWidget {
           Expanded(
               child: Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                          foregroundColor: beeToneColor(context, tone)),
-                      onPressed: busy ? null : onTest,
+                  child: BeeInlineAction(
+                      compact: true,
+                      tone: tone,
                       icon: busy
                           ? const SizedBox(
                               width: 14,
                               height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2))
+                              child: BeeSpinner(strokeWidth: 2))
                           : BeeLineIcon(
                               tone == BeeTone.success
                                   ? 'CircleCheck'
@@ -118,7 +117,8 @@ class BeeAIModelTestField extends StatelessWidget {
                                       : 'Play',
                               size: 16,
                               color: beeToneColor(context, tone)),
-                      label: Text(testLabel,
+                      onPressed: busy ? null : onTest,
+                      child: Text(testLabel,
                           style: const TextStyle(fontSize: 12)))))
         ]),
         const SizedBox(height: 4),

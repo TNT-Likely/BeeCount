@@ -141,7 +141,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
         children: [
           BeePageHeader(
             title: l.aiTaskCenterTitle,
-            leading: const BackButton(),
+            showBack: true,
             actions: [
               BeeIconButton(
                 label: l.smartBillingPageTitle,
@@ -157,7 +157,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
           Expanded(
             child: tasksAsync.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: BeeSpinner()),
               error: (err, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -759,11 +759,7 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
               ),
               if (isRunning) ...[
                 const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  minHeight: 3,
-                  borderRadius: BorderRadius.circular(3),
-                  backgroundColor: cards.soft,
-                ),
+                BeeProgress.bar(height: 3, trackColor: cards.soft),
               ],
               const SizedBox(height: 8),
               Text(
@@ -944,13 +940,13 @@ class _AiTaskCenterPageState extends ConsumerState<AiTaskCenterPage> {
                   style: TextStyle(fontSize: 11.5, color: theme.hintColor),
                 ),
               ),
-              TextButton(
-                onPressed: _busy ? null : _clearDoneHistory,
-                child: Text(
-                  l.aiTaskActionClearDone,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
+              BeeInlineAction(
+                  onPressed: _busy ? null : _clearDoneHistory,
+                  compact: true,
+                  child: Text(
+                    l.aiTaskActionClearDone,
+                    style: const TextStyle(fontSize: 12),
+                  )),
             ],
           );
         }

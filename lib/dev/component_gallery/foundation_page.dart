@@ -113,6 +113,16 @@ class _FoundationAcceptancePageState extends State<FoundationAcceptancePage> {
                     kind: BeeButtonKind.secondary,
                     onPressed: () => record('紧凑操作')),
                 const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                      child: BeeKeypadButton(
+                          onPressed: () => record('输入 8'),
+                          child: const Text('8'))),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                      child:
+                          BeeKeypadButton(onPressed: null, child: Text('9'))),
+                ]),
                 BeeButton(label: '暂不可用', onPressed: null),
                 const SizedBox(height: 8),
                 BeeButton(
@@ -124,7 +134,7 @@ class _FoundationAcceptancePageState extends State<FoundationAcceptancePage> {
                     label: '保存中',
                     loading: loading,
                     onPressed: () => setState(() => loading = true)),
-                TextButton(
+                BeeInlineAction(
                     onPressed: () => setState(() => loading = false),
                     child: const Text('结束处理中状态')),
               ])),
@@ -201,6 +211,12 @@ class _FoundationAcceptancePageState extends State<FoundationAcceptancePage> {
             padding: EdgeInsets.zero,
             child: Column(children: [
               BeeMenuRow(
+                  title: '行内勾选',
+                  onTap: () => setState(() => checked = !checked),
+                  trailing: BeeCheck(
+                      value: checked,
+                      onChanged: (v) => setState(() => checked = v))),
+              BeeMenuRow(
                   title: '个性化设置',
                   subtitle: '主题、显示和皮肤',
                   leading: const BeeLineIcon('Shapes'),
@@ -273,6 +289,16 @@ class _FoundationAcceptancePageState extends State<FoundationAcceptancePage> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                BeeButton(
+                    label: '预览卡片',
+                    kind: BeeButtonKind.secondary,
+                    onPressed: () => showBeeDialogRoute<void>(context,
+                        builder: (ctx) => BeeDialogFrame(
+                            child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: BeeButton(
+                                    label: '关闭预览',
+                                    onPressed: () => Navigator.pop(ctx)))))),
                 BeeButton(
                     label: '打开确认弹窗',
                     onPressed: () => showBeeDialog<void>(context,
@@ -965,6 +991,7 @@ class _FoundationAcceptancePageState extends State<FoundationAcceptancePage> {
                     kind: BeeButtonKind.secondary,
                     onPressed: () => setState(() => demoMotion = !demoMotion)),
                 const SizedBox(height: 16),
+                const Center(child: BeeSpinner(value: .65)),
                 TickerMode(
                     enabled: demoMotion,
                     child:

@@ -165,8 +165,7 @@ Future<void> runGalleryBillingFlow(
     final currencies = {
       for (final item in outcomes.values) ...?item.value?.unconvertedCurrencies
     };
-    final again = await showDialog<bool>(
-        context: context,
+    final again = await showBeeDialogRoute<bool>(context,
         builder: (ctx) => _GalleryDialog(
               ledgerName: ledgerName,
               title: issues.isEmpty ? l.galleryComplete : l.galleryResult,
@@ -180,17 +179,16 @@ Future<void> runGalleryBillingFlow(
                 alignment: WrapAlignment.center,
                 spacing: 8,
                 children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(l.commonClose),
-                  ),
+                  BeeButton(
+                      label: l.commonClose,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.pop(ctx, false)),
                   if (retry.isNotEmpty)
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(retry.length == 1
-                          ? l.galleryRetryOne(retry.single + 1)
-                          : l.galleryRetry),
-                    ),
+                    BeeButton(
+                        label: retry.length == 1
+                            ? l.galleryRetryOne(retry.single + 1)
+                            : l.galleryRetry,
+                        onPressed: () => Navigator.pop(ctx, true)),
                 ],
               ),
             ));
@@ -215,21 +213,20 @@ class _GalleryDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-      child: SingleChildScrollView(
-        child: RecordingProgressCard(
-          title: title,
-          description: description,
-          contextLabel: '${l.galleryBatchTitle} · $ledgerName',
-          contextIcon: const BeeLineIcon('Images', size: 12),
-          mark: BeeIcon(color: Theme.of(context).colorScheme.primary, size: 40),
-          progress: progress,
-          footer: footer,
-        ),
-      ),
-    );
+    return BeeDialogFrame(
+        background: Colors.transparent,
+        inset: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+        child: SingleChildScrollView(
+          child: RecordingProgressCard(
+            title: title,
+            description: description,
+            contextLabel: '${l.galleryBatchTitle} · $ledgerName',
+            contextIcon: const BeeLineIcon('Images', size: 12),
+            mark:
+                BeeIcon(color: Theme.of(context).colorScheme.primary, size: 40),
+            progress: progress,
+            footer: footer,
+          ),
+        ));
   }
 }

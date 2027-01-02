@@ -66,34 +66,34 @@ class AccountDetailSummary extends ConsumerWidget {
           data: (s) {
             final amounts =
                 CreditCardAmounts(s.balance, limit: account.creditLimit);
-            final conversionWidget =
-                account.currency.toUpperCase() == base.toUpperCase()
-                    ? null
-                    : TextButton(
-                        onPressed: () => showBeeSheet<void>(context,
-                            title: l.v4AccountNetWorthLabel,
-                            child: Text(l.netWorthTrendMultiCurrencyNote)),
-                        child: Row(children: [
-                          Expanded(
-                              child: Text(l.v4DetailConvertedScope(base),
-                                  style: const TextStyle(fontSize: 10))),
-                          Text(
-                              hidden
-                                  ? '••••'
-                                  : rates == null ||
-                                          computeNativeAmount(
-                                                  amount: s.balance,
-                                                  accountCurrency:
-                                                      account.currency,
-                                                  ledgerBase: base,
-                                                  rates: rates) ==
-                                              null
-                                      ? l.unconvertedBadge
-                                      : '≈ ${getDistinctCurrencySymbol(base)}${number(computeNativeAmount(amount: s.balance, accountCurrency: account.currency, ledgerBase: base, rates: rates)!)}',
-                              style: const TextStyle(fontSize: 11)),
-                          const SizedBox(width: 4),
-                          const BeeLineIcon('ChevronRight', size: 12)
-                        ]));
+            final conversionWidget = account.currency.toUpperCase() ==
+                    base.toUpperCase()
+                ? null
+                : BeeInlineAction(
+                    onPressed: () => showBeeSheet<void>(context,
+                        title: l.v4AccountNetWorthLabel,
+                        child: Text(l.netWorthTrendMultiCurrencyNote)),
+                    compact: true,
+                    child: Row(children: [
+                      Expanded(
+                          child: Text(l.v4DetailConvertedScope(base),
+                              style: const TextStyle(fontSize: 10))),
+                      Text(
+                          hidden
+                              ? '••••'
+                              : rates == null ||
+                                      computeNativeAmount(
+                                              amount: s.balance,
+                                              accountCurrency: account.currency,
+                                              ledgerBase: base,
+                                              rates: rates) ==
+                                          null
+                                  ? l.unconvertedBadge
+                                  : '≈ ${getDistinctCurrencySymbol(base)}${number(computeNativeAmount(amount: s.balance, accountCurrency: account.currency, ledgerBase: base, rates: rates)!)}',
+                          style: const TextStyle(fontSize: 11)),
+                      const SizedBox(width: 4),
+                      const BeeLineIcon('ChevronRight', size: 12)
+                    ]));
             final properties = [
               BeeAccountProperty(
                   label: l.v4AccountNetWorthLabel,
@@ -169,9 +169,7 @@ class AccountDetailSummary extends ConsumerWidget {
                 ]);
           },
           loading: () => const BeeSurface(
-              child: SizedBox(
-                  height: 170,
-                  child: Center(child: CircularProgressIndicator()))),
+              child: SizedBox(height: 170, child: Center(child: BeeSpinner()))),
           error: (_, __) => BeeStatus(
               label: l.commonError,
               tone: BeeTone.error,
@@ -825,8 +823,8 @@ class _AccountDistributionState
                 selected: _selected,
                 onSelected: (i) => setState(() => _selected = i));
           },
-          loading: () => const SizedBox(
-              height: 180, child: Center(child: CircularProgressIndicator())),
+          loading: () =>
+              const SizedBox(height: 180, child: Center(child: BeeSpinner())),
           error: (_, __) => BeeStatus(
               label: l.commonError,
               tone: BeeTone.error,

@@ -27,19 +27,12 @@ class BeeImportSourcePicker<T> extends StatelessWidget {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final option in options)
-            ChoiceChip(
-              label: Text(option.label),
-              selected: value == option.value,
-              onSelected:
-                  onChanged == null ? null : (_) => onChanged!(option.value),
-              showCheckmark: false,
-              side: BorderSide.none,
-              backgroundColor: BeeCardTheme.of(context).soft,
-              selectedColor:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: .2),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13)),
-            ),
+            BeeChoiceChip(
+                selected: value == option.value,
+                onSelected:
+                    onChanged == null ? null : (_) => onChanged!(option.value),
+                label: option.label,
+                compact: true),
         ]),
       ]);
 }
@@ -172,27 +165,16 @@ class BeeImportMappingField<T> extends StatelessWidget {
         Text(label,
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         const SizedBox(height: 6),
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-                color: BeeCardTheme.of(context).soft,
-                borderRadius: BorderRadius.circular(13)),
-            child: DropdownButtonHideUnderline(
-                child: DropdownButton<T>(
-              isExpanded: true,
-              value: value,
-              hint: hint == null ? null : Text(hint!),
-              borderRadius: BorderRadius.circular(13),
-              items: options
-                  .map((option) => DropdownMenuItem<T>(
-                      value: option.value,
-                      child: Text(option.label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13))))
-                  .toList(),
-              onChanged: onChanged,
-            ))),
+        BeeSelectField<T>(
+            label: label,
+            compact: true,
+            value: value,
+            hint: hint,
+            items: [
+              for (final option in options)
+                BeeSegment(option.value, option.label)
+            ],
+            onChanged: onChanged),
       ]);
 }
 
@@ -278,7 +260,7 @@ class BeeImportStatusPanel extends StatelessWidget {
               const SizedBox(height: 18),
               ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(value: progress))
+                  child: BeeProgress.bar(value: progress))
             ],
             if (actions.isNotEmpty) ...[
               const SizedBox(height: 18),

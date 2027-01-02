@@ -313,13 +313,11 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
           ref.read(currentLedgerIdProvider) != widget.ledgerId) {
         return;
       }
-      await showDialog<void>(
-        context: context,
-        barrierColor: const Color(0xCC02040A),
-        builder: (dialogContext) => _AnnualStoryPosterPreviewDialog(
-          imageBytes: stamped,
-        ),
-      );
+      await showBeeDialogRoute<void>(context,
+          barrierColor: const Color(0xCC02040A),
+          builder: (dialogContext) => _AnnualStoryPosterPreviewDialog(
+                imageBytes: stamped,
+              ));
     } finally {
       _sharing = false;
     }
@@ -348,8 +346,8 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
         body: SafeArea(
             child: Column(children: [
           Row(children: [
-            IconButton(
-                tooltip: l.commonClose,
+            BeeIconButton(
+                label: l.commonClose,
                 icon: const BeeLineIcon('X', color: Colors.white),
                 onPressed: () => Navigator.maybePop(context)),
             Expanded(
@@ -386,12 +384,14 @@ class _AnnualStoryPageState extends ConsumerState<AnnualStoryPage>
                                 style: const TextStyle(color: Colors.white),
                                 textAlign: TextAlign.center),
                             if (_failed && !changed)
-                              TextButton(
+                              BeeButton(
+                                  label: l.annualInviteRetry,
+                                  kind: BeeButtonKind.quiet,
+                                  compact: true,
                                   onPressed: () {
                                     setState(() => _failed = false);
                                     _load();
-                                  },
-                                  child: Text(l.annualInviteRetry)),
+                                  }),
                           ])))),
             if (_covered) const ColoredBox(color: _background),
           ])),

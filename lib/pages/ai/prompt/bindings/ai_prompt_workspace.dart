@@ -56,26 +56,25 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
 
   Future<void> reset() async {
     final l = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-        context: context,
+    final confirmed = await showBeeDialogRoute<bool>(context,
         builder: (ctx) => BeeDialog(
                 title: Text(l.aiPromptResetConfirmTitle),
                 content: Text(l.aiPromptResetConfirmMessage),
                 actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(l.commonCancel)),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(l.commonConfirm))
+                  BeeButton(
+                      label: l.commonCancel,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.pop(ctx, false)),
+                  BeeButton(
+                      label: l.commonConfirm,
+                      onPressed: () => Navigator.pop(ctx, true))
                 ]));
     if (mounted && confirmed == true) c.resetDraft();
   }
 
   void preview() {
     final l = AppLocalizations.of(context);
-    showDialog<void>(
-        context: context,
+    showBeeDialogRoute<void>(context,
         builder: (ctx) => BeeDialog(
                 title: Text(l.aiPromptPreviewTitle),
                 content: Column(
@@ -91,9 +90,10 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
                               color: Theme.of(ctx).hintColor))
                     ]),
                 actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: Text(l.commonClose))
+                  BeeButton(
+                      label: l.commonClose,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.pop(ctx))
                 ]));
   }
 
@@ -106,7 +106,7 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
                 body: Column(children: [
               BeePageHeader(
                   title: l.aiPromptEditTitle,
-                  leading: const BackButton(),
+                  showBack: true,
                   actions: [
                     BeeIconButton(
                         label: l.aiPromptShare,
@@ -119,7 +119,7 @@ class _AIPromptWorkspaceState extends State<AIPromptWorkspace> {
                   ]),
               Expanded(
                   child: c.loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: BeeSpinner())
                       : c.error != null && c.text.text.isEmpty
                           ? BeeEmptyState(
                               title: l.commonError,

@@ -140,20 +140,11 @@ class RecordingActions extends StatelessWidget {
             {Color? background, Color? foreground}) =>
         SizedBox(
             height: 44,
-            child: FilledButton(
+            child: BeeKeypadButton(
                 key: ValueKey(key),
                 onPressed: callback,
-                style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    backgroundColor: background ?? colors.surface,
-                    foregroundColor: foreground ?? theme.colorScheme.onSurface,
-                    iconColor: foreground ?? theme.colorScheme.onSurface,
-                    disabledIconColor: theme.hintColor,
-                    disabledBackgroundColor:
-                        background?.withValues(alpha: .45) ?? colors.surface,
-                    disabledForegroundColor: theme.hintColor,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12))),
+                background: background,
+                foreground: foreground,
                 child: child));
     return Row(children: [
       if (showSaveNext) ...[
@@ -185,8 +176,7 @@ class RecordingActions extends StatelessWidget {
               Row(mainAxisSize: MainAxisSize.min, children: [
                 if (saving)
                   const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      dimension: 16, child: BeeSpinner(strokeWidth: 2))
                 else
                   const BeeLineIcon('Check', size: 17),
                 const SizedBox(width: 5),
@@ -298,9 +288,7 @@ class RecordingLegacyKeypad extends StatelessWidget {
     final finish = saving
         ? const SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
+            child: BeeSpinner(strokeWidth: 2, color: Colors.white))
         : calculating
             ? Text('=',
                 style: TextStyle(

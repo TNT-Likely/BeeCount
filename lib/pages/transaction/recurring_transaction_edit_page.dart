@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,7 @@ class _RecurringTransactionEditPageState
         _lockedCloudMode = cloud;
         return _route(cloud);
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: BeeSpinner()),
       error: (error, _) => Center(child: Text(error.toString())),
     );
   }

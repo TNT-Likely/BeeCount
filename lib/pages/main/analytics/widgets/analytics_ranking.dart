@@ -112,14 +112,13 @@ class _AnalyticsRankingState extends ConsumerState<AnalyticsRanking> {
               }),
           onDetail: detail),
       if (list.length > 4)
-        TextButton(
-            onPressed: () => setState(() => showAll = !showAll),
-            child: Text(
-                showAll
-                    ? l.v4InsightsCollapseCategories
-                    : l.v4InsightsAllCategories(list.length),
-                style: TextStyle(
-                    fontSize: 11, color: Theme.of(context).hintColor)))
+        BeeButton(
+            label: showAll
+                ? l.v4InsightsCollapseCategories
+                : l.v4InsightsAllCategories(list.length),
+            kind: BeeButtonKind.quiet,
+            compact: true,
+            onPressed: () => setState(() => showAll = !showAll))
     ]);
   }
 }

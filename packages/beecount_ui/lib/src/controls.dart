@@ -213,9 +213,12 @@ class BeeRadioTile<T> extends StatelessWidget {
       required this.value,
       required this.groupValue,
       required this.onChanged,
-      this.subtitle});
+      this.subtitle,
+      this.detail,
+      this.trailing});
   final String label;
   final String? subtitle;
+  final Widget? detail, trailing;
   final T value;
   final T? groupValue;
   final ValueChanged<T>? onChanged;
@@ -230,9 +233,11 @@ class BeeRadioTile<T> extends StatelessWidget {
             },
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       title: Text(label, style: const TextStyle(fontSize: 13)),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!, style: const TextStyle(fontSize: 11)),
+      secondary: trailing,
+      subtitle: detail ??
+          (subtitle == null
+              ? null
+              : Text(subtitle!, style: const TextStyle(fontSize: 11))),
       activeColor: Theme.of(context).colorScheme.primary);
 }
 
@@ -278,13 +283,16 @@ class BeeAccordion extends StatelessWidget {
       required this.title,
       required this.child,
       this.subtitle,
+      this.leading,
       this.initiallyExpanded = false});
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final Widget child;
   final bool initiallyExpanded;
   @override
   Widget build(BuildContext context) => ExpansionTile(
+      leading: leading,
       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       initiallyExpanded: initiallyExpanded,
@@ -338,54 +346,101 @@ class BeeSelectField<T> extends StatelessWidget {
       required this.items,
       required this.value,
       required this.onChanged,
-      this.error});
+      this.error,
+      this.hint,
+      this.compact = false});
   final String label;
   final List<BeeSegment<T>> items;
   final T? value;
   final ValueChanged<T?>? onChanged;
-  final String? error;
+  final String? error, hint;
+
+  /// Use where a label already appears above or beside the field.
+  final bool compact;
+
+  Future<void> _choose(BuildContext context) async {
+    // Returning the option (rather than just its nullable value) keeps
+    // dismissal distinct from an explicit empty choice.
+    final choice = await showBeeSheet<BeeSegment<T>>(context,
+        title: label,
+        child: Builder(
+            builder: (sheet) => ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(sheet).height * .55),
+                child: ListView.builder(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    itemCount: items.length,
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      return BeeMenuRow(
+                          title: item.label,
+                          selected: item.value == value,
+                          trailing: item.value == value
+                              ? const BeeLineIcon('Check', size: 18)
+                              : const SizedBox.shrink(),
+                          enabled: item.enabled,
+                          onTap: () => Navigator.pop(sheet, item));
+                    }))));
+    if (choice != null && context.mounted) onChanged?.call(choice.value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = items.where((item) => item.value == value).firstOrNull;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Material(
+    final enabled = onChanged != null && items.any((item) => item.enabled);
+    final text = selected?.label ?? hint;
+    final arrow = BeeLineIcon('ChevronDown',
+        size: 15, color: Theme.of(context).hintColor);
+    void choose() => _choose(context);
+    final control = Material(
         color: BeeCardTheme.of(context).soft,
-        borderRadius: BorderRadius.circular(13),
-        child: BeeMenuRow(
-          title: label,
-          subtitle: selected?.label,
-          trailing: BeeLineIcon('ChevronDown',
-              size: 15, color: Theme.of(context).hintColor),
-          onTap: onChanged == null
-              ? null
-              : () => showBeeSheet<void>(context,
-                  title: label,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .55),
-                    child: ListView(
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        children: [
-                          for (final item in items)
-                            BeeMenuRow(
-                              title: item.label,
-                              selected: item.value == value,
-                              onTap: () {
-                                onChanged!(item.value);
-                                Navigator.pop(context);
-                              },
-                            )
-                        ]),
-                  )),
-        ),
-      ),
-      if (error != null)
-        Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(error!,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.error, fontSize: 11))),
+        borderRadius: BorderRadius.circular(BeeUiTokens.controlRadius),
+        clipBehavior: Clip.antiAlias,
+        child: compact
+            ? Semantics(
+                button: true,
+                label: label,
+                enabled: enabled,
+                child: InkWell(
+                    onTap: enabled ? choose : null,
+                    child: Container(
+                        constraints: const BoxConstraints(
+                            minHeight: BeeUiTokens.touchTarget),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                  child: Text(text ?? '',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: selected == null || !enabled
+                                              ? Theme.of(context).hintColor
+                                              : null))),
+                              Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      start: 8),
+                                  child: arrow)
+                            ]))))
+            : BeeMenuRow(
+                title: label,
+                subtitle: text,
+                trailing: arrow,
+                enabled: enabled,
+                onTap: choose));
+    if (error == null) return control;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      control,
+      Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(error!,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.error, fontSize: 11))),
     ]);
   }
 }

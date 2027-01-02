@@ -75,19 +75,19 @@ class _PermissionsState extends ConsumerState<AIAdvancedPermissionsControls> {
         store = ref.read(agentToolPermissionStoreProvider);
     setState(() => _confirmingRestore = true);
     try {
-      final confirmed = await showDialog<bool>(
-          context: context,
+      final confirmed = await showBeeDialogRoute<bool>(context,
           builder: (ctx) => BeeDialog(
                   showClose: false,
                   title: Text(l.agentPermissionsRestoreTitle),
                   content: Text(l.agentPermissionsRestoreDescription),
                   actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: Text(l.commonCancel)),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(l.agentPermissionsRestoreConfirm))
+                    BeeButton(
+                        label: l.commonCancel,
+                        kind: BeeButtonKind.secondary,
+                        onPressed: () => Navigator.pop(ctx, false)),
+                    BeeButton(
+                        label: l.agentPermissionsRestoreConfirm,
+                        onPressed: () => Navigator.pop(ctx, true))
                   ]));
       if (confirmed != true || !mounted) return;
       setState(() {
@@ -122,13 +122,8 @@ class _PermissionsState extends ConsumerState<AIAdvancedPermissionsControls> {
     _sheetOpen = true;
     final l = AppLocalizations.of(context);
     try {
-      final selected = await showModalBottomSheet<AgentToolPermission>(
-          context: context,
-          showDragHandle: true,
-          backgroundColor: BeeCardTheme.of(context).surface,
-          isScrollControlled: true,
-          shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+      final selected = await showBeeSheetRoute<AgentToolPermission>(context,
+          showHandle: true,
           builder: (ctx) => SafeArea(
               child: SingleChildScrollView(
                   child: Padding(
@@ -175,11 +170,10 @@ class _PermissionsState extends ConsumerState<AIAdvancedPermissionsControls> {
     final l = AppLocalizations.of(context), permissions = _permissions;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.agentPermissionsTitle, leading: const BackButton()),
+      BeePageHeader(title: l.agentPermissionsTitle, showBack: true),
       Expanded(
           child: permissions == null && _error == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: BeeSpinner())
               : ListView(
                   cacheExtent: 0,
                   padding: EdgeInsets.fromLTRB(

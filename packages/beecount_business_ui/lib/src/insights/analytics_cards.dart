@@ -203,12 +203,8 @@ class BeeAnalyticsRankingList extends StatelessWidget {
                           const SizedBox(height: 8),
                           ClipRRect(
                               borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                  value: item.fraction.clamp(0, 1),
-                                  minHeight: 3,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  backgroundColor:
-                                      BeeCardTheme.of(context).soft))
+                              child: BeeProgress.bar(
+                                  value: item.fraction.clamp(0, 1), height: 3))
                         ])))),
         if (item.description != null)
           Padding(
@@ -218,20 +214,20 @@ class BeeAnalyticsRankingList extends StatelessWidget {
                       fontSize: 10, color: Theme.of(context).hintColor))),
         SizedBox(
             width: 27,
-            child: IconButton(
+            child: BeeIconButton(
                 key: ValueKey('analytics-category-expand-${item.id}'),
-                padding: EdgeInsets.zero,
-                tooltip: item.label,
-                onPressed: () => item.children.isNotEmpty
-                    ? onExpand(item.id)
-                    : onDetail(item.id),
+                label: item.label,
                 icon: BeeLineIcon(
                     item.children.isEmpty
                         ? 'ChevronRight'
                         : expanded.contains(item.id)
                             ? 'ChevronUp'
                             : 'ChevronDown',
-                    size: 14)))
+                    size: 14),
+                onPressed: () => item.children.isNotEmpty
+                    ? onExpand(item.id)
+                    : onDetail(item.id),
+                compact: true))
       ]));
 }
 

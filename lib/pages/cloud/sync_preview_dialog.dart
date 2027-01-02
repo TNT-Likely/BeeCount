@@ -15,14 +15,12 @@ Future<List<SyncChange>?> showSyncPreviewDialog(
   required SyncPreview preview,
   required Color primaryColor,
 }) {
-  return showDialog<List<SyncChange>>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => _SyncPreviewDialog(
-      preview: preview,
-      primaryColor: primaryColor,
-    ),
-  );
+  return showBeeDialogRoute<List<SyncChange>>(context,
+      dismissible: false,
+      builder: (ctx) => _SyncPreviewDialog(
+            preview: preview,
+            primaryColor: primaryColor,
+          ));
 }
 
 class _SyncPreviewDialog extends StatefulWidget {
@@ -96,11 +94,8 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
                     SizedBox(
                       width: 24,
                       height: 24,
-                      child: Checkbox(
-                        value: allSelected,
-                        onChanged: (_) => _toggleAll(),
-                        activeColor: widget.primaryColor,
-                      ),
+                      child: BeeCheck(
+                          value: allSelected, onChanged: (_) => _toggleAll()),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -154,25 +149,18 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, null),
-          child: Text(
-            l10n.commonCancel,
-            style: TextStyle(color: BeeTokens.textSecondary(context)),
-          ),
-        ),
-        FilledButton(
-          onPressed: selectedCount > 0
-              ? () {
-                  final selected = changes.where((c) => c.selected).toList();
-                  Navigator.pop(context, selected);
-                }
-              : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: widget.primaryColor,
-          ),
-          child: Text(l10n.syncPreviewApply(selectedCount)),
-        ),
+        BeeButton(
+            label: l10n.commonCancel,
+            kind: BeeButtonKind.secondary,
+            onPressed: () => Navigator.pop(context, null)),
+        BeeButton(
+            label: l10n.syncPreviewApply(selectedCount),
+            onPressed: selectedCount > 0
+                ? () {
+                    final selected = changes.where((c) => c.selected).toList();
+                    Navigator.pop(context, selected);
+                  }
+                : null),
       ],
     );
   }
@@ -289,15 +277,13 @@ class _SyncPreviewDialogState extends State<_SyncPreviewDialog> {
             SizedBox(
               width: 24,
               height: 24,
-              child: Checkbox(
-                value: change.selected,
-                onChanged: (v) {
-                  setState(() {
-                    change.selected = v ?? false;
-                  });
-                },
-                activeColor: widget.primaryColor,
-              ),
+              child: BeeCheck(
+                  value: change.selected,
+                  onChanged: (v) {
+                    setState(() {
+                      change.selected = v;
+                    });
+                  }),
             ),
             const SizedBox(width: 8),
             Expanded(

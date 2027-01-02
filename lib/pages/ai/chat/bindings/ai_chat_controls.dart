@@ -757,7 +757,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
 
     if (_conversationId == null) {
       return V4PageScaffold(
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: BeeSpinner()),
       );
     }
 
@@ -1003,8 +1003,7 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                           )),
                     );
                   },
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const Center(child: BeeSpinner()),
                   error: (e, st) => Center(
                     child: Text(l10n.aiChatMessagesLoadFailed(e.toString())),
                   ),
@@ -1162,14 +1161,16 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                   if (source != null &&
                       !isBusy &&
                       data['writeRequested'] != true)
-                    TextButton.icon(
+                    BeeButton(
                         key: ValueKey('agent-retry-${message.id}'),
-                        icon: const BeeLineIcon('RotateCcw', size: 16),
-                        label: Text(retained
+                        label: retained
                             ? l.agentQueryResume
                             : failedRead
                                 ? l.agentQueryRetry
-                                : l.aiChatRunRetryAction),
+                                : l.aiChatRunRetryAction,
+                        kind: BeeButtonKind.quiet,
+                        compact: true,
+                        icon: const BeeLineIcon('RotateCcw', size: 16),
                         onPressed: () {
                           if (retained) {
                             _sendMessageText(source.content,
@@ -1284,18 +1285,17 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
       _financialCard(p, sourceId: sourceId, live: live),
       if (showLead && p.hasDeclaredMetric) lead,
       if (paragraphs.length > 1 && !ref.watch(hideAmountsProvider))
-        ExpansionTile(
+        BeeAccordion(
             key: key,
-            title: Text(AppLocalizations.of(context).aiChatReplyDetails),
-            dense: true,
-            tilePadding: EdgeInsets.zero,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            children: [
-              Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: _answerText(paragraphs.skip(1).join('\n\n')))
-            ]),
+            title: AppLocalizations.of(context).aiChatReplyDetails,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _answerText(paragraphs.skip(1).join('\n\n')))
+                ])),
     ]);
   }
 
@@ -1610,12 +1610,13 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                         : l.aiChatRunInterruptedNotice,
                   ),
                   if (run.canRetry)
-                    TextButton.icon(
-                      key: ValueKey('chat-run-retry-${run.runId}'),
-                      icon: const BeeLineIcon('RotateCcw', size: 16),
-                      label: Text(l.aiChatRunRetryAction),
-                      onPressed: () => _retryRun(run),
-                    ),
+                    BeeButton(
+                        key: ValueKey('chat-run-retry-${run.runId}'),
+                        label: l.aiChatRunRetryAction,
+                        kind: BeeButtonKind.quiet,
+                        compact: true,
+                        icon: const BeeLineIcon('RotateCcw', size: 16),
+                        onPressed: () => _retryRun(run)),
                 ],
               ),
             ),
@@ -1755,18 +1756,14 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
   Widget _buildResponseAction(AIResponseAction action) {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: TextButton.icon(
-        onPressed: switch (action) {
-          AIResponseAction.openProviderSettings => _openProviderSettings,
-        },
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: const Icon(Icons.settings_outlined, size: 16),
-        label: Text(AppLocalizations.of(context).aiProviderManageTitle),
-      ),
+      child: BeeButton(
+          label: AppLocalizations.of(context).aiProviderManageTitle,
+          kind: BeeButtonKind.quiet,
+          compact: true,
+          icon: const Icon(Icons.settings_outlined, size: 16),
+          onPressed: switch (action) {
+            AIResponseAction.openProviderSettings => _openProviderSettings,
+          }),
     );
   }
 
@@ -1850,19 +1847,14 @@ class _AIChatControlsState extends ConsumerState<AIChatControls>
                       style: TextStyle(fontSize: 12, color: theme.hintColor),
                     ),
                   ),
-                  TextButton(
-                    key: const ValueKey('chat-speed-banner-action'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: _openChatSettings,
-                    child: Text(
-                      l.aiChatSpeedBannerAction,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
+                  BeeInlineAction(
+                      key: const ValueKey('chat-speed-banner-action'),
+                      onPressed: _openChatSettings,
+                      compact: true,
+                      child: Text(
+                        l.aiChatSpeedBannerAction,
+                        style: const TextStyle(fontSize: 12),
+                      )),
                   InkWell(
                     key: const ValueKey('chat-speed-banner-dismiss'),
                     borderRadius: BorderRadius.circular(12),

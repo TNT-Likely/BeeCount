@@ -35,13 +35,12 @@ class BeeHomeBudgetIndicator extends StatelessWidget {
                 Positioned.fill(
                     child: Padding(
                         padding: EdgeInsets.all(diameter * 6 / 86),
-                        child: CircularProgressIndicator(
+                        child: BeeSpinner(
                             value: progress.isFinite ? progress.clamp(0, 1) : 0,
                             strokeWidth: 1.75,
                             color: exceeded
                                 ? Theme.of(context).colorScheme.error
-                                : Theme.of(context).colorScheme.primary,
-                            backgroundColor: BeeCardTheme.of(context).soft))),
+                                : Theme.of(context).colorScheme.primary))),
                 Padding(
                     padding: const EdgeInsets.all(14),
                     child: FittedBox(

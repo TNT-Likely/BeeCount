@@ -55,7 +55,7 @@ class BeeCloudBackupSummary extends StatelessWidget {
                           const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2))
+                              child: BeeSpinner(strokeWidth: 2))
                         else if (onDetails != null)
                           const BeeLineIcon('ChevronRight', size: 18),
                       ]),
@@ -137,9 +137,7 @@ class BeeCloudBackupAction extends StatelessWidget {
               onTap: enabled && !busy ? onTap : null,
               trailing: busy
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      width: 20, height: 20, child: BeeSpinner(strokeWidth: 2))
                   : null)));
 }
 
@@ -156,15 +154,9 @@ class BeeCloudBackupPreference extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BeeSurface(
       padding: EdgeInsets.zero,
-      child: SwitchListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          title: Text(title, style: const TextStyle(fontSize: 14)),
-          subtitle: Text(subtitle,
-              style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: Theme.of(context).hintColor)),
+      child: BeeToggleRow(
           value: value,
-          onChanged: onChanged));
+          onChanged: onChanged,
+          title: title,
+          subtitle: subtitle));
 }

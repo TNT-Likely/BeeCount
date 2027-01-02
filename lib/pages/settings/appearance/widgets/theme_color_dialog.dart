@@ -25,16 +25,9 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
                 l.personalizeBrightness((draft.value * 100).round()),
             onChanged: (v) => setState(() => draft = v)),
         actions: [
-          FilledButton(
-              onPressed: () => Navigator.pop(context, color),
-              style: FilledButton.styleFrom(
-                  backgroundColor: color,
-                  foregroundColor:
-                      ThemeData.estimateBrightnessForColor(color) ==
-                              Brightness.light
-                          ? Colors.black
-                          : Colors.white),
-              child: Text(l.personalizeSelectColor))
+          BeeButton(
+              label: l.personalizeSelectColor,
+              onPressed: () => Navigator.pop(context, color))
         ]);
   }
 }

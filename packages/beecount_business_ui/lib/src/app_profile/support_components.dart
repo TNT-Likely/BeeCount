@@ -240,8 +240,7 @@ class BeeSupportDocument extends StatelessWidget {
               top: 0,
               left: 17,
               right: 17,
-              child:
-                  LinearProgressIndicator(value: progress / 100, minHeight: 2)),
+              child: BeeProgress.bar(value: progress / 100, height: 2)),
       ]);
 }
 
@@ -312,7 +311,7 @@ class BeeDonationOptions extends StatelessWidget {
   final String? busyId;
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return const Center(child: BeeSpinner());
     if (options.isEmpty) return BeeEmptyState(title: emptyLabel);
     return BeeSupportActions(actions: [
       for (final option in options)
@@ -322,9 +321,7 @@ class BeeDonationOptions extends StatelessWidget {
             leading: Text(option.emoji, style: const TextStyle(fontSize: 23)),
             trailing: busyId == option.id
                 ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    width: 22, height: 22, child: BeeSpinner(strokeWidth: 2))
                 : ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 100),
                     child: Text(option.price,

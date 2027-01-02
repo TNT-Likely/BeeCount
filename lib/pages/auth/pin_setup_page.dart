@@ -131,7 +131,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
               title: widget.mode == PinSetupMode.create
                   ? l.appLockSetPin
                   : l.appLockChangePin,
-              leading: const BackButton()),
+              showBack: true),
           Expanded(
               child: SafeArea(
                   top: false,

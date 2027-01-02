@@ -106,8 +106,7 @@ class _FullDataExportPageState extends ConsumerState<FullDataExportPage> {
     final colors = Theme.of(context).colorScheme;
     return V4PageScaffold(
       body: Column(children: [
-        BeePageHeader(
-            title: l10n.fullDataExportTitle, leading: const BackButton()),
+        BeePageHeader(title: l10n.fullDataExportTitle, showBack: true),
         Expanded(
           child: BeePageBody(eager: true, children: [
             Text(l10n.fullDataExportDescription,

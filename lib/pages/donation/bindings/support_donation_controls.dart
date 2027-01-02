@@ -103,17 +103,17 @@ class _SupportDonationControlsState
 
   void _thankYou(String name) {
     final l = AppLocalizations.of(context);
-    showDialog(
-        context: context,
-        barrierDismissible: false,
+    showBeeDialogRoute(context,
+        dismissible: false,
         builder: (context) => BeeDialog(
                 showClose: false,
                 title: Text(l.donationThankYouTitle),
                 content: Text(l.donationThankYouMessage(name)),
                 actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(l.commonConfirm))
+                  BeeButton(
+                      label: l.commonConfirm,
+                      kind: BeeButtonKind.secondary,
+                      onPressed: () => Navigator.pop(context))
                 ]));
   }
 

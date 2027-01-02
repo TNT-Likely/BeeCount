@@ -86,7 +86,7 @@ class _RecurringBillsControlsState
         body: Column(children: [
       BeePageHeader(
           title: l.recurringTransactionTitle,
-          leading: const BackButton(),
+          showBack: true,
           actions: [
             BeeIconButton(
                 label: l.recurringTransactionAdd,
@@ -96,7 +96,7 @@ class _RecurringBillsControlsState
       Expanded(
           child: data.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: BeeSpinner()),
               error: (error, _) => BeeEmptyState(
                   title: '${l.commonError}: $error',
                   icon: const BeeLineIcon('CircleAlert', size: 36),

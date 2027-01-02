@@ -27,26 +27,20 @@ class ShareCardDialog extends StatelessWidget {
   final DateTime? customStart, customEnd;
   final Uint8List? imageBytes;
   @override
-  Widget build(BuildContext context) => Dialog(
-        backgroundColor: BeeCardTheme.of(context).overlay,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * .92,
-                child: ShareCardControls(
-                    year: year,
-                    month: month,
-                    ledgerId: ledgerId,
-                    type: type,
-                    customStart: customStart,
-                    customEnd: customEnd,
-                    imageBytes: imageBytes))),
-      );
+  Widget build(BuildContext context) => BeeDialogFrame(
+      inset: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * .92,
+              child: ShareCardControls(
+                  year: year,
+                  month: month,
+                  ledgerId: ledgerId,
+                  type: type,
+                  customStart: customStart,
+                  customEnd: customEnd,
+                  imageBytes: imageBytes))));
 }
 
 /// Identical body for the original production dialogs and the debug thin page.

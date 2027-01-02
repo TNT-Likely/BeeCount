@@ -107,23 +107,18 @@ class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
 
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.exchangeRatePageTitle,
-          leading: const BackButton(),
-          actions: [
-            if (ratesRefreshing)
-              const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2)))
-            else
-              BeeIconButton(
-                  label: l.exchangeRatePageTitle,
-                  icon: const BeeLineIcon('RefreshCw'),
-                  onPressed: refreshRates)
-          ]),
+      BeePageHeader(title: l.exchangeRatePageTitle, showBack: true, actions: [
+        if (ratesRefreshing)
+          const Padding(
+              padding: EdgeInsets.all(14),
+              child: SizedBox(
+                  width: 18, height: 18, child: BeeSpinner(strokeWidth: 2)))
+        else
+          BeeIconButton(
+              label: l.exchangeRatePageTitle,
+              icon: const BeeLineIcon('RefreshCw'),
+              onPressed: refreshRates)
+      ]),
       Expanded(
           child: BeePageBody(eager: true, children: [
         BeeSurface(
@@ -143,13 +138,13 @@ class _ExchangeRatePageState extends ConsumerState<ExchangeRatePage>
         used.when(
             skipLoadingOnReload: keepUsedOnReload,
             skipLoadingOnRefresh: keepUsedOnReload,
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: BeeSpinner()),
             error: (_, __) =>
                 error(() => ref.invalidate(usedCurrenciesProvider)),
             data: (currencies) => rates.when(
                 skipLoadingOnReload: keepRatesOnReload,
                 skipLoadingOnRefresh: keepRatesOnReload,
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: BeeSpinner()),
                 error: (_, __) =>
                     error(() => ref.invalidate(effectiveRatesProvider)),
                 data: (values) => rows(currencies, values))),

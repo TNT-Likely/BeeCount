@@ -82,7 +82,7 @@ void main() {
   Future<void> back(WidgetTester t) async {
     await t.tap(find.byType(BeeSheet).evaluate().isNotEmpty
         ? find.byType(CloseButton)
-        : find.byType(BackButton));
+        : find.byType(BeeBackButton));
     await t.pumpAndSettle();
   }
 

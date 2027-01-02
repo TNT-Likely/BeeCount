@@ -45,7 +45,7 @@ class _ImportControlsState extends ConsumerState<ImportControls> {
     final l = AppLocalizations.of(context);
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.importTitle, leading: const BackButton()),
+      BeePageHeader(title: l.importTitle, showBack: true),
       Expanded(
           child: Stack(children: [
         BeePageBody(children: [

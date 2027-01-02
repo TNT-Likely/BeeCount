@@ -192,7 +192,7 @@ void main() {
           await tester.tap(add);
           await tester.pumpAndSettle();
           expect(find.byType(AccountEditPage), findsOneWidget);
-          await tester.tap(find.byType(BackButton).last);
+          await tester.tap(find.byType(BeeBackButton).last);
           await tester.pumpAndSettle();
           expect(find.byType(TransactionEditorPage), findsOneWidget);
           expect(find.text('暂无账户'), findsOneWidget);
@@ -354,7 +354,7 @@ void main() {
               initialAmount: 10));
       expect(
           tester
-              .widget<FilledButton>(
+              .widget<BeeKeypadButton>(
                   find.byKey(const ValueKey('recording-save')))
               .onPressed,
           isNull);
@@ -529,7 +529,7 @@ void main() {
     }
     expect(blocked.started.isCompleted, isTrue);
     expect((await db.select(db.transactions).get()), hasLength(1));
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    expect(tester.widget<BeeKeypadButton>(save).onPressed, isNull);
     await tester.tap(save, warnIfMissed: false);
     await tester.pump();
     expect((await db.select(db.transactions).get()), hasLength(1));

@@ -70,10 +70,10 @@ class _ActivityState extends ConsumerState<AIAdvancedActivityControls> {
     final l = AppLocalizations.of(context), runs = _runs;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.agentActivityTitle, leading: const BackButton()),
+      BeePageHeader(title: l.agentActivityTitle, showBack: true),
       Expanded(
           child: runs == null && _error == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: BeeSpinner())
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(

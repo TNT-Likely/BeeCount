@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,12 +32,11 @@ class BudgetProgressBar extends ConsumerWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(height / 2),
-          child: LinearProgressIndicator(
-            value: rate,
-            backgroundColor: color.withValues(alpha: 0.2),
-            valueColor: AlwaysStoppedAnimation(color),
-            minHeight: height.scaled(context, ref),
-          ),
+          child: BeeProgress.bar(
+              value: rate,
+              height: height.scaled(context, ref),
+              color: color,
+              trackColor: color.withValues(alpha: 0.2)),
         ),
         if (showLabel) ...[
           SizedBox(height: 4.0.scaled(context, ref)),

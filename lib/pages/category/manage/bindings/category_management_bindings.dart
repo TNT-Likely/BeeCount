@@ -154,17 +154,8 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
           final children = groups[c.id] ?? [];
           final direct = counts[c.id]! -
               children.fold<int>(0, (v, child) => v + counts[child.id]!);
-          Widget action(String title, VoidCallback tap) => TextButton(
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.onSurface,
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  textStyle: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(fontSize: 12, fontWeight: FontWeight.w500)),
-              onPressed: tap,
-              child: Text(title));
+          Widget action(String title, VoidCallback tap) => BeeInlineAction(
+              onPressed: tap, compact: true, child: Text(title));
           return [
             if (direct > 0)
               action(
@@ -292,13 +283,13 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
                 itemCount: visible.length,
                 itemBuilder: (_, i) {
                   final c = visible[i];
-                  return ListTile(
-                      leading: RecordingCategoryIcon(category: c, size: 20),
+                  return BeeMenuRow(
                       enabled: state.canMove(c),
-                      title: Text(categoryPath(c, state.byId, l)),
-                      subtitle: Text(state.canMove(c)
+                      leading: RecordingCategoryIcon(category: c, size: 20),
+                      title: categoryPath(c, state.byId, l),
+                      subtitle: state.canMove(c)
                           ? l.tagTransactionCount(state.counts[c.id] ?? 0)
-                          : l.categoryMoveBlocked),
+                          : l.categoryMoveBlocked,
                       onTap: () => Navigator.pop(ctx, c));
                 })),
         if (visible.isEmpty) BeeStatus(label: l.categoryEmpty),
@@ -377,25 +368,23 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
 
   /// 显示子分类对话框
   Future<void> _showSubcategoryDialog(db.Category parentCategory) async {
-    await showDialog(
-      context: context,
-      builder: (dialogContext) => _SubcategoryDialog(
-        parentCategory: parentCategory,
-        categoriesWithCount: widget.categoriesWithCount,
-        onSubCategoryTap: (cat) {
-          Navigator.pop(dialogContext);
-          _onEditCategory(cat);
-        },
-        onAddSubCategory: () {
-          Navigator.pop(dialogContext);
-          _onAddSubCategory(parentCategory);
-        },
-        onEditParentCategory: () {
-          Navigator.pop(dialogContext);
-          _onEditCategory(parentCategory);
-        },
-      ),
-    );
+    await showBeeDialogRoute(context,
+        builder: (dialogContext) => _SubcategoryDialog(
+              parentCategory: parentCategory,
+              categoriesWithCount: widget.categoriesWithCount,
+              onSubCategoryTap: (cat) {
+                Navigator.pop(dialogContext);
+                _onEditCategory(cat);
+              },
+              onAddSubCategory: () {
+                Navigator.pop(dialogContext);
+                _onAddSubCategory(parentCategory);
+              },
+              onEditParentCategory: () {
+                Navigator.pop(dialogContext);
+                _onEditCategory(parentCategory);
+              },
+            ));
   }
 
   Future<void> _onEditCategory(db.Category category) async {

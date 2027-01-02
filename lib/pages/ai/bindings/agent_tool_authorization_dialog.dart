@@ -22,10 +22,8 @@ Future<AgentToolAuthorizationChoice> showAgentToolAuthorizationDialog({
   required BuildContext context,
   required AgentToolAuthorizationRequest request,
 }) async {
-  final choice = await showDialog<AgentToolAuthorizationChoice>(
-    context: context,
-    builder: (context) => _AgentToolAuthorizationDialog(request: request),
-  );
+  final choice = await showBeeDialogRoute<AgentToolAuthorizationChoice>(context,
+      builder: (context) => _AgentToolAuthorizationDialog(request: request));
   return choice ?? AgentToolAuthorizationChoice.deny;
 }
 
@@ -59,24 +57,23 @@ final class _AgentToolAuthorizationDialog extends StatelessWidget {
               BeeAssistantBillField(argument.label, argument.value)
           ]),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(
-            AgentToolAuthorizationChoice.deny,
-          ),
-          child: Text(l10n.agentAuthorizationDeny),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(
-            AgentToolAuthorizationChoice.allowOnce,
-          ),
-          child: Text(l10n.agentAuthorizationAllowOnce),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(
-            AgentToolAuthorizationChoice.alwaysAllow,
-          ),
-          child: Text(l10n.agentAuthorizationAlwaysAllow),
-        ),
+        BeeButton(
+            label: l10n.agentAuthorizationDeny,
+            kind: BeeButtonKind.secondary,
+            onPressed: () => Navigator.of(context).pop(
+                  AgentToolAuthorizationChoice.deny,
+                )),
+        BeeButton(
+            label: l10n.agentAuthorizationAllowOnce,
+            kind: BeeButtonKind.secondary,
+            onPressed: () => Navigator.of(context).pop(
+                  AgentToolAuthorizationChoice.allowOnce,
+                )),
+        BeeButton(
+            label: l10n.agentAuthorizationAlwaysAllow,
+            onPressed: () => Navigator.of(context).pop(
+                  AgentToolAuthorizationChoice.alwaysAllow,
+                )),
       ],
     );
   }

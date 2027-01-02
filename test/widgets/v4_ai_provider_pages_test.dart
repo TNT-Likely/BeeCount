@@ -231,7 +231,7 @@ void main() {
     await tap(t, find.text('QA服务'));
     await t.pumpAndSettle();
     await input(t, s.aiProviderName, '不应保存');
-    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BeeBackButton));
     await t.pumpAndSettle();
     expect(prefs.getString('ai_providers_v2'), before);
     expect(t.takeException(), isNull);
@@ -453,7 +453,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text(s.aiProviderConnectSuccess), findsWidgets);
 
-    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BeeBackButton));
     await t.pumpAndSettle();
     expect((await AIProviderManager.getProviders()).first.apiKey, '');
     await drain(t);
@@ -1189,11 +1189,11 @@ void main() {
     expect(t.takeException(), isNull);
     await tap(t, find.byType(CloseButton));
     await t.pumpAndSettle();
-    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BeeBackButton));
     await t.pumpAndSettle();
 
     // Back to manage page, open template library at 320px dark 1.4x
-    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BeeBackButton));
     await t.pumpAndSettle();
     await tap(t, find.byTooltip(s.aiProviderAdd));
     await t.pumpAndSettle();
@@ -1215,7 +1215,7 @@ void main() {
     expect(t.widget<BeeField>(field(s.aiProviderName)).enabled, isTrue);
 
     // 返回模板库选择自定义服务商 -> Base URL 可编辑
-    await tap(t, find.byType(BackButton));
+    await tap(t, find.byType(BeeBackButton));
     await t.pumpAndSettle();
     await tap(t, find.byKey(const ValueKey('ai-library-custom')));
     await t.pumpAndSettle();

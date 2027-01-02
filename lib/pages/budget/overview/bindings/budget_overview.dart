@@ -170,12 +170,10 @@ class BudgetOverviewContent extends ConsumerWidget {
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600))),
                 if (canEdit)
-                  TextButton(
-                      style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  BeeInlineAction(
                       onPressed: () =>
                           openBudgetEditor(context, ref, category: true),
+                      compact: true,
                       child: Text(l.commonAdd))
               ])),
           for (final item in overview.categoryBudgets)

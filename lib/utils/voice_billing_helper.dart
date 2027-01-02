@@ -161,17 +161,15 @@ class VoiceBillingHelper {
       // 4. 显示录音对话框（按用户配置的触发方式：自动检测 / 按住说话）
       if (!context.mounted) return;
       final settings = ref.read(voiceBillingSettingsProvider);
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => _VoiceRecordingDialog(
-          audioPath: audioPath,
-          recorder: recorder,
-          previewProvider: localSpeech ? null : speechProvider,
-          triggerMode: settings.triggerMode,
-          silenceTimeoutMs: settings.silenceTimeoutMs,
-        ),
-      );
+      showBeeDialogRoute(context,
+          dismissible: false,
+          builder: (dialogContext) => _VoiceRecordingDialog(
+                audioPath: audioPath,
+                recorder: recorder,
+                previewProvider: localSpeech ? null : speechProvider,
+                triggerMode: settings.triggerMode,
+                silenceTimeoutMs: settings.silenceTimeoutMs,
+              ));
     } catch (e) {
       if (!context.mounted) return;
       showBeeToast(context, l10n.voiceRecordingStartFailed(e.toString()),

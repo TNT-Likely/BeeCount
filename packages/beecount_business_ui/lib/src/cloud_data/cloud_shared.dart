@@ -31,29 +31,18 @@ class BeeCloudSharedAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BeeSurface(
       padding: EdgeInsets.zero,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-        leading: icon,
-        title: Text(title,
-            style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color:
-                    destructive ? beeToneColor(context, BeeTone.error) : null)),
-        subtitle: subtitle == null
-            ? null
-            : Text(subtitle!,
-                style: const TextStyle(fontSize: 12, height: 1.5)),
-        trailing: busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2))
-            : onTap == null
-                ? null
-                : const BeeLineIcon('ChevronRight', size: 19),
-        onTap: busy ? null : onTap,
-      ));
+      child: BeeMenuRow(
+          leading: icon,
+          title: title,
+          subtitle: subtitle,
+          trailing: busy
+              ? const SizedBox(
+                  width: 18, height: 18, child: BeeSpinner(strokeWidth: 2))
+              : onTap == null
+                  ? null
+                  : const BeeLineIcon('ChevronRight', size: 19),
+          onTap: busy ? null : onTap,
+          danger: destructive));
 }
 
 class BeeCloudSharedInviteForm extends StatelessWidget {

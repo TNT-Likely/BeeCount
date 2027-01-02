@@ -728,8 +728,7 @@ class AccountCardBinding extends ConsumerWidget {
               footer: stats == null
                   ? const SizedBox(
                       height: 18,
-                      child: Center(
-                          child: CircularProgressIndicator(strokeWidth: 2)))
+                      child: Center(child: BeeSpinner(strokeWidth: 2)))
                   : account.type == 'credit_card'
                       ? _buildCreditCardStats(context, ref, l10n, isDark)
                       : Row(children: [
@@ -924,14 +923,11 @@ class AccountCardBinding extends ConsumerWidget {
         // 进度条
         ClipRRect(
           borderRadius: BorderRadius.circular(3.0.scaled(context, ref)),
-          child: LinearProgressIndicator(
-            value: usageRate,
-            backgroundColor: BeeTokens.divider(context),
-            valueColor: AlwaysStoppedAnimation<Color>(
-              primaryColor,
-            ),
-            minHeight: 4.0.scaled(context, ref),
-          ),
+          child: BeeProgress.bar(
+              value: usageRate,
+              height: 4.0.scaled(context, ref),
+              color: primaryColor,
+              trackColor: BeeTokens.divider(context)),
         ),
         SizedBox(height: 8.0.scaled(context, ref)),
         Row(

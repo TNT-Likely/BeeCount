@@ -75,14 +75,12 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
     DateTimeRange? customDates;
     if (period == _ExportPeriod.custom) {
       final today = DateUtils.dateOnly(DateTime.now());
-      customDates = await showDialog<DateTimeRange>(
-        context: context,
-        builder: (_) => _CustomExportRangeDialog(
-          initial: selectedDates ??
-              DateTimeRange(
-                  start: DateTime(today.year, today.month), end: today),
-        ),
-      );
+      customDates = await showBeeDialogRoute<DateTimeRange>(context,
+          builder: (_) => _CustomExportRangeDialog(
+                initial: selectedDates ??
+                    DateTimeRange(
+                        start: DateTime(today.year, today.month), end: today),
+              ));
       if (!mounted || customDates == null) return;
     } else if (period == _period) {
       return;
@@ -147,7 +145,7 @@ class _ExportControlsState extends ConsumerState<ExportControls> {
     final formatDate = MaterialLocalizations.of(context).formatCompactDate;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.exportTitle, leading: const BackButton()),
+      BeePageHeader(title: l.exportTitle, showBack: true),
       Expanded(
           child: BeePageBody(eager: true, children: [
         BeeTransactionExport(
@@ -317,10 +315,10 @@ class _CustomExportRangeDialogState extends State<_CustomExportRangeDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l.commonCancel),
-        ),
+        BeeButton(
+            label: l.commonCancel,
+            kind: BeeButtonKind.secondary,
+            onPressed: () => Navigator.pop(context)),
         BeeButton(
           label: l.commonConfirm,
           onPressed: valid

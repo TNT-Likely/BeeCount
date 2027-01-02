@@ -86,6 +86,7 @@ class CategoryDetailSections extends ConsumerWidget {
           fraction: fraction,
           icon: RecordingCategoryIcon(category: item, size: 18));
     }
+
     final days = <DateTime, ({double expense, double income})>{};
     for (final row in c.rows) {
       final date = DateUtils.dateOnly(row.t.happenedAt);
@@ -241,11 +242,13 @@ class CategoryDetailSections extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (c.rows.length > 4)
-                        TextButton(
-                            onPressed: onShowAll,
-                            child: Text(showAll
+                        BeeButton(
+                            label: showAll
                                 ? l.v4DetailCollapse
-                                : l.v4DetailAllTransactions(c.rows.length))),
+                                : l.v4DetailAllTransactions(c.rows.length),
+                            kind: BeeButtonKind.quiet,
+                            compact: true,
+                            onPressed: onShowAll),
                       BeeButton(
                           label: category.kind == 'transfer'
                               ? l.transferTitle

@@ -192,7 +192,7 @@ void main() {
     await open(t);
     await step(t, 1);
     await tap(t, '美元');
-    await t.tap(find.byType(CheckboxListTile));
+    await t.tap(find.byType(BeeCheckTile));
     await t.pumpAndSettle();
     await step(t, 2);
     await tap(t, l(t).welcomeCategoryModeNoneTitle);

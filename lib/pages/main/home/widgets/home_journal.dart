@@ -92,11 +92,9 @@ class _HomeJournalFrameState extends ConsumerState<HomeJournalFrame> {
                         label: l10n.searchFilterTitle,
                         icon: const BeeLineIcon('SlidersHorizontal', size: 17),
                         onPressed: widget.onFilter),
-                    TextButton(
+                    BeeInlineAction(
                         onPressed: widget.onBatch,
-                        style: TextButton.styleFrom(
-                            minimumSize: const Size(36, 44),
-                            padding: EdgeInsets.zero),
+                        compact: true,
                         child: Text(l10n.v4HomeBatch,
                             style: TextStyle(
                                 fontSize: 11,

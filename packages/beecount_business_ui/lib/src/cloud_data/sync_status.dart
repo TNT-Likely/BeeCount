@@ -78,7 +78,7 @@ class BeeSyncStatus extends StatelessWidget {
                   const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 1.5))
+                      child: BeeSpinner(strokeWidth: 1.5))
                 else
                   BeeLineIcon(
                       switch (state) {
@@ -94,9 +94,9 @@ class BeeSyncStatus extends StatelessWidget {
               ]),
               if (state == BeeSyncState.syncing && progress != null) ...[
                 const SizedBox(height: 7),
-                LinearProgressIndicator(
+                BeeProgress.bar(
                     value: progress!.isFinite ? progress!.clamp(0, 1) : null,
-                    minHeight: 3)
+                    height: 3)
               ]
             ])));
   }

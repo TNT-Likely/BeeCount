@@ -394,11 +394,11 @@ class BeeCompactAccountRow extends StatelessWidget {
                   if (progress != null) ...[
                     ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
+                        child: BeeProgress.bar(
                             value: progress,
-                            minHeight: 3,
+                            height: 3,
                             color: theme.colorScheme.primary,
-                            backgroundColor: colors.divider)),
+                            trackColor: colors.divider)),
                     const SizedBox(height: 7)
                   ],
                   Wrap(

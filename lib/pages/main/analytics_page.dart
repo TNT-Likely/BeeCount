@@ -69,10 +69,12 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
           compact: true,
           padding:
               EdgeInsets.symmetric(horizontal: compact ? 17 : 20, vertical: 8),
-          leading: widget.showBack ? const BackButton() : null,
+          showBack: widget.showBack,
           actions: [
-            TextButton.icon(
-                label: const Text('AI', style: TextStyle(fontSize: 13)),
+            BeeButton(
+                label: 'AI',
+                kind: BeeButtonKind.quiet,
+                compact: true,
                 icon: const BeeLineIcon('Sparkles', size: 17),
                 onPressed: () async {
                   final type = _type,
@@ -145,7 +147,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
                           onPressed: () => setState(() => _queryKey = null)));
                 }
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(child: BeeSpinner());
                 }
                 final isPaged = _scope == 'month' || _scope == 'year';
                 return AnalyticsContent(

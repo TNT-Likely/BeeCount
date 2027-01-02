@@ -22,9 +22,9 @@ class BeeCalendarMonthHeading extends StatelessWidget {
             icon: const BeeLineIcon('ChevronLeft'),
             onPressed: onPrevious),
         Expanded(
-            child: TextButton(
+            child: BeeInlineAction(
                 onPressed: onMonth,
-                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                compact: true,
                 child:
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(

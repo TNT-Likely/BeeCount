@@ -175,9 +175,7 @@ class LedgerCard extends ConsumerWidget {
       return const SizedBox(
         width: 20,
         height: 20,
-        child: CircularProgressIndicator(
-          strokeWidth: 2.0,
-        ),
+        child: BeeSpinner(strokeWidth: 2.0),
       );
     }
 

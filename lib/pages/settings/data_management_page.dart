@@ -68,8 +68,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                 : null;
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.dataManagementPageTitle, leading: const BackButton()),
+      BeePageHeader(title: l.dataManagementPageTitle, showBack: true),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

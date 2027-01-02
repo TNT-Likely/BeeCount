@@ -247,9 +247,7 @@ mixin AttachmentTransferActions<T extends ConsumerStatefulWidget>
       String filePath, AttachmentArchiveInfo info) {
     final l = AppLocalizations.of(context);
     var overwrite = false;
-    return showDialog<Map<String, dynamic>>(
-        context: context,
-        barrierColor: Colors.black.withValues(alpha: .26),
+    return showBeeDialogRoute<Map<String, dynamic>>(context,
         builder: (dialog) => StatefulBuilder(
             builder: (dialog, setDraft) => BeeDialog(
                     title: Text(l.attachmentImportTitle),
@@ -272,10 +270,13 @@ mixin AttachmentTransferActions<T extends ConsumerStatefulWidget>
                         overwrite: overwrite,
                         onOverwrite: (v) => setDraft(() => overwrite = v)),
                     actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(dialog),
-                          child: Text(l.commonCancel)),
-                      TextButton(
+                      BeeButton(
+                          label: l.commonCancel,
+                          kind: BeeButtonKind.secondary,
+                          onPressed: () => Navigator.pop(dialog)),
+                      BeeButton(
+                          label: l.attachmentPreview,
+                          kind: BeeButtonKind.secondary,
                           onPressed: () => Navigator.pop(dialog, {
                                 'strategy': overwrite
                                     ? AttachmentExportImportService
@@ -283,9 +284,9 @@ mixin AttachmentTransferActions<T extends ConsumerStatefulWidget>
                                     : AttachmentExportImportService
                                         .conflictSkip,
                                 'preview': true
-                              }),
-                          child: Text(l.attachmentPreview)),
-                      FilledButton(
+                              })),
+                      BeeButton(
+                          label: l.attachmentStartImport,
                           onPressed: () => Navigator.pop(dialog, {
                                 'strategy': overwrite
                                     ? AttachmentExportImportService
@@ -293,8 +294,7 @@ mixin AttachmentTransferActions<T extends ConsumerStatefulWidget>
                                     : AttachmentExportImportService
                                         .conflictSkip,
                                 'preview': false
-                              }),
-                          child: Text(l.attachmentStartImport))
+                              }))
                     ])));
   }
 }

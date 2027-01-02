@@ -24,7 +24,7 @@ class FontSettingsPage extends ConsumerWidget {
 
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(title: l.mineDisplayScale, leading: const BackButton()),
+      BeePageHeader(title: l.mineDisplayScale, showBack: true),
       Expanded(
           child: ListView(
               padding: EdgeInsets.fromLTRB(

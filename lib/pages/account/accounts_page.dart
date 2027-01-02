@@ -110,7 +110,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage>
         body: Column(children: [
       BeePageHeader(
           title: widget.asTab ? l.tabAssets : l.accountsTitle,
-          leading: widget.asTab ? null : const BackButton(),
+          showBack: !widget.asTab,
           actions: [
             DecoratedBox(
                 decoration: BoxDecoration(

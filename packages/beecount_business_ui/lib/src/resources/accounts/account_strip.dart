@@ -40,8 +40,7 @@ class BeeAccountStrip extends StatelessWidget {
           height: 32,
           child: Center(
               child: SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2))));
+                  dimension: 16, child: BeeSpinner(strokeWidth: 2))));
     }
     final hasMore = moreLabel != null && onMorePressed != null;
     if (items.isEmpty && !allowUnset && !hasMore) {

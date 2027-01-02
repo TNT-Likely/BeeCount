@@ -57,59 +57,55 @@ class _AgentAnswerHeaderState extends State<AgentAnswerHeader> {
         if (basis != null || steps.isNotEmpty)
           Flexible(
               flex: 2,
-              child: TextButton(
-                key: ValueKey('execution-${widget.messageId}'),
-                onPressed: () {
-                  if (basis == null) {
-                    showBeeSheet<void>(context,
-                        title: summary,
-                        child: SingleChildScrollView(
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                              for (final s in steps)
-                                BeeMenuRow(
-                                  leading: BeeLineIcon(
-                                      s.status == AgentActivityStatus.failed
-                                          ? 'CircleAlert'
-                                          : 'CircleCheck',
-                                      size: 18),
-                                  title: s.title,
-                                  subtitle: !widget.hideDetails &&
-                                          s.details.isNotEmpty
-                                      ? s.details.join('\n')
-                                      : null,
-                                ),
-                            ])));
-                  } else {
-                    setState(() => _expanded = !expanded);
-                    widget.onExpansionChanged?.call(!expanded);
-                  }
-                },
-                style: TextButton.styleFrom(
-                    foregroundColor: muted,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: const Size(44, 44)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (basis != null) ...[
-                    const BeeLineIcon('CircleCheck', size: 14),
-                    const SizedBox(width: 4)
-                  ],
-                  Flexible(
-                      child: Text(summary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12))),
-                  const SizedBox(width: 2),
-                  BeeLineIcon(
-                      basis != null && expanded ? 'ChevronUp' : 'ChevronDown',
-                      size: 14),
-                ]),
-              )),
+              child: BeeInlineAction(
+                  key: ValueKey('execution-${widget.messageId}'),
+                  onPressed: () {
+                    if (basis == null) {
+                      showBeeSheet<void>(context,
+                          title: summary,
+                          child: SingleChildScrollView(
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                for (final s in steps)
+                                  BeeMenuRow(
+                                    leading: BeeLineIcon(
+                                        s.status == AgentActivityStatus.failed
+                                            ? 'CircleAlert'
+                                            : 'CircleCheck',
+                                        size: 18),
+                                    title: s.title,
+                                    subtitle: !widget.hideDetails &&
+                                            s.details.isNotEmpty
+                                        ? s.details.join('\n')
+                                        : null,
+                                  ),
+                              ])));
+                    } else {
+                      setState(() => _expanded = !expanded);
+                      widget.onExpansionChanged?.call(!expanded);
+                    }
+                  },
+                  compact: true,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (basis != null) ...[
+                      const BeeLineIcon('CircleCheck', size: 14),
+                      const SizedBox(width: 4)
+                    ],
+                    Flexible(
+                        child: Text(summary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12))),
+                    const SizedBox(width: 2),
+                    BeeLineIcon(
+                        basis != null && expanded ? 'ChevronUp' : 'ChevronDown',
+                        size: 14),
+                  ]))),
         if (widget.onMore != null)
-          IconButton(
+          BeeIconButton(
               key: ValueKey('agent-answer-more-${widget.messageId}'),
-              tooltip: l.aiChatAnswerActions,
+              label: l.aiChatAnswerActions,
               icon: const BeeLineIcon('Ellipsis', size: 20),
               onPressed: widget.onMore),
       ]),

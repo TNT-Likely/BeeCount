@@ -44,14 +44,12 @@ class BeeBudgetStrip extends StatelessWidget {
                     child: BeeLineIcon('ChevronRight', size: 14)),
             ])),
         const SizedBox(height: 8),
-        LinearProgressIndicator(
+        BeeProgress.bar(
             value: progress.isFinite ? progress.clamp(0, 1) : 0,
-            minHeight: 4,
-            borderRadius: BorderRadius.circular(4),
+            height: 4,
             color: exceeded
                 ? Theme.of(context).colorScheme.error
-                : Theme.of(context).colorScheme.primary,
-            backgroundColor: BeeCardTheme.of(context).soft),
+                : Theme.of(context).colorScheme.primary),
       ]));
 }
 

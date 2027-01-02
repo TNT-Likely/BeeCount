@@ -21,18 +21,10 @@ String skinAdjustmentTitle(BuildContext context) =>
 
 Future<void> showSkinEditor(BuildContext context, String id,
     {required bool editingActive}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    enableDrag: false,
-    backgroundColor: BeeCardTheme.of(context).overlay,
-    constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .9, maxWidth: 560),
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-    builder: (_) => SkinEditor(skinId: id, editingActive: editingActive),
-  );
+  return showBeeSheetRoute<void>(context,
+      draggable: false,
+      maxWidth: 560,
+      builder: (_) => SkinEditor(skinId: id, editingActive: editingActive));
 }
 
 class SkinEditor extends ConsumerStatefulWidget {
@@ -244,49 +236,48 @@ class _SkinEditorState extends ConsumerState<SkinEditor> {
                   ),
                 ),
               Row(children: [
-                TextButton(
-                  onPressed: _working ? null : _reset,
-                  child: Text(skinText(context, '恢复默认', 'Reset')),
-                ),
+                BeeInlineAction(
+                    onPressed: _working ? null : _reset,
+                    compact: true,
+                    child: Text(skinText(context, '恢复默认', 'Reset'))),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton(
-                    key: ValueKey(locked
-                        ? 'official-buy-pack'
-                        : (communityLocked
-                            ? 'community-skin-locked'
-                            : 'official-apply')),
-                    onPressed: !enabled || _working
-                        ? null
-                        : locked
-                            ? runtime.canPurchasePack(collection)
-                                ? () => _buy(runtime)
-                                : null
-                            : communityLocked
-                                ? (platform.isIOS
-                                    ? null
-                                    : () {
-                                        Navigator.of(context).pop();
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const GitHubCommunityPage(),
-                                          ),
-                                        );
-                                      })
-                                : _canEdit(runtime, current)
-                                    ? () => _save(runtime)
-                                    : null,
-                    child: Text(locked
-                        ? skinPurchaseLabel(context, runtime, collection)
-                        : communityLocked
-                            ? (platform.isIOS
-                                ? l.githubSkinLockedHintIOS
-                                : l.githubSkinUnlockAction)
-                            : widget.editingActive
-                                ? skinText(context, '保存设置', 'Save settings')
-                                : skinText(context, '应用皮肤', 'Apply skin')),
-                  ),
+                  child: BeeButton(
+                      key: ValueKey(locked
+                          ? 'official-buy-pack'
+                          : (communityLocked
+                              ? 'community-skin-locked'
+                              : 'official-apply')),
+                      label: locked
+                          ? skinPurchaseLabel(context, runtime, collection)
+                          : communityLocked
+                              ? (platform.isIOS
+                                  ? l.githubSkinLockedHintIOS
+                                  : l.githubSkinUnlockAction)
+                              : widget.editingActive
+                                  ? skinText(context, '保存设置', 'Save settings')
+                                  : skinText(context, '应用皮肤', 'Apply skin'),
+                      onPressed: !enabled || _working
+                          ? null
+                          : locked
+                              ? runtime.canPurchasePack(collection)
+                                  ? () => _buy(runtime)
+                                  : null
+                              : communityLocked
+                                  ? (platform.isIOS
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).pop();
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  const GitHubCommunityPage(),
+                                            ),
+                                          );
+                                        })
+                                  : _canEdit(runtime, current)
+                                      ? () => _save(runtime)
+                                      : null),
                 ),
               ]),
               if (storeLinks != null && !scrollStoreLinks) storeLinks,
@@ -309,24 +300,27 @@ class _SkinEditorState extends ConsumerState<SkinEditor> {
                         Text(details, style: base.textTheme.bodySmall),
                       ]),
                       if (skin != null)
-                        TextButton.icon(
-                          key: const ValueKey('skin-preview-expand'),
-                          onPressed: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              fullscreenDialog: true,
-                              builder: (_) => SkinTrialPage(
-                                skin: skin,
-                                appearance: _draft,
-                                initialTone: _tone ?? base.brightness,
-                                onToneChanged: (tone) {
-                                  if (mounted) setState(() => _tone = tone);
-                                },
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.fullscreen, size: 20),
-                          label: Text(l.skinPreviewExpand),
-                        ),
+                        BeeButton(
+                            key: const ValueKey('skin-preview-expand'),
+                            label: l.skinPreviewExpand,
+                            kind: BeeButtonKind.quiet,
+                            compact: true,
+                            icon: const Icon(Icons.fullscreen, size: 20),
+                            onPressed: () => Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    fullscreenDialog: true,
+                                    builder: (_) => SkinTrialPage(
+                                      skin: skin,
+                                      appearance: _draft,
+                                      initialTone: _tone ?? base.brightness,
+                                      onToneChanged: (tone) {
+                                        if (mounted) {
+                                          setState(() => _tone = tone);
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                )),
                     ]),
                 const SizedBox(height: 8),
                 SizedBox(

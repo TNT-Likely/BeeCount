@@ -27,11 +27,8 @@ class AiSceneConsentOutcome {
 Future<bool> ensureAiPrivacyConsent(BuildContext context, WidgetRef ref) async {
   if (await AiPrivacyConsentStore.isConsented()) return true;
   if (!context.mounted) return false;
-  final agreed = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const AiPrivacyConsentDialog(),
-      ) ??
+  final agreed = await showBeeDialogRoute<bool>(context,
+          dismissible: false, builder: (_) => const AiPrivacyConsentDialog()) ??
       false;
   if (agreed) {
     await ref.read(aiPrivacyConsentProvider.notifier).accept();
@@ -274,12 +271,13 @@ class AiPrivacyConsentDialog extends ConsumerWidget {
                 MaterialPageRoute<void>(
                     builder: (_) => const PrivacyPolicyPage()))),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.commonCancel)),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.aiConsentAgree)),
+          BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context, false)),
+          BeeButton(
+              label: l.aiConsentAgree,
+              onPressed: () => Navigator.pop(context, true)),
         ]);
   }
 }

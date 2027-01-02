@@ -211,7 +211,7 @@ class _AIProviderLibraryPageState extends ConsumerState<AIProviderLibraryPage> {
         children: [
           BeePageHeader(
             title: l.aiProviderLibraryTitle,
-            leading: const BackButton(),
+            showBack: true,
           ),
           Expanded(
             child: BeePageBody(

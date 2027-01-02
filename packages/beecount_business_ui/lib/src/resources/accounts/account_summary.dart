@@ -72,11 +72,11 @@ class BeeAccountSummaryCard extends StatelessWidget {
               SizedBox(
                   width: 30,
                   height: 30,
-                  child: IconButton(
-                      padding: EdgeInsets.zero,
-                      tooltip: privacyLabel,
+                  child: BeeIconButton(
+                      label: privacyLabel ?? title,
+                      icon: BeeLineIcon('Eye', size: 14, color: muted),
                       onPressed: onPrivacy,
-                      icon: BeeLineIcon('Eye', size: 14, color: muted))),
+                      compact: true)),
           ]),
           BeeMoney(
               alignment: Alignment.centerLeft,
@@ -186,8 +186,9 @@ class BeeAccountCashflowCard extends StatelessWidget {
                 child: Text('$title  $currency',
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w600))),
-            TextButton(
+            BeeInlineAction(
                 onPressed: onDetail,
+                compact: true,
                 child: Text(detailLabel,
                     style: TextStyle(fontSize: 10, color: muted)))
           ]),

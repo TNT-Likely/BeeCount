@@ -84,7 +84,7 @@ class _MaintenanceWidgetsControlsState
           BeePageHeader(
             title: l10n.widgetManagement,
             subtitle: l10n.widgetManagementDesc,
-            leading: const BackButton(),
+            showBack: true,
           ),
           Expanded(
             child: ListView(

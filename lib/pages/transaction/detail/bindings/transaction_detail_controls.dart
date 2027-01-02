@@ -117,7 +117,7 @@ class _TransactionDetailControlsState
     if (widget.previewOnly) {
       return data.when(
           skipLoadingOnReload: true,
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: BeeSpinner()),
           error: (error, _) =>
               BeeStatus(label: '${l.commonError}: $error', tone: BeeTone.error),
           data: (value) => value == null
@@ -128,7 +128,7 @@ class _TransactionDetailControlsState
         body: Column(children: [
       BeePageHeader(
           title: l.v4TransactionDetailTitle,
-          leading: const BackButton(),
+          showBack: true,
           actions: [
             BeeIconButton(
                 label: hidden ? l.v4AmountsShow : l.v4AmountsHide,
@@ -139,7 +139,7 @@ class _TransactionDetailControlsState
       Expanded(
           child: data.when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: BeeSpinner()),
               error: (error, _) => BeeEmptyState(
                   title: '${l.commonError}: $error',
                   action: BeeButton(
@@ -258,7 +258,7 @@ class _TransactionDetailControlsState
           ];
     final placeholder = directory?.when(
         data: (_) => null,
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: BeeSpinner()),
         error: (_, __) => BeeStatus(
             label: l.commonError,
             tone: BeeTone.error,

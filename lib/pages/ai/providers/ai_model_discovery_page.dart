@@ -265,37 +265,34 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
 
   Future<void> _showInUseDialog(List<AICapabilityType> scenes) async {
     final l = AppLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => BeeDialog(
-        title: Text(l.aiProviderInUseTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.aiProviderInUseBody),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final scene in scenes)
-                  BeeLabel(label: _sceneName(l, scene), accent: true),
+    await showBeeDialogRoute<void>(context,
+        builder: (ctx) => BeeDialog(
+              title: Text(l.aiProviderInUseTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.aiProviderInUseBody),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final scene in scenes)
+                        BeeLabel(label: _sceneName(l, scene), accent: true),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                BeeButton(
+                    label: l.commonKnow, onPressed: () => Navigator.pop(ctx)),
               ],
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.commonKnow),
-          ),
-        ],
-      ),
-    );
+            ));
   }
 
-  String _sceneName(AppLocalizations l, AICapabilityType scene) => switch (scene) {
+  String _sceneName(AppLocalizations l, AICapabilityType scene) =>
+      switch (scene) {
         AICapabilityType.chat => l.aiSceneChat,
         AICapabilityType.text => l.aiSceneTextBookkeeping,
         AICapabilityType.vision => l.aiSceneImageBookkeeping,
@@ -408,7 +405,7 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
         children: [
           BeePageHeader(
             title: l.aiModelDiscoveryTitle,
-            leading: const BackButton(),
+            showBack: true,
             actions: [
               BeeIconButton(
                 key: const ValueKey('ai-model-discovery-manual-add'),
@@ -469,18 +466,19 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TextButton.icon(
-                      key: const ValueKey('ai-model-discovery-refresh'),
-                      onPressed: _fetching ? null : _refreshModels,
-                      icon: _fetching
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const BeeLineIcon('RefreshCw', size: 14),
-                      label: Text(l.aiModelDiscoveryRefresh),
-                    ),
+                    BeeButton(
+                        key: const ValueKey('ai-model-discovery-refresh'),
+                        label: l.aiModelDiscoveryRefresh,
+                        kind: BeeButtonKind.quiet,
+                        compact: true,
+                        icon: _fetching
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: BeeSpinner(strokeWidth: 2),
+                              )
+                            : const BeeLineIcon('RefreshCw', size: 14),
+                        onPressed: _fetching ? null : _refreshModels),
                   ],
                 ),
                 if (_errorKind != AIModelDiscoveryErrorKind.none)
@@ -507,10 +505,11 @@ class _AIModelDiscoveryPageState extends ConsumerState<AIModelDiscoveryPage> {
                     child: BeeEmptyState(
                       icon: const BeeLineIcon('SearchX', size: 30),
                       title: l.aiModelDiscoveryEmptyTitle,
-                      action: TextButton(
-                        onPressed: _openManualAddSheet,
-                        child: Text(l.aiModelManualAddAction),
-                      ),
+                      action: BeeButton(
+                          label: l.aiModelManualAddAction,
+                          kind: BeeButtonKind.quiet,
+                          compact: true,
+                          onPressed: _openManualAddSheet),
                     ),
                   )
                 else

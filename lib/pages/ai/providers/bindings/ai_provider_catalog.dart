@@ -68,7 +68,7 @@ class AIProviderCatalog extends ConsumerWidget {
 
     return ref.watch(aiProvidersProvider).when(
           skipLoadingOnReload: true,
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: BeeSpinner()),
           error: (e, _) => BeeEmptyState(title: l.commonError, message: '$e'),
           data: (providers) {
             final active = providers
@@ -262,23 +262,20 @@ class AIProviderCatalog extends ConsumerWidget {
 
   Future<void> _showLegacyDialog(BuildContext context) async {
     final l = AppLocalizations.of(context);
-    final chooseOther = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => BeeDialog(
-        title: Text(l.aiProviderLegacyDialogTitle),
-        content: Text(l.aiProviderLegacyDialogBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l.commonClose),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l.aiProviderLegacyChooseOther),
-          ),
-        ],
-      ),
-    );
+    final chooseOther = await showBeeDialogRoute<bool>(context,
+        builder: (ctx) => BeeDialog(
+              title: Text(l.aiProviderLegacyDialogTitle),
+              content: Text(l.aiProviderLegacyDialogBody),
+              actions: [
+                BeeButton(
+                    label: l.commonClose,
+                    kind: BeeButtonKind.secondary,
+                    onPressed: () => Navigator.pop(ctx, false)),
+                BeeButton(
+                    label: l.aiProviderLegacyChooseOther,
+                    onPressed: () => Navigator.pop(ctx, true)),
+              ],
+            ));
     if (chooseOther != true || !context.mounted) return;
     if (Navigator.canPop(context)) {
       Navigator.pop(context);

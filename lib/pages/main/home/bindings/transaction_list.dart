@@ -479,13 +479,17 @@ class TransactionListState extends ConsumerState<TransactionList> {
       return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(l.commonError),
-        TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
+        BeeButton(
+            label: l.v4RecordingRetry,
+            kind: BeeButtonKind.quiet,
+            compact: true,
+            onPressed: _retry),
       ]));
     }
     if (_flatItems.isEmpty && (_loadingDetails || !widget.sourceReady)) {
       return const Center(
           child: SizedBox.square(
-              dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)));
+              dimension: 22, child: BeeSpinner(strokeWidth: 2)));
     }
     // 无数据时展示空状态
     if (_flatItems.isEmpty) {
@@ -794,7 +798,10 @@ class TransactionListState extends ConsumerState<TransactionList> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(l.commonError),
-            TextButton(onPressed: _retry, child: Text(l.v4RecordingRetry)),
+            BeeInlineAction(
+                onPressed: _retry,
+                compact: true,
+                child: Text(l.v4RecordingRetry)),
           ]));
     }
     if (_loadingDetails ||
@@ -806,8 +813,7 @@ class TransactionListState extends ConsumerState<TransactionList> {
           padding: EdgeInsets.all(16),
           child: Center(
               child: SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))));
+                  dimension: 18, child: BeeSpinner(strokeWidth: 2))));
     }
     return const SizedBox.shrink();
   }
