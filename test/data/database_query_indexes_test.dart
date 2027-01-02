@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _queryIndexes = {
+  'idx_transaction_tags_pair',
   'idx_transaction_tags_transaction',
   'idx_transaction_tags_tag',
   'idx_attachments_transaction',
@@ -87,10 +88,15 @@ Future<void> _expectIndexedPlans(BeeDatabase db) async {
       (await db.customSelect('EXPLAIN QUERY PLAN $sql').get())
           .map((r) => r.read<String>('detail'))
           .join('\n');
-  expect(
+  // 两个索引均以 transaction_id 开头，SQLite 可以优先选择覆盖索引。
+  final tags =
       await plan('SELECT tt.transaction_id,t.* FROM transaction_tags tt '
-          'JOIN tags t ON t.id=tt.tag_id WHERE tt.transaction_id IN (11,14)'),
-      contains('idx_transaction_tags_transaction'));
+          'JOIN tags t ON t.id=tt.tag_id WHERE tt.transaction_id IN (11,14)');
+  expect(tags, contains('SEARCH tt USING'));
+  expect(
+      tags,
+      anyOf(contains('idx_transaction_tags_transaction '),
+          contains('idx_transaction_tags_pair ')));
   expect(
       await plan('SELECT transaction_id FROM transaction_tags WHERE tag_id=10'),
       contains('idx_transaction_tags_tag'));

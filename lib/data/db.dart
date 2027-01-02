@@ -1424,27 +1424,35 @@ class BeeDatabase extends _$BeeDatabase {
           }
           if (from < 40) {
             logger.info('DBMigration', '开始迁移到 v40: 统一账户体系与不计入总资产');
-            await _addColumnIfMissing(
-              'accounts',
-              'exclude_from_total',
-              'ALTER TABLE accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
-            );
-            await _addColumnIfMissing(
-              'shared_ledger_accounts',
-              'hidden',
-              'ALTER TABLE shared_ledger_accounts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;',
-            );
-            await _addColumnIfMissing(
-              'shared_ledger_accounts',
-              'exclude_from_total',
-              'ALTER TABLE shared_ledger_accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
-            );
-            await _createTableIfMissing(
-              migrator,
-              'legacy_valuation_notices',
-              legacyValuationNotices,
-            );
-            await _reconcileLegacyValuationAccountsOnV40Upgrade();
+            await transaction(() async {
+              // 并发打开时，另一个连接可能已经完成了这次校准。
+              final version = await customSelect('PRAGMA user_version').getSingle();
+              if (version.read<int>('user_version') >= 40) return;
+              await _addColumnIfMissing(
+                'accounts',
+                'exclude_from_total',
+                'ALTER TABLE accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
+              );
+              await _addColumnIfMissing(
+                'shared_ledger_accounts',
+                'hidden',
+                'ALTER TABLE shared_ledger_accounts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;',
+              );
+              await _addColumnIfMissing(
+                'shared_ledger_accounts',
+                'exclude_from_total',
+                'ALTER TABLE shared_ledger_accounts ADD COLUMN exclude_from_total INTEGER NOT NULL DEFAULT 0;',
+              );
+              await _createTableIfMissing(
+                migrator,
+                'legacy_valuation_notices',
+                legacyValuationNotices,
+              );
+              await _reconcileLegacyValuationAccountsOnV40Upgrade();
+              // Drift 通常在 beforeOpen 成功后写版本号。余额扣减不能重放，
+              // 必须和 v40 标记一起提交。后续版本仍按各自的迁移步骤执行。
+              await customStatement('PRAGMA user_version = 40');
+            });
             logger.info('DBMigration', 'v40 迁移完成');
           }
         },
@@ -1542,7 +1550,7 @@ class BeeDatabase extends _$BeeDatabase {
   /// Migration helper: 列不存在再 ALTER ADD,避免 partial state 重跑时
   /// "duplicate column" 把启动卡死。
   ///
-  /// SQLite DDL 隐式 commit 且不可回滚;上次 onUpgrade 跑到一半失败时,前面
+  /// 旧迁移未显式开启事务时，onUpgrade 执行到一半失败，前面
   /// 已成功的 ALTER 已写入文件但 user_version 没更新,下次启动同一段重跑就
   /// 报 duplicate。每条 ALTER 都通过这里走 PRAGMA 检查可幂等。
   Future<void> _addColumnIfMissing(
