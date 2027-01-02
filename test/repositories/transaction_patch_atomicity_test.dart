@@ -112,6 +112,31 @@ void main() {
     expect(await tracker.getUnpushedChanges(), isEmpty);
   });
 
+  test('C05 更换本位币时，折算快照、账本和两类待推登记一起提交或回滚', () async {
+    final before = await repo.getLedgerById(ledgerId);
+    expect(before!.currency, 'CNY');
+    Future<int> convert() =>
+        repo.updateLedgerAndRecalculateAmounts(id: ledgerId, currency: 'USD');
+    await rejectChange(original.id);
+    await expectLater(convert(), rejected);
+    expect(await repo.getLedgerById(ledgerId), before);
+    expect(await repo.getTransactionById(original.id), original);
+    expect(await tracker.getUnpushedChanges(), isEmpty);
+
+    await db.customStatement('DROP TRIGGER reject_tx_change');
+    expect(await convert(), 1);
+    expect((await repo.getLedgerById(ledgerId))!.currency, 'USD');
+    expect(await repo.getTransactionById(original.id),
+        original.copyWith(nativeAmount: const Value(15)));
+    final changes = await tracker.getUnpushedChanges();
+    expect(
+        changes.map((c) => (c.entityType, c.entitySyncId, c.action)),
+        unorderedEquals([
+          ('ledger', 'ledger-a', 'update'),
+          ('transaction', 'tx-a', 'update')
+        ]));
+  });
+
   test('未启用变更追踪时仍可本地编辑', () async {
     repo = LocalRepository(db);
     await rejectChange(original.id);

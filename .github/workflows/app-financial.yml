@@ -1,0 +1,66 @@
+name: App 财务回归
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-financial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  financial:
+    name: App Financial
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: 确认合并候选和财务测试版本
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"
+          printf '目标分支 <code>%s</code> · PR <code>%s</code> · 合并候选 <code>%s</code>\n\n' \
+            "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          paths=(tool/financial test qa/cloud_sync/fixture.dart .github/workflows/app-financial.yml)
+          previous="$(git ls-tree --name-only "$BASE_SHA" -- tool/financial .github/workflows/app-financial.yml)"
+          changed="$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- "${paths[@]}")"
+          if [[ -z "$previous" ]]; then
+            echo '首次接入财务回归，请复核固定预期、执行范围与工作流。' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -n "$changed" ]]; then
+            echo '测试、样例或工作流有变化，先用目标分支的测试验证当前 App。' >> "$GITHUB_STEP_SUMMARY"
+            echo 'baseline=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.3'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: 目标分支财务预期
+        if: steps.versions.outputs.baseline == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 只在一次性 runner 里切换测试，App 始终保留合并候选版本。
+          paths=(tool/financial test qa/cloud_sync/fixture.dart)
+          git restore --source="$BASE_SHA" -- "${paths[@]}"
+          echo "## 目标分支预期" >> "$GITHUB_STEP_SUMMARY"
+          python3 tool/financial/check_test.py
+          python3 tool/financial/check.py
+          git restore --source="$GITHUB_SHA" -- "${paths[@]}"
+      - name: 合并候选财务预期
+        run: |
+          echo "## 合并候选预期" >> "$GITHUB_STEP_SUMMARY"
+          python3 tool/financial/check_test.py
+          python3 tool/financial/check.py
