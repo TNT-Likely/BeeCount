@@ -38,7 +38,6 @@ void main() {
       currentLedgerIdProvider.overrideWith((ref) => 1),
       currentLedgerProvider.overrideWith((ref) => repo.watchLedger(1)),
       syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
-      accountFeatureEnabledProvider.overrideWith((ref) async => true),
     ]);
   });
   tearDown(() async {
@@ -49,6 +48,7 @@ void main() {
   Future<void> open(WidgetTester tester,
       {bool batch = true,
       bool filter = false,
+      Locale locale = const Locale('zh'),
       double scale = 1,
       TransactionSearchFilter initialFilter =
           const TransactionSearchFilter()}) async {
@@ -60,7 +60,7 @@ void main() {
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(scale)),
                 child: child!),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
@@ -293,6 +293,74 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+  });
+
+  Future<void> openAccounts(WidgetTester tester, AppLocalizations l) async {
+    await tester.tap(find.byWidgetPredicate(
+        (w) => w is BeeIconButton && w.label == l.searchFilterTitle));
+    await tester.pumpAndSettle();
+    final field = find.text(l.exportCsvHeaderAccount).last;
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('不选择账户可与类型叠加、单独移除或清空', (tester) async {
+    await open(tester,
+        batch: false,
+        initialFilter: const TransactionSearchFilter(kind: 'expense'));
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await openAccounts(tester, l);
+    await tap(l.accountNone);
+    await tap(l.commonConfirm);
+    expect(find.text(l.accountNone), findsOneWidget);
+    await tap(l.exportTypeExpense);
+    expect(find.text(l.accountNone), findsOneWidget);
+    expect(find.byType(TransactionListItem), findsNWidgets(2));
+    await tap(l.accountNone);
+    expect(find.text(l.searchNoInput), findsOneWidget);
+
+    await openAccounts(tester, l);
+    await tap(l.accountNone);
+    await tap(l.searchClearFilter);
+    await tap(l.commonConfirm);
+    expect(find.text(l.accountNone), findsNothing);
+    expect(find.text(l.searchNoInput), findsOneWidget);
+  });
+
+  for (final locale in [const Locale('zh', 'TW'), const Locale('en')]) {
+    testWidgets('账户选项与具体账户互斥，沿用现有本地化 $locale', (tester) async {
+      await repo.createAccount(ledgerId: 1, name: 'Cash');
+      await open(tester,
+          batch: false,
+          locale: locale,
+          initialFilter: const TransactionSearchFilter(withoutAccount: true));
+      final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+      expect(l.localeName, locale.toString());
+      await openAccounts(tester, l);
+      expect(find.text(l.accountNone).hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Cash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.commonConfirm));
+      await tester.pumpAndSettle();
+      expect(find.text(l.accountNone), findsNothing);
+      expect(find.text('Cash'), findsOneWidget);
+    });
+  }
+
+  testWidgets('关闭账户功能时账户筛选不提供不选择账户', (tester) async {
+    SharedPreferences.setMockInitialValues({'account_feature_enabled': false});
+    await open(tester, batch: false);
+    final l = AppLocalizations.of(tester.element(find.byType(SearchPage)));
+    await openAccounts(tester, l);
+    expect(find.text(l.exportCsvHeaderAccount), findsNWidgets(2));
+    expect(find.text(l.accountNone), findsNothing);
   });
 
   testWidgets('小屏大字筛选使用规范弹窗，取消不应用输入或修改账单', (tester) async {

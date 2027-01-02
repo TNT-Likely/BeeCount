@@ -67,11 +67,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (_writing) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final c = _data!;
+    final accountsEnabled = await ref.read(accountFeatureEnabledProvider.future);
+    if (!mounted || !identical(_data, c)) return;
     final filter = await showDialog<TransactionSearchFilter>(
         context: context,
         builder: (_) => TransactionSearchFilterDialog(
             initial: c.filter,
             accounts: c.accounts,
+            accountsEnabled: accountsEnabled,
             tags: c.availableTags,
             ledgerId: c.ledgerId,
             currency: ref.read(currentLedgerProvider).valueOrNull?.currency ??
@@ -241,6 +244,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         'category': f.directOnly
             ? '$categoryName · ${l.analyticsCategoryUnspecified}'
             : categoryName,
+      if (f.withoutAccount) 'account': l.accountNone,
       if (f.accountId != null)
         'account':
             c.accounts.where((a) => a.id == f.accountId).firstOrNull?.name ??
@@ -271,6 +275,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 : (_) => c.applyFilter(TransactionSearchFilter(
                     category: e.key == 'category' ? null : f.category,
                     directOnly: e.key != 'category' && f.directOnly,
+                    withoutAccount: e.key != 'account' && f.withoutAccount,
                     accountId: e.key == 'account' ? null : f.accountId,
                     tagId: e.key == 'tag' ? null : f.tagId,
                     kind: e.key == 'kind' ? null : f.kind,

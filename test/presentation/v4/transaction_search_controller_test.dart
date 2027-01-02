@@ -119,6 +119,78 @@ void main() {
         start: DateTime(2026, 10, 20), end: DateTime(2026, 10, 20)));
     expect(c.results.single.t.id, foreign);
   });
+  test('不选择账户按解析结果匹配收支，排除转账和暂未同步的共享账户', () async {
+    final day = DateTime(2026, 10, 20);
+    Future<int> add(String type, {String? reference}) => repo.addTransaction(
+        ledgerId: 1,
+        type: type,
+        amount: 12,
+        accountSyncIdOverride: reference,
+        happenedAt: day);
+    final expense = await add('expense');
+    final income = await add('income');
+    await add('transfer');
+    await add('expense', reference: 'shared-account');
+    // 删除后账单可能仍保留本地 ID，不能只按 accountId 判空。
+    await repo.deleteAccount(account);
+    await c.refresh();
+    const filter = TransactionSearchFilter(withoutAccount: true);
+    expect(filter.isEmpty, isFalse);
+    c.applyFilter(filter);
+    expect(c.results.map((r) => r.t.id).toSet(), {expense, income, foreign});
+    c.applyFilter(const TransactionSearchFilter());
+    expect(c.results, isEmpty);
+  });
+
+  test('未选账户可组合搜索，补上账户后自动移出且不重复入账', () async {
+    final day = DateTime(2026, 10, 20);
+    final id = await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        amount: 12,
+        categoryId: child,
+        currencyCode: 'USD',
+        happenedAt: day,
+        note: 'Coffee Shop');
+    await repo.updateTransactionTags(transactionId: id, tagIds: [tag]);
+    await c.refresh();
+    c.search('coffee');
+    expect(c.results.map((r) => r.t.id), unorderedEquals([id, foreign]));
+    c.applyFilter(TransactionSearchFilter(
+        withoutAccount: true,
+        category: await repo.getCategoryById(parent),
+        kind: 'expense',
+        tagId: tag,
+        start: day,
+        end: day,
+        minimum: 12,
+        maximum: 12));
+    expect(c.results.single.t.id, id);
+    c.search('不匹配');
+    expect(c.results, isEmpty);
+    c.search('coffee');
+    final before = c.results.single.t;
+    await repo.updateTransaction(
+        id: id,
+        type: before.type,
+        amount: before.amount,
+        categoryId: before.categoryId,
+        accountId: account,
+        note: before.note,
+        happenedAt: before.happenedAt);
+    for (var i = 0; i < 100 && c.results.isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(c.results, isEmpty);
+    final after = (await repo.getTransactionById(id))!;
+    expect(after.accountId, account);
+    expect(after.note, before.note);
+    expect(after.categoryId, before.categoryId);
+    expect(after.amount, before.amount);
+    expect(after.happenedAt, before.happenedAt);
+    expect(await repo.getTransactionsByLedger(1), hasLength(3));
+  });
+
   test('全选反选只作用于结果，实时删除后剪去无效选择', () async {
     c.search('美元钱包');
     c.toggleBatch();
