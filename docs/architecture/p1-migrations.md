@@ -6,12 +6,12 @@
 
 1. **开工前**找到对应编号，检查页面、后台和其他调用者。漏项追加新编号，已有编号保持稳定。一个条目只完成一部分时拆出剩余操作，保留原编号和关联。
 2. **先留对照**。按[原入口固定行为](app-structure.md#重构与行为变更)，至少核对成功、取消、失败、重试及作用域变化。涉及同步时对照待推身份、顺序、实际请求及双方分别胜出的结果。疑似缺陷单列，确认后再改预期。
-3. **迁移后再勾选**。页面或平台入口只负责交互、授权与调用。业务规则使用公开操作。本地提交、必要的待推登记或一致性读取复用[原仓储](../../lib/data/repositories/)。保留原子性、离线能力、注入替身和刷新时机。已有明确能力可以直接复用，无需给每个动作增加专用追踪器。
+3. **迁移后再勾选**。页面或平台入口只负责交互、授权与调用。业务规则使用公开操作。本地提交、必要的待推登记或一致性读取遵循[仓储契约](../../lib/data/repositories/README.md)。保留原子性、离线能力、注入替身和刷新时机。只修复仓储时，页面仍有待迁移逻辑的条目不勾选。
 4. **同一 PR 更新清单**。附新入口、回归测试、PR 链接和残留调用者。按[本地检查](app-structure.md#本地检查)和[财务回归](../../tool/financial/README.md)验收，补能发现旧路径回归的反例。勾选表示代码已切换且有回归保护，合并与设备验收状态另列。
 
 ## 已迁移
 
-- [x] P1-01 **搜索页批量改备注、清空备注**　[#873](https://github.com/TNT-Likely/BeeCount/pull/873) 从[搜索页](../../lib/pages/transaction/search_page.dart)接入 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)。[仓储测试](../../test/data/repositories/local/transaction_notes_test.dart)验证分块、整批回滚与独立待推，[同步测试](../../test/cloud/sync/sync_outbox_test.dart)验证整笔 LWW，R11 拦截旧调用。分类、标签仍使用下方的 `_edit`。本次记录时设备交互和重启待验收。
+- [x] P1-01 **搜索页批量改备注、清空备注**　[#873](https://github.com/TNT-Likely/BeeCount/pull/873) 从[搜索页](../../lib/pages/transaction/search_page.dart)经 [Provider](../../lib/providers/recording/change_notes_provider.dart) 接入 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)，复用 [TransactionRepository](../../lib/data/repositories/transaction_repository.dart)。[仓储测试](../../test/data/repositories/local/transaction_notes_test.dart)验证分块、整批回滚与独立待推，[同步测试](../../test/cloud/sync/sync_outbox_test.dart)验证整笔 LWW，R11 拦截旧调用。分类、标签仍使用下方的 `_edit`，旧备注转发仅兼容基准分支测试。
 
 ## 待迁移 · 页面持有事务或读取快照
 
@@ -66,8 +66,8 @@
 - [ ] P1-27 **修改账本和本位币**　[_handleEditLedger](../../lib/pages/main/ledgers/bindings/ledger_actions.dart)。名称、账期变更和本位币重算分别验收。拉取汇率在锁外，重算沿用仓储原子提交和逐笔待推。[多币种测试](../../test/repositories/multi_currency_repository_test.dart)
 - [ ] P1-28 **清空和删除账本**　[账本管理](../../lib/pages/main/ledgers/bindings/ledger_actions.dart)、[账本仓储](../../lib/data/repositories/local/local_ledger_repository.dart)。区分清空、只删本地、同时删云端。主动删除前后和事务内复核最后一本，远端拒绝时保留本地，仅删本地不得登记云端删除。
 - [ ] P1-29 **邀请、加入、移除、转让和退出共享账本**　[邀请与移除](../../lib/pages/cloud/shared/bindings/cloud_shared_actions.dart)、[加入](../../lib/pages/cloud/shared/bindings/cloud_shared_join_shared_ledger.dart)、[成员页](../../lib/pages/cloud/shared/bindings/cloud_shared_member_list.dart)。复核角色和目标账本，区分主动删账与失去权限，处理零账本和失效选中项。
-- [ ] P1-30 **创建、编辑和删除预算**　[预算编辑](../../lib/pages/budget/editor/bindings/budget_editor_actions.dart)。复核账本、分类、周期、金额和重复提交。核对实际待推、预算用量及统计排除条件各自独立。
-- [ ] P1-31 **汇率调整与外币补折算**　[手动汇率](../../lib/pages/currency/exchange_rates/bindings/exchange_rate_actions.dart)、[自动刷新](../../lib/providers/currency_providers.dart)、[补折算](../../lib/pages/main/analytics/bindings/analytics_actions.dart)。验证手动覆盖优先级、缺汇率、重复重算以及网络失败时本地可用性。
+- [ ] P1-30 **创建、编辑和删除预算**　[预算编辑](../../lib/pages/budget/editor/bindings/budget_editor_actions.dart)。仓储已保护总预算增改删、分类预算新建和恢复的[失败回滚与重试](../../test/repositories/repository_outbox_atomicity_test.dart)。后续迁移编辑入口，复核账本、分类、周期、金额和重复提交，核对预算用量与统计排除条件各自独立。
+- [ ] P1-31 **汇率调整与外币补折算**　[手动汇率](../../lib/pages/currency/exchange_rates/bindings/exchange_rate_actions.dart)的增改删已与用户级待推[共同回滚](../../test/repositories/repository_outbox_atomicity_test.dart)。后续迁移调整入口，核对[自动刷新](../../lib/providers/currency_providers.dart)与[补折算](../../lib/pages/main/analytics/bindings/analytics_actions.dart)，验证手动覆盖优先级、缺汇率、重复重算以及网络失败时本地可用性。
 - [ ] P1-32 **编辑、启停和删除本地周期规则**　[编辑器](../../lib/pages/transaction/recurring/bindings/recurring_editor_actions.dart)、[启停](../../lib/pages/transaction/recurring/bindings/recurring_bill_controls.dart)。复核生成边界、账户可用性和待推，防止编辑后补跑同一期。
 - [ ] P1-33 **云端周期规则与本地交接**　[规则编辑](../../lib/pages/transaction/recurring/cloud_rule_editor.dart)、[接管入口](../../lib/pages/transaction/recurring/cloud_recurring_page.dart)、[交接实现](../../lib/cloud/recurring/recurring_handoff.dart)。先确认执行归属。覆盖冲突草稿、冻结、回执丢失与重试，不让两端重复生成。
 
@@ -98,6 +98,9 @@
 - [ ] P1-48 **远端回放与待推确认**　[同步引擎](../../lib/cloud/sync/sync_engine.dart)、[回放](../../lib/cloud/sync/sync_engine_apply.dart)、[待推](../../lib/cloud/sync/sync_engine_outbox.dart)。核对协议、重试标识、共享身份及游标提交。保留远端应用专用路径，避免产生回传循环。
 - [ ] P1-49 **切换助手与会话历史**　[助手设置](../../lib/pages/ai/assistant/bindings/assistant_settings_controls.dart)、[会话存储](../../lib/services/ai/chat_session_store.dart)。核对会话与账本归属、历史分界和失败降级。消息、记忆及草稿不走财务待推。
 - [ ] P1-50 **更换云服务与初次上传**　[云配置](../../lib/pages/cloud/configuration/bindings/cloud_configuration_controls.dart)、[同步装配](../../lib/providers/sync_providers.dart)。核实服务切换期间的会话、目标账本、追踪器和本地缓存归属，断网保留本地状态。
+- [ ] P1-51 **转账分类读取和修复**　[图标查询](../../lib/providers/database_providers.dart)调用 [getTransferCategory](../../lib/data/repositories/local/local_repository.dart) 时仍可能补建或合并分类。重复项合并已覆盖[关联与待推共同回滚](../../test/repositories/repository_outbox_atomicity_test.dart)。拆分只读查询和显式修复前，先核对[分类管理](../../lib/pages/category/manage/bindings/category_management_actions.dart)与[配置导出](../../lib/services/export/config_export_service.dart)，保留缺失兜底、最小 ID 和原修复时机。
+
+**后续顺序。** 先随需求处理 P1-02、P1-03，保留原有批量快照与事务。收窄 `BaseRepository`、删除总仓储冗余转发、统一旧批量写入的待推登记需要单独讨论。先核对调用者、测试替身、同步身份和重试顺序，再决定迁移范围。
 
 ## 怎样复核覆盖范围
 

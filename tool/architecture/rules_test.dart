@@ -25,6 +25,8 @@ const requiredBlocks = {
   'R11',
   'R13',
   'R14',
+  'R15',
+  'R16',
 };
 final verifiedBlocks = <String>{};
 
@@ -347,6 +349,7 @@ void main() {
   _databaseScopeCases(page);
   _writeBoundaryCases();
   _noteEntryCases();
+  _repositoryCases();
   _writeRegressionCases(page);
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
@@ -984,6 +987,75 @@ void _writeRegressionCases(String page) {
         {page: source.replaceFirst('edit', 'create')}, ['R04'],
         removed: 1);
   }
+}
+
+void _repositoryCases() {
+  const raw = 'lib/data/repositories/local/local_transaction_repository.dart';
+  const local = 'lib/data/repositories/local/local_repository.dart';
+  const provider = 'lib/providers/recording/notes.dart';
+  const source =
+      'package:beecount/data/repositories/local/local_transaction_repository.dart';
+  const importRaw = "import '$source';";
+  check('总仓储可以使用原始查询', {}, {
+    local: "$importRaw class LocalRepository extends BaseRepository {}",
+    raw: 'class LocalTransactionRepository implements TransactionQueries {}',
+  }, []);
+  check('Provider 不得导入原始交易仓储', {}, {provider: importRaw}, ['R15']);
+  check('通过转发暴露原始交易仓储', {}, {
+    provider: "import 'package:beecount/data/repositories/local/all.dart';",
+    'lib/data/repositories/local/all.dart': "export '$source';"
+  }, [
+    'R15'
+  ]);
+  for (final parent in [
+    'implements q.TransactionRepository',
+    'extends BaseRepository'
+  ]) {
+    check('原始交易仓储 $parent', {},
+        {raw: 'class LocalTransactionRepository $parent {}'}, ['R15']);
+  }
+  const write = 'void write({bool recordChanges = true});';
+  for (final type in ['TransactionRepository', 'LocalTransactionRepository']) {
+    check('$type 不接收待推开关', {}, {
+      raw: 'abstract class $type { $write } '
+          'abstract class LegacyTransactionWrites { $write }'
+    }, [
+      'R15'
+    ]);
+  }
+  const old = 'void old() { batch.insert(db.localChanges, row); }';
+  check('保留原位置的待推登记', {local: old}, {local: '\n$old'}, []);
+  check('跨方法不能抵消旧登记', {local: old}, {local: old.replaceFirst('old', 'fresh')},
+      ['R16'],
+      removed: 1);
+  for (final call in [
+    'LocalChangesCompanion.insert()',
+    'new LocalChangesCompanion.insert()',
+    'new d.LocalChangesCompanion.insert()',
+    'd.LocalChangesCompanion.insert',
+    'db.into(db.localChanges).insert(row)',
+    'batch.insertAll(queue, rows)',
+    'db.managers.localChanges.create(makeRow)',
+  ]) {
+    check('待推写入 $call', {}, {
+      local:
+          'void f(BeeDatabase db) { final queue = db.localChanges; final v = $call; }'
+    }, [
+      'R16'
+    ]);
+  }
+  check('登记入口和合法维护', {}, {
+    'lib/cloud/sync/change_tracker.dart':
+        'void f() { db.into(db.localChanges).insert(LocalChangesCompanion.insert()); }',
+    local: '''void f() {
+      db.select(db.localChanges);
+      db.update(db.localChanges).write(LocalChangesCompanion());
+      db.delete(db.localChanges).go();
+      db.into(db.transactions).insert(row);
+      tracker.recordLedgerChange();
+      const hint = 'LocalChangesCompanion.insert()';
+    }''',
+  }, []);
 }
 
 void _noteEntryCases() {

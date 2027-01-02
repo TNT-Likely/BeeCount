@@ -23,6 +23,8 @@ const guidance = {
   'R11': '批量改备注通过 changeNotesProvider 提交，页面不能再调用旧绑定、窄接口或自行逐笔写备注。',
   'R13': '服务由外层装配。传入参数或窄接口，页面交互和 Provider 绑定留在调用方。见 lib/services/README.md。',
   'R14': '旧工具不再扩展依赖。将逻辑放回所属业务、展示或平台适配，见 lib/utils/README.md。',
+  'R15': '原始交易子仓储只在 local 内部使用。公开交易接口与 SQL 子仓储不接收 recordChanges 开关。',
+  'R16': '通过 ChangeTracker 登记待推，保留业务写入的外层事务、同步作用域和重试身份。',
   'PART': 'part 与主库应在同一层，避免用分文件绕过依赖限制。',
 };
 
@@ -119,6 +121,9 @@ bool _provider(String file) =>
       'lib/services/ai/task_center/ai_task_providers.dart',
     }.contains(file);
 bool _page(String file) => file.startsWith('lib/pages/');
+const _rawTransactions =
+    'lib/data/repositories/local/local_transaction_repository.dart';
+const _tracker = 'lib/cloud/sync/change_tracker.dart';
 bool _repository(String file) => file.startsWith('lib/data/repositories/');
 bool _localOrBaseRepository(String to) =>
     to.startsWith('lib/data/repositories/local/') ||
@@ -187,7 +192,13 @@ String? _entryRule(String from, Edge current) {
   final to = current.target;
   if (to.startsWith('lib/utils/')) return 'R14';
   final utility = from.startsWith('lib/utils/');
-  if (!utility && !from.startsWith('lib/services/')) return null;
+  if (!utility && !from.startsWith('lib/services/')) {
+    if (to == _rawTransactions &&
+        !from.startsWith('lib/data/repositories/local/')) {
+      return 'R15';
+    }
+    return null;
+  }
 
   // 只在进入 Provider 层时计数。总入口内部归并导出不算新调用。
   if (_page(to) ||
@@ -225,7 +236,7 @@ String? _rule(String from, String to) {
   if (_automation(from) &&
       const {
         'lib/data/repositories/local/local_repository.dart',
-        'lib/data/repositories/local/local_transaction_repository.dart',
+        _rawTransactions,
         'lib/data/repositories/local/local_account_repository.dart',
         'lib/data/repositories/local/local_ledger_repository.dart',
         'lib/data/repositories/local/local_budget_repository.dart',
@@ -407,7 +418,7 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
         ? _origin(value)
         : type;
     _bind(variable.name.lexeme, source,
-        table: _automation(file) && value != null ? _table(value) : null);
+        table: value == null ? null : _table(value));
   }
 
   // 模式变量只在 guard 和命中分支可见，不能遮蔽 else 和后面的外层变量。
@@ -422,6 +433,16 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
 
   @override
   void visitNode(AstNode node) {
+    // 显式 new 时，语法解析器可能把 LocalChangesCompanion.insert 视为带前缀的类型。
+    if (!_collecting &&
+        file != _tracker &&
+        (node is SimpleIdentifier || node is NamedType) &&
+        node.endToken.lexeme == 'insert' &&
+        node.endToken.previous?.lexeme == '.' &&
+        node.endToken.previous?.previous?.lexeme == 'LocalChangesCompanion') {
+      _report(
+          node, 'R16', 'LocalChangesCompanion.insert', node.endToken.offset);
+    }
     if (node is IfStatement && node.caseClause != null) {
       return _ifCase(node.expression, node.caseClause!, node.thenStatement,
           node.elseStatement);
@@ -473,6 +494,14 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       for (final param in node.parameters) {
         final name = param.name?.lexeme;
         if (name == null) continue;
+        final owner = node.parent?.parent;
+        if (!_collecting &&
+            name == 'recordChanges' &&
+            owner is ClassDeclaration &&
+            const {'TransactionRepository', 'LocalTransactionRepository'}
+                .contains(owner.name.lexeme)) {
+          _report(param, 'R15', name, param.offset);
+        }
         final inner = param is DefaultFormalParameter ? param.parameter : param;
         final source =
             _type(inner is SimpleFormalParameter ? inner.type : null);
@@ -525,6 +554,7 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       if (target == null) _collectArguments(node);
     } else {
       _checkTracking(node);
+      if (file != _tracker) _checkOutbox(node);
       if (target != null && (_page(file) || _automation(file))) {
         _checkCall(node, _unwrap(target));
       }
@@ -532,9 +562,45 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     super.visitMethodInvocation(node);
   }
 
-  // 只收紧已经迁移的备注操作。分类、标签仍使用原来的受保护路径。
+  @override
+  void visitNamedType(NamedType node) {
+    final name = node.name2.lexeme;
+    if (!_collecting &&
+        (node.parent is ImplementsClause || node.parent is ExtendsClause) &&
+        const {'TransactionRepository', 'BaseRepository', 'LocalRepository'}
+            .contains(name) &&
+        (file == _rawTransactions ||
+            node.thisOrAncestorOfType<ClassDeclaration>()?.name.lexeme ==
+                'LocalTransactionRepository')) {
+      _report(node, 'R15', name, node.offset);
+    }
+    super.visitNamedType(node);
+  }
+
+  void _checkOutbox(MethodInvocation node) {
+    final name = node.methodName.name;
+    final target = node.realTarget;
+    final table = switch (name) {
+      'into' ||
+      'insert' ||
+      'insertAll' =>
+        node.argumentList.arguments.firstOrNull,
+      'create' ||
+      'bulkCreate' ||
+      'createReturning' ||
+      'createReturningOrNull'
+          when target != null && _origin(target) == _Origin.manager =>
+        target,
+      _ => null,
+    };
+    if (table != null && _table(table) == 'localChanges') {
+      _report(node, 'R16', '$name(localChanges)', node.methodName.offset);
+    }
+  }
+
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
+    // 只收紧已经迁移的备注操作。分类、标签仍使用原来的受保护路径。
     if (!_collecting && _page(file) && node.isQualified) {
       final name = node.name;
       final call = node.parent;
@@ -719,7 +785,13 @@ class Scan {
             (rule: 'PATH', file: file, symbol: '空入口', target: entry, line: 1));
       }
     }
-    if (_page(file) || _automation(file) || content.contains('recordChanges')) {
+    if (_page(file) ||
+        _automation(file) ||
+        file == _rawTransactions ||
+        content.contains('LocalTransactionRepository') ||
+        content.contains('recordChanges') ||
+        content.contains('LocalChangesCompanion') ||
+        content.contains('localChanges')) {
       _CallChecks(file, parsed.lineInfo, findings).scan(parsed.unit);
     }
     for (final d in parsed.unit.directives) {

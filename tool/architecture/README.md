@@ -89,6 +89,8 @@ flowchart TD
 | `R11` | 页面重新走旧绑定、窄写入接口或字段补丁改备注 | 参考[已迁移操作](../../docs/architecture/app-structure.md#已迁移的操作)，读取 `changeNotesProvider` |
 | `R13` | 服务反向依赖页面、App 装配、Provider、Riverpod、总仓储或本地仓储实现 | 按[服务契约](../../lib/services/README.md)传入参数、回调或窄接口，导航、状态绑定留在外层 |
 | `R14` | 直接或经转发依赖 `lib/utils/`，或在旧工具中新增上述依赖、服务、数据、云端、Drift、`dart:io` 或 R05 所列网络包 | 按[旧工具契约](../../lib/utils/README.md)查已有公开能力。新实现归入对应业务、展示或适配层 |
+| `R15` | 在本地仓储外引入原始交易子仓储，子仓储继承或实现公开写入契约，或公开交易接口、原始交易子仓储新增 `recordChanges` 参数 | 按[仓储契约](../../lib/data/repositories/README.md)注入当前仓储，业务用例依赖 `TransactionRepository` |
+| `R16` | 在 `ChangeTracker` 外新增 `LocalChangesCompanion.insert` 或直接向 `localChanges` 插入 | 复用已有登记方法。用[故障回归](../../test/repositories/repository_outbox_atomicity_test.dart)验证业务数据和待推共同提交 |
 | `R03?` | 页面导入 `data/db.dart` | 确认是否仅使用生成的值类型 |
 | `R04`、`R04?` | 页面直接发起事务或写入 | 按下节核实接收者，保留原有事务和快照语义 |
 

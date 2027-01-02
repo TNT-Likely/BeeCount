@@ -32,7 +32,7 @@ BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与�
 
 - 修改 App 代码前先读 [目录与依赖约束](docs/architecture/app-structure.md)。新文件和旧文件中的新增逻辑均须遵守。兼容路径仅供原有调用，禁止扩大豁免。
 - 改旧功能时按用户操作和文件路径查 [P1 迁移清单](docs/architecture/p1-migrations.md)。涉及该操作的业务逻辑时随需求迁移并更新条目，保留原有保护。仅改文案、样式或发现同文件有其他待办时不扩大范围。
-- 页面绑定公开操作，Provider 不引用页面。业务规则与用例按[模块命名与职责契约](lib/modules/README.md)归入 `lib/modules/`，有真实调用再建模块。数据库读写复用 `lib/data/repositories/`。页面不得新增事务或直接写表。
+- 页面绑定公开操作，Provider 不引用页面。业务规则与用例按[模块命名与职责契约](lib/modules/README.md)归入 `lib/modules/`，有真实调用再建模块。数据库读写遵循[仓储契约](lib/data/repositories/README.md)，复用现有公开接口。需要同步的写入与待推登记共同提交。页面不得新增事务或直接写表。
 - 网络、文件和平台接入按[服务契约](lib/services/README.md)放在 `lib/services/<能力>/`，由调用方传入参数或窄接口。[旧工具目录](lib/utils/README.md)不新增文件或依赖它的调用者。需要复用时先查已有公开入口，按职责迁移所需符号，禁止复制实现。
 - [重构默认保持业务行为与同步协议](docs/architecture/app-structure.md#重构与行为变更)。按原入口对照基线，发现疑似缺陷先核实产品约定。改变冲突策略、推送字段或其他业务预期须单独说明依据并确认，禁止用重构后的实现反推测试预期。
 - 迁移已有写入先验证原行为和失败回滚，再切换入口。禁止为通过检查移除旧事务或快照保护。

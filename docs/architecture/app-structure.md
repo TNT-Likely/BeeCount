@@ -11,7 +11,7 @@
 | 通用展示、业务展示 | `packages/beecount_ui`、`packages/beecount_business_ui` | 沿用[展示层约定](presentation-packages.md)，从包的公开入口导入 |
 | 可观察状态、刷新信号、操作入口 | `lib/providers/`，按业务组织 | 依赖方向是页面调用 Provider。禁止 Provider 导入或导出页面，禁止通过聚合导出或 `part` 绕行 |
 | 业务规则与用例 | 按[模块契约](../../lib/modules/README.md)在 `lib/modules/<业务>/` 下按需建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
-| 新窄接口、查询、事务与必要的本地待推登记 | `lib/data/repositories/` 定义接口，`local/` 持有唯一的本地实现 | 优先复用已有实现。新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
+| 公开接口、查询、事务与必要的本地待推登记 | 按[仓储契约](../../lib/data/repositories/README.md)复用 `lib/data/repositories/` 的接口，`local/` 持有本地实现 | 新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
 | 远端回放、导入、恢复、升级 | 既有 `lib/cloud/sync/`、导入恢复入口和 `lib/data/` | 分开用户写入与远端应用。保留重放、游标、恢复和升级语义。遵循[本地优先原则](local-first-principles.md) |
 | 网络、文件、系统与平台接入 | 按[服务契约](../../lib/services/README.md)放入 `lib/services/<能力>/`。按需复用现有服务，调用方负责装配 | 例如请求汇率归服务，手动汇率的优先级归业务。服务接收参数或窄接口，不持有页面或读取全局 Provider |
 | 已有工具函数 | [旧工具目录](../../lib/utils/README.md)只兼容原有调用。新代码复用所属业务、页面或公共包的公开能力 | 单处使用的转换用私有函数。跨页展示放 `pages/shared/`，财务口径进业务规则，外部操作按服务处理 |
@@ -32,9 +32,9 @@
 | 职责 | 代码和边界 |
 |---|---|
 | 选择与确认 | [搜索页](../../lib/pages/transaction/search_page.dart)保存这次选中的 ID。取消不写，确认时校验选中的账本和仓储仍属于当前页面。提交后按原作用域刷新并唤醒同步，页面离开只影响提示与选择状态 |
-| 取得操作 | [Provider](../../lib/providers/recording/change_notes_provider.dart)观察当前仓储，由[装配函数](../../lib/app/composition/recording.dart)只取备注写入能力。切换仓储重新装配，缺少实现时拒绝，不回退到默认数据库 |
+| 取得操作 | [Provider](../../lib/providers/recording/change_notes_provider.dart)观察当前仓储，直接构造 `ChangeNotes`。切换仓储重新装配，不强转具体实现，不回退到默认数据库 |
 | 输入和结果 | 通过 [recording.dart](../../lib/modules/recording/recording.dart) 公开 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)。一次去重、保留顺序、空集合不访问数据库。提交空白代表清空，整批完成才返回笔数 |
-| 提交和追踪 | [窄接口](../../lib/data/repositories/transaction_note_writer.dart)只接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_transaction_writes.dart)先检查权限、全部归属与必要同步身份，再分块更新。开启追踪时在同一外层事务内按选择顺序调用通用的 [recordLedgerChanges](../../lib/cloud/sync/change_tracker.dart)。本地只写备注，同步仍逐笔登记原有的整笔更新，不传字段补丁 |
+| 提交和追踪 | [TransactionRepository](../../lib/data/repositories/transaction_repository.dart) 的 `replaceNotesAtomically` 接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_repository.dart)在同一事务内复核权限、归属与必要同步身份，分块更新。开启追踪时按选择顺序调用 [recordLedgerChanges](../../lib/cloud/sync/change_tracker.dart)。本地只写备注，同步仍逐笔登记整笔更新，不传字段补丁 |
 
 旧的 `TransactionBatchBinding.replaceNotes` 只转发给同一个用例，供目标分支原有财务测试验证候选实现。当前测试和页面都已迁走，等基准分支也切到新入口后即可删除转发。分类、标签保留原事务和快照校验。每次迁移都应像[本例的测试](../../tool/financial/README.md)一样，先固定行为，再迁移调用，并用反例防止重新引入旧写法。
 
@@ -74,6 +74,8 @@ dart tool/architecture/check.dart origin/main
 | `R11` | 已迁移的批量备注操作只经 `changeNotesProvider` 提交。页面不得再调用旧批量方法、直接调用窄接口或用 `updateTransactionFields` 写备注 |
 | `R13` | 服务不得新增对页面、App 入口与装配、Provider、Riverpod、总仓储或本地仓储实现的依赖。入参由调用方提供，外部接入仍可使用网络和平台 SDK |
 | `R14` | 不新增对 `lib/utils/` 的导入或转发。旧工具也不得新增上述反向依赖，或依赖服务、数据层、云端、Drift、`dart:io` 与 R05 识别的网络包 |
+| `R15` | 原始交易 SQL 实现不能充当公开写入仓储。业务调用方不直接引入原始交易子仓储。公开交易契约与原始 SQL 方法不接受 `recordChanges` 开关 |
+| `R16` | 新增待推登记复用 `ChangeTracker`，拦截绕过它直接插入 `local_changes` 的写法。保留同步引擎的查询、确认与清理 |
 | `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

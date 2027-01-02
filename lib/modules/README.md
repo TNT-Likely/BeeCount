@@ -33,17 +33,15 @@ lib/modules/
 
 | 需要做什么 | 真实落点 |
 |---|---|
-| 处理选择、取消和提示 | [搜索页](../pages/transaction/search_page.dart) 调用 [changeNotesProvider](../providers/recording/change_notes_provider.dart)，[装配](../app/composition/recording.dart)绑定当前仓储 |
-| 去重、保序、把空白输入转换成清空 | [ChangeNotes](recording/application/change_notes.dart) 只接收纯 Dart 参数，通过 [TransactionNoteWriter](../data/repositories/transaction_note_writer.dart) 提交一次 |
-| 复核权限、账本与身份，写入和回滚 | [本地仓储](../data/repositories/local/local_transaction_writes.dart)持有事务，复用[通用批量登记](../cloud/sync/change_tracker.dart)。本地只改备注，同步逐笔沿用原有整笔 LWW |
+| 处理选择、取消和提示 | [搜索页](../pages/transaction/search_page.dart)确认后才调用 [changeNotesProvider](../providers/recording/change_notes_provider.dart) 提供的操作 |
+| 去重、保序、把空白输入转换成清空 | [ChangeNotes](recording/application/change_notes.dart) 通过 [TransactionRepository](../data/repositories/transaction_repository.dart) 的 `replaceNotesAtomically` 提交一次 |
+| 复核权限、账本与身份，写入和回滚 | [本地仓储](../data/repositories/local/local_repository.dart)持有事务，复用[通用批量登记](../cloud/sync/change_tracker.dart)。本地只改备注，同步逐笔沿用原有整笔 LWW |
 
 ### 接口和装配各管什么
 
-`ChangeNotes` 只依赖写入接口。[总仓储](../data/repositories/local/local_repository.dart)持有 `transactionNotes`，内部实现与总仓储共用数据库和追踪策略。原始交易子仓储 `_transactionRepo` 仍是私有成员。用例直接依赖 [BaseRepository](../data/repositories/base_repository.dart) 会引入账户、预算等无关能力，还会带入数据库类型，R03 会拦截这种导入。
+用例只依赖[仓储契约](../data/repositories/README.md)中的纯 Dart 接口。`ChangeNotes` 能要求全部提交后返回笔数、失败整批回滚，不接触数据库、Provider 或追踪器。已有接口足够时，不按操作新增 Writer。
 
-- **用例能要求什么**由 `TransactionNoteWriter` 约定。输入账本、交易集合和备注，全部提交后返回笔数，失败整批回滚。用例看不到数据库、Provider 和追踪器。已有接口能表达相同约束时直接复用，无需按按钮新增 Writer。
-- **这次用哪个实现**由 [bindChangeNotes](../app/composition/recording.dart) 决定。[repositoryProvider](../providers/database_providers.dart) 返回的 `BaseRepository` 没有公开 `transactionNotes`，装配函数从当前 `LocalRepository` 取出实现并构造用例。缺少能力就拒绝，不能换库。切换仓储和测试替身由 [Provider 测试](../../test/providers/change_notes_provider_test.dart)覆盖。
-- 如果将来上游直接提供有类型的写入能力，且测试与其他入口不再共用装配函数，Provider 可以直接构造用例。每个模块只需一个公开入口，无需每个用例都建装配文件。
+Provider 直接构造 `ChangeNotes(ref.watch(repositoryProvider))`。[当前仓储](../providers/database_providers.dart)已经实现交易接口，无需强转、另建仓储或单独创建装配文件。[Provider 测试](../../test/providers/change_notes_provider_test.dart)覆盖切换仓储和注入替身。
 
 与外部系统交互时按[服务契约](../services/README.md)传入结果或回调，纯业务规则留在模块。不要从模块直接导入 `services/` 或[旧工具](../utils/README.md)。
 

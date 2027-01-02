@@ -36,6 +36,7 @@ TZ=UTC python3 tool/financial/check.py
 | B01–B06 不同统计口径 | 四组开关、月初零点、前一秒和下一账期分别读回。父类直记与子类各计算一次，其他账本不参与 |
 | C01–C05 汇率与本位币 | [外币仓储](../../test/repositories/multi_currency_repository_test.dart)与[多币种统计](../../test/repositories/multi_currency_statistics_test.dart)核对历史快照、缺率和折算。手工录入缺率由记账页拦截。切换本位币时拒绝交易待推，旧账本、折算快照与队列须一起恢复 |
 | D02 待推与本地提交 | [交易原子性](../../test/repositories/transaction_patch_atomicity_test.dart)用 SQLite 触发器拒绝指定交易的待推写入。分别验证直接编辑、整笔编辑、批量第二笔失败和解除故障后重试。未启用追踪、旧交易缺同步标识的兼容行为单独验证 |
+| D02 预算、手动汇率和转账分类 | [仓储回滚测试](../../test/repositories/repository_outbox_atomicity_test.dart)直接调用公开仓储，测试不额外开启事务。拒绝待推插入后检查总预算、分类预算与手动汇率，重试核对身份、作用域和动作。合并转账分类时拒绝第二条登记，交易、预算、周期规则的引用和第一条待推都要回滚 |
 | D01、D03–D06 断线与重放 | [离线及重放](../../test/cloud/sync/financial_replay_test.dart)用磁盘库重开，模拟远端接受操作后丢失响应，核对重试的操作身份。重放保留同值不同 ID 的交易，删除后不复活。[同步引擎](../../test/cloud/sync/sync_engine_e2e_test.dart)核对失败页、已提交页和游标 |
 | D07 升级与恢复 | [磁盘升级](../../test/data/financial_upgrade_test.dart)从合成 v39 结构实际升级，校准中断与打开时补索引失败分别验证。另有 [v30 回填 SQL](../../test/data/migration_v30_test.dart)、[索引修复](../../test/data/database_query_indexes_test.dart)和[旧格式备份恢复](../../test/services/cloud_backup_legacy_restore_test.dart) |
 | D08 共享身份 | 成员账本保留所有者的同步 ID。无 ID 的旧数据只接受本账本唯一名称匹配。[批量读取](../../test/repositories/transaction_join_batch_read_test.dart)和[交易回写](../../test/cloud/sync/transaction_field_contract_test.dart)用多本同 ID、同名个人账户和镜像缺失交叉验证，覆盖转账两端 |
