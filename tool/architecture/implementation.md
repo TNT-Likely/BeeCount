@@ -1,6 +1,6 @@
 # 从一笔页面事务读懂架构检查器
 
-[运行与排障](README.md) · [目录与依赖约束](../../docs/architecture/app-structure.md) · [命令入口](check.dart#L131) · [规则入口](rules.dart#L653)
+[运行与排障](README.md) · [目录与依赖约束](../../docs/architecture/app-structure.md) · [命令入口](check.dart#L131) · [规则入口](rules.dart#L656)
 
 搜索页的 [`applyTags`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L43) 和 [`_edit`](../../lib/pages/transaction/search/bindings/transaction_batch.dart#L130) 都会调用 `repo.db.transaction(run)`。两处都能被识别为 R04。为什么改一行注释能通过，复制一行事务会失败，把 `_edit` 改名也可能失败？
 
@@ -68,7 +68,7 @@ sequenceDiagram
 
 ## 2. 文件内容怎样变成 Finding
 
-[`Scan.read`](rules.dart#L659) 在一个文件中做三件事。先按路径检查归属，然后用 `analyzer.parseString` 构造语法树，最后收集依赖指令。页面、自动化代码和包含 `recordChanges` 的文件还会做调用分析。语法解析失败会中断检查。注释和字符串中的 `db.transaction(...)` 不会变成方法调用。
+[`Scan.read`](rules.dart#L663) 在一个文件中做三件事。先按路径检查归属，然后用 `analyzer.parseString` 构造语法树，最后收集依赖指令。页面、自动化代码和包含 `recordChanges` 的文件还会做调用分析。语法解析失败会中断检查。注释和字符串中的 `db.transaction(...)` 不会变成方法调用。
 
 [`Edge` 和 `Finding`](rules.dart#L27) 都是 Dart 记录。前者描述一条引用，后者描述一次命中。合法引用也要先记下来，因为下游文件可能重新导出不允许的依赖。
 
@@ -79,7 +79,9 @@ sequenceDiagram
 | `target` | 同一文件的路径 | 归一化后的页面路径 | `repo.db.transaction` |
 | `line` | 1 | 导入 URI 所在行 | 方法名所在行 |
 
-[`_allowedPath`](rules.dart#L77) 分别处理根文件、`app/`、`modules/` 和普通顶层目录。比如 `modules/recording/recording.dart` 是公开入口，`modules/recording/domain/amount.dart` 是领域文件，`modules/recording/infrastructure/db.dart` 会命中 PATH。持久化实现仍放在 `data/repositories/local/`。PATH 按文件计数，向已有旧文件添加一个类不会自动多出一条 PATH，新增的导入和页面调用仍会单独检查。
+[`_allowedPath`](rules.dart#L79) 分别处理根文件、`app/`、`modules/` 和普通顶层目录。比如 `modules/recording/recording.dart` 是公开入口，`modules/recording/domain/amount.dart` 是领域文件，`modules/recording/infrastructure/db.dart` 会命中 PATH。持久化实现仍放在 `data/repositories/local/`。PATH 按文件计数，向已有旧文件添加一个类不会自动多出一条 PATH，新增的导入和页面调用仍会单独检查。
+
+模块名按 `^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$` 核对。扫描时按模块记下期望的同名入口，读取全部文件后再查入口是否存在。删除入口时定位到仍在使用该目录的首个文件，同一模块只报一次。入口如果既无顶层声明也无 `export`，单独报空入口。该检查不推断导出符号是否有效，也不按业务名维护白名单。新模块的职责与边界按[模块契约](../../lib/modules/README.md)评审。
 
 ### 引用分析为什么要等全部文件读完
 
@@ -92,9 +94,9 @@ flowchart LR
     A -.->|"R01 归在原始导入处"| C
 ```
 
-1. [`_resolve`](rules.dart#L92) 将 `../pages/edit.dart` 和 `package:beecount/pages/edit.dart` 统一成 `lib/pages/edit.dart`。外部包保留包名，避免把其他库的 `pages/` 当成 App 页面。
+1. [`_resolve`](rules.dart#L95) 将 `../pages/edit.dart` 和 `package:beecount/pages/edit.dart` 统一成 `lib/pages/edit.dart`。外部包保留包名，避免把其他库的 `pages/` 当成 App 页面。
 2. `read` 在 `_links` 里保存全部边，在 `_outgoing` 里按源文件分组。条件导入与导出的默认路径、备用分支都会记录。`show` 和 `hide` 进入 `kind`，改别名 `as` 不改变依赖身份。带 URI 的 `part` 和 `part of` 也进入图。
-3. [`Scan.check`](rules.dart#L700) 从每条边出发，始终把最初的源文件交给 [`_rule(from, to)`](rules.dart#L172)。Provider 引用聚合文件本身合法。继续走到页面时，源文件仍是 Provider，于是得到 R01。报告位置指向旧的导入行，目标显示 `lib/services/all.dart → export lib/pages/edit.dart`。排查时要看新改的导出。
+3. [`Scan.check`](rules.dart#L714) 从每条边出发，始终把最初的源文件交给 [`_rule(from, to)`](rules.dart#L175)。Provider 引用聚合文件本身合法。继续走到页面时，源文件仍是 Provider，于是得到 R01。报告位置指向旧的导入行，目标显示 `lib/services/all.dart → export lib/pages/edit.dart`。排查时要看新改的导出。
 4. 每条起始边都有自己的 `seen`，避免遇到循环导出时无限递归。阻断规则命中后停止该分支。遇到 R03? 提示仍继续追踪，防止数据库类型文件再导出具体仓储。间接引用的历史身份保留沿途声明的可见范围。普通依赖只继续跟随导出。若聚合文件只在内部 `import` 页面，外层 Provider 不会因此获得同一条 R01。
 
 还有两个重要的停止或继续条件。
@@ -106,7 +108,7 @@ flowchart LR
 
 ## 3. 怎样辨认页面里的数据库调用
 
-[`_CallChecks`](rules.dart#L217) 负责页面、AI 与自动化、待推开关的调用检查。本节先读 `lib/pages/` 的判断路径。它根据局部声明和表达式推断来源，不启动 Flutter、不连接数据库，也没有加载整个 App 做类型解析。
+[`_CallChecks`](rules.dart#L220) 负责页面、AI 与自动化、待推开关的调用检查。本节先读 `lib/pages/` 的判断路径。它根据局部声明和表达式推断来源，不启动 Flutter、不连接数据库，也没有加载整个 App 做类型解析。
 
 以下是搜索页调用的简化片段。读代码时可以跟着右侧注释看每一步的结果。
 
@@ -119,7 +121,7 @@ return repo is LocalRepository
     : run();
 ```
 
-[`_origin`](rules.dart#L293) 会先去掉外层括号和非空断言，再按表达式形式识别来源。类字段先统一登记，方法在字段前声明、使用 `this.repository` 或导入前缀都能识别。函数类型内部的参数不参与外层变量绑定。检查器没有证明运行时一定走到条件的真分支。
+[`_origin`](rules.dart#L296) 会先去掉外层括号和非空断言，再按表达式形式识别来源。类字段先统一登记，方法在字段前声明、使用 `this.repository` 或导入前缀都能识别。函数类型内部的参数不参与外层变量绑定。检查器没有证明运行时一定走到条件的真分支。
 
 | 来源 | 典型依据 |
 |---|---|
@@ -133,7 +135,7 @@ return repo is LocalRepository
 
 ### 变量作用域与传参
 
-[`visitNode`](rules.dart#L379) 用一组映射保存嵌套作用域。进入类、方法、代码块、循环、闭包或异常处理时压入一层，退出时移除。查找变量从内向外，内层即使来源未知也会遮住外层。
+[`visitNode`](rules.dart#L382) 用一组映射保存嵌套作用域。进入类、方法、代码块、循环、闭包或异常处理时压入一层，退出时移除。查找变量从内向外，内层即使来源未知也会遮住外层。
 
 ```dart
 final store = ref.read(databaseProvider);
@@ -147,11 +149,11 @@ caches.forEach((store) {
 store.delete(rows);               // R04，已离开闭包
 ```
 
-同文件存在带参数的顶层函数时，[`scan`](rules.dart#L229) 先收集函数签名，再用第一遍遍历记录直接传入数据库的形参，第二遍才检查调用。[`_collectArguments`](rules.dart#L455) 按位置或具名参数对齐。这样 `save() → _persist(repo.db)` 中的 `_persist(store) { store.into(t); }` 可以命中。它只追踪一跳，不会沿任意跨文件调用链、重赋值或动态分派推导来源。
+同文件存在带参数的顶层函数时，[`scan`](rules.dart#L232) 先收集函数签名，再用第一遍遍历记录直接传入数据库的形参，第二遍才检查调用。[`_collectArguments`](rules.dart#L458) 按位置或具名参数对齐。这样 `save() → _persist(repo.db)` 中的 `_persist(store) { store.into(t); }` 可以命中。它只追踪一跳，不会沿任意跨文件调用链、重赋值或动态分派推导来源。
 
 ### 为什么有些调用只提示
 
-[`_checkCall`](rules.dart#L568) 从 `realTarget` 取得接收者，包含级联调用。写方法清单为 `into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate`、`customWriteReturning`、`customStatement`。
+[`_checkCall`](rules.dart#L571) 从 `realTarget` 取得接收者，包含级联调用。写方法清单为 `into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate`、`customWriteReturning`、`customStatement`。
 
 | 调用 | 已识别数据库 | 来源未知 | 已知为其他对象 |
 |---|---|---|---|
@@ -169,14 +171,14 @@ store.delete(rows);               // R04，已离开闭包
 | R05 本地仓储 | 导入、导出或聚合导出引入 `http`、`dio`、`web_socket_channel` | 依赖注入、回调及通过 `dart:io` 发起的网络访问。文件访问也使用 `dart:io`，不能整库禁用 |
 | R06 自动化 | `lib/ai`、`lib/agent`、`lib/services/ai` 和 `lib/services/automation` 引入具体交易、账本、账户、预算或总仓储，或在已识别的数据库上用 `into/update/delete` 直接操作交易、账户、账本、预算和本地变更表 | 同形调用来源不明时提示。会话、识别任务和草稿允许独立存储。动态 SQL、授权结果和间接写入需要业务回归 |
 | R08 公共包 | App 直接从两个展示包或 `agentcore` 的 `src/` 导入内部文件，包括包路径和仓库内相对路径 | 包自身对外有哪些依赖，由工作流另跑展示层和 Agent SDK 的边界测试 |
-| R09 待推 | [九个交易与导入方法](rules.dart#L543)显式传入 `recordChanges: false` 时阻断新增。省略参数或传 `true` 不产生记录 | 变量和表达式进入 R09?。既有回放只保留原位置及次数，在同一个文件新增调用也要复核 |
+| R09 待推 | [九个交易与导入方法](rules.dart#L546)显式传入 `recordChanges: false` 时阻断新增。省略参数或传 `true` 不产生记录 | 变量和表达式进入 R09?。既有回放只保留原位置及次数，在同一个文件新增调用也要复核 |
 | R11 批量备注 | 页面中带 `transactionIds` 的 `.replaceNotes`、交易页中对该方法的直接引用、`.replaceNotesAtomically` 以及 `.updateTransactionFields` 中未明确关闭的 `writeNote` | 不检查任意函数别名或动态调用。搜索页的[真实注入测试](../../test/widgets/v4_home_batch_entry_test.dart)另行确认只调用一次公开操作 |
 
 例如，`db.into(db.messages)` 可以用来记录 AI 会话，`db.into(db.transactions)` 会直接入账。R06 会检查第一项参数或表管理器的来源，包含局部初始化别名。R09 则关心写入的待推选项，特意将参数写入目标，避免旧调用只改一个布尔值就漏检。
 
 ### 公开入口也可以成环
 
-[`_moduleComponents`](rules.dart#L136) 把每个业务模块视作一个顶点，只用跨模块的直接导入和导出建图。先按正向边深度优先遍历，记录完成顺序，再按相反顺序沿反向边遍历。能相互到达的模块会进入同一个强连通分量。两次遍历的成本与模块数和模块间依赖数之和成正比。
+[`_moduleComponents`](rules.dart#L139) 把每个业务模块视作一个顶点，只用跨模块的直接导入和导出建图。先按正向边深度优先遍历，记录完成顺序，再按相反顺序沿反向边遍历。能相互到达的模块会进入同一个强连通分量。两次遍历的成本与模块数和模块间依赖数之和成正比。
 
 假设 `recording` 已经引用 `tags/tags.dart`。本次只给 `tags` 加入对 `recording/recording.dart` 的引用。两条引用都走公开入口，但它们一起形成了环。R07 会标出两条成环声明，包含那个没有修改过的文件。取消其中一条依赖就能让两处循环提示同时消失。
 

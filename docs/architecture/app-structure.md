@@ -10,7 +10,7 @@
 | 页面、表单、草稿、展示转换 | `lib/pages/<业务>/<功能>/` | `bindings` 绑定已有查询和公开操作。`controllers` 管交互状态。只在 `widgets` 放页面私有组合。跨页面适配归 `pages/shared` |
 | 通用展示、业务展示 | `packages/beecount_ui`、`packages/beecount_business_ui` | 沿用[展示层约定](presentation-packages.md)，从包的公开入口导入 |
 | 可观察状态、刷新信号、操作入口 | `lib/providers/`，按业务组织 | 依赖方向是页面调用 Provider。禁止 Provider 导入或导出页面，禁止通过聚合导出或 `part` 绕行 |
-| 业务规则与用例 | 按需在 `lib/modules/<业务>/` 下建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
+| 业务规则与用例 | 按[模块契约](../../lib/modules/README.md)在 `lib/modules/<业务>/` 下按需建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
 | 新窄接口、查询、事务与必要的本地待推登记 | `lib/data/repositories/` 定义接口，`local/` 持有唯一的本地实现 | 优先复用已有实现。新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
 | 远端回放、导入、恢复、升级 | 既有 `lib/cloud/sync/`、导入恢复入口和 `lib/data/` | 分开用户写入与远端应用。保留重放、游标、恢复和升级语义。遵循[本地优先原则](local-first-principles.md) |
 | AI、自动化、系统和外部服务 | `lib/ai/`、`agent/`、`widget/`、`services/` 等已有适配 | 解析和授权后调用公开业务操作。`widget/` 是桌面小组件。平台适配不另写入账逻辑 |
@@ -60,7 +60,7 @@ dart tool/architecture/check.dart origin/main
 
 | [规则](../../tool/architecture/rules.dart) | 新增时的处理 |
 |---|---|
-| `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径 |
+| `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径。业务模块名用 `lower_snake_case`，必须有同名入口且包含声明或导出 |
 | `R01`、`PART` | 拦截 Provider 反向引用页面、跨层或跨模块内部职责拆分 `part`。检查条件导入及聚合导出的可见范围，也覆盖同步与 AI 任务目录中已登记的 Provider 文件 |
 | `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart`。使用公开入口也不能形成模块间循环依赖 |
 | `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储、表达式与模式中的强转 `as LocalRepository`，以及仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
