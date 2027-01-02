@@ -1119,17 +1119,13 @@ class LocalRepository extends BaseRepository {
 
     // 单笔调用也要保证字段修改与待推登记一起提交，批量调用仍由外层事务整批回滚。
     return db.transaction(() async {
+      final before = await _transactionRepo.getTransactionById(id);
+      if (before == null) return;
       await writeFields();
-      final tx = await _transactionRepo.getTransactionById(id);
-      if (tx?.syncId != null) {
-        await tracker.recordLedgerChange(
-          entityType: 'transaction',
-          entityId: id,
-          entitySyncId: tx!.syncId!,
-          ledgerId: tx.ledgerId,
-          action: 'update',
-        );
-      }
+      if (before.syncId == null) return;
+      // 只登记变化的字段，避免改备注时把另一端刚更新的金额推回旧值。
+      final after = await _transactionRepo.getTransactionById(id);
+      if (after != null) await tracker.recordTransactionEdit(before, after);
     });
   }
 

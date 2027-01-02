@@ -395,19 +395,32 @@ class SyncErrorStore {
 class LookupCache {
   final Map<String, int> _ledger = {};
   final Map<int, bool> _sharedMember = {};
+  // 增量新建的账本可能先收到成员镜像，真实角色要等列表请求确认。
+  final _pendingAccountRoles = <int>{};
   final Map<String, int> _category = {};
   final Map<String, int> _account = {};
   final Map<String, int> _tag = {};
 
-  /// transactions 表 syncId → 已存在记录的轻量信息(id + createdByUserId)。
+  /// transactions 表 syncId → 已存在记录的轻量信息(id + ledgerId + createdByUserId)。
   /// `_applyTransactionChange` 每条都要查 existing tx 决定 INSERT/UPDATE,
   /// 这是 10k 条 = 10k 次 SELECT,后期变慢的主因。改走 cache 一次性 prime。
   final Map<String, _TxCacheEntry> _tx = {};
+  final Set<String> _ambiguousTx = {};
 
   Future<void> prime(BeeDatabase db) async {
     final ledgers = await db.select(db.ledgers).get();
+    // 镜像、账本和角色允许分多页甚至多轮到达。重建缓存时也要保留待确认状态。
+    final mirrors = db.sharedLedgerAccounts;
+    final mirrored = (await (db.selectOnly(mirrors, distinct: true)
+              ..addColumns([mirrors.ledgerSyncId]))
+            .map((row) => row.read(mirrors.ledgerSyncId))
+            .get())
+        .toSet();
     for (final l in ledgers) {
       putSharedMember(l);
+      if (!l.isShared && mirrored.contains(l.syncId)) {
+        _pendingAccountRoles.add(l.id);
+      }
       final s = l.syncId;
       if (s != null && s.isNotEmpty) _ledger[s] = l.id;
     }
@@ -426,12 +439,13 @@ class LookupCache {
       final s = t.syncId;
       if (s != null && s.isNotEmpty) _tag[s] = t.id;
     }
-    // tx 全表加载:只保留 id + syncId + createdByUserId(每行 ~100B,10k 条 ~1MB)
+    // tx 全表加载:只保留 id + ledgerId + syncId + createdByUserId(每行 ~100B,10k 条 ~1MB)
     final txs = await db.select(db.transactions).get();
     for (final t in txs) {
       final s = t.syncId;
       if (s != null && s.isNotEmpty) {
-        _tx[s] = _TxCacheEntry(id: t.id, createdByUserId: t.createdByUserId);
+        if (_tx.containsKey(s)) _ambiguousTx.add(s);
+        putTransaction(s, t.id, t.createdByUserId, ledgerId: t.ledgerId);
       }
     }
     logger.info('LookupCache',
@@ -449,8 +463,13 @@ class LookupCache {
       (syncId == null || syncId.isEmpty) ? null : _tag[syncId];
   /// `_TxCacheEntry` 是 part 内私有,仅供 apply 路径用,所以 ignore lint。
   // ignore: library_private_types_in_public_api
-  _TxCacheEntry? transaction(String? syncId) =>
-      (syncId == null || syncId.isEmpty) ? null : _tx[syncId];
+  _TxCacheEntry? transaction(String? syncId) {
+    if (syncId == null || syncId.isEmpty) return null;
+    if (_ambiguousTx.contains(syncId)) {
+      throw StateError('Ambiguous transaction identity');
+    }
+    return _tx[syncId];
+  }
 
   void putLedger(String syncId, int id) => _ledger[syncId] = id;
   bool? isSharedMember(int ledgerId) => _sharedMember[ledgerId];
@@ -459,14 +478,18 @@ class LookupCache {
   void putCategory(String syncId, int id) => _category[syncId] = id;
   void putAccount(String syncId, int id) => _account[syncId] = id;
   void putTag(String syncId, int id) => _tag[syncId] = id;
-  void putTransaction(String syncId, int id, String? createdByUserId) =>
-      _tx[syncId] = _TxCacheEntry(id: id, createdByUserId: createdByUserId);
+  void putTransaction(String syncId, int id, String? createdByUserId,
+          {required int ledgerId}) =>
+      _tx[syncId] = _TxCacheEntry(
+          id: id, ledgerId: ledgerId, createdByUserId: createdByUserId);
   void removeTransaction(String syncId) => _tx.remove(syncId);
 }
 
-/// transactions 表的轻量缓存条目。只存 apply 路径会用到的 2 个字段。
+/// transactions 表的轻量缓存条目。保留账本归属供增量写入和删除核验。
 class _TxCacheEntry {
-  const _TxCacheEntry({required this.id, required this.createdByUserId});
+  const _TxCacheEntry(
+      {required this.id, required this.ledgerId, required this.createdByUserId});
+  final int ledgerId;
   final int id;
   final String? createdByUserId;
 }

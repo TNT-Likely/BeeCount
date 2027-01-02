@@ -20,6 +20,18 @@ extension _SyncEngineResolvers on SyncEngine {
     return led?.id;
   }
 
+  /// 老协议允许用本地数字 ID。已有其他同步身份时不能按数字碰巧命中。
+  Future<int?> _transactionLedgerId(String externalId) async {
+    final resolved = await _resolveLedgerIdBySyncId(externalId);
+    if (resolved != null) return resolved;
+    final legacy = int.tryParse(externalId);
+    if (legacy == null || legacy <= 0) return null;
+    final ledger = await (db.select(db.ledgers)
+          ..where((row) => row.id.equals(legacy)))
+        .getSingleOrNull();
+    return ledger != null && (ledger.syncId ?? '').isEmpty ? legacy : null;
+  }
+
   /// 按 syncId 查 category 的本地 int id。优先级比 name+kind 高：设备间
   /// category.syncId 是稳定的，name 可能被改过 / 有重名。
   ///

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync/sync_engine.dart';
+import 'package:beecount/cloud/sync/transaction_sync_payload.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:drift/drift.dart' show Value;
@@ -246,6 +247,178 @@ void main() {
       'legacy': (bank, null),
       'renamed': (cash, null),
     });
+    expect(await tracker.getUnpushedCount(), 0);
+  });
+
+  test('D08 共享镜像先于账本角色到达，首次增量保留账户身份，改备注后仍能回写', () async {
+    cloud.pushFakeLedger(
+        ledgerId: 'joined',
+        ledgerName: '共同',
+        role: 'editor',
+        isShared: true,
+        memberCount: 2);
+    // 首次账本元数据尚无角色时，个人账户甚至可能与镜像同 ID。
+    await db.into(db.accounts).insert(AccountsCompanion.insert(
+        ledgerId: ledger, name: '个人存款', syncId: const Value('owner-bank')));
+    engine.startListeningRealtime();
+    final mirrored = engine.events
+        .where((e) => e is SharedResourceChanged && e.ledgerId == 'joined')
+        .first;
+    cloud.emitRealtimeEvent(const BeeCountCloudRealtimeEvent(
+        type: 'shared_resource_change',
+        ledgerId: 'joined',
+        rawData: {
+          'action': 'upsert',
+          'resourceType': 'account',
+          'payload': {'syncId': 'owner-bank', 'name': '大家的存款'}
+        }));
+    await mirrored.timeout(const Duration(seconds: 5));
+    cloud.pushFakeChange(
+        entityType: 'ledger',
+        ledgerId: 'joined',
+        entitySyncId: 'joined',
+        payload: {'ledgerName': '共同', 'currency': 'CNY'});
+    send('joined', 'bill', {'accountId': 'owner-bank', 'accountName': '大家的存款'});
+    final pulled = engine.events
+        .where((e) => e is PullCompleted && e.ledgerId == 'joined')
+        .first;
+    cloud.emitRealtimeEvent(const BeeCountCloudRealtimeEvent(
+        type: 'sync_change', ledgerId: 'joined'));
+    await pulled.timeout(const Duration(seconds: 5));
+    final tx = await db.select(db.transactions).getSingle();
+    expect((await repo.getLedgerById(tx.ledgerId))!.myRole, 'editor');
+    expect(tx.accountId, isNull);
+    expect(tx.accountSyncIdOverride, 'owner-bank');
+    expect(
+        (await repo.watchTransactionsWithCategoryAll().first)
+            .single
+            .account
+            ?.name,
+        '大家的存款');
+    await repo.updateTransactionFields(id: tx.id, writeNote: true, note: '修改');
+    final wire = await serializeTransactionForSync(
+        db, (await repo.getTransactionById(tx.id))!, 'joined');
+    expect(wire['accountId'], 'owner-bank');
+  });
+
+  test('D08 转账空 accountId 不遮蔽有效 fromAccountId，同名旧镜像不能抢占', () async {
+    await addShared('shared', 'editor');
+    await mirror('shared', 'new-bank', '新名称');
+    await mirror('shared', 'stale-bank', '银行');
+    send('shared', 'bill', {
+      'type': 'transfer',
+      'accountId': '',
+      'fromAccountId': 'new-bank',
+      'fromAccountName': '银行',
+      'toAccountId': 'to',
+    });
+    expect(await engine.pull(''), 1);
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.accountSyncIdOverride, 'new-bank');
+    final wire = await serializeTransactionForSync(db, tx, 'shared');
+    expect(wire['accountId'], 'new-bank');
+    expect(wire['fromAccountId'], 'new-bank');
+    expect(wire['toAccountId'], 'to');
+  });
+
+  test('D08 转账两个转出账户身份冲突时回滚并保留游标', () async {
+    await addShared('shared', 'editor');
+    send('shared', 'bill', {
+      'type': 'transfer',
+      'accountId': 'first',
+      'fromAccountId': 'other',
+      'toAccountId': 'to',
+    });
+    expect(await engine.pull(''), 0);
+    expect(await engine.appCursor.read(), 0);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
+  test('D08 角色确认前跨两次拉取仍不能把镜像 ID 当作个人账户', () async {
+    await mirror('joined', 'my-cash', '共享现金');
+    cloud.pushFakeChange(
+        entityType: 'ledger',
+        ledgerId: 'joined',
+        entitySyncId: 'joined',
+        payload: {'ledgerName': '共同', 'currency': 'CNY'});
+    expect(await engine.pull(''), 1);
+    send('joined', 'next-page', {'accountId': 'my-cash'});
+    expect(await engine.pull(''), 1);
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.accountId, isNull);
+    expect(tx.accountSyncIdOverride, 'my-cash');
+  });
+
+  test('D08 缺少账户字段保留转账两端，显式清空只影响目标端', () async {
+    await addShared('shared', 'editor');
+    send('shared', 'bill', {
+      'type': 'transfer',
+      'categoryId': 'food',
+      'fromAccountId': 'from',
+      'toAccountId': 'to',
+    });
+    expect(await engine.pull(''), 1);
+    final before = await db.select(db.transactions).getSingle();
+    cloud.pushFakeChange(
+        ledgerId: 'shared', entitySyncId: 'bill', payload: {'amount': 45});
+    expect(await engine.pull(''), 1);
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.amount, 45);
+    expect(tx.type, 'transfer');
+    expect(tx.happenedAt, before.happenedAt);
+    expect(tx.categorySyncIdOverride, 'food');
+    expect(tx.accountSyncIdOverride, 'from');
+    expect(tx.toAccountSyncIdOverride, 'to');
+    send('shared', 'bill', {'type': 'transfer', 'toAccountId': ''});
+    expect(await engine.pull(''), 1);
+    final after = await db.select(db.transactions).getSingle();
+    expect(after.accountSyncIdOverride, 'from');
+    expect(after.toAccountSyncIdOverride, isNull);
+  });
+
+  test('D08 本人账户后到时按稳定身份关联两端，不误绑同名旧账户或其他成员账本', () async {
+    await addShared('owned', 'owner');
+    await addShared('shared', 'editor');
+    // 已确认 owner 的账本即使有残留镜像仍使用本人账户。
+    await mirror('owned', 'remote-cash', '已失效');
+    send('personal', 'one', {
+      'accountId': 'remote-cash',
+      'accountName': '现金',
+    });
+    send('owned', 'two', {
+      'type': 'transfer',
+      'fromAccountId': 'my-cash',
+      'toAccountId': 'remote-cash',
+      'toAccountName': '现金',
+    });
+    send('shared', 'three', {'accountId': 'remote-cash'});
+    expect(await engine.pull(''), 3);
+    final first = (await repo.getTransactionsByLedger(ledger)).single;
+    expect(first.accountId, isNull);
+    expect(first.accountSyncIdOverride, 'remote-cash');
+    expect(await repo.getAccountBalance(cash), 85);
+    await close();
+    open();
+    cloud.pushFakeChange(
+        ledgerId: '__user_global__',
+        entityType: 'account',
+        entitySyncId: 'remote-cash',
+        payload: {'name': '现金', 'initialBalance': 200});
+    expect(await engine.pull(''), 1);
+    final remote = (await db.select(db.accounts).get())
+        .singleWhere((a) => a.syncId == 'remote-cash');
+    final rows = {
+      for (final tx in await db.select(db.transactions).get()) tx.syncId: tx
+    };
+    expect(rows['one']!.accountId, remote.id);
+    expect(rows['one']!.accountSyncIdOverride, isNull);
+    expect(rows['two']!.accountId, cash);
+    expect(rows['two']!.toAccountId, remote.id);
+    expect(rows['two']!.toAccountSyncIdOverride, isNull);
+    expect(rows['three']!.accountId, isNull);
+    expect(rows['three']!.accountSyncIdOverride, 'remote-cash');
+    expect(await repo.getAccountBalance(cash), 85);
+    expect(await repo.getAccountBalance(remote.id), 200);
     expect(await tracker.getUnpushedCount(), 0);
   });
 }
