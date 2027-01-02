@@ -12989,9 +12989,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get categoryPreviewAdd => 'Add';
 
   @override
-  String categorySortHint(String mode) {
-    return 'Edit custom order. Recording currently uses $mode.';
+  String categoryChildSortTitle(String name) {
+    return '$name · Sort subcategories';
   }
+
+  @override
+  String categorySortHint(String mode) {
+    return 'Recording uses “$mode”. Switch to “Custom” to use this order.';
+  }
+
+  @override
+  String get categoryOrderSaveError => 'Couldn’t save. Your changes are still here. Please try again.';
+
+  @override
+  String get categoryOrderRetry => 'Retry save';
 
   @override
   String get categorySortUp => 'Move up';

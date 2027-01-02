@@ -6085,7 +6085,10 @@
   "categoryImportPreview": "确认分类变更",
   "categoryPreviewSkip": "保留已有",
   "categoryPreviewAdd": "将新增",
-  "categorySortHint": "调整自定义顺序。记账页当前排序为「{mode}」。",
+  "categoryChildSortTitle": "{name} · 子分类排序",
+  "categorySortHint": "记账页使用「{mode}」，切到「自定义」后生效。",
+  "categoryOrderSaveError": "保存失败，已保留本次调整。请重试。",
+  "categoryOrderRetry": "重新保存",
   "categorySortUp": "上移",
   "categorySortDown": "下移"
 }

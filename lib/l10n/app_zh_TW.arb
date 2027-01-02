@@ -5566,7 +5566,10 @@
   "categoryImportPreview": "確認分類變更",
   "categoryPreviewSkip": "保留已有",
   "categoryPreviewAdd": "將新增",
-  "categorySortHint": "調整自訂順序。記帳頁目前排序為「{mode}」。",
+  "categoryChildSortTitle": "{name} · 子分類排序",
+  "categorySortHint": "記帳頁使用「{mode}」，切換到「自訂」後生效。",
+  "categoryOrderSaveError": "儲存失敗，已保留本次調整。請重試。",
+  "categoryOrderRetry": "重新儲存",
   "categorySortUp": "上移",
   "categorySortDown": "下移"
 }

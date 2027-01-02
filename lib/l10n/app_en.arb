@@ -7261,8 +7261,12 @@
   "categoryImportPreview": "Review category changes",
   "categoryPreviewSkip": "Keep existing",
   "categoryPreviewAdd": "Add",
-  "categorySortHint": "Edit custom order. Recording currently uses {mode}.",
+  "categoryChildSortTitle": "{name} · Sort subcategories",
+  "@categoryChildSortTitle": {"placeholders": {"name": {"type": "String"}}},
+  "categorySortHint": "Recording uses “{mode}”. Switch to “Custom” to use this order.",
   "@categorySortHint": {"placeholders": {"mode": {"type": "String"}}},
+  "categoryOrderSaveError": "Couldn’t save. Your changes are still here. Please try again.",
+  "categoryOrderRetry": "Retry save",
   "categorySortUp": "Move up",
   "categorySortDown": "Move down"
 }

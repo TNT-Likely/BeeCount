@@ -12909,9 +12909,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryPreviewAdd => '将新增';
 
   @override
-  String categorySortHint(String mode) {
-    return '调整自定义顺序。记账页当前排序为「$mode」。';
+  String categoryChildSortTitle(String name) {
+    return '$name · 子分类排序';
   }
+
+  @override
+  String categorySortHint(String mode) {
+    return '记账页使用「$mode」，切到「自定义」后生效。';
+  }
+
+  @override
+  String get categoryOrderSaveError => '保存失败，已保留本次调整。请重试。';
+
+  @override
+  String get categoryOrderRetry => '重新保存';
 
   @override
   String get categorySortUp => '上移';
@@ -25825,9 +25836,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get categoryPreviewAdd => '將新增';
 
   @override
-  String categorySortHint(String mode) {
-    return '調整自訂順序。記帳頁目前排序為「$mode」。';
+  String categoryChildSortTitle(String name) {
+    return '$name · 子分類排序';
   }
+
+  @override
+  String categorySortHint(String mode) {
+    return '記帳頁使用「$mode」，切換到「自訂」後生效。';
+  }
+
+  @override
+  String get categoryOrderSaveError => '儲存失敗，已保留本次調整。請重試。';
+
+  @override
+  String get categoryOrderRetry => '重新儲存';
 
   @override
   String get categorySortUp => '上移';

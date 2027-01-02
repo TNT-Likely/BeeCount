@@ -23970,11 +23970,29 @@ abstract class AppLocalizations {
   /// **'Add'**
   String get categoryPreviewAdd;
 
+  /// No description provided for @categoryChildSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · Sort subcategories'**
+  String categoryChildSortTitle(String name);
+
   /// No description provided for @categorySortHint.
   ///
   /// In en, this message translates to:
-  /// **'Edit custom order. Recording currently uses {mode}.'**
+  /// **'Recording uses “{mode}”. Switch to “Custom” to use this order.'**
   String categorySortHint(String mode);
+
+  /// No description provided for @categoryOrderSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save. Your changes are still here. Please try again.'**
+  String get categoryOrderSaveError;
+
+  /// No description provided for @categoryOrderRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry save'**
+  String get categoryOrderRetry;
 
   /// No description provided for @categorySortUp.
   ///

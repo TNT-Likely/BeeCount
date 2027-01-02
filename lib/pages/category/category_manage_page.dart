@@ -28,6 +28,7 @@ import '../transaction/search/bindings/transaction_search.dart';
 
 part 'manage/bindings/category_management_actions.dart';
 part 'manage/bindings/category_management_bindings.dart';
+part 'manage/bindings/category_order_sheet.dart';
 
 class CategoryManagePage extends ConsumerStatefulWidget {
   final int initialTabIndex; // 0: 支出, 1: 收入
@@ -167,11 +168,8 @@ class _CategoryManagePageState extends ConsumerState<CategoryManagePage>
                     onChanged: (v) =>
                         setState(() => _query = v.trim().toLowerCase()))),
           if (_sorting)
-            Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 17, vertical: 6),
-                child: Text(_sortHint(ref, l10n),
-                    style: Theme.of(context).textTheme.bodySmall)),
+            const _CategorySortHint(
+                padding: EdgeInsets.symmetric(horizontal: 17, vertical: 6)),
           Expanded(
             child: categoriesWithCountAsync.when(
               skipLoadingOnReload: true,

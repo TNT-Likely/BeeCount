@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 
+part 'category_order.dart';
+
 /// The host resolves category names, images, counts and mutations.
 class BeeManagedCategory {
   const BeeManagedCategory(
@@ -304,39 +306,10 @@ class _BeeCategoryManagementListState extends State<BeeCategoryManagementList> {
                             icon: const BeeLineIcon('ArrowDown', size: 17)),
                       ],
                       if (widget.sorting || !editable)
-                        Semantics(
-                            label: '${widget.reorderLabel} ${item.name}',
-                            child: MouseRegion(
-                                cursor: SystemMouseCursors.grab,
-                                child: ReorderableDragStartListener(
-                                    key:
-                                        ValueKey('category-reorder-${item.id}'),
-                                    index: index,
-                                    // The complete trailing area accepts a drag.
-                                    // Do not add a long-press Tooltip here: it
-                                    // competes with holding and moving the handle.
-                                    child: SizedBox(
-                                        width: 48,
-                                        height: 60,
-                                        child: ColoredBox(
-                                            color: Colors.transparent,
-                                            child: Center(
-                                                child: Container(
-                                                    width: 32,
-                                                    height: 38,
-                                                    decoration: BoxDecoration(
-                                                        color: BeeCardTheme.of(
-                                                                context)
-                                                            .soft,
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(10)),
-                                                    child: Center(
-                                                        child: BeeLineIcon(
-                                                            'GripVertical',
-                                                            size: 20,
-                                                            color: Theme.of(context)
-                                                                .hintColor))))))))),
+                        _CategoryDragHandle(
+                            id: item.id,
+                            index: index,
+                            label: '${widget.reorderLabel} ${item.name}'),
                     ]),
                     if (expanded)
                       Padding(

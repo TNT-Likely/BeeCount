@@ -239,4 +239,36 @@ void main() {
             .entries,
         isEmpty);
   });
+
+  for (final grouped in [false, true]) {
+    test('删除两个默认项后只补回缺失项，保留图标、归属和同步标识 grouped=$grouped', () async {
+      final l = await AppLocalizations.delegate.load(const Locale('zh'));
+      Future<int> restore([DefaultCategoryPlan? plan]) =>
+          SeedService.addDefaultCategories(
+              repository: repo,
+              l10n: l,
+              kind: 'expense',
+              hierarchical: grouped,
+              approved: plan);
+      await restore();
+      final names = grouped ? ['早餐', '午餐'] : ['外卖', '快递'];
+      final initial = await repo.getAllCategories();
+      final missing = initial.where((c) => names.contains(c.name)).toList();
+      expect(missing, hasLength(2));
+      await library.remove(missing);
+      final before = await repo.getAllCategories();
+      final plan = SeedService.planDefaults(before, l, 'expense', grouped);
+      expect(plan.entries.map((e) => e.name), unorderedEquals(names));
+      expect(await restore(plan), 2);
+      final after = await repo.getAllCategories();
+      expect(after, containsAll(before));
+      for (final item in missing) {
+        final restored = after.singleWhere((c) => c.name == item.name);
+        expect(restored.syncId, item.syncId);
+        expect(restored.parentId, item.parentId);
+        expect(restored.icon, item.icon);
+      }
+      expect(await restore(), 0);
+    });
+  }
 }

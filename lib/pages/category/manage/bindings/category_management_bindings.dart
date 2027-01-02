@@ -1,12 +1,5 @@
 part of '../../category_manage_page.dart';
 
-String _sortHint(WidgetRef ref, AppLocalizations l) => l.categorySortHint(
-        switch (ref.read(recordingCategorySortProvider).valueOrNull) {
-      RecordingCategorySort.count => l.v4RecordingCategorySortCount,
-      RecordingCategorySort.recent => l.v4RecordingCategorySortRecent,
-      _ => l.v4RecordingCategorySortCustom
-    });
-
 class _CategoryGridView extends ConsumerStatefulWidget {
   final Widget tools, transferSetting;
   final List<({db.Category category, int transactionCount})>
@@ -322,62 +315,16 @@ class _CategoryGridViewState extends ConsumerState<_CategoryGridView> {
   Future<void> _sortChildren(
       db.Category parent, List<db.Category> entries) async {
     final l = AppLocalizations.of(context);
-    final ordered = entries.toList();
-    final hint = _sortHint(ref, l);
-    final save = await showBeeSheet<bool>(context,
-        title: '${parent.name} · ${l.categoryDetailSortTitle}',
-        child: StatefulBuilder(builder: (ctx, change) {
-      void move(int from, int to) => change(() {
-            ordered.insert(to, ordered.removeAt(from));
-          });
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(hint, style: Theme.of(ctx).textTheme.bodySmall),
-        Flexible(
-            child: ReorderableListView.builder(
-                shrinkWrap: true,
-                buildDefaultDragHandles: false,
-                itemCount: ordered.length,
-                onReorder: (i, j) => move(i, i < j ? j - 1 : j),
-                itemBuilder: (_, i) {
-                  final c = ordered[i];
-                  return Row(key: ValueKey(c.id), children: [
-                    Expanded(
-                        child: Text(CategoryUtils.getDisplayName(c.name, ctx,
-                            kind: c.kind))),
-                    IconButton(
-                        tooltip: l.categorySortUp,
-                        onPressed: i == 0 ? null : () => move(i, i - 1),
-                        icon: const BeeLineIcon('ArrowUp', size: 17)),
-                    IconButton(
-                        tooltip: l.categorySortDown,
-                        onPressed: i == ordered.length - 1
-                            ? null
-                            : () => move(i, i + 1),
-                        icon: const BeeLineIcon('ArrowDown', size: 17)),
-                    ReorderableDragStartListener(
-                        index: i,
-                        child: const SizedBox(
-                            width: 44,
-                            height: 52,
-                            child: Center(
-                                child: BeeLineIcon('GripVertical', size: 19)))),
-                  ]);
-                })),
-        BeeButton(
-            label: l.commonSave, onPressed: () => Navigator.pop(ctx, true))
-      ]);
-    }));
-    if (!mounted || save != true) return;
-    try {
-      await categoryLibrary(ref).reorder(ordered);
-      if (mounted) refreshCategoryLibrary(ref);
-    } catch (e) {
-      if (mounted) {
-        showBeeToast(context,
-            e is CategoryChanged ? l.categoryQuickChanged : l.commonFailed,
-            tone: BeeTone.error);
-      }
-    }
+    final name =
+        CategoryUtils.getDisplayName(parent.name, context, kind: parent.kind);
+    await showBeeSheet<void>(context,
+        title: l.categoryChildSortTitle(name),
+        child: _CategoryOrderSheet(
+            entries: entries,
+            onSave: (ordered) async {
+              await categoryLibrary(ref).reorder(ordered);
+              if (mounted) refreshCategoryLibrary(ref);
+            }));
   }
 
   Future<void> _onReorderTopLevel(
