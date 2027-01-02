@@ -437,13 +437,11 @@ class BeeTransactionRow extends StatelessWidget {
           return SizedBox(
               width: 20,
               height: 20,
-              child: Checkbox(
-                  value: selected,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              child: BeeCheckTile.inline(
+                  value: selected!,
                   onChanged: readOnly || onSelected == null
                       ? null
-                      : (v) => onSelected!(v ?? false)));
+                      : (v) => onSelected!(v)));
         }
         return Semantics(
             container: true,

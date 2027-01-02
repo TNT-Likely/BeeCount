@@ -12,7 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'recording_amount_calculator.dart';
 import 'recording_category_section.dart';
+import 'recording_ledger.dart';
 import '../../../../data/db.dart';
+import '../../../../data/repositories/exceptions.dart';
+import '../../../../services/system/logger_service.dart';
 import '../../../../data/recording_category_usage.dart';
 import '../../../../providers/recording_category_sort_provider.dart';
 import '../../../../providers/shared_ledger_providers.dart';
@@ -457,6 +460,15 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.ledgerId != widget.ledgerId) {
+      _selectedAccountId = widget.initialAccountId;
+      _selectedAccountCurrency = null;
+      _accountChoiceTouched = false;
+      _rateManuallySet = false;
+      _rateStr = null;
+      _rateFetchAttemptedFor = null;
+      if (_selectedAccountId != null) _loadAccountCurrency(_selectedAccountId!);
+    }
     if (widget.transactionKind == 'transfer' &&
         oldWidget.fixedCurrencyCode?.toUpperCase() !=
             widget.fixedCurrencyCode?.toUpperCase()) {
@@ -787,6 +799,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       nativeAmount = total.abs() * rate;
     }
     if (!nativeAmount.isFinite) {
+      logger.warning('Recording', '记账保存已拦截：invalid_native_amount');
       setState(() => _isSubmitting = false);
       showBeeToast(context, AppLocalizations.of(context).v4RecordingSaveFailed,
           tone: BeeTone.error);
@@ -811,7 +824,13 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         currencyCode: txCurrency,
         nativeAmount: nativeAmount,
       ));
-    } catch (_) {
+    } on RecordingLedgerException catch (reason) {
+      if (mounted) {
+        await showRecordingLedgerError(context, ref, reason, saving: true);
+      }
+    } catch (error, stack) {
+      // 异常正文可能包含 SQL 参数、备注或附件路径，仅记录类型与调用位置。
+      logger.error('Recording', '记账保存失败', error.runtimeType, stack);
       if (mounted) {
         showBeeToast(
             context, AppLocalizations.of(context).v4RecordingSaveFailed,
@@ -923,22 +942,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 inline: false,
                 historyLabel:
                     AppLocalizations.of(context).appearanceNoteHistory,
-                onHistory: _frequentNotes.isEmpty
-                    ? null
-                    : () async {
-                        await showDialog(
-                            context: context,
-                            builder: (context) => NotePickerDialog(
-                                ledgerId: widget.ledgerId,
-                                categoryId: widget.categoryId,
-                                categorySyncId: widget.categorySyncId,
-                                onNotePicked: (note) => setState(() {
-                                      _noteCtrl.text = note;
-                                      _noteCtrl.selection =
-                                          TextSelection.collapsed(
-                                              offset: note.length);
-                                    })));
-                      }),
+                onHistory: _frequentNotes.isEmpty ? null : _pickHistory),
             // 账户选择（仅在启用时显示）
             if (widget.showAccountPicker) ...[
               const SizedBox(height: 8),
@@ -1106,12 +1110,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  Future<void> _pickCardHistory() async {
+  Future<void> _pickHistory() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    await showDialog<void>(
-        context: context,
+    await showBeeDialogRoute<void>(context,
         builder: (_) => NotePickerDialog(
-            useV4: true,
             ledgerId: widget.ledgerId,
             categoryId: widget.categoryId,
             categorySyncId: widget.categorySyncId,
@@ -1124,8 +1126,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   Future<void> _pickCardTags() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final result =
-        await TagSelector.show(context, selectedTagIds: _selectedTagIds);
+    final result = await TagSelector.show(context,
+        ledgerId: widget.ledgerId, selectedTagIds: _selectedTagIds);
     if (result != null && mounted) setState(() => _selectedTagIds = result);
   }
 
@@ -1161,24 +1163,34 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       ),
     );
     if (!mounted || selected == null || selected == widget.ledgerId) return;
-    if (_hasCardDraft) {
-      final discard = await showDialog<bool>(
-          context: context,
-          builder: (context) => _editorDialog(
-                  title: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardTitle),
-                  content: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardMessage),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(AppLocalizations.of(context).commonCancel)),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child:
-                            Text(AppLocalizations.of(context).commonConfirm)),
-                  ]));
-      if (discard != true || !mounted) return;
+    final available = await ref.read(tagsForLedgerProvider(selected).future);
+    if (!mounted) return;
+    final valid = available.map((t) => t.id).toSet();
+    final lost = _selectedTagIds.where((id) => !valid.contains(id)).toSet();
+    if (lost.isNotEmpty) {
+      final original =
+          await ref.read(tagsForLedgerProvider(widget.ledgerId).future);
+      if (!mounted) return;
+      final ok = await showBeeConfirm(context,
+          title: l10n.tagSwitch,
+          message: original
+              .where((t) => lost.contains(t.id))
+              .map((t) => t.name)
+              .join(' · '),
+          confirmLabel: l10n.commonConfirm,
+          cancelLabel: l10n.commonCancel,
+          danger: true);
+      if (!ok || !mounted) return;
+      setState(() => _selectedTagIds.removeWhere(lost.contains));
+    } else if (_hasCardDraft) {
+      final ledger = await ref.read(repositoryProvider).getLedgerById(selected);
+      if (!mounted || ledger == null) return;
+      final ok = await showBeeConfirm(context,
+          title: l10n.homeSwitchLedger,
+          message: '${ledger.name} · ${ledger.currency}',
+          confirmLabel: l10n.commonConfirm,
+          cancelLabel: l10n.commonCancel);
+      if (!mounted || !ok) return;
     }
     await widget.onLedgerChanged!(selected);
   }
@@ -1192,7 +1204,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
         total.abs() > 0 &&
         !_isSubmitting &&
         (_selectedAccountId == null || _selectedAccountCurrency != null);
-    final ledger = ref.watch(ledgerByIdProvider(widget.ledgerId)).valueOrNull;
+    // 录入期间账本可能被同步移除。当前账本跟随本地变更，切换时不显示别的账本名。
+    final ledger = widget.ledgerId == ref.watch(currentLedgerIdProvider)
+        ? ref.watch(currentLedgerProvider)
+        : ref.watch(ledgerByIdProvider(widget.ledgerId));
     final accountsEnabled = widget.showAccountPicker &&
         (ref.watch(accountFeatureEnabledProvider).valueOrNull ?? false);
     final account = _selectedAccountId == null
@@ -1259,7 +1274,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               onChanged: (_) => setState(() {}),
               historyLabel: l10n.appearanceNoteHistory,
               historyKey: const ValueKey('recording-note-history'),
-              onHistory: _pickCardHistory),
+              onHistory: _pickHistory),
           attachment: RecordingAttachmentControl(
               key: const ValueKey('recording-attachments'),
               label:
@@ -1331,7 +1346,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                   : getCurrencySymbol(_txCurrency()),
               ledger: RecordingLedgerControl(
                   key: const ValueKey('recording-ledger'),
-                  name: ledger?.name ?? '',
+                  name: ledger.valueOrNull?.name ??
+                      (ledger.hasValue ? l10n.ledgerMissing : ''),
                   onTap:
                       widget.onLedgerChanged == null ? null : _pickCardLedger),
               amount: amount,
@@ -1539,8 +1555,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           .toList(),
       emptyLabel: l10n.tagSelectTitle,
       onTags: () async {
-        final result =
-            await TagSelector.show(context, selectedTagIds: _selectedTagIds);
+        final result = await TagSelector.show(context,
+            ledgerId: widget.ledgerId, selectedTagIds: _selectedTagIds);
         if (result != null) setState(() => _selectedTagIds = result);
       },
       attachmentCount: attachmentCount,
@@ -1663,18 +1679,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       }
     }
 
-    await showModalBottomSheet<void>(
-        context: context,
-        builder: (_) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                  leading: const Icon(Icons.camera_alt),
-                  title: Text(l10n.attachmentTakePhoto),
-                  onTap: camera),
-              ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: Text(l10n.attachmentChooseFromGallery),
-                  onTap: gallery),
-            ])));
+    await showBeeSheet<void>(context,
+        title: l10n.attachmentAdd,
+        child: BeeAttachmentSources(
+            cameraLabel: l10n.attachmentTakePhoto,
+            galleryLabel: l10n.attachmentChooseFromGallery,
+            onCamera: camera,
+            onGallery: gallery));
   }
 }

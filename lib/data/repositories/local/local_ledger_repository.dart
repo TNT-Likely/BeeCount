@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
+import '../exceptions.dart';
 import '../ledger_repository.dart';
 import '../../../utils/app_localizations_resolver.dart';
 
@@ -182,9 +183,17 @@ class LocalLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<void> deleteLedger(int id) async {
-    // 先删除该账本下的所有交易与周期规则，再删除账本本身（防止残留孤儿周期规则）
+  Future<void> deleteLedger(int id, {bool localOnly = false}) async {
     await db.transaction(() async {
+      // 确认弹窗期间账本列表可能已经变化。和级联删除放在同一个事务内复查。
+      if (await getLedgerCount() <= 1) throw const LastLedgerException();
+      if (localOnly) {
+        // 没有账本行后，同步引擎无法再解析待推送变更的真实云端 ID。
+        await (db.delete(db.localChanges)
+              ..where((c) => c.ledgerId.equals(id) & c.pushedAt.isNull()))
+            .go();
+        await (db.delete(db.budgets)..where((b) => b.ledgerId.equals(id))).go();
+      }
       await (db.delete(db.transactions)..where((t) => t.ledgerId.equals(id)))
           .go();
       await (db.delete(db.recurringTransactions)

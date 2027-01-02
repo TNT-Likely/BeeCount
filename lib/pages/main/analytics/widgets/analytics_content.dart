@@ -240,12 +240,10 @@ class AnalyticsContent extends ConsumerWidget {
                 l.v4InsightsCategoryShare,
                 AnalyticsPie(
                     key: ValueKey((scope, month, type, data)), data: data),
-                action: TextButton(
-                    style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 24),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: theme.hintColor),
+                action: BeeButton(
+                    kind: BeeButtonKind.quiet,
+                    compact: true,
+                    label: l.categoryTitle,
                     onPressed: () async {
                       await ParallelWorkspaceScope.openDetail<void>(
                           context,
@@ -254,15 +252,7 @@ class AnalyticsContent extends ConsumerWidget {
                       if (context.mounted) {
                         ref.read(statsRefreshProvider.notifier).state++;
                       }
-                    },
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(
-                          child: Text(l.categoryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10))),
-                      const BeeLineIcon('ChevronRight', size: 12)
-                    ]))),
+                    })),
           card(
               l.analyticsCategoryRanking,
               AnalyticsRanking(

@@ -117,13 +117,11 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage>
               final content = Column(children: [
                 BeePageHeader(
                     title: l.v4AccountDetailTitle,
-                    leading: showBack
-                        ? BackButton(
-                            onPressed: widget.embedded
-                                ? widget.onClose
-                                : () => Navigator.maybePop(context),
-                          )
-                        : null,
+                    onBack: !showBack
+                        ? null
+                        : widget.embedded && widget.onClose != null
+                            ? widget.onClose
+                            : () => Navigator.maybePop(context),
                     actions: [
                       BeeIconButton(
                           label: l.commonMore,

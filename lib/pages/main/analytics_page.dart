@@ -190,8 +190,9 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage>
               EdgeInsets.symmetric(horizontal: compact ? 17 : 20, vertical: 8),
           leading: widget.showBack ? const BackButton() : null,
           actions: [
-            TextButton.icon(
-                label: const Text('AI', style: TextStyle(fontSize: 13)),
+            BeeButton(
+                kind: BeeButtonKind.quiet,
+                label: 'AI',
                 icon: const BeeLineIcon('Sparkles', size: 17),
                 onPressed: () async {
                   final type = _type,

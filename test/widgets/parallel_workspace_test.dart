@@ -8,8 +8,10 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/shared/navigation/ledger_tab_bar.dart';
 import 'package:beecount/pages/shared/navigation/parallel_workspace.dart';
 import 'package:beecount/pages/shared/scaffold/widgets/page_scaffold.dart';
+import 'package:beecount/pages/transaction/transaction_editor_page.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/providers/avatar_providers.dart';
+import 'package:beecount/services/platform/app_link_service.dart';
 import 'package:beecount/styles/header_skins.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
@@ -1142,6 +1144,75 @@ void main() {
     Future<void> disposeBeeApp(WidgetTester t) async {
       await t.pumpWidget(const SizedBox.shrink());
       await t.pump(const Duration(seconds: 3));
+    }
+
+    for (final parallel in [false, true]) {
+      testWidgets('记账入口先校验账本，失效时保留当前页签（${parallel ? '双栏' : '手机'}）',
+          (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize =
+            parallel ? const Size(1210, 834) : const Size(390, 844);
+        addTearDown(t.view.reset);
+        container.read(bottomTabIndexProvider.notifier).state = 1;
+        container.read(currentLedgerIdProvider.notifier).state = 99;
+        await pumpBeeApp(t);
+        try {
+          final record = find.descendant(
+              of: find.byType(LedgerTabBar), matching: find.text('记账'));
+          await t.tap(record);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 350));
+          expect(find.text('请先选择账本'), findsOneWidget);
+          expect(container.read(bottomTabIndexProvider), 1);
+          expect(find.byType(TransactionEditorPage), findsNothing);
+
+          container.read(currentLedgerIdProvider.notifier).state = 1;
+          await t.pump();
+          await t.tap(record);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 350));
+          final editor = t.widget<TransactionEditorPage>(
+              find.byType(TransactionEditorPage));
+          expect(editor.embeddedInParallelPane, parallel);
+          expect(container.read(bottomTabIndexProvider), parallel ? 0 : 1);
+          expect(t.takeException(), isNull);
+        } finally {
+          await disposeBeeApp(t);
+        }
+      });
+
+      testWidgets('小组件记账保留预填分类和目标导航栈（${parallel ? '双栏' : '手机'}）',
+          (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize =
+            parallel ? const Size(1210, 834) : const Size(390, 844);
+        addTearDown(t.view.reset);
+        final id = await repo.createCategory(
+            name: '工资', kind: 'income', icon: 'payments');
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        container.read(appInitStateProvider.notifier).state = AppInitState.ready;
+        await pumpBeeApp(t);
+        try {
+          container.read(pendingNewTransactionTypeProvider.notifier).state =
+              'income';
+          container.read(pendingNewTransactionCategoryIdProvider.notifier).state =
+              id;
+          container.read(pendingAppLinkActionProvider.notifier).state =
+              AppLinkAction.newTransaction;
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 750));
+          await t.pump(const Duration(milliseconds: 400));
+          final finder = find.byType(TransactionEditorPage);
+          final editor = t.widget<TransactionEditorPage>(finder);
+          expect(editor.initialKind, 'income');
+          expect(editor.initialCategoryId, id);
+          expect(ParallelWorkspaceScope.isSecondaryPaneOf(t.element(finder)),
+              parallel);
+          expect(t.takeException(), isNull);
+        } finally {
+          await disposeBeeApp(t);
+        }
+      });
     }
 
     testWidgets(

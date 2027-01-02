@@ -96,6 +96,10 @@ class BillCreationService {
 
     // 2. 查询对应类型的所有可用分类
     final ledger = await repo.getLedgerById(ledgerId);
+    if (ledger == null) {
+      logger.warning(_tag, '自动记账已拦截：ledger_missing');
+      return null;
+    }
     final categories = (await CategoryHierarchy.forLedger(repo, ledger))
         .where((category) => category.kind == transactionType)
         .toList();
@@ -108,10 +112,8 @@ class BillCreationService {
     final sharedCategory = category != null && category.id < 0;
 
     // 3.5 账本本位币 + AI 给的币种(.docs/multi-currency-ai A1/A2)
-    final ledgerCurrency = ledger?.currency;
-    final ledgerBase = ledgerCurrency == null || ledgerCurrency.isEmpty
-        ? 'CNY'
-        : ledgerCurrency.toUpperCase();
+    final ledgerBase =
+        ledger.currency.isEmpty ? 'CNY' : ledger.currency.toUpperCase();
     final requestedCurrency = bill.currency?.trim().toUpperCase();
 
     // 4. 匹配账户。先按当前账本上下文过滤候选池（加入的共享账本仅使用 Owner

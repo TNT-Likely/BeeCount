@@ -111,20 +111,15 @@ mixin _CalendarActions on ConsumerState<CalendarPage> {
     final base = _selectedDay ?? DateTime.now();
     final initialDate = DateTime(base.year, base.month, base.day, 12, 0, 0);
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TransactionEditorPage(
-          initialKind: 'expense',
-          quickAdd: true,
-          initialDate: initialDate,
-        ),
-      ),
-    );
+    final opened = await TransactionEditorPage(
+      initialKind: 'expense',
+      quickAdd: true,
+      initialDate: initialDate,
+    ).open(context, ref);
 
     // 编辑器关闭后,主动刷新日历的统计与当日交易列表
     // (FutureProvider 不会因 Drift 写入自动重算)
-    if (mounted) {
+    if (opened && mounted) {
       ref.read(calendarRefreshProvider.notifier).state++;
     }
   }

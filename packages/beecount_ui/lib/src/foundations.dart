@@ -182,6 +182,7 @@ class BeeField extends StatelessWidget {
       this.minLines,
       this.textStyle,
       this.readOnly = false,
+      this.autofocus = false,
       this.focusNode,
       this.prefixIcon,
       this.suffixIcon,
@@ -201,7 +202,7 @@ class BeeField extends StatelessWidget {
   final int maxLines;
   final int? minLines;
   final TextStyle? textStyle;
-  final bool readOnly;
+  final bool readOnly, autofocus;
   final FocusNode? focusNode;
   final Widget? prefixIcon, suffixIcon;
   final FormFieldValidator<String>? validator;
@@ -217,6 +218,7 @@ class BeeField extends StatelessWidget {
       child: TextFormField(
           controller: controller,
           readOnly: readOnly,
+          autofocus: autofocus,
           focusNode: focusNode,
           validator: validator,
           onSaved: onSaved,
@@ -600,19 +602,27 @@ class BeeProgress extends StatelessWidget {
       required this.value,
       required this.label,
       this.trailing,
-      this.semanticsLabel});
+      this.semanticsLabel})
+      : _bar = false;
+  const BeeProgress.bar({super.key, this.value, this.semanticsLabel})
+      : _bar = true,
+        label = '',
+        trailing = null;
+  final bool _bar;
   final double? value;
   final String label;
   final String? trailing;
   final String? semanticsLabel;
   @override
   Widget build(BuildContext context) => Column(children: [
-        Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
-          if (trailing != null)
-            Text(trailing!, style: const TextStyle(fontSize: 12))
-        ]),
-        const SizedBox(height: 8),
+        if (!_bar) ...[
+          Row(children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+            if (trailing != null)
+              Text(trailing!, style: const TextStyle(fontSize: 12))
+          ]),
+          const SizedBox(height: 8),
+        ],
         LinearProgressIndicator(
             color: Theme.of(context).colorScheme.primary,
             backgroundColor: BeeCardTheme.of(context).soft,
@@ -623,7 +633,7 @@ class BeeProgress extends StatelessWidget {
                     : 0,
             semanticsLabel: semanticsLabel ?? label,
             borderRadius: BorderRadius.circular(4),
-            minHeight: 5)
+            minHeight: _bar ? 2 : 5)
       ]);
 }
 
@@ -691,7 +701,13 @@ class BeeSheet extends StatelessWidget {
 }
 
 Future<T?> showBeeSheet<T>(BuildContext context,
-    {required String title, required Widget child, Widget? footer}) {
+        {required String title, required Widget child, Widget? footer}) =>
+    showBeeSheetRoute<T>(context,
+        builder: (_) => BeeSheet(title: title, footer: footer, child: child));
+
+/// For stateful pickers that already own a BeeSheet and its draft.
+Future<T?> showBeeSheetRoute<T>(BuildContext context,
+    {required WidgetBuilder builder}) {
   FocusManager.instance.primaryFocus?.unfocus();
   const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(25)));
@@ -708,7 +724,7 @@ Future<T?> showBeeSheet<T>(BuildContext context,
       builder: (sheetContext) => Ink(
           decoration: ShapeDecoration(
               shape: shape, color: BeeCardTheme.of(sheetContext).overlay),
-          child: BeeSheet(title: title, footer: footer, child: child)));
+          child: builder(sheetContext)));
 }
 
 /// The host keeps the selected value; a sheet can hold a draft until Confirm.

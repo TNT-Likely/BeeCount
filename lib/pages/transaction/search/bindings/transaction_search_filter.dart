@@ -28,7 +28,9 @@ class TransactionSearchFilterDialog extends StatefulWidget {
 class _FilterState extends State<TransactionSearchFilterDialog> {
   late Category? category = widget.initial.category;
   late bool directOnly = widget.initial.directOnly;
-  late int? account = widget.initial.accountId, tag = widget.initial.tagId;
+  late int? account = widget.initial.accountId;
+  late Set<int> selected = widget.initial.requestedTags;
+  late TagMatch mode = widget.initial.tagMatch;
   late String? kind = widget.initial.kind;
   late DateTime? start = widget.initial.start, end = widget.initial.end;
   late SearchAmountBasis basis = widget.initial.basis;
@@ -82,7 +84,8 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
             category: category,
             directOnly: directOnly,
             accountId: account,
-            tagId: tag,
+            tagIds: selected,
+            tagMatch: mode,
             kind: kind,
             minimum: min,
             maximum: max,
@@ -159,22 +162,20 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                    child: TextField(
+                    child: BeeField(
                         controller: minimum,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration:
-                            InputDecoration(labelText: l.searchMinAmount))),
+                        label: l.searchMinAmount)),
                 const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Text('—')),
                 Expanded(
-                    child: TextField(
+                    child: BeeField(
                         controller: maximum,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration:
-                            InputDecoration(labelText: l.searchMaxAmount))),
+                        label: l.searchMaxAmount)),
               ]),
               const SizedBox(height: 12),
               for (final first in [true, false])
@@ -202,11 +203,42 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                   {for (final a in widget.accounts) a.id: a.name},
                   (v) => setState(() => account = v)),
               const SizedBox(height: 12),
-              _select<int>(
-                  l.exportCsvHeaderTags,
-                  tag,
-                  {for (final t in widget.tags) t.id: t.name},
-                  (v) => setState(() => tag = v)),
+              Row(children: [
+                Expanded(child: Text(l.exportCsvHeaderTags)),
+                BeeButton(
+                    label: l.v4ClearSelection,
+                    kind: BeeButtonKind.quiet,
+                    onPressed: () => setState(() {
+                          selected = {};
+                          mode = TagMatch.any;
+                        }))
+              ]),
+              BeeSegmented<TagMatch>(
+                  value: mode,
+                  items: [
+                    BeeSegment(TagMatch.any, l.tagMatchAny),
+                    BeeSegment(TagMatch.all, l.tagMatchAll),
+                    BeeSegment(TagMatch.untagged, l.tagUntagged)
+                  ],
+                  onChanged: (v) => setState(() {
+                        mode = v;
+                        if (mode == TagMatch.untagged) selected = {};
+                      })),
+              if (mode != TagMatch.untagged)
+                Wrap(spacing: 5, children: [
+                  for (final t in widget.tags)
+                    BeeChoiceChip(
+                        compact: true,
+                        label: t.name,
+                        selected: selected.contains(t.id),
+                        onSelected: (v) => setState(() {
+                              if (v) {
+                                selected.add(t.id);
+                              } else {
+                                selected.remove(t.id);
+                              }
+                            }))
+                ]),
               const SizedBox(height: 12),
               _select<String>(
                   l.exportCsvHeaderType,
@@ -225,24 +257,27 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                             color: Theme.of(context).colorScheme.error))),
             ])),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l.commonCancel)),
-          TextButton(
+          BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context)),
+          BeeButton(
+              label: l.searchClearFilter,
+              kind: BeeButtonKind.secondary,
               onPressed: () => setState(() {
                     category = null;
                     directOnly = false;
                     account = null;
-                    tag = null;
+                    selected = {};
+                    mode = TagMatch.any;
                     kind = null;
                     start = null;
                     end = null;
                     minimum.clear();
                     maximum.clear();
                     error = null;
-                  }),
-              child: Text(l.searchClearFilter)),
-          FilledButton(onPressed: _submit, child: Text(l.commonConfirm)),
+                  })),
+          BeeButton(label: l.commonConfirm, onPressed: _submit),
         ]);
   }
 }

@@ -29,6 +29,7 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
   const CategoryDetailPage(
       {super.key,
       required this.categoryId,
+      this.tagId,
       required this.categoryName,
       this.startDate,
       this.endDate,
@@ -37,6 +38,7 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
       this.allLedgers = false,
       this.showBackButton = true});
   final int categoryId;
+  final int? tagId;
   final String categoryName;
   final DateTime? startDate, endDate;
   final String? periodLabel;
@@ -71,6 +73,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     if (_data != null &&
         _data!.ledgerId == ledgerId &&
         _data!.categoryId == widget.categoryId &&
+        _data!.tagId == widget.tagId &&
         _data!.initialDirectOnly == widget.directOnly &&
         _data!.initialStart == widget.startDate &&
         _data!.initialEnd == widget.endDate) {
@@ -82,6 +85,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     _data = CategoryDetailController(
         repository: ref.read(repositoryProvider),
         categoryId: widget.categoryId,
+        tagId: widget.tagId,
         ledgerId: ledgerId,
         summaryLedgerId: summaryLedgerId,
         initialDirectOnly: widget.directOnly,
@@ -145,12 +149,12 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
   Future<void> _record() async {
     final c = _data!, category = _data!.category;
     if (category == null) return;
-    await Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-            builder: (_) => TransactionEditorPage(
-                initialKind: category.kind, initialCategoryId: category.id)));
-    if (mounted) await c.refreshResources();
+    final opened = await TransactionEditorPage(
+            initialKind: category.kind,
+            initialCategoryId: category.id,
+            initialTagIds: widget.tagId == null ? null : [widget.tagId!])
+        .open(context, ref);
+    if (opened && mounted) await c.refreshResources();
   }
 
   Future<void> _child(Category child) async {
@@ -160,6 +164,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         MaterialPageRoute<void>(
             builder: (_) => CategoryDetailPage(
                 categoryId: child.id,
+                tagId: widget.tagId,
                 categoryName: CategoryUtils.getDisplayName(child.name, context,
                     kind: child.kind),
                 allLedgers: widget.allLedgers,

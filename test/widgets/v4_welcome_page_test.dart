@@ -46,21 +46,20 @@ class _SeedDatabase extends BeeDatabase {
   _SeedDatabase() : super.forTesting(NativeDatabase.memory());
   bool failAfterSeed = false;
   @override
-  Future<void> ensureSeed(
+  Future<int> ensureSeed(
       {AppLocalizations? l10n,
       String currency = 'CNY',
       bool useHierarchicalCategories = false,
-      bool skipCategories = false,
-      bool createDefaultLedger = true}) async {
-    await super.ensureSeed(
+      bool skipCategories = false}) async {
+    final ledgerId = await super.ensureSeed(
         l10n: l10n,
         currency: currency,
         useHierarchicalCategories: useHierarchicalCategories,
-        skipCategories: skipCategories,
-        createDefaultLedger: createDefaultLedger);
+        skipCategories: skipCategories);
     if (failAfterSeed) {
       throw StateError('synthetic seed failure after real writes');
     }
+    return ledgerId;
   }
 }
 
@@ -188,19 +187,26 @@ void main() {
         isNull);
     await close(t);
   });
-  testWidgets('美元且不创建账本和分类时保留原虚拟转账分类，不擅自生成账本', (t) async {
+  testWidgets('跳过分类仍按所选币种建账，并选中实际生成的账本 ID', (t) async {
+    // 清空数据后 SQLite 自增序号可能不会从 1 开始。
+    await repo.createLedger(name: '旧账本');
+    await db.delete(db.ledgers).go();
     await open(t);
     await step(t, 1);
     await tap(t, '美元');
-    await t.tap(find.byType(CheckboxListTile));
-    await t.pumpAndSettle();
+    expect(find.byType(BeeCheckTile), findsNothing);
+    expect(find.text(l(t).welcomeCreateDefaultLedger), findsNothing);
     await step(t, 2);
     await tap(t, l(t).welcomeCategoryModeNoneTitle);
     await finish(t);
-    expect(await repo.getAllLedgers(), isEmpty);
+    final ledger = (await repo.getAllLedgers()).single;
+    expect(ledger.currency, 'USD');
+    expect(ledger.id, isNot(1));
+    expect(container.read(currentLedgerIdProvider), ledger.id);
     expect((await repo.getAllCategories()).where((c) => c.kind != 'transfer'),
         isEmpty);
     final p = await SharedPreferences.getInstance();
+    expect(p.getInt('current_ledger_id'), ledger.id);
     expect(p.getString('category_mode'), 'none');
     expect(p.getString('selected_currency'), 'USD');
     expect(p.getString('baseCurrency'), 'USD');

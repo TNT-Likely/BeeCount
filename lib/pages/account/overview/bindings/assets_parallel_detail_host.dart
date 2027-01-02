@@ -70,8 +70,16 @@ class AssetsParallelDetailHost extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const V4PageScaffold(
-        body: Center(child: CircularProgressIndicator()),
+      loading: () => V4PageScaffold(
+        body: Column(
+          children: [
+            BeePageHeader(title: l.v4AccountDetailTitle),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 17),
+              child: BeeSkeleton(label: l.v4AccountDetailTitle),
+            ),
+          ],
+        ),
       ),
       error: (_, __) => V4PageScaffold(
         body: Center(

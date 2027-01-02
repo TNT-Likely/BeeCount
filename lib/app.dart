@@ -778,34 +778,11 @@ class _BeeAppState extends ConsumerState<BeeApp>
         );
         break;
       case AppLinkAction.newTransaction:
-        if (_wasParallel) {
-          ref.read(bottomTabIndexProvider.notifier).state = 0;
-          ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
-          if (categoryId == null && (type == null || type == 'expense')) {
-            _parallelController.resetDetailToRoot(0);
-          } else {
-            _parallelController.openDetailInTab<void>(
-              tabIndex: 0,
-              builder: (_) => TransactionEditorPage(
-                initialKind: type ?? 'expense',
-                quickAdd: true,
-                initialCategoryId: categoryId,
-              ),
-              replaceRoot: true,
-              selectionKey: 'new_tx',
-            );
-          }
-        } else {
-          // 小组件「快速记账」点分类格携带 categoryId 时,预填该分类(见
-          // TransactionEditorPage.initialCategoryId);普通「记一笔」categoryId 为 null。
-          nav.push(MaterialPageRoute(
-            builder: (_) => TransactionEditorPage(
-              initialKind: type ?? 'expense',
-              quickAdd: true,
-              initialCategoryId: categoryId,
-            ),
-          ));
-        }
+        unawaited(_openQuickAdd(
+          kind: type ?? 'expense',
+          categoryId: categoryId,
+          rootNavigator: true,
+        ));
         break;
       case AppLinkAction.open:
         _openPageForDeepLink(
@@ -1181,16 +1158,37 @@ class _BeeAppState extends ConsumerState<BeeApp>
     }
   }
 
-  void _toggleThemeMode() {
-    final isCurrentlyDark = Theme.of(context).brightness == Brightness.dark;
-    ref.read(themeModeProvider.notifier).state =
-        isCurrentlyDark ? ThemeMode.light : ThemeMode.dark;
-  }
-
-  void _handleParallelQuickAddTap() {
+  Future<void> _openQuickAdd({
+    String kind = 'expense',
+    int? categoryId,
+    bool rootNavigator = false,
+  }) async {
+    final editor = TransactionEditorPage(
+      initialKind: kind,
+      quickAdd: true,
+      initialCategoryId: categoryId,
+    );
+    // 双栏不经过 editor.open，切换左栏和替换右栏前也要核实本地账本。
+    if (_wasParallel) {
+      final ledger = await resolveRecordingLedger(context, ref);
+      if (!mounted || ledger == null) return;
+    }
+    // 校验期间也可能折回外屏，此时按单栏入口处理。
+    if (!_wasParallel) {
+      await editor.open(context, ref, rootNavigator: rootNavigator);
+      return;
+    }
     ref.read(bottomTabIndexProvider.notifier).state = 0;
     ref.read(parallelSelectedTransactionIdProvider.notifier).state = null;
-    _parallelController.resetDetailToRoot(0);
+    if (categoryId == null && kind == 'expense') {
+      _parallelController.resetDetailToRoot(0);
+    } else {
+      await _parallelController.openDetailInTab<void>(
+        tabIndex: 0,
+        builder: (_) => editor,
+        selectionKey: 'new_tx',
+      );
+    }
   }
 
   void _scheduleFoldContinuity({
@@ -1307,7 +1305,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
                   skin: headerSkin,
                   centerButtonKey: _centerButtonKey,
                   onTabTap: _handleTabTap,
-                  onCenterTap: _handleParallelQuickAddTap,
+                  onCenterTap: _openQuickAdd,
                   onCenterLongPressStart: _onLongPressStart,
                   onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
                   onCenterLongPressEnd: _onLongPressEnd,
@@ -1342,17 +1340,7 @@ class _BeeAppState extends ConsumerState<BeeApp>
                 skin: headerSkin,
                 centerButtonKey: _centerButtonKey,
                 onTabTap: _handleTabTap,
-                onCenterTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const TransactionEditorPage(
-                        initialKind: 'expense',
-                        quickAdd: true,
-                      ),
-                    ),
-                  );
-                },
+                onCenterTap: _openQuickAdd,
                 onCenterLongPressStart: _onLongPressStart,
                 onCenterLongPressMoveUpdate: _onLongPressMoveUpdate,
                 onCenterLongPressEnd: _onLongPressEnd,
@@ -1362,11 +1350,23 @@ class _BeeAppState extends ConsumerState<BeeApp>
                       !const bool.fromEnvironment('BEECOUNT_V4_RECORDING')
                   ? FloatingActionButton.small(
                       heroTag: 'themeSwitcher',
-                      backgroundColor: isDark ? Colors.white : Colors.black,
-                      onPressed: _toggleThemeMode,
+                      backgroundColor: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
+                      onPressed: () {
+                        final current = ref.read(themeModeProvider);
+                        final next = current == ThemeMode.dark
+                            ? ThemeMode.light
+                            : ThemeMode.dark;
+                        ref.read(themeModeProvider.notifier).state = next;
+                      },
                       child: Icon(
-                        isDark ? Icons.light_mode : Icons.dark_mode,
-                        color: isDark ? Colors.black : Colors.white,
+                        Theme.of(context).brightness == Brightness.dark
+                            ? Icons.light_mode
+                            : Icons.dark_mode,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
                       ),
                     )
                   : null,

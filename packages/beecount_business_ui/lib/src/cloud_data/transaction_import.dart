@@ -172,27 +172,16 @@ class BeeImportMappingField<T> extends StatelessWidget {
         Text(label,
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         const SizedBox(height: 6),
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-                color: BeeCardTheme.of(context).soft,
-                borderRadius: BorderRadius.circular(13)),
-            child: DropdownButtonHideUnderline(
-                child: DropdownButton<T>(
-              isExpanded: true,
-              value: value,
-              hint: hint == null ? null : Text(hint!),
-              borderRadius: BorderRadius.circular(13),
-              items: options
-                  .map((option) => DropdownMenuItem<T>(
-                      value: option.value,
-                      child: Text(option.label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13))))
-                  .toList(),
-              onChanged: onChanged,
-            ))),
+        BeeSelectField<T>(
+            label: label,
+            compact: true,
+            value: value,
+            hint: hint,
+            items: [
+              for (final option in options)
+                BeeSegment(option.value, option.label)
+            ],
+            onChanged: onChanged),
       ]);
 }
 
@@ -247,12 +236,13 @@ class BeeImportPreviewTable extends StatelessWidget {
 class BeeImportStatusPanel extends StatelessWidget {
   const BeeImportStatusPanel(
       {super.key,
-      required this.title,
+      this.title,
       required this.message,
       this.progress,
       this.showProgress = true,
       this.actions = const []});
-  final String title, message;
+  final String? title;
+  final String message;
   final double? progress;
   final bool showProgress;
   final List<Widget> actions;
@@ -261,14 +251,16 @@ class BeeImportStatusPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(
-                alignment: Alignment.centerLeft,
-                child: BeeLineIcon('FileInput', size: 28)),
-            const SizedBox(height: 12),
-            Text(title,
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
+            if (title != null) ...[
+              const Align(
+                  alignment: Alignment.centerLeft,
+                  child: BeeLineIcon('FileInput', size: 28)),
+              const SizedBox(height: 12),
+              Text(title!,
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+            ],
             Text(message,
                 style: TextStyle(
                     fontSize: 12,
@@ -278,7 +270,7 @@ class BeeImportStatusPanel extends StatelessWidget {
               const SizedBox(height: 18),
               ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(value: progress))
+                  child: BeeProgress.bar(value: progress))
             ],
             if (actions.isNotEmpty) ...[
               const SizedBox(height: 18),

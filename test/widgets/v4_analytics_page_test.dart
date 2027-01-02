@@ -215,7 +215,7 @@ void main() {
   testWidgets('统计刷新保留当前内容，分类管理入口贴齐卡片右边界', (t) async {
     await open(t);
     final element = t.element(find.byType(BeeAnalyticsSummary));
-    final manage = find.widgetWithText(TextButton, '分类管理');
+    final manage = find.widgetWithText(BeeButton, '分类管理');
     await t.ensureVisible(manage);
     await t.pumpAndSettle();
     final button = t.getRect(manage);

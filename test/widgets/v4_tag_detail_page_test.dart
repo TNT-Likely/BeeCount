@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
@@ -19,8 +21,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 class TagDetailTestRepository extends LocalRepository {
   TagDetailTestRepository(super.db);
   bool failReferencesOnce = false;
+  Completer<void>? waitForTags;
+  int tagReads = 0;
+  @override
+  Future<Map<int, List<Tag>>> getTagsForTransactions(List<int> ids) async {
+    tagReads++;
+    if (waitForTags != null) await waitForTags!.future;
+    return super.getTagsForTransactions(ids);
+  }
+
+  int categoryReads = 0;
+  int txWatches = 0;
+  bool deferFirstNotification = false;
+  @override
+  Stream<List<Transaction>> watchTransactionsByTag(int tagId,
+      {int? ledgerId, DateTime? start, DateTime? end}) {
+    txWatches++;
+    final stream = super.watchTransactionsByTag(tagId,
+        ledgerId: ledgerId, start: start, end: end);
+    return deferFirstNotification && txWatches == 1 ? stream.take(1) : stream;
+  }
+
   @override
   Future<List<Category>> getAllCategoriesIncludingShared() {
+    categoryReads++;
     if (failReferencesOnce) {
       failReferencesOnce = false;
       throw StateError('Synthetic resource read failure');
@@ -138,7 +162,7 @@ void main() {
     final before = await repo.getTransactionsByLedger(1);
     await open(tester);
     expect(hero(tester).amount, '85.20');
-    expect(section(tester).stats.requireValue,
+    expect(section(tester).data.requireValue.summary.stats,
         (count: 4, expense: 85.2, income: 9.0));
     final data = section(tester).data.requireValue;
     expect(data.rows, hasLength(4));
@@ -172,10 +196,10 @@ void main() {
     await tx(amount: 20, native: 20, ledger: 2);
     await repo.setOverride(base: 'CNY', quote: 'USD', rate: '7.1');
     await open(tester);
-    expect(section(tester).stats.requireValue.count, 1);
+    expect(section(tester).data.requireValue.summary.stats.count, 1);
     await close(tester);
     await open(tester, all: true);
-    expect(section(tester).stats.requireValue,
+    expect(section(tester).data.requireValue.summary.stats,
         (count: 2, expense: 152.0, income: 0.0));
     expect(section(tester).data.requireValue.ledgers[2]!.currency, 'USD');
     final l = AppLocalizations.of(tester.element(find.byType(TagDetailPage)));
@@ -199,7 +223,44 @@ void main() {
     await tx(amount: 20, native: 20, currency: 'CNY');
     await tester.pumpAndSettle();
     expect(hero(tester).amount, '30.00');
-    expect(section(tester).stats.requireValue.count, 2);
+    expect(section(tester).data.requireValue.summary.stats.count, 2);
+    await close(tester);
+  });
+
+  testWidgets('关联信息读取慢时保留同范围的旧金额和笔数，完成后同步替换', (tester) async {
+    await tx(amount: 10, native: 10, currency: 'CNY');
+    await open(tester);
+    final previous = section(tester).data.requireValue;
+    repo.waitForTags = Completer<void>();
+    await tx(amount: 26, native: 26, currency: 'CNY');
+    await tester.pumpAndSettle();
+    expect(section(tester).data.isLoading, isTrue);
+    expect(section(tester).data.valueOrNull, same(previous));
+    expect(hero(tester).amount, '10.00');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    repo.waitForTags!.complete();
+    await tester.pumpAndSettle();
+    final summary = section(tester).data.requireValue.summary;
+    expect(summary.stats, (count: 2, expense: 36.0, income: 0.0));
+    expect(summary.days.values.single.expense, 36);
+    expect(summary.breakdown.values.single.amount, 36);
+    expect(hero(tester).amount, '36.00');
+    await close(tester);
+  });
+
+  testWidgets('汇率或统计刷新复用当前标签的关联数据，变更分类会重新读取', (tester) async {
+    await tx();
+    await open(tester);
+    final categories = repo.categoryReads, tags = repo.tagReads;
+    container.read(rateRefreshTickProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    container.read(statsRefreshProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(repo.categoryReads, categories);
+    expect(repo.tagReads, tags);
+    container.read(categoryListRefreshProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(repo.categoryReads, categories + 1);
     await close(tester);
   });
 
@@ -223,20 +284,71 @@ void main() {
     await close(tester);
   });
 
+  for (final delayed in [false, true]) {
+    testWidgets('从全部账本标签详情记账，返回时明细和统计同时刷新，首个订阅未收到写入 $delayed', (tester) async {
+      repo.deferFirstNotification = delayed;
+      await tx(amount: 10, native: 10, currency: 'CNY');
+      await open(tester, all: true);
+      expect(hero(tester).amount, '10.00');
+      final l = AppLocalizations.of(tester.element(find.byType(TagDetailPage)));
+      await tester.tap(find.textContaining(l.v4TagRecord));
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        final finder = find.byKey(ValueKey(key)).first;
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pump();
+      }
+
+      await tap('recording-category-$food');
+      await tester.pumpAndSettle();
+      await tap('recording-key-2');
+      await tap('recording-key-6');
+      final reads = repo.categoryReads;
+      await tap('recording-save');
+      final seen = <String>{};
+      for (int i = 0; i < 28; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(TagDetailSections).evaluate().isNotEmpty) {
+          final view = section(tester);
+          seen.add(
+              '${view.data.valueOrNull?.summary.stats.count}/${view.data.valueOrNull?.rows.length}/${hero(tester).amount}');
+        }
+      }
+      await tester.pumpAndSettle();
+      final rows = section(tester).data.requireValue.rows;
+      expect(repo.categoryReads, reads);
+      expect(repo.txWatches, delayed ? 2 : 1);
+      expect(seen, contains('2/2/36.00'));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TransactionEditorPage), findsNothing);
+      expect(rows, hasLength(2));
+      expect(rows.map((row) => row.t.amount), contains(26));
+      expect(section(tester).data.requireValue.summary.stats,
+          (count: 2, expense: 36.0, income: 0.0));
+      expect(hero(tester).amount, '36.00');
+      expect(seen.difference({'1/1/10.00', '2/2/36.00'}), isEmpty);
+      await close(tester);
+    });
+  }
+
   testWidgets('带标签记账传递真实身份，返回取消不新增交易', (tester) async {
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(TagDetailPage)));
-    await tester.ensureVisible(find.text(l.v4TagRecord));
-    await tester.tap(find.text(l.v4TagRecord));
+    await tester.ensureVisible(find.textContaining(l.v4TagRecord));
+    await tester.tap(find.textContaining(l.v4TagRecord));
     await tester.pumpAndSettle();
     expect(
         tester
             .widget<TransactionEditorPage>(find.byType(TransactionEditorPage))
             .initialTagIds,
         [tag]);
+    final reads = repo.tagReads;
     await tester.tap(find.byTooltip(l.commonBack));
     await tester.pumpAndSettle();
     expect(await repo.getTransactionsByLedger(1), isEmpty);
+    expect(repo.tagReads, reads);
+    expect(repo.txWatches, 1);
     await close(tester);
   });
 
@@ -292,11 +404,12 @@ void main() {
             transactionSyncId: 'shared-tx',
             tagSyncId: 'shared-tag',
             createdAt: DateTime(2026)));
-    final raw = await repo
-        .watchTransactionsByTag(syntheticIdForSyncId('shared-tag'),
-            ledgerId: book)
-        .first;
-    final data = await container.read(tagDetailRowsProvider(raw).future);
+    final data = await container.read(tagDetailRowsProvider((
+      tagId: syntheticIdForSyncId('shared-tag'),
+      ledgerId: book,
+      start: null,
+      end: null
+    )).future);
     expect(data.rows.single.t.id, id);
     expect(data.rows.single.t.nativeAmount, 85.2);
     expect(data.rows.single.account!.name, '共享现金');

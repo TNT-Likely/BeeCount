@@ -17,20 +17,17 @@ class TagDetailSections extends ConsumerWidget {
   const TagDetailSections(
       {super.key,
       required this.tag,
-      required this.stats,
       required this.data,
       required this.allLedgers,
       required this.onCategory,
-      required this.onRecord,
       required this.onDelete,
       required this.onReturned,
       required this.onRetry});
   final db.Tag tag;
-  final AsyncValue<TagDetailStats> stats;
   final AsyncValue<TagDetailRows> data;
   final bool allLedgers;
   final ValueChanged<db.Category> onCategory;
-  final VoidCallback onRecord, onReturned, onRetry;
+  final VoidCallback onReturned, onRetry;
   final Future<void> Function(int id, int ledgerId) onDelete;
 
   @override
@@ -41,12 +38,12 @@ class TagDetailSections extends ConsumerWidget {
     final accounts =
         ref.watch(accountFeatureEnabledProvider).valueOrNull ?? true;
     final resource = data.valueOrNull, rows = resource?.rows ?? [];
-    final totals = stats.valueOrNull;
+    final summary = resource?.summary;
+    final totals = summary?.stats;
     final color =
         tagDetailColor(tag.color, Theme.of(context).colorScheme.primary);
     final projection = resource?.currency;
-    final complete =
-        projection?.complete == true && !data.isLoading && !stats.isLoading;
+    final complete = projection?.complete == true && !data.hasError;
     final symbol = getDistinctCurrencySymbol(
         projection?.targetCurrency ?? book?.currency ?? '—');
     String number(double value) => hide
@@ -59,46 +56,9 @@ class TagDetailSections extends ConsumerWidget {
         : complete
             ? '$symbol${number(value)}'
             : '—';
-    final categories = {
-      for (final row in rows)
-        if (row.category != null) row.category!.id: row.category!
-    };
-    final breakdownCategories = <int, db.Category>{};
-    final breakdown = <int, ({double amount, int count})>{};
-    for (final row in rows) {
-      final category = row.category;
-      if (category == null ||
-          row.t.type != 'expense' ||
-          row.t.excludeFromStats) {
-        continue;
-      }
-      final parent = category.level == 2
-          ? resource?.categories[category.parentId]
-          : null;
-      final group = parent ?? category;
-      final id = group.id, old = breakdown[group.id];
-      breakdownCategories[id] = group;
-      breakdown[id] = (
-        amount: (old?.amount ?? 0) + (projection?.amounts[row.t.id] ?? 0),
-        count: (old?.count ?? 0) + 1
-      );
-    }
-    final sorted = breakdown.keys.toList()
-      ..sort((a, b) => breakdown[b]!.amount.compareTo(breakdown[a]!.amount));
-    final expense =
-        breakdown.values.fold(0.0, (sum, part) => sum + part.amount);
-    final days = <DateTime, ({double expense, double income})>{};
-    for (final row in rows) {
-      final day = DateUtils.dateOnly(row.t.happenedAt.toLocal()),
-          old = days[DateUtils.dateOnly(row.t.happenedAt.toLocal())] ??
-              (expense: 0.0, income: 0.0);
-      final amount = projection?.amounts[row.t.id] ?? 0;
-      // Keep the original daily grouping and daily totals, including flags.
-      days[day] = (
-        expense: old.expense + (row.t.type == 'expense' ? amount : 0),
-        income: old.income + (row.t.type == 'income' ? amount : 0)
-      );
-    }
+    final sorted = summary?.sorted ?? const <int>[];
+    final breakdown = summary?.breakdown ?? const {};
+    final expense = summary?.categorizedExpense ?? 0;
     final header =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BeeResourceHero(
@@ -119,7 +79,7 @@ class TagDetailSections extends ConsumerWidget {
                 value: totals == null ? '—' : money(totals.income)),
             BeeResourceMetric(
                 label: l.v4TagCategories,
-                value: resource == null ? '—' : '${categories.length}'),
+                value: resource == null ? '—' : '${summary!.categoryCount}'),
             BeeResourceMetric(
                 label: l.tagDetailTotalCount,
                 value:
@@ -130,7 +90,7 @@ class TagDetailSections extends ConsumerWidget {
         Padding(
             padding: const EdgeInsets.only(top: 8),
             child: detailCurrencyNotice(context, projection)),
-      if (stats.hasError || data.hasError)
+      if (data.hasError)
         BeeStatus(
             label: l.commonError,
             tone: BeeTone.error,
@@ -145,21 +105,24 @@ class TagDetailSections extends ConsumerWidget {
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              BeeResourceBreakdown(items: [
-                for (final id in sorted)
-                  BeeResourceBreakdownItem(
-                      id: '$id',
-                      label: CategoryUtils.getDisplayName(
-                          breakdownCategories[id]!.name, context,
-                          kind: breakdownCategories[id]!.kind),
-                      amount: money(breakdown[id]!.amount),
-                      detail: l.tagTransactionCount(breakdown[id]!.count),
-                      fraction: hide || !complete || expense == 0
-                          ? 0
-                          : breakdown[id]!.amount / expense,
-                      icon: RecordingCategoryIcon(
-                          category: breakdownCategories[id]!, size: 18))
-              ], onSelected: (id) => onCategory(breakdownCategories[int.parse(id)]!))
+              BeeResourceBreakdown(
+                  items: [
+                    for (final id in sorted)
+                      BeeResourceBreakdownItem(
+                          id: '$id',
+                          label: CategoryUtils.getDisplayName(
+                              breakdown[id]!.category.name, context,
+                              kind: breakdown[id]!.category.kind),
+                          amount: money(breakdown[id]!.amount),
+                          detail: l.tagTransactionCount(breakdown[id]!.count),
+                          fraction: hide || !complete || expense == 0
+                              ? 0
+                              : breakdown[id]!.amount / expense,
+                          icon: RecordingCategoryIcon(
+                              category: breakdown[id]!.category, size: 18))
+                  ],
+                  onSelected: (id) =>
+                      onCategory(breakdown[int.parse(id)]!.category))
             ])),
       ],
       const SizedBox(height: 12),
@@ -168,9 +131,7 @@ class TagDetailSections extends ConsumerWidget {
           count: totals == null ? '—' : l.tagTransactionCount(totals.count),
           actions: const []),
       if (data.isLoading && resource == null)
-        const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator())),
+        BeeSkeleton(label: l.tagDetailTransactionList, rows: 1),
       if (!(data.isLoading && resource == null) &&
           !data.hasError &&
           rows.isEmpty)
@@ -185,23 +146,15 @@ class TagDetailSections extends ConsumerWidget {
           17,
           24 + MediaQuery.paddingOf(context).bottom,
         ),
-        itemCount: rows.length + 2,
+        itemCount: rows.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) return header;
-          if (index == rows.length + 1) {
-            return Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: BeeButton(
-                    label: l.v4TagRecord,
-                    icon: const BeeLineIcon('Plus', size: 18),
-                    onPressed: onRecord));
-          }
           final i = index - 1,
               row = rows[index - 1],
               date = DateUtils.dateOnly(rows[index - 1].t.happenedAt.toLocal());
           final first = i == 0 ||
               DateUtils.dateOnly(rows[i - 1].t.happenedAt.toLocal()) != date;
-          final total = days[date]!;
+          final total = summary!.days[date]!;
           return Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(

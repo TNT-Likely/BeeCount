@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'layout_components.dart';
+import 'line_icon.dart';
 
 /// Neutral page heading. Navigation and business actions belong to the host.
 class BeePageHeader extends StatelessWidget {
@@ -33,6 +35,14 @@ class BeePageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final navigation = leading ??
+        (onBack == null
+            ? null
+            : BeeIconButton(
+                label: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const BeeLineIcon('ChevronLeft', size: 21),
+                onPressed: onBack,
+              ));
     return SafeArea(
         bottom: false,
         child: Column(
@@ -46,8 +56,8 @@ class BeePageHeader extends StatelessWidget {
                         constraints:
                             BoxConstraints(minHeight: compact ? 40 : 48),
                         child: Row(children: [
-                          if (leading != null) ...[
-                            leading!,
+                          if (navigation != null) ...[
+                            navigation,
                             const SizedBox(width: 8)
                           ],
                           Expanded(

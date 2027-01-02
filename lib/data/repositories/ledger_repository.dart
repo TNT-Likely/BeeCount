@@ -56,8 +56,9 @@ abstract class LedgerRepository {
   /// 监听单个账本(sync pull 改了 ledger 行时自动通知 watcher)
   Stream<Ledger?> watchLedger(int id);
 
-  /// 删除账本（同时删除关联的所有交易）
-  Future<void> deleteLedger(int id);
+  /// 删除账本及其关联交易。删除最后一个本地账本会抛出 LastLedgerException。
+  /// [localOnly] 为真时一并移除该账本待同步的本地变更，保留云端数据。
+  Future<void> deleteLedger(int id, {bool localOnly = false});
 
   /// 获取当前最大账本ID
   Future<int> getMaxLedgerId();

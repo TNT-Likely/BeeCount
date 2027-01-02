@@ -381,8 +381,9 @@ void main() {
     }.entries) {
       await fields(t, 'cc91-s3-${entry.key}', entry.value);
     }
-    await t.ensureVisible(find.byType(SwitchListTile));
-    await t.tap(find.byType(SwitchListTile));
+    final ssl = find.widgetWithText(BeeToggleRow, l.cloudS3UseSSLLabel);
+    await t.ensureVisible(ssl);
+    await t.tap(ssl);
     await t.tap(find.text(l.commonSave));
     await settle(t);
     final saved = runtime.saves.single;

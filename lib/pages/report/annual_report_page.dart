@@ -256,99 +256,51 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
 
   void _openPreferencesSheet(AnnualReminder? store, int currentYear) {
     final l = AppLocalizations.of(context);
-    final cards = BeeCardTheme.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: cards.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(sheetContext).hintColor.withValues(alpha: .28),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                l.annualReportPreferences,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (store != null)
-                ValueListenableBuilder<AnnualState>(
-                  valueListenable: store,
-                  builder: (context, state, _) => SwitchListTile.adaptive(
-                    key: const ValueKey('annual-reminder-switch'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      l.annualInviteSetting,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    value: !state.muted,
-                    onChanged: (enabled) => store.change(
-                      enabled ? 'enable' : 'mute',
-                      currentYear - 1,
-                    ),
-                  ),
-                ),
-              if (AnnualStoryPage.supported)
-                ListTile(
-                  key: const ValueKey('annual-more-story'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xff10182b),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    alignment: Alignment.center,
-                    child: const BeeLineIcon(
-                      'Sparkles',
-                      size: 18,
-                      color: Color(0xffffd999),
-                    ),
-                  ),
-                  title: Text(
-                    l.annualStoryTitle,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    l.annualSpecialSubtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(sheetContext).hintColor,
-                    ),
-                  ),
-                  trailing: const BeeLineIcon('ChevronRight', size: 18),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _openAnnualStory();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    showBeeSheet<void>(context,
+        title: l.annualReportPreferences,
+        child: Builder(
+            builder: (sheetContext) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (store != null)
+                        ValueListenableBuilder<AnnualState>(
+                          valueListenable: store,
+                          builder: (context, state, _) => BeeToggleRow(
+                              key: const ValueKey('annual-reminder-switch'),
+                              value: !state.muted,
+                              onChanged: (enabled) => store.change(
+                                    enabled ? 'enable' : 'mute',
+                                    currentYear - 1,
+                                  ),
+                              title: l.annualInviteSetting),
+                        ),
+                      if (AnnualStoryPage.supported)
+                        BeeMenuRow(
+                            key: const ValueKey('annual-more-story'),
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xff10182b),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              alignment: Alignment.center,
+                              child: const BeeLineIcon(
+                                'Sparkles',
+                                size: 18,
+                                color: Color(0xffffd999),
+                              ),
+                            ),
+                            title: l.annualStoryTitle,
+                            subtitle: l.annualSpecialSubtitle,
+                            trailing:
+                                const BeeLineIcon('ChevronRight', size: 18),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _openAnnualStory();
+                            }),
+                    ])));
   }
 
   @override
@@ -415,31 +367,19 @@ class _AnnualReportPageState extends ConsumerState<AnnualReportPage> {
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w600)))),
                 const SizedBox(width: 8),
-                Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                        color: cards.surface,
-                        borderRadius: BorderRadius.circular(13)),
-                    child: DropdownButton<int>(
-                        key: const ValueKey('annual-year'),
-                        value: _selectedYear,
-                        underline: const SizedBox.shrink(),
-                        dropdownColor: cards.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        items: [
-                          for (final year in years)
-                            DropdownMenuItem(
-                                value: year,
-                                child: Text('$year',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600)))
-                        ],
-                        onChanged: (year) {
-                          if (year != null) {
-                            setState(() => _selectedYear = year);
-                          }
-                        })),
+                BeeSelectField<int>(
+                    key: const ValueKey('annual-year'),
+                    value: _selectedYear,
+                    compact: true,
+                    label: l.annualReportTitle,
+                    items: [
+                      for (final year in years) BeeSegment(year, "$year")
+                    ],
+                    onChanged: (year) {
+                      if (year != null) {
+                        setState(() => _selectedYear = year);
+                      }
+                    }),
                 if (showMoreMenu) ...[
                   const SizedBox(width: 4),
                   BeeIconButton(

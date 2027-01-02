@@ -25,6 +25,10 @@ class LocalRecurringTransactionRepository
             .where((tag) => tagIds.contains(tag.id))
             .toList()
         : await (db.select(db.tags)..where((tag) => tag.id.isIn(tagIds))).get();
+    if (selected.length != tagIds.toSet().length ||
+        (ledger?.isEditorInShared == true && ledger?.myRole != 'editor')) {
+      throw StateError('Unavailable recurring tag');
+    }
     final ids = <String>[];
     for (final tag in selected) {
       var syncId = tag.syncId;

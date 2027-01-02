@@ -892,7 +892,7 @@ void main() {
         await t.pumpAndSettle();
         if (name == 'about') {
           await tap(t, const ValueKey('support-update'));
-          expect(find.byType(AlertDialog), findsOneWidget);
+          expect(find.byType(BeeDialog), findsOneWidget);
           navigator.currentState!.pop(false);
           await t.pumpAndSettle();
         }

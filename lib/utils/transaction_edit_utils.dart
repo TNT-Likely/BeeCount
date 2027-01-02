@@ -37,11 +37,12 @@ class TransactionEditUtils {
     final source =
         asCopy ? await repo.getTransactionById(transaction.id) : transaction;
     transaction = source ?? transaction;
-    final ledger = await repo.getLedgerById(transaction.ledgerId);
     if (!context.mounted) return;
+    final ledger = await resolveRecordingLedger(context, ref,
+        targetId: transaction.ledgerId);
+    if (!context.mounted || ledger == null) return;
     if (asCopy &&
         (source == null ||
-            ledger == null ||
             !const {'expense', 'income', 'transfer'}
                 .contains(transaction.type) ||
             (ledger.isShared &&
@@ -85,7 +86,7 @@ class TransactionEditUtils {
         final synthetic = syntheticIdForSyncId(ov.tagSyncId);
         if (!tagIds.contains(synthetic)) tagIds.add(synthetic);
       }
-      if (asCopy && ledger != null) {
+      if (asCopy) {
         final categories = await (repo.db.select(repo.db.sharedLedgerCategories)
               ..where((t) => t.ledgerSyncId.equals(ledger.syncId ?? '')))
             .get();

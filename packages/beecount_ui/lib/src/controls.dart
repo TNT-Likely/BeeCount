@@ -338,15 +338,95 @@ class BeeSelectField<T> extends StatelessWidget {
       required this.items,
       required this.value,
       required this.onChanged,
-      this.error});
+      this.error,
+      this.hint,
+      this.compact = false});
   final String label;
   final List<BeeSegment<T>> items;
   final T? value;
   final ValueChanged<T?>? onChanged;
-  final String? error;
+  final String? error, hint;
+
+  /// Use where a label already appears above or beside the field.
+  final bool compact;
+
+  Future<void> _choose(BuildContext context) async {
+    // Returning the option (rather than just its nullable value) keeps
+    // dismissal distinct from an explicit empty choice.
+    final choice = await showBeeSheet<BeeSegment<T>>(context,
+        title: label,
+        child: Builder(
+            builder: (sheet) => ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(sheet).height * .55),
+                child: ListView.builder(
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    itemCount: items.length,
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      return Semantics(
+                          button: true,
+                          enabled: item.enabled,
+                          child: Opacity(
+                              opacity: item.enabled ? 1 : .45,
+                              child: BeeMenuRow(
+                                  title: item.label,
+                                  selected: item.value == value,
+                                  trailing: item.value == value
+                                      ? const BeeLineIcon('Check', size: 18)
+                                      : const SizedBox.shrink(),
+                                  onTap: item.enabled
+                                      ? () => Navigator.pop(sheet, item)
+                                      : null)));
+                    }))));
+    if (choice != null && context.mounted) onChanged?.call(choice.value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = items.where((item) => item.value == value).firstOrNull;
+    final enabled = onChanged != null && items.any((item) => item.enabled);
+    final text = selected?.label ?? hint;
+    final arrow = BeeLineIcon('ChevronDown',
+        size: 15, color: Theme.of(context).hintColor);
+    void choose() => _choose(context);
+    if (compact) {
+      return Material(
+          color: BeeCardTheme.of(context).soft,
+          borderRadius: BorderRadius.circular(BeeUiTokens.controlRadius),
+          clipBehavior: Clip.antiAlias,
+          child: Semantics(
+            button: true,
+            label: label,
+            enabled: enabled,
+            child: InkWell(
+              onTap: enabled ? choose : null,
+              child: Container(
+                constraints:
+                    const BoxConstraints(minHeight: BeeUiTokens.touchTarget),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                          child: Text(text ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: selected == null || !enabled
+                                      ? Theme.of(context).hintColor
+                                      : null))),
+                      const SizedBox(width: 8),
+                      arrow,
+                    ]),
+              ),
+            ),
+          ));
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Material(
         color: BeeCardTheme.of(context).soft,

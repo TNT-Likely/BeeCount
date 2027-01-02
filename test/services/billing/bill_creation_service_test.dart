@@ -39,6 +39,16 @@ void main() {
     await db.close();
   });
 
+  test('自动记账目标已删除时不写入，也不自动切换到其他账本', () async {
+    final other = await repo.createLedger(name: '其他');
+    await repo.deleteLedger(ledgerId);
+    final id = await service.createFromBill(
+        bill: BillInfo(amount: 12, currency: 'USD'), ledgerId: ledgerId);
+    expect(id, isNull);
+    expect((await repo.getAllLedgers()).single.id, other);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
   // ============================================================
   // amount 校验
   // ============================================================

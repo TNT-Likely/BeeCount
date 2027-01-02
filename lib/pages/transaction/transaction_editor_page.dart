@@ -19,7 +19,10 @@ import '../../utils/voice_billing_helper.dart';
 import 'recording/bindings/amount_editor_sheet.dart';
 import 'recording/bindings/transfer_form.dart';
 import 'recording/bindings/recording_category_section.dart';
+import 'recording/bindings/recording_ledger.dart';
 import 'recording/bindings/recording_save.dart';
+
+export 'recording/bindings/recording_ledger.dart' show resolveRecordingLedger;
 
 /// 交易编辑器页面
 /// 支持创建/编辑收入、支出和转账记录
@@ -86,6 +89,18 @@ class TransactionEditorPage extends ConsumerStatefulWidget {
     this.embeddedInParallelPane = false,
     this.onTransactionSaved,
   });
+
+  /// 普通新建入口共用校验。指定目标账本的任务或账户入口在切换前单独校验。
+  Future<bool> open(BuildContext context, WidgetRef ref,
+      {bool rootNavigator = false}) async {
+    final route = ModalRoute.of(context);
+    final ledger = await resolveRecordingLedger(context, ref);
+    if (!context.mounted || ledger == null) return false;
+    if (!rootNavigator && route?.isCurrent == false) return false;
+    await Navigator.of(context, rootNavigator: rootNavigator)
+        .push(MaterialPageRoute<void>(builder: (_) => this));
+    return true;
+  }
 
   /// Reuse business fields only; saving takes the normal creation path.
   factory TransactionEditorPage.copy({
@@ -579,17 +594,25 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _cardLedgerId = ledgerId;
       _cardInitialAccountId = accountId;
       _cardCategory = null;
-      _cardDirty = false;
-      _cardReset = true;
-      _cardInitialDate = DateTime.now();
       _retryTransactionId = null;
-      _cardEditorKey = GlobalKey<AmountEditorSheetState>();
-      _transferEditorKey = GlobalKey<TransferFormState>();
+      // 编辑器内切换已经确认过标签兼容性，保留金额、日期、备注和附件。
+      // 左栏直接切换没有这一步，右栏必须重建，不能把旧账本的内容带过去。
+      if (!updateProvider) {
+        _cardDirty = false;
+        _cardReset = true;
+        _cardInitialDate = DateTime.now();
+        _cardEditorKey = GlobalKey<AmountEditorSheetState>();
+        _transferEditorKey = GlobalKey<TransferFormState>();
+      }
     });
-    if (updateProvider && ref.read(currentLedgerIdProvider) != ledgerId) {
+    if (!updateProvider) {
+      _clearParallelDraft();
+      return;
+    }
+    if (ref.read(currentLedgerIdProvider) != ledgerId) {
       ref.read(currentLedgerIdProvider.notifier).state = ledgerId;
     }
-    _clearParallelDraft();
+    _scheduleSyncParallelDraft();
   }
 
   Future<void> _changeType(int index) async {

@@ -8,23 +8,33 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/database_providers.dart';
 import '../../../providers/tag_providers.dart';
 import '../tag_edit_page.dart';
+import '../manage/bindings/tag_session.dart';
 
 /// Real ledger resources, LRU ordering, creation permissions and draft binding.
 class TagSelector extends ConsumerStatefulWidget {
   const TagSelector(
-      {super.key, this.selectedTagIds = const [], this.onConfirm});
+      {super.key,
+      this.ledgerId,
+      this.allowed,
+      this.allowCreate = true,
+      this.selectedTagIds = const [],
+      this.onConfirm});
+  final int? ledgerId;
+  final Set<int>? allowed;
+  final bool allowCreate;
   final List<int> selectedTagIds;
   final ValueChanged<List<int>>? onConfirm;
   static Future<List<int>?> show(BuildContext context,
-          {List<int> selectedTagIds = const []}) =>
-      showModalBottomSheet<List<int>>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: BeeCardTheme.of(context).overlay,
-          shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-          builder: (_) => TagSelector(selectedTagIds: selectedTagIds));
+          {int? ledgerId,
+          Set<int>? allowed,
+          bool allowCreate = true,
+          List<int> selectedTagIds = const []}) =>
+      showBeeSheetRoute<List<int>>(context,
+          builder: (_) => TagSelector(
+              ledgerId: ledgerId,
+              allowed: allowed,
+              allowCreate: allowCreate,
+              selectedTagIds: selectedTagIds));
   @override
   ConsumerState<TagSelector> createState() => _TagSelectorState();
 }
@@ -32,6 +42,7 @@ class TagSelector extends ConsumerStatefulWidget {
 class _TagSelectorState extends ConsumerState<TagSelector> {
   late Set<int> _selectedIds = {...widget.selectedTagIds};
   int? _loadedLedgerId;
+  int _created = 0;
   Color _color(Tag tag) {
     final hex = tag.color?.replaceFirst('#', '');
     final parsed = hex == null
@@ -47,14 +58,19 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ledgerId = ref.watch(currentLedgerIdProvider);
+    final int ledgerId =
+        widget.ledgerId ?? ref.watch<int>(currentLedgerIdProvider);
     ref.listen<int>(currentLedgerIdProvider, (prev, next) {
       if (prev != next) {
         _loadedLedgerId = null;
       }
     });
-    final rawAll = ref.watch(tagsForCurrentLedgerProvider);
-    final rawRecent = ref.watch(recentTagsForCurrentLedgerProvider);
+    final rawAll = widget.ledgerId == null
+        ? ref.watch(tagsForCurrentLedgerProvider)
+        : ref.watch(tagsForLedgerProvider(ledgerId));
+    final rawRecent = widget.ledgerId == null
+        ? ref.watch(recentTagsForCurrentLedgerProvider)
+        : ref.watch(recentTagsForLedgerProvider(ledgerId));
     if (!rawAll.isLoading && rawAll.asData != null) {
       _loadedLedgerId = ledgerId;
     }
@@ -64,20 +80,26 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
     final sameLedgerLoaded = _loadedLedgerId == ledgerId;
     final all = sameLedgerLoaded ? rawAll : rawAll.unwrapPrevious();
     final recent = sameLedgerLoaded ? rawRecent : rawRecent.unwrapPrevious();
-    final canCreate = ref.watch(canCreateTagForCurrentLedgerProvider);
+    final owner = widget.ledgerId == null
+        ? ref.watch(canCreateTagForCurrentLedgerProvider)
+        : ref.watch(tagCreationAllowedProvider(ledgerId)).valueOrNull == true;
+    final canCreate = widget.allowCreate && owner;
+    final prefs = ref.watch(tagPreferencesProvider).valueOrNull;
+    final options = (all.valueOrNull ?? const <Tag>[])
+        .where((t) => widget.allowed?.contains(t.id) ?? true)
+        .toList();
     final visible = all.valueOrNull?.map((tag) => tag.id).toSet();
     Widget? placeholder;
     if (all.isLoading && !all.hasValue) {
-      placeholder = const Center(
-          child: Padding(
-              padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+      placeholder = BeeSkeleton(label: l10n.tagSelectTitle, rows: 1);
     } else if (all.hasError) {
       placeholder = BeeStatus(
           label: l10n.commonError,
           tone: BeeTone.error,
           action: BeeButton(
               label: l10n.v4RecordingRetry,
-              onPressed: () => ref.invalidate(tagsForCurrentLedgerProvider)));
+              onPressed: () =>
+                  ref.invalidate(tagsForLedgerProvider(ledgerId))));
     }
     return ConstrainedBox(
         constraints: BoxConstraints(
@@ -86,10 +108,17 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
         child: BeeSheet(
             title: l10n.tagSelectTitle,
             child: BeeTagPicker(
+              key: ValueKey(_created),
               compact: MediaQuery.sizeOf(context).height -
                       MediaQuery.viewInsetsOf(context).bottom <
                   500,
-              tags: (all.valueOrNull ?? <Tag>[]).map(_model).toList(),
+              tags: options.map(_model).toList(),
+              pinned: {
+                for (final t in options)
+                  if (prefs?.pins.contains(t.syncId) == true) '${t.id}'
+              },
+              pinnedLabel: l10n.tagPinned,
+              clearSearchLabel: l10n.tagClearSearch,
               recent: (recent.valueOrNull ?? <Tag>[])
                   .where((tag) => visible?.contains(tag.id) == true)
                   .map(_model)
@@ -107,7 +136,7 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
               countLabel: l10n.searchSelectedCount,
               emptyLabel: l10n.tagManageEmpty,
               placeholder: placeholder,
-              confirmEnabled: canCreate || visible != null,
+              confirmEnabled: visible != null,
               onConfirm: (ids) {
                 // Preserve unresolved Owner synthetic IDs; remove old personal IDs
                 // that the shared Editor cannot see. The same rule applies after clear.
@@ -120,7 +149,7 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
               },
               onCreate: canCreate ? _createNewTag : null,
               createLabel: l10n.tagSelectCreateNew,
-              footer: canCreate
+              footer: owner
                   ? null
                   : Padding(
                       padding: const EdgeInsets.all(8),
@@ -136,7 +165,12 @@ class _TagSelectorState extends ConsumerState<TagSelector> {
     final tag = await Navigator.push<Tag>(context,
         MaterialPageRoute(builder: (_) => TagEditPage(initialName: query)));
     if (!mounted) return;
-    if (tag != null) setState(() => _selectedIds.add(tag.id));
+    if (tag != null) {
+      setState(() {
+        _selectedIds.add(tag.id);
+        _created++;
+      });
+    }
     ref.read(tagListRefreshProvider.notifier).state++;
   }
 }

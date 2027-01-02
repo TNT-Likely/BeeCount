@@ -5,7 +5,7 @@
 </h1>
 
 <p>
-  <strong>Your Data, Your Control</strong> · Local-first · Offline AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a><br/>
+  <strong>Your Data, Your Control</strong> · Local-first · On-device AI · <a href="https://count.beejz.com/en/docs/mcp">MCP</a><br/>
   Five sync options · BeeCount Cloud (self-hosted) · iCloud · WebDAV · S3 · Supabase
 </p>
 
@@ -151,7 +151,7 @@ These demos were recorded in the app with live AI models for receipt recognition
 
 - **Local-first.** Your ledger is stored on your device by default, and you can record transactions offline.
 - **Bookkeeping and analytics.** Manage multiple ledgers and accounts, budgets, recurring transactions, spending reports, and bill imports and exports.
-- **Offline AI bookkeeping.** Record transactions through chat, receipt recognition, or voice. You can review recognized details before saving.
+- **On-device AI bookkeeping.** With local models configured, record transactions through chat, receipt recognition, or voice directly on your device without an internet connection. Cloud models are also supported, and you can review recognized details before saving.
 
 ## ☁️ Sync & BeeCount Cloud
 
@@ -287,6 +287,7 @@ For commercial licensing pricing and process, see [COMMERCIAL_LICENSE.md](COMMER
 > ⚠️ Community third-party projects — not official; evaluate before use.
 
 - [BeeFloat](https://github.com/SoNazale/BeeFloat) — Android floating-button bookkeeping companion that captures and shares screenshots directly with BeeCount, with Shizuku and MediaProjection support.
+- [BeeHive](https://github.com/fishdivinity/BeeHive) — A Go rewrite of the self-hosted sync server compatible with the BeeCount app, supporting native deployment on Windows, Linux, and macOS as well as Docker.
 - [BeeCount-Cloud-Worker](https://github.com/WuBarlynn/BeeCount-Cloud-Worker) — Community port of BeeCount Cloud to Cloudflare Workers; self-host your sync service with one command.
 - [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — Community category packs (100 / 181 categories, importable) and AI screenshot bookkeeping prompts.
 

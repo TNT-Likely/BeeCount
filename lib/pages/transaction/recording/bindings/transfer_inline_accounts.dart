@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/db.dart';
+import '../../../../data/repositories/exceptions.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../providers.dart';
@@ -103,7 +104,7 @@ Future<void> validateTransferInlineWrite(
     if (oldTo != null) oldTo
   };
   final ledger = await repo.getLedgerById(ledgerId);
-  if (ledger == null) throw StateError('Transfer ledger is unavailable');
+  if (ledger == null) throw RecordingLedgerException.missing;
   var available = await repo.getAllAccounts();
   LedgerPickerContext? scope;
   if (repo is LocalRepository) {

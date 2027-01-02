@@ -36,8 +36,6 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
   @override
   String _selectedCurrency = 'CNY';
   @override
-  bool _createDefaultLedger = true;
-  @override
   String _categoryMode = 'flat';
   @override
   bool _isInitializing = false, _isImporting = false;

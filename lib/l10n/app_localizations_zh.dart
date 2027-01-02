@@ -12968,6 +12968,152 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get categorySortDown => '下移';
+
+  @override
+  String get tagSearchHint => '搜索标签';
+
+  @override
+  String tagRuleCount(int count) {
+    return '$count 个周期';
+  }
+
+  @override
+  String get tagPinned => '置顶';
+
+  @override
+  String get tagPin => '置顶标签';
+
+  @override
+  String get tagUnpin => '取消置顶';
+
+  @override
+  String get tagClearSearch => '清除搜索';
+
+  @override
+  String get tagMatchAny => '任一';
+
+  @override
+  String get tagMatchAll => '全部匹配';
+
+  @override
+  String get tagUntagged => '无标签';
+
+  @override
+  String get tagAppend => '追加';
+
+  @override
+  String get tagRemove => '移除';
+
+  @override
+  String get tagReplace => '替换全部';
+
+  @override
+  String get tagClearAll => '清空标签';
+
+  @override
+  String get tagChanged => '标签或关联已变化，请重新核对。';
+
+  @override
+  String get tagUpgrade => '请先升级 BeeCount Cloud 并完成同步。';
+
+  @override
+  String get tagMerge => '合并标签';
+
+  @override
+  String get tagRules => '周期在用';
+
+  @override
+  String get tagUnused => '本机未用';
+
+  @override
+  String get tagSortTitle => '标签排序';
+
+  @override
+  String get tagSortAndPin => '排序与置顶';
+
+  @override
+  String get tagSortCustom => '自定义';
+
+  @override
+  String get tagSortName => '按名称';
+
+  @override
+  String get tagSortCustomHint => '置顶优先，其余使用自定义顺序';
+
+  @override
+  String get tagSortFrequentHint => '使用次数多的排在前面';
+
+  @override
+  String get tagSortRecentHint => '当前账本优先';
+
+  @override
+  String get tagSortNameHint => '按名称排序';
+
+  @override
+  String get tagAdjustOrder => '调整标签顺序';
+
+  @override
+  String get tagManagePins => '管理置顶';
+
+  @override
+  String get tagMergeInto => '合并到其他标签';
+
+  @override
+  String get tagCustom => '自定义顺序';
+
+  @override
+  String get tagFrequent => '使用次数';
+
+  @override
+  String get tagRecent => '最近使用';
+
+  @override
+  String get tagImpact => '涉及账本与周期规则';
+
+  @override
+  String get tagDuplicates => '重复关联';
+
+  @override
+  String get tagPending => '待核对';
+
+  @override
+  String get tagRetryOnline => '无法核对云端范围，已保留操作。联网后请重新核对并确认。';
+
+  @override
+  String get tagKeep => '保留现有';
+
+  @override
+  String get tagPreview => '核对变更';
+
+  @override
+  String get tagPaused => '已暂停';
+
+  @override
+  String get tagActive => '运行中';
+
+  @override
+  String get tagLocalData => '本机';
+
+  @override
+  String get tagRemoveLinks => '将同时移除账单和周期规则中的标签，保留账单和规则。';
+
+  @override
+  String get tagSwitch => '切换账本将移除这些标签';
+
+  @override
+  String get tagPickLedger => '请先切换到你管理的账本';
+
+  @override
+  String get tagNoMatch => '没有匹配的标签';
+
+  @override
+  String get tagServerData => '云端';
+
+  @override
+  String get tagKeepCloud => '使用云端版本';
+
+  @override
+  String get tagPendingOrder => '顺序已在本机保存，稍后同步。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -25934,4 +26080,150 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categorySortDown => '下移';
+
+  @override
+  String get tagSearchHint => '搜尋標籤';
+
+  @override
+  String tagRuleCount(int count) {
+    return '$count 個週期';
+  }
+
+  @override
+  String get tagPinned => '置頂';
+
+  @override
+  String get tagPin => '置頂標籤';
+
+  @override
+  String get tagUnpin => '取消置頂';
+
+  @override
+  String get tagClearSearch => '清除搜尋';
+
+  @override
+  String get tagMatchAny => '任一';
+
+  @override
+  String get tagMatchAll => '全部符合';
+
+  @override
+  String get tagUntagged => '無標籤';
+
+  @override
+  String get tagAppend => '新增標籤';
+
+  @override
+  String get tagRemove => '移除';
+
+  @override
+  String get tagReplace => '全部取代';
+
+  @override
+  String get tagClearAll => '清空標籤';
+
+  @override
+  String get tagChanged => '標籤或關聯已變更，請重新核對。';
+
+  @override
+  String get tagUpgrade => '請先升級 BeeCount Cloud 並完成同步。';
+
+  @override
+  String get tagMerge => '合併標籤';
+
+  @override
+  String get tagRules => '週期使用中';
+
+  @override
+  String get tagUnused => '本機未用';
+
+  @override
+  String get tagSortTitle => '標籤排序';
+
+  @override
+  String get tagSortAndPin => '排序與置頂';
+
+  @override
+  String get tagSortCustom => '自訂';
+
+  @override
+  String get tagSortName => '依名稱';
+
+  @override
+  String get tagSortCustomHint => '置頂優先，其餘使用自訂順序';
+
+  @override
+  String get tagSortFrequentHint => '使用次數多的排在前面';
+
+  @override
+  String get tagSortRecentHint => '目前帳本優先';
+
+  @override
+  String get tagSortNameHint => '依名稱排序';
+
+  @override
+  String get tagAdjustOrder => '調整標籤順序';
+
+  @override
+  String get tagManagePins => '管理置頂';
+
+  @override
+  String get tagMergeInto => '合併到其他標籤';
+
+  @override
+  String get tagCustom => '自訂順序';
+
+  @override
+  String get tagFrequent => '使用次數';
+
+  @override
+  String get tagRecent => '最近使用';
+
+  @override
+  String get tagImpact => '涉及帳本與週期規則';
+
+  @override
+  String get tagDuplicates => '重複關聯';
+
+  @override
+  String get tagPending => '待核對';
+
+  @override
+  String get tagRetryOnline => '無法核對雲端範圍，已保留操作。連線後請重新核對並確認。';
+
+  @override
+  String get tagKeep => '保留現有';
+
+  @override
+  String get tagPreview => '核對變更';
+
+  @override
+  String get tagPaused => '已暫停';
+
+  @override
+  String get tagActive => '執行中';
+
+  @override
+  String get tagLocalData => '本機';
+
+  @override
+  String get tagRemoveLinks => '將一併移除帳單和週期規則中的標籤，保留帳單和規則。';
+
+  @override
+  String get tagSwitch => '切換帳本將移除這些標籤';
+
+  @override
+  String get tagPickLedger => '請先切換到你管理的帳本';
+
+  @override
+  String get tagNoMatch => '沒有符合的標籤';
+
+  @override
+  String get tagServerData => '雲端';
+
+  @override
+  String get tagKeepCloud => '使用雲端版本';
+
+  @override
+  String get tagPendingOrder => '順序已在本機儲存，稍後同步。';
 }

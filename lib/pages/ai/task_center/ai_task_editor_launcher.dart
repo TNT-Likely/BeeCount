@@ -21,6 +21,9 @@ class AiTaskEditorLauncher {
     required AiTaskWithDrafts item,
     required AiRecognitionDraft draft,
   }) async {
+    final targetLedger =
+        await resolveRecordingLedger(context, ref, targetId: draft.ledgerId);
+    if (!context.mounted || targetLedger == null) return;
     final l10n = AppLocalizations.of(context);
     final task = item.task;
     final tagIds = await _resolveDefaultTagIds(ref, item.billingTypes, l10n);
@@ -29,14 +32,12 @@ class AiTaskEditorLauncher {
       attach: draft.attachSourceImage &&
           AiTaskSourceType.isImageLike(task.sourceType),
     );
+    if (!context.mounted) return;
     final repo = ref.read(repositoryProvider);
-    final targetLedger = await repo.getLedgerById(draft.ledgerId);
-    if (targetLedger != null &&
-        ref.read(currentLedgerIdProvider) != targetLedger.id) {
+    if (ref.read(currentLedgerIdProvider) != targetLedger.id) {
       ref.read(currentLedgerIdProvider.notifier).state = targetLedger.id;
     }
 
-    if (!context.mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (pageCtx) => TransactionEditorPage(
@@ -87,6 +88,9 @@ class AiTaskEditorLauncher {
     WidgetRef ref, {
     required AiTaskWithDrafts item,
   }) async {
+    final targetLedger = await resolveRecordingLedger(context, ref,
+        targetId: item.task.targetLedgerId);
+    if (!context.mounted || targetLedger == null) return;
     final l10n = AppLocalizations.of(context);
     final task = item.task;
     final tagIds = await _resolveDefaultTagIds(ref, item.billingTypes, l10n);
@@ -95,14 +99,12 @@ class AiTaskEditorLauncher {
       attach: task.autoAddAttachment &&
           AiTaskSourceType.isImageLike(task.sourceType),
     );
+    if (!context.mounted) return;
     final repo = ref.read(repositoryProvider);
-    final targetLedger = await repo.getLedgerById(task.targetLedgerId);
-    if (targetLedger != null &&
-        ref.read(currentLedgerIdProvider) != targetLedger.id) {
+    if (ref.read(currentLedgerIdProvider) != targetLedger.id) {
       ref.read(currentLedgerIdProvider.notifier).state = targetLedger.id;
     }
 
-    if (!context.mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (pageCtx) => TransactionEditorPage(

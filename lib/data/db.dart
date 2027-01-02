@@ -1463,6 +1463,15 @@ class BeeDatabase extends _$BeeDatabase {
   /// without changing their rows, constraints or schema version.
   Future<void> _ensureQueryIndexes() async {
     for (final ddl in const [
+      'CREATE TABLE IF NOT EXISTS pending_tag_links(transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE, '
+          'tag_key TEXT NOT NULL, PRIMARY KEY(tag_key,transaction_id))',
+      'CREATE INDEX IF NOT EXISTS idx_pending_tag_tx ON pending_tag_links(transaction_id)',
+      'CREATE TABLE IF NOT EXISTS tag_preferences (scope TEXT NOT NULL,tag_key TEXT NOT NULL,'
+          'pinned INTEGER NOT NULL DEFAULT 0, pending TEXT, rule_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(scope,tag_key))',
+      'CREATE TABLE IF NOT EXISTS tag_tasks (scope TEXT NOT NULL, task_id TEXT NOT NULL, '
+          'data TEXT NOT NULL, PRIMARY KEY(scope,task_id))',
+      'CREATE INDEX IF NOT EXISTS idx_tag_preferences_tag ON tag_preferences(tag_key)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_tags_pair ON transaction_tags(transaction_id,tag_id)',
       'CREATE INDEX IF NOT EXISTS idx_local_changes_entity '
           'ON local_changes(entity_type, entity_sync_id, id)',
       'CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction '
@@ -1675,33 +1684,31 @@ class BeeDatabase extends _$BeeDatabase {
   /// [useHierarchicalCategories] 是否使用二级分类
   ///
   /// 注意：此方法只应在真正的首次初始化时调用（欢迎页完成时）
-  Future<void> ensureSeed({
+  Future<int> ensureSeed({
     AppLocalizations? l10n,
     String currency = 'CNY',
     bool useHierarchicalCategories = false,
     bool skipCategories = false,
-    bool createDefaultLedger = true,
   }) async {
     logger.info('db', 'ensureSeed 被调用');
     logger.info('db', 'l10n 是否提供: ${l10n != null}');
     logger.info('db', '货币: $currency');
     logger.info('db', '使用二级分类: $useHierarchicalCategories');
     logger.info('db', '跳过分类创建: $skipCategories');
-    logger.info('db', '创建默认账本: $createDefaultLedger');
 
     // 如果没有提供l10n，使用Lookup创建默认的英文版本
     final effectiveL10n = l10n ?? lookupAppLocalizations(const Locale('en'));
     logger.info('db', '使用的语言环境: ${l10n != null ? "提供的l10n" : "默认英文"}');
 
-    await SeedService.seedDatabase(
+    final ledgerId = await SeedService.seedDatabase(
       this,
       effectiveL10n,
       currency: currency,
       useHierarchicalCategories: useHierarchicalCategories,
       skipCategories: skipCategories,
-      createDefaultLedger: createDefaultLedger,
     );
     logger.info('db', '数据库初始化完成');
+    return ledgerId;
   }
 }
 

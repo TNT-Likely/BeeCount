@@ -156,20 +156,12 @@ class _TransactionDetailControlsState
         body: Column(children: [
       BeePageHeader(
           title: l.v4TransactionDetailTitle,
-          leading: hideBack
+          onBack: hideBack
               ? null
-              : BackButton(
-                  onPressed: () {
-                    if (isSecondaryPane &&
-                        ref.read(parallelSelectedTransactionIdProvider) ==
-                            widget.transactionId) {
-                      ref
-                          .read(parallelSelectedTransactionIdProvider.notifier)
-                          .state = null;
-                    }
-                    Navigator.maybePop(context);
-                  },
-                ),
+              : () {
+                  _clearParallelSelectionIfMatching();
+                  Navigator.maybePop(context);
+                },
           actions: [
             BeeIconButton(
                 label: hidden ? l.v4AmountsShow : l.v4AmountsHide,

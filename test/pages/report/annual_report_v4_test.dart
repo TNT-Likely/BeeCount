@@ -3,6 +3,7 @@ import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/report/annual_report_page.dart';
+import 'package:beecount/pages/report/annual/annual_reminder.dart';
 import 'package:beecount/providers.dart';
 import 'package:beecount/pages/report/annual/widgets/annual_report_sections.dart';
 import 'package:beecount_business_ui/annual_report.dart';
@@ -254,6 +255,41 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+  testWidgets('年度选择面板保留历史年份，关闭不切换，选中后更新报表', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(ProviderScope(overrides: [
+      annualClockProvider.overrideWithValue(() => DateTime(2027, 1, 2)),
+      for (final year in [2010, 2027])
+        annualReportDataProvider(year).overrideWith((ref) async => null),
+    ], child: host(const AnnualReportPage(initialYear: 2010))));
+    await t.pumpAndSettle();
+    final picker = find.byKey(const ValueKey('annual-year'));
+    expect(t.widget<BeeSelectField<int>>(picker).value, 2010);
+    await t.tap(picker);
+    await t.pumpAndSettle();
+    expect(find.byType(BeeSheet), findsOneWidget);
+    expect(
+        t
+            .widgetList<BeeMenuRow>(find.byType(BeeMenuRow))
+            .where((it) => it.selected)
+            .single
+            .title,
+        '2010');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('No data for 2010'), findsOneWidget);
+    await t.tap(picker);
+    await t.pumpAndSettle();
+    await t.tap(find.text('2027'));
+    await t.pumpAndSettle();
+    expect(t.widget<BeeSelectField<int>>(picker).value, 2027);
+    expect(find.text('No data for 2027'), findsOneWidget);
+    expect(find.byType(BeeSheet), findsNothing);
+    expect(t.takeException(), isNull);
   });
   testWidgets('failed report can retry without replacing page', (tester) async {
     int calls = 0;

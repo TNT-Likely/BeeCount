@@ -31,22 +31,199 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
     }
   }
 
-  Future<void> _delete(Tag tag) async {
+  Future<void> _act(String action, Tag tag, bool pinned) async {
     final l = AppLocalizations.of(context);
-    final yes = await showBeeConfirm(context,
-        title: l.tagDeleteConfirmTitle,
-        message: l.tagDeleteConfirmMessage(tag.name),
-        confirmLabel: l.commonDelete,
-        cancelLabel: l.commonCancel,
-        danger: true);
-    if (!yes || !mounted) return;
+    if (action == 'edit') {
+      await Navigator.push<Tag>(
+          context, MaterialPageRoute(builder: (_) => TagEditPage(tag: tag)));
+      return;
+    }
     await _run(() async {
-      await ref.read(repositoryProvider).deleteTag(tag.id);
-      if (mounted) {
-        _refresh();
-        showBeeToast(context, l.tagDeleteSuccess, tone: BeeTone.success);
+      final repo = ref.read(repositoryProvider) as LocalRepository;
+      final session = await ref.read(tagSessionProvider.future);
+      if (!mounted) return;
+      if (!session.valid && (action != 'pin' || session.scope.isEmpty)) {
+        showBeeToast(context, l.tagUpgrade);
+        return;
       }
-    }, l.commonError);
+      if (action == 'pin') {
+        final key = tag.syncId;
+        if (key == null) throw StateError('Missing tag identity');
+        await repo.db
+            .pinTag(session.scope, key, !pinned, push: session.cloud != null);
+        if (mounted) {
+          ref.invalidate(tagPreferencesProvider);
+          ref.invalidate(tagRefreshProvider);
+        }
+        return;
+      }
+      setState(() => _working = false);
+      Tag? target;
+      if (action == 'merge') {
+        final tags = (await repo.getAllTags()).where((t) => t.id != tag.id);
+        if (!mounted) return;
+        target = await showBeeSheet<Tag>(context,
+            title: '${l.tagMerge} · ${_sheetName(tag.name)} →',
+            child: Builder(
+                builder: (sheet) => BeeChoicePicker<Tag>(
+                    searchLabel: l.tagSearchHint,
+                    emptyLabel: l.tagNoMatch,
+                    items: [
+                      for (final t in tags)
+                        BeeChoice(
+                            value: t, title: t.name, leading: _tagDot(sheet, t))
+                    ],
+                    selected: null,
+                    onSelected: (t) => Navigator.pop(sheet, t))));
+        if (!mounted || target == null) return;
+      }
+      if (await confirmTagAction(context, ref, [tag], target: target) &&
+          mounted) {
+        _sync();
+      }
+    }, l.tagChanged);
+  }
+
+  Future<void> _review(TagPreferences prefs) async {
+    final l = AppLocalizations.of(context);
+    await _run(() async {
+      final repo = ref.read(repositoryProvider) as LocalRepository;
+      final session = await ref.read(tagSessionProvider.future);
+      if (!mounted || !session.valid) return;
+      setState(() => _working = false);
+      final entry = prefs.tasks.entries.first;
+      final task = entry.value;
+      final tags = {for (final t in await repo.getAllTags()) t.syncId: t};
+      final chosen =
+          (task['ids'] as List).map((id) => tags[id]).whereType<Tag>().toList();
+      if (!mounted) return;
+      if (task['action'] == 'order') {
+        final cloud = session.cloud!;
+        if (task['preview'] != null) {
+          await repo.db.syncTagPreferences(cloud);
+          if (mounted) ref.invalidate(tagPreferencesProvider);
+          return;
+        }
+        final current = tagOrderOf(await cloud.tagWorkflow());
+        if (!mounted || !session.valid) return;
+        final decision = await _librarySheet(
+            context,
+            l.tagCustom,
+            [
+              BeeMenuAction(value: true, label: l.tagKeepCloud),
+              if (chosen.length == current.length &&
+                  chosen.every((t) => current.containsKey(t.syncId)))
+                BeeMenuAction(value: false, label: l.tagReplace),
+            ],
+            header: Column(children: [
+              BeeMenuRow(
+                  title: l.tagLocalData,
+                  subtitle: chosen.map((t) => t.name).join(' → ')),
+              BeeMenuRow(
+                  title: l.tagServerData,
+                  subtitle: current.keys
+                      .map((id) => tags[id]?.name ?? '—')
+                      .join(' → ')),
+            ]));
+        if (decision == null || !mounted || !session.valid) return;
+        await repo.db
+            .reviewTagOrder(session.scope, task, current, keepCloud: decision);
+        if (mounted) {
+          _refresh();
+          ref.invalidate(tagRefreshProvider);
+        }
+        return;
+      }
+      final conflict = task['action'] == 'conflict';
+      final decision = await _librarySheet(
+          context,
+          l.tagPending,
+          [
+            if (!conflict) BeeMenuAction(value: 'retry', label: l.tagPreview),
+            if (conflict && chosen.length == (task['ids'] as List).length) ...[
+              BeeMenuAction(value: 'append', label: l.tagAppend),
+              BeeMenuAction(value: 'replace', label: l.tagReplace),
+            ],
+            BeeMenuAction(
+                value: 'dismiss',
+                label: conflict ? l.tagKeepCloud : l.commonCancel)
+          ],
+          header: Column(children: [
+            if (conflict) ...[
+              BeeMenuRow(title: l.tagLocalData, subtitle: '${task["names"]}'),
+              BeeMenuRow(
+                  title: l.tagServerData,
+                  subtitle: (task["winner"] as List?)
+                          ?.map((id) => tags[id]?.name ?? "—")
+                          .join(" · ") ??
+                      "—"),
+            ] else
+              BeeMenuRow(title: chosen.map((t) => t.name).join(' · ')),
+          ]));
+      if (!mounted || decision == null || !session.valid) return;
+      if (decision == 'retry') {
+        if (task['operation_id'] != null) {
+          try {
+            await session.cloud!.tagWorkflow(task);
+          } on CloudStorageException catch (e) {
+            if (e.message.contains('HTTP 409')) {
+              await repo.db.tagTask(
+                  session.scope,
+                  entry.key,
+                  {...task}
+                    ..remove('operation_id')
+                    ..remove('preview'));
+              if (mounted) ref.invalidate(tagPreferencesProvider);
+            }
+            rethrow;
+          }
+          if (mounted) _sync();
+        } else {
+          if (chosen.length != (task['ids'] as List).length ||
+              (task['target'] != null && tags[task['target']] == null)) {
+            throw StateError('Tag removed');
+          }
+          await confirmTagAction(context, ref, chosen,
+              clean: task['action'] == 'clean',
+              target: tags[task['target']],
+              pendingId: entry.key);
+          return;
+        }
+      } else if (conflict && decision != 'dismiss') {
+        final tx =
+            await repo.getTransactionBySyncId(task['transaction'] as String);
+        if (tx == null ||
+            (await repo.getLedgerById(tx.ledgerId))?.syncId != task['ledger']) {
+          throw StateError('Transaction moved');
+        }
+        final current = await repo.getTagsForTransaction(tx.id);
+        final ids = {
+          if (decision == 'append') ...current.map((t) => t.id),
+          ...chosen.map((t) => t.id)
+        };
+        if (!mounted ||
+            !await showBeeConfirm(context,
+                title: l.tagPreview,
+                message:
+                    '${current.map((t) => t.name).join(" · ")} → ${tags.values.where((t) => ids.contains(t.id)).map((t) => t.name).join(" · ")}',
+                confirmLabel: l.commonConfirm,
+                cancelLabel: l.commonCancel)) {
+          return;
+        }
+        await repo.db.transaction(() async {
+          final now = await repo.getTagsForTransaction(tx.id);
+          if (now.length != current.length ||
+              !now.toSet().containsAll(current)) {
+            throw StateError('Stale preview');
+          }
+          await repo.applyTagEdit(
+              transactionId: tx.id, tagIds: ids.toList(), operation: decision);
+        });
+        if (mounted) _sync();
+      }
+      await repo.db.tagTask(session.scope, entry.key, null);
+      if (mounted) ref.invalidate(tagPreferencesProvider);
+    }, l.tagChanged);
   }
 
   Future<void> _generate() async {
@@ -104,6 +281,12 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
         showBeeToast(context, l.tagImportNoTags, tone: BeeTone.error);
         return;
       }
+      final plan = await _data.previewYaml(yaml);
+      if (!mounted) return;
+      if (plan.add.isEmpty) {
+        showBeeToast(context, l.tagImportNoTags);
+        return;
+      }
       setState(() => _working = false);
       final overwrite = await showBeeDialog<bool>(context,
           title: l.tagImportModeTitle,
@@ -120,14 +303,51 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
                 onTap: () => Navigator.pop(context, true))
           ]),
           actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l.commonCancel))
+            BeeButton(
+                label: l.commonCancel,
+                kind: BeeButtonKind.secondary,
+                onPressed: () => Navigator.pop(context))
           ]);
       if (overwrite == null || !mounted) return;
-      setState(() => _working = true);
-      await _data.importYaml(yaml,
-          ledgerId: ref.read(currentLedgerIdProvider), overwrite: overwrite);
+      final session = await ref.read(tagSessionProvider.future);
+      if (!mounted) return;
+      if (overwrite && !session.valid) {
+        showBeeToast(context, l.tagUpgrade);
+        return;
+      }
+      if (!await showBeeConfirm(context,
+              title: l.tagPreview,
+              message: [
+                '${l.tagAddTitle} · ${plan.add.join(" · ")}',
+                if (plan.keep.isNotEmpty)
+                  '${l.tagKeep} · ${plan.keep.join(" · ")}',
+                if (overwrite && plan.remove.isNotEmpty)
+                  '${l.tagClearUnused} · ${plan.remove.map((t) => t.name).join(" · ")}',
+              ].join('\n'),
+              confirmLabel: l.commonConfirm,
+              cancelLabel: l.commonCancel,
+              danger: overwrite) ||
+          !mounted) {
+        return;
+      }
+      final ledgerId = ref.read(currentLedgerIdProvider);
+      final data = _data;
+      Future<void> applyImport() => data.importYaml(yaml,
+          ledgerId: ledgerId,
+          overwrite: overwrite && session.cloud == null,
+          expectedAdd: plan.add.toSet(),
+          confirmed: plan.remove.map((t) => t.id).toSet());
+      if (overwrite && session.cloud != null && plan.remove.isNotEmpty) {
+        if (!await confirmTagAction(context, ref, plan.remove,
+                clean: true, beforeCommit: applyImport) ||
+            !mounted) {
+          return;
+        }
+      } else {
+        setState(() => _working = true);
+        await applyImport();
+      }
+      if (mounted) _sync();
       if (mounted) {
         _refresh();
         showBeeToast(context, l.tagImportSuccess, tone: BeeTone.success);
@@ -138,26 +358,24 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
   Future<void> _clear() async {
     final l = AppLocalizations.of(context);
     await _run(() async {
-      final candidates = await _data.unused();
+      final prefs = await ref.read(tagPreferencesProvider.future);
+      final candidates = (await _data.unused())
+          .where((t) => (prefs.ruleCounts[t.syncId] ?? 0) == 0)
+          .toList();
       if (!mounted) return;
       if (candidates.isEmpty) {
         showBeeToast(context, l.tagClearUnusedEmpty);
         return;
       }
       setState(() => _working = false);
-      final yes = await showBeeConfirm(context,
-          title: l.tagClearUnusedTitle,
-          message: l.tagClearUnusedMessage(candidates.length),
-          confirmLabel: l.commonDelete,
-          cancelLabel: l.commonCancel,
-          danger: true);
-      if (!yes || !mounted) return;
-      setState(() => _working = true);
-      final removed = await _data.clearUnused(candidates.map((tag) => tag.id));
-      if (mounted) {
+      final selected = candidates.toSet();
+      final yes = await _selectUnused(context, candidates, selected);
+      if (!mounted || yes != true) return;
+      if (await confirmTagAction(context, ref, selected.toList(),
+              clean: true) &&
+          mounted) {
         _sync();
-        _refresh();
-        showBeeToast(context, l.tagClearUnusedSuccess(removed),
+        showBeeToast(context, l.tagClearUnusedSuccess(selected.length),
             tone: BeeTone.success);
       }
     }, l.tagClearUnusedFailed);
