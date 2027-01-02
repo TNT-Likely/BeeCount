@@ -36,7 +36,7 @@ SUITES = {
     "test/cloud/sync/transaction_field_contract_test.dart": 7,
     "test/cloud/sync/budget_backfill_snapshot_test.dart": 14,
     "test/cloud/sync/sync_engine_e2e_test.dart": 43,
-    "test/cloud/sync/sync_outbox_test.dart": 16,
+    "test/cloud/sync/sync_outbox_test.dart": 18,
     "test/cloud/sync/invite_replay_ledger_metadata_test.dart": 40,
     "test/cloud/sync/financial_replay_test.dart": 10,
     "test/services/cloud_backup_legacy_restore_test.dart": 33,

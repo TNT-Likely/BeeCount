@@ -426,8 +426,14 @@ void main() {
         [30, 'remote', true]);
   });
 
-  for (final note in ['本地备注', null]) {
-    test('局部${note == null ? '清空' : '修改'}备注时保留远端更新的金额和折算快照', () async {
+  for (final (batch, note) in [
+    (false, '本地备注'),
+    (false, null),
+    (true, '批量备注'),
+    (true, null),
+  ]) {
+    test('${batch ? '批量' : '局部'}${note == null ? '清空' : '修改'}备注时保留远端更新的金额和折算快照',
+        () async {
       void remote(double amount, double nativeAmount) {
         provider.pushFakeChange(
             entitySyncId: 'note-only',
@@ -445,7 +451,12 @@ void main() {
       remote(15, 107.25);
       await engine.pull('$ledgerId');
       final id = (await db.select(db.transactions).getSingle()).id;
-      await repo.updateTransactionFields(id: id, writeNote: true, note: note);
+      if (batch) {
+        await repo.transactionNotes.replaceNotesAtomically(
+            ledgerId: ledgerId, transactionIds: {id}, note: note);
+      } else {
+        await repo.updateTransactionFields(id: id, writeNote: true, note: note);
+      }
       remote(45, 321.75);
       await engine.pull('$ledgerId');
       final pending = (await tracker.getUnpushedChanges()).single;

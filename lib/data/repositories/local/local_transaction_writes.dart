@@ -67,7 +67,8 @@ final class _LocalTransactionWrites implements TransactionNoteWriter {
         }
       }
       if (tracker != null) {
-        await tracker.recordTransactionUpdates(
+        await tracker.recordTransactionNoteUpdates(
+          note: note,
           ledgerId: ledgerId,
           syncIdsById: {for (final id in ids) id: syncIds[id]!},
         );

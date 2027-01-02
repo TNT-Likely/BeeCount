@@ -181,16 +181,18 @@ class ChangeTracker {
         payloadJson: jsonEncode({'attachments': attachments}));
   }
 
-  /// 与逐笔 recordLedgerChange 的 transaction/update 使用同一登记格式。
-  /// 调用方在本地编辑事务内传入已核验的交易身份，按原选择顺序入队。
-  Future<void> recordTransactionUpdates({
+  /// 按选择顺序登记已核验的交易。和单笔编辑一样只声明备注变更，
+  /// 允许另一端的金额等独立修改参与合并，显式 null 表示清空。
+  Future<void> recordTransactionNoteUpdates({
     required int ledgerId,
     required Map<int, String> syncIdsById,
+    required String? note,
   }) async {
     if (syncIdsById.isEmpty) return;
     assert(ledgerId > 0, 'Transaction updates require a ledger');
     assert(syncIdsById.values.every((id) => id.trim().isNotEmpty));
     assert(syncIdsById.values.toSet().length == syncIdsById.length);
+    final patch = jsonEncode({'note': note});
     final entries = syncIdsById.entries.toList(growable: false);
     final changes = db.localChanges;
     await db.transaction(() async {
@@ -223,6 +225,7 @@ class ChangeTracker {
               entitySyncId: entry.value,
               ledgerId: ledgerId,
               action: 'update',
+              payloadJson: patch,
               last: previous[entry.value] ?? 0,
             );
             operations.add(change.operationId.value!);
