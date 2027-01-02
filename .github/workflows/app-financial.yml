@@ -22,17 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: 确认合并候选和财务测试版本
         id: versions
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git log -1 --format=%P HEAD)" = "$BASE_SHA $HEAD_SHA"
-          printf '目标分支 <code>%s</code> · PR <code>%s</code> · 合并候选 <code>%s</code>\n\n' \
-            "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          bash tool/architecture/verify_pr_merge.sh
           paths=(tool/financial test qa/cloud_sync/fixture.dart .github/workflows/app-financial.yml)
           previous="$(git ls-tree --name-only "$BASE_SHA" -- tool/financial .github/workflows/app-financial.yml)"
           changed="$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- "${paths[@]}")"
