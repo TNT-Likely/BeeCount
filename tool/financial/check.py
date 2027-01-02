@@ -11,6 +11,7 @@ from pathlib import Path
 # 每个文件至少完成的非隐藏用例数。允许补充用例，缩减时必须单独审查。
 SUITES = {
     "test/repositories/financial_contract_test.dart": 6,
+    "test/repositories/repository_outbox_atomicity_test.dart": 9,
     "test/repositories/transaction_patch_atomicity_test.dart": 7,
     "test/repositories/transaction_join_batch_read_test.dart": 19,
     "test/repositories/account_balance_adjustment_test.dart": 4,
