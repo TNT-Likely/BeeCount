@@ -1,3 +1,4 @@
+import 'dart:async' show Zone, runZoned;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Locale;
@@ -631,6 +632,62 @@ class BeeDatabase extends _$BeeDatabase {
   /// 跳过 [_openConnection] 的文件系统 / 平台副作用。test/ 下的 unit test
   /// 用这个。
   BeeDatabase.forTesting(QueryExecutor executor) : super(executor);
+
+  // 嵌套事务共用外层队列，避免内层成功、外层回滚时提前删除文件。
+  final _attachmentCleanupKey = Object();
+
+  @override
+  Future<T> transaction<T>(Future<T> Function() action,
+      {bool requireNew = false}) async {
+    if (Zone.current[_attachmentCleanupKey] != null) {
+      return super.transaction(action, requireNew: requireNew);
+    }
+    final pending = <String>{};
+    final result = await runZoned(
+      () => super.transaction(action, requireNew: requireNew),
+      zoneValues: {_attachmentCleanupKey: pending},
+    );
+    // 内层保存点可能已回滚，按最终引用决定是否删除。
+    for (final name in pending) {
+      await _removeUnusedAttachment(name);
+    }
+    return result;
+  }
+
+  Future<void> deferAttachmentDeletion(String name) async {
+    final pending = Zone.current[_attachmentCleanupKey] as Set<String>?;
+    if (pending == null) {
+      await _removeUnusedAttachment(name);
+    } else {
+      pending.add(name);
+    }
+  }
+
+  Future<void> _removeUnusedAttachment(String name) async {
+    if (name.isEmpty || name != p.basename(name) || name.contains('\\') ||
+        name == '.' || name == '..') {
+      return;
+    }
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final cache = await getTemporaryDirectory();
+      await super.transaction(() async {
+        final link = await (select(transactionAttachments)
+              ..where((a) => a.fileName.equals(name))
+              ..limit(1))
+            .getSingleOrNull();
+        if (link != null) return;
+        final original = File(p.join(dir.path, 'attachments', name));
+        final thumb = File(p.join(cache.path, 'attachment_thumbs',
+            '${p.basenameWithoutExtension(name)}_thumb.jpg'));
+        if (await original.exists()) await original.delete();
+        if (await thumb.exists()) await thumb.delete();
+      });
+    } catch (e, stack) {
+      // An unavailable filesystem must not turn a committed write into a retry.
+      logger.error('BeeDatabase', '附件清理失败', e, stack);
+    }
+  }
 
   @override
   int get schemaVersion => 40;
