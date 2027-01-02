@@ -292,28 +292,7 @@ flutter run -d ios
 
 ### 项目结构
 
-```
-lib/
-├── data/              # 数据层
-│   ├── db.dart       # 数据库定义
-│   ├── models/       # 数据模型
-│   └── repository.dart # 数据仓库
-├── pages/            # UI 页面
-│   ├── home/         # 首页
-│   ├── charts/       # 图表页
-│   ├── ledgers/      # 账本页
-│   └── mine/         # 个人中心
-├── widgets/          # 通用组件
-│   ├── ui/           # UI 基础组件
-│   └── biz/          # 业务组件
-├── cloud/            # 云服务
-│   ├── supabase_auth.dart
-│   └── supabase_sync.dart
-├── l10n/             # 国际化资源
-├── providers.dart    # Riverpod 状态管理
-├── styles/           # 主题样式
-└── utils/            # 工具函数
-```
+请先阅读 [App 目录与依赖约束](../architecture/app-structure.md)。页面位于 `lib/pages/`，状态适配在 `lib/providers/`，数据读写复用 `lib/data/repositories/`。通用和业务展示分别使用 `packages/beecount_ui/` 和 `packages/beecount_business_ui/`。提交前运行 [本地架构检查](../architecture/app-structure.md#本地检查)。新文件和旧文件里的新增逻辑均需遵守约束，旧入口随业务迭代逐步迁移。
 
 ### 常用命令
 
@@ -394,7 +373,7 @@ Future<Map<String, double>> calculateMonthlyTotal(
 2. **状态管理**
    - 使用 Riverpod 管理状态
    - Provider 命名以 `Provider` 结尾
-   - 避免在 Widget 中直接操作数据库
+   - 页面通过 Provider 调用公开的业务操作，不新增数据库事务或直接写表
 
 ```dart
 final ledgersProvider = FutureProvider<List<Ledger>>((ref) async {

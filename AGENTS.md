@@ -28,6 +28,13 @@ BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与�
 - **断网不丢状态、请求必有超时**：临时网络/5xx 故障不得清除本地持久化 session；所有 HTTP 请求必须设置明确超时。
 - **零闪屏与防丢草稿**：高频本地 Provider 不滥用 `.autoDispose`，监听同步/刷新 tick 的 `AsyncValue.when` 默认加 `skipLoadingOnReload: true`，禁止在 `build()` 中反复新建 `Future`；高频 SQL 过滤与 JOIN 列需在 `_ensureQueryIndexes()` 补齐索引并避免 N+1 查询。
 
+## App 目录与依赖
+
+- 修改 App 代码前先读 [目录与依赖约束](docs/architecture/app-structure.md)。新文件和旧文件中的新增逻辑均须遵守。兼容路径仅供原有调用，禁止扩大豁免。
+- 页面绑定公开操作，Provider 不引用页面。业务规则与用例按需归入 `lib/modules/`，数据库读写复用 `lib/data/repositories/`。页面不得新增事务或直接写表。
+- 迁移已有写入先验证原行为和失败回滚，再切换入口。禁止为通过检查移除旧事务或快照保护。
+- 提交 App 代码前按 [本地检查](docs/architecture/app-structure.md#本地检查) 准备依赖，运行 `dart tool/architecture/check.dart origin/main`。修复新增违规，说明需要人工复核的提示。
+
 ## 账本与记账契约
 
 - 新用户完成引导时，按所选币种创建并选中默认账本，持久化数据库返回的实际 ID。跳过分类不影响建账，失败必须回滚。老用户恢复尊重原配置，不额外建账，不自动改挂历史交易。
