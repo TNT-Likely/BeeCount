@@ -22,6 +22,9 @@ class BeeTagPicker extends StatefulWidget {
       this.selection,
       this.onSelectionChanged,
       this.recent = const [],
+      this.pinned = const {},
+      this.pinnedLabel,
+      this.clearSearchLabel,
       this.recentLabel,
       this.allLabel,
       this.placeholder,
@@ -31,7 +34,8 @@ class BeeTagPicker extends StatefulWidget {
       this.compact = false});
   final List<BeeTagData> tags, recent;
   final Set<String> initial;
-  final Set<String> disabledIds;
+  final Set<String> disabledIds, pinned;
+  final String? pinnedLabel, clearSearchLabel;
   final Set<String>? selection;
   final String searchLabel, clearLabel, confirmLabel, emptyLabel;
   final String Function(int) countLabel;
@@ -49,6 +53,14 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
   late Set<String> _localSelection = {...(widget.selection ?? widget.initial)};
   Set<String> get selected => _localSelection;
   String query = '';
+  final search = TextEditingController();
+  bool expanded = false;
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant BeeTagPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -62,7 +74,7 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
 
   Widget _group(List<BeeTagData> items, String? label) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (label != null)
+        if (label != null && !widget.compact)
           Padding(
               padding: const EdgeInsets.only(top: 9, bottom: 10),
               child: Text(label,
@@ -90,25 +102,57 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
         .where(
             (t) => t.label.toLowerCase().contains(query.trim().toLowerCase()))
         .toList();
+    final chosen = widget.tags.where((t) => selected.contains(t.id)).toList();
+    final pinned = items.where((t) => widget.pinned.contains(t.id)).toList();
+    final available = items.map((t) => t.id).toSet()..removeAll(widget.pinned);
+    final recent = widget.recent.where((t) => available.remove(t.id)).toList();
+    final others = items.where((t) => available.contains(t.id)).toList();
     return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           BeeSearchField(
               hint: widget.searchLabel,
+              controller: search,
+              clearLabel: widget.clearSearchLabel ?? widget.searchLabel,
               onChanged: (v) => setState(() => query = v)),
           SizedBox(height: widget.compact ? 6 : 13),
-          Row(children: [
-            if (widget.selectionLabel != null)
-              Expanded(
-                  child: Text(widget.selectionLabel!,
-                      style: TextStyle(
-                          fontSize: 11, color: Theme.of(context).hintColor))),
-            Text(widget.countLabel(selected.length),
-                style: TextStyle(
-                    fontSize: 11, color: Theme.of(context).hintColor)),
-          ]),
-          SizedBox(height: widget.compact ? 6 : 14),
+          if (!widget.compact)
+            Row(children: [
+              if (widget.selectionLabel != null)
+                Expanded(
+                    child: Text(widget.selectionLabel!,
+                        style: TextStyle(
+                            fontSize: 11, color: Theme.of(context).hintColor))),
+              if (chosen.length > 2 && !widget.compact)
+                IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: widget.countLabel(selected.length),
+                    onPressed: () => setState(() => expanded = !expanded),
+                    icon:
+                        Icon(expanded ? Icons.expand_less : Icons.expand_more)),
+              Text(widget.countLabel(selected.length),
+                  style: TextStyle(
+                      fontSize: 11, color: Theme.of(context).hintColor)),
+            ]),
+          if (chosen.isNotEmpty)
+            ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: expanded && !widget.compact ? 100 : 48),
+                child: SingleChildScrollView(
+                    scrollDirection: expanded && !widget.compact
+                        ? Axis.vertical
+                        : Axis.horizontal,
+                    child: Wrap(spacing: 6, children: [
+                      for (final tag in chosen)
+                        InputChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(tag.label),
+                            onDeleted: widget.disabledIds.contains(tag.id)
+                                ? null
+                                : () => _change({...selected}..remove(tag.id)))
+                    ]))),
+          SizedBox(height: widget.compact ? 4 : 8),
           Flexible(
               child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 270),
@@ -124,11 +168,14 @@ class _BeeTagPickerState extends State<BeeTagPicker> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: [
-                                            if (query.trim().isEmpty &&
-                                                widget.recent.isNotEmpty)
-                                              _group(widget.recent,
-                                                  widget.recentLabel),
-                                            _group(items, widget.allLabel),
+                                            if (pinned.isNotEmpty)
+                                              _group(
+                                                  pinned, widget.pinnedLabel),
+                                            if (recent.isNotEmpty)
+                                              _group(
+                                                  recent, widget.recentLabel),
+                                            if (others.isNotEmpty)
+                                              _group(others, widget.allLabel),
                                           ])),
                             if (widget.compact) ..._footer,
                           ])))),

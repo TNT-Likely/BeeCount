@@ -15,6 +15,7 @@ import '../shared/pickers/wheel_date_picker.dart';
 import '../transaction/category_detail_page.dart';
 import '../transaction/transaction_editor_page.dart';
 import 'tag_edit_page.dart';
+import 'manage/bindings/tag_session.dart';
 
 class TagDetailPage extends ConsumerStatefulWidget {
   const TagDetailPage(
@@ -63,26 +64,17 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   Future<void> _deleteTag(db.Tag tag) async {
     if (_deleting) return;
     final l = AppLocalizations.of(context);
-    final confirmed = await showBeeConfirm(context,
-        title: l.tagDeleteConfirmTitle,
-        message: l.tagDeleteConfirmMessage(tag.name),
-        confirmLabel: l.commonDelete,
-        cancelLabel: l.commonCancel,
-        danger: true);
-    if (!confirmed || !mounted || _deleting) return;
     setState(() => _deleting = true);
     try {
-      await ref.read(repositoryProvider).deleteTag(tag.id);
-      ref.read(tagListRefreshProvider.notifier).state++;
-      if (mounted) {
+      final done = await confirmTagAction(context, ref, [tag]);
+      if (mounted && done) {
         showBeeToast(context, l.tagDeleteSuccess, tone: BeeTone.success);
         Navigator.pop(context);
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _deleting = false);
-        showBeeToast(context, '${l.commonError}: $e', tone: BeeTone.error);
-      }
+    } catch (_) {
+      if (mounted) showBeeToast(context, l.tagChanged, tone: BeeTone.error);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -147,18 +139,20 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
           title: l.tagDetailTitle,
           leading: const BackButton(),
           actions: [
-            BeeIconButton(
-                label: l.commonEdit,
-                icon: const BeeLineIcon('PencilLine'),
-                onPressed: tag.valueOrNull == null || _deleting
-                    ? null
-                    : () => _edit(tag.valueOrNull!)),
-            BeeIconButton(
-                label: l.commonDelete,
-                icon: const BeeLineIcon('Trash2'),
-                onPressed: tag.valueOrNull == null || _deleting
-                    ? null
-                    : () => _deleteTag(tag.valueOrNull!))
+            if (widget.tagId > 0) ...[
+              BeeIconButton(
+                  label: l.commonEdit,
+                  icon: const BeeLineIcon('PencilLine'),
+                  onPressed: tag.valueOrNull == null || _deleting
+                      ? null
+                      : () => _edit(tag.valueOrNull!)),
+              BeeIconButton(
+                  label: l.commonDelete,
+                  icon: const BeeLineIcon('Trash2'),
+                  onPressed: tag.valueOrNull == null || _deleting
+                      ? null
+                      : () => _deleteTag(tag.valueOrNull!))
+            ]
           ]),
       Padding(
           padding: const EdgeInsets.symmetric(horizontal: 17),
@@ -200,15 +194,30 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                       onRetry: retry,
                       onCategory: (category) => _open(CategoryDetailPage(
                           categoryId: category.id,
+                          tagId: value.id,
                           categoryName: CategoryUtils.getDisplayName(
-                              category.name, context, kind: category.kind),
+                              category.name, context,
+                              kind: category.kind),
                           allLedgers: widget.allLedgers,
                           startDate: range?.start,
                           endDate: range?.end)),
-                      onRecord: () => _open(TransactionEditorPage(
-                          initialKind: 'expense', initialTagIds: [value.id])),
                       onDelete: _deleteTransaction,
                       onReturned: _refresh))),
+      if (tag.valueOrNull != null && widget.tagId > 0)
+        SafeArea(
+            top: false,
+            child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+                child: BeeButton(
+                    label: ref.watch(canCreateTagForCurrentLedgerProvider)
+                        ? '${l.v4TagRecord} · ${ref.watch(currentLedgerProvider).valueOrNull?.name ?? ""}'
+                        : l.tagPickLedger,
+                    onPressed: ref.watch(canCreateTagForCurrentLedgerProvider)
+                        ? () => _open(TransactionEditorPage(
+                            initialKind: 'expense',
+                            initialTagIds: [widget.tagId]))
+                        : null))),
     ]));
   }
 }

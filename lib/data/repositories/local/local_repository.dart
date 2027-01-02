@@ -2880,22 +2880,23 @@ class LocalRepository extends BaseRepository {
     String? color,
     int sortOrder = 0,
     String? syncId,
-  }) async {
-    final id = await _tagRepo.createTag(
-        name: name, color: color, sortOrder: sortOrder, syncId: syncId);
-    if (changeTracker != null) {
-      final tag = await _tagRepo.getTagById(id);
-      if (tag?.syncId != null) {
-        await changeTracker!.recordUserGlobalChange(
-          entityType: 'tag',
-          entityId: id,
-          entitySyncId: tag!.syncId!,
-          action: 'create',
-        );
-      }
-    }
-    return id;
-  }
+  }) =>
+      db.transaction(() async {
+        final id = await _tagRepo.createTag(
+            name: name, color: color, sortOrder: sortOrder, syncId: syncId);
+        if (changeTracker != null) {
+          final tag = await _tagRepo.getTagById(id);
+          if (tag?.syncId != null) {
+            await changeTracker!.recordUserGlobalChange(
+              entityType: 'tag',
+              entityId: id,
+              entitySyncId: tag!.syncId!,
+              action: 'create',
+            );
+          }
+        }
+        return id;
+      });
 
   @override
   Future<int> upsertTag({
@@ -2914,44 +2915,46 @@ class LocalRepository extends BaseRepository {
     String? name,
     String? color,
     int? sortOrder,
-  }) async {
-    final tag = changeTracker != null ? await _tagRepo.getTagById(id) : null;
-    await _tagRepo.updateTag(id,
-        name: name, color: color, sortOrder: sortOrder);
-    if (tag?.syncId != null) {
-      await changeTracker!.recordUserGlobalChange(
-        entityType: 'tag',
-        entityId: id,
-        entitySyncId: tag!.syncId!,
-        action: 'update',
-      );
-    }
-  }
+  }) =>
+      db.transaction(() async {
+        final tag =
+            changeTracker != null ? await _tagRepo.getTagById(id) : null;
+        await _tagRepo.updateTag(id,
+            name: name, color: color, sortOrder: sortOrder);
+        if (tag?.syncId != null) {
+          await changeTracker!.recordUserGlobalChange(
+            entityType: 'tag',
+            entityId: id,
+            entitySyncId: tag!.syncId!,
+            action: 'update',
+          );
+        }
+      });
 
   @override
-  Future<void> deleteTag(int id) async {
-    var recorded = false;
-    if (changeTracker != null) {
-      final tag = await _tagRepo.getTagById(id);
-      if (tag?.syncId != null) {
-        await changeTracker!.recordUserGlobalChange(
-          entityType: 'tag',
-          entityId: id,
-          entitySyncId: tag!.syncId!,
-          action: 'delete',
-        );
-        recorded = true;
-      } else if (tag != null) {
-        logger.info('LocalRepository',
-            'deleteTag($id) tag.syncId=null,跳过 change 登记(本地未同步过的种子标签)');
-      }
-    }
-    await _tagRepo.deleteTag(id);
-    if (changeTracker != null && !recorded) {
-      logger.debug('LocalRepository',
-          'deleteTag($id): changeTracker 在但没登记 change(syncId 缺失)');
-    }
-  }
+  Future<void> deleteTag(int id) => db.transaction(() async {
+        var recorded = false;
+        if (changeTracker != null) {
+          final tag = await _tagRepo.getTagById(id);
+          if (tag?.syncId != null) {
+            await changeTracker!.recordUserGlobalChange(
+              entityType: 'tag',
+              entityId: id,
+              entitySyncId: tag!.syncId!,
+              action: 'delete',
+            );
+            recorded = true;
+          } else if (tag != null) {
+            logger.info('LocalRepository',
+                'deleteTag($id) tag.syncId=null,跳过 change 登记(本地未同步过的种子标签)');
+          }
+        }
+        await _tagRepo.deleteTag(id);
+        if (changeTracker != null && !recorded) {
+          logger.debug('LocalRepository',
+              'deleteTag($id): changeTracker 在但没登记 change(syncId 缺失)');
+        }
+      });
 
   @override
   Future<Tag?> getTagById(int id) => _tagRepo.getTagById(id);
@@ -2964,8 +2967,8 @@ class LocalRepository extends BaseRepository {
 
   @override
   Future<void> batchInsertTags(List<TagsCompanion> tags) async {
-    if (changeTracker == null || tags.isEmpty) {
-      return _tagRepo.batchInsertTags(tags);
+    if (tags.isEmpty) {
+      return;
     }
     final effective = tags.map((t) {
       if (t.syncId == const d.Value.absent() || t.syncId.value == null) {
@@ -2975,6 +2978,7 @@ class LocalRepository extends BaseRepository {
     }).toList();
     await db.transaction(() async {
       await _tagRepo.batchInsertTags(effective);
+      if (changeTracker == null) return;
       final syncIds =
           effective.map((c) => c.syncId.value).whereType<String>().toList();
       if (syncIds.isEmpty) return;
@@ -2996,7 +3000,8 @@ class LocalRepository extends BaseRepository {
   /// Persist only the tag relationship. A later edit to an unrelated field on
   /// another device must survive an offline tag change.
   Future<void> _editTransactionTags(int transactionId,
-      Future<void> Function(Transaction tx, String? ledgerSyncId) edit) {
+      Future<void> Function(Transaction tx, String? ledgerSyncId) edit,
+      {String? operation}) {
     return db.transaction(() async {
       var tx = await _transactionRepo.getTransactionById(transactionId);
       if (tx == null) return;
@@ -3021,8 +3026,19 @@ class LocalRepository extends BaseRepository {
         entitySyncId: tx.syncId!,
         ledgerId: tx.ledgerId,
         action: 'update',
-        payloadJson:
-            jsonEncode({'tags': after.names.join(','), 'tagIds': after.ids}),
+        payloadJson: jsonEncode({
+          'tags': after.names.join(','),
+          'tagIds': after.ids,
+          'tagEdit': {
+            'base': before.ids,
+            'op': operation ??
+                (after.ids.toSet().containsAll(before.ids)
+                    ? 'append'
+                    : before.ids.toSet().containsAll(after.ids)
+                        ? 'remove'
+                        : 'replace')
+          }
+        }),
       );
     });
   }
@@ -3030,39 +3046,62 @@ class LocalRepository extends BaseRepository {
   @override
   Future<void> addTagToTransaction(
           {required int transactionId, required int tagId}) =>
-      _editTransactionTags(
-          transactionId,
-          (_, __) => _tagRepo.addTagToTransaction(
-              transactionId: transactionId, tagId: tagId));
+      addTagsToTransaction(transactionId: transactionId, tagIds: [tagId]);
 
   @override
   Future<void> addTagsToTransaction(
           {required int transactionId, required List<int> tagIds}) =>
-      _editTransactionTags(
-          transactionId,
-          (_, __) => _tagRepo.addTagsToTransaction(
-              transactionId: transactionId, tagIds: tagIds));
+      _editTransactionTags(transactionId, (tx, ledger) async {
+        final current = await getTagsForTransaction(tx.id);
+        await _replaceTransactionTags(
+            tx, ledger, {...current.map((t) => t.id), ...tagIds}.toList());
+      }, operation: 'append');
 
   @override
   Future<void> removeTagFromTransaction(
           {required int transactionId, required int tagId}) =>
-      _editTransactionTags(
-          transactionId,
-          (_, __) => _tagRepo.removeTagFromTransaction(
-              transactionId: transactionId, tagId: tagId));
+      _editTransactionTags(transactionId, (tx, ledger) async {
+        final current = await getTagsForTransaction(tx.id);
+        await _replaceTransactionTags(tx, ledger,
+            current.where((t) => t.id != tagId).map((t) => t.id).toList());
+      }, operation: 'remove');
 
   @override
   Future<void> removeAllTagsFromTransaction(int transactionId) =>
-      updateTransactionTags(transactionId: transactionId, tagIds: const []);
+      updateTransactionTags(
+          transactionId: transactionId, tagIds: const [], operation: 'clear');
 
   @override
   Future<void> updateTransactionTags(
-          {required int transactionId, required List<int> tagIds}) =>
-      _editTransactionTags(transactionId,
-          (tx, ledgerSyncId) => _replaceTransactionTags(tx, ledgerSyncId, tagIds));
+          {required int transactionId,
+          required List<int> tagIds,
+          String? operation}) =>
+      _editTransactionTags(
+          transactionId,
+          (tx, ledgerSyncId) =>
+              _replaceTransactionTags(tx, ledgerSyncId, tagIds),
+          operation: operation);
 
   Future<void> _replaceTransactionTags(
       Transaction tx, String? ledgerSyncId, List<int> tagIds) async {
+    final scope = await db.loadLedgerPickerContext(tx.ledgerId);
+    if (scope == null ||
+        (scope.isEditorInShared && scope.myRole != 'editor') ||
+        tagIds.any((id) => (id < 0) != scope.isEditorInShared)) {
+      throw StateError('Invalid ledger or tag permission');
+    }
+    if (!scope.isEditorInShared && tagIds.isNotEmpty) {
+      final found =
+          await (db.select(db.tags)..where((t) => t.id.isIn(tagIds))).get();
+      if (found.length != tagIds.toSet().length)
+        throw StateError('Tag no longer available');
+    }
+    if (await db.customSelect(
+            'SELECT 1 FROM pending_tag_links WHERE transaction_id=? LIMIT 1',
+            variables: [d.Variable.withInt(tx.id)]).getSingleOrNull() !=
+        null) {
+      throw StateError('Unresolved tag references');
+    }
     await _tagRepo.updateTransactionTags(
         transactionId: tx.id, tagIds: tagIds.where((id) => id >= 0).toList());
     final requested = tagIds.where((id) => id < 0).toSet();
@@ -3161,7 +3200,22 @@ class LocalRepository extends BaseRepository {
 
   @override
   Future<void> updateTagSortOrders(List<({int id, int sortOrder})> updates) =>
-      _tagRepo.updateTagSortOrders(updates);
+      db.transaction(() async {
+        await _tagRepo.updateTagSortOrders(updates);
+        if (changeTracker == null) return;
+        final rows = await (db.select(db.tags)
+              ..where((t) => t.id.isIn(updates.map((u) => u.id))))
+            .get();
+        for (final tag in rows) {
+          if (tag.syncId == null) continue;
+          await changeTracker!.recordUserGlobalChange(
+              entityType: 'tag',
+              entityId: tag.id,
+              entitySyncId: tag.syncId!,
+              action: 'update',
+              payloadJson: jsonEncode({'sortOrder': tag.sortOrder}));
+        }
+      });
 
   @override
   Future<List<Tag>> getRecentlyUsedTags({int limit = 10}) =>

@@ -21,7 +21,6 @@ class TagDetailSections extends ConsumerWidget {
       required this.data,
       required this.allLedgers,
       required this.onCategory,
-      required this.onRecord,
       required this.onDelete,
       required this.onReturned,
       required this.onRetry});
@@ -30,7 +29,7 @@ class TagDetailSections extends ConsumerWidget {
   final AsyncValue<TagDetailRows> data;
   final bool allLedgers;
   final ValueChanged<db.Category> onCategory;
-  final VoidCallback onRecord, onReturned, onRetry;
+  final VoidCallback onReturned, onRetry;
   final Future<void> Function(int id, int ledgerId) onDelete;
 
   @override
@@ -92,8 +91,8 @@ class TagDetailSections extends ConsumerWidget {
       final day = DateUtils.dateOnly(row.t.happenedAt.toLocal()),
           old = days[DateUtils.dateOnly(row.t.happenedAt.toLocal())] ??
               (expense: 0.0, income: 0.0);
-      final amount = projection?.amounts[row.t.id] ?? 0;
-      // Keep the original daily grouping and daily totals, including flags.
+      final amount =
+          row.t.excludeFromStats ? 0.0 : projection?.amounts[row.t.id] ?? 0;
       days[day] = (
         expense: old.expense + (row.t.type == 'expense' ? amount : 0),
         income: old.income + (row.t.type == 'income' ? amount : 0)
@@ -185,17 +184,9 @@ class TagDetailSections extends ConsumerWidget {
           17,
           24 + MediaQuery.paddingOf(context).bottom,
         ),
-        itemCount: rows.length + 2,
+        itemCount: rows.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) return header;
-          if (index == rows.length + 1) {
-            return Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: BeeButton(
-                    label: l.v4TagRecord,
-                    icon: const BeeLineIcon('Plus', size: 18),
-                    onPressed: onRecord));
-          }
           final i = index - 1,
               row = rows[index - 1],
               date = DateUtils.dateOnly(rows[index - 1].t.happenedAt.toLocal());

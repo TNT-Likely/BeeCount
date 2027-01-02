@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../data/tag_workflow.dart';
+import 'tag_library_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -496,6 +498,9 @@ class SyncEngine implements app.SyncService {
 
       // 后台静默预热本地周期规则缓存，保证进入周期记账页秒开不转圈。
       unawaited(_warmRecurringRulesCache(ledgerIdInt));
+      unawaited(db.syncTagPreferences(provider).catchError((Object error) {
+        logger.debug('SyncEngine', 'Tag preferences pending');
+      }));
 
       final result = outcome.syncResult(pulled,
           pullBlock: scope == appCursor._key ? block : null);

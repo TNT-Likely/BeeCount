@@ -1139,16 +1139,19 @@ class TagsConfig {
 /// 标签项
 class TagItem {
   final String name;
+  final int sortOrder;
   final String? color;
 
   const TagItem({
     required this.name,
     this.color,
+    this.sortOrder = 0,
   });
 
   Map<String, dynamic> toMap() {
     final map = <String, dynamic>{
       'name': name,
+      'sortOrder': sortOrder,
     };
     if (color != null && color!.isNotEmpty) {
       map['color'] = color;
@@ -1158,7 +1161,8 @@ class TagItem {
 
   static TagItem fromMap(Map<String, dynamic> map) {
     return TagItem(
-      name: map['name'] as String,
+      name: (map['name'] as String).trim(),
+      sortOrder: (map['sortOrder'] as int?) ?? 0,
       color: map['color']?.toString(),
     );
   }
@@ -1166,6 +1170,7 @@ class TagItem {
   factory TagItem.fromDb(Tag tag) {
     return TagItem(
       name: tag.name,
+      sortOrder: tag.sortOrder,
       color: tag.color,
     );
   }
@@ -2348,6 +2353,7 @@ class ConfigExportService {
         for (final item in items) {
           final itemMap = item as Map<String, dynamic>;
           buffer.writeln('    - name: ${jsonEncode(itemMap['name'])}');
+          buffer.writeln("      sortOrder: ${itemMap['sortOrder'] ?? 0}");
           if (itemMap.containsKey('color') && itemMap['color'] != null) {
             buffer.writeln('      color: "${itemMap['color']}"');
           }
@@ -2899,19 +2905,25 @@ class ConfigExportService {
 
         // 获取现有标签名称集合
         final existingTags = await repository.getAllTags();
-        final existingNames = existingTags.map((t) => t.name.toLowerCase()).toSet();
+        final existingNames =
+            existingTags.map((t) => t.name.toLowerCase()).toSet();
 
         // 过滤掉已存在的标签（按名称去重）
-        final newItems = items.where((item) =>
-          !existingNames.contains(item.name.toLowerCase())
-        ).toList();
+        final newItems = items
+            .where((item) =>
+                item.name.isNotEmpty &&
+                existingNames.add(item.name.toLowerCase()))
+            .toList();
 
         if (newItems.isNotEmpty) {
           // 准备批量插入的数据
-          final tagsToInsert = newItems.map((item) => TagsCompanion.insert(
-            name: item.name,
-            color: d.Value(item.color),
-          )).toList();
+          final tagsToInsert = newItems
+              .map((item) => TagsCompanion.insert(
+                    name: item.name,
+                    color: d.Value(item.color),
+                    sortOrder: d.Value(item.sortOrder),
+                  ))
+              .toList();
 
           // 使用 repository 方法进行批量插入
           await repository.batchInsertTags(tagsToInsert);

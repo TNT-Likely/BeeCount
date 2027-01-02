@@ -226,8 +226,8 @@ void main() {
   testWidgets('带标签记账传递真实身份，返回取消不新增交易', (tester) async {
     await open(tester);
     final l = AppLocalizations.of(tester.element(find.byType(TagDetailPage)));
-    await tester.ensureVisible(find.text(l.v4TagRecord));
-    await tester.tap(find.text(l.v4TagRecord));
+    await tester.ensureVisible(find.textContaining(l.v4TagRecord));
+    await tester.tap(find.textContaining(l.v4TagRecord));
     await tester.pumpAndSettle();
     expect(
         tester

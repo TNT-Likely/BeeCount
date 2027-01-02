@@ -177,6 +177,11 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
     // 添加标签（逗号分隔的标签名称）
     final txTags = tagsMap[t.id];
     if (txTags != null && txTags.isNotEmpty) {
+      item['tagNames'] =
+          txTags.map((tag) => _sanitizeString(tag.name)).toList();
+      if (txTags.every((tag) => tag.syncId?.isNotEmpty == true)) {
+        item['tagIds'] = txTags.map((tag) => tag.syncId).toList();
+      }
       item['tags'] = txTags.map((tag) => _sanitizeString(tag.name)).join(',');
     }
 
@@ -269,6 +274,8 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
   final tagItems = allUsedTags.values.map((tag) {
     final tagItem = <String, dynamic>{
       'name': _sanitizeString(tag.name),
+      if (tag.syncId != null) 'syncId': tag.syncId,
+      'sortOrder': tag.sortOrder,
     };
     if (tag.color != null && tag.color!.isNotEmpty) {
       tagItem['color'] = tag.color;
@@ -355,10 +362,20 @@ ImportData parseJsonToImportData(String jsonStr) {
       tags.add(ImportTag(
         name: tag['name'] as String,
         color: tag['color']?.toString(),
+        syncId: tag['syncId'] as String?,
+        sortOrder: (tag['sortOrder'] as int?) ?? 0,
       ));
     }
   }
 
+  final byKey = <String, String>{};
+  for (final tag in tags) {
+    final key = tag.syncId;
+    if (key == null) continue;
+    if (key.isEmpty || byKey.containsKey(key))
+      throw const FormatException('Duplicate tag identity');
+    byKey[key] = tag.name;
+  }
   // 解析交易
   final transactions = <ImportTransaction>[];
   final jsonItems = data['items'] as List?;
@@ -367,8 +384,15 @@ ImportData parseJsonToImportData(String jsonStr) {
       // 解析标签名称列表
       List<String>? tagNames;
       final tagsStr = it['tags'] as String?;
-      if (tagsStr != null && tagsStr.trim().isNotEmpty) {
-        tagNames = tagsStr.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+      if (it['tagIds'] != null) {
+        final ids = (it['tagIds'] as List).cast<String>().toSet();
+        if (!byKey.keys.toSet().containsAll(ids))
+          throw const FormatException('Unresolved tag identity');
+        tagNames = ids.map((id) => byKey[id]!).toList();
+      } else if (it['tagNames'] is List) {
+        tagNames = (it['tagNames'] as List).cast<String>().toSet().toList();
+      } else if (tagsStr != null && tagsStr.trim().isNotEmpty) {
+        tagNames = resolveLegacyTagNames(tagsStr, tags.map((t) => t.name));
       }
 
       // 解析附件元数据
@@ -455,4 +479,34 @@ Future<({int inserted})> importTransactionsJson(
   );
 
   return (inserted: result.inserted,);
+}
+
+/// Legacy files joined names without escaping commas. Only use a unique
+/// segmentation, never silently turn one tag into several different tags.
+List<String> resolveLegacyTagNames(String text, Iterable<String> names) {
+  final parts =
+      text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  final known = names.toSet();
+  if (!known.any((s) => s.contains(','))) return parts.toSet().toList();
+  final paths = <int, List<List<String>>>{
+    parts.length: [[]]
+  };
+  for (var i = parts.length - 1; i >= 0; i--) {
+    final found = <List<String>>[];
+    for (var end = i + 1; end <= parts.length && found.length < 2; end++) {
+      final key = parts.sublist(i, end).join(',');
+      if (!known.contains(key)) continue;
+      for (final tail in paths[end] ?? const <List<String>>[]) {
+        found.add([key, ...tail]);
+      }
+    }
+    paths[i] = found;
+  }
+  final choices = paths[0]!;
+  if (choices.length > 1 ||
+      (choices.isEmpty &&
+          known.any((s) => s.contains(',') && text.contains(s)))) {
+    throw const FormatException('Ambiguous legacy tag names');
+  }
+  return (choices.isEmpty ? parts : choices.single).toSet().toList();
 }

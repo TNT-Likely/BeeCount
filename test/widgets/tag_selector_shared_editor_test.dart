@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:beecount/cloud/sync/tag_library_sync.dart';
+import 'package:beecount/pages/tag/manage/bindings/tag_session.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +47,8 @@ void main() {
             ledger(role: role, isShared: isShared),
           ),
         ),
+        tagPreferencesProvider
+            .overrideWith((_) async => TagPreferences({}, {}, {})),
         tagsForCurrentLedgerProvider.overrideWith(
           (ref) async => tags,
         ),
@@ -73,6 +77,8 @@ void main() {
         currentLedgerProvider.overrideWith(
           (ref) => Stream<Ledger?>.value(ledger(role: 'editor')),
         ),
+        tagPreferencesProvider
+            .overrideWith((_) async => TagPreferences({}, {}, {})),
         tagsForCurrentLedgerProvider.overrideWith((ref) async => tags),
         recentTagsForCurrentLedgerProvider.overrideWith(
           (ref) async => const <Tag>[],

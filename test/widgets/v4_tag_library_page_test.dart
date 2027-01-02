@@ -125,7 +125,8 @@ void main() {
     await t.tap(find.widgetWithText(BeeButton, '标签管理'));
     await t.pumpAndSettle();
     expect(find.byType(TagManagePage), findsOneWidget);
-    await tool(t, '新增标签');
+    await t.tap(find.byTooltip('新增标签'));
+    await t.pumpAndSettle();
     expect(find.byType(TagEditPage), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     await close(t);
@@ -151,16 +152,19 @@ void main() {
   });
   testWidgets('真实计数与原标签颜色，独立删除取消/确认不丢账单', (t) async {
     await open(t);
-    final library = t.widget<BeeTagLibrary>(find.byType(BeeTagLibrary));
-    expect(library.items.singleWhere((x) => x.tag.id == '$used').count, '1笔');
-    expect(library.items.singleWhere((x) => x.tag.id == '$unused').count, '0笔');
-    await t.tap(find.byTooltip('删除 未使用'));
+    expect(find.text('1笔'), findsOneWidget);
+    expect(find.text('0笔'), findsOneWidget);
+    await t.tap(find.byTooltip('更多 未使用'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('删除').last);
     await t.pumpAndSettle();
     expect(find.byType(BeeDialog), findsOneWidget);
     await t.tap(find.text('取消'));
     await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNotNull);
-    await t.tap(find.byTooltip('删除 未使用'));
+    await t.tap(find.byTooltip('更多 未使用'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('删除').last);
     await t.pumpAndSettle();
     await t.tap(find.text('删除').last);
     await t.pumpAndSettle();
@@ -171,7 +175,7 @@ void main() {
   });
   testWidgets('分享调用原YAML服务并仅导出标签，平台文件适配独立', (t) async {
     await open(t);
-    await t.tap(find.byTooltip('分享标签'));
+    await tool(t, '分享标签');
     await t.pumpAndSettle();
     expect(files.exports, hasLength(1));
     final info = ConfigExportService.detectContent(files.exports.single);
@@ -194,6 +198,9 @@ void main() {
     await tool(t, '导入标签');
     await t.tap(find.text('合并'));
     await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
+    await t.pumpAndSettle();
     expect(await repo.getTagByName('Imported'), isNotNull);
     expect((await repo.getAllTags()), hasLength(3));
     expect(await repo.getTransactionsByLedger(1), hasLength(1));
@@ -206,11 +213,17 @@ void main() {
     await tool(t, '导入标签');
     await t.tap(find.text('覆盖'));
     await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
+    await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNotNull);
     expect(await repo.getTagById(used), isNotNull);
     repo.failImport = false;
     await tool(t, '导入标签');
     await t.tap(find.text('覆盖'));
+    await t.pumpAndSettle();
+    expect(find.text('核对变更'), findsOneWidget);
+    await t.tap(find.text('确定').last);
     await t.pumpAndSettle();
     expect(await repo.getTagById(unused), isNull);
     expect(await repo.getTagById(used), isNotNull);
@@ -223,8 +236,11 @@ void main() {
       await repo.createTag(name: '长标签$i', color: '#219c9c');
     }
     await open(t, compact: true);
-    final scroll = find.descendant(
-        of: find.byType(BeeTagLibrary), matching: find.byType(Scrollable));
+    final scroll = find
+        .descendant(
+            of: find.byType(ReorderableListView),
+            matching: find.byType(Scrollable))
+        .first;
     await t.drag(scroll, const Offset(0, -600));
     await t.pumpAndSettle();
     final before = t.state<ScrollableState>(scroll).position.pixels;
@@ -242,7 +258,7 @@ void main() {
     expect(find.text('重试'), findsOneWidget);
     await t.tap(find.text('重试'));
     await t.pumpAndSettle();
-    expect(find.byType(BeeTagLibrary), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsOneWidget);
     await close(t);
     await repo.deleteTag(used);
     await repo.deleteTag(unused);

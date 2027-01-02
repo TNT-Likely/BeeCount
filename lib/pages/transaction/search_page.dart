@@ -15,6 +15,7 @@ import '../../services/billing/post_processor.dart';
 import '../../utils/category_utils.dart';
 import '../shared/selectors/category_selector_dialog.dart';
 import '../tag/widgets/tag_selector.dart';
+import '../tag/manage/bindings/tag_session.dart';
 import '../../data/repositories/local/local_repository.dart';
 import 'transaction_move.dart';
 
@@ -163,20 +164,124 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final c = _data!,
         ids = _data!.selected.toList(),
         l = AppLocalizations.of(context);
-    final initial = ids.isEmpty
-        ? <int>{}
-        : (c.tags[ids.first] ?? []).map((t) => t.id).toSet();
-    for (final id in ids.skip(1)) {
-      initial.retainAll((c.tags[id] ?? []).map((t) => t.id));
+    if (!(await ref.read(tagSessionProvider.future)).canEdit) {
+      if (mounted) showBeeToast(context, l.tagUpgrade);
+      return;
     }
-    final tags =
-        await TagSelector.show(context, selectedTagIds: initial.toList());
-    if (!mounted || !identical(c, _data) || tags == null) return;
+    if (!mounted || c != _data) return;
+    final old = {
+      for (final id in ids) id: (c.tags[id] ?? []).map((t) => t.id).toSet()
+    };
+    final used = old.values.expand((v) => v).toSet();
+    final names = {
+      for (final t in [...c.availableTags, ...c.tags.values.expand((r) => r)])
+        t.id: t.name
+    };
+    final labels = {
+      TagBatchAction.append: l.tagAppend,
+      TagBatchAction.remove: l.tagRemove,
+      TagBatchAction.replace: l.tagReplace,
+      TagBatchAction.clear: l.tagClearAll
+    };
+    var mode = TagBatchAction.append;
+    var selected = <int>{};
+    String describe(Set<int> ids) => ids.isEmpty
+        ? l.tagUntagged
+        : ids.map((id) => names[id] ?? '—').join(' · ');
+    final result = await showModalBottomSheet<TagBatchPlan>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheet) => StatefulBuilder(builder: (ctx, update) {
+              final draft = TagBatchPlan(mode, old, selected);
+              return SafeArea(
+                  child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(l.tagSelectTitle,
+                                style: Theme.of(ctx).textTheme.titleLarge),
+                            Wrap(spacing: 6, children: [
+                              for (final option in labels.entries)
+                                ChoiceChip(
+                                    label: Text(option.value),
+                                    selected: mode == option.key,
+                                    onSelected: (_) {
+                                      if (mode != option.key)
+                                        update(() {
+                                          mode = option.key;
+                                          selected = {};
+                                        });
+                                    })
+                            ]),
+                            if (mode != TagBatchAction.clear)
+                              ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(selected.isEmpty
+                                      ? l.tagSelectTitle
+                                      : describe(selected)),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () async {
+                                    final remove =
+                                        mode == TagBatchAction.remove;
+                                    final chosen = await TagSelector.show(ctx,
+                                        ledgerId: c.ledgerId,
+                                        selectedTagIds: selected.toList(),
+                                        allowed: remove ? used : null,
+                                        allowCreate: !remove);
+                                    if (!ctx.mounted || chosen == null) return;
+                                    await c.refresh();
+                                    if (ctx.mounted)
+                                      update(() {
+                                        names.addAll({
+                                          for (final t in c.availableTags)
+                                            t.id: t.name
+                                        });
+                                        selected = chosen.toSet();
+                                      });
+                                  }),
+                            Text(
+                                '${l.tagTransactionCount(draft.changes.length)}   +${draft.added}   −${draft.removed}'),
+                            ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxHeight:
+                                        MediaQuery.sizeOf(ctx).height * .35),
+                                child: ListView(shrinkWrap: true, children: [
+                                  for (final row in c.results.where(
+                                      (r) => draft.changes.containsKey(r.t.id)))
+                                    ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                            '${row.t.happenedAt.toLocal().toString().split(" ").first}  ${row.t.note ?? row.category?.name ?? ""}  ${row.t.amount}'),
+                                        subtitle: Text(
+                                            '${describe(old[row.t.id]!)} → ${describe(draft.changes[row.t.id]!)}'))
+                                ])),
+                            BeeButton(
+                                label: labels[mode]!,
+                                onPressed: draft.changes.isEmpty
+                                    ? null
+                                    : () async {
+                                        if (draft.removed > 0 &&
+                                            !await showBeeConfirm(ctx,
+                                                title: labels[mode]!,
+                                                message:
+                                                    '${l.tagTransactionCount(draft.changes.length)}   +${draft.added}   −${draft.removed}',
+                                                confirmLabel: l.commonConfirm,
+                                                cancelLabel: l.commonCancel,
+                                                danger: true)) return;
+                                        if (ctx.mounted)
+                                          Navigator.pop(ctx, draft);
+                                      })
+                          ])));
+            }));
+    if (!mounted || c != _data || result == null) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider)).replaceTags(
-            ledgerId: c.ledgerId, transactionIds: ids, tagIds: tags),
+        () => TransactionBatchBinding(ref.read(repositoryProvider))
+            .applyTags(c.ledgerId, result),
         (_) => l.v4SearchTagsSaved,
-        (error) => '${l.commonError}: $error');
+        (_) => l.tagChanged);
   }
 
   Future<void> _move() async {

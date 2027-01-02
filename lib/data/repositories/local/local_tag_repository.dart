@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
 import '../../db.dart';
+import '../../tag_workflow.dart';
 import '../exceptions.dart';
 import '../tag_repository.dart';
 
@@ -84,11 +85,9 @@ class LocalTagRepository implements TagRepository {
   @override
   Future<void> deleteTag(int id) async {
     await db.transaction(() async {
-      // 先删除关联关系
-      await (db.delete(db.transactionTags)
-        ..where((t) => t.tagId.equals(id))).go();
-      // 再删除标签
-      await (db.delete(db.tags)..where((t) => t.id.equals(id))).go();
+      if (id <= 0) throw StateError('Shared tags are owner-managed');
+      if (await getTagById(id) == null) return;
+      await db.applyTagImpact(await db.tagImpact(id));
     });
   }
 
@@ -523,14 +522,15 @@ class LocalTagRepository implements TagRepository {
       SELECT
         t.id as tag_id,
         t.name as tag_name,
+        t.sync_id as tag_sync_id,
         t.color as tag_color,
         t.sort_order as tag_sort_order,
         t.created_at as tag_created_at,
         COALESCE(COUNT(tt.id), 0) as transaction_count
       FROM tags t
       LEFT JOIN transaction_tags tt ON t.id = tt.tag_id
-      GROUP BY t.id, t.name, t.color, t.sort_order, t.created_at
-      ORDER BY t.sort_order
+      GROUP BY t.id, t.name, t.color, t.sort_order, t.created_at,t.sync_id
+      ORDER BY t.sort_order,t.id
       ''',
       readsFrom: {db.tags, db.transactionTags},
     ).watch()) {
@@ -540,6 +540,7 @@ class LocalTagRepository implements TagRepository {
         final tag = Tag(
           id: row.read<int>('tag_id'),
           name: row.read<String>('tag_name'),
+          syncId: row.readNullable<String>('tag_sync_id'),
           color: row.read<String?>('tag_color'),
           sortOrder: row.read<int>('tag_sort_order'),
           createdAt: row.read<DateTime>('tag_created_at'),

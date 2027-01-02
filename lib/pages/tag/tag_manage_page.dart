@@ -4,6 +4,9 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart';
+import '../../data/repositories/local/local_repository.dart';
+import '../../cloud/sync/tag_library_sync.dart';
+import 'manage/bindings/tag_session.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../shared/scaffold/widgets/page_scaffold.dart';
@@ -28,20 +31,36 @@ class TagManagePage extends ConsumerStatefulWidget {
 class _TagManagePageState extends ConsumerState<TagManagePage>
     with _TagLibraryActions {
   final _scroll = ScrollController();
+  final _search = TextEditingController();
+  int? _highlight;
+  String _sort = 'custom', _filter = 'all';
   @override
   void dispose() {
     _scroll.dispose();
+    _search.dispose();
     super.dispose();
   }
 
   Future<void> _open(Tag? tag) async {
-    await Navigator.push(
+    if (tag != null) {
+      await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => TagDetailPage(
+                  tagId: tag.id, tagName: tag.name, allLedgers: true)));
+      return;
+    }
+    final result = await Navigator.push<Tag>(
         context,
-        MaterialPageRoute<void>(
-            builder: (_) => tag == null
-                ? const TagEditPage()
-                : TagDetailPage(
-                    tagId: tag.id, tagName: tag.name, allLedgers: true)));
+        MaterialPageRoute(
+            builder: (_) => TagEditPage(initialName: _search.text)));
+    if (!mounted || result == null) return;
+    setState(() {
+      _search.clear();
+      _highlight = result.id;
+      _filter = 'all';
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Widget _tools(AppLocalizations l, {bool guide = false}) =>
@@ -53,9 +72,9 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                   box.localToGlobal(Offset(box.size.width, box.size.height)),
               items: [
                 BeeMenuAction(
-                    value: 'add',
-                    label: l.tagAddTitle,
-                    icon: const BeeLineIcon('Plus', size: 18)),
+                    value: 'share',
+                    label: l.tagShare,
+                    icon: const BeeLineIcon('Share2', size: 18)),
                 BeeMenuAction(
                     value: 'generate',
                     label: l.tagManageGenerateDefault,
@@ -72,8 +91,8 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
               ]);
           if (!mounted || action == null || _busy) return;
           switch (action) {
-            case 'add':
-              await _open(null);
+            case 'share':
+              await _share();
             case 'generate':
               await _generate();
             case 'import':
@@ -99,6 +118,16 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context),
         tags = ref.watch(tagsWithStatsProvider);
+    final prefs = ref.watch(tagPreferencesProvider).valueOrNull;
+    final refresh = ref.watch(tagRefreshProvider);
+    final recent =
+        ref.watch(recentTagsForCurrentLedgerProvider).valueOrNull ?? <Tag>[];
+    final sorts = {
+      'custom': l.tagCustom,
+      'count': l.tagFrequent,
+      'recent': l.tagRecent,
+      'name': l.tagNameLabel
+    };
     return V4PageScaffold(
         body: Column(children: [
       BeePageHeader(
@@ -106,14 +135,65 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
           leading: const BackButton(),
           actions: [
             BeeIconButton(
-                label: l.tagShare,
-                icon: const BeeLineIcon('Share2'),
-                onPressed: _busy ? null : _share),
+                label: l.tagAddTitle,
+                icon: const BeeLineIcon('Plus'),
+                onPressed: _busy ? null : () => _open(null)),
             _tools(l)
           ]),
       SizedBox(
           height: 2,
           child: _working ? const LinearProgressIndicator(minHeight: 2) : null),
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Expanded(
+                child: BeeSearchField(
+                    controller: _search,
+                    hint: l.commonSearch,
+                    clearLabel: l.tagClearSearch,
+                    onChanged: (_) => setState(() => _highlight = null))),
+            PopupMenuButton<String>(
+                icon: const Icon(Icons.sort),
+                tooltip: sorts[_sort],
+                initialValue: _sort,
+                onSelected: (v) => setState(() {
+                      _sort = v;
+                      _highlight = null;
+                    }),
+                itemBuilder: (_) => [
+                      for (final e in sorts.entries)
+                        PopupMenuItem(value: e.key, child: Text(e.value))
+                    ]),
+          ])),
+      SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            for (final e in {
+              'all': l.v4SearchAll,
+              'pins': l.tagPinned,
+              'rules': l.tagRules,
+              'unused': l.tagUnused
+            }.entries)
+              Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(e.value),
+                      selected: _filter == e.key,
+                      onSelected: (_) => setState(() {
+                            _filter = e.key;
+                            _highlight = null;
+                          })))
+          ])),
+      if (refresh.hasError)
+        TextButton(
+            onPressed: () => ref.invalidate(tagRefreshProvider),
+            child: Text(l.v4RecordingRetry)),
+      if (prefs != null && prefs.tasks.isNotEmpty)
+        TextButton(
+            onPressed: _busy ? null : () => _review(prefs),
+            child: Text('${l.tagPending} · ${prefs.tasks.length}')),
       Expanded(
           child: tags.when(
               skipLoadingOnReload: true,
@@ -132,40 +212,135 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                       padding: EdgeInsets.fromLTRB(17, 17, 17,
                           17 + MediaQuery.paddingOf(context).bottom),
                       children: [
-                    BeeEmptyState(
-                        title: l.tagManageEmpty,
-                        message: l.tagManageEmptyHint,
-                        action: BeeButton(
-                            label: l.tagManageGenerateDefault,
-                            onPressed: _busy ? null : _generate)),
-                    _tools(l, guide: true)
-                  ]);
+                        BeeEmptyState(
+                            title: l.tagManageEmpty,
+                            message: l.tagManageEmptyHint,
+                            action: BeeButton(
+                                label: l.tagManageGenerateDefault,
+                                onPressed: _busy ? null : _generate)),
+                        _tools(l, guide: true)
+                      ]);
                 }
-                Tag? item(String id) =>
-                    rows.where((r) => '${r.tag.id}' == id).firstOrNull?.tag;
-                return BeeTagLibrary(
-                    key: const PageStorageKey('v4-tag-management-grid'),
-                    controller: _scroll,
-                    items: [
-                      for (final row in rows)
-                        BeeTagLibraryItem(
-                            tag: BeeTagData(
-                                '${row.tag.id}',
-                                row.tag.name,
-                                tagDetailColor(row.tag.color,
-                                    Theme.of(context).colorScheme.primary)),
-                            count: l.tagTransactionCount(row.transactionCount))
-                    ],
-                    deleteLabel: l.commonDelete,
-                    enabled: !_busy,
-                    footer: _tools(l, guide: true),
-                    onOpen: (id) {
-                      final tag = item(id);
-                      if (tag != null) _open(tag);
+                bool pinned(Tag t) => prefs?.pins.contains(t.syncId) == true;
+                int rules(Tag t) => prefs?.ruleCounts[t.syncId] ?? 0;
+                final text = _search.text.trim().toLowerCase();
+                final visible = rows
+                    .where((r) =>
+                        r.tag.name.toLowerCase().contains(text) &&
+                        switch (_filter) {
+                          'pins' => pinned(r.tag),
+                          'rules' => rules(r.tag) > 0,
+                          'unused' =>
+                            r.transactionCount == 0 && rules(r.tag) == 0,
+                          _ => true
+                        })
+                    .toList();
+                int rank(Tag t) {
+                  final index = recent.indexWhere((v) => v.id == t.id);
+                  return index < 0 ? recent.length : index;
+                }
+
+                visible.sort((a, b) {
+                  if (a.tag.id == _highlight) return -1;
+                  if (b.tag.id == _highlight) return 1;
+                  final order = switch (_sort) {
+                    'count' => b.transactionCount.compareTo(a.transactionCount),
+                    'recent' => rank(a.tag).compareTo(rank(b.tag)),
+                    'name' => a.tag.name.compareTo(b.tag.name),
+                    _ => pinned(a.tag) == pinned(b.tag)
+                        ? a.tag.sortOrder.compareTo(b.tag.sortOrder)
+                        : pinned(a.tag)
+                            ? -1
+                            : 1
+                  };
+                  return order != 0 ? order : a.tag.id.compareTo(b.tag.id);
+                });
+                if (visible.isEmpty)
+                  return Center(child: BeeEmptyState(title: l.tagNoMatch));
+                final canSort = _sort == 'custom' &&
+                    _filter == 'all' &&
+                    text.isEmpty &&
+                    !_busy;
+                return ReorderableListView.builder(
+                    key: const PageStorageKey('tag-management-list'),
+                    scrollController: _scroll,
+                    buildDefaultDragHandles: false,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    itemCount: visible.length,
+                    onReorder: (a, b) {
+                      if (!canSort) return;
+                      if (b > a) b--;
+                      if (a == b ||
+                          pinned(visible[a].tag) != pinned(visible[b].tag))
+                        return;
+                      visible.insert(b, visible.removeAt(a));
+                      setState(() => _highlight = null);
+                      _run(() async {
+                        final session =
+                            await ref.read(tagSessionProvider.future);
+                        if (!session.valid)
+                          throw StateError('Cloud upgrade required');
+                        await ref.read(repositoryProvider).updateTagSortOrders([
+                          for (final e in visible.indexed)
+                            (id: e.$2.tag.id, sortOrder: e.$1)
+                        ]);
+                        if (mounted) {
+                          _refresh();
+                          _sync();
+                        }
+                      }, l.tagChanged);
                     },
-                    onDelete: (id) {
-                      final tag = item(id);
-                      if (tag != null) _delete(tag);
+                    itemBuilder: (_, index) {
+                      final row = visible[index], tag = row.tag;
+                      final item = ListTile(
+                          key: ValueKey(tag.id),
+                          contentPadding: const EdgeInsets.only(left: 8),
+                          selected: tag.id == _highlight,
+                          selectedTileColor:
+                              Theme.of(context).colorScheme.primaryContainer,
+                          leading: pinned(tag)
+                              ? Icon(Icons.star,
+                                  color: Theme.of(context).colorScheme.primary)
+                              : null,
+                          title: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: BeeTag(
+                                  tag: BeeTagData(
+                                      '${tag.id}',
+                                      tag.name,
+                                      tagDetailColor(
+                                          tag.color,
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .primary)),
+                                  compact: true)),
+                          subtitle: Text([
+                            l.tagTransactionCount(row.transactionCount),
+                            if (rules(tag) > 0) '${l.tagRules} ${rules(tag)}'
+                          ].join(' · ')),
+                          onTap: () => _open(tag),
+                          trailing: PopupMenuButton<String>(
+                              tooltip: '${l.commonMore} ${tag.name}',
+                              enabled: !_busy,
+                              onSelected: (action) =>
+                                  _act(action, tag, pinned(tag)),
+                              itemBuilder: (_) => [
+                                    for (final e in {
+                                      'pin':
+                                          pinned(tag) ? l.tagUnpin : l.tagPin,
+                                      'edit': l.commonEdit,
+                                      if (rows.length > 1) 'merge': l.tagMerge,
+                                      'delete': l.commonDelete
+                                    }.entries)
+                                      PopupMenuItem(
+                                          value: e.key, child: Text(e.value))
+                                  ]));
+                      return ReorderableDelayedDragStartListener(
+                          key: ValueKey('tag-${tag.id}'),
+                          index: index,
+                          enabled: canSort,
+                          child: item);
                     });
               })),
     ]));

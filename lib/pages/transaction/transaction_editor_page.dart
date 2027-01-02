@@ -388,11 +388,9 @@ class _TransactionEditorPageState extends ConsumerState<TransactionEditorPage> {
       _cardLedgerId = ledgerId;
       _cardInitialAccountId = accountId;
       _cardCategory = null;
-      _cardDirty = false;
-      _cardReset = true;
-      _cardInitialDate = DateTime.now();
+      // Keep the same State so the amount, date, note and attachments
+      // survive. The editor has already confirmed incompatible tags.
       _retryTransactionId = null;
-      _cardEditorKey = GlobalKey<AmountEditorSheetState>();
     });
   }
 

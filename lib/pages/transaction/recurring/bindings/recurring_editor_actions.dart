@@ -280,9 +280,28 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
     );
 
     if (selected != null && mounted && selected != _selectedLedgerId) {
+      final before = _selectedLedgerId;
+      final options = before == null
+          ? <Tag>[]
+          : await ref.read(tagsForLedgerProvider(before).future);
+      final available = await ref.read(tagsForLedgerProvider(selected).future);
+      if (!mounted) return;
+      final chosen = _selectedTags(options);
+      final valid = available.map((t) => t.id).toSet();
+      final lost = chosen.where((t) => !valid.contains(t.id));
+      if (lost.isNotEmpty) {
+        final l = AppLocalizations.of(context);
+        if (!await showBeeConfirm(context,
+                title: l.tagSwitch,
+                message: lost.map((t) => t.name).join(' · '),
+                confirmLabel: l.commonConfirm,
+                cancelLabel: l.commonCancel,
+                danger: true) ||
+            !mounted) return;
+      }
       setState(() {
         _selectedLedgerId = selected;
-        _tagIds = {};
+        _tagIds = chosen.map((t) => t.id).where(valid.contains).toSet();
       });
       await _loadLedgerCurrency();
     }
@@ -299,17 +318,11 @@ mixin _RecurringEditorActions on ConsumerState<RecurringEditorControls> {
 
   Future<void> _selectTags(List<Tag> options) async {
     final ledgerId = _selectedLedgerId;
-    final color = Theme.of(context).colorScheme.primary;
-    final chosen = await showRecurringTagPicker(
-      context,
-      tags: [
-        for (final tag in options)
-          BeeTagData('${tag.id}', tag.name, tagDetailColor(tag.color, color)),
-      ],
-      selected: _selectedTags(options).map((tag) => '${tag.id}').toSet(),
-    );
+    final chosen = await TagSelector.show(context,
+        ledgerId: ledgerId,
+        selectedTagIds: _selectedTags(options).map((t) => t.id).toList());
     if (chosen != null && mounted && ledgerId == _selectedLedgerId) {
-      setState(() => _tagIds = chosen.map(int.parse).toSet());
+      setState(() => _tagIds = chosen.toSet());
     }
   }
 

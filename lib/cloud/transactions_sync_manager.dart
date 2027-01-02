@@ -348,17 +348,32 @@ class TransactionsSyncManager implements SyncService {
               communityIconId: category.communityIconId);
         }
       }
-      final tagIds = {
-        for (final tag in await repo.getAllTags()) tag.name: tag.id
+      final existingTags = await repo.getAllTags();
+      final tagIds = {for (final t in existingTags) t.name: t.id};
+      final existingByKey = {
+        for (final t in existingTags)
+          if (t.syncId != null) t.syncId: t
       };
-      final tagColors = {for (final tag in data.tags) tag.name: tag.color};
-      final tagNames = {
-        ...tagColors.keys,
+      for (final tag in data.tags) {
+        if (tag.syncId != null) {
+          final same = existingByKey[tag.syncId];
+          if (same != null) {
+            tagIds[tag.name] = same.id;
+            continue;
+          }
+          if (tagIds.containsKey(tag.name))
+            throw const FormatException('Conflicting tag identity');
+        }
+        tagIds[tag.name] ??= await repo.createTag(
+            name: tag.name,
+            color: tag.color,
+            sortOrder: tag.sortOrder,
+            syncId: tag.syncId);
+      }
+      for (final name in {
         for (final tx in data.transactions) ...?tx.tagNames
-      };
-      for (final name in tagNames) {
-        tagIds[name] ??=
-            await repo.createTag(name: name, color: tagColors[name]);
+      }) {
+        tagIds[name] ??= await repo.createTag(name: name);
       }
       final auto = await repo.getLatestAutoRates(base);
       final overrides = await repo.getOverrides(base);
@@ -898,20 +913,22 @@ class TransactionsSyncManager implements SyncService {
   /// 从 JSON payload 计算内容指纹
   String _contentFingerprintFromMap(Map<String, dynamic> payload) {
     final items = (payload['items'] as List).cast<Map<String, dynamic>>();
-    final canon = items
-        .map((it) {
-          // 标签：排序后拼接，确保顺序一致
-          final tags = (it['tags'] as String?) ?? '';
-          final sortedTags = tags.isNotEmpty
+    final canon = items.map((it) {
+      // 标签：排序后拼接，确保顺序一致
+      final tags = (it['tags'] as String?) ?? '';
+      final explicit = it['tagIds'] ?? it['tagNames'];
+      final sortedTags = explicit is List
+          ? jsonEncode(explicit.cast<String>().toList()..sort())
+          : tags.isNotEmpty
               ? (tags.split(',')..sort()).join(',')
               : '';
-          // 账户：区分转账和普通交易
-          final accountName = it['accountName'] as String? ?? '';
-          final fromAccountName = it['fromAccountName'] as String? ?? '';
-          final toAccountName = it['toAccountName'] as String? ?? '';
-          // 转账交易不依赖分类，忽略 categoryName/categoryKind 避免跨设备分类缺失导致指纹不一致
-          final type = it['type'] as String? ?? '';
-          final isTransfer = type == 'transfer';
+      // 账户：区分转账和普通交易
+      final accountName = it['accountName'] as String? ?? '';
+      final fromAccountName = it['fromAccountName'] as String? ?? '';
+      final toAccountName = it['toAccountName'] as String? ?? '';
+      // 转账交易不依赖分类，忽略 categoryName/categoryKind 避免跨设备分类缺失导致指纹不一致
+      final type = it['type'] as String? ?? '';
+      final isTransfer = type == 'transfer';
 
           return {
             'happenedAt': it['happenedAt'] as String? ?? '',
@@ -943,9 +960,16 @@ class TransactionsSyncManager implements SyncService {
       if (c5 != 0) return c5;
       return (a['note'] as String).compareTo(b['note'] as String);
     });
-    final bytes = utf8.encode(jsonEncode(canon));
+    final dictionary = (payload['tags'] as List? ?? const [])
+        .map((t) =>
+            jsonEncode([t['syncId'], t['name'], t['color'], t['sortOrder']]))
+        .toList()
+      ..sort();
+    final bytes = utf8
+        .encode(jsonEncode(dictionary.isEmpty ? canon : [canon, dictionary]));
     final fp = sha256.convert(bytes).toString();
-    logger.debug('Fingerprint', '交易数: ${canon.length}, 指纹: ${fp.substring(0, 16)}...');
+    logger.debug(
+        'Fingerprint', '交易数: ${canon.length}, 指纹: ${fp.substring(0, 16)}...');
     return fp;
   }
 
@@ -1423,20 +1447,22 @@ class _TransactionSerializer implements fcs.DataSerializer<int> {
   /// 从 payload 计算内容指纹（Serializer 版本）
   String _contentFingerprintFromMap(Map<String, dynamic> payload) {
     final items = (payload['items'] as List).cast<Map<String, dynamic>>();
-    final canon = items
-        .map((it) {
-          // 标签：排序后拼接，确保顺序一致
-          final tags = (it['tags'] as String?) ?? '';
-          final sortedTags = tags.isNotEmpty
+    final canon = items.map((it) {
+      // 标签：排序后拼接，确保顺序一致
+      final tags = (it['tags'] as String?) ?? '';
+      final explicit = it['tagIds'] ?? it['tagNames'];
+      final sortedTags = explicit is List
+          ? jsonEncode(explicit.cast<String>().toList()..sort())
+          : tags.isNotEmpty
               ? (tags.split(',')..sort()).join(',')
               : '';
-          // 账户：区分转账和普通交易
-          final accountName = it['accountName'] as String? ?? '';
-          final fromAccountName = it['fromAccountName'] as String? ?? '';
-          final toAccountName = it['toAccountName'] as String? ?? '';
-          // 转账交易不依赖分类，忽略 categoryName/categoryKind 避免跨设备分类缺失导致指纹不一致
-          final type = it['type'] as String? ?? '';
-          final isTransfer = type == 'transfer';
+      // 账户：区分转账和普通交易
+      final accountName = it['accountName'] as String? ?? '';
+      final fromAccountName = it['fromAccountName'] as String? ?? '';
+      final toAccountName = it['toAccountName'] as String? ?? '';
+      // 转账交易不依赖分类，忽略 categoryName/categoryKind 避免跨设备分类缺失导致指纹不一致
+      final type = it['type'] as String? ?? '';
+      final isTransfer = type == 'transfer';
 
           return {
             'happenedAt': it['happenedAt'] as String? ?? '',
@@ -1468,9 +1494,16 @@ class _TransactionSerializer implements fcs.DataSerializer<int> {
       if (c5 != 0) return c5;
       return (a['note'] as String).compareTo(b['note'] as String);
     });
-    final bytes = utf8.encode(jsonEncode(canon));
+    final dictionary = (payload['tags'] as List? ?? const [])
+        .map((t) =>
+            jsonEncode([t['syncId'], t['name'], t['color'], t['sortOrder']]))
+        .toList()
+      ..sort();
+    final bytes = utf8
+        .encode(jsonEncode(dictionary.isEmpty ? canon : [canon, dictionary]));
     final fp = sha256.convert(bytes).toString();
-    logger.debug('Fingerprint-Serializer', '交易数: ${canon.length}, 指纹: ${fp.substring(0, 16)}...');
+    logger.debug('Fingerprint-Serializer',
+        '交易数: ${canon.length}, 指纹: ${fp.substring(0, 16)}...');
     return fp;
   }
 }

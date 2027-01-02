@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 
@@ -7,7 +8,8 @@ class DuplicateTagName implements Exception {}
 Future<Tag> saveTagDraft(BaseRepository repository,
     {required String name, required String color, Tag? existing}) async {
   final trimmed = name.trim();
-  if (trimmed.isEmpty) {
+  if (trimmed.isEmpty ||
+      (trimmed.characters.length > 20 && trimmed != existing?.name)) {
     throw ArgumentError.value(name, 'name');
   }
   if (await repository.isTagNameDuplicate(

@@ -1,13 +1,73 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
+
+enum TagBatchAction { append, remove, replace, clear }
+
+class TagBatchPlan {
+  TagBatchPlan(this.action, Map<int, Set<int>> snapshot, Set<int> selected)
+      : before = {
+          for (final row in snapshot.entries)
+            row.key: Set<int>.unmodifiable(row.value)
+        } {
+    if (action != TagBatchAction.clear && selected.isEmpty) return;
+    for (final row in before.entries) {
+      final old = row.value;
+      final next = switch (action) {
+        TagBatchAction.append => old.union(selected),
+        TagBatchAction.remove => old.difference(selected),
+        TagBatchAction.replace => {...selected},
+        TagBatchAction.clear => <int>{},
+      };
+      if (setEquals(old, next)) continue;
+      added += next.difference(old).length;
+      removed += old.difference(next).length;
+      changes[row.key] = next;
+    }
+  }
+  final TagBatchAction action;
+  final Map<int, Set<int>> before;
+  final changes = <int, Set<int>>{};
+  int added = 0, removed = 0;
+}
 
 /// Financial values and relationships are deliberately absent from these writes.
 /// The UI owns confirmation and selection; the binding rechecks scope at commit.
 class TransactionBatchBinding {
   const TransactionBatchBinding(this.repository);
   final BaseRepository repository;
+
+  Future<int> applyTags(int ledgerId, TagBatchPlan plan) async {
+    final repo = repository;
+    if (plan.changes.isEmpty) return 0;
+    Future<int> run() async {
+      final current =
+          await repo.getTagsForTransactions(plan.before.keys.toList());
+      for (final row in plan.before.entries) {
+        if (!setEquals(row.value,
+            (current[row.key] ?? const <Tag>[]).map((t) => t.id).toSet())) {
+          throw StateError('Tag preview has changed');
+        }
+      }
+      return _edit(
+          ledgerId: ledgerId,
+          transactionIds: plan.changes.keys,
+          update: (tx) {
+            final ids = plan.changes[tx.id]!.toList();
+            if (repo is LocalRepository)
+              return repo.updateTransactionTags(
+                  transactionId: tx.id,
+                  tagIds: ids,
+                  operation: plan.action.name);
+            return repo.updateTransactionTags(
+                transactionId: tx.id, tagIds: ids);
+          });
+    }
+
+    return repo is LocalRepository ? repo.db.transaction(run) : run();
+  }
 
   Future<int> replaceTags(
       {required int ledgerId,

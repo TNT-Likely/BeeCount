@@ -108,7 +108,10 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
                             label: l.tagNameLabel,
                             hint: l.tagNameHint,
                             controller: _name,
-                            maxLength: _maxNameLength,
+                            maxLength:
+                                (widget.tag?.name.characters.length ?? 0) > 20
+                                    ? widget.tag!.name.characters.length
+                                    : _maxNameLength,
                             onChanged: (_) => setState(() {}),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty

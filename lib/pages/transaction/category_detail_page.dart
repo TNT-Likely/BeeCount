@@ -28,6 +28,7 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
   const CategoryDetailPage(
       {super.key,
       required this.categoryId,
+      this.tagId,
       required this.categoryName,
       this.startDate,
       this.endDate,
@@ -35,6 +36,7 @@ class CategoryDetailPage extends ConsumerStatefulWidget {
       this.directOnly = false,
       this.allLedgers = false});
   final int categoryId;
+  final int? tagId;
   final String categoryName;
   final DateTime? startDate, endDate;
   final String? periodLabel;
@@ -56,6 +58,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     if (_data != null &&
         _data!.ledgerId == ledgerId &&
         _data!.categoryId == widget.categoryId &&
+        _data!.tagId == widget.tagId &&
         _data!.initialDirectOnly == widget.directOnly &&
         _data!.initialStart == widget.startDate &&
         _data!.initialEnd == widget.endDate) {
@@ -66,6 +69,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
     _data = CategoryDetailController(
         repository: ref.read(repositoryProvider),
         categoryId: widget.categoryId,
+        tagId: widget.tagId,
         ledgerId: ledgerId,
         summaryLedgerId: summaryLedgerId,
         initialDirectOnly: widget.directOnly,
@@ -133,7 +137,9 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         context,
         MaterialPageRoute<void>(
             builder: (_) => TransactionEditorPage(
-                initialKind: category.kind, initialCategoryId: category.id)));
+                initialKind: category.kind,
+                initialCategoryId: category.id,
+                initialTagIds: widget.tagId == null ? null : [widget.tagId!])));
     if (mounted) await c.refreshResources();
   }
 
@@ -144,6 +150,7 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
         MaterialPageRoute<void>(
             builder: (_) => CategoryDetailPage(
                 categoryId: child.id,
+                tagId: widget.tagId,
                 categoryName: CategoryUtils.getDisplayName(child.name, context,
                     kind: child.kind),
                 allLedgers: widget.allLedgers,

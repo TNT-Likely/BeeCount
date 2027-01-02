@@ -59,11 +59,14 @@ class ImportCategory {
 /// 导入标签数据
 class ImportTag {
   final String name;
-  final String? color;
+  final String? color, syncId;
+  final int sortOrder;
 
   const ImportTag({
     required this.name,
     this.color,
+    this.syncId,
+    this.sortOrder = 0,
   });
 }
 
@@ -414,7 +417,11 @@ class DataImportService {
       // 阶段的日志被淹没,用户感知"日志不全"。
       for (final tag in tags) {
         if (!tagNameToId.containsKey(tag.name)) {
-          final id = await repo.createTag(name: tag.name, color: tag.color);
+          final id = await repo.createTag(
+              name: tag.name,
+              color: tag.color,
+              sortOrder: tag.sortOrder,
+              syncId: tag.syncId);
           tagNameToId[tag.name] = id;
           created++;
         } else if (tag.color != null) {
