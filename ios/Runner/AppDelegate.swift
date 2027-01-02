@@ -227,6 +227,7 @@ import UserNotifications
 @available(iOS 13.0, *)
 @objc class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
+  private var launchShortcut: UIApplicationShortcutItem?
 
   func scene(
     _ scene: UIScene,
@@ -258,6 +259,7 @@ import UserNotifications
       self.window?.makeKeyAndVisible()
     }
 
+    launchShortcut = connectionOptions.shortcutItem
     if !connectionOptions.urlContexts.isEmpty {
       forwardOpenURLContexts(connectionOptions.urlContexts, to: appDelegate)
     }
@@ -272,6 +274,27 @@ import UserNotifications
 
   func sceneDidBecomeActive(_ scene: UIScene) {
     (UIApplication.shared.delegate as? AppDelegate)?.clearNotificationBadge()
+    if let item = launchShortcut {
+      launchShortcut = nil
+      _ = forwardShortcut(item)
+    }
+  }
+
+  func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    completionHandler(forwardShortcut(shortcutItem))
+  }
+
+  private func forwardShortcut(_ item: UIApplicationShortcutItem) -> Bool {
+    // quick_actions_ios 通过 FlutterAppDelegate 接收事件，不会回调 UIKit 的完成闭包。
+    let app = UIApplication.shared
+    let dispatched: Void? = app.delegate?.application?(
+      app, performActionFor: item, completionHandler: { _ in }
+    )
+    return dispatched != nil
   }
 
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
