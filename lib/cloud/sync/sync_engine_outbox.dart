@@ -246,6 +246,24 @@ extension _SyncEngineOutbox on SyncEngine {
         } else if (item.status == 'conflict') {
           conflicts++;
         }
+        if (item.status != 'accepted' &&
+            item.reason?.startsWith('tag_') == true) {
+          final user = tagScope(provider), sent = outgoing[i];
+          final payload = sent['payload'] as Map<String, dynamic>?;
+          if (user != null &&
+              sent['entity_type'] == 'transaction' &&
+              payload?['tagIds'] != null) {
+            await db.tagTask(user, sent['operation_id'] as String, {
+              'action': 'conflict',
+              'ledger': sent['ledger_id'],
+              'transaction': sent['entity_sync_id'],
+              'ids': payload!['tagIds'],
+              'names': payload['tags'],
+              'reason': item.reason,
+              'winner': item.winner?.payload?['tagIds'],
+            });
+          }
+        }
         if (item.status != 'accepted' && item.winner == null) {
           rejected++;
           continue;

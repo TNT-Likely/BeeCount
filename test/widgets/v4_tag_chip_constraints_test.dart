@@ -5,6 +5,38 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
+    testWidgets('管理行文字在标签实际底色上可读 $brightness', (t) async {
+      const palette = [
+        Colors.black,
+        Colors.white,
+        Color(0xffffc107),
+        Color(0xff00e676),
+        Color(0xffff5722),
+        Color(0xff009688)
+      ];
+      final theme = beeTheme(brightness: brightness);
+      final surface = BeeCardTheme.ofTheme(theme).surface;
+      await t.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+              body: Column(children: [
+            for (var i = 0; i < palette.length; i++)
+              BeeTag.library(
+                  tag: BeeTagData('$i', '标签$i', palette[i]), surface: surface)
+          ]))));
+      for (var i = 0; i < palette.length; i++) {
+        final name = find.text('标签$i');
+        final ink = t.widget<Text>(name).style!.color!;
+        final pill = t.widget<Container>(find.ancestor(
+            of: name, matching: find.byKey(const ValueKey('bee-tag-pill'))));
+        final tint = (pill.decoration as BoxDecoration).color!;
+        final bg = Color.alphaBlend(tint, surface).computeLuminance();
+        final fg = ink.computeLuminance();
+        final ratio = (fg + .05) / (bg + .05);
+        expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5),
+            reason: '标签$i');
+      }
+    });
     for (final scale in [1.0, 1.4]) {
       for (final name in [
         'An exceptionally long English tag name',

@@ -34,11 +34,13 @@ class BeeSearchField extends StatefulWidget {
       required this.onChanged,
       this.controller,
       this.clearLabel,
+      this.fillColor,
       this.enabled = true,
       this.autofocus = false,
       this.onSubmitted});
   final String hint;
   final String? clearLabel;
+  final Color? fillColor;
   final bool enabled, autofocus;
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -74,7 +76,7 @@ class _BeeSearchFieldState extends State<BeeSearchField> {
                   decoration: InputDecoration(
                       hintText: widget.hint,
                       filled: true,
-                      fillColor: BeeCardTheme.of(context).soft,
+                      fillColor: widget.fillColor ?? BeeCardTheme.of(context).soft,
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12),
                       enabledBorder: OutlineInputBorder(

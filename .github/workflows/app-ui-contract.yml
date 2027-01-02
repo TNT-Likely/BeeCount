@@ -1,0 +1,43 @@
+name: App UI 契约
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'packages/beecount_ui/**'
+      - 'packages/beecount_business_ui/**'
+      - 'tool/design/**'
+      - 'tool/v4/**'
+      - 'test/presentation/app_ui_contract_test.dart'
+      - 'pubspec.*'
+      - '.github/workflows/app-ui-contract.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ui-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: 校验契约、组件覆盖和存量变更
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 tool/design/check_contracts.py --base-ref "$BASE_SHA"
+          python3 tool/v4/verify_component_coverage.py
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.3'
+          cache: true
+      - run: flutter pub get
+      - run: dart tool/design/check_app_ui.dart
+      - run: flutter test --no-pub test/presentation/app_ui_contract_test.dart

@@ -15,6 +15,7 @@ import '../../services/billing/post_processor.dart';
 import '../../utils/category_utils.dart';
 import '../shared/selectors/category_selector_dialog.dart';
 import '../tag/widgets/tag_selector.dart';
+import '../tag/manage/bindings/tag_session.dart';
 import '../../data/repositories/local/local_repository.dart';
 import 'transaction_move.dart';
 
@@ -65,10 +66,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _filters() async {
     if (_writing) return;
-    FocusManager.instance.primaryFocus?.unfocus();
     final c = _data!;
-    final filter = await showDialog<TransactionSearchFilter>(
-        context: context,
+    final filter = await showBeeDialogRoute<TransactionSearchFilter>(context,
         builder: (_) => TransactionSearchFilterDialog(
             initial: c.filter,
             accounts: c.accounts,
@@ -116,9 +115,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final c = _data!,
         ids = _data!.selected.toList(),
         l = AppLocalizations.of(context);
-    FocusManager.instance.primaryFocus?.unfocus();
-    final note = await showDialog<String>(
-        context: context, builder: (_) => _BatchNoteDialog(count: ids.length));
+    final note = await showBeeDialogRoute<String>(context,
+        builder: (_) => _BatchNoteDialog(count: ids.length));
     if (!mounted || !identical(c, _data) || note == null) return;
     await _write(
         () => TransactionBatchBinding(ref.read(repositoryProvider))
@@ -163,20 +161,119 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final c = _data!,
         ids = _data!.selected.toList(),
         l = AppLocalizations.of(context);
-    final initial = ids.isEmpty
-        ? <int>{}
-        : (c.tags[ids.first] ?? []).map((t) => t.id).toSet();
-    for (final id in ids.skip(1)) {
-      initial.retainAll((c.tags[id] ?? []).map((t) => t.id));
+    if (!(await ref.read(tagSessionProvider.future)).canEdit) {
+      if (mounted) showBeeToast(context, l.tagUpgrade);
+      return;
     }
-    final tags =
-        await TagSelector.show(context, selectedTagIds: initial.toList());
-    if (!mounted || !identical(c, _data) || tags == null) return;
+    if (!mounted || c != _data) return;
+    final old = {
+      for (final id in ids) id: (c.tags[id] ?? []).map((t) => t.id).toSet()
+    };
+    final used = old.values.expand((v) => v).toSet();
+    final names = {
+      for (final t in [...c.availableTags, ...c.tags.values.expand((r) => r)])
+        t.id: t.name
+    };
+    final labels = {
+      TagBatchAction.append: l.tagAppend,
+      TagBatchAction.remove: l.tagRemove,
+      TagBatchAction.replace: l.tagReplace,
+      TagBatchAction.clear: l.tagClearAll
+    };
+    var mode = TagBatchAction.append;
+    var selected = <int>{};
+    String describe(Set<int> ids) => ids.isEmpty
+        ? l.tagUntagged
+        : ids.map((id) => names[id] ?? '—').join(' · ');
+    final result = await showBeeSheet<TagBatchPlan>(
+      context,
+      title: l.tagSelectTitle,
+      child: StatefulBuilder(builder: (ctx, update) {
+        final draft = TagBatchPlan(mode, old, selected);
+        final summary =
+            '${l.tagTransactionCount(draft.changes.length)}   +${draft.added}   −${draft.removed}';
+        Future<void> chooseTags() async {
+          final remove = mode == TagBatchAction.remove;
+          final chosen = await TagSelector.show(ctx,
+              ledgerId: c.ledgerId,
+              selectedTagIds: selected.toList(),
+              allowed: remove ? used : null,
+              allowCreate: !remove);
+          if (!ctx.mounted || chosen == null) return;
+          await c.refresh();
+          if (!ctx.mounted) return;
+          update(() {
+            names.addAll({for (final t in c.availableTags) t.id: t.name});
+            selected = chosen.toSet();
+          });
+        }
+
+        Future<void> confirm() async {
+          if (draft.removed > 0 &&
+              !await showBeeConfirm(ctx,
+                  title: labels[mode]!,
+                  message: summary,
+                  confirmLabel: l.commonConfirm,
+                  cancelLabel: l.commonCancel,
+                  danger: true)) {
+            return;
+          }
+          if (ctx.mounted) Navigator.pop(ctx, draft);
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                Wrap(spacing: 6, children: [
+                  for (final option in labels.entries)
+                    BeeChoiceChip(
+                      compact: true,
+                      label: option.value,
+                      selected: mode == option.key,
+                      onSelected: (_) {
+                        if (mode == option.key) return;
+                        update(() {
+                          mode = option.key;
+                          selected = {};
+                        });
+                      },
+                    ),
+                ]),
+                if (mode != TagBatchAction.clear)
+                  BeeMenuRow(
+                    title: selected.isEmpty
+                        ? l.tagSelectTitle
+                        : describe(selected),
+                    onTap: chooseTags,
+                  ),
+                BeeSectionLabel(summary),
+                for (final row in c.results
+                    .where((r) => draft.changes.containsKey(r.t.id)))
+                  BeeMenuRow(
+                    title:
+                        '${row.t.happenedAt.toLocal().toString().split(" ").first}  ${row.t.note ?? row.category?.name ?? ""}  ${row.t.amount}',
+                    subtitle:
+                        '${describe(old[row.t.id]!)} → ${describe(draft.changes[row.t.id]!)}',
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            BeeButton(
+                label: labels[mode]!,
+                onPressed: draft.changes.isEmpty ? null : confirm),
+          ],
+        );
+      }),
+    );
+    if (!mounted || c != _data || result == null) return;
     await _write(
-        () => TransactionBatchBinding(ref.read(repositoryProvider)).replaceTags(
-            ledgerId: c.ledgerId, transactionIds: ids, tagIds: tags),
+        () => TransactionBatchBinding(ref.read(repositoryProvider))
+            .applyTags(c.ledgerId, result),
         (_) => l.v4SearchTagsSaved,
-        (error) => '${l.commonError}: $error');
+        (_) => l.tagChanged);
   }
 
   Future<void> _move() async {
@@ -319,7 +416,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 body: Column(children: [
                   BeePageHeader(
                       title: c.batch ? l.searchBatchMode : l.v4SearchTitle,
-                      leading: BackButton(
+                      leading: BeeIconButton(
+                          label: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          icon: const BeeLineIcon('ChevronLeft', size: 21),
                           onPressed: _writing
                               ? null
                               : () {
@@ -417,19 +517,22 @@ class _BatchNoteState extends State<_BatchNoteDialog> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l.searchBatchSetNoteMessage(widget.count)),
           const SizedBox(height: 16),
-          TextField(
+          BeeField(
+              label: l.searchBatchSetNoteHint,
+              showLabel: false,
               controller: text,
               maxLines: 3,
               autofocus: true,
-              decoration: InputDecoration(hintText: l.searchBatchSetNoteHint)),
+              hint: l.searchBatchSetNoteHint),
         ]),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l.commonCancel)),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, text.text),
-              child: Text(l.commonConfirm))
+          BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(context)),
+          BeeButton(
+              label: l.commonConfirm,
+              onPressed: () => Navigator.pop(context, text.text))
         ]);
   }
 }

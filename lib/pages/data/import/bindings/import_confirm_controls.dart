@@ -6,6 +6,7 @@ import 'package:beecount_ui/beecount_ui.dart';
 import '../../../../data/db.dart' as schema;
 import '../../../../l10n/app_localizations.dart';
 import '../../../../services/import/csv_parser.dart';
+import '../../../../services/import/tag_csv.dart';
 import '../../../../utils/category_utils.dart';
 import '../../../../services/import/bill_parser.dart';
 import '../../../../services/import/parsers/generic_parser.dart';
@@ -681,7 +682,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       if (tagsIdx != null && tagsIdx < r.length) {
         final tagsStr = r[tagsIdx].toString().trim();
         if (tagsStr.isNotEmpty) {
-          for (final tagName in tagsStr.split(',')) {
+          for (final tagName in decodeCsvTags(tagsStr)) {
             final trimmed = tagName.trim();
             if (trimmed.isNotEmpty) uniqueTagNames.add(trimmed);
           }
@@ -876,11 +877,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       // 解析标签名称列表
       List<String>? tagNames;
       if (tagsStr != null && tagsStr.isNotEmpty) {
-        tagNames = tagsStr
-            .split(',')
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
+        tagNames = decodeCsvTags(tagsStr);
       }
 
       // 解析附件文件名列表

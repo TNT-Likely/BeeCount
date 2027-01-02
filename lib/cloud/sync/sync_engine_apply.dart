@@ -312,7 +312,8 @@ extension SyncEngineApplyExt on SyncEngine {
         nativeAmount: nativeValue,
       ));
       // 更新标签和附件(existing 路径)
-      await _syncTransactionTags(existingId, syncId, payload);
+      await _syncTransactionTags(existingId, syncId, payload,
+          sharedLedger: isEditorSharedLedger == true ? change.ledgerId : null);
       await _syncTransactionAttachments(existingId, payload, removedFiles);
       logger.debug('SyncEngine', 'pull: 更新交易 $syncId');
     } else {
@@ -345,7 +346,9 @@ extension SyncEngineApplyExt on SyncEngine {
       // 写回 cache,后续同 syncId 的 update change 能命中
       activePullCache?.putTransaction(syncId, id, createdByUserId);
       // 同步标签和附件(新插入路径 — existing 必空,跳过相关 SELECT/DELETE)
-      await _syncTransactionTags(id, syncId, payload, isNewlyInserted: true);
+      await _syncTransactionTags(id, syncId, payload,
+          isNewlyInserted: true,
+          sharedLedger: isEditorSharedLedger == true ? change.ledgerId : null);
       await _syncTransactionAttachments(id, payload, removedFiles,
           isNewlyInserted: true);
       logger.debug('SyncEngine', 'pull: 新增交易 $syncId');
@@ -684,15 +687,30 @@ extension SyncEngineApplyExt on SyncEngine {
     final syncId = change.entitySyncId;
 
     if (change.action == 'delete') {
+      final targetKey = change.payload?['mergeTargetId'] as String?;
+      if (targetKey != null) {
+        await db.customStatement(
+            'UPDATE OR IGNORE pending_tag_links SET tag_key=? WHERE tag_key=?',
+            [targetKey, syncId]);
+        final destination = await (db.select(db.tags)
+              ..where((t) => t.syncId.equals(targetKey)))
+            .getSingleOrNull();
+        if (destination != null)
+          await db.resolvePendingTag(targetKey, destination.id);
+      }
+      await db.customStatement(
+          'DELETE FROM pending_tag_links WHERE tag_key=?', [syncId]);
       final existing = await (db.select(db.tags)
             ..where((t) => t.syncId.equals(syncId)))
           .getSingleOrNull();
       if (existing != null) {
-        // 删除关联的 transactionTags
-        await (db.delete(db.transactionTags)
-              ..where((tt) => tt.tagId.equals(existing.id)))
-            .go();
-        await (db.delete(db.tags)..where((t) => t.id.equals(existing.id))).go();
+        final target = change.payload?['mergeTargetId'] as String?;
+        final to = target == null
+            ? null
+            : await (db.select(db.tags)..where((t) => t.syncId.equals(target)))
+                .getSingle();
+        await db.applyTagImpact(await db.tagImpact(existing.id, target: to?.id),
+            remote: true);
         logger.debug('SyncEngine', 'pull: 删除标签 $syncId');
       }
       return;
@@ -730,7 +748,9 @@ extension SyncEngineApplyExt on SyncEngine {
           .write(TagsCompanion(
         name: d.Value(name),
         color: d.Value(color),
-        sortOrder: d.Value(sortOrder),
+        sortOrder: payload['sortOrder'] == null
+            ? const d.Value.absent()
+            : d.Value(sortOrder),
       ));
       logger.debug('SyncEngine', 'pull: 更新标签 $syncId');
     } else {
@@ -746,6 +766,7 @@ extension SyncEngineApplyExt on SyncEngine {
       logger.debug('SyncEngine', 'pull: 新增标签 $syncId');
     }
 
+    await db.resolvePendingTag(syncId, localId);
     // 登记"已从 server 拉到本地"标记,见 [_applyAccountChange] 同款注释。
     await changeTracker.recordPulledFromServer(
       entityType: 'tag',
@@ -981,10 +1002,14 @@ extension SyncEngineApplyExt on SyncEngine {
     String txSyncId,
     Map<String, dynamic> payload, {
     bool isNewlyInserted = false,
+    String? sharedLedger,
   }) async {
     if (!payload.containsKey('tagIds') && !payload.containsKey('tags')) return;
     // 删除旧关联,按新 payload 重建(主表 + override)。新插入路径跳过 — 必空。
     if (!isNewlyInserted) {
+      await db.customStatement(
+          'DELETE FROM pending_tag_links WHERE transaction_id=?',
+          [transactionId]);
       await (db.delete(db.transactionTags)
             ..where((tt) => tt.transactionId.equals(transactionId)))
           .go();
@@ -1007,7 +1032,20 @@ extension SyncEngineApplyExt on SyncEngine {
     final linkedLocalIds = <int>{};
     final overrideSyncIds = <String>{};
 
-    if (tagIds.isNotEmpty) {
+    if (sharedLedger != null) {
+      // Owner IDs may be present in several mirrors or coincide with local IDs.
+      if (rawTagIds is List) {
+        overrideSyncIds.addAll(tagIds);
+      } else if (tagNamesFromStr.isNotEmpty) {
+        final shared = await (db.select(db.sharedLedgerTags)
+              ..where((t) => t.ledgerSyncId.equals(sharedLedger)))
+            .get();
+        for (final name in tagNamesFromStr) {
+          final matching = shared.where((t) => t.name == name);
+          if (matching.length == 1) overrideSyncIds.add(matching.single.syncId);
+        }
+      }
+    } else if (rawTagIds is List) {
       for (var i = 0; i < tagIds.length; i++) {
         final syncId = tagIds[i];
         // 优先查 LookupCache(pull 路径已 prime),消除 N+1 tag SELECT
@@ -1024,28 +1062,10 @@ extension SyncEngineApplyExt on SyncEngine {
           linkedLocalIds.add(tag.id);
           continue;
         }
-        // 主表 miss → 查 SharedLedgerTags(Editor 视角看 Owner 的 tx 引用 Owner 的 tag)
-        final shared = await (db.select(db.sharedLedgerTags)
-              ..where((t) => t.syncId.equals(syncId)))
-            .getSingleOrNull();
-        if (shared != null) {
-          overrideSyncIds.add(syncId);
-          continue;
-        }
-        // 都 miss → name fallback(老协议),建本地 tag
-        if (i < tagNamesFromStr.length) {
-          final name = tagNamesFromStr[i];
-          tag = await PullBlockField.tags
-              ._byName(db.select(db.tags)..where((t) => t.name.equals(name)));
-          if (tag != null && (tag.syncId ?? '').isEmpty) {
-            await (db.update(db.tags)..where((t) => t.id.equals(tag!.id)))
-                .write(TagsCompanion(syncId: d.Value(syncId)));
-          }
-          if (tag != null) {
-            activePullCache?.putTag(syncId, tag.id);
-            linkedLocalIds.add(tag.id);
-          }
-        }
+        // Explicit IDs cannot attach to unrelated tags with the same name.
+        await db.customStatement(
+            'INSERT OR IGNORE INTO pending_tag_links(transaction_id,tag_key) VALUES (?,?)',
+            [transactionId, syncId]);
       }
     } else {
       // 完全没 tagIds 的老 payload:按 name 查,没有就建个带 syncId 的新 tag

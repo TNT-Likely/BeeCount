@@ -16,6 +16,7 @@ class CategoryDetailController extends ChangeNotifier {
   CategoryDetailController(
       {required this.repository,
       required this.categoryId,
+      this.tagId,
       required this.ledgerId,
       int? summaryLedgerId,
       this.initialStart,
@@ -40,6 +41,7 @@ class CategoryDetailController extends ChangeNotifier {
     }
   }
   final BaseRepository repository;
+  final int? tagId;
   final int categoryId;
   final int? ledgerId;
   int? summaryLedgerId;
@@ -180,7 +182,11 @@ class CategoryDetailController extends ChangeNotifier {
     final generation = ++_generation;
     try {
       final scope = range;
+      final matching = tagId == null
+          ? null
+          : (await repository.getTransactionIdsByTag(tagId!)).toSet();
       final inRange = _all
+          .where((row) => matching == null || matching.contains(row.t.id))
           .where((r) =>
               (scope.start == null || !r.t.happenedAt.isBefore(scope.start!)) &&
               (scope.end == null || r.t.happenedAt.isBefore(scope.end!)))

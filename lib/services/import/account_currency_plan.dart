@@ -82,6 +82,7 @@ AccountCurrencyPlan planExternalAccountCurrencies(
       fromAccountName: resolve(tx.fromAccountName, code),
       toAccountName: resolve(tx.toAccountName, code),
       tagNames: tx.tagNames,
+      tagKeys: tx.tagKeys,
       attachments: tx.attachments,
       syncId: tx.syncId,
     );

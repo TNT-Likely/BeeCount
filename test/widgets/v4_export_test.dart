@@ -10,6 +10,7 @@ import 'package:beecount/pages/data/export_page.dart';
 import 'package:beecount/pages/shared/pickers/wheel_date_picker.dart';
 import 'package:beecount/services/export/transaction_csv_export.dart';
 import 'package:beecount/services/import/csv_parser.dart';
+import 'package:beecount/services/import/tag_csv.dart';
 import 'package:beecount/pages/data/export/bindings/export_platform.dart';
 import 'package:beecount/dev/component_gallery/bindings/export_preview.dart';
 import 'package:beecount/dev/component_gallery/export_sample.dart';
@@ -236,9 +237,13 @@ void main() {
       '',
       'Comma, quote " and\nnewline',
       '  2026-10-25 08:09:10  ',
-      'QA tag,one,QA tag two',
+      'beecount-tags:v1:["QA tag,one","QA tag two"]',
       'qa-a.png,qa-b.jpg'
     ]);
+    expect(decodeCsvTags(expense[10] as String), ['QA tag,one','QA tag two']);
+    expect(decodeCsvTags(' A, B , A '), ['A','B']);
+    expect(decodeCsvTags(encodeCsvTags(['beecount-tags:v1:[]','甲,乙'])),
+        ['beecount-tags:v1:[]','甲,乙']);
     final income = rows.singleWhere((row) => row[0] == l.exportTypeIncome);
     expect(income.sublist(1, 8),
         ['QA salary', '', '12.35', 'USD', 'QA USD account', '', '']);

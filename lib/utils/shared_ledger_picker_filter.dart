@@ -152,9 +152,8 @@ extension SharedLedgerPickerFilter on BeeDatabase {
     List<Tag> all,
     LedgerPickerContext? ctx,
   ) async {
-    if (ctx == null || !ctx.isEditorInShared || ctx.ledgerSyncId == null) {
-      return all;
-    }
+    if (ctx == null || !ctx.isEditorInShared) return all;
+    if (ctx.ledgerSyncId == null) return const [];
     final shared = await (select(sharedLedgerTags)
           ..where((t) => t.ledgerSyncId.equals(ctx.ledgerSyncId!)))
         .get();

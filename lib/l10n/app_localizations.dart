@@ -12363,7 +12363,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagTransactionCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} transactions'**
+  /// **'{count, plural, =1{1 transaction} other{{count} transactions}}'**
   String tagTransactionCount(int count);
 
   /// No description provided for @tagDetailTitle.
@@ -24071,6 +24071,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move down'**
   String get categorySortDown;
+
+  /// No description provided for @tagSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tags'**
+  String get tagSearchHint;
+
+  /// No description provided for @tagRuleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 rule} other{{count} rules}}'**
+  String tagRuleCount(int count);
+
+  /// No description provided for @tagPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get tagPinned;
+
+  /// No description provided for @tagPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin tag'**
+  String get tagPin;
+
+  /// No description provided for @tagUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get tagUnpin;
+
+  /// No description provided for @tagClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get tagClearSearch;
+
+  /// No description provided for @tagMatchAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any'**
+  String get tagMatchAny;
+
+  /// No description provided for @tagMatchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get tagMatchAll;
+
+  /// No description provided for @tagUntagged.
+  ///
+  /// In en, this message translates to:
+  /// **'Untagged'**
+  String get tagUntagged;
+
+  /// No description provided for @tagAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append'**
+  String get tagAppend;
+
+  /// No description provided for @tagRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get tagRemove;
+
+  /// No description provided for @tagReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace all'**
+  String get tagReplace;
+
+  /// No description provided for @tagClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear tags'**
+  String get tagClearAll;
+
+  /// No description provided for @tagChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags or links changed. Review again.'**
+  String get tagChanged;
+
+  /// No description provided for @tagUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Update BeeCount Cloud and sync first.'**
+  String get tagUpgrade;
+
+  /// No description provided for @tagMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge tags'**
+  String get tagMerge;
+
+  /// No description provided for @tagRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get tagRules;
+
+  /// No description provided for @tagUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Unused locally'**
+  String get tagUnused;
+
+  /// No description provided for @tagSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort tags'**
+  String get tagSortTitle;
+
+  /// No description provided for @tagSortAndPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort and pin'**
+  String get tagSortAndPin;
+
+  /// No description provided for @tagSortCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get tagSortCustom;
+
+  /// No description provided for @tagSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get tagSortName;
+
+  /// No description provided for @tagSortCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned tags first, then your custom order'**
+  String get tagSortCustomHint;
+
+  /// No description provided for @tagSortFrequentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Most used tags first'**
+  String get tagSortFrequentHint;
+
+  /// No description provided for @tagSortRecentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent tags from this ledger first'**
+  String get tagSortRecentHint;
+
+  /// No description provided for @tagSortNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort alphabetically'**
+  String get tagSortNameHint;
+
+  /// No description provided for @tagAdjustOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder tags'**
+  String get tagAdjustOrder;
+
+  /// No description provided for @tagManagePins.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage pinned tags'**
+  String get tagManagePins;
+
+  /// No description provided for @tagMergeInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into another tag'**
+  String get tagMergeInto;
+
+  /// No description provided for @tagCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom order'**
+  String get tagCustom;
+
+  /// No description provided for @tagFrequent.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage count'**
+  String get tagFrequent;
+
+  /// No description provided for @tagRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get tagRecent;
+
+  /// No description provided for @tagImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Affected ledgers and rules'**
+  String get tagImpact;
+
+  /// No description provided for @tagDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate links'**
+  String get tagDuplicates;
+
+  /// No description provided for @tagPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Review pending'**
+  String get tagPending;
+
+  /// No description provided for @tagRetryOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify all links. Review the saved request when online.'**
+  String get tagRetryOnline;
+
+  /// No description provided for @tagKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing'**
+  String get tagKeep;
+
+  /// No description provided for @tagPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes'**
+  String get tagPreview;
+
+  /// No description provided for @tagPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get tagPaused;
+
+  /// No description provided for @tagActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get tagActive;
+
+  /// No description provided for @tagLocalData.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get tagLocalData;
+
+  /// No description provided for @tagRemoveLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes tag links from transactions and rules. The transactions and rules remain.'**
+  String get tagRemoveLinks;
+
+  /// No description provided for @tagSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching ledgers removes these tags'**
+  String get tagSwitch;
+
+  /// No description provided for @tagPickLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to a ledger you own'**
+  String get tagPickLedger;
+
+  /// No description provided for @tagNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching tags'**
+  String get tagNoMatch;
+
+  /// No description provided for @tagServerData.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get tagServerData;
+
+  /// No description provided for @tagKeepCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Use cloud version'**
+  String get tagKeepCloud;
+
+  /// No description provided for @tagPendingOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Order saved locally. Sync pending.'**
+  String get tagPendingOrder;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

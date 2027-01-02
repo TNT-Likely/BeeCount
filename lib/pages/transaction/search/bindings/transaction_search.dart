@@ -15,6 +15,8 @@ typedef SearchTransaction = ({
 
 enum SearchAmountBasis { original, ledger }
 
+enum TagMatch { any, all, untagged }
+
 @immutable
 class TransactionSearchFilter {
   const TransactionSearchFilter(
@@ -22,6 +24,8 @@ class TransactionSearchFilter {
       this.directOnly = false,
       this.accountId,
       this.tagId,
+      this.tagIds = const {},
+      this.tagMatch = TagMatch.any,
       this.kind,
       this.minimum,
       this.maximum,
@@ -31,6 +35,18 @@ class TransactionSearchFilter {
   final Category? category;
   final bool directOnly;
   final int? accountId, tagId;
+  final Set<int> tagIds;
+  final TagMatch tagMatch;
+  Set<int> get requestedTags => {...tagIds, if (tagId != null) tagId!};
+  bool matchesTags(Iterable<int> actual) {
+    if (tagMatch == TagMatch.untagged) return actual.isEmpty;
+    final wanted = requestedTags;
+    if (wanted.isEmpty) return true;
+    return tagMatch == TagMatch.all
+        ? actual.toSet().containsAll(wanted)
+        : actual.any(wanted.contains);
+  }
+
   final String? kind;
   final double? minimum, maximum;
   final DateTime? start, end;
@@ -39,6 +55,8 @@ class TransactionSearchFilter {
       category == null &&
       accountId == null &&
       tagId == null &&
+      tagIds.isEmpty &&
+      tagMatch != TagMatch.untagged &&
       kind == null &&
       minimum == null &&
       maximum == null &&
@@ -119,9 +137,16 @@ class TransactionSearchController extends ChangeNotifier {
     try {
       final ids = rows.map((r) => r.t.id).toList();
       final rowTags = await repository.getTagsForTransactions(ids);
+      final repo = repository;
+      var options = await repo.getAllTags();
+      if (repo is LocalRepository) {
+        options = await repo.db.filterTagsForLedger(
+            options, await repo.db.loadLedgerPickerContext(ledgerId));
+      }
       final counts = await repository.getAttachmentCountsForTransactions(ids);
       if (_disposed || generation != _generation) return;
       tags = rowTags;
+      availableTags = options;
       attachments = counts;
       loading = false;
       error = null;
@@ -225,8 +250,8 @@ class TransactionSearchController extends ChangeNotifier {
                 row.toAccount?.id != f.accountId) {
               return false;
             }
-            if (f.tagId != null &&
-                !(tags[t.id]?.any((tag) => tag.id == f.tagId) ?? false)) {
+            if (!f.matchesTags(
+                (tags[t.id] ?? const <Tag>[]).map((tag) => tag.id))) {
               return false;
             }
             if (f.kind != null && t.type != f.kind) return false;

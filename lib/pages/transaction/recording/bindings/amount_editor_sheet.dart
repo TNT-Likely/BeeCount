@@ -457,6 +457,15 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
   @override
   void didUpdateWidget(covariant AmountEditorSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.ledgerId != widget.ledgerId) {
+      _selectedAccountId = widget.initialAccountId;
+      _selectedAccountCurrency = null;
+      _accountChoiceTouched = false;
+      _rateManuallySet = false;
+      _rateStr = null;
+      _rateFetchAttemptedFor = null;
+      if (_selectedAccountId != null) _loadAccountCurrency(_selectedAccountId!);
+    }
     if (widget.transactionKind == 'transfer' &&
         oldWidget.fixedCurrencyCode?.toUpperCase() !=
             widget.fixedCurrencyCode?.toUpperCase()) {
@@ -1124,8 +1133,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
 
   Future<void> _pickCardTags() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final result =
-        await TagSelector.show(context, selectedTagIds: _selectedTagIds);
+    final result = await TagSelector.show(context,
+        ledgerId: widget.ledgerId, selectedTagIds: _selectedTagIds);
     if (result != null && mounted) setState(() => _selectedTagIds = result);
   }
 
@@ -1161,24 +1170,34 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       ),
     );
     if (!mounted || selected == null || selected == widget.ledgerId) return;
-    if (_hasCardDraft) {
-      final discard = await showDialog<bool>(
-          context: context,
-          builder: (context) => _editorDialog(
-                  title: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardTitle),
-                  content: Text(
-                      AppLocalizations.of(context).v4RecordingDiscardMessage),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(AppLocalizations.of(context).commonCancel)),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child:
-                            Text(AppLocalizations.of(context).commonConfirm)),
-                  ]));
-      if (discard != true || !mounted) return;
+    final available = await ref.read(tagsForLedgerProvider(selected).future);
+    if (!mounted) return;
+    final valid = available.map((t) => t.id).toSet();
+    final lost = _selectedTagIds.where((id) => !valid.contains(id)).toSet();
+    if (lost.isNotEmpty) {
+      final original =
+          await ref.read(tagsForLedgerProvider(widget.ledgerId).future);
+      if (!mounted) return;
+      final ok = await showBeeConfirm(context,
+          title: l10n.tagSwitch,
+          message: original
+              .where((t) => lost.contains(t.id))
+              .map((t) => t.name)
+              .join(' · '),
+          confirmLabel: l10n.commonConfirm,
+          cancelLabel: l10n.commonCancel,
+          danger: true);
+      if (!ok || !mounted) return;
+      setState(() => _selectedTagIds.removeWhere(lost.contains));
+    } else if (_hasCardDraft) {
+      final ledger = await ref.read(repositoryProvider).getLedgerById(selected);
+      if (!mounted || ledger == null) return;
+      final ok = await showBeeConfirm(context,
+          title: l10n.homeSwitchLedger,
+          message: '${ledger.name} · ${ledger.currency}',
+          confirmLabel: l10n.commonConfirm,
+          cancelLabel: l10n.commonCancel);
+      if (!mounted || !ok) return;
     }
     await widget.onLedgerChanged!(selected);
   }
@@ -1539,8 +1558,8 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           .toList(),
       emptyLabel: l10n.tagSelectTitle,
       onTags: () async {
-        final result =
-            await TagSelector.show(context, selectedTagIds: _selectedTagIds);
+        final result = await TagSelector.show(context,
+            ledgerId: widget.ledgerId, selectedTagIds: _selectedTagIds);
         if (result != null) setState(() => _selectedTagIds = result);
       },
       attachmentCount: attachmentCount,

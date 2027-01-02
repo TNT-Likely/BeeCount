@@ -3105,7 +3105,7 @@
   "tagSelectOwnerManaged": "Shared ledger tags are managed by the owner",
   "tagSelectRecentlyUsed": "Recently Used",
   "tagSelectAllTags": "All Tags",
-  "tagTransactionCount": "{count} transactions",
+  "tagTransactionCount": "{count, plural, =1{1 transaction} other{{count} transactions}}",
   "@tagTransactionCount": {
     "placeholders": {
       "count": {
@@ -7300,5 +7300,60 @@
   "categoryOrderSaveError": "Couldn’t save. Your changes are still here. Please try again.",
   "categoryOrderRetry": "Retry save",
   "categorySortUp": "Move up",
-  "categorySortDown": "Move down"
+  "categorySortDown": "Move down",
+  "tagSearchHint": "Search tags",
+  "tagRuleCount": "{count, plural, =1{1 rule} other{{count} rules}}",
+  "@tagRuleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagPinned": "Pinned",
+  "tagPin": "Pin tag",
+  "tagUnpin": "Unpin",
+  "tagClearSearch": "Clear search",
+  "tagMatchAny": "Any",
+  "tagMatchAll": "All",
+  "tagUntagged": "Untagged",
+  "tagAppend": "Append",
+  "tagRemove": "Remove",
+  "tagReplace": "Replace all",
+  "tagClearAll": "Clear tags",
+  "tagChanged": "Tags or links changed. Review again.",
+  "tagUpgrade": "Update BeeCount Cloud and sync first.",
+  "tagMerge": "Merge tags",
+  "tagRules": "Recurring",
+  "tagUnused": "Unused locally",
+  "tagSortTitle": "Sort tags",
+  "tagSortAndPin": "Sort and pin",
+  "tagSortCustom": "Custom",
+  "tagSortName": "Name",
+  "tagSortCustomHint": "Pinned tags first, then your custom order",
+  "tagSortFrequentHint": "Most used tags first",
+  "tagSortRecentHint": "Recent tags from this ledger first",
+  "tagSortNameHint": "Sort alphabetically",
+  "tagAdjustOrder": "Reorder tags",
+  "tagManagePins": "Manage pinned tags",
+  "tagMergeInto": "Merge into another tag",
+  "tagCustom": "Custom order",
+  "tagFrequent": "Usage count",
+  "tagRecent": "Recent",
+  "tagImpact": "Affected ledgers and rules",
+  "tagDuplicates": "Duplicate links",
+  "tagPending": "Review pending",
+  "tagRetryOnline": "Could not verify all links. Review the saved request when online.",
+  "tagKeep": "Keep existing",
+  "tagPreview": "Review changes",
+  "tagPaused": "Paused",
+  "tagActive": "Active",
+  "tagLocalData": "On device",
+  "tagRemoveLinks": "This removes tag links from transactions and rules. The transactions and rules remain.",
+  "tagSwitch": "Switching ledgers removes these tags",
+  "tagPickLedger": "Switch to a ledger you own",
+  "tagNoMatch": "No matching tags",
+  "tagServerData": "Cloud",
+  "tagKeepCloud": "Use cloud version",
+  "tagPendingOrder": "Order saved locally. Sync pending."
 }

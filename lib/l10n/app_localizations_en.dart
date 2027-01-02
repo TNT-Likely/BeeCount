@@ -6535,7 +6535,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tagTransactionCount(int count) {
-    return '$count transactions';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions',
+      one: '1 transaction',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -13048,4 +13054,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get categorySortDown => 'Move down';
+
+  @override
+  String get tagSearchHint => 'Search tags';
+
+  @override
+  String tagRuleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rules',
+      one: '1 rule',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tagPinned => 'Pinned';
+
+  @override
+  String get tagPin => 'Pin tag';
+
+  @override
+  String get tagUnpin => 'Unpin';
+
+  @override
+  String get tagClearSearch => 'Clear search';
+
+  @override
+  String get tagMatchAny => 'Any';
+
+  @override
+  String get tagMatchAll => 'All';
+
+  @override
+  String get tagUntagged => 'Untagged';
+
+  @override
+  String get tagAppend => 'Append';
+
+  @override
+  String get tagRemove => 'Remove';
+
+  @override
+  String get tagReplace => 'Replace all';
+
+  @override
+  String get tagClearAll => 'Clear tags';
+
+  @override
+  String get tagChanged => 'Tags or links changed. Review again.';
+
+  @override
+  String get tagUpgrade => 'Update BeeCount Cloud and sync first.';
+
+  @override
+  String get tagMerge => 'Merge tags';
+
+  @override
+  String get tagRules => 'Recurring';
+
+  @override
+  String get tagUnused => 'Unused locally';
+
+  @override
+  String get tagSortTitle => 'Sort tags';
+
+  @override
+  String get tagSortAndPin => 'Sort and pin';
+
+  @override
+  String get tagSortCustom => 'Custom';
+
+  @override
+  String get tagSortName => 'Name';
+
+  @override
+  String get tagSortCustomHint => 'Pinned tags first, then your custom order';
+
+  @override
+  String get tagSortFrequentHint => 'Most used tags first';
+
+  @override
+  String get tagSortRecentHint => 'Recent tags from this ledger first';
+
+  @override
+  String get tagSortNameHint => 'Sort alphabetically';
+
+  @override
+  String get tagAdjustOrder => 'Reorder tags';
+
+  @override
+  String get tagManagePins => 'Manage pinned tags';
+
+  @override
+  String get tagMergeInto => 'Merge into another tag';
+
+  @override
+  String get tagCustom => 'Custom order';
+
+  @override
+  String get tagFrequent => 'Usage count';
+
+  @override
+  String get tagRecent => 'Recent';
+
+  @override
+  String get tagImpact => 'Affected ledgers and rules';
+
+  @override
+  String get tagDuplicates => 'Duplicate links';
+
+  @override
+  String get tagPending => 'Review pending';
+
+  @override
+  String get tagRetryOnline => 'Could not verify all links. Review the saved request when online.';
+
+  @override
+  String get tagKeep => 'Keep existing';
+
+  @override
+  String get tagPreview => 'Review changes';
+
+  @override
+  String get tagPaused => 'Paused';
+
+  @override
+  String get tagActive => 'Active';
+
+  @override
+  String get tagLocalData => 'On device';
+
+  @override
+  String get tagRemoveLinks => 'This removes tag links from transactions and rules. The transactions and rules remain.';
+
+  @override
+  String get tagSwitch => 'Switching ledgers removes these tags';
+
+  @override
+  String get tagPickLedger => 'Switch to a ledger you own';
+
+  @override
+  String get tagNoMatch => 'No matching tags';
+
+  @override
+  String get tagServerData => 'Cloud';
+
+  @override
+  String get tagKeepCloud => 'Use cloud version';
+
+  @override
+  String get tagPendingOrder => 'Order saved locally. Sync pending.';
 }

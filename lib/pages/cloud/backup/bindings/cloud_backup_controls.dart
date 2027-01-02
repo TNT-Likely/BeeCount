@@ -48,6 +48,28 @@ final cloudBackupUserProvider =
   return user;
 });
 
+/// Keep a comma inside a single tag distinct from a list of separate tags.
+Future<List<String>?> showBackupTagChoices(
+    BuildContext context, String raw, List<List<String>> choices) {
+  final l = AppLocalizations.of(context);
+  return showBeeSheetRoute<List<String>>(context,
+      builder: (sheet) => BeeSheet(
+          title: l.tagPreview,
+          footer: BeeButton(
+              label: l.commonCancel,
+              kind: BeeButtonKind.secondary,
+              onPressed: () => Navigator.pop(sheet)),
+          child: ListView(shrinkWrap: true, children: [
+            Text(raw),
+            for (final choice in choices)
+              BeeMenuRow(
+                title: choice.map((tag) => '• $tag').join('\n'),
+                divider: choice != choices.last,
+                onTap: () => Navigator.pop(sheet, choice),
+              ),
+          ])));
+}
+
 class CloudBackupControls extends ConsumerStatefulWidget {
   const CloudBackupControls({super.key});
   @override
@@ -444,8 +466,13 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
       final syncManager = sync is TransactionsSyncManager ? sync : null;
 
       if (syncManager != null) {
+        final tagReview = BackupTagReview((raw, choices) async {
+          if (!mounted) return null;
+          return showBackupTagChoices(context, raw, choices);
+        });
         final previewResult = await syncManager.downloadAndPreview(
           ledgerId: ledgerId,
+          tagReview: tagReview,
         );
 
         if (!mounted) return;
@@ -498,7 +525,7 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
 
           if (confirmed && mounted) {
             final res = await syncManager.restoreLegacyBackupToCurrentLedger(
-                ledgerId: ledgerId);
+                ledgerId: ledgerId, tagReview: tagReview);
             if (!mounted) return;
             await AppDialog.info(context,
                 title: AppLocalizations.of(context).mineDownloadComplete,
@@ -518,6 +545,8 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
                 AppLocalizations.of(context).mineDownloadResult(res.inserted));
         PostProcessor.runAfterDownloadC(container);
       }
+    } on TagReviewCancelled {
+      return;
     } catch (e) {
       if (!mounted) return;
       await AppDialog.error(context,
