@@ -21,7 +21,8 @@ const requiredBlocks = {
   'R06',
   'R07',
   'R08',
-  'R09'
+  'R09',
+  'R11',
 };
 final verifiedBlocks = <String>{};
 
@@ -131,7 +132,10 @@ void main() {
     page: "export '../providers.dart' show value; part 'bindings/save.dart';",
     'lib/pages/bindings/save.dart': "part of '../edit.dart';",
   }, []);
+  const tagsEntry = 'lib/modules/tags/tags.dart';
+  const recordingEntry = 'lib/modules/recording/recording.dart';
   check('具名 part of 不能把领域规则并入用例库', {}, {
+    tagsEntry: 'class Tags {}',
     'lib/modules/tags/application/save.dart':
         "library tags; part '../domain/value.dart';",
     'lib/modules/tags/domain/value.dart': 'part of tags;',
@@ -153,6 +157,7 @@ void main() {
   check('跨层 part of', {},
       {'lib/services/save.dart': "part of '../pages/edit.dart';"}, ['PART']);
   check('不能把另一个模块的公开入口用作 part', {}, {
+    tagsEntry: 'class Tags {}',
     'lib/modules/tags/application/edit.dart':
         "part '../../recording/recording.dart';",
   }, [
@@ -172,19 +177,66 @@ void main() {
     'lib/app/routes/deep_link.dart': '',
   }, []);
   check('桌面小组件仍合法', {}, {'lib/widget/next.dart': ''}, []);
+  for (final name in [
+    'recordingV2',
+    'recording-v2',
+    'a__b',
+    '_tags',
+    'tags_',
+    '2fa'
+  ]) {
+    check('模块名不符合 lower_snake_case $name', {}, {
+      'lib/modules/$name/$name.dart': 'class Entry {}',
+    }, [
+      'PATH'
+    ]);
+  }
+  const exportJob = 'lib/modules/import_export/application/export_data.dart';
+  const exportEntry = 'lib/modules/import_export/import_export.dart';
+  const exportModule = {
+    exportEntry: "export 'application/export_data.dart' show ExportData;",
+    exportJob: 'class ExportData {}',
+  };
+  check('复合业务名和同名入口合法', {}, exportModule, []);
+  check('删除唯一公开入口', exportModule, {exportJob: 'class ExportData {}'}, ['PATH']);
+  check('缺入口的模块只报一次', {}, {
+    exportJob: 'class ExportData {}',
+    'lib/modules/import_export/domain/format.dart': 'class Format {}',
+  }, [
+    'PATH'
+  ]);
+  check('错名入口不能代替同名入口', {}, {
+    'lib/modules/import_export/export.dart': 'class ExportData {}',
+  }, [
+    'PATH'
+  ]);
+  check(
+      '仅导入实现仍然没有公开入口',
+      {},
+      {...exportModule, exportEntry: "import 'application/export_data.dart';"},
+      ['PATH']);
+  check('仅用注释占位不能建立新模块', {}, {exportEntry: '// TODO'}, ['PATH']);
   check('拒绝第二套存储目录', {}, {'lib/modules/recording/infrastructure/db.dart': ''},
       ['PATH']);
-  check('模块纯计算合法', {},
-      {'lib/modules/recording/domain/value.dart': "import 'dart:math';"}, []);
+  check('模块纯计算合法', {}, {
+    recordingEntry: 'class Recording {}',
+    'lib/modules/recording/domain/value.dart': "import 'dart:math';"
+  }, []);
   check('领域代码拿 UI', {}, {
+    recordingEntry: 'class Recording {}',
     'lib/modules/recording/domain/r.dart':
         "import 'package:flutter/material.dart';"
   }, [
     'R02'
   ]);
-  check('领域禁止平台 I/O', {},
-      {'lib/modules/tags/domain/value.dart': "import 'dart:io';"}, ['R02']);
+  check('领域禁止平台 I/O', {}, {
+    tagsEntry: 'class Tags {}',
+    'lib/modules/tags/domain/value.dart': "import 'dart:io';"
+  }, [
+    'R02'
+  ]);
   check('业务操作拿具体仓储', {}, {
+    recordingEntry: 'class Recording {}',
     'lib/modules/recording/application/save.dart':
         "import 'package:beecount/data/repositories/local/local_repository.dart';"
   }, [
@@ -194,17 +246,20 @@ void main() {
   const reader = 'lib/data/repositories/reader.dart';
   const useReader = "import '../../../data/repositories/reader.dart';";
   check('用例依赖的窄接口不能泄漏数据库', {}, {
+    recordingEntry: 'class Recording {}',
     command: useReader,
     reader: "import '../db.dart'; abstract class Reader { Ledger read(); }",
   }, [
     'R03'
   ]);
   check('用例可依赖纯 Dart 窄接口', {}, {
+    recordingEntry: 'class Recording {}',
     command: useReader,
     reader:
         "import 'dart:async'; abstract class Reader { Future<int> read(); }",
   }, []);
   check('窄接口经其他接口引入本地实现', {}, {
+    recordingEntry: 'class Recording {}',
     command: useReader,
     reader: "import 'helper.dart';",
     'lib/data/repositories/helper.dart': "import 'local/writer.dart';",
@@ -212,10 +267,12 @@ void main() {
     'R03'
   ]);
   check('用例可用同域规则与窄接口', {}, {
+    recordingEntry: 'class Recording {}',
     command: "import '../domain/value.dart';"
         "import '../../../data/repositories/note_writer.dart';"
   }, []);
   check('领域禁止依赖同域用例', {}, {
+    recordingEntry: 'class Recording {}',
     'lib/modules/recording/domain/value.dart':
         "import '../application/save.dart';"
   }, [
@@ -249,11 +306,13 @@ void main() {
     'R03'
   ]);
   check('模块间走公开入口', {}, {
+    tagsEntry: 'class Tags {}',
     'lib/modules/tags/application/task.dart':
         "import '../../recording/recording.dart';",
     'lib/modules/recording/recording.dart': "export 'domain/value.dart';"
   }, []);
   check('跨模块深引', {}, {
+    tagsEntry: 'class Tags {}',
     'lib/modules/tags/application/task.dart':
         "import '../../recording/domain/value.dart';"
   }, [
@@ -276,6 +335,7 @@ void main() {
   }, []);
   _databaseScopeCases(page);
   _writeBoundaryCases();
+  _noteEntryCases();
   _writeRegressionCases(page);
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
@@ -341,8 +401,8 @@ void _moduleCycleCases() {
   const c = 'lib/modules/c/c.dart';
   const useB = "import '../b/b.dart' show B;";
   const useA = "export 'package:beecount/modules/a/a.dart';";
-  const cycle = {a: useB, b: useA};
-  const chain = {a: useB, b: "export '../c/c.dart';"};
+  const cycle = {a: '$useB class A {}', b: useA};
+  const chain = {a: '$useB class A {}', b: "export '../c/c.dart';"};
   const triangle = {...chain, c: useA};
 
   check('单向链与同模块内的相互引用不构成跨模块循环', {}, {
@@ -355,35 +415,36 @@ void _moduleCycleCases() {
     'lib/modules/a/application/use.dart':
         "export 'local.dart' if (dart.library.io) '../../b/b.dart';",
     b: useA,
-    c: useB,
+    c: '$useB class C {}',
   }, [
     'R07',
     'R07'
   ]);
-  check('存量环移动行号不增加违规', cycle, {...cycle, a: '// 指令换行\n$useB'}, []);
+  check('存量环移动行号不增加违规', cycle, {...cycle, a: '// 指令换行\n$useB class A {}'}, []);
   const separate = {
     ...cycle,
     c: "export '../d/d.dart';",
-    'lib/modules/d/d.dart': "import '../c/c.dart';",
+    'lib/modules/d/d.dart': "import '../c/c.dart'; class D {}",
   };
   check('两个存量环之间允许单向依赖', separate, {...separate, c: "${separate[c]}$useB"}, []);
   check('切断三方循环后清除全部环边', triangle, chain, [], removed: 3);
   check('恢复循环时三条成环声明都能定位', chain, triangle, ['R07', 'R07', 'R07']);
   check(
       '旧环内增加反向边只拦新边', triangle, {...triangle, b: "${chain[b]}$useA"}, ['R07']);
-  check('复制旧环的直接声明单独计次', cycle, {...cycle, a: '$useB$useB'}, ['R07']);
+  check(
+      '复制旧环的直接声明单独计次', cycle, {...cycle, a: '$useB$useB class A {}'}, ['R07']);
   check('同一环边更改 show 按新声明复核', cycle,
-      {...cycle, a: "import '../b/b.dart' show Other;"}, ['R07'],
+      {...cycle, a: "import '../b/b.dart' show Other; class A {}"}, ['R07'],
       removed: 1);
   check('深引已有诊断时不重复报环', {}, {
-    a: "import '../b/domain/value.dart';",
+    a: "import '../b/domain/value.dart'; class A {}",
     b: useA,
   }, [
     'R07',
     'R07'
   ]);
-  check('跨模块 part 独立拦截，不将反向导入误判为循环', {}, {a: "part '../b/b.dart';", b: useA},
-      ['PART']);
+  check('跨模块 part 独立拦截，不将反向导入误判为循环', {},
+      {a: "part '../b/b.dart'; class A {}", b: useA}, ['PART']);
 }
 
 void _databaseScopeCases(String page) {
@@ -771,4 +832,39 @@ void _writeRegressionCases(String page) {
         {page: source.replaceFirst('edit', 'create')}, ['R04'],
         removed: 1);
   }
+}
+
+void _noteEntryCases() {
+  const page = 'lib/pages/transaction/search_page.dart';
+  const args = 'ledgerId: id, transactionIds: ids, note: text';
+  const current = 'void f() {ref.read(changeNotesProvider)($args);}';
+  const old = 'void f() {binding.replaceNotes($args);}';
+  check('搜索页调用公开操作', {}, {page: current}, []);
+  check('切回旧备注入口', {page: current}, {page: old}, ['R11']);
+  check('移除旧调用', {page: old}, {page: current}, [], removed: 1);
+  check('将旧方法保存成回调', {}, {page: 'final save = binding.replaceNotes;'}, ['R11']);
+  check('页面绕过用例调用存储', {}, {
+    page: 'void f() { repo.transactionNotes.replaceNotesAtomically($args); }'
+  }, [
+    'R11'
+  ]);
+  for (final flag in ['true', 'enabled']) {
+    check('旧字段入口写备注 $flag', {}, {
+      page:
+          'void save() {repo.updateTransactionFields(id: id, writeNote: $flag);}'
+    }, [
+      'R11'
+    ]);
+  }
+  check('保留分类操作和无关的同名方法', {}, {
+    page: '''void save() {
+      repo.updateTransactionFields(id: id, writeCategory: true, writeNote: false);
+      editor.replaceNotes(selection);
+    }''',
+  }, []);
+  check('模块可以调用窄接口', {}, {
+    'lib/modules/recording/recording.dart': 'class Recording {}',
+    'lib/modules/recording/application/change_notes.dart':
+        'void f() {writer.replaceNotesAtomically($args);}'
+  }, []);
 }

@@ -69,11 +69,13 @@ void main() {
     check('语法错误拒绝放行', ['HEAD'], 2, []);
     check('缺少基准拒绝放行', ['missing-ref'], 2, []);
 
+    const recording = 'lib/modules/recording/recording.dart';
     const amount = 'lib/modules/recording/domain/amount.dart';
     const renamed = 'lib/modules/recording/domain/金额 规则.dart';
+    write(recording, "export 'domain/amount.dart';");
     write(amount, "import 'dart:io';");
     write('.gitattributes', 'lib/modules/** export-ignore\n');
-    git(['add', '-f', amount, '.gitignore', '.gitattributes']);
+    git(['add', '-f', recording, amount, '.gitignore', '.gitattributes']);
     git(['commit', '-qm', 'add domain']);
     git(['mv', amount, renamed]);
     check('提交中新增的领域文件必须扫描，即使本地已重命名', ['HEAD^', 'HEAD'], 1,
@@ -81,6 +83,10 @@ void main() {
     git(['commit', '-qm', 'rename domain']);
     check('等量重命名分别核验新旧路径', ['HEAD^', 'HEAD'], 1,
         ['拦截 1', '移除 1', 'R02', amount, renamed]);
+    git(['rm', recording]);
+    git(['commit', '-qm', 'remove module entry']);
+    check('删除公开入口不能留下无入口的业务模块', ['HEAD^', 'HEAD'], 1,
+        ['拦截 1', 'PATH', recording, renamed]);
   } finally {
     dir.deleteSync(recursive: true);
   }

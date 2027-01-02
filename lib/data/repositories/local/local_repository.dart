@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart' show ListExtensions;
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' show CloudServiceStore;
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
@@ -20,6 +21,8 @@ import '../base_repository.dart';
 import '../exceptions.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
+import '../sqlite_batch.dart';
+import '../transaction_note_writer.dart';
 import '../transaction_repository.dart'
     show BatchAttachmentData, TransactionDateRange, TransactionUpdateBySyncIdData;
 import 'local_ledger_repository.dart';
@@ -33,6 +36,8 @@ import 'local_tag_repository.dart';
 import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
+
+part 'local_transaction_writes.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -55,6 +60,9 @@ class LocalRepository extends BaseRepository {
 
   /// 可选的变更追踪器，用于云同步
   ChangeTracker? changeTracker;
+
+  late final TransactionNoteWriter transactionNotes =
+      _LocalTransactionWrites(this);
 
   /// UUID 生成器,批量方法需要预填 syncId 才能查回插入的行登记变更。
   static const _uuid = Uuid();
