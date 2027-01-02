@@ -62,16 +62,19 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       if (action == 'merge') {
         final tags = (await repo.getAllTags()).where((t) => t.id != tag.id);
         if (!mounted) return;
-        target = await showModalBottomSheet<Tag>(
-            context: context,
-            useSafeArea: true,
-            builder: (sheet) => ListView(shrinkWrap: true, children: [
-                  ListTile(title: Text('${l.tagMerge} · ${tag.name} →')),
-                  for (final t in tags)
-                    ListTile(
-                        title: Text(t.name),
-                        onTap: () => Navigator.pop(sheet, t))
-                ]));
+        target = await showBeeSheet<Tag>(context,
+            title: '${l.tagMerge} · ${_sheetName(tag.name)} →',
+            child: Builder(
+                builder: (sheet) => BeeChoicePicker<Tag>(
+                    searchLabel: l.tagSearchHint,
+                    emptyLabel: l.tagNoMatch,
+                    items: [
+                      for (final t in tags)
+                        BeeChoice(
+                            value: t, title: t.name, leading: _tagDot(sheet, t))
+                    ],
+                    selected: null,
+                    onSelected: (t) => Navigator.pop(sheet, t))));
         if (!mounted || target == null) return;
       }
       if (await confirmTagAction(context, ref, [tag], target: target) &&
@@ -101,28 +104,25 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
         }
         final current = tagOrderOf(await cloud.tagWorkflow());
         if (!mounted || !session.valid) return;
-        final decision = await showModalBottomSheet<bool>(
-            context: context,
-            useSafeArea: true,
-            builder: (sheet) => ListView(shrinkWrap: true, children: [
-                  ListTile(title: Text(l.tagCustom)),
-                  ListTile(
-                      title: Text(l.tagLocalData),
-                      subtitle: Text(chosen.map((t) => t.name).join(' → '))),
-                  ListTile(
-                      title: Text(l.tagServerData),
-                      subtitle: Text(current.keys
-                          .map((id) => tags[id]?.name ?? '—')
-                          .join(' → '))),
-                  ListTile(
-                      title: Text(l.tagKeepCloud),
-                      onTap: () => Navigator.pop(sheet, true)),
-                  if (chosen.length == current.length &&
-                      chosen.every((t) => current.containsKey(t.syncId)))
-                    ListTile(
-                        title: Text(l.tagReplace),
-                        onTap: () => Navigator.pop(sheet, false)),
-                ]));
+        final decision = await _librarySheet(
+            context,
+            l.tagCustom,
+            [
+              BeeMenuAction(value: true, label: l.tagKeepCloud),
+              if (chosen.length == current.length &&
+                  chosen.every((t) => current.containsKey(t.syncId)))
+                BeeMenuAction(value: false, label: l.tagReplace),
+            ],
+            header: Column(children: [
+              BeeMenuRow(
+                  title: l.tagLocalData,
+                  subtitle: chosen.map((t) => t.name).join(' → ')),
+              BeeMenuRow(
+                  title: l.tagServerData,
+                  subtitle: current.keys
+                      .map((id) => tags[id]?.name ?? '—')
+                      .join(' → ')),
+            ]));
         if (decision == null || !mounted || !session.valid) return;
         await repo.db
             .reviewTagOrder(session.scope, task, current, keepCloud: decision);
@@ -133,31 +133,31 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
         return;
       }
       final conflict = task['action'] == 'conflict';
-      final decision = await showModalBottomSheet<String>(
-          context: context,
-          builder: (sheet) => SafeArea(
-                  child: ListView(shrinkWrap: true, children: [
-                ListTile(
-                    title: Text(l.tagPending),
-                    subtitle: Text([
-                      if (conflict) '${l.tagLocalData} · ${task["names"]}',
-                      if (conflict)
-                        '${l.tagServerData} · ${(task["winner"] as List?)?.map((id) => tags[id]?.name ?? "—").join(" · ") ?? "—"}',
-                      if (!conflict) chosen.map((t) => t.name).join(' · '),
-                    ].join('\n'))),
-                for (final action in {
-                  if (!conflict) 'retry': l.tagPreview,
-                  if (conflict &&
-                      chosen.length == (task['ids'] as List).length) ...{
-                    'append': l.tagAppend,
-                    'replace': l.tagReplace
-                  },
-                  'dismiss': conflict ? l.tagKeepCloud : l.commonCancel
-                }.entries)
-                  ListTile(
-                      title: Text(action.value),
-                      onTap: () => Navigator.pop(sheet, action.key))
-              ])));
+      final decision = await _librarySheet(
+          context,
+          l.tagPending,
+          [
+            if (!conflict) BeeMenuAction(value: 'retry', label: l.tagPreview),
+            if (conflict && chosen.length == (task['ids'] as List).length) ...[
+              BeeMenuAction(value: 'append', label: l.tagAppend),
+              BeeMenuAction(value: 'replace', label: l.tagReplace),
+            ],
+            BeeMenuAction(
+                value: 'dismiss',
+                label: conflict ? l.tagKeepCloud : l.commonCancel)
+          ],
+          header: Column(children: [
+            if (conflict) ...[
+              BeeMenuRow(title: l.tagLocalData, subtitle: '${task["names"]}'),
+              BeeMenuRow(
+                  title: l.tagServerData,
+                  subtitle: (task["winner"] as List?)
+                          ?.map((id) => tags[id]?.name ?? "—")
+                          .join(" · ") ??
+                      "—"),
+            ] else
+              BeeMenuRow(title: chosen.map((t) => t.name).join(' · ')),
+          ]));
       if (!mounted || decision == null || !session.valid) return;
       if (decision == 'retry') {
         if (task['operation_id'] != null) {
@@ -356,33 +356,7 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       }
       setState(() => _working = false);
       final selected = candidates.toSet();
-      final yes = await showModalBottomSheet<bool>(
-          context: context,
-          useSafeArea: true,
-          builder: (sheet) => StatefulBuilder(
-              builder: (_, update) => SafeArea(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    ListTile(title: Text(l.tagClearUnusedTitle)),
-                    Flexible(
-                        child: ListView(shrinkWrap: true, children: [
-                      for (final t in candidates)
-                        CheckboxListTile(
-                            value: selected.contains(t),
-                            title: Text(t.name),
-                            onChanged: (on) => update(() {
-                                  if (on == true) {
-                                    selected.add(t);
-                                  } else {
-                                    selected.remove(t);
-                                  }
-                                }))
-                    ])),
-                    TextButton(
-                        onPressed: selected.isEmpty
-                            ? null
-                            : () => Navigator.pop(sheet, true),
-                        child: Text(l.tagPreview))
-                  ]))));
+      final yes = await _selectUnused(context, candidates, selected);
       if (!mounted || yes != true) return;
       if (await confirmTagAction(context, ref, selected.toList(),
               clean: true) &&

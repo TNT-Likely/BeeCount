@@ -13112,6 +13112,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tagUnused => 'Unused locally';
 
   @override
+  String get tagSortTitle => 'Sort tags';
+
+  @override
+  String get tagSortAndPin => 'Sort and pin';
+
+  @override
+  String get tagSortCustom => 'Custom';
+
+  @override
+  String get tagSortName => 'Name';
+
+  @override
+  String get tagSortCustomHint => 'Pinned tags first, then your custom order';
+
+  @override
+  String get tagSortFrequentHint => 'Most used tags first';
+
+  @override
+  String get tagSortRecentHint => 'Recent tags from this ledger first';
+
+  @override
+  String get tagSortNameHint => 'Sort alphabetically';
+
+  @override
+  String get tagAdjustOrder => 'Reorder tags';
+
+  @override
+  String get tagManagePins => 'Manage pinned tags';
+
+  @override
+  String get tagMergeInto => 'Merge into another tag';
+
+  @override
   String get tagCustom => 'Custom order';
 
   @override

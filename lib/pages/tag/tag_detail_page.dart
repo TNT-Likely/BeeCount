@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:beecount_ui/beecount_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart' as db;
@@ -37,9 +40,13 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   late TagDetailScope _scope;
 
   void _refresh() {
-    ref.invalidate(tagDetailStatsProvider);
-    ref.invalidate(tagDetailRowsProvider);
+    ref.invalidate(tagDetailTransactionsProvider(_scope));
+  }
+
+  void _retry() {
+    ref.invalidate(tagDetailCategoriesProvider);
     ref.invalidate(tagDetailTagProvider(widget.tagId));
+    _refresh();
   }
 
   Future<void> _date(DateTime initial) async {
@@ -56,9 +63,12 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   }
 
   Future<void> _edit(db.Tag tag) async {
-    await Navigator.push(context,
-        MaterialPageRoute<void>(builder: (_) => TagEditPage(tag: tag)));
-    if (mounted) _refresh();
+    final updated = await Navigator.push<db.Tag>(
+        context, MaterialPageRoute(builder: (_) => TagEditPage(tag: tag)));
+    if (mounted && updated != null) {
+      ref.invalidate(tagDetailTagProvider(widget.tagId));
+      _refresh();
+    }
   }
 
   Future<void> _deleteTag(db.Tag tag) async {
@@ -88,7 +98,8 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
         throw StateError('Transaction scope changed');
       }
       await repo.deleteTransaction(id);
-      await PostProcessor.sync(ref, ledgerId: sourceLedgerId);
+      if (!mounted) return;
+      unawaited(PostProcessor.sync(ref, ledgerId: sourceLedgerId));
       ref.invalidate(countsForLedgerProvider(sourceLedgerId));
       ref.read(statsRefreshProvider.notifier).state++;
       ref.read(budgetRefreshProvider.notifier).state++;
@@ -101,9 +112,24 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
   }
 
   Future<void> _open(Widget page) async {
+    final scope = _scope;
+    final before = ref.read(tagDetailTransactionsProvider(scope)).valueOrNull;
+    final revision = ref.read(statsRefreshProvider);
+    final tagRevision = ref.read(tagListRefreshProvider);
     await Navigator.push(
         context, MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) _refresh();
+    if (!mounted || scope != _scope) return;
+    final changed = revision != ref.read(statsRefreshProvider) ||
+        tagRevision != ref.read(tagListRefreshProvider);
+    if (!changed) return;
+    // Inserts and tag links can arrive in separate Drift events. Give the
+    // joined query the first frame of the pop transition to deliver both.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || scope != _scope) return;
+    if (listEquals(
+        before, ref.read(tagDetailTransactionsProvider(scope)).valueOrNull)) {
+      _refresh();
+    }
   }
 
   @override
@@ -119,19 +145,7 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
       end: range?.end
     );
     final tag = ref.watch(tagDetailTagProvider(widget.tagId));
-    final transactions = ref.watch(tagDetailTransactionsProvider(_scope));
-    final rows = transactions.valueOrNull;
-    final AsyncValue<TagDetailRows> data = rows == null
-        ? transactions.hasError
-            ? AsyncError(transactions.error!,
-                transactions.stackTrace ?? StackTrace.current)
-            : const AsyncLoading()
-        : ref.watch(tagDetailRowsProvider(rows));
-    final stats = ref.watch(tagDetailStatsProvider(_scope));
-    void retry() {
-      _refresh();
-      ref.invalidate(tagDetailTransactionsProvider(_scope));
-    }
+    final data = ref.watch(tagDetailRowsProvider(_scope));
 
     return V4PageScaffold(
         body: Column(children: [
@@ -183,15 +197,14 @@ class _TagDetailPageState extends ConsumerState<TagDetailPage> {
                       label: l.commonError,
                       tone: BeeTone.error,
                       action: BeeButton(
-                          label: l.v4RecordingRetry, onPressed: retry))),
+                          label: l.v4RecordingRetry, onPressed: _retry))),
               data: (value) => value == null
                   ? Center(child: BeeEmptyState(title: l.tagNotFound))
                   : TagDetailSections(
                       tag: value,
-                      stats: stats,
                       data: data,
                       allLedgers: widget.allLedgers,
-                      onRetry: retry,
+                      onRetry: _retry,
                       onCategory: (category) => _open(CategoryDetailPage(
                           categoryId: category.id,
                           tagId: value.id,

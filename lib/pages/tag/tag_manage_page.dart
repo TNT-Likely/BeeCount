@@ -23,6 +23,7 @@ import 'tag_edit_page.dart';
 
 part 'manage/bindings/tag_library_actions.dart';
 part 'manage/widgets/tag_library_list.dart';
+part 'manage/widgets/tag_library_sheets.dart';
 
 class TagManagePage extends ConsumerStatefulWidget {
   const TagManagePage({super.key, this.files = const TagLibraryFiles()});
@@ -36,6 +37,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
   final _scroll = ScrollController();
   final _search = TextEditingController();
   int? _highlight;
+  bool _arranging = false;
   String _sort = 'custom', _filter = 'all';
   void _changeView({String? filter, String? sort}) {
     setState(() {
@@ -75,56 +77,117 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Widget _tools(AppLocalizations l, {bool guide = false}) =>
-      Builder(builder: (anchor) {
-        Future<void> show() async {
-          final box = anchor.findRenderObject()! as RenderBox;
-          final action = await showBeeContextMenu<String>(context,
-              anchor:
-                  box.localToGlobal(Offset(box.size.width, box.size.height)),
-              items: [
-                BeeMenuAction(
-                    value: 'share',
-                    label: l.tagShare,
-                    icon: const BeeLineIcon('Share2', size: 18)),
-                BeeMenuAction(
-                    value: 'generate',
-                    label: l.tagManageGenerateDefault,
-                    icon: const BeeLineIcon('Sparkles', size: 18)),
-                BeeMenuAction(
-                    value: 'import',
-                    label: l.tagImport,
-                    icon: const BeeLineIcon('Download', size: 18)),
-                BeeMenuAction(
-                    value: 'clear',
-                    label: l.tagClearUnused,
-                    icon: const BeeLineIcon('Trash2', size: 18),
-                    danger: true)
-              ]);
-          if (!mounted || action == null || _busy) return;
-          switch (action) {
-            case 'share':
-              await _share();
-            case 'generate':
-              await _generate();
-            case 'import':
-              await _import();
-            case 'clear':
-              await _clear();
-          }
-        }
+  Future<void> _rowMenu(Tag tag, bool pinned, bool canMerge) async {
+    final l = AppLocalizations.of(context);
+    final action = await _librarySheet(context, _sheetName(tag.name), [
+      _action('pin', pinned ? l.tagUnpin : l.tagPin, 'Star'),
+      _action('edit', l.tagEditTitle, 'PencilLine'),
+      if (canMerge) _action('merge', l.tagMergeInto, 'GitMerge'),
+      _action('delete', l.tagDeleteConfirmTitle, 'Trash2', danger: true),
+    ]);
+    if (mounted && action != null && !_busy) await _act(action, tag, pinned);
+  }
 
-        return guide
-            ? BeeMenuRow(
-                title: l.v4TagToolsTitle,
-                subtitle: l.v4TagToolsHint,
-                leading: const BeeLineIcon('Settings2'),
-                onTap: _busy ? null : show)
-            : BeeIconButton(
-                label: l.commonMore,
-                icon: const BeeLineIcon('Ellipsis'),
-                onPressed: _busy ? null : show);
-      });
+  BeeMenuAction<String> _action(String value, String label, String icon,
+          {bool danger = false}) =>
+      BeeMenuAction(
+          value: value,
+          label: label,
+          danger: danger,
+          icon: BeeLineIcon(icon,
+              size: 19,
+              color: danger ? Theme.of(context).colorScheme.error : null));
+
+  Future<void> _sortMenu() async {
+    final l = AppLocalizations.of(context);
+    final choice = await _librarySheet(
+        context,
+        l.tagSortTitle,
+        [
+          _action('custom', l.tagSortCustom, 'Layers'),
+          _action('count', l.tagFrequent, 'ChartColumn'),
+          _action('recent', l.tagRecent, 'Clock'),
+          _action('name', l.tagSortName, 'List'),
+          _action('arrange', l.tagAdjustOrder, 'ArrowUpDown'),
+          _action('pins', l.tagManagePins, 'Star'),
+        ],
+        selected: _sort,
+        hints: {
+          'custom': l.tagSortCustomHint,
+          'count': l.tagSortFrequentHint,
+          'recent': l.tagSortRecentHint,
+          'name': l.tagSortNameHint
+        });
+    if (!mounted || choice == null || _busy) return;
+    switch (choice) {
+      case 'pins':
+        await _managePins();
+      case 'arrange':
+        _search.clear();
+        _arranging = true;
+        _changeView(sort: 'custom', filter: 'all');
+      default:
+        if (choice != _sort) _changeView(sort: choice);
+    }
+  }
+
+  Future<void> _managePins() async {
+    final l = AppLocalizations.of(context);
+    await showBeeSheet<void>(context, title: l.tagManagePins,
+        child: Consumer(builder: (sheet, ref, _) {
+      final rows = ref.watch(tagsWithStatsProvider).valueOrNull ?? [];
+      final prefs = ref.watch(tagPreferencesProvider).valueOrNull;
+      return ListView.builder(
+          shrinkWrap: true,
+          itemCount: rows.length,
+          itemBuilder: (_, i) {
+            final tag = rows[i].tag;
+            final pinned = prefs?.pins.contains(tag.syncId) == true;
+            return _TagSelectionRow(tag, selected: pinned, onTap: () {
+              if (mounted && prefs != null) _act('pin', tag, pinned);
+            });
+          });
+    }),
+        footer: Builder(
+            builder: (sheet) => BeeButton(
+                label: l.commonFinish, onPressed: () => Navigator.pop(sheet))));
+  }
+
+  Widget _tools(AppLocalizations l, {bool guide = false}) {
+    Future<void> show() async {
+      final action = await _librarySheet(context, l.v4TagToolsTitle, [
+        if (!guide) _action('sort', l.tagSortAndPin, 'ArrowUpDown'),
+        _action('share', l.tagShare, 'Share2'),
+        _action('import', l.tagImport, 'Download'),
+        _action('generate', l.tagManageGenerateDefault, 'Sparkles'),
+        _action('clear', l.tagClearUnused, 'Trash2', danger: true)
+      ]);
+      if (!mounted || action == null || _busy) return;
+      switch (action) {
+        case 'sort':
+          await _sortMenu();
+        case 'share':
+          await _share();
+        case 'generate':
+          await _generate();
+        case 'import':
+          await _import();
+        case 'clear':
+          await _clear();
+      }
+    }
+
+    return guide
+        ? BeeMenuRow(
+            title: l.v4TagToolsTitle,
+            subtitle: l.v4TagToolsHint,
+            leading: const BeeLineIcon('Settings2'),
+            onTap: _busy ? null : show)
+        : BeeIconButton(
+            label: l.commonMore,
+            icon: const BeeLineIcon('Ellipsis'),
+            onPressed: _busy ? null : show);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,34 +212,42 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
       'rules': (l.tagRules, all.where((r) => rules(r.tag) > 0).length),
       'unused': (l.tagUnused, all.where(unused).length),
     };
-    final sorts = {
-      'custom': l.tagCustom,
-      'count': l.tagFrequent,
-      'recent': l.tagRecent,
-      'name': l.tagNameLabel
+    final sortLabel = switch (_sort) {
+      'count' => l.tagFrequent,
+      'recent' => l.tagRecent,
+      'name' => l.tagSortName,
+      _ => l.categoryDetailSortTitle
     };
     return V4PageScaffold(
         body: Column(children: [
-      BeePageHeader(
-          title: l.tagManageTitle,
-          leading: const BackButton(),
-          actions: [
-            BeeIconButton(
-                label: l.tagAddTitle,
-                icon: DecoratedBox(
-                    decoration: BoxDecoration(
-                        color: scheme.primary, shape: BoxShape.circle),
-                    child: Padding(
-                        padding: const EdgeInsets.all(5),
-                        child: BeeLineIcon('Plus',
-                            size: 19, color: scheme.onPrimary))),
-                onPressed: _busy ? null : () => _open(null)),
-            _tools(l)
-          ]),
+      if (_arranging)
+        BeePageHeader(title: l.tagAdjustOrder, actions: [
+          BeeButton(
+              label: l.commonFinish,
+              kind: BeeButtonKind.quiet,
+              onPressed: () => setState(() => _arranging = false))
+        ])
+      else
+        BeePageHeader(
+            title: l.tagManageTitle,
+            leading: const BackButton(),
+            actions: [
+              BeeIconButton(
+                  label: l.tagAddTitle,
+                  icon: DecoratedBox(
+                      decoration: BoxDecoration(
+                          color: scheme.primary, shape: BoxShape.circle),
+                      child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: BeeLineIcon('Plus',
+                              size: 19, color: scheme.onPrimary))),
+                  onPressed: _busy ? null : () => _open(null)),
+              _tools(l)
+            ]),
       SizedBox(
           height: 2,
           child: _working ? const LinearProgressIndicator(minHeight: 2) : null),
-      if (all.isNotEmpty) ...[
+      if (all.isNotEmpty && !_arranging) ...[
         Padding(
             padding: EdgeInsets.fromLTRB(inset, 1, inset, 5),
             child: Row(children: [
@@ -189,9 +260,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                       onChanged: (_) => _changeView())),
               const SizedBox(width: 9),
               _LibrarySortButton(
-                  selected: _sort,
-                  options: sorts,
-                  onSelected: (value) => _changeView(sort: value)),
+                  label: sortLabel, onPressed: _busy ? null : _sortMenu),
             ])),
         Align(
             alignment: AlignmentDirectional.centerStart,
@@ -342,34 +411,28 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                           count: row.transactionCount,
                           ruleCount: rules(tag),
                           onOpen: () => _open(tag),
-                          menu: PopupMenuButton<String>(
-                              child: SizedBox.square(
-                                  dimension: 44,
-                                  child: Center(
-                                      child: BeeLineIcon('Ellipsis',
-                                          size: 18,
-                                          color: scheme.onSurfaceVariant))),
-                              padding: EdgeInsets.zero,
-                              position: PopupMenuPosition.under,
-                              tooltip: '${l.commonMore} ${tag.name}',
-                              enabled: !_busy,
-                              onSelected: (action) =>
-                                  _act(action, tag, pinned(tag)),
-                              itemBuilder: (_) => [
-                                    for (final e in {
-                                      'pin':
-                                          pinned(tag) ? l.tagUnpin : l.tagPin,
-                                      'edit': l.commonEdit,
-                                      if (rows.length > 1) 'merge': l.tagMerge,
-                                      'delete': l.commonDelete
-                                    }.entries)
-                                      PopupMenuItem(
-                                          value: e.key, child: Text(e.value))
-                                  ]));
+                          menu: _arranging
+                              ? ReorderableDragStartListener(
+                                  index: index,
+                                  enabled: canSort,
+                                  child: Semantics(
+                                      label: l.tagAdjustOrder,
+                                      child: const SizedBox.square(
+                                          dimension: 44,
+                                          child: Center(
+                                              child: BeeLineIcon('GripVertical',
+                                                  size: 19)))))
+                              : BeeIconButton(
+                                  icon: const BeeLineIcon('Ellipsis', size: 18),
+                                  label: '${l.commonMore} ${tag.name}',
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _rowMenu(
+                                          tag, pinned(tag), rows.length > 1)));
                       return ReorderableDelayedDragStartListener(
                           key: ValueKey('tag-${tag.id}'),
                           index: index,
-                          enabled: canSort,
+                          enabled: canSort && !_arranging,
                           child: item);
                     });
               })),

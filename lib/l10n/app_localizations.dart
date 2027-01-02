@@ -24180,6 +24180,72 @@ abstract class AppLocalizations {
   /// **'Unused locally'**
   String get tagUnused;
 
+  /// No description provided for @tagSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort tags'**
+  String get tagSortTitle;
+
+  /// No description provided for @tagSortAndPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort and pin'**
+  String get tagSortAndPin;
+
+  /// No description provided for @tagSortCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get tagSortCustom;
+
+  /// No description provided for @tagSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get tagSortName;
+
+  /// No description provided for @tagSortCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned tags first, then your custom order'**
+  String get tagSortCustomHint;
+
+  /// No description provided for @tagSortFrequentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Most used tags first'**
+  String get tagSortFrequentHint;
+
+  /// No description provided for @tagSortRecentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent tags from this ledger first'**
+  String get tagSortRecentHint;
+
+  /// No description provided for @tagSortNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort alphabetically'**
+  String get tagSortNameHint;
+
+  /// No description provided for @tagAdjustOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder tags'**
+  String get tagAdjustOrder;
+
+  /// No description provided for @tagManagePins.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage pinned tags'**
+  String get tagManagePins;
+
+  /// No description provided for @tagMergeInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into another tag'**
+  String get tagMergeInto;
+
   /// No description provided for @tagCustom.
   ///
   /// In en, this message translates to:

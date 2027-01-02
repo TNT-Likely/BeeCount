@@ -13026,6 +13026,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagUnused => '本机未用';
 
   @override
+  String get tagSortTitle => '标签排序';
+
+  @override
+  String get tagSortAndPin => '排序与置顶';
+
+  @override
+  String get tagSortCustom => '自定义';
+
+  @override
+  String get tagSortName => '按名称';
+
+  @override
+  String get tagSortCustomHint => '置顶优先，其余使用自定义顺序';
+
+  @override
+  String get tagSortFrequentHint => '使用次数多的排在前面';
+
+  @override
+  String get tagSortRecentHint => '当前账本优先';
+
+  @override
+  String get tagSortNameHint => '按名称排序';
+
+  @override
+  String get tagAdjustOrder => '调整标签顺序';
+
+  @override
+  String get tagManagePins => '管理置顶';
+
+  @override
+  String get tagMergeInto => '合并到其他标签';
+
+  @override
   String get tagCustom => '自定义顺序';
 
   @override
@@ -26103,6 +26136,39 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get tagUnused => '本機未用';
+
+  @override
+  String get tagSortTitle => '標籤排序';
+
+  @override
+  String get tagSortAndPin => '排序與置頂';
+
+  @override
+  String get tagSortCustom => '自訂';
+
+  @override
+  String get tagSortName => '依名稱';
+
+  @override
+  String get tagSortCustomHint => '置頂優先，其餘使用自訂順序';
+
+  @override
+  String get tagSortFrequentHint => '使用次數多的排在前面';
+
+  @override
+  String get tagSortRecentHint => '目前帳本優先';
+
+  @override
+  String get tagSortNameHint => '依名稱排序';
+
+  @override
+  String get tagAdjustOrder => '調整標籤順序';
+
+  @override
+  String get tagManagePins => '管理置頂';
+
+  @override
+  String get tagMergeInto => '合併到其他標籤';
 
   @override
   String get tagCustom => '自訂順序';

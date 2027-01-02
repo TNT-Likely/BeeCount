@@ -1,52 +1,5 @@
 part of '../../tag_manage_page.dart';
 
-class _LibrarySortButton extends StatelessWidget {
-  const _LibrarySortButton({
-    required this.selected,
-    required this.options,
-    required this.onSelected,
-  });
-
-  final String selected;
-  final Map<String, String> options;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final label =
-        selected == 'custom' ? l.categoryDetailSortTitle : options[selected]!;
-    return PopupMenuButton<String>(
-      position: PopupMenuPosition.under,
-      tooltip: options[selected],
-      initialValue: selected,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (final e in options.entries)
-          PopupMenuItem(value: e.key, child: Text(e.value))
-      ],
-      child: Container(
-        constraints: BoxConstraints(
-            minHeight: 48, maxWidth: MediaQuery.sizeOf(context).width * .33),
-        decoration: BoxDecoration(
-            color: BeeCardTheme.of(context).surface,
-            borderRadius: BorderRadius.circular(14)),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const BeeLineIcon('ArrowUpDown', size: 16),
-          const SizedBox(width: 5),
-          Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w500))),
-        ]),
-      ),
-    );
-  }
-}
-
 class _LibraryFilter extends StatelessWidget {
   const _LibraryFilter({
     super.key,
