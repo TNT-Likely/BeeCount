@@ -85,6 +85,7 @@ flowchart TD
 | `R08` | 直接依赖组件包或 Agent SDK 的内部文件 | 从包公开入口导入 |
 | `R09`、`R09?` | 交易或导入入口关闭待推，或开关值无法静态确定 | 核实用户写入与远端回放的不同语义，用[财务回归](../financial/README.md)验证失败状态 |
 | `R11` | 页面重新走旧绑定、窄写入接口或字段补丁改备注 | 参考[已迁移操作](../../docs/architecture/app-structure.md#已迁移的操作)，读取 `changeNotesProvider` |
+| `R12` | 直接或经转发新增对 `lib/providers.dart` 的依赖 | 导入具体文件，例如 `providers/database_providers.dart`。已有调用按需迁出。`PATH` 同时限制已删除的 `lib/providers/all_providers.dart` |
 | `R03?` | 页面导入 `data/db.dart` | 确认是否仅使用生成的值类型 |
 | `R04`、`R04?` | 页面直接发起事务或写入 | 按下节核实接收者，保留原有事务和快照语义 |
 

@@ -9,7 +9,7 @@
 | 启动、路由、依赖装配 | `lib/main.dart`、`lib/app.dart`，按需引入 `lib/app/{bootstrap,routes,composition}/` | 只组装实现、作用域和生命周期。保留测试通过 Provider 覆盖依赖的能力 |
 | 页面、表单、草稿、展示转换 | `lib/pages/<业务>/<功能>/` | `bindings` 绑定已有查询和公开操作。`controllers` 管交互状态。只在 `widgets` 放页面私有组合。跨页面适配归 `pages/shared` |
 | 通用展示、业务展示 | `packages/beecount_ui`、`packages/beecount_business_ui` | 沿用[展示层约定](presentation-packages.md)，从包的公开入口导入 |
-| 可观察状态、刷新信号、操作入口 | `lib/providers/`，按业务组织 | 依赖方向是页面调用 Provider。禁止 Provider 导入或导出页面，禁止通过聚合导出或 `part` 绕行 |
+| 可观察状态、刷新信号、操作入口 | `lib/providers/`，按业务组织 | 页面直接导入所属 Provider 文件。`lib/providers.dart` 仅供已有调用。禁止 Provider 导入或导出页面，禁止通过聚合导出或 `part` 绕行 |
 | 业务规则与用例 | 按[模块契约](../../lib/modules/README.md)在 `lib/modules/<业务>/` 下按需建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
 | 新窄接口、查询、事务与必要的本地待推登记 | `lib/data/repositories/` 定义接口，`local/` 持有唯一的本地实现 | 优先复用已有实现。新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
 | 远端回放、导入、恢复、升级 | 既有 `lib/cloud/sync/`、导入恢复入口和 `lib/data/` | 分开用户写入与远端应用。保留重放、游标、恢复和升级语义。遵循[本地优先原则](local-first-principles.md) |
@@ -34,7 +34,14 @@
 | 输入和结果 | 通过 [recording.dart](../../lib/modules/recording/recording.dart) 公开 [ChangeNotes](../../lib/modules/recording/application/change_notes.dart)。一次去重、保留顺序、空集合不访问数据库。提交空白代表清空，整批完成才返回笔数 |
 | 提交和追踪 | [窄接口](../../lib/data/repositories/transaction_note_writer.dart)只接收账本、交易 ID 和备注。[本地实现](../../lib/data/repositories/local/local_transaction_writes.dart)先检查权限、全部归属与必要同步身份，再分块更新。开启追踪时在同一外层事务内按选择顺序调用通用的 [recordLedgerChanges](../../lib/cloud/sync/change_tracker.dart)。本地只写备注，同步仍逐笔登记原有的整笔更新，不传字段补丁 |
 
-旧的 `TransactionBatchBinding.replaceNotes` 只转发给同一个用例，供目标分支原有财务测试验证候选实现。当前测试和页面都已迁走，等基准分支也切到新入口后即可删除转发。分类、标签保留原事务和快照校验。每次迁移都应像[本例的测试](../../tool/financial/README.md)一样，先固定行为，再迁移调用，并用反例防止重新引入旧写法。
+页面与财务基线都已迁走，`TransactionBatchBinding.replaceNotes` 的临时转发已移除。分类、标签保留原事务和快照校验。每次迁移都应像[本例的测试](../../tool/financial/README.md)一样，先固定行为，再迁移调用，并用反例防止重新引入旧写法。
+
+## 精简已无消费者的入口
+
+- 先查 App、测试替身、集成测试、QA、脚本和公开导出，复核 PR 目标分支仍会执行的测试。转发中如果还有权限、事务、待推或订阅管理，先保留这些行为。
+- 交易全量流统一使用 `watchTransactionsWithCategoryAll`。单次导出仍取 `.first`，首页保留预览与全量流的切换、共享和释放。账本数量使用 `getLedgerCount()`。业务仓储仍按原条件开启追踪。
+- `lib/providers.dart` 为存量调用保留原导出，第二层 `providers/all_providers.dart` 已移除。修改某个功能时按需改为直接导入，如[搜索结果](../../lib/pages/transaction/search/bindings/search_results.dart)。同步引擎专用的追踪器在[同步装配](../../lib/providers/sync_providers.dart)内持有，移除追踪器装配对 App Provider 的反向导入。其他存量依赖随对应能力单独处理。
+- 清理未使用的控件时验证实际入口，只删除对应的历史记录。旧接口移除后继续运行原有防回退规则。结构清理不计作 [P1 清单](p1-migrations.md)中的业务迁移。
 
 ## 本地检查
 
@@ -70,6 +77,7 @@ dart tool/architecture/check.dart origin/main
 | `R08` | App 不得直接引用 `beecount_ui`、`beecount_business_ui` 或 `agentcore` 的 `src/`。CI 同时运行包边界测试 |
 | `R09` | 交易批量写入、删除、更新及 `importData`、`importTransactions`、`importAccounts` 等导入入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
 | `R11` | 已迁移的批量备注操作只经 `changeNotesProvider` 提交。页面不得再调用旧批量方法、直接调用窄接口或用 `updateTransactionFields` 写备注 |
+| `R12` | 禁止新增对 `lib/providers.dart` 总入口的导入或转发。已有依赖按原位置和可见范围比较，`PATH` 阻止重建旧的第二层总入口 |
 | `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。
