@@ -118,7 +118,9 @@ class _CategoryDetailState extends ConsumerState<CategoryDetailPage> {
                               ? null
                               : DateTime(c.range.end!.year, c.range.end!.month,
                                   c.range.end!.day - 1))),
-                  'manage' => const CategoryManagePage(),
+                  'manage' => CategoryManagePage(
+                      initialTabIndex: category.kind == 'income' ? 1 : 0,
+                      focusParentId: category.parentId ?? category.id),
                   _ => CategoryMigrationPage(preselectedFromCategory: category),
                 }));
     if (mounted) await c.refreshResources();

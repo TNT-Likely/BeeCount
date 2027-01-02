@@ -120,8 +120,14 @@ class LocalCategoryRepository implements CategoryRepository {
   @override
   Future<void> deleteCategoriesByIds(List<int> ids) async {
     if (ids.isEmpty) return;
+    final paths = await deleteRows(ids);
+    if (paths.isNotEmpty) await deleteUnusedIcons(paths);
+  }
+
+  /// Caller owns the outer transaction and calls deleteUnusedIcons after commit.
+  Future<List<String>> deleteRows(List<int> ids) async {
     final tracker = trackerGetter?.call();
-    final iconPaths = await db.transaction(() async {
+    return db.transaction(() async {
       final categories = await (db.select(db.categories)
             ..where((c) => c.id.isIn(ids) | c.parentId.isIn(ids))
             ..orderBy([(c) => d.OrderingTerm.desc(c.level)]))
@@ -147,21 +153,23 @@ class LocalCategoryRepository implements CategoryRepository {
           .where((path) => path.trim().isNotEmpty)
           .toList();
     });
-
-    if (iconPaths.isNotEmpty) {
-      await _deleteLocalIconFiles(iconPaths);
-    }
   }
 
   /// 清本地 custom_icons/ 目录下的图标文件。失败只 log —— 磁盘残留下次 GC
   /// 脚本能扫出来,不 block 分类删除事务。
-  Future<void> _deleteLocalIconFiles(List<String> relativePaths) async {
+  Future<void> deleteUnusedIcons(List<String> relativePaths) async {
     try {
+      final retained = (await db.select(db.categories).get())
+          .map((c) => c.customIconPath)
+          .whereType<String>()
+          .map(p.basename)
+          .toSet();
       final appDir = await getApplicationDocumentsDirectory();
       final iconDir = Directory('${appDir.path}/custom_icons');
       var deleted = 0;
       for (final rel in relativePaths) {
         final fileName = p.basename(rel);
+        if (retained.contains(fileName)) continue;
         final file = File('${iconDir.path}/$fileName');
         if (await file.exists()) {
           try {
@@ -723,6 +731,7 @@ class LocalCategoryRepository implements CategoryRepository {
       '''
       SELECT
         c.id as category_id,
+        c.sync_id as category_sync_id,
         c.name as category_name,
         c.kind as category_kind,
         c.icon as category_icon,
@@ -749,6 +758,7 @@ class LocalCategoryRepository implements CategoryRepository {
       for (final row in rows) {
         final category = Category(
           id: row.read<int>('category_id'),
+          syncId: row.read<String?>('category_sync_id'),
           name: row.read<String>('category_name'),
           kind: row.read<String>('category_kind'),
           icon: row.read<String?>('category_icon'),

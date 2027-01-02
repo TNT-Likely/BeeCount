@@ -2211,7 +2211,7 @@ abstract class AppLocalizations {
   /// No description provided for @categoryGenerateDefault.
   ///
   /// In en, this message translates to:
-  /// **'Generate Default Categories'**
+  /// **'Add missing defaults'**
   String get categoryGenerateDefault;
 
   /// No description provided for @categoryGenerateDefaultFlat.
@@ -4323,7 +4323,7 @@ abstract class AppLocalizations {
   /// No description provided for @categoryMigrationDescriptionContent.
   ///
   /// In en, this message translates to:
-  /// **'• Migrate all transaction records from one category to another\n• After migration, all transaction data from the source category will be transferred to the target category\n• This operation cannot be undone, please choose carefully'**
+  /// **'• Move direct entries from all personal ledgers.\n• Subcategories and their entries stay in place.\n• Review the counts by ledger. This cannot be undone.'**
   String get categoryMigrationDescriptionContent;
 
   /// No description provided for @categoryMigrationTypeLabel.
@@ -4533,13 +4533,13 @@ abstract class AppLocalizations {
   /// No description provided for @categoryClearUnused.
   ///
   /// In en, this message translates to:
-  /// **'Clear Unused Categories'**
+  /// **'Review unused categories'**
   String get categoryClearUnused;
 
   /// No description provided for @categoryClearUnusedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Clear Unused Categories'**
+  /// **'Review unused categories'**
   String get categoryClearUnusedTitle;
 
   /// No description provided for @categoryClearUnusedMessage.
@@ -4647,7 +4647,7 @@ abstract class AppLocalizations {
   /// No description provided for @categoryImportModeOverwriteDesc.
   ///
   /// In en, this message translates to:
-  /// **'Clear unused categories then import'**
+  /// **'Review and remove unused categories for the types in this file'**
   String get categoryImportModeOverwriteDesc;
 
   /// No description provided for @categoryImportSuccess.
@@ -23921,6 +23921,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Annual report preferences'**
   String get annualReportPreferences;
+
+  /// No description provided for @categoryChildTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add subcategory'**
+  String get categoryChildTitle;
+
+  /// No description provided for @categoryAddUnder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a subcategory to {name}'**
+  String categoryAddUnder(String name);
+
+  /// No description provided for @categoryChildCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Subcategories · {count}'**
+  String categoryChildCount(int count);
+
+  /// No description provided for @categoryQuickExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Already exists in {path}'**
+  String categoryQuickExisting(String path);
+
+  /// No description provided for @categoryQuickChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories or usage changed. Check your selection again.'**
+  String get categoryQuickChanged;
+
+  /// No description provided for @categoryMoveExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Move existing category here'**
+  String get categoryMoveExisting;
+
+  /// No description provided for @categoryMoveOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Make independent'**
+  String get categoryMoveOut;
+
+  /// No description provided for @categoryMoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move category'**
+  String get categoryMoveTitle;
+
+  /// No description provided for @categoryMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries stay linked. Past totals and budget usage may change.'**
+  String get categoryMoveHint;
+
+  /// No description provided for @categoryMoveBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Check subcategories, budgets, recurring entries or pending drafts first.'**
+  String get categoryMoveBlocked;
+
+  /// No description provided for @categoryActionScope.
+  ///
+  /// In en, this message translates to:
+  /// **'All personal ledgers · direct entries only, excluding subcategories'**
+  String get categoryActionScope;
+
+  /// No description provided for @categoryHistoryPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Select entries in this ledger'**
+  String get categoryHistoryPick;
+
+  /// No description provided for @categoryHistoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Move all direct entries'**
+  String get categoryHistoryAll;
+
+  /// No description provided for @categoryClearScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This type only, across all personal ledgers. Selecting a parent also selects its children.'**
+  String get categoryClearScope;
+
+  /// No description provided for @categoryProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected by budgets, recurring entries or pending drafts'**
+  String get categoryProtected;
+
+  /// No description provided for @categoryPendingDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending drafts'**
+  String get categoryPendingDraft;
+
+  /// No description provided for @categoryImportPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review category changes'**
+  String get categoryImportPreview;
+
+  /// No description provided for @categoryPreviewSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing'**
+  String get categoryPreviewSkip;
+
+  /// No description provided for @categoryPreviewAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get categoryPreviewAdd;
+
+  /// No description provided for @categoryChildSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · Sort subcategories'**
+  String categoryChildSortTitle(String name);
+
+  /// No description provided for @categorySortHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording uses “{mode}”. Switch to “Custom” to use this order.'**
+  String categorySortHint(String mode);
+
+  /// No description provided for @categoryOrderSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save. Your changes are still here. Please try again.'**
+  String get categoryOrderSaveError;
+
+  /// No description provided for @categoryOrderRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry save'**
+  String get categoryOrderRetry;
+
+  /// No description provided for @categorySortUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get categorySortUp;
+
+  /// No description provided for @categorySortDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get categorySortDown;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

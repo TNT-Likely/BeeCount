@@ -314,8 +314,11 @@ void main() {
     await targetSelect(t);
     final before = await tx();
     await start(t);
-    final text = l(t).categoryMigrationConfirmMessage('2', '合成咖啡', '目标父级');
-    expect(find.text(text), findsOneWidget);
+    final text =
+        l(t).categoryMigrationConfirmMessage('2', '来源父级 › 合成咖啡', '目标父级');
+    expect(find.textContaining(text), findsOneWidget);
+    expect(find.textContaining('旅行'), findsWidgets);
+    expect(find.textContaining('生活'), findsWidgets);
     expect(find.byType(AlertDialog), findsNothing);
     await dialogButton(t, l(t).commonCancel);
     expect(await tx(), before);

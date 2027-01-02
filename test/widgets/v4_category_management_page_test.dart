@@ -10,6 +10,7 @@ import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/pages/category/category_edit_page.dart';
 import 'package:beecount/pages/category/category_manage_page.dart';
 import 'package:beecount/providers.dart';
+import 'package:beecount/theme.dart';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
@@ -92,18 +93,19 @@ void main() {
   late FilePicker oldPicker;
   late _CategoryPicker picker;
   late Directory owned;
+  ProviderContainer makeContainer() => ProviderContainer(overrides: [
+        databaseProvider.overrideWithValue(db),
+        repositoryProvider.overrideWithValue(repo),
+        currentLedgerIdProvider.overrideWith((ref) => 1),
+        syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
+      ]);
   setUp(() async {
     SharedPreferences.setMockInitialValues({'auto_sync': false});
     db = BeeDatabase.forTesting(NativeDatabase.memory());
     repo = LocalRepository(db);
     await db.customStatement(
         "INSERT INTO ledgers(id,name,currency) VALUES(1,'生活','CNY')");
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
-      currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
-    ]);
+    container = makeContainer();
     oldPicker = FilePicker.platform;
     picker = _CategoryPicker();
     FilePicker.platform = picker;
@@ -131,8 +133,10 @@ void main() {
 
   Future<void> open(WidgetTester tester,
       {int tab = 0,
+      Locale locale = const Locale('zh'),
       Size size = const Size(398, 844),
       Brightness brightness = Brightness.light,
+      ThemeData? theme,
       double textScale = 1}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -141,12 +145,12 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-            theme: beeTheme(brightness: brightness),
+            theme: theme ?? beeTheme(brightness: brightness),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(textScale)),
                 child: child!),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: CategoryManagePage(initialTabIndex: tab))));
@@ -172,6 +176,348 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> startSorting(WidgetTester tester) async {
+    await tools(tester);
+    await choose(tester, strings(tester).categoryDetailSortTitle);
+  }
+
+  for (final locale in [
+    const Locale('zh'),
+    const Locale('zh', 'TW'),
+    const Locale('en')
+  ]) {
+    testWidgets('小屏深色大字体下行尾加号打开原表单并可取消 $locale', (tester) async {
+      final parent =
+          await repo.createCategory(name: 'Groceries', kind: 'expense');
+      await repo.createSubCategory(
+          name: 'Coffee', kind: 'expense', parentId: parent);
+      await open(tester,
+          locale: locale,
+          brightness: Brightness.dark,
+          size: const Size(320, 568),
+          textScale: 1.4);
+      final l = strings(tester);
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('category-add-$parent')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.enterText(find.byType(TextFormField), 'Tea');
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .getBottomRight(find.widgetWithText(BeeButton, l.commonSave))
+              .dy,
+          lessThanOrEqualTo(318));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CategoryEditPage), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(await repo.getSubCategories(parent), hasLength(1));
+      await close(tester);
+    });
+  }
+
+  testWidgets('行尾加号打开原新建页并预填零子项父分类，双击保存只新增一次且旧账不变', (tester) async {
+    final root = await repo.createCategory(
+        name: '餐饮', kind: 'expense', icon: 'restaurant');
+    await repo.addTransaction(
+        ledgerId: 1,
+        type: 'expense',
+        categoryId: root,
+        amount: 18,
+        happenedAt: DateTime(2026));
+    final before = await repo.getTransactionsByLedger(1);
+    await open(tester);
+    final l = strings(tester);
+    final add = find.byKey(ValueKey('category-add-$root'));
+    expect(find.textContaining('一级'), findsNothing);
+    expect(find.textContaining('二级'), findsNothing);
+    expect(tester.getSize(add).width, greaterThanOrEqualTo(44));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final editor =
+        tester.widget<CategoryEditPage>(find.byType(CategoryEditPage));
+    expect(editor.kind, 'expense');
+    expect(editor.parentCategory?.id, root);
+    expect(find.text(l.categoryNewTitle), findsOneWidget);
+    expect(
+        tester.widget<BeeToggleRow>(find.byType(BeeToggleRow)).value, isTrue);
+    expect(find.byType(BeeCategoryIconEditor), findsOneWidget);
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue);
+    await tester.enterText(find.byType(TextFormField), '早餐');
+    await tester.pump();
+    final save = find.text(l.commonSave);
+    await tester.tap(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final rows = await repo.getSubCategories(root);
+    expect(rows.single.name, '早餐');
+    expect(rows.single.sortOrder, 0);
+    expect(await repo.getTransactionsByLedger(1), before);
+    expect(find.byType(CategoryEditPage), findsNothing);
+    expect(find.text('早餐'), findsOneWidget);
+    expect(find.textContaining('二级'), findsNothing);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '午餐');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(
+        (await repo.getSubCategories(root)).map((c) => c.name), ['早餐', '午餐']);
+    await tester.tap(find.text(l.categoryDetailSortTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.categorySortDown).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect(
+        (await repo.getSubCategories(root)).map((c) => c.name), ['午餐', '早餐']);
+    expect(await repo.getTransactionsByLedger(1), before);
+    await close(tester);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('新子分类在 $brightness 下用当前主题色短暂定位，结束后仍展开', (tester) async {
+      final theme = brightness == Brightness.light
+          ? BeeTheme.lightTheme()
+          : BeeTheme.darkTheme();
+      final root = await repo.createCategory(name: '餐饮', kind: 'expense');
+      await repo.createSubCategory(parentId: root, name: '午餐', kind: 'expense');
+      await open(tester, theme: theme);
+      final l = strings(tester);
+      await tester.tap(find.byKey(ValueKey('category-add-$root')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '早餐');
+      await tester.tap(find.text(l.commonSave));
+      await tester.pumpAndSettle();
+
+      Color? chipColor(String name) => tester
+          .widget<Material>(find
+              .ancestor(of: find.text(name), matching: find.byType(Material))
+              .first)
+          .color;
+      final soft = BeeCardTheme.ofTheme(theme).soft;
+      expect(chipColor('午餐'), soft);
+      expect(
+          chipColor('早餐'),
+          Color.alphaBlend(
+              theme.colorScheme.primary.withValues(alpha: .16), soft));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(chipColor('早餐'), soft);
+      await close(tester);
+    });
+  }
+
+  testWidgets('组内拖动子分类把手后保存，重新进入仍按新顺序且不改变归属', (tester) async {
+    final root = await repo.createCategory(name: '餐饮', kind: 'expense');
+    for (final entry in ['早餐', '午餐', '晚餐'].asMap().entries) {
+      await repo.createSubCategory(
+          parentId: root,
+          name: entry.value,
+          kind: 'expense',
+          sortOrder: entry.key);
+    }
+    await open(tester);
+    final l = strings(tester);
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.categoryDetailSortTitle));
+    await tester.pumpAndSettle();
+    final handle = find.byType(ReorderableDragStartListener).first;
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await tester.pump(const Duration(milliseconds: 20));
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(0, 6));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect((await repo.getSubCategories(root)).map((c) => c.name),
+        ['午餐', '早餐', '晚餐']);
+    await close(tester);
+    await open(tester);
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    final lunch = tester.getTopLeft(find.text('午餐'));
+    final breakfast = tester.getTopLeft(find.text('早餐'));
+    expect(
+        lunch.dy < breakfast.dy ||
+            (lunch.dy == breakfast.dy && lunch.dx < breakfast.dx),
+        isTrue);
+    await close(tester);
+  });
+
+  Future<int> openChildSort(WidgetTester t,
+      {Locale locale = const Locale('zh'), bool small = false}) async {
+    final id = await repo.createCategory(name: '交通', kind: 'expense');
+    final names = [
+      '地铁',
+      '打车',
+      '公交',
+      if (small) ...['共享单车和电动车租赁', for (var i = 1; i <= 12; i++) '交通方式$i']
+    ];
+    for (final e in names.asMap().entries) {
+      await repo.createSubCategory(
+          parentId: id, name: e.value, kind: 'expense', sortOrder: e.key);
+    }
+    await open(t,
+        locale: locale,
+        theme: applyBeeCardTheme(
+            small ? BeeTheme.darkTheme() : BeeTheme.lightTheme()),
+        size: small ? const Size(320, 568) : const Size(360, 704),
+        textScale: small ? 1.4 : 1);
+    final l = strings(t);
+    await t.tap(find.text('交通'));
+    await t.pumpAndSettle();
+    final sorting = find.text(l.categoryDetailSortTitle);
+    await t.ensureVisible(sorting);
+    await t.pumpAndSettle();
+    await t.tap(sorting);
+    await t.pumpAndSettle();
+    expect(find.text(l.categoryChildSortTitle('交通')), findsOneWidget);
+    return id;
+  }
+
+  testWidgets('首次打开时读取实际排序偏好，拖动卡片与弹窗同色，取消不改变顺序', (t) async {
+    SharedPreferences.setMockInitialValues(
+        {'auto_sync': false, 'recording_category_sort': 'recent'});
+    final id = await openChildSort(t);
+    final l = strings(t);
+    expect(find.text(l.categorySortHint(l.v4RecordingCategorySortRecent)),
+        findsOneWidget);
+    final handle = find.byType(ReorderableDragStartListener).first;
+    final drag = await t.startGesture(t.getCenter(handle));
+    for (int i = 0; i < 7; i++) {
+      await drag.moveBy(const Offset(0, 10));
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    final lifted = find.byKey(const ValueKey('category-order-drag'));
+    final card = t.widget<Material>(lifted);
+    expect(
+        card.color, BeeCardTheme.of(t.element(find.byType(BeeSheet))).overlay);
+    await drag.up();
+    await t.pumpAndSettle();
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    expect((await repo.getSubCategories(id)).map((c) => c.name),
+        ['地铁', '打车', '公交']);
+    await startSorting(t);
+    expect(find.text(l.categorySortHint(l.v4RecordingCategorySortRecent)),
+        findsOneWidget);
+    await close(t);
+  });
+
+  for (final locale in [
+    const Locale('zh'),
+    const Locale('zh', 'TW'),
+    const Locale('en')
+  ]) {
+    testWidgets('子分类长列表在小屏大字号下能到底，保存按钮固定且顺序持久化 $locale', (t) async {
+      SharedPreferences.setMockInitialValues(
+          {'auto_sync': false, 'recording_category_sort': 'count'});
+      final id = await openChildSort(t, locale: locale, small: true);
+      final l = strings(t);
+      expect(find.text(l.categorySortHint(l.v4RecordingCategorySortCount)),
+          findsOneWidget);
+      final save = find.text(l.commonSave);
+      final position = t.getCenter(save);
+      final list = find.byType(BeeCategoryOrderList);
+      final last = find.descendant(of: list, matching: find.text('交通方式12'));
+      await t.dragUntilVisible(last, list, const Offset(0, -122));
+      await t.ensureVisible(last);
+      await t.pumpAndSettle();
+      expect(t.getCenter(save), position);
+      final up = find
+          .descendant(of: list, matching: find.byTooltip(l.categorySortUp))
+          .last;
+      await t.tap(up);
+      await t.pumpAndSettle();
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect((await repo.getSubCategories(id)).last.name, '交通方式11');
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
+  testWidgets('写入失败保留子分类排序草稿，重试后才关闭弹窗', (t) async {
+    repo = _FailOnceCategorySort(db);
+    container.dispose();
+    container = makeContainer();
+    final id = await openChildSort(t);
+    final l = strings(t);
+    Future<List<String>> read() async =>
+        (await repo.getSubCategories(id)).map((c) => c.name).toList();
+    await t.tap(find.byTooltip(l.categorySortDown).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.commonSave));
+    await t.pumpAndSettle();
+    expect(find.text(l.categoryOrderSaveError), findsOneWidget);
+    expect(await read(), ['地铁', '打车', '公交']);
+    await t.tap(find.text(l.categoryOrderRetry));
+    await t.pumpAndSettle();
+    expect(find.byType(BeeSheet), findsNothing);
+    expect(await read(), ['打车', '地铁', '公交']);
+    await close(t);
+  });
+
+  testWidgets('排序时新增了子项，保存拦截过期列表并保留最新数据', (t) async {
+    final id = await openChildSort(t);
+    final l = strings(t);
+    await t.tap(find.byTooltip(l.categorySortDown).first);
+    await t.pumpAndSettle();
+    await repo.createSubCategory(
+        parentId: id, name: '轮船', kind: 'expense', sortOrder: 3);
+    await t.tap(find.text(l.commonSave));
+    await t.pumpAndSettle();
+    expect(find.text(l.categoryQuickChanged), findsOneWidget);
+    expect((await repo.getSubCategories(id)).map((c) => c.name),
+        ['地铁', '打车', '公交', '轮船']);
+    await close(t);
+  });
+
+  testWidgets('收入分组搜索子项，原新建页预填收入与父分类，重名显示路径并可更正', (tester) async {
+    final root = await repo.createCategory(name: '工资', kind: 'income');
+    await repo.createSubCategory(parentId: root, name: '底薪', kind: 'income');
+    await open(tester, tab: 1);
+    final l = strings(tester);
+    await tester.tap(find.byTooltip(l.commonSearch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '底薪');
+    await tester.pumpAndSettle();
+    expect(find.text('工资'), findsOneWidget);
+    expect(find.text('底薪'), findsWidgets);
+    await tester.tap(find.byKey(ValueKey('category-add-$root')));
+    await tester.pumpAndSettle();
+    final editor =
+        tester.widget<CategoryEditPage>(find.byType(CategoryEditPage));
+    expect(editor.kind, 'income');
+    expect(editor.parentCategory?.id, root);
+    await tester.enterText(find.byType(TextFormField).last, '底薪');
+    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('工资 › 底薪'), findsOneWidget);
+    expect(await repo.getSubCategories(root), hasLength(1));
+    await tester.enterText(find.byType(TextFormField).last, '季度奖');
+    await tester.pump();
+    await tester.tap(find.text(l.commonSave));
+    await tester.pumpAndSettle();
+    expect((await repo.getSubCategories(root)).last.kind, 'income');
+    expect(find.text('季度奖'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('空态保留转账设置和工具，工具五项与原字段在规范弹窗内', (tester) async {
     await open(tester);
     final l = strings(tester);
@@ -183,7 +529,7 @@ void main() {
     await tools(tester);
     for (final title in [
       l.categoryShare,
-      l.categoryNew,
+      l.categoryDetailSortTitle,
       l.categoryImport,
       l.categoryGenerateDefault,
       l.categoryClearUnused
@@ -214,6 +560,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<CategoryEditPage>(find.byType(CategoryEditPage)).kind,
         'income');
+    expect(
+        tester
+            .widget<CategoryEditPage>(find.byType(CategoryEditPage))
+            .parentCategory,
+        isNull);
+    expect(
+        tester.widget<BeeToggleRow>(find.byType(BeeToggleRow)).value, isFalse);
     await ready(tester, find.byType(BackButton));
     await tester.tap(find.byTooltip(l.commonBack));
     await tester.pumpAndSettle();
@@ -257,6 +610,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       await choose(tester, l.commonConfirm);
+      await ready(tester, find.text(l.categoryImportPreview));
+      await choose(tester, l.commonConfirm);
       final rows = await repo.getAllCategories();
       final added =
           rows.where((row) => !before.any((old) => old.id == row.id)).toList();
@@ -277,6 +632,7 @@ void main() {
     final income =
         await repo.createCategory(name: '保留收入', kind: 'income', sortOrder: 9);
     await open(tester);
+    await startSorting(tester);
     final handle = find.byType(ReorderableDragStartListener).first;
     final gesture = await tester.startGesture(tester.getCenter(handle));
     await tester.pump(const Duration(milliseconds: 20));
@@ -311,13 +667,9 @@ void main() {
     final delayed = _DelayedCategorySort(db);
     repo = delayed;
     container.dispose();
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
-      currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
-    ]);
+    container = makeContainer();
     await open(tester);
+    await startSorting(tester);
     final handle = find.byKey(ValueKey('category-reorder-$first'));
     final gesture = await tester.startGesture(tester.getCenter(handle));
     for (var i = 0; i < 10; i++) {
@@ -351,15 +703,11 @@ void main() {
     final delayed = _DelayedCategorySort(db);
     repo = delayed;
     container.dispose();
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
-      currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
-    ]);
+    container = makeContainer();
     await open(tester);
     await tester.tap(find.text('连续甲'));
     await tester.pumpAndSettle();
+    await startSorting(tester);
     Future<void> move() async {
       final handle = find.byKey(ValueKey('category-reorder-$first'));
       final gesture = await tester.startGesture(tester.getCenter(handle));
@@ -395,6 +743,8 @@ void main() {
         [0, 1, 2]);
     expect(rows.singleWhere((c) => c.id == child).parentId, first);
     expect(rows.singleWhere((c) => c.id == child).sortOrder, 7);
+    await tester.tap(find.text(strings(tester).commonFinish));
+    await tester.pumpAndSettle();
     expect(find.text('原子级'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
@@ -407,13 +757,9 @@ void main() {
         await repo.createCategory(name: '失败乙', kind: 'expense', sortOrder: 1);
     repo = _FailOnceCategorySort(db);
     container.dispose();
-    container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      repositoryProvider.overrideWithValue(repo),
-      currentLedgerIdProvider.overrideWith((ref) => 1),
-      syncServiceProvider.overrideWithValue(LocalOnlySyncService()),
-    ]);
+    container = makeContainer();
     await open(tester);
+    await startSorting(tester);
     Future<void> move() async {
       final handle = find.byKey(ValueKey('category-reorder-$first'));
       final gesture = await tester.startGesture(tester.getCenter(handle));
@@ -477,7 +823,14 @@ void main() {
     await tools(tester);
     await choose(tester, l.categoryClearUnused);
     await ready(tester, find.text(l.categoryClearUnusedTitle));
-    await choose(tester, l.commonDelete);
+    expect(
+        tester
+            .widget<BeeButton>(find.widgetWithText(BeeButton, l.commonDelete))
+            .onPressed,
+        isNull);
+    await tester.tap(find.byKey(ValueKey('category-clean-$unused')));
+    await tester.pumpAndSettle();
+    await choose(tester, '${l.commonDelete} (2)');
     final remaining = (await repo.getAllCategories()).map((v) => v.id).toSet();
     expect(remaining.containsAll([parent, child]), true);
     expect(remaining.contains(unused), false);
@@ -547,7 +900,8 @@ void main() {
       final parent = await repo.createCategory(name: '保留父级', kind: 'expense');
       final child = await repo.createCategory(
           name: '保留子级', kind: 'expense', level: 2, parentId: parent);
-      final unused = await repo.createCategory(name: '未用收入', kind: 'income');
+      final other = await repo.createCategory(name: '未用收入', kind: 'income');
+      final unused = await repo.createCategory(name: '未用支出', kind: 'expense');
       await repo.addTransaction(
           ledgerId: 1,
           type: 'expense',
@@ -584,7 +938,11 @@ void main() {
           overwrite
               ? l.categoryImportModeOverwrite
               : l.categoryImportModeMerge);
+      await ready(tester, find.text(l.categoryImportPreview));
+      expect(await repo.getCategoryById(unused), isNotNull);
+      await choose(tester, l.commonConfirm);
       await ready(tester, find.text('包内父级'));
+      expect(await repo.getCategoryById(other), isNotNull);
       final rows = await repo.getAllCategories();
       expect(rows.any((c) => c.id == unused), !overwrite);
       expect(rows.singleWhere((c) => c.id == child).parentId, parent);

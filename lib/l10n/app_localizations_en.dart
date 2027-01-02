@@ -1176,7 +1176,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryIconGroupOtherIncome => 'Other Income';
 
   @override
-  String get categoryGenerateDefault => 'Generate Default Categories';
+  String get categoryGenerateDefault => 'Add missing defaults';
 
   @override
   String get categoryGenerateDefaultFlat => 'Level 1 categories';
@@ -2300,7 +2300,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryMigrationDescription => 'Category Migration Instructions';
 
   @override
-  String get categoryMigrationDescriptionContent => '• Migrate all transaction records from one category to another\n• After migration, all transaction data from the source category will be transferred to the target category\n• This operation cannot be undone, please choose carefully';
+  String get categoryMigrationDescriptionContent => '• Move direct entries from all personal ledgers.\n• Subcategories and their entries stay in place.\n• Review the counts by ledger. This cannot be undone.';
 
   @override
   String get categoryMigrationTypeLabel => 'Select Type';
@@ -2411,10 +2411,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryImport => 'Import Categories';
 
   @override
-  String get categoryClearUnused => 'Clear Unused Categories';
+  String get categoryClearUnused => 'Review unused categories';
 
   @override
-  String get categoryClearUnusedTitle => 'Clear Unused Categories';
+  String get categoryClearUnusedTitle => 'Review unused categories';
 
   @override
   String categoryClearUnusedMessage(int count) {
@@ -2474,7 +2474,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryImportModeOverwrite => 'Overwrite';
 
   @override
-  String get categoryImportModeOverwriteDesc => 'Clear unused categories then import';
+  String get categoryImportModeOverwriteDesc => 'Review and remove unused categories for the types in this file';
 
   @override
   String get categoryImportSuccess => 'Import successful';
@@ -12963,4 +12963,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get annualReportPreferences => 'Annual report preferences';
+
+  @override
+  String get categoryChildTitle => 'Add subcategory';
+
+  @override
+  String categoryAddUnder(String name) {
+    return 'Add a subcategory to $name';
+  }
+
+  @override
+  String categoryChildCount(int count) {
+    return 'Subcategories · $count';
+  }
+
+  @override
+  String categoryQuickExisting(String path) {
+    return 'Already exists in $path';
+  }
+
+  @override
+  String get categoryQuickChanged => 'Categories or usage changed. Check your selection again.';
+
+  @override
+  String get categoryMoveExisting => 'Move existing category here';
+
+  @override
+  String get categoryMoveOut => 'Make independent';
+
+  @override
+  String get categoryMoveTitle => 'Move category';
+
+  @override
+  String get categoryMoveHint => 'Entries stay linked. Past totals and budget usage may change.';
+
+  @override
+  String get categoryMoveBlocked => 'Check subcategories, budgets, recurring entries or pending drafts first.';
+
+  @override
+  String get categoryActionScope => 'All personal ledgers · direct entries only, excluding subcategories';
+
+  @override
+  String get categoryHistoryPick => 'Select entries in this ledger';
+
+  @override
+  String get categoryHistoryAll => 'Move all direct entries';
+
+  @override
+  String get categoryClearScope => 'This type only, across all personal ledgers. Selecting a parent also selects its children.';
+
+  @override
+  String get categoryProtected => 'Protected by budgets, recurring entries or pending drafts';
+
+  @override
+  String get categoryPendingDraft => 'Pending drafts';
+
+  @override
+  String get categoryImportPreview => 'Review category changes';
+
+  @override
+  String get categoryPreviewSkip => 'Keep existing';
+
+  @override
+  String get categoryPreviewAdd => 'Add';
+
+  @override
+  String categoryChildSortTitle(String name) {
+    return '$name · Sort subcategories';
+  }
+
+  @override
+  String categorySortHint(String mode) {
+    return 'Recording uses “$mode”. Switch to “Custom” to use this order.';
+  }
+
+  @override
+  String get categoryOrderSaveError => 'Couldn’t save. Your changes are still here. Please try again.';
+
+  @override
+  String get categoryOrderRetry => 'Retry save';
+
+  @override
+  String get categorySortUp => 'Move up';
+
+  @override
+  String get categorySortDown => 'Move down';
 }
