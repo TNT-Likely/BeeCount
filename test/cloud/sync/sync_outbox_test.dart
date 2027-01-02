@@ -430,7 +430,7 @@ void main() {
   // 验证请求与回执落地，不能由客户端自行拼接两端的不同字段。
   Future<void> changeNote(int id, String? note, {required bool batch}) async {
     if (batch) {
-      await repo.transactionNotes.replaceNotesAtomically(
+      await repo.replaceNotesAtomically(
           ledgerId: ledgerId, transactionIds: {id}, note: note);
     } else {
       await repo.updateTransactionFields(id: id, writeNote: true, note: note);

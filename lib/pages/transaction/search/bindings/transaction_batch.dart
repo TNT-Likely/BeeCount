@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart' show setEquals;
-import '../../../../app/composition/recording.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
+import '../../../../modules/recording/recording.dart';
 import '../../../../utils/shared_ledger_picker_filter.dart';
 
 enum TagBatchAction { append, remove, replace, clear }
@@ -108,7 +108,7 @@ class TransactionBatchBinding {
     required Iterable<int> transactionIds,
     required String note,
   }) =>
-      bindChangeNotes(repository)(
+      ChangeNotes(repository)(
           ledgerId: ledgerId, transactionIds: transactionIds, note: note);
 
   Future<int> changeCategory({

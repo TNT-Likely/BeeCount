@@ -4,7 +4,7 @@ import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
-import 'package:beecount/data/repositories/transaction_note_writer.dart';
+import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:beecount/l10n/app_localizations.dart';
 import 'package:beecount/modules/recording/recording.dart';
 import 'package:beecount/pages/transaction/search/bindings/transaction_search.dart';
@@ -29,7 +29,7 @@ class _LocalSync extends LocalOnlySyncService {
       changedLedgers.add(ledgerId);
 }
 
-class _RejectNotes implements TransactionNoteWriter {
+class _RejectNotes extends Fake implements TransactionRepository {
   int calls = 0;
 
   @override

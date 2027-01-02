@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
+import 'package:beecount/data/repositories/local/local_transaction_repository.dart';
 import 'package:beecount/data/repositories/sqlite_batch.dart';
+import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,9 +101,8 @@ void main() {
   }
 
   // 刻意与主键顺序相反，待推记录须遵循选择顺序。
-  Future<int> write([Set<int>? ids]) =>
-      repo.transactionNotes.replaceNotesAtomically(
-          ledgerId: 1, transactionIds: ids ?? {2, 1}, note: '新备注');
+  Future<int> write([Set<int>? ids]) => repo.replaceNotesAtomically(
+      ledgerId: 1, transactionIds: ids ?? {2, 1}, note: '新备注');
 
   Future<void> expectRejected([Set<int>? ids]) async {
     final before = await rows();
@@ -114,6 +115,24 @@ void main() {
     setUp(() {
       probe = _SqlProbe();
       return seed(NativeDatabase.memory().interceptWith(probe));
+    });
+
+    test('公开交易契约保证新增与改备注分别登记，原始 SQL 子仓储不能替代', () async {
+      final TransactionRepository transactions = repo;
+      expect(
+          LocalTransactionRepository(db), isNot(isA<TransactionRepository>()));
+      final id = await transactions.addTransaction(
+          ledgerId: 1, type: 'expense', amount: 7, happenedAt: DateTime(2026));
+      await transactions.replaceNotesAtomically(
+          ledgerId: 1, transactionIds: {id}, note: '已核对');
+      final saved = (await repo.getTransactionById(id))!;
+      expect(saved.note, '已核对');
+      expect(saved.syncId, isNotEmpty);
+      final changes = await tracker.getUnpushedChanges();
+      expect(changes.map((c) => (c.entityType, c.entitySyncId, c.action)), [
+        ('transaction', saved.syncId, 'create'),
+        ('transaction', saved.syncId, 'update'),
+      ]);
     });
 
     for (final (reason, sql) in [
@@ -207,7 +226,7 @@ void main() {
     });
 
     test('调用时以当前追踪策略为准，纯本地可清空缺同步身份的旧交易', () async {
-      final writer = repo.transactionNotes;
+      final TransactionRepository writer = repo;
       repo.changeTracker = null;
       await db.customStatement('UPDATE transactions SET sync_id = NULL');
       expect(

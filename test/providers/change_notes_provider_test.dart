@@ -10,7 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _UnsupportedRepository extends Fake implements BaseRepository {}
+class _InjectedRepository extends Fake implements BaseRepository {
+  _InjectedRepository(this.write);
+  final int Function(int, Set<int>, String?) write;
+
+  @override
+  Future<int> replaceNotesAtomically({
+    required int ledgerId,
+    required Set<int> transactionIds,
+    required String? note,
+  }) async =>
+      write(ledgerId, transactionIds, note);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,17 +67,40 @@ void main() {
     expect(await next.db.select(next.db.localChanges).get(), hasLength(2));
   });
 
-  test('替身缺少备注能力时拒绝操作，不访问默认数据库', () {
-    var opened = false;
+  test('通过公开契约使用注入的非本地仓储', () async {
+    var calls = 0;
+    final repository = _InjectedRepository((ledgerId, ids, note) {
+      calls++;
+      expect(ledgerId, 4);
+      expect(ids.toList(), [8, 1]);
+      expect(note, '测试');
+      return ids.length;
+    });
     final scope = ProviderContainer(overrides: [
-      repositoryProvider.overrideWithValue(_UnsupportedRepository()),
+      repositoryProvider.overrideWithValue(repository),
+    ]);
+    addTearDown(scope.dispose);
+    final result = await scope.read(changeNotesProvider)(
+        ledgerId: 4, transactionIds: [8, 1, 8], note: ' 测试 ');
+    expect(result, 2);
+    expect(calls, 1);
+  });
+
+  test('替身缺少备注能力时拒绝操作，不访问默认数据库', () async {
+    var opened = false;
+    final failure = UnsupportedError('Transaction note writes unavailable');
+    final scope = ProviderContainer(overrides: [
+      repositoryProvider.overrideWithValue(
+          _InjectedRepository((_, __, ___) => throw failure)),
       databaseProvider.overrideWith((ref) {
         opened = true;
         throw StateError('Unexpected fallback');
       }),
     ]);
     addTearDown(scope.dispose);
-    expect(() => scope.read(changeNotesProvider), throwsUnsupportedError);
+    final change = scope.read(changeNotesProvider);
+    await expectLater(change(ledgerId: 1, transactionIds: [1], note: '测试'),
+        throwsA(same(failure)));
     expect(opened, isFalse);
   });
 }

@@ -11,7 +11,13 @@ import '../../db.dart';
 import '../../../utils/month_range.dart';
 import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../models/note_history.dart';
-import '../transaction_repository.dart';
+import '../sqlite_batch.dart';
+import '../transaction_repository.dart'
+    show
+        BatchAttachmentData,
+        TransactionDateRange,
+        TransactionUpdateBySyncIdData;
+import '../transaction_storage.dart' show TransactionQueries;
 import '../../../services/system/logger_service.dart';
 
 typedef _SharedKey = (int ledgerId, String syncId);
@@ -23,9 +29,8 @@ typedef _TransactionRow = ({
   Account? toAccount
 });
 
-/// 本地交易Repository实现
-/// 基于 Drift 数据库实现
-class LocalTransactionRepository implements TransactionRepository {
+/// 内部交易 SQL。只对外承诺查询，写入由 LocalRepository 在事务内调用。
+final class LocalTransactionRepository implements TransactionQueries {
   final BeeDatabase db;
 
   LocalTransactionRepository(this.db);
@@ -484,7 +489,6 @@ class LocalTransactionRepository implements TransactionRepository {
 
   static const _uuid = Uuid();
 
-  @override
   Future<int> addTransaction({
     required int ledgerId,
     required String type,
@@ -527,13 +531,9 @@ class LocalTransactionRepository implements TransactionRepository {
         ));
   }
 
-  @override
   Future<int> insertTransactionsBatch(
-    List<TransactionsCompanion> items, {
-    bool recordChanges = true,
-  }) async {
-    // 子仓库不挂 changeTracker,recordChanges 参数对它无作用 — 真正的 record
-    // 在 LocalRepository wrapper 那一层。这里保留参数只是为了接口一致。
+    List<TransactionsCompanion> items,
+  ) async {
     if (items.isEmpty) return 0;
     final effectiveItems = items.map((item) {
       if (item.syncId == const d.Value.absent() || item.syncId.value == null) {
@@ -547,12 +547,10 @@ class LocalTransactionRepository implements TransactionRepository {
     });
   }
 
-  @override
   Future<List<int>> insertTransactionsBatchWithRelations({
     required List<TransactionsCompanion> transactions,
     Map<int, List<int>> tagIdsByIndex = const {},
     Map<int, List<BatchAttachmentData>> attachmentsByIndex = const {},
-    bool recordChanges = true,
   }) async {
     if (transactions.isEmpty) return const [];
     // 预填充 syncId — batch insertAll 不返回 row id,必须靠 syncId 反查。
@@ -626,7 +624,6 @@ class LocalTransactionRepository implements TransactionRepository {
     });
   }
 
-  @override
   Future<void> updateTransaction({
     required int id,
     required String type,
@@ -703,7 +700,6 @@ class LocalTransactionRepository implements TransactionRepository {
     );
   }
 
-  @override
   Future<void> deleteTransaction(int id) async {
     // 先删除关联的标签
     await (db.delete(db.transactionTags)
@@ -774,12 +770,9 @@ class LocalTransactionRepository implements TransactionRepository {
         .getSingleOrNull();
   }
 
-  @override
   Future<int> insertTransactionCompanion(
-    TransactionsCompanion item, {
-    bool recordChanges = true,
-  }) async {
-    // 子仓库不挂 changeTracker,recordChanges 仅为接口一致保留。
+    TransactionsCompanion item,
+  ) async {
     final effective =
         item.syncId == const d.Value.absent() || item.syncId.value == null
             ? item.copyWith(syncId: d.Value(_uuid.v4()))
@@ -1048,7 +1041,46 @@ class LocalTransactionRepository implements TransactionRepository {
         .get();
   }
 
-  @override
+  /// 调用者持有外层事务。先核验全部分块，再写备注，返回登记所需的同步身份。
+  Future<Map<int, String>> replaceNoteRows({
+    required int ledgerId,
+    required List<int> ids,
+    required String? note,
+    required bool requireSyncIds,
+  }) async {
+    final tx = db.transactions;
+    final syncIds = <int, String>{};
+    final seen = <String>{};
+    for (final chunk in ids.slices(sqliteWriteBatchSize)) {
+      final rows = await (db.selectOnly(tx)
+            ..addColumns([tx.id, tx.syncId])
+            ..where(tx.ledgerId.equals(ledgerId) & tx.id.isIn(chunk)))
+          .get();
+      if (rows.length != chunk.length) {
+        throw StateError('Batch selection changed or crossed ledger scope');
+      }
+      if (!requireSyncIds) continue;
+      for (final row in rows) {
+        final syncId = row.read(tx.syncId);
+        if (syncId == null || syncId.trim().isEmpty || !seen.add(syncId)) {
+          throw StateError('Missing or ambiguous transaction identity');
+        }
+        syncIds[row.read(tx.id)!] = syncId;
+      }
+    }
+
+    final patch = TransactionsCompanion(note: d.Value(note));
+    for (final chunk in ids.slices(sqliteWriteBatchSize)) {
+      final count = await (db.update(tx)
+            ..where((t) => t.ledgerId.equals(ledgerId) & t.id.isIn(chunk)))
+          .write(patch);
+      if (count != chunk.length) {
+        throw StateError('Incomplete transaction note update');
+      }
+    }
+    return syncIds;
+  }
+
   Future<void> updateTransactionFields({
     required int id,
     dynamic accountId,
@@ -1534,7 +1566,6 @@ class LocalTransactionRepository implements TransactionRepository {
         .getSingleOrNull();
   }
 
-  @override
   Future<void> updateTransactionBySyncId({
     required String syncId,
     required String type,
@@ -1557,7 +1588,6 @@ class LocalTransactionRepository implements TransactionRepository {
     ));
   }
 
-  @override
   Future<void> deleteTransactionBySyncId(String syncId) async {
     // 先查找交易ID，以便删除关联数据
     final tx = await getTransactionBySyncId(syncId);
@@ -1566,11 +1596,9 @@ class LocalTransactionRepository implements TransactionRepository {
     }
   }
 
-  @override
   Future<Map<String, int>> updateTransactionsBatchBySyncId(
-    List<TransactionUpdateBySyncIdData> updates, {
-    bool recordChanges = true,
-  }) async {
+    List<TransactionUpdateBySyncIdData> updates,
+  ) async {
     if (updates.isEmpty) return const {};
     return db.transaction(() async {
       await db.batch((b) {
@@ -1602,12 +1630,9 @@ class LocalTransactionRepository implements TransactionRepository {
     });
   }
 
-  @override
   Future<int> deleteTransactionsBatchBySyncIds(
-    List<String> syncIds, {
-    bool recordChanges = true,
-  }) async {
-    // recordChanges 由 LocalRepository wrapper 处理(子仓库无 changeTracker)。
+    List<String> syncIds,
+  ) async {
     if (syncIds.isEmpty) return 0;
     return db.transaction(() async {
       // 先 SELECT 拿到 tx id 列表(用来删 transactionTags / attachments 关联)

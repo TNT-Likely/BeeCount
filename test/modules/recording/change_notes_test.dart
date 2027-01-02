@@ -1,8 +1,8 @@
-import 'package:beecount/data/repositories/transaction_note_writer.dart';
+import 'package:beecount/data/repositories/transaction_repository.dart';
 import 'package:beecount/modules/recording/recording.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Writer implements TransactionNoteWriter {
+class _Writer extends Fake implements TransactionRepository {
   final calls = <(int, Set<int>, String?)>[];
   Object? error;
 

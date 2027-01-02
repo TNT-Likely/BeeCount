@@ -1,4 +1,4 @@
-// `TransactionRepository.getRecentTransactions` 契约测试。
+// `TransactionQueries.getRecentTransactions` 契约测试。
 //
 // 供桌面小组件「最近交易」类型取数用(.docs/home-widget/plan.md §一.3):
 // 按 happenedAt 降序取前 limit 笔、按 ledgerId 隔离、不做任何 exclude 过滤

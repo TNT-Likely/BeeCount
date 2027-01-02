@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:collection/collection.dart' show ListExtensions;
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart' show CloudServiceStore;
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
@@ -21,8 +20,6 @@ import '../base_repository.dart';
 import '../exceptions.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
-import '../sqlite_batch.dart';
-import '../transaction_note_writer.dart';
 import '../transaction_repository.dart'
     show BatchAttachmentData, TransactionDateRange, TransactionUpdateBySyncIdData;
 import 'local_ledger_repository.dart';
@@ -37,8 +34,6 @@ import 'local_budget_repository.dart';
 import 'local_attachment_repository.dart';
 import 'local_exchange_rate_repository.dart';
 import 'tracked_write.dart';
-
-part 'local_transaction_writes.dart';
 
 const _balanceSettlementCategoryName = '平账';
 
@@ -61,9 +56,6 @@ class LocalRepository extends BaseRepository {
 
   /// 可选的变更追踪器，用于云同步
   ChangeTracker? changeTracker;
-
-  late final TransactionNoteWriter transactionNotes =
-      _LocalTransactionWrites(this);
 
   /// UUID 生成器,批量方法需要预填 syncId 才能查回插入的行登记变更。
   static const _uuid = Uuid();
@@ -325,7 +317,7 @@ class LocalRepository extends BaseRepository {
       _ledgerRepo.getTotalInitialBalance(ledgerId);
 
   // ============================================
-  // TransactionRepository 接口实现 - 委托给 LocalTransactionRepository
+  // 交易查询和写入。公开提交在这里控制事务，底层 SQL 不负责同步。
   // ============================================
 
   @override
@@ -425,7 +417,7 @@ class LocalRepository extends BaseRepository {
     double? nativeAmount,
     List<int> tagIds = const [],
   }) async {
-    return db.transaction(() async {
+    return trackedWrite(db, () => changeTracker, (tracker) async {
       // 当前账本 ID 可以是启动默认值或已删除的旧值。校验和写入必须在同一事务，
       // 包括已带齐币种、折算金额的调用，以及不经过编辑器的自动记账。
       final ledger = await _requireTransactionLedger(ledgerId);
@@ -455,14 +447,14 @@ class LocalRepository extends BaseRepository {
         currencyCode: cc,
         nativeAmount: na,
       );
-      if (changeTracker != null || tagIds.isNotEmpty) {
+      if (tracker != null || tagIds.isNotEmpty) {
         final tx = await _transactionRepo.getTransactionById(id);
         if (tx != null) {
           if (tagIds.isNotEmpty) {
             await _replaceTransactionTags(tx,
                 tagIds.any((id) => id < 0) ? ledger.syncId : null, tagIds);
           }
-          await changeTracker?.recordLedgerChange(
+          await tracker?.recordLedgerChange(
             entityType: 'transaction',
             entityId: id,
             entitySyncId: tx.syncId!,
@@ -1093,6 +1085,52 @@ class LocalRepository extends BaseRepository {
     int limit = 10,
   }) =>
       _transactionRepo.getRecentTransactions(ledgerId, limit: limit);
+
+  @override
+  Future<int> replaceNotesAtomically({
+    required int ledgerId,
+    required Set<int> transactionIds,
+    required String? note,
+  }) async {
+    if (transactionIds.isEmpty) return 0;
+    final ids = transactionIds.toList(growable: false);
+
+    return trackedWrite(db, () => changeTracker, (tracker) async {
+      final ledger = await _ledgerRepo.getLedgerById(ledgerId);
+      if (ledger == null ||
+          ledgerId <= 0 ||
+          (ledger.isShared &&
+              !const {'owner', 'editor'}.contains(ledger.myRole))) {
+        throw StateError('Ledger unavailable or read-only');
+      }
+      // 个人账本首次全量推送时可补齐账本标识，共享账本必须已有远端身份。
+      if (tracker != null &&
+          ledger.isShared &&
+          (ledger.syncId ?? '').trim().isEmpty) {
+        throw StateError('Missing shared ledger identity');
+      }
+
+      final syncIds = await _transactionRepo.replaceNoteRows(
+        ledgerId: ledgerId,
+        ids: ids,
+        note: note,
+        requireSyncIds: tracker != null,
+      );
+      if (tracker != null) {
+        // 与原来的逐笔 updateTransactionFields 一致，登记整笔更新。
+        await tracker.recordLedgerChanges(
+          ledgerId: ledgerId,
+          changes: ids.map((id) => LedgerChange(
+                entityType: 'transaction',
+                entityId: id,
+                entitySyncId: syncIds[id]!,
+                action: 'update',
+              )),
+        );
+      }
+      return ids.length;
+    });
+  }
 
   @override
   Future<void> updateTransactionFields({
