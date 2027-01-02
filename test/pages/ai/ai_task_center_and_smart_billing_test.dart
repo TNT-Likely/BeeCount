@@ -343,13 +343,16 @@ void main() {
         for (final i in [2, 1]) {
           await tester.tap(i == 2 ? second : first);
           await tester.pumpAndSettle();
-          final page = tester.widget<TransactionDetailPage>(
-              find.byType(TransactionDetailPage));
+          final detail = find.byType(TransactionDetailPage);
+          final page = tester.widget<TransactionDetailPage>(detail);
           final bill = saved.singleWhere((t) => t.note == '车票 $i');
           expect(page.transactionId, bill.id);
           expect(page.ledgerId, bill.ledgerId);
           expect(find.text('车票 $i'), findsWidgets);
-          await tester.tap(find.byType(BackButton));
+          final backLabel =
+              MaterialLocalizations.of(tester.element(detail)).backButtonTooltip;
+          await tester.tap(find.descendant(
+              of: detail, matching: find.byTooltip(backLabel)));
           await tester.pumpAndSettle();
           expect(find.byType(BeeSheet), findsOneWidget);
         }
