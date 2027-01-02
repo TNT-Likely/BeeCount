@@ -12,18 +12,35 @@ class BeeTag extends StatelessWidget {
     this.compact = false,
     this.choice = false,
     this.enabled = true,
-  }) : _library = false;
+  }) : _librarySurface = null;
 
   /// Name in a management row. The enclosing row owns the tap target.
-  const BeeTag.library({super.key, required this.tag})
-      : _library = true,
+  const BeeTag.library({super.key, required this.tag, required Color surface})
+      : _librarySurface = surface,
         selected = false,
         onTap = null,
         compact = false,
         choice = false,
         enabled = true;
 
-  final bool _library;
+  final Color? _librarySurface;
+  bool get _library => _librarySurface != null;
+
+  // Keep the user's hue on the pill, adjusting only the text for contrast.
+  Color _libraryText(Color fill) {
+    final background =
+        Color.alphaBlend(fill, _librarySurface!).computeLuminance();
+    final darkText = background > .179;
+    final end = darkText ? Colors.black : Colors.white;
+    final base = tag.color.withValues(alpha: 1);
+    for (var step = 0; step < 10; step++) {
+      final ink = Color.lerp(base, end, step / 10)!;
+      final ratio = (ink.computeLuminance() + .05) / (background + .05);
+      if ((darkText ? 1 / ratio : ratio) >= 4.5) return ink;
+    }
+    return end;
+  }
+
   final BeeTagData tag;
   final bool selected;
   final VoidCallback? onTap;
@@ -39,9 +56,9 @@ class BeeTag extends StatelessWidget {
     final inline = compact || (!_library && !choice && onTap == null);
     final interactive = onTap != null || choice;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = tag.color.withValues(alpha: dark ? .2 : .12);
     final color = _library
-        ? Color.lerp(
-            tag.color, dark ? Colors.white : Colors.black, dark ? .48 : .18)!
+        ? _libraryText(fill)
         : dark
             ? Color.lerp(tag.color, Colors.white, .3)!
             : tag.color;
@@ -53,9 +70,7 @@ class BeeTag extends StatelessWidget {
         padding: EdgeInsets.symmetric(
             horizontal: inline ? 8 : 10, vertical: inline ? 2 : 3),
         decoration: BoxDecoration(
-          color: tag.color.withValues(
-              alpha:
-                  Theme.of(context).brightness == Brightness.dark ? .2 : .12),
+          color: fill,
           border: Border.all(color: selected ? color : Colors.transparent),
           borderRadius: BorderRadius.circular(20),
         ),

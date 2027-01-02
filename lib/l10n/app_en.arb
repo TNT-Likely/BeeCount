@@ -3105,7 +3105,7 @@
   "tagSelectOwnerManaged": "Shared ledger tags are managed by the owner",
   "tagSelectRecentlyUsed": "Recently Used",
   "tagSelectAllTags": "All Tags",
-  "tagTransactionCount": "{count} transactions",
+  "tagTransactionCount": "{count, plural, =1{1 transaction} other{{count} transactions}}",
   "@tagTransactionCount": {
     "placeholders": {
       "count": {

@@ -12363,7 +12363,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagTransactionCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} transactions'**
+  /// **'{count, plural, =1{1 transaction} other{{count} transactions}}'**
   String tagTransactionCount(int count);
 
   /// No description provided for @tagDetailTitle.

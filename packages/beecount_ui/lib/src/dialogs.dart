@@ -46,8 +46,8 @@ class BeeDialog extends StatelessWidget {
                 minimumSize: const Size(44, 44),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                textStyle:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                textStyle: dialogTheme.textTheme.labelLarge
+                    ?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(13)))),
         textButtonTheme: TextButtonThemeData(

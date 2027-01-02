@@ -142,6 +142,17 @@ void main() {
     });
   }
 
+  testWidgets('英文管理页区分单笔和多笔，繁体保留量词', (t) async {
+    await open(t, locale: const Locale('en'));
+    expect(find.text('1 transaction'), findsOneWidget);
+    expect(find.text('0 transactions'), findsOneWidget);
+    await close(t);
+    await open(t, locale: const Locale('zh', 'TW'));
+    expect(find.text('1筆'), findsOneWidget);
+    expect(find.text('0筆'), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('置顶后计数、星标、筛选与搜索联动，取消置顶保留原账单', (t) async {
     await open(t);
     Future<void> tap(Finder item) async {

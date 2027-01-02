@@ -6535,7 +6535,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tagTransactionCount(int count) {
-    return '$count transactions';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions',
+      one: '1 transaction',
+    );
+    return '$_temp0';
   }
 
   @override

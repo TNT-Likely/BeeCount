@@ -130,8 +130,12 @@ class _LibraryRow extends StatelessWidget {
       l.tagTransactionCount(count),
       if (ruleCount > 0) l.tagRuleCount(ruleCount),
     ].join(' · ');
+    final surface = highlighted
+        ? Color.alphaBlend(
+            theme.colorScheme.primary.withValues(alpha: .15), cards.surface)
+        : cards.surface;
     final label = Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: BeeTag.library(tag: tag)),
+      Flexible(child: BeeTag.library(tag: tag, surface: surface)),
       if (pinned) ...[
         const SizedBox(width: 6),
         Icon(Icons.star_rounded,
@@ -150,10 +154,7 @@ class _LibraryRow extends StatelessWidget {
             height: 1.4,
             fontFeatures: const [FontFeature.tabularFigures()]));
     return Material(
-      color: highlighted
-          ? Color.alphaBlend(
-              theme.colorScheme.primary.withValues(alpha: .15), cards.surface)
-          : cards.surface,
+      color: surface,
       borderRadius: BorderRadius.vertical(
           top: first ? corner : Radius.zero,
           bottom: last ? corner : Radius.zero),
@@ -182,7 +183,12 @@ class _LibraryRow extends StatelessWidget {
                   child: LayoutBuilder(builder: (context, bounds) {
                     // Only stack if the full usage count would crowd the name.
                     final measure = TextPainter(
-                      text: TextSpan(text: metadata, style: stats.style),
+                      text: TextSpan(
+                          text: metadata,
+                          style: DefaultTextStyle.of(context)
+                              .style
+                              .merge(stats.style)),
+                      locale: Localizations.maybeLocaleOf(context),
                       textDirection: Directionality.of(context),
                       textScaler: MediaQuery.textScalerOf(context),
                       maxLines: 1,
