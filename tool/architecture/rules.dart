@@ -177,6 +177,7 @@ String? _rule(String from, String to) {
         'lib/data/repositories/local/local_transaction_repository.dart',
         'lib/data/repositories/local/local_account_repository.dart',
         'lib/data/repositories/local/local_ledger_repository.dart',
+        'lib/data/repositories/local/local_budget_repository.dart',
       }.contains(to)) {
     return 'R06';
   }
@@ -205,12 +206,14 @@ String? _rule(String from, String to) {
 // other 表示有其他类型依据，unknown 表示当前文件无法确定来源。
 enum _Origin { database, repository, other, unknown }
 
+typedef _Binding = ({_Origin origin, String? table});
+
 class _CallChecks extends GeneralizingAstVisitor<void> {
   _CallChecks(this.file, this.lines, this.out);
   final String file;
   final LineInfo lines;
   final List<Finding> out;
-  final _scopes = <Map<String, _Origin>>[];
+  final _scopes = <Map<String, _Binding>>[];
   final _functions = <String, FormalParameterList>{};
   final _databaseArgs = <FormalParameter>{};
   bool _collecting = false;
@@ -252,14 +255,30 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     };
   }
 
+  _Binding? _lookup(String name) {
+    for (final scope in _scopes.reversed) {
+      final binding = scope[name];
+      if (binding != null) return binding;
+    }
+    return null;
+  }
+
+  void _bind(String name, _Origin origin, {String? table}) {
+    _scopes.last[name] = (origin: origin, table: table);
+  }
+
+  // 局部表别名与数据库共用作用域。即使内层同名参数来源未知，也会遮蔽外层表。
+  String? _table(Expression expression) => switch (_unwrap(expression)) {
+        PrefixedIdentifier v => v.identifier.name,
+        PropertyAccess v => v.propertyName.name,
+        SimpleIdentifier v => _lookup(v.name)?.table,
+        _ => null,
+      };
+
   _Origin _origin(Expression expression) {
     final value = _unwrap(expression);
     if (value is SimpleIdentifier) {
-      final name = value.name;
-      for (final scope in _scopes.reversed) {
-        if (scope.containsKey(name)) return scope[name]!;
-      }
-      return _Origin.unknown;
+      return _lookup(value.name)?.origin ?? _Origin.unknown;
     }
     if (value is AsExpression) return _type(value.type);
     if (value is InstanceCreationExpression) {
@@ -289,7 +308,7 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       // 不能仅凭局部变量的名字把普通对象的 Map 当成数据库。
       if (owner is SimpleIdentifier &&
           const {'repo', 'repository'}.contains(owner.name) &&
-          !_scopes.any((s) => s.containsKey(owner.name))) {
+          _lookup(owner.name) == null) {
         return _Origin.database;
       }
     }
@@ -318,27 +337,31 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
         final inner = param is DefaultFormalParameter ? param.parameter : param;
         final source =
             _type(inner is SimpleFormalParameter ? inner.type : null);
-        _scopes.last[name] = !_collecting &&
-                source == _Origin.unknown &&
-                _databaseArgs.contains(param)
-            ? _Origin.database
-            : source;
+        _bind(
+            name,
+            !_collecting &&
+                    source == _Origin.unknown &&
+                    _databaseArgs.contains(param)
+                ? _Origin.database
+                : source);
       }
     } else if (node is DeclaredIdentifier) {
-      _scopes.last[node.name.lexeme] = _type(node.type);
+      _bind(node.name.lexeme, _type(node.type));
     } else if (node is CatchClauseParameter) {
-      _scopes.last[node.name.lexeme] = _Origin.unknown;
+      _bind(node.name.lexeme, _Origin.unknown);
     }
     super.visitNode(node);
     if (node is VariableDeclaration && node.parent is VariableDeclarationList) {
       final list = node.parent! as VariableDeclarationList;
       final type = _type(list.type);
       final value = node.initializer;
-      _scopes.last[node.name.lexeme] = type == _Origin.unknown &&
+      final source = type == _Origin.unknown &&
               (list.isFinal || list.type == null) &&
               value != null
           ? _origin(value)
           : type;
+      _bind(node.name.lexeme, source,
+          table: _automation(file) && value != null ? _table(value) : null);
     }
     if (scoped) _scopes.removeLast();
   }
@@ -346,7 +369,7 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
   void _collectArguments(MethodInvocation call) {
     final name = call.methodName.name;
     final params = _functions[name]?.parameters;
-    if (params == null || _scopes.any((s) => s.containsKey(name))) return;
+    if (params == null || _lookup(name) != null) return;
     final args = call.argumentList.arguments;
     for (var i = 0; i < args.length; i++) {
       final arg = args[i];
@@ -379,17 +402,26 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
 
   @override
   void visitAsExpression(AsExpression node) {
-    final type = node.type;
+    _checkCast(node, node.type);
+    super.visitAsExpression(node);
+  }
+
+  @override
+  void visitCastPattern(CastPattern node) {
+    _checkCast(node, node.type);
+    super.visitCastPattern(node);
+  }
+
+  void _checkCast(AstNode node, TypeAnnotation type) {
     if (!_collecting &&
         _page(file) &&
         type is NamedType &&
         type.name2.lexeme == 'LocalRepository') {
       _report(node, 'R03', 'as LocalRepository', type.offset);
     }
-    super.visitAsExpression(node);
   }
 
-  // 只识别有明确待推语义的交易 API。少数回放入口的关闭操作也保留在基准里。
+  // 只识别有明确待推语义的写入和导入 API。少数回放入口的关闭操作也保留在基准里。
   void _checkTracking(MethodInvocation node) {
     final name = node.methodName.name;
     if (!const {
@@ -399,6 +431,9 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       'deleteTransactionsBatchBySyncIds',
       'updateTransactionsBatchBySyncId',
       'importTransactionsJson',
+      'importData',
+      'importTransactions',
+      'importAccounts',
     }.contains(name)) {
       return;
     }
@@ -435,11 +470,7 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
           source == _Origin.other) {
         return;
       }
-      final table = switch (_unwrap(args.first)) {
-        PrefixedIdentifier v => v.identifier.name,
-        PropertyAccess v => v.propertyName.name,
-        _ => null,
-      };
+      final table = _table(args.first);
       if (const {
         'transactions',
         'accounts',

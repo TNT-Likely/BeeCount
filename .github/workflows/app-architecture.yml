@@ -76,17 +76,30 @@ jobs:
               check_version "$GITHUB_SHA" "候选"
             fi
           fi
-      - name: 验证展示包边界和共享刷新信号
+      - name: 核验展示包、共享刷新信号和 Agent SDK 测试
+        shell: bash
         run: |
+          set -euo pipefail
           flutter pub get --enforce-lockfile
-          flutter test --no-pub --concurrency=2 --reporter=expanded \
-            test/widgets/v4_presentation_import_boundary_test.dart \
-            test/providers/ai_config_sync_dirty_test.dart \
-            test/cloud/sync/provider_bootstrap_target_hydration_test.dart \
-            test/widgets/v4_ai_provider_pages_test.dart \
+          (cd packages/agentcore && dart pub get --enforce-lockfile)
+          runner=tool/architecture/boundary_tests.py
+          paths=(
+            "$runner" tool/financial/check.py
+            test/widgets/v4_presentation_import_boundary_test.dart
+            test/providers/ai_config_sync_dirty_test.dart
+            test/cloud/sync/provider_bootstrap_target_hydration_test.dart
+            test/widgets/v4_ai_provider_pages_test.dart
             test/widgets/v4_ai_settings_page_test.dart
-      - name: 验证 Agent SDK 边界
-        working-directory: packages/agentcore
-        run: |
-          dart pub get --enforce-lockfile
-          dart test -r expanded test/package_boundary_test.dart
+            packages/agentcore/test/package_boundary_test.dart
+          )
+          previous="$(git ls-tree --name-only "$BASE_SHA" -- "$runner")"
+          changed="$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- "${paths[@]}" .github/workflows/app-architecture.yml)"
+          # 只切换一次性 runner 的测试与核验器，保留合并候选的生产代码。
+          if [[ -n "$previous" && -n "$changed" ]]; then
+            echo "## 目标分支边界测试" >> "$GITHUB_STEP_SUMMARY"
+            git restore --source="$BASE_SHA" --staged --worktree -- "${paths[@]}"
+            python3 -B "$runner"
+            git restore --source="$GITHUB_SHA" --staged --worktree -- "${paths[@]}"
+          fi
+          echo "## 合并候选边界测试" >> "$GITHUB_STEP_SUMMARY"
+          python3 -B "$runner"

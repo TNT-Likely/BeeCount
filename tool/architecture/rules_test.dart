@@ -448,12 +448,84 @@ void _writeBoundaryCases() {
   check('类型判断和其他类型转换不触发仓储强转', {}, {
     page: 'void f(repo) { if (repo is LocalRepository) read(repo as Object); }'
   }, []);
+  const cast =
+      'void f(repo) { if (repo case final local as data.LocalRepository) read(local); }';
+  check('页面模式强转也不能拿到本地仓储', {}, {page: cast}, ['R03']);
+  check(
+      '同一函数的表达式和模式强转共用历史计数',
+      {page: 'void f(repo) { read(repo as LocalRepository); }'},
+      {page: cast},
+      []);
+  check('普通模式强转合法', {},
+      {page: cast.replaceFirst('data.LocalRepository', 'Object')}, []);
   check('AI 不能新引入原始交易仓储', {}, {
     'lib/ai/write.dart':
         "import '../data/repositories/local/local_transaction_repository.dart';"
   }, [
     'R06'
   ]);
+  check('AI 不能直接引入预算仓储', {}, {
+    'lib/services/ai/write.dart':
+        "import '../../data/repositories/local/local_budget_repository.dart';"
+  }, [
+    'R06'
+  ]);
+  const alias = '''
+    class Queue {
+      final BeeDatabase _db;
+      Queue(this._db);
+      Future<void> run() async {
+        final tx = _db.transactions;
+        await _db.delete(tx).go();
+      }
+    }
+  ''';
+  final cleaned = alias.replaceFirst('await _db.delete(tx).go();', '');
+  check('删除改走局部交易表别名不改变历史计数', {
+    automation: alias.replaceFirst('delete(tx)', 'delete(_db.transactions)')
+  }, {
+    automation: alias
+  }, []);
+  check('删掉别名写入释放历史次数', {automation: alias}, {automation: cleaned}, [],
+      removed: 1);
+  check('再次通过局部变量删交易必须拦截', {automation: cleaned}, {automation: alias}, ['R06']);
+  check('闭包经连续表别名写预算', {}, {
+    automation: '''void run(BeeDatabase db) {
+      final t = db.budgets;
+      final budgets = (t);
+      runLater(() => db.update(budgets));
+    }''',
+  }, [
+    'R06'
+  ]);
+  check('草稿、参数和循环变量遮蔽财务表，离开局部后恢复', {}, {
+    automation: '''void run(BeeDatabase db) {
+      final tx = db.transactions;
+      if (ok) { final tx = db.aiRecognitionDrafts; db.delete(tx); }
+      runLater((tx) => db.update(tx));
+      for (final tx in tables) { db.into(tx); }
+      db.update(tx);
+    }''',
+  }, [
+    'R06'
+  ]);
+  check(
+      '未知数据库操作表别名只提示',
+      {},
+      {
+        automation:
+            'void f(store) { final t = store.accounts; store.update(t); }',
+      },
+      ['R06?'],
+      failed: false);
+  check('未知表、已知普通集合及读取别名不阻断', {}, {
+    automation: '''void f(BeeDatabase db, Map cache, table) {
+      final t = db.transactions;
+      db.select(t);
+      db.update(table);
+      cache.update(t, transform);
+    }''',
+  }, []);
   check('自动化使用已有数据库对象写交易', {}, {
     automation: 'void f(BeeDatabase db) { db.into(db.transactions); }',
   }, [
@@ -504,6 +576,15 @@ void _writeBoundaryCases() {
   }, [
     'R09'
   ]);
+  for (final entry in ['importData', 'importTransactions', 'importAccounts']) {
+    final call =
+        'void f(flag) { service.$entry(repo, items, recordChanges: flag); }';
+    final enabled = call.replaceFirst(': flag', ': true');
+    final disabled = call.replaceFirst(': flag', ': false');
+    check('$entry 正常登记不提示', {}, {page: enabled}, []);
+    check('$entry 关闭待推必须拦截', {page: enabled}, {page: disabled}, ['R09']);
+    check('$entry 动态开关需复核', {}, {page: call}, ['R09?'], failed: false);
+  }
   const replay = 'lib/cloud/sync/sync_engine_realtime.dart';
   check('受控回放保留原行为，普通同名参数不匹配', {
     replay: bypass
