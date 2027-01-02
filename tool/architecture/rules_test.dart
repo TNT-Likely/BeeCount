@@ -24,6 +24,8 @@ const requiredBlocks = {
   'R09',
   'R11',
   'R12',
+  'R13',
+  'R14',
 };
 final verifiedBlocks = <String>{};
 
@@ -95,8 +97,8 @@ void main() {
     'R12'
   ]);
   check('条件导出不得转发总入口', {}, {
-    'lib/services/facade.dart':
-        "export 'ok.dart' if (dart.library.io) '../providers.dart';",
+    'lib/services/platform/facade.dart':
+        "export 'ok.dart' if (dart.library.io) '../../providers.dart';",
   }, [
     'R12'
   ]);
@@ -132,19 +134,22 @@ void main() {
     'PATH'
   ]);
   check('根导出经聚合文件的条件分支', {}, {
-    'lib/providers.dart': "export 'services/all.dart';",
-    'lib/services/all.dart':
-        "export 'ok.dart' if (dart.library.io) '../pages/edit.dart';",
+    'lib/providers.dart': "export 'services/platform/all.dart';",
+    'lib/services/platform/all.dart':
+        "export 'ok.dart' if (dart.library.io) '../../pages/edit.dart';",
   }, [
-    'R01'
+    'R01',
+    'R13'
   ]);
   check('聚合文件新增间接依赖', {
-    provider: "import '../services/b.dart';"
+    provider: "import '../services/b.dart';",
+    'lib/services/b.dart': '',
   }, {
     provider: "import '../services/b.dart';",
     'lib/services/b.dart': "export '../pages/edit.dart';"
   }, [
-    'R01'
+    'R01',
+    'R13'
   ]);
   check('旧数据库类型提示后继续核验新增具体实现', {
     page: "import '../data/db.dart';",
@@ -174,8 +179,8 @@ void main() {
         provider: entry,
         bridge: "export '../pages/edit.dart' show oldValue, newValue;"
       },
-      ['R01'],
-      removed: 1);
+      ['R01', 'R13'],
+      removed: 2);
   check('同层 part 不会因主库的合法导出误判跨层', {}, {
     page:
         "export '../providers/sync.dart' show value; part 'bindings/save.dart';",
@@ -192,9 +197,9 @@ void main() {
     'PART'
   ]);
   check('递归导出终止', {}, {
-    provider: "import '../services/a.dart';",
-    'lib/services/a.dart': "export 'b.dart';",
-    'lib/services/b.dart': "export 'a.dart';export '../pages/edit.dart';"
+    provider: "import '../dev/a.dart';",
+    'lib/dev/a.dart': "export 'b.dart';",
+    'lib/dev/b.dart': "export 'a.dart';export '../pages/edit.dart';"
   }, [
     'R01'
   ]);
@@ -203,8 +208,11 @@ void main() {
     page: "part 'bindings/save.dart';",
     'lib/pages/bindings/save.dart': "part of '../edit.dart';",
   }, []);
-  check('跨层 part of', {},
-      {'lib/services/save.dart': "part of '../pages/edit.dart';"}, ['PART']);
+  check(
+      '跨层 part of',
+      {},
+      {'lib/services/platform/save.dart': "part of '../../pages/edit.dart';"},
+      ['PART']);
   check('不能把另一个模块的公开入口用作 part', {}, {
     tagsEntry: 'class Tags {}',
     'lib/modules/tags/application/edit.dart':
@@ -328,10 +336,12 @@ void main() {
     'R02'
   ]);
   check('聚合文件转出本地仓储', {}, {
-    page: "import '../services/all.dart';",
-    'lib/services/all.dart': "export '../data/repositories/local/r.dart';",
+    page: "import '../services/platform/all.dart';",
+    'lib/services/platform/all.dart':
+        "export '../../data/repositories/local/r.dart';",
   }, [
-    'R03'
+    'R03',
+    'R13'
   ]);
   check('页面导入生成类型单列', {}, {page: "import '../data/db.dart' show Category;"},
       ['R03?'],
@@ -370,6 +380,7 @@ void main() {
   check('外部页面深引模块内部文件', {},
       {page: "import '../modules/recording/application/save.dart';"}, ['R07']);
   _moduleCycleCases();
+  _serviceAndUtilityCases();
   check('事务换行和注释', {page: tx},
       {page: '// ok\nvoid save(){db . transaction(write);}'}, []);
   const direct = 'void save() { repo.db.transaction(write); }';
@@ -578,6 +589,144 @@ void _databaseScopeCases(String page) {
   ''', ['R04']);
 }
 
+void _serviceAndUtilityCases() {
+  const service = 'lib/services/currency/rate_source.dart';
+  const util = 'lib/utils/format_money.dart';
+  const page = 'lib/pages/summary.dart';
+  const old = "import '../utils/format_money.dart' show formatMoney;";
+  const legacy = 'lib/services/old.dart';
+  check('服务按能力归组，根目录和非法能力名拒绝新增', {}, {
+    'lib/services/reader.dart': '',
+    'lib/services/newAPI/reader.dart': '',
+  }, [
+    'PATH',
+    'PATH'
+  ]);
+  check('根目录旧服务可原地修复', {legacy: ''}, {legacy: 'void fix() {}'}, []);
+  check('业务规则和用例不能反向引用服务或旧工具', {}, {
+    'lib/modules/currency/currency.dart': 'class Currency {}',
+    'lib/modules/currency/domain/amount.dart':
+        "import '../../../utils/format_money.dart';",
+    'lib/modules/currency/application/refresh.dart':
+        "import '../../../services/currency/rate_source.dart';",
+  }, [
+    'R02',
+    'R03'
+  ]);
+  check('Provider 可组装服务。服务可用平台、网络、窄接口和模块公开入口', {}, {
+    'lib/providers/rates.dart':
+        "import '../services/currency/rate_source.dart';",
+    service: "import 'dart:io'; import 'package:dio/dio.dart';"
+        "import '../../data/repositories/transaction_note_writer.dart';"
+        "import '../../modules/recording/recording.dart';"
+        "import 'package:other/pages/rates.dart';",
+    'lib/modules/recording/recording.dart': 'class ChangeNotes {}',
+  }, []);
+  for (final target in [
+    '../../pages/rates.dart',
+    '../../app/composition/recording.dart',
+    '../../providers/database_providers.dart',
+    'package:beecount/cloud/sync/sync_providers.dart',
+    '../ai/task_center/ai_task_providers.dart',
+    'package:flutter_riverpod/flutter_riverpod.dart',
+    'package:riverpod/riverpod.dart',
+    '../../data/repositories/local/local_repository.dart',
+    '../../data/repositories/base_repository.dart',
+  ]) {
+    check('服务不能依赖 $target', {}, {service: "import '$target';"}, ['R13']);
+  }
+  check('已有服务内的 Provider 文件不能再引入应用状态', {}, {
+    'lib/services/ai/task_center/ai_task_providers.dart':
+        "import '../../../providers/rates.dart';",
+  }, [
+    'R13'
+  ]);
+  check('旧服务新增条件分支也要检查', {
+    legacy: "import '../pages/old.dart';",
+  }, {
+    legacy:
+        "import '../pages/old.dart' if (dart.library.io) '../pages/new.dart';",
+  }, [
+    'R13'
+  ]);
+  check('服务不能借旧转发取得 Provider', {
+    'lib/dev/bridge.dart': "export '../providers/rates.dart';",
+  }, {
+    'lib/dev/bridge.dart': "export '../providers/rates.dart';",
+    service: "import '../../dev/bridge.dart';",
+  }, [
+    'R13'
+  ]);
+  check('旧服务导入总入口，收起中间导出层不增加服务依赖', {
+    service: "import '../../providers.dart';",
+    'lib/providers.dart': "export 'providers/barrel.dart';",
+    'lib/providers/barrel.dart': "export 'rates.dart';",
+  }, {
+    service: "import '../../providers.dart';",
+    'lib/providers.dart': "export 'providers/rates.dart';",
+  }, []);
+  check('页面和服务不能扩散旧工具', {}, {
+    page: old,
+    service: "import 'package:beecount/utils/format_money.dart' as fmt;",
+  }, [
+    'R14',
+    'R14'
+  ]);
+  check('旧工具调用者可原地修复', {page: old}, {page: '// 修复\n$old'}, []);
+  check('删除旧依赖不再计入基线', {page: old}, {page: ''}, [], removed: 1);
+  check('旧工具可以转发已迁移的公开业务能力', {
+    util: ''
+  }, {
+    util: "export '../modules/currency/currency.dart' show Amount;",
+    'lib/modules/currency/currency.dart': "export 'domain/amount.dart';",
+    'lib/modules/currency/domain/amount.dart': 'class Amount {}',
+  }, []);
+  check('跨文件平移旧工具仍要迁移', {page: old}, {'lib/pages/new.dart': old}, ['R14'],
+      removed: 1);
+  check('扩大旧工具的可见范围需要迁移', {page: old},
+      {page: "import '../utils/format_money.dart';"}, ['R14'],
+      removed: 1);
+  check('已有条件转发不能向新调用者暴露旧工具', {
+    'lib/dev/shim.dart':
+        "export 'ok.dart' if (dart.library.io) '../utils/money.dart';",
+  }, {
+    'lib/dev/shim.dart':
+        "export 'ok.dart' if (dart.library.io) '../utils/money.dart';",
+    page: "import '../dev/shim.dart';",
+  }, [
+    'R14'
+  ]);
+  check('保留旧入口仍检查新增的转发内容', {
+    page: old,
+    util: '',
+  }, {
+    page: old,
+    util: "export '../data/repositories/local/x.dart';",
+  }, [
+    'R14',
+    'R03'
+  ]);
+  for (final target in [
+    '../pages/edit.dart',
+    '../providers/rates.dart',
+    '../services/currency/rates.dart',
+    '../data/db.dart',
+    '../cloud/sync/change_tracker.dart',
+    'package:drift/drift.dart',
+    'package:flutter_riverpod/flutter_riverpod.dart',
+    'dart:io',
+    'package:http/http.dart',
+  ]) {
+    check('旧工具不能新增 $target', {util: ''}, {util: "import '$target';"}, ['R14']);
+  }
+  check('旧工具可修复纯计算，第三方同名目录不误报', {
+    util: ''
+  }, {
+    util: "import 'dart:math';",
+    page: "import 'package:other/utils/format.dart';",
+  }, []);
+}
+
 void _writeBoundaryCases() {
   const page = 'lib/pages/record/edit.dart';
   const local = 'lib/data/repositories/local/note_store.dart';
@@ -585,13 +734,16 @@ void _writeBoundaryCases() {
   const remote = "import 'package:http/http.dart';";
   check('本地仓储不依赖网络客户端', {}, {local: remote}, ['R05']);
   check('本地仓储经聚合导出引入网络', {}, {
-    local: "import '../../../services/client.dart';",
-    'lib/services/client.dart': "export 'package:dio/dio.dart';"
+    local: "import '../../../services/currency/client.dart';",
+    'lib/services/currency/client.dart': "export 'package:dio/dio.dart';"
   }, [
     'R05'
   ]);
-  check('外部服务可以依赖 HTTP，本地仓储可使用文件', {},
-      {'lib/services/client.dart': remote, local: "import 'dart:io';"}, []);
+  check(
+      '外部服务可以依赖 HTTP，本地仓储可使用文件',
+      {},
+      {'lib/services/currency/client.dart': remote, local: "import 'dart:io';"},
+      []);
   check(
       '旧页面新增本地仓储强转',
       {},
