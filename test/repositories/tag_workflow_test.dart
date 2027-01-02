@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync/tag_library_sync.dart';
 import 'package:beecount/cloud/transactions_json.dart';
+import 'package:beecount/cloud/sync_diff_service.dart';
+import 'package:beecount/services/data_import_service.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/data/tag_workflow.dart';
@@ -174,6 +176,63 @@ void main() {
             payload.replaceFirst('"tagIds":["id-c"]', '"tagIds":["missing"]')),
         throwsFormatException);
   });
+  test('文件恢复以 ID 关联已改名的标签，拒绝同名但身份不符的标签', () async {
+    final byName = await dataImportService
+        .importTags(repo, const [ImportTag(name: '出差旧名', syncId: 'id-a')]);
+    expect(byName['出差旧名'], a);
+    await expectLater(
+        dataImportService.importTags(repo, const [
+          ImportTag(name: '出差', syncId: 'different'),
+        ]),
+        throwsFormatException);
+    expect(await repo.getAllTags(), hasLength(3));
+    expect(await tags(one), {a, b});
+  });
+
+  test('文件同步缺字段保留关联，空数组明确清空', () async {
+    final raw =
+        jsonDecode(await exportTransactionsJson(db, 1)) as Map<String, dynamic>;
+    final item = (raw['items'] as List)
+        .firstWhere((e) => (e['tagIds'] as List).length == 2);
+    item.remove('tagNames');
+    item.remove('tags');
+    item.remove('tagIds');
+    item['amount'] = 37;
+    Future<void> apply() async {
+      final data = parseJsonToImportData(jsonEncode(raw));
+      final preview = await syncDiffService.computeDiff(
+          repo: repo, ledgerId: 1, cloudTransactions: data.transactions);
+      expect(preview!.modifiedCount, 1);
+      await syncDiffService.applySyncChanges(
+          repo: repo,
+          ledgerId: 1,
+          selectedChanges: preview.changes,
+          importData: data);
+    }
+
+    await apply();
+    expect(await tags(one), {a, b});
+    item['tagIds'] = <String>[];
+    await apply();
+    expect(await tags(one), isEmpty);
+    expect(await tags(two), {b});
+  });
+
+  test('两次离线调整只保留最后顺序，并用首次调整前的版本核对', () async {
+    final original = await repo.getAllTags();
+    await db.saveTagOrder('A', original.reversed.toList(), push: true);
+    final second = (await repo.getAllTags()).reversed.toList();
+    await db.saveTagOrder('A', second, push: true);
+    final op = (await db.readTagPreferences('A')).tasks['order']!;
+    expect(op['ids'], second.map((t) => t.syncId).toList());
+    expect(op['base'], {for (final t in original) t.syncId!: t.sortOrder});
+    expect((await db.readTagPreferences('B')).tasks, isEmpty);
+    await db.reviewTagOrder('A', op, {'id-b': 1, 'id-c': 0, 'id-a': 2},
+        keepCloud: true);
+    expect((await repo.getAllTags()).map((t) => t.id), [c, b, a]);
+    expect((await db.readTagPreferences('A')).tasks, isEmpty);
+  });
+
   test('不同用户的待办、星标相互隔离，合并后移除旧偏好', () async {
     await db.pinTag('A', 'id-a', true, push: true);
     await db.tagTask('A', 'op', {

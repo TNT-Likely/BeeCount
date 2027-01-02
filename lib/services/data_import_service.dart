@@ -105,6 +105,7 @@ class ImportTransaction {
   final String? fromAccountName; // 转出账户（转账）
   final String? toAccountName; // 转入账户（转账）
   final List<String>? tagNames; // 标签名称列表
+  final List<String>? tagKeys; // 文件中的稳定 ID，缺失与空集合含义不同
   final int? categoryId; // 预解析的分类ID（优先于categoryName）
   final List<ImportAttachment>? attachments; // 附件元数据列表
   final String? syncId; // 跨设备同步唯一标识
@@ -123,6 +124,7 @@ class ImportTransaction {
     this.fromAccountName,
     this.toAccountName,
     this.tagNames,
+    this.tagKeys,
     this.categoryId,
     this.attachments,
     this.syncId,
@@ -407,11 +409,28 @@ class DataImportService {
     try {
       final existingTags = await repo.getAllTags();
       final existingTagMap = <String, Tag>{};
+      final byKey = <String, Tag>{
+        for (final tag in existingTags)
+          if (tag.syncId != null) tag.syncId!: tag
+      };
       for (final tag in existingTags) {
         tagNameToId[tag.name] = tag.id;
         existingTagMap[tag.name] = tag;
       }
 
+      // Resolve by ID before changing any row. A same-name tag from a
+      // different dictionary cannot inherit the incoming associations.
+      for (final tag in tags) {
+        final key = tag.syncId;
+        if (key == null) continue;
+        final matched = byKey[key];
+        if (matched != null) {
+          tagNameToId[tag.name] = matched.id;
+          existingTagMap[tag.name] = matched;
+        } else if (existingTagMap.containsKey(tag.name)) {
+          throw const FormatException('Conflicting tag identity');
+        }
+      }
       // 单条 await 循环 — 标签量通常小(<100),没批量接口暂保持,但去掉 per-row
       // INFO 日志:N 个标签会打 3N 条 INFO,把 logger 队列冲爆,导致后续 import
       // 阶段的日志被淹没,用户感知"日志不全"。
@@ -436,6 +455,7 @@ class DataImportService {
           '标签导入完成: 新增=$created 更新=$updated 耗时=${sw.elapsedMilliseconds}ms');
     } catch (e, st) {
       logger.error('TagImport', '标签导入失败', e, st);
+      rethrow;
     }
 
     return tagNameToId;
@@ -585,19 +605,15 @@ class DataImportService {
         for (final tagName in tx.tagNames!) {
           var tagId = tagNameToId[tagName];
           if (tagId == null) {
-            try {
-              final existingTag = await repo.getTagByName(tagName);
-              if (existingTag != null) {
-                tagId = existingTag.id;
-              } else {
-                tagId = await repo.createTag(name: tagName);
-              }
-              tagNameToId[tagName] = tagId;
-            } catch (_) {}
+            final existingTag = await repo.getTagByName(tagName);
+            if (existingTag != null) {
+              tagId = existingTag.id;
+            } else {
+              tagId = await repo.createTag(name: tagName);
+            }
+            tagNameToId[tagName] = tagId;
           }
-          if (tagId != null) {
-            tagIds.add(tagId);
-          }
+          tagIds.add(tagId);
         }
       }
       final uniqueTagIds = tagIds.toSet().toList();

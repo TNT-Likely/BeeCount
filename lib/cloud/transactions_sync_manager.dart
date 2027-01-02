@@ -17,6 +17,42 @@ import 'sync_diff_service.dart';
 import 'sync_service.dart';
 import 'transactions_json.dart';
 
+/// Decisions apply only to the exact file shown in the preview.
+class BackupTagReview {
+  BackupTagReview(this.choose);
+  final Future<List<String>?> Function(String, List<List<String>>) choose;
+  final _answers = <String,List<String>>{};
+  String? _digest;
+
+  Future<ImportData> preview(String text) async {
+    _answers.clear();
+    _digest = null;
+    while (true) {
+      try {
+        final data = parseJsonToImportData(text, legacyTagChoices: _answers);
+        _digest = sha256.convert(utf8.encode(text)).toString();
+        return data;
+      } on AmbiguousLegacyTags catch (e) {
+        if (_answers.containsKey(e.raw)) rethrow;
+        final selected = await choose(e.raw, e.choices);
+        if (selected == null) throw const TagReviewCancelled();
+        _answers[e.raw] = List.unmodifiable(selected);
+      }
+    }
+  }
+
+  Map<String,List<String>> answersFor(String text) {
+    if (_digest != sha256.convert(utf8.encode(text)).toString()) {
+      throw const FormatException('Backup changed since preview');
+    }
+    return Map.unmodifiable(_answers);
+  }
+}
+
+class TagReviewCancelled implements Exception {
+  const TagReviewCancelled();
+}
+
 /// 账本交易的云同步管理器
 ///
 /// 使用 flutter_cloud_sync 包实现云同步，保留 BeeCount 特定的业务逻辑
@@ -236,6 +272,7 @@ class TransactionsSyncManager implements SyncService {
   /// Existing physical files are never removed, including on rollback.
   Future<({int inserted, int deletedDup})> restoreLegacyBackupToCurrentLedger({
     required int ledgerId,
+    BackupTagReview? tagReview,
   }) async {
     await _ensureInitialized();
     if (repo is! LocalRepository ||
@@ -248,7 +285,8 @@ class TransactionsSyncManager implements SyncService {
     if (text == null) {
       throw const FormatException('Legacy backup no longer exists');
     }
-    final snapshot = _validateLegacyReplacement(text);
+    final snapshot = _validateLegacyReplacement(text,
+        legacyTagChoices: tagReview?.answersFor(text) ?? const {});
     final data = snapshot.data;
     final rows = snapshot.rows;
     final result = await db.transaction(() async {
@@ -531,7 +569,8 @@ class TransactionsSyncManager implements SyncService {
     ImportData data,
     List<Map<String, dynamic>> rows,
     Map<String, ({bool hidden, bool excludeFromTotal})> accountFlags,
-  }) _validateLegacyReplacement(String text) {
+  }) _validateLegacyReplacement(String text,
+      {required Map<String, List<String>> legacyTagChoices}) {
     final decoded = jsonDecode(text);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Backup must be an object');
@@ -550,7 +589,7 @@ class TransactionsSyncManager implements SyncService {
       throw const FormatException('Backup count does not match items');
     }
     final rows = items.cast<Map<String, dynamic>>();
-    final data = parseJsonToImportData(text);
+    final data = parseJsonToImportData(text, legacyTagChoices: legacyTagChoices);
     final identities = <String>{};
     for (var i = 0; i < data.transactions.length; i++) {
       final tx = data.transactions[i], raw = rows[i];
@@ -683,6 +722,7 @@ class TransactionsSyncManager implements SyncService {
   /// - preview 不为 null 表示可以预览
   Future<({SyncPreview? preview, ImportData importData, int version})?> downloadAndPreview({
     required int ledgerId,
+    BackupTagReview? tagReview,
   }) async {
     await _ensureInitialized();
 
@@ -699,7 +739,9 @@ class TransactionsSyncManager implements SyncService {
     // 解析 JSON
     final jsonData = jsonDecode(jsonStr) as Map<String, dynamic>;
     final version = (jsonData['version'] as num?)?.toInt() ?? 1;
-    final importData = parseJsonToImportData(jsonStr);
+    final importData = tagReview == null
+        ? parseJsonToImportData(jsonStr)
+        : await tagReview.preview(jsonStr);
 
     // 检查是否含 syncId（v6+）
     if (version >= 6) {

@@ -183,6 +183,9 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
         item['tagIds'] = txTags.map((tag) => tag.syncId).toList();
       }
       item['tags'] = txTags.map((tag) => _sanitizeString(tag.name)).join(',');
+    } else {
+      item['tagIds'] = <String>[];
+      item['tagNames'] = <String>[];
     }
 
     return item;
@@ -312,7 +315,8 @@ Future<String> exportTransactionsJson(BeeDatabase db, int ledgerId) async {
 bool _readJsonBool(dynamic value) => value == true || value == 1;
 
 /// 将 JSON 数据转换为统一的 ImportData 格式
-ImportData parseJsonToImportData(String jsonStr) {
+ImportData parseJsonToImportData(String jsonStr,
+    {Map<String, List<String>> legacyTagChoices = const {}}) {
   final data = jsonDecode(jsonStr) as Map<String, dynamic>;
 
   // 解析账户
@@ -369,7 +373,11 @@ ImportData parseJsonToImportData(String jsonStr) {
   }
 
   final byKey = <String, String>{};
+  final names = <String>{};
   for (final tag in tags) {
+    if (tag.name.trim().isEmpty || !names.add(tag.name)) {
+      throw const FormatException('Ambiguous tag definition');
+    }
     final key = tag.syncId;
     if (key == null) continue;
     if (key.isEmpty || byKey.containsKey(key))
@@ -382,17 +390,19 @@ ImportData parseJsonToImportData(String jsonStr) {
   if (jsonItems != null) {
     for (final it in jsonItems.cast<Map<String, dynamic>>()) {
       // 解析标签名称列表
-      List<String>? tagNames;
+      List<String>? tagNames, tagKeys;
       final tagsStr = it['tags'] as String?;
       if (it['tagIds'] != null) {
         final ids = (it['tagIds'] as List).cast<String>().toSet();
-        if (!byKey.keys.toSet().containsAll(ids))
+        tagKeys = ids.toList();
+        if (!ids.every(byKey.containsKey))
           throw const FormatException('Unresolved tag identity');
         tagNames = ids.map((id) => byKey[id]!).toList();
       } else if (it['tagNames'] is List) {
         tagNames = (it['tagNames'] as List).cast<String>().toSet().toList();
       } else if (tagsStr != null && tagsStr.trim().isNotEmpty) {
-        tagNames = resolveLegacyTagNames(tagsStr, tags.map((t) => t.name));
+        tagNames = resolveLegacyTagNames(tagsStr, tags.map((t) => t.name),
+            selected: legacyTagChoices[tagsStr]);
       }
 
       // 解析附件元数据
@@ -426,6 +436,7 @@ ImportData parseJsonToImportData(String jsonStr) {
         fromAccountName: type == 'transfer' ? it['fromAccountName'] as String? : null,
         toAccountName: type == 'transfer' ? it['toAccountName'] as String? : null,
         tagNames: tagNames,
+        tagKeys: tagKeys,
         attachments: attachments,
         syncId: it['syncId'] as String?,
       ));
@@ -481,32 +492,51 @@ Future<({int inserted})> importTransactionsJson(
   return (inserted: result.inserted,);
 }
 
+class AmbiguousLegacyTags extends FormatException {
+  AmbiguousLegacyTags(this.raw, this.choices) : super('Ambiguous legacy tag names');
+  final String raw;
+  final List<List<String>> choices;
+}
+
 /// Legacy files joined names without escaping commas. Only use a unique
 /// segmentation, never silently turn one tag into several different tags.
-List<String> resolveLegacyTagNames(String text, Iterable<String> names) {
+List<String> resolveLegacyTagNames(String text, Iterable<String> names,
+    {List<String>? selected}) {
   final parts =
       text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   final known = names.toSet();
   if (!known.any((s) => s.contains(','))) return parts.toSet().toList();
+  final maxParts = known.fold<int>(1, (n, name) {
+    final count = name.split(',').length;
+    return n > count ? n : count;
+  });
   final paths = <int, List<List<String>>>{
     parts.length: [[]]
   };
   for (var i = parts.length - 1; i >= 0; i--) {
     final found = <List<String>>[];
-    for (var end = i + 1; end <= parts.length && found.length < 2; end++) {
+    for (var end = i + 1; end <= parts.length && end - i <= maxParts && found.length <= 16; end++) {
       final key = parts.sublist(i, end).join(',');
       if (!known.contains(key)) continue;
       for (final tail in paths[end] ?? const <List<String>>[]) {
         found.add([key, ...tail]);
+        if (found.length > 16) break;
       }
     }
     paths[i] = found;
   }
   final choices = paths[0]!;
-  if (choices.length > 1 ||
-      (choices.isEmpty &&
-          known.any((s) => s.contains(',') && text.contains(s)))) {
-    throw const FormatException('Ambiguous legacy tag names');
+  if (choices.length > 16 ||
+      (choices.isEmpty && known.any((s) => s.contains(',') && text.contains(s)))) {
+    throw const FormatException('Unresolved legacy tag names');
+  }
+  if (choices.length > 1) {
+    if (selected == null ||
+        !choices.any((path) => path.length == selected.length &&
+            path.indexed.every((e) => selected[e.$1] == e.$2))) {
+      throw AmbiguousLegacyTags(text, choices);
+    }
+    return selected.toSet().toList();
   }
   return (choices.isEmpty ? parts : choices.single).toSet().toList();
 }

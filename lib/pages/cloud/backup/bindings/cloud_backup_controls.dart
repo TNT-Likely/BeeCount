@@ -444,8 +444,28 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
       final syncManager = sync is TransactionsSyncManager ? sync : null;
 
       if (syncManager != null) {
+        final tagReview = BackupTagReview((raw, choices) async {
+          if (!mounted) return null;
+          final l = AppLocalizations.of(context);
+          return showModalBottomSheet<List<String>>(
+              context: context,
+              useSafeArea: true,
+              builder: (sheet) => SafeArea(
+                  child: ListView(shrinkWrap: true, children: [
+                ListTile(title: Text(l.tagPreview), subtitle: Text(raw)),
+                for (final choice in choices)
+                  ListTile(
+                      title: Wrap(spacing: 8, children: [
+                        for (final tag in choice) Chip(label: Text(tag))
+                      ]),
+                      onTap: () => Navigator.pop(sheet, choice)),
+                TextButton(onPressed: () => Navigator.pop(sheet),
+                    child: Text(l.commonCancel))
+              ])));
+        });
         final previewResult = await syncManager.downloadAndPreview(
           ledgerId: ledgerId,
+          tagReview: tagReview,
         );
 
         if (!mounted) return;
@@ -498,7 +518,7 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
 
           if (confirmed && mounted) {
             final res = await syncManager.restoreLegacyBackupToCurrentLedger(
-                ledgerId: ledgerId);
+                ledgerId: ledgerId, tagReview: tagReview);
             if (!mounted) return;
             await AppDialog.info(context,
                 title: AppLocalizations.of(context).mineDownloadComplete,
@@ -518,6 +538,8 @@ class _CloudBackupControlsState extends ConsumerState<CloudBackupControls> {
                 AppLocalizations.of(context).mineDownloadResult(res.inserted));
         PostProcessor.runAfterDownloadC(container);
       }
+    } on TagReviewCancelled {
+      return;
     } catch (e) {
       if (!mounted) return;
       await AppDialog.error(context,
