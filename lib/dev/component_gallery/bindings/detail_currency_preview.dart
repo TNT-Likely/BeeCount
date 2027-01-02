@@ -2,7 +2,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../providers.dart';
+import '../../../providers/database_providers.dart';
+import '../../../providers/theme_providers.dart';
 import '../../../utils/currencies.dart';
 import '../../../utils/format_money.dart';
 import '../../../pages/shared/currency/bindings/detail_currency_notice.dart';
@@ -10,8 +11,8 @@ import '../../../pages/shared/currency/bindings/detail_currency_totals.dart';
 import '../../../pages/transaction/search/bindings/transaction_search.dart';
 
 final _detailCurrencyPreviewRowsProvider =
-    StreamProvider.autoDispose<List<SearchTransaction>>(
-        (ref) => ref.watch(repositoryProvider).transactionsWithCategoryAll());
+    StreamProvider.autoDispose<List<SearchTransaction>>((ref) =>
+        ref.watch(repositoryProvider).watchTransactionsWithCategoryAll());
 
 /// Uses only the existing local repository stream and read-only quote context.
 /// Visiting the catalog never fetches rates, performs sync or writes a record.

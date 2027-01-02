@@ -104,7 +104,7 @@ class _HomeTransactionFeedState extends ConsumerState<HomeTransactionFeed> {
     var received = false;
     try {
       _subscription =
-          repository.transactionsWithCategoryAll(ledgerId: ledger).listen(
+          repository.watchTransactionsWithCategoryAll(ledgerId: ledger).listen(
         (rows) {
           if (!mounted || generation != _generation) return;
           received = true;

@@ -106,7 +106,8 @@ void main() {
               r.t.nativeAmount == 14 &&
               r.t.currencyCode == 'USD'),
           isTrue);
-      final full = await repo.transactionsWithCategoryAll(ledgerId: 1).first;
+      final full =
+          await repo.watchTransactionsWithCategoryAll(ledgerId: 1).first;
       expect(preview.rows.map((r) => r.t.id), full.take(20).map((r) => r.t.id));
       final fullDay = full.where((r) => r.t.happenedAt.toLocal().day == 26);
       final income = fullDay

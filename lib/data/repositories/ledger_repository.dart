@@ -15,9 +15,6 @@ abstract class LedgerRepository {
   /// 获取账本数量
   Future<int> getLedgerCount();
 
-  /// 获取账本数量（别名方法）
-  Future<int> ledgerCount();
-
   /// 获取指定账本的统计信息（记账天数、交易笔数）
   Future<({int dayCount, int txCount})> getCountsForLedger({
     required int ledgerId,

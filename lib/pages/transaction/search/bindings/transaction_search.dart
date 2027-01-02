@@ -121,7 +121,7 @@ class TransactionSearchController extends ChangeNotifier {
       accounts = accts;
       availableTags = tagOptions;
       _subscription = repository
-          .transactionsWithCategoryAll(ledgerId: ledgerId)
+          .watchTransactionsWithCategoryAll(ledgerId: ledgerId)
           .listen((rows) {
         _all = rows;
         unawaited(refresh());

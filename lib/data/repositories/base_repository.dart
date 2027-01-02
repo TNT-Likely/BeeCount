@@ -35,7 +35,7 @@ abstract class BaseRepository
         AttachmentRepository,
         ExchangeRateRepository {
   /// Read a small, complete first screen and its full-day totals in one snapshot.
-  /// The ordering must be the exact prefix of transactionsWithCategoryAll.
+  /// The ordering must be the exact prefix of watchTransactionsWithCategoryAll.
   Future<HomeTransactionPreview> getHomeTransactionPreview({
     required int ledgerId,
     int limit = 20,

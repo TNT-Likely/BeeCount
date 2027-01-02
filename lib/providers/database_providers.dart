@@ -142,16 +142,6 @@ final transferCategoryProvider = FutureProvider<Category>((ref) async {
   return await repo.getTransferCategory();
 });
 
-// 重复交易Provider（按账本过滤）
-// 注意：此 provider 已废弃，请使用 allRecurringTransactionsProvider 并在业务层过滤
-final recurringTransactionsProvider =
-    FutureProvider.family<List<RecurringTransaction>, int>(
-        (ref, ledgerId) async {
-  final repo = ref.watch(repositoryProvider);
-  final all = await repo.watchRecurringTransactionsByLedger(ledgerId).first;
-  return all;
-});
-
 // 所有重复交易Provider（不限账本）
 final allRecurringTransactionsProvider =
     StreamProvider<List<RecurringTransaction>>((ref) {

@@ -87,6 +87,22 @@ void main() {
     git(['commit', '-qm', 'remove module entry']);
     check('删除公开入口不能留下无入口的业务模块', ['HEAD^', 'HEAD'], 1,
         ['拦截 1', 'PATH', recording, renamed]);
+
+    const service = 'lib/services/platform/share.dart';
+    const util = 'lib/utils/old.dart';
+    write(service, "import 'dart:io';");
+    write(util, 'void format() {}');
+    git(['add', '-f', service, util]);
+    git(['commit', '-qm', 'existing utility']);
+    write(util, "import 'dart:math';");
+    write(service, "import '../../pages/home.dart';");
+    write(
+        'lib/pages/summary.dart', "import 'package:beecount/utils/old.dart';");
+    git(['add', '-f', service, util, 'lib/pages/summary.dart']);
+    git(['commit', '-qm', 'new dependencies']);
+    check('旧工具可原地修复，服务反向依赖和新增工具调用各拦一次', ['HEAD^', 'HEAD'], 1,
+        ['拦截 2', 'R13', service, 'R14', 'lib/pages/summary.dart', util]);
+    check('移除两处越界后可通过', ['HEAD', 'HEAD^'], 0, ['拦截 0', '移除 2', 'R13', 'R14']);
   } finally {
     dir.deleteSync(recursive: true);
   }

@@ -19,7 +19,7 @@ Future<String> buildTransactionExportCsv({
   void Function(double)? onProgress,
 }) async {
   final transactionsWithCategory = range == null
-      ? await repo.transactionsWithCategoryAll(ledgerId: ledgerId).first
+      ? await repo.watchTransactionsWithCategoryAll(ledgerId: ledgerId).first
       : await repo.getTransactionsWithCategoryInRange(
           ledgerId: ledgerId,
           start: range.start,

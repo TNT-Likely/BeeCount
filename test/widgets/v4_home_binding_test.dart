@@ -36,9 +36,9 @@ class _HomeRecordingRepository extends LocalRepository {
   Completer<void>? releaseNewRow;
 
   @override
-  Stream<List<TransactionRowData>> transactionsWithCategoryAll(
+  Stream<List<TransactionRowData>> watchTransactionsWithCategoryAll(
       {int? ledgerId}) {
-    final rows = super.transactionsWithCategoryAll(ledgerId: ledgerId);
+    final rows = super.watchTransactionsWithCategoryAll(ledgerId: ledgerId);
     final gate = releaseNewRow;
     if (gate == null) return rows;
     return rows.asyncMap((items) async {

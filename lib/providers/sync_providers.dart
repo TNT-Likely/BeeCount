@@ -15,9 +15,9 @@ import '../cloud/cloud_version_policy.dart';
 import '../cloud/sync_service.dart';
 import '../data/db.dart';
 import 'shared_ledger_providers.dart';
+import '../cloud/sync/change_tracker.dart' show ChangeTracker;
 import '../cloud/sync/sync_coordinator.dart';
 import '../cloud/sync/sync_engine.dart';
-import '../cloud/sync/sync_providers.dart' as sync_p;
 import '../cloud/transactions_sync_manager.dart';
 import '../models/ledger_display_item.dart';
 import '../ai/providers/ai_provider_manager.dart';
@@ -43,6 +43,11 @@ import 'tag_providers.dart';
 import 'ui_state_providers.dart';
 import 'statistics_providers.dart';
 import 'currency_providers.dart';
+
+// 仅同步引擎装配使用。跟随当前容器的数据库，不改变业务仓储启用追踪的条件。
+final _changeTrackerProvider = Provider<ChangeTracker>((ref) {
+  return ChangeTracker(ref.watch(databaseProvider));
+});
 
 /// SyncEngine 对外广播事件流(PR 1 引入)。
 ///
@@ -483,7 +488,7 @@ class ActiveCloudRuntimeController extends AsyncNotifier<ActiveCloudRuntime?> {
         final engine = SyncEngine(
           db: db,
           provider: provider,
-          changeTracker: ref.read(sync_p.changeTrackerProvider),
+          changeTracker: ref.read(_changeTrackerProvider),
           repo: repo,
         );
         return ActiveCloudRuntime(

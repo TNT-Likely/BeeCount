@@ -41,9 +41,6 @@ class LocalLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<int> ledgerCount() => getLedgerCount();
-
-  @override
   Future<({int dayCount, int txCount})> getCountsForLedger({
     required int ledgerId,
   }) async {
