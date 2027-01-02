@@ -189,6 +189,7 @@ class AiBookkeeper {
     Future<void> Function(int txId, int index)? onSaved,
     void Function()? onSaving,
     Future<int?> Function(Future<int?> Function())? atomicBill,
+    Future<int> Function(Future<int> Function() insert)? commitTransaction,
     String? sourceText,
   }) async {
     if (bills.isEmpty) {
@@ -214,6 +215,7 @@ class AiBookkeeper {
               ledgerId: ledgerId,
               billingTypes: billingTypes,
               l10n: l10n,
+              commitTransaction: commitTransaction,
               sourceText: bills.length == 1 ? sourceText : null,
             );
         final txId = await (atomicBill == null ? save() : atomicBill(save));

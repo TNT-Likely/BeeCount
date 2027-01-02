@@ -238,6 +238,48 @@ void main() {
     });
   }
 
+  test('确认回执写入失败时回滚流水，重试仅入账一次', () async {
+    engine.onText = (_) async => [
+          const BillInfo(
+            amount: -28,
+            category: '餐饮',
+            account: '微信零钱',
+            type: BillType.expense,
+          ),
+        ];
+    final taskId = await service.enqueueText(
+      text: '午饭28元',
+      ledgerId: ledgerId,
+      ledgerName: '默认账本',
+      billingTypes: const ['ai'],
+      reviewBeforeSave: true,
+    );
+    final draft = (await service.waitForTask(taskId))!.drafts.single;
+    await db.customStatement('''
+      CREATE TRIGGER reject_receipt AFTER UPDATE OF confirmed_transaction_id ON ai_recognition_drafts
+      WHEN NEW.confirmed_transaction_id IS NOT NULL BEGIN SELECT RAISE(ABORT,'no receipt'); END
+    ''');
+    expect(await service.confirmDraft(draft.id), isNull);
+    expect((await service.getTaskWithDrafts(taskId))!.pendingDrafts.single.id,
+        draft.id);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    expect(await repo.getAccountBalance(draft.accountId!), 0);
+    await db.customStatement('DROP TRIGGER reject_receipt');
+    final id = await service.confirmDraft(draft.id);
+    expect(id, isNotNull);
+    expect(await service.confirmDraft(draft.id), id);
+    // 模拟已写入流水和回执、尚未结束确认时进程被杀。
+    await db.customStatement("UPDATE ai_recognition_drafts SET status='confirming'");
+    await db.customStatement("UPDATE ai_recognition_tasks SET status='pending_review'");
+    await service.recoverInterruptedOnStartup();
+    final restored = (await service.getTaskWithDrafts(taskId))!;
+    expect(restored.task.status, AiTaskStatus.confirmed);
+    expect(restored.drafts.single.confirmedTransactionId, id);
+    expect(await service.confirmDraft(draft.id), id);
+    expect((await db.select(db.transactions).get()).single.id, id);
+    expect(await repo.getAccountBalance(draft.accountId!), -28);
+  });
+
   test('待确认模式：暂不写账本，生成风险标签，并发双击 confirmDraft 仅写入 1 笔', () async {
     // 先插入一笔同日同金额记录以触发疑似重复预警
     await repo.addTransaction(

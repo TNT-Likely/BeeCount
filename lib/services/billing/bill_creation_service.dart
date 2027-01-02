@@ -82,6 +82,7 @@ class BillCreationService {
     List<String>? customTagNames,
     AppLocalizations? l10n,
     bool autoAddTags = true,
+    Future<int> Function(Future<int> Function() insert)? commitTransaction,
   }) async {
     final amount = bill.amount;
     if (amount == null || amount.abs() <= 0) {
@@ -194,20 +195,26 @@ class BillCreationService {
     // 5. 落库。nativeAmount 不传 —— 交给 LocalRepository._resolveTxCurrency
     //    按有效汇率折算;缺汇率时它会退化成 =amount 并被 L11 检测捞回。
     final happenedAt = bill.time ?? DateTime.now();
-    final transactionId = await repo.addTransaction(
-      ledgerId: ledgerId,
-      type: transactionType,
-      amount: amount.abs(),
-      categoryId: sharedCategory ? null : categoryId,
-      categorySyncIdOverride: sharedCategory ? category.syncId : null,
-      accountId: sharedAccount ? null : matchedAccount?.id,
-      accountSyncIdOverride: sharedAccount ? matchedAccount.syncId : null,
-      toAccountId: sharedToAccount ? null : matchedToAccount?.id,
-      toAccountSyncIdOverride: sharedToAccount ? matchedToAccount.syncId : null,
-      happenedAt: happenedAt,
-      note: bill.note,
-      currencyCode: txCurrency,
-    );
+    // 仅包裹本地写入，汇率预取不进入草稿确认事务。
+    Future<int> insert() => repo.addTransaction(
+          ledgerId: ledgerId,
+          type: transactionType,
+          amount: amount.abs(),
+          categoryId: sharedCategory ? null : categoryId,
+          categorySyncIdOverride: sharedCategory ? category.syncId : null,
+          accountId: sharedAccount ? null : matchedAccount?.id,
+          accountSyncIdOverride: sharedAccount ? matchedAccount?.syncId : null,
+          toAccountId: sharedToAccount ? null : matchedToAccount?.id,
+          toAccountSyncIdOverride:
+              sharedToAccount ? matchedToAccount?.syncId : null,
+          happenedAt: happenedAt,
+          note: bill.note,
+          currencyCode: txCurrency,
+        );
+
+    final transactionId = await (commitTransaction == null
+        ? insert()
+        : commitTransaction(insert));
 
     // 6. 调用方可禁用全部标签，用户偏好只控制记账方式标签。
     final addedTags = autoAddTags

@@ -109,12 +109,13 @@ class AiTaskQueueService {
     _recovered = true;
     try {
       final now = _now();
-      // 1. 恢复卡住的 confirming 草稿
-      await (_db.update(_db.aiRecognitionDrafts)
+      // 回执随流水提交。中断时已有流水的草稿只恢复状态，不再入账。
+      final interrupted = await (_db.select(_db.aiRecognitionDrafts)
             ..where((d) => d.status.equals(AiDraftStatus.confirming)))
-          .write(const AiRecognitionDraftsCompanion(
-        status: Value(AiDraftStatus.pending),
-      ));
+          .get();
+      for (final draft in interrupted) {
+        await _recoverConfirmation(draft.id);
+      }
 
       // 2. 恢复异常中断的 running 任务（跳过当前进程冷启动抢先入队并正在执行的任务）
       final runningBefore = _runningTaskId;
@@ -1057,7 +1058,7 @@ class AiTaskQueueService {
             ..where((t) => t.id.equals(draft.taskId)))
           .getSingleOrNull();
       if (task == null) {
-        await _revertConfirming(draftId);
+        await _recoverConfirmation(draftId);
         return null;
       }
 
@@ -1090,6 +1091,20 @@ class AiTaskQueueService {
         billingTypes: billingTypes,
         l10n: l10n,
         sourceText: task.rawText,
+        // 收据与流水一起提交。保存标签、图片、更新展示名称等后续步骤
+        // 即使失败，也不能把已入账的草稿重新开放给下一次确认。
+        commitTransaction: (insert) => _db.transaction(() async {
+          final id = await insert();
+          final updated = await (_db.update(_db.aiRecognitionDrafts)
+                ..where((d) =>
+                    d.id.equals(draftId) &
+                    d.status.equals(AiDraftStatus.confirming)))
+              .write(AiRecognitionDraftsCompanion(
+            confirmedTransactionId: Value(id),
+          ));
+          if (updated != 1) throw StateError('草稿确认状态已变化');
+          return id;
+        }),
         onSaved: shouldAttach && _attachmentService != null
             ? (txId, _) async {
                 await _attachmentService.saveAttachment(
@@ -1103,7 +1118,7 @@ class AiTaskQueueService {
 
       final txId = result.firstTransactionId;
       if (txId == null) {
-        await _revertConfirming(draftId);
+        await _recoverConfirmation(draftId);
         return null;
       }
 
@@ -1114,7 +1129,6 @@ class AiTaskQueueService {
         status: const Value(AiDraftStatus.confirmed),
         categoryName: Value(savedBill?.category ?? draft.categoryName),
         accountName: Value(savedBill?.account ?? draft.accountName),
-        confirmedTransactionId: Value(txId),
       ));
 
       await _syncParentStatusAfterDraftChange(task.id);
@@ -1128,7 +1142,7 @@ class AiTaskQueueService {
       return txId;
     } catch (e, st) {
       logger.error(_tag, '确认草稿入账失败: $draftId', e, st);
-      await _revertConfirming(draftId);
+      await _recoverConfirmation(draftId);
       rethrow;
     }
   }
@@ -1414,12 +1428,26 @@ class AiTaskQueueService {
     _completeWaiter(taskId, resolved);
   }
 
-  Future<void> _revertConfirming(String draftId) async {
-    await (_db.update(_db.aiRecognitionDrafts)
+  Future<void> _recoverConfirmation(String draftId) async {
+    final drafts = _db.aiRecognitionDrafts;
+    final draft = await (_db.select(drafts)
           ..where((d) => d.id.equals(draftId)))
-        .write(const AiRecognitionDraftsCompanion(
-      status: Value(AiDraftStatus.pending),
+        .getSingleOrNull();
+    if (draft == null || draft.status != AiDraftStatus.confirming) return;
+    final saved = draft.confirmedTransactionId != null;
+    final changed = await (_db.update(drafts)
+          ..where((d) =>
+              d.id.equals(draftId) &
+              d.status.equals(AiDraftStatus.confirming) &
+              (saved
+                  ? d.confirmedTransactionId.isNotNull()
+                  : d.confirmedTransactionId.isNull())))
+        .write(AiRecognitionDraftsCompanion(
+      status: Value(saved ? AiDraftStatus.confirmed : AiDraftStatus.pending),
     ));
+    if (changed == 1 && saved) {
+      await _syncParentStatusAfterDraftChange(draft.taskId);
+    }
   }
 
   Future<void> _updateStage(String taskId, String stage) async {
