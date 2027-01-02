@@ -62,6 +62,7 @@ class _Books extends Fake implements AiBookkeeper {
       Future<void> Function(int, int)? onSaved,
       void Function()? onSaving,
       Future<int?> Function(Future<int?> Function())? atomicBill,
+      Future<int> Function(Future<int> Function() insert)? commitTransaction,
       bool requestCategoryChoice = false,
       String? sourceText}) async {
     await saving.future;
