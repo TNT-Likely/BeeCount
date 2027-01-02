@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show setEquals;
+import '../../../../app/composition/recording.dart';
 import '../../../../data/db.dart';
 import '../../../../data/repositories/base_repository.dart';
 import '../../../../data/repositories/local/local_repository.dart';
@@ -56,11 +57,12 @@ class TransactionBatchBinding {
           transactionIds: plan.changes.keys,
           update: (tx) {
             final ids = plan.changes[tx.id]!.toList();
-            if (repo is LocalRepository)
+            if (repo is LocalRepository) {
               return repo.applyTagEdit(
                   transactionId: tx.id,
                   tagIds: ids,
                   operation: plan.action.name);
+            }
             return repo.updateTransactionTags(
                 transactionId: tx.id, tagIds: ids);
           });
@@ -99,18 +101,15 @@ class TransactionBatchBinding {
             transactionId: transaction.id, tagIds: ids.toList()));
   }
 
+  // 供迁移前的财务回归直接复核同一实现。新调用统一使用 changeNotesProvider。
+  @Deprecated('Use changeNotesProvider')
   Future<int> replaceNotes({
     required int ledgerId,
     required Iterable<int> transactionIds,
     required String note,
   }) =>
-      _edit(
-          ledgerId: ledgerId,
-          transactionIds: transactionIds,
-          update: (transaction) => repository.updateTransactionFields(
-              id: transaction.id,
-              writeNote: true,
-              note: note.trim().isEmpty ? null : note.trim()));
+      bindChangeNotes(repository)(
+          ledgerId: ledgerId, transactionIds: transactionIds, note: note);
 
   Future<int> changeCategory({
     required int ledgerId,

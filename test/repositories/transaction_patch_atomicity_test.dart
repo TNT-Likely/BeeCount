@@ -1,7 +1,7 @@
+import 'package:beecount/app/composition/recording.dart';
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
-import 'package:beecount/pages/transaction/search/bindings/transaction_batch.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,7 +102,7 @@ void main() {
     final other = await seed('tx-b');
     await rejectChange(other.id);
     await expectLater(
-        TransactionBatchBinding(repo).replaceNotes(
+        bindChangeNotes(repo)(
             ledgerId: ledgerId,
             transactionIds: [original.id, other.id],
             note: 'after'),

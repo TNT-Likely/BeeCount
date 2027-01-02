@@ -32,6 +32,7 @@ TZ=UTC python3 tool/financial/check.py
 | 需要验证的结果 | 关键反例与入口 |
 |---|---|
 | A01–A07 收支、转账与编辑 | [记账流程](../../test/widgets/v4_recording_flow_test.dart)验证连点和失败重试。[批量编辑](../../test/presentation/v4/transaction_batch_binding_test.dart)核对选择范围与账本身份。[转账](../../test/widgets/v4_transfer_inline_test.dart)和固定账本检查两端及合计 |
+| 批量改备注 | [用例](../../test/modules/recording/change_notes_test.dart)固定选择与清空语义。[装配](../../test/providers/change_notes_provider_test.dart)和[搜索页](../../test/widgets/v4_home_batch_entry_test.dart)检查切换仓储、取消、离页与刷新。[SQLite](../../test/data/repositories/local/transaction_notes_test.dart)复核权限、整批回滚、上千笔查询次数及重开后的待推顺序 |
 | B01–B06 不同统计口径 | 四组开关、月初零点、前一秒和下一账期分别读回。父类直记与子类各计算一次，其他账本不参与 |
 | C01–C05 汇率与本位币 | [外币仓储](../../test/repositories/multi_currency_repository_test.dart)与[多币种统计](../../test/repositories/multi_currency_statistics_test.dart)核对历史快照、缺率和折算。手工录入缺率由记账页拦截。切换本位币时拒绝交易待推，旧账本、折算快照与队列须一起恢复 |
 | D02 待推与本地提交 | [交易原子性](../../test/repositories/transaction_patch_atomicity_test.dart)用 SQLite 触发器拒绝指定交易的待推写入。分别验证直接编辑、整笔编辑、批量第二笔失败和解除故障后重试。未启用追踪、旧交易缺同步标识的兼容行为单独验证 |

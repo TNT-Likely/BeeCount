@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart' show ListEquality, ListExtensions;
 import 'package:drift/drift.dart' as d;
 import 'package:uuid/uuid.dart';
 
@@ -180,8 +181,90 @@ class ChangeTracker {
         payloadJson: jsonEncode({'attachments': attachments}));
   }
 
-  /// 低层 insert,不对外暴露。路径统一:所有 record*Change 走这条,行为
-  /// (日志 / insert 语义)一处维护。
+  /// 与逐笔 recordLedgerChange 的 transaction/update 使用同一登记格式。
+  /// 调用方在本地编辑事务内传入已核验的交易身份，按原选择顺序入队。
+  Future<void> recordTransactionUpdates({
+    required int ledgerId,
+    required Map<int, String> syncIdsById,
+  }) async {
+    if (syncIdsById.isEmpty) return;
+    assert(ledgerId > 0, 'Transaction updates require a ledger');
+    assert(syncIdsById.values.every((id) => id.trim().isNotEmpty));
+    assert(syncIdsById.values.toSet().length == syncIdsById.length);
+    final entries = syncIdsById.entries.toList(growable: false);
+    final changes = db.localChanges;
+    await db.transaction(() async {
+      final maxId = changes.id.max();
+      final before =
+          await (db.selectOnly(changes)..addColumns([maxId])).getSingle();
+      final previousId = before.read(maxId) ?? 0;
+      final operations = <String>[];
+      for (final chunk in entries.slices(400)) {
+        // 与单笔一样按 id 取最后一条有写入时间的记录，包括已推送的记录。
+        final latest = db.selectOnly(changes)
+          ..addColumns([maxId])
+          ..where(changes.entityType.equals('transaction') &
+              changes.entitySyncId.isIn(chunk.map((e) => e.value)) &
+              changes.writeMicros.isNotNull())
+          ..groupBy([changes.entitySyncId]);
+        final rows = await (db.selectOnly(changes)
+              ..addColumns([changes.entitySyncId, changes.writeMicros])
+              ..where(changes.id.isInQuery(latest)))
+            .get();
+        final previous = {
+          for (final row in rows)
+            row.read(changes.entitySyncId)!: row.read(changes.writeMicros)!,
+        };
+        await db.batch((batch) {
+          for (final entry in chunk) {
+            final change = _newChange(
+              entityType: 'transaction',
+              entityId: entry.key,
+              entitySyncId: entry.value,
+              ledgerId: ledgerId,
+              action: 'update',
+              last: previous[entry.value] ?? 0,
+            );
+            operations.add(change.operationId.value!);
+            batch.insert(changes, change);
+          }
+        });
+      }
+      // Drift batch 不返回逐笔结果。只查本次事务新增行，防止静默跳过登记。
+      final added = await (db.selectOnly(changes)
+            ..addColumns([changes.operationId])
+            ..where(changes.id.isBiggerThanValue(previousId))
+            ..orderBy([d.OrderingTerm.asc(changes.id)]))
+          .map((row) => row.read(changes.operationId))
+          .get();
+      if (!const ListEquality<String?>().equals(operations, added)) {
+        throw StateError('Incomplete transaction change registration');
+      }
+    });
+  }
+
+  LocalChangesCompanion _newChange({
+    required String entityType,
+    required int entityId,
+    required String entitySyncId,
+    required int ledgerId,
+    required String action,
+    required int last,
+    String? payloadJson,
+  }) {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    return LocalChangesCompanion.insert(
+      entityType: entityType,
+      entityId: entityId,
+      entitySyncId: entitySyncId,
+      ledgerId: ledgerId,
+      action: action,
+      payloadJson: d.Value(payloadJson),
+      operationId: d.Value(const Uuid().v4()),
+      writeMicros: d.Value(now > last ? now : last + 1),
+    );
+  }
+
   Future<void> _insert({
     required String entityType,
     required int entityId,
@@ -199,17 +282,14 @@ class ChangeTracker {
             ..orderBy([(c) => d.OrderingTerm.desc(c.id)])
             ..limit(1))
           .getSingleOrNull();
-      final now = DateTime.now().microsecondsSinceEpoch;
-      final last = previous?.writeMicros ?? 0;
-      await db.into(db.localChanges).insert(LocalChangesCompanion.insert(
+      await db.into(db.localChanges).insert(_newChange(
             entityType: entityType,
             entityId: entityId,
             entitySyncId: entitySyncId,
             ledgerId: ledgerId,
             action: action,
-            payloadJson: d.Value(payloadJson),
-            operationId: d.Value(const Uuid().v4()),
-            writeMicros: d.Value(now > last ? now : last + 1),
+            payloadJson: payloadJson,
+            last: previous?.writeMicros ?? 0,
           ));
     });
     logger.debug('ChangeTracker', '$action $entityType($entitySyncId)');
