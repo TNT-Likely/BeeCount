@@ -12,8 +12,18 @@ class BeeTag extends StatelessWidget {
     this.compact = false,
     this.choice = false,
     this.enabled = true,
-  });
+  }) : _library = false;
 
+  /// Name in a management row. The enclosing row owns the tap target.
+  const BeeTag.library({super.key, required this.tag})
+      : _library = true,
+        selected = false,
+        onTap = null,
+        compact = false,
+        choice = false,
+        enabled = true;
+
+  final bool _library;
   final BeeTagData tag;
   final bool selected;
   final VoidCallback? onTap;
@@ -26,11 +36,15 @@ class BeeTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inline = compact || (!choice && onTap == null);
+    final inline = compact || (!_library && !choice && onTap == null);
     final interactive = onTap != null || choice;
-    final color = Theme.of(context).brightness == Brightness.dark
-        ? Color.lerp(tag.color, Colors.white, .3)!
-        : tag.color;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = _library
+        ? Color.lerp(
+            tag.color, dark ? Colors.white : Colors.black, dark ? .48 : .18)!
+        : dark
+            ? Color.lerp(tag.color, Colors.white, .3)!
+            : tag.color;
     Widget pill = Opacity(
       opacity: enabled ? 1 : .45,
       child: Container(
@@ -52,17 +66,26 @@ class BeeTag extends StatelessWidget {
           ],
           Flexible(
             child: Text(tag.label,
-                maxLines: inline ? 1 : 2,
+                maxLines: inline || _library ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: inline ? 10 : 11,
+                    fontSize: _library
+                        ? 13
+                        : inline
+                            ? 10
+                            : 11,
                     height: inline ? 1.5 : 1.4,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: _library
+                        ? FontWeight.w500
+                        : selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                     color: color)),
           ),
         ]),
       ),
     );
+    if (_library) return pill;
     if (interactive) {
       pill = ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44, minWidth: 44),

@@ -12970,6 +12970,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categorySortDown => '下移';
 
   @override
+  String get tagSearchHint => '搜索标签';
+
+  @override
+  String tagRuleCount(int count) {
+    return '$count 个周期';
+  }
+
+  @override
   String get tagPinned => '置顶';
 
   @override
@@ -26039,6 +26047,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get categorySortDown => '下移';
+
+  @override
+  String get tagSearchHint => '搜尋標籤';
+
+  @override
+  String tagRuleCount(int count) {
+    return '$count 個週期';
+  }
 
   @override
   String get tagPinned => '置頂';

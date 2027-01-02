@@ -5583,6 +5583,8 @@
   "categoryOrderRetry": "重新儲存",
   "categorySortUp": "上移",
   "categorySortDown": "下移",
+  "tagSearchHint": "搜尋標籤",
+  "tagRuleCount": "{count} 個週期",
   "tagPinned": "置頂",
   "tagPin": "置頂標籤",
   "tagUnpin": "取消置頂",

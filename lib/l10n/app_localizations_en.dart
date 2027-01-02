@@ -13050,6 +13050,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categorySortDown => 'Move down';
 
   @override
+  String get tagSearchHint => 'Search tags';
+
+  @override
+  String tagRuleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rules',
+      one: '1 rule',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get tagPinned => 'Pinned';
 
   @override

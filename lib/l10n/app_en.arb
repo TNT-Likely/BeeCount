@@ -7301,6 +7301,15 @@
   "categoryOrderRetry": "Retry save",
   "categorySortUp": "Move up",
   "categorySortDown": "Move down",
+  "tagSearchHint": "Search tags",
+  "tagRuleCount": "{count, plural, =1{1 rule} other{{count} rules}}",
+  "@tagRuleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tagPinned": "Pinned",
   "tagPin": "Pin tag",
   "tagUnpin": "Unpin",

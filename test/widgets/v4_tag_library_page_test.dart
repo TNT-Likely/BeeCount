@@ -81,9 +81,13 @@ void main() {
     await db.close();
   });
   Future<void> open(WidgetTester t,
-      {bool compact = false, Widget? page}) async {
+      {bool compact = false,
+      Widget? page,
+      Size? size,
+      Locale locale = const Locale('zh')}) async {
     t.view.devicePixelRatio = 1;
-    t.view.physicalSize = compact ? const Size(320, 568) : const Size(398, 844);
+    t.view.physicalSize =
+        size ?? (compact ? const Size(320, 568) : const Size(390, 844));
     addTearDown(t.view.resetDevicePixelRatio);
     addTearDown(t.view.resetPhysicalSize);
     await t.pumpWidget(UncontrolledProviderScope(
@@ -91,7 +95,7 @@ void main() {
         child: MaterialApp(
             theme: beeTheme(
                 brightness: compact ? Brightness.dark : Brightness.light),
-            locale: const Locale('zh'),
+            locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
@@ -113,6 +117,77 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text(label).last);
     await t.pumpAndSettle();
+  }
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('实际管理页 ${width.toInt()} 宽时标签名、用量与菜单同排且点击区完整', (t) async {
+      await open(t, size: Size(width, width == 320 ? 568 : 844));
+      final row = find.byKey(ValueKey('tag-$used'));
+      final name = find.text('已使用');
+      final usage = find.byKey(ValueKey('tag-usage-$used'));
+      final menu = find.byTooltip('更多 已使用');
+      expect(t.widget<Text>(name).style!.fontSize, 13);
+      expect(t.getSize(row).height, width == 320 ? 49 : 53);
+      expect(t.getCenter(name).dy, closeTo(t.getCenter(usage).dy, 1));
+      expect(t.getCenter(name).dy, closeTo(t.getCenter(menu).dy, 1));
+      expect(t.getRect(name).right, lessThan(t.getRect(usage).left));
+      expect(t.getRect(usage).right, lessThan(t.getRect(menu).left));
+      expect(t.getSize(menu).shortestSide, greaterThanOrEqualTo(44));
+      expect(t.getSize(find.byKey(const ValueKey('tag-filter-pins'))).height,
+          greaterThanOrEqualTo(44));
+      expect(find.text('全部 2'), findsOneWidget);
+      expect(find.text('置顶 0'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
+  testWidgets('置顶后计数、星标、筛选与搜索联动，取消置顶保留原账单', (t) async {
+    await open(t);
+    Future<void> tap(Finder item) async {
+      await t.tap(item);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('更多 已使用'));
+    await tap(find.text('置顶标签'));
+    final star = find.byKey(ValueKey('pinned-$used'));
+    expect(star, findsOneWidget);
+    await tap(find.text('置顶 1'));
+    expect(find.text('未使用'), findsNothing);
+    await t.enterText(find.byType(TextField), '未使用');
+    await t.pumpAndSettle();
+    expect(find.byType(BeeEmptyState), findsOneWidget);
+    await tap(find.text('全部 2'));
+    expect(find.byKey(ValueKey('tag-$unused')), findsOneWidget);
+    expect(find.text('已使用'), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+    await tap(find.byTooltip('更多 已使用'));
+    await tap(find.text('取消置顶'));
+    expect(find.text('置顶 0'), findsOneWidget);
+    expect(star, findsNothing);
+    expect((await repo.getTagsForTransaction(tx)).single.id, used);
+    await close(t);
+  });
+
+  for (final locale in [const Locale('zh', 'TW'), const Locale('en')]) {
+    testWidgets('320 宽深色大字 $locale 长标签不遮挡用量和菜单', (t) async {
+      const name = '国际项目上海客户现场调研交通餐饮差旅待报销';
+      final id = await repo.createTag(name: name, color: '#298a81');
+      await open(t, compact: true, locale: locale);
+      final usage = t.getRect(find.byKey(ValueKey('tag-usage-$id')));
+      final label = t.getRect(find.text(name));
+      expect(label.overlaps(usage), isFalse);
+      final l = AppLocalizations.of(t.element(find.byType(TagManagePage)));
+      final menu = find.byTooltip('${l.commonMore} $name');
+      expect(t.getRect(menu).left, greaterThanOrEqualTo(usage.right));
+      await t.tap(menu);
+      await t.pumpAndSettle();
+      expect(find.text(l.tagPin), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
   }
 
   testWidgets('业务组件真实预览读取计数颜色、进入原写入流程且空态可用', (t) async {

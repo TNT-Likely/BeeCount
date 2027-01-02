@@ -22,6 +22,7 @@ import 'tag_detail_page.dart';
 import 'tag_edit_page.dart';
 
 part 'manage/bindings/tag_library_actions.dart';
+part 'manage/widgets/tag_library_list.dart';
 
 class TagManagePage extends ConsumerStatefulWidget {
   const TagManagePage({super.key, this.files = const TagLibraryFiles()});
@@ -36,6 +37,15 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
   final _search = TextEditingController();
   int? _highlight;
   String _sort = 'custom', _filter = 'all';
+  void _changeView({String? filter, String? sort}) {
+    setState(() {
+      _highlight = null;
+      _sort = sort ?? _sort;
+      _filter = filter ?? _filter;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -124,6 +134,21 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
     final refresh = ref.watch(tagRefreshProvider);
     final recent =
         ref.watch(recentTagsForCurrentLedgerProvider).valueOrNull ?? <Tag>[];
+    final cards = BeeCardTheme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width <= 340;
+    final inset = compact ? 12.0 : 17.0;
+    final all = tags.valueOrNull ?? const <({Tag tag, int transactionCount})>[];
+    bool pinned(Tag t) => prefs?.pins.contains(t.syncId) == true;
+    int rules(Tag t) => prefs?.ruleCounts[t.syncId] ?? 0;
+    bool unused(({Tag tag, int transactionCount}) r) =>
+        r.transactionCount == 0 && rules(r.tag) == 0;
+    final filters = {
+      'all': (l.v4SearchAll, all.length),
+      'pins': (l.tagPinned, all.where((r) => pinned(r.tag)).length),
+      'rules': (l.tagRules, all.where((r) => rules(r.tag) > 0).length),
+      'unused': (l.tagUnused, all.where(unused).length),
+    };
     final sorts = {
       'custom': l.tagCustom,
       'count': l.tagFrequent,
@@ -138,56 +163,53 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
           actions: [
             BeeIconButton(
                 label: l.tagAddTitle,
-                icon: const BeeLineIcon('Plus'),
+                icon: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: scheme.primary, shape: BoxShape.circle),
+                    child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: BeeLineIcon('Plus',
+                            size: 19, color: scheme.onPrimary))),
                 onPressed: _busy ? null : () => _open(null)),
             _tools(l)
           ]),
       SizedBox(
           height: 2,
           child: _working ? const LinearProgressIndicator(minHeight: 2) : null),
-      Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            Expanded(
-                child: BeeSearchField(
-                    controller: _search,
-                    hint: l.commonSearch,
-                    clearLabel: l.tagClearSearch,
-                    onChanged: (_) => setState(() => _highlight = null))),
-            PopupMenuButton<String>(
-                icon: const Icon(Icons.sort),
-                tooltip: sorts[_sort],
-                initialValue: _sort,
-                onSelected: (v) => setState(() {
-                      _sort = v;
-                      _highlight = null;
-                    }),
-                itemBuilder: (_) => [
-                      for (final e in sorts.entries)
-                        PopupMenuItem(value: e.key, child: Text(e.value))
-                    ]),
-          ])),
-      SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            for (final e in {
-              'all': l.v4SearchAll,
-              'pins': l.tagPinned,
-              'rules': l.tagRules,
-              'unused': l.tagUnused
-            }.entries)
-              Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(e.value),
-                      selected: _filter == e.key,
-                      onSelected: (_) => setState(() {
-                            _filter = e.key;
-                            _highlight = null;
-                          })))
-          ])),
+      if (all.isNotEmpty) ...[
+        Padding(
+            padding: EdgeInsets.fromLTRB(inset, 1, inset, 5),
+            child: Row(children: [
+              Expanded(
+                  child: BeeSearchField(
+                      controller: _search,
+                      fillColor: cards.surface,
+                      hint: l.tagSearchHint,
+                      clearLabel: l.tagClearSearch,
+                      onChanged: (_) => _changeView())),
+              const SizedBox(width: 9),
+              _LibrarySortButton(
+                  selected: _sort,
+                  options: sorts,
+                  onSelected: (value) => _changeView(sort: value)),
+            ])),
+        Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: Row(children: [
+                  for (final e in filters.entries) ...[
+                    if (e.key != 'all') SizedBox(width: compact ? 5 : 7),
+                    _LibraryFilter(
+                        key: ValueKey('tag-filter-${e.key}'),
+                        label: e.value.$1,
+                        count: e.value.$2,
+                        selected: _filter == e.key,
+                        onTap: () => _changeView(filter: e.key)),
+                  ],
+                ]))),
+      ],
       if (refresh.hasError)
         TextButton(
             onPressed: () => ref.invalidate(tagRefreshProvider),
@@ -223,8 +245,6 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                         _tools(l, guide: true)
                       ]);
                 }
-                bool pinned(Tag t) => prefs?.pins.contains(t.syncId) == true;
-                int rules(Tag t) => prefs?.ruleCounts[t.syncId] ?? 0;
                 final text = _search.text.trim().toLowerCase();
                 final visible = rows
                     .where((r) =>
@@ -232,8 +252,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                         switch (_filter) {
                           'pins' => pinned(r.tag),
                           'rules' => rules(r.tag) > 0,
-                          'unused' =>
-                            r.transactionCount == 0 && rules(r.tag) == 0,
+                          'unused' => unused(r),
                           _ => true
                         })
                     .toList();
@@ -257,8 +276,19 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                   };
                   return order != 0 ? order : a.tag.id.compareTo(b.tag.id);
                 });
-                if (visible.isEmpty)
-                  return Center(child: BeeEmptyState(title: l.tagNoMatch));
+                if (visible.isEmpty) {
+                  return ListView(padding: EdgeInsets.all(inset), children: [
+                    BeeEmptyState(
+                        title: l.tagNoMatch,
+                        action: text.isNotEmpty &&
+                                !all.any(
+                                    (r) => r.tag.name.toLowerCase() == text)
+                            ? BeeButton(
+                                label: l.tagAddTitle,
+                                onPressed: () => _open(null))
+                            : null)
+                  ]);
+                }
                 final canSort = _sort == 'custom' &&
                     _filter == 'all' &&
                     text.isEmpty &&
@@ -267,15 +297,18 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                     key: const PageStorageKey('tag-management-list'),
                     scrollController: _scroll,
                     buildDefaultDragHandles: false,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(inset, 6, inset,
+                        20 + MediaQuery.paddingOf(context).bottom),
                     itemCount: visible.length,
                     onReorder: (a, b) {
                       if (!canSort) return;
                       if (b > a) b--;
                       if (a == b ||
-                          pinned(visible[a].tag) != pinned(visible[b].tag))
+                          pinned(visible[a].tag) != pinned(visible[b].tag)) {
                         return;
+                      }
                       visible.insert(b, visible.removeAt(a));
                       setState(() => _highlight = null);
                       _run(() async {
@@ -287,7 +320,7 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                         await repo.db.saveTagOrder(
                             session.scope, visible.map((e) => e.tag).toList(),
                             push: session.cloud != null);
-                        if (mounted && session.cloud != null) {
+                        if (context.mounted && session.cloud != null) {
                           ref.invalidate(tagRefreshProvider);
                           showBeeToast(context, l.tagPendingOrder);
                         }
@@ -299,34 +332,25 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                     },
                     itemBuilder: (_, index) {
                       final row = visible[index], tag = row.tag;
-                      final item = ListTile(
-                          key: ValueKey(tag.id),
-                          contentPadding: const EdgeInsets.only(left: 8),
-                          selected: tag.id == _highlight,
-                          selectedTileColor:
-                              Theme.of(context).colorScheme.primaryContainer,
-                          leading: pinned(tag)
-                              ? Icon(Icons.star,
-                                  color: Theme.of(context).colorScheme.primary)
-                              : null,
-                          title: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: BeeTag(
-                                  tag: BeeTagData(
-                                      '${tag.id}',
-                                      tag.name,
-                                      tagDetailColor(
-                                          tag.color,
-                                          Theme.of(context)
-                                              .colorScheme
-                                              .primary)),
-                                  compact: true)),
-                          subtitle: Text([
-                            l.tagTransactionCount(row.transactionCount),
-                            if (rules(tag) > 0) '${l.tagRules} ${rules(tag)}'
-                          ].join(' · ')),
-                          onTap: () => _open(tag),
-                          trailing: PopupMenuButton<String>(
+                      final item = _LibraryRow(
+                          tag: BeeTagData('${tag.id}', tag.name,
+                              tagDetailColor(tag.color, scheme.primary)),
+                          first: index == 0,
+                          last: index == visible.length - 1,
+                          pinned: pinned(tag),
+                          highlighted: tag.id == _highlight,
+                          count: row.transactionCount,
+                          ruleCount: rules(tag),
+                          onOpen: () => _open(tag),
+                          menu: PopupMenuButton<String>(
+                              child: SizedBox.square(
+                                  dimension: 44,
+                                  child: Center(
+                                      child: BeeLineIcon('Ellipsis',
+                                          size: 18,
+                                          color: scheme.onSurfaceVariant))),
+                              padding: EdgeInsets.zero,
+                              position: PopupMenuPosition.under,
                               tooltip: '${l.commonMore} ${tag.name}',
                               enabled: !_busy,
                               onSelected: (action) =>

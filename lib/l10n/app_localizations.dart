@@ -24072,6 +24072,18 @@ abstract class AppLocalizations {
   /// **'Move down'**
   String get categorySortDown;
 
+  /// No description provided for @tagSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tags'**
+  String get tagSearchHint;
+
+  /// No description provided for @tagRuleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 rule} other{{count} rules}}'**
+  String tagRuleCount(int count);
+
   /// No description provided for @tagPinned.
   ///
   /// In en, this message translates to:

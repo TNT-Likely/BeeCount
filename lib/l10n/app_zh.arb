@@ -6102,6 +6102,8 @@
   "categoryOrderRetry": "重新保存",
   "categorySortUp": "上移",
   "categorySortDown": "下移",
+  "tagSearchHint": "搜索标签",
+  "tagRuleCount": "{count} 个周期",
   "tagPinned": "置顶",
   "tagPin": "置顶标签",
   "tagUnpin": "取消置顶",
