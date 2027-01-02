@@ -21,19 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: 核对本次 PR 的合并候选
         shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ||
-                "$(git log -1 --format=%P HEAD)" != "$BASE_SHA $HEAD_SHA" ]]; then
-            echo "::error::检出的提交或父本与本次 PR 不符"
-            exit 1
-          fi
-          printf '目标分支 <code>%s</code> · PR <code>%s</code> · 合并候选 <code>%s</code>\n' \
-            "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+        run: bash tool/architecture/verify_pr_merge.sh
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.27.3'
@@ -64,6 +56,7 @@ jobs:
               dart analyze --fatal-infos .
               dart rules_test.dart
               dart check_test.dart
+              bash verify_pr_merge_test.sh
             )
             dart "$directory/check.dart" "$BASE_SHA" "$GITHUB_SHA"
           }
