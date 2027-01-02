@@ -20,6 +20,7 @@ class TransactionSearchFilter {
   const TransactionSearchFilter(
       {this.category,
       this.directOnly = false,
+      this.withoutAccount = false,
       this.accountId,
       this.tagId,
       this.kind,
@@ -27,9 +28,11 @@ class TransactionSearchFilter {
       this.maximum,
       this.start,
       this.end,
-      this.basis = SearchAmountBasis.original});
+      this.basis = SearchAmountBasis.original})
+      : assert(!withoutAccount || accountId == null);
   final Category? category;
   final bool directOnly;
+  final bool withoutAccount;
   final int? accountId, tagId;
   final String? kind;
   final double? minimum, maximum;
@@ -37,6 +40,7 @@ class TransactionSearchFilter {
   final SearchAmountBasis basis;
   bool get isEmpty =>
       category == null &&
+      !withoutAccount &&
       accountId == null &&
       tagId == null &&
       kind == null &&
@@ -218,6 +222,13 @@ class TransactionSearchController extends ChangeNotifier {
             if (f.category != null &&
                 c?.id != f.category!.id &&
                 (f.directOnly || c?.parentId != f.category!.id)) {
+              return false;
+            }
+            // 删除账户后可能残留本地 ID；共享账户尚未同步时仍有有效引用。
+            if (f.withoutAccount &&
+                ((t.type != 'expense' && t.type != 'income') ||
+                    row.account != null ||
+                    (t.accountSyncIdOverride?.isNotEmpty ?? false))) {
               return false;
             }
             if (f.accountId != null &&

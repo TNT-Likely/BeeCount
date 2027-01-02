@@ -13,11 +13,13 @@ class TransactionSearchFilterDialog extends StatefulWidget {
       {super.key,
       required this.initial,
       required this.accounts,
+      required this.accountsEnabled,
       required this.tags,
       this.ledgerId,
       required this.currency});
   final TransactionSearchFilter initial;
   final List<Account> accounts;
+  final bool accountsEnabled;
   final List<Tag> tags;
   final String currency;
   final int? ledgerId;
@@ -26,6 +28,8 @@ class TransactionSearchFilterDialog extends StatefulWidget {
 }
 
 class _FilterState extends State<TransactionSearchFilterDialog> {
+  late bool withoutAccount =
+      widget.accountsEnabled && widget.initial.withoutAccount;
   late Category? category = widget.initial.category;
   late bool directOnly = widget.initial.directOnly;
   late int? account = widget.initial.accountId, tag = widget.initial.tagId;
@@ -81,6 +85,7 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
         TransactionSearchFilter(
             category: category,
             directOnly: directOnly,
+            withoutAccount: withoutAccount,
             accountId: account,
             tagId: tag,
             kind: kind,
@@ -196,11 +201,18 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
                                   }
                                 }))),
               const SizedBox(height: 12),
-              _select<int>(
+              // null 表示全部，(id: null) 表示不选择账户，保留共享账户的负数 ID。
+              _select<({int? id})>(
                   l.exportCsvHeaderAccount,
-                  account,
-                  {for (final a in widget.accounts) a.id: a.name},
-                  (v) => setState(() => account = v)),
+                  withoutAccount || account != null ? (id: account) : null,
+                  {
+                    if (widget.accountsEnabled) (id: null): l.accountNone,
+                    for (final a in widget.accounts) (id: a.id): a.name,
+                  },
+                  (v) => setState(() {
+                        account = v?.id;
+                        withoutAccount = v != null && v.id == null;
+                      })),
               const SizedBox(height: 12),
               _select<int>(
                   l.exportCsvHeaderTags,
@@ -232,6 +244,7 @@ class _FilterState extends State<TransactionSearchFilterDialog> {
               onPressed: () => setState(() {
                     category = null;
                     directOnly = false;
+                    withoutAccount = false;
                     account = null;
                     tag = null;
                     kind = null;
