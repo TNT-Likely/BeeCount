@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beecount/cloud/sync/change_tracker.dart';
 import 'package:beecount/cloud/sync/sync_engine.dart';
+import 'package:beecount/cloud/sync/transaction_sync_payload.dart';
 import 'package:beecount/data/db.dart';
 import 'package:beecount/data/repositories/local/local_repository.dart';
 import 'package:beecount/providers/database_providers.dart';
@@ -82,6 +83,66 @@ void main() {
       'amount': 9,
       'happenedAt': '2026-01-01T00:00:00Z',
       ...fields,
+    });
+  }
+
+  for (final mirroredHere in [false, true]) {
+    final scenario = mirroredHere ? '两本都有同一资源' : '只有另一本有镜像';
+    test('D08 $scenario时，转账回写的分类和两侧账户只读交易所属账本', () async {
+      await db.customStatement(
+          "UPDATE ledgers SET is_shared=1, my_role='editor', owner_user_id='owner'");
+      await db.customStatement(
+          '''INSERT INTO ledgers(name, sync_id, is_shared, my_role, owner_user_id)
+          VALUES ('B', 'ledger-b', 1, 'editor', 'owner')''');
+      for (final ledger in ['ledger-b', if (mirroredHere) 'ledger-a']) {
+        await db.customStatement('''INSERT INTO shared_ledger_categories
+            (ledger_sync_id, sync_id, name, kind, updated_at)
+            VALUES (?, 'cat', ?, 'transfer', 1)''', [ledger, '$ledger分类']);
+        await db.customStatement('''INSERT INTO shared_ledger_accounts
+            (ledger_sync_id, sync_id, name, updated_at)
+            VALUES (?, 'from', ?, 1), (?, 'to', ?, 1)''',
+            [ledger, '$ledger转出', ledger, '$ledger转入']);
+      }
+      // 旧交易可能同时保留个人 ID。指定所有者 ID 后，缺镜像也不能带出个人名称。
+      await db.customStatement(
+          "INSERT INTO categories(name, kind) VALUES ('个人分类', 'transfer')");
+      await db.customStatement(
+          "INSERT INTO accounts(ledger_id, name) VALUES (1, '个人账户')");
+      await db.customStatement('''INSERT INTO transactions
+          (ledger_id, sync_id, type, amount, category_id, account_id, to_account_id,
+           category_sync_id_override, account_sync_id_override, to_account_sync_id_override)
+          VALUES (1, 'tx', 'transfer', 9, 1, 1, 1, 'cat', 'from', 'to')''');
+      final tx = await db.select(db.transactions).getSingle();
+      final expected = {
+        'categoryId': 'cat',
+        'categoryName': mirroredHere ? 'ledger-a分类' : null,
+        'categoryKind': mirroredHere ? 'transfer' : null,
+        'accountId': 'from',
+        'fromAccountId': 'from',
+        'toAccountId': 'to',
+        'accountName': mirroredHere ? 'ledger-a转出' : '',
+        'fromAccountName': mirroredHere ? 'ledger-a转出' : '',
+        'toAccountName': mirroredHere ? 'ledger-a转入' : '',
+      };
+      final payload = await serializeTransactionForSync(db, tx, 'ledger-a');
+      expect({for (final key in expected.keys) key: payload[key]}, expected);
+
+      // 编辑登记调用序列化时未传父账本，仍须得到同一份关系字段。
+      final before = tx.copyWith(
+        categorySyncIdOverride: const Value(null),
+        accountSyncIdOverride: const Value(null),
+        toAccountSyncIdOverride: const Value(null),
+      );
+      await tracker.recordTransactionEdit(before, tx);
+      final change = (await tracker.getUnpushedChanges()).single;
+      expect(change.ledgerId, tx.ledgerId);
+      expect(jsonDecode(change.payloadJson!),
+          {for (final e in expected.entries) e.key: e.value ?? ''});
+
+      final local = await serializeTransactionForSync(db, before, null);
+      expect(local['categoryName'], '个人分类');
+      expect(local['fromAccountName'], '个人账户');
+      expect(local['toAccountName'], '个人账户');
     });
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart' as d;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -12,6 +13,8 @@ import '../../../utils/shared_ledger_picker_filter.dart';
 import '../../../models/note_history.dart';
 import '../transaction_repository.dart';
 import '../../../services/system/logger_service.dart';
+
+typedef _SharedKey = (int ledgerId, String syncId);
 
 typedef _TransactionRow = ({
   Transaction t,
@@ -201,9 +204,7 @@ class LocalTransactionRepository implements TransactionRepository {
   ///
   /// 单纯用 q.watch() 时,Drift 只 track query 里 join 到的表(transactions /
   /// categories / accounts)。SharedLedger* 行被 WS handler 改了,stream 不会
-  /// re-emit → tx tile 显示旧名字/图标,跟 picker 不一致。这里手动加两路
-  /// db.tableUpdates(SharedLedger{Categories,Accounts}) 监听,触发时拿上一次
-  /// Drift 结果重 hydrate 再 emit。
+  /// re-emit。账本同步 ID 或共享资源变化时，用上一次 JOIN 结果重新匹配。
   Stream<
       List<
           ({
@@ -221,8 +222,7 @@ class LocalTransactionRepository implements TransactionRepository {
               Account? toAccount
             })>> ctrl;
     StreamSubscription? txSub;
-    StreamSubscription? sharedCatSub;
-    StreamSubscription? sharedAccSub;
+    StreamSubscription? sharedSub;
     List<d.TypedResult>? lastRows;
 
     Future<void> rehydrate() async {
@@ -252,111 +252,107 @@ class LocalTransactionRepository implements TransactionRepository {
           lastRows = rows;
           rehydrate();
         });
-        sharedCatSub = db
-            .tableUpdates(d.TableUpdateQuery.onTable(db.sharedLedgerCategories))
-            .listen((_) => rehydrate());
-        sharedAccSub = db
-            .tableUpdates(d.TableUpdateQuery.onTable(db.sharedLedgerAccounts))
+        sharedSub = db
+            .tableUpdates(d.TableUpdateQuery.onAllTables({
+              db.ledgers,
+              db.sharedLedgerCategories,
+              db.sharedLedgerAccounts,
+            }))
             .listen((_) => rehydrate());
       },
       onCancel: () async {
         await txSub?.cancel();
-        await sharedCatSub?.cancel();
-        await sharedAccSub?.cancel();
+        await sharedSub?.cancel();
       },
     );
     return ctrl.stream;
   }
 
-  /// §7 v25:Editor 在共享账本下记的 tx,主表 JOIN 不到 category / account 行,
-  /// 字段是 null。这里二次查 SharedLedger{Categories,Accounts} 按 syncId 找,
-  /// 转 synthetic 实体回填,UI 不用区分。
-  ///
-  /// 合并 category + from-account + to-account 三类 hydration:共用同一遍 rows
-  /// 扫描;每类各一个 batch query。
-  Future<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> _hydrateSharedOverrides(
-    List<
-            ({
-              Transaction t,
-              Category? category,
-              Account? account,
-              Account? toAccount
-            })>
-        rows,
+  // 同一所有者可在多本账复用资源 ID，各本镜像独立到达。通过 ledgers
+  // 将交易的本地账本 ID 对应到镜像主键，未找到时不能借用其他账本的副本。
+  Future<List<(int, T)>> _sharedRows<T>(
+    Set<_SharedKey> keys,
+    d.TableInfo<d.Table, T> table,
+    d.Expression<String> ledgerSyncId,
+    d.Expression<String> syncId,
   ) async {
-    // 1. 收集所有需要反查的 syncId(分类 / from 账户 / to 账户)
-    final catSyncIds = <String>{};
-    final accSyncIds = <String>{};
+    final result = <(int, T)>[];
+    final ledgers = db.ledgers;
+    // 每批至多绑定 400 个参数。同账本的资源合并成一条 IN 条件。
+    for (final batch in keys.slices(200)) {
+      final groups = batch.groupListsBy((key) => key.$1);
+      final query = db.select(table).join([
+        d.innerJoin(ledgers, ledgers.syncId.equalsExp(ledgerSyncId),
+            useColumns: false),
+      ])
+        ..addColumns([ledgers.id])
+        ..where(d.Expression.or([
+          for (final entry in groups.entries)
+            ledgers.id.equals(entry.key) &
+                syncId.isIn(entry.value.map((key) => key.$2)),
+        ]));
+      for (final row in await query.get()) {
+        result.add((row.read(ledgers.id)!, row.readTable(table)));
+      }
+    }
+    return result;
+  }
+
+  Future<Map<_SharedKey, Category>> _sharedCategories(
+      Set<_SharedKey> keys) async {
+    final table = db.sharedLedgerCategories;
+    final rows =
+        await _sharedRows(keys, table, table.ledgerSyncId, table.syncId);
+    return {
+      for (final (ledger, row) in rows)
+        (ledger, row.syncId): _syntheticCategoryFromShared(row),
+    };
+  }
+
+  Future<Map<_SharedKey, Account>> _sharedAccounts(Set<_SharedKey> keys) async {
+    final table = db.sharedLedgerAccounts;
+    final rows =
+        await _sharedRows(keys, table, table.ledgerSyncId, table.syncId);
+    return {
+      for (final (ledger, row) in rows)
+        (ledger, row.syncId): _syntheticAccountFromShared(row),
+    };
+  }
+
+  // 本地主表命中优先。分类、转出账户和转入账户按各自交易的账本补全。
+  Future<List<_TransactionRow>> _hydrateSharedOverrides(
+    List<_TransactionRow> rows,
+  ) async {
+    final catKeys = <_SharedKey>{};
+    final accKeys = <_SharedKey>{};
     for (final r in rows) {
-      final cOv = r.t.categorySyncIdOverride;
-      if (r.category == null && cOv != null && cOv.isNotEmpty) {
-        catSyncIds.add(cOv);
+      final t = r.t;
+      final category = t.categorySyncIdOverride;
+      final from = t.accountSyncIdOverride;
+      final to = t.toAccountSyncIdOverride;
+      if (r.category == null && category != null && category.isNotEmpty) {
+        catKeys.add((t.ledgerId, category));
       }
-      final aOv = r.t.accountSyncIdOverride;
-      if (r.account == null && aOv != null && aOv.isNotEmpty) {
-        accSyncIds.add(aOv);
+      if (r.account == null && from != null && from.isNotEmpty) {
+        accKeys.add((t.ledgerId, from));
       }
-      final tOv = r.t.toAccountSyncIdOverride;
-      if (r.toAccount == null && tOv != null && tOv.isNotEmpty) {
-        accSyncIds.add(tOv);
+      if (r.toAccount == null && to != null && to.isNotEmpty) {
+        accKeys.add((t.ledgerId, to));
       }
     }
-    if (catSyncIds.isEmpty && accSyncIds.isEmpty) return rows;
+    if (catKeys.isEmpty && accKeys.isEmpty) return rows;
 
-    // 2. 批量查 SharedLedger* 镜像表
-    final catBySyncId = <String, SharedLedgerCategory>{};
-    if (catSyncIds.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerCategories)
-            ..where((t) => t.syncId.isIn(catSyncIds.toList())))
-          .get();
-      for (final s in shared) {
-        catBySyncId[s.syncId] = s;
-      }
-    }
-    final accBySyncId = <String, SharedLedgerAccount>{};
-    if (accSyncIds.isNotEmpty) {
-      final shared = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.isIn(accSyncIds.toList())))
-          .get();
-      for (final s in shared) {
-        accBySyncId[s.syncId] = s;
-      }
-    }
-
-    // 3. 回填到每行
+    final categories = await _sharedCategories(catKeys);
+    final accounts = await _sharedAccounts(accKeys);
     return rows.map((r) {
-      Category? category = r.category;
-      Account? account = r.account;
-      Account? toAccount = r.toAccount;
-
-      final cOv = r.t.categorySyncIdOverride;
-      if (category == null && cOv != null && cOv.isNotEmpty) {
-        final s = catBySyncId[cOv];
-        if (s != null) category = _syntheticCategoryFromShared(s);
-      }
-      final aOv = r.t.accountSyncIdOverride;
-      if (account == null && aOv != null && aOv.isNotEmpty) {
-        final s = accBySyncId[aOv];
-        if (s != null) account = _syntheticAccountFromShared(s);
-      }
-      final tOv = r.t.toAccountSyncIdOverride;
-      if (toAccount == null && tOv != null && tOv.isNotEmpty) {
-        final s = accBySyncId[tOv];
-        if (s != null) toAccount = _syntheticAccountFromShared(s);
-      }
-
+      final t = r.t;
       return (
-        t: r.t,
-        category: category,
-        account: account,
-        toAccount: toAccount,
+        t: t,
+        category:
+            r.category ?? categories[(t.ledgerId, t.categorySyncIdOverride)],
+        account: r.account ?? accounts[(t.ledgerId, t.accountSyncIdOverride)],
+        toAccount:
+            r.toAccount ?? accounts[(t.ledgerId, t.toAccountSyncIdOverride)],
       );
     }).toList();
   }
@@ -1322,17 +1318,7 @@ class LocalTransactionRepository implements TransactionRepository {
     return _hydrateSharedOverridesFull(raw);
   }
 
-  /// §7 共享账本统一 hydration:
-  /// - tx.categoryId 为空 + categorySyncIdOverride 非空 → 查 SharedLedgerCategories
-  ///   构造 synthetic Category(同 _hydrateSharedCategoryOverrides)
-  /// - tx.accountId 为空 + accountSyncIdOverride 非空 → 查 SharedLedgerAccounts
-  ///   构造 synthetic Account
-  /// - tx.tagSyncIdsOverride 不为空 → 查 TransactionTagOverrides → SharedLedgerTags
-  ///   union 到 tags 列表(synthetic id<0)
-  ///
-  /// 日历页 / 详情页等任何返回 tx + category + tags + account 完整 tuple 的查询
-  /// 都用这个 helper 兜底,跟 transaction_list 走 _hydrateSharedCategoryOverrides
-  /// 一致。
+  /// 日历与区间查询使用和交易列表相同的镜像范围，另补交易的共享标签。
   Future<
       List<
           ({
@@ -1354,142 +1340,72 @@ class LocalTransactionRepository implements TransactionRepository {
   ) async {
     if (rows.isEmpty) return rows;
 
-    // 收集需要 hydrate 的 syncId / tx.syncId
-    final catSyncIds = <String>{};
-    final accSyncIds = <String>{};
+    final catKeys = <_SharedKey>{};
+    final accKeys = <_SharedKey>{};
     final txSyncIds = <String>{};
     for (final r in rows) {
-      final cov = r.t.categorySyncIdOverride;
-      if (r.category == null && cov != null && cov.isNotEmpty) {
-        catSyncIds.add(cov);
+      final t = r.t;
+      final category = t.categorySyncIdOverride;
+      final account = t.accountSyncIdOverride;
+      if (r.category == null && category != null && category.isNotEmpty) {
+        catKeys.add((t.ledgerId, category));
       }
-      final aov = r.t.accountSyncIdOverride;
-      if (r.account == null && aov != null && aov.isNotEmpty) {
-        accSyncIds.add(aov);
+      if (r.account == null && account != null && account.isNotEmpty) {
+        accKeys.add((t.ledgerId, account));
       }
-      if (r.t.syncId != null && r.t.syncId!.isNotEmpty) {
-        txSyncIds.add(r.t.syncId!);
-      }
+      if (t.syncId != null && t.syncId!.isNotEmpty) txSyncIds.add(t.syncId!);
     }
+    final categories = await _sharedCategories(catKeys);
+    final accounts = await _sharedAccounts(accKeys);
 
-    // 批量查共享分类
-    final sharedCatBySyncId = <String, SharedLedgerCategory>{};
-    if (catSyncIds.isNotEmpty) {
-      final list = await (db.select(db.sharedLedgerCategories)
-            ..where((t) => t.syncId.isIn(catSyncIds.toList())))
-          .get();
-      for (final s in list) {
-        sharedCatBySyncId[s.syncId] = s;
-      }
-    }
-
-    // 批量查共享账户
-    final sharedAccBySyncId = <String, SharedLedgerAccount>{};
-    if (accSyncIds.isNotEmpty) {
-      final list = await (db.select(db.sharedLedgerAccounts)
-            ..where((t) => t.syncId.isIn(accSyncIds.toList())))
-          .get();
-      for (final s in list) {
-        sharedAccBySyncId[s.syncId] = s;
-      }
-    }
-
-    // 批量查 tag overrides + shared tags
     final tagOverridesByTxSyncId = <String, List<String>>{};
-    final sharedTagBySyncId = <String, SharedLedgerTag>{};
-    if (txSyncIds.isNotEmpty) {
+    for (final batch in txSyncIds.slices(400)) {
       final overrides = await (db.select(db.transactionTagOverrides)
-            ..where((t) => t.transactionSyncId.isIn(txSyncIds.toList())))
+            ..where((t) => t.transactionSyncId.isIn(batch)))
           .get();
       for (final ov in overrides) {
         tagOverridesByTxSyncId
             .putIfAbsent(ov.transactionSyncId, () => [])
             .add(ov.tagSyncId);
       }
-      if (overrides.isNotEmpty) {
-        final tagSids = overrides.map((o) => o.tagSyncId).toSet().toList();
-        final sharedTags = await (db.select(db.sharedLedgerTags)
-              ..where((t) => t.syncId.isIn(tagSids)))
-            .get();
-        for (final s in sharedTags) {
-          sharedTagBySyncId[s.syncId] = s;
-        }
-      }
     }
+    final tagKeys = <_SharedKey>{
+      for (final r in rows)
+        for (final tag
+            in tagOverridesByTxSyncId[r.t.syncId] ?? const <String>[])
+          (r.t.ledgerId, tag),
+    };
+    final table = db.sharedLedgerTags;
+    final mirrors =
+        await _sharedRows(tagKeys, table, table.ledgerSyncId, table.syncId);
+    final sharedTags = {
+      for (final (ledger, tag) in mirrors) (ledger, tag.syncId): tag,
+    };
 
+    final readTime = DateTime.now();
     return rows.map((r) {
-      Category? category = r.category;
-      Account? account = r.account;
+      final t = r.t;
+      final category =
+          r.category ?? categories[(t.ledgerId, t.categorySyncIdOverride)];
+      // 保留详情查询原有的合成账户元数据。
+      final account = r.account ??
+          accounts[(t.ledgerId, t.accountSyncIdOverride)]?.copyWith(
+              ledgerId: t.ledgerId,
+              createdAt: d.Value(readTime),
+              updatedAt: d.Value(readTime));
       List<Tag> tags = r.tags;
-
-      if (category == null) {
-        final cov = r.t.categorySyncIdOverride;
-        if (cov != null && cov.isNotEmpty) {
-          final s = sharedCatBySyncId[cov];
-          if (s != null) {
-            category = Category(
-              id: syntheticIdForSyncId(s.syncId),
-              name: s.name,
-              kind: s.kind,
-              icon: s.icon,
-              sortOrder: s.sortOrder,
-              parentId: (s.parentSyncId != null && s.parentSyncId!.isNotEmpty)
-          ? syntheticIdForSyncId(s.parentSyncId!)
-          : null,
-              level: s.level,
-              iconType: s.iconType,
-              customIconPath:
-                  s.iconType == 'custom' && s.iconCloudSha256 != null
-                      ? 'custom_icons/shared_${s.iconCloudSha256}.png'
-                      : null,
-              communityIconId: null,
-              syncId: s.syncId,
-            );
-          }
-        }
-      }
-
-      if (account == null) {
-        final aov = r.t.accountSyncIdOverride;
-        if (aov != null && aov.isNotEmpty) {
-          final s = sharedAccBySyncId[aov];
-          if (s != null) {
-            account = Account(
-              id: syntheticIdForSyncId(s.syncId),
-              ledgerId: r.t.ledgerId,
-              name: s.name,
-              type: s.accountType,
-              currency: s.currency,
-              note: s.note,
-              initialBalance: s.initialBalance ?? 0.0,
-              sortOrder: 0,
-              creditLimit: s.creditLimit,
-              billingDay: s.billingDay,
-              paymentDueDay: s.paymentDueDay,
-              bankName: s.bankName,
-              cardLastFour: s.cardLastFour,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-              syncId: s.syncId,
-              hidden: s.hidden,
-              excludeFromTotal: s.excludeFromTotal,
-            );
-          }
-        }
-      }
-
-      final txSid = r.t.syncId;
+      final txSid = t.syncId;
       if (txSid != null && tagOverridesByTxSyncId.containsKey(txSid)) {
         final extra = <Tag>[];
         for (final tagSid in tagOverridesByTxSyncId[txSid]!) {
-          final s = sharedTagBySyncId[tagSid];
+          final s = sharedTags[(t.ledgerId, tagSid)];
           if (s != null) {
             extra.add(Tag(
               id: syntheticIdForSyncId(s.syncId),
               name: s.name,
               color: s.color,
               sortOrder: 0,
-              createdAt: DateTime.now(),
+              createdAt: readTime,
               syncId: s.syncId,
             ));
           }
@@ -1763,6 +1679,7 @@ class _AllTransactionWatch {
             db.transactions,
             db.categories,
             db.accounts,
+            db.ledgers,
             db.sharedLedgerCategories,
             db.sharedLedgerAccounts,
           }))
