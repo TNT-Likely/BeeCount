@@ -292,28 +292,7 @@ flutter run -d ios
 
 ### Project Structure
 
-```
-lib/
-├── data/              # Data layer
-│   ├── db.dart       # Database definitions
-│   ├── models/       # Data models
-│   └── repository.dart # Data repository
-├── pages/            # UI pages
-│   ├── home/         # Home page
-│   ├── charts/       # Charts page
-│   ├── ledgers/      # Ledgers page
-│   └── mine/         # Profile page
-├── widgets/          # Reusable components
-│   ├── ui/           # UI base components
-│   └── biz/          # Business components
-├── cloud/            # Cloud services
-│   ├── supabase_auth.dart
-│   └── supabase_sync.dart
-├── l10n/             # Internationalization
-├── providers.dart    # Riverpod state management
-├── styles/           # Theme styles
-└── utils/            # Utility functions
-```
+Read the [App directory and dependency guide](../architecture/app-structure.md) before adding code. Keep screens in `lib/pages/`, state adapters in `lib/providers/`, and persistence in `lib/data/repositories/`. Use `packages/beecount_ui/` for shared controls and `packages/beecount_business_ui/` for business components. Run the [local architecture check](../architecture/app-structure.md#本地检查) before committing. New code must follow these rules even in existing files. Migrate existing callers incrementally.
 
 ### Common Commands
 
@@ -390,7 +369,7 @@ Future<Map<String, double>> calculateMonthlyTotal(
 2. **State Management**
    - Use Riverpod for state management
    - Provider names end with `Provider`
-   - Avoid direct database operations in widgets
+   - Call public business operations through providers. Keep new transactions and direct database writes out of screen code.
 
 ```dart
 final ledgersProvider = FutureProvider<List<Ledger>>((ref) async {

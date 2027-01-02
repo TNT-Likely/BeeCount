@@ -10,7 +10,7 @@
 | --- | --- |
 | `packages/beecount_ui` | 通用主题、布局、按钮、输入、紧凑 Tab、多选、弹层、反馈、动效。仅接收受控值与回调 |
 | `packages/beecount_business_ui` | 账户、分类、交易行、录入、统计、云任务、认证和分享等业务语义布局；接收展示模型、已格式化金额、ImageProvider 与回调 |
-| `lib/pages/<domain>/<feature>/bindings` | 原资源查询、身份与权限、默认值、本地化、汇率、格式化、平台操作、原子写入与同步 |
+| `lib/pages/<domain>/<feature>/bindings` | 绑定资源查询、权限提示、默认值、本地化、汇率展示、格式化、平台操作和公开业务入口。新代码遵循[目录与依赖约束](app-structure.md)。旧事务与同步保护在迁移验证前保留 |
 | `lib/pages/<domain>/<feature>/controllers` | 跨事件的页面状态与生命周期；保存重试、防重复、异步请求过期检查 |
 | `lib/pages/<domain>/<feature>/widgets` | 当前页面的私有组合、App 资产和主题适配。不作为跨域公共组件入口 |
 | `lib/pages/shared` | 确实跨域的应用适配，如账本选择、页面皮肤与品牌资产。仍不承担第二套数据访问 |

@@ -7,6 +7,7 @@ on:
       - 'packages/beecount_ui/**'
       - 'packages/beecount_business_ui/**'
       - 'tool/design/**'
+      - 'tool/architecture/verify_pr_merge.sh'
       - 'tool/v4/**'
       - 'test/presentation/app_ui_contract_test.dart'
       - 'pubspec.*'
@@ -26,12 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: 校验契约、组件覆盖和存量变更
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          bash tool/architecture/verify_pr_merge.sh
           python3 tool/design/check_contracts.py --base-ref "$BASE_SHA"
           python3 tool/v4/verify_component_coverage.py
       - uses: subosito/flutter-action@v2

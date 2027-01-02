@@ -1,0 +1,78 @@
+name: App 架构约束
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-architecture-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  architecture:
+    name: App Architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: 核对本次 PR 的合并候选
+        shell: bash
+        run: bash tool/architecture/verify_pr_merge.sh
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.3'
+          cache: true
+      - name: 对比提交并验证架构规则
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_version() {
+            local version="$1" directory
+            directory="$(mktemp -d "$RUNNER_TEMP/architecture.XXXXXXXX")"
+            # 直接读取目标提交中的 blob。归档与检出都会受候选 .gitattributes 影响。
+            git ls-tree -rz "$version:tool/architecture" |
+              while IFS= read -r -d '' row; do
+                local file="${row#*$'\t'}" mode kind oid
+                read -r mode kind oid <<< "${row%%$'\t'*}"
+                if [[ "$kind" != blob || "$mode" != 100* ]]; then
+                  echo "::error::检查器目录只允许普通文件"
+                  exit 1
+                fi
+                mkdir -p "$(dirname "$directory/$file")"
+                git cat-file blob "$oid" > "$directory/$file"
+              done
+            printf '\n### %s规则 <code>%s</code>\n' "$2" "$version" >> "$GITHUB_STEP_SUMMARY"
+            (
+              cd "$directory"
+              dart pub get --enforce-lockfile
+              dart analyze --fatal-infos .
+              dart rules_test.dart
+              dart check_test.dart
+              bash verify_pr_merge_test.sh
+            )
+            dart "$directory/check.dart" "$BASE_SHA" "$GITHUB_SHA"
+          }
+
+          # 只在目标提交同时缺少工具和工作流时允许首次接入。
+          workflow=.github/workflows/app-architecture.yml
+          previous="$(git ls-tree --name-only "$BASE_SHA" -- tool/architecture "$workflow")"
+          changed="$(git diff --no-renames --name-only "$BASE_SHA" "$GITHUB_SHA" -- tool/architecture "$workflow")"
+          if [[ -n "$changed" ]]; then
+            echo '⚠️ 本次修改检查器或工作流，请单独复核规则、扫描范围与测试。' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -z "$previous" ]]; then
+            check_version "$GITHUB_SHA" "首次接入，使用候选"
+          else
+            check_version "$BASE_SHA" "目标分支"
+            if [[ -n "$changed" ]]; then
+              check_version "$GITHUB_SHA" "候选"
+            fi
+          fi

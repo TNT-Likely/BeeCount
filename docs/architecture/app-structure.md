@@ -1,0 +1,64 @@
+# App 目录与依赖约束
+
+适用于新文件、旧文件中的新增逻辑以及迁移后重新开放的入口。原有实现可以继续服务已有调用。修正文案、样式或独立缺陷时，无需顺带迁移整个功能。
+
+## 新代码放在哪里
+
+| 要改的行为 | 首选位置 | 边界 |
+|---|---|---|
+| 启动、路由、依赖装配 | `lib/main.dart`、`lib/app.dart`，按需引入 `lib/app/{bootstrap,routes,composition}/` | 只组装实现、作用域和生命周期。保留测试通过 Provider 覆盖依赖的能力 |
+| 页面、表单、草稿、展示转换 | `lib/pages/<业务>/<功能>/` | `bindings` 绑定已有查询和公开操作。`controllers` 管交互状态。只在 `widgets` 放页面私有组合。跨页面适配归 `pages/shared` |
+| 通用展示、业务展示 | `packages/beecount_ui`、`packages/beecount_business_ui` | 沿用[展示层约定](presentation-packages.md)，从包的公开入口导入 |
+| 可观察状态、刷新信号、操作入口 | `lib/providers/`，按业务组织 | 依赖方向是页面调用 Provider。禁止 Provider 导入或导出页面，禁止通过聚合导出或 `part` 绕行 |
+| 业务规则与用例 | 按需在 `lib/modules/<业务>/` 下建 `domain/` 和 `application/`，从 `<业务>.dart` 公开能力 | 规则只使用显式传入的纯 Dart 值。用例定义一次操作和失败语义，只依赖规则、公开能力和窄接口。跨模块走公开入口，不引入 Flutter、Drift、全局 Provider 或传输实现 |
+| 新窄接口、查询、事务与必要的本地待推登记 | `lib/data/repositories/` 定义接口，`local/` 持有唯一的本地实现 | 优先复用已有实现。新用例的接口只暴露所需能力和纯 Dart 类型。禁止在 `modules` 下另建仓储或复制 SQL。仓储不反向依赖页面、Provider 或业务用例 |
+| 远端回放、导入、恢复、升级 | 既有 `lib/cloud/sync/`、导入恢复入口和 `lib/data/` | 分开用户写入与远端应用。保留重放、游标、恢复和升级语义。遵循[本地优先原则](local-first-principles.md) |
+| AI、自动化、系统和外部服务 | `lib/ai/`、`agent/`、`widget/`、`services/` 等已有适配 | 解析和授权后调用公开业务操作。`widget/` 是桌面小组件。平台适配不另写入账逻辑 |
+| 样式、皮肤、语言和调试 | 原有 `lib/styles/`、`skins/`、`theme.dart`、`l10n/`、`dev/` | 只放对应资源、配置或调试入口。生产功能不得依赖调试入口 |
+
+- 先复用同一业务现有文件和入口，按职责增建有实际调用者的目录。纯展示变更无需创建模块。新增顶层位置需同时说明归属、依赖和测试，先合入对应规则再使用。
+- `lib/widgets/`、`lib/utils/`、`lib/models/` 保留旧消费者，新增内容归入具体业务或已有公共包。不得把新的独立能力追加进旧文件来规避约束。
+- 页面优先订阅已有 Provider，或补只读投影。新财务操作复用受保护的公开入口，缺失时先在仓储补齐原子能力。页面不得新增事务、直接写表、拿原始子仓储或强转 `LocalRepository`。读快照的一致性由查询实现保证。
+- 以批量改备注的迁移为例，搜索页管理选择和确认，Provider 提供操作，`recording` 规定整批成功或失败，现有仓储用同一事务提交备注和必要的待推记录。第二笔登记失败时，第一笔也必须回滚。业务校验仍遵循 [记账约定](recording-flow.md)。
+
+## 本地检查
+
+在仓库根目录运行。首次使用或工具依赖变更后先安装独立的 Dart 依赖。对比前更新目标分支引用。
+
+```sh
+(cd tool/architecture && PUB_HOSTED_URL=https://pub.dev dart pub get --enforce-lockfile)
+git fetch origin main
+dart tool/architecture/check.dart origin/main
+```
+
+[检查器](../../tool/architecture/check.dart)默认对比当前工作树，包含 `lib/` 下未跟踪的 Dart 文件。追加第二个参数 `HEAD` 则仅比较两个提交。修改检查器后再运行 `(cd tool/architecture && dart analyze --fatal-infos . && dart rules_test.dart && dart check_test.dart)`。
+
+例如在 `lib/providers/sync_providers.dart` 新增 `import '../pages/transaction/search_page.dart';` 会触发 `R01`。如果只是需要刷新列表，将刷新信号放在对应的 Provider 中，让页面和同步层使用同一实例。
+
+## PR 检查如何判定
+
+检查流程图、各条规则的技术依据和新增反例的方法见[架构检查器说明](../../tool/architecture/README.md)。
+
+[App Architecture](../../.github/workflows/app-architecture.yml) 对比每个 PR 的目标提交与合并候选的 `lib/` Dart 源码。用目标提交的规则检查两边，修改工具或工作流时再验证候选版本。首次引入时使用候选版本。
+
+按规则、文件、依赖声明或所在符号、目标和次数比较。行号变化不影响结果。清理并合入后，再引入同一依赖算新增。
+
+| [规则](../../tool/architecture/rules.dart) | 新增时的处理 |
+|---|---|
+| `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径 |
+| `R01`、`PART` | 拦截 Provider 反向引用页面、跨层或跨模块内部职责拆分 `part`。检查条件导入及聚合导出的可见范围，也覆盖同步与 AI 任务目录中已登记的 Provider 文件 |
+| `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart` |
+| `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储，仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
+| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。检查 Drift 管理器写入和 `customWriteReturning`。追踪类字段、外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
+| `R03?`、`R04?` | 仅提示。页面导入 `db.dart` 可能只使用生成类型，调用 `transaction` 也可能是同名方法。核对实际类型、用途和调用链 |
+
+新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。
+
+语法树无法证明每个间接调用的行为。例如在既有事务里多写一张表，可能没有新增依赖或事务调用。仍须核对业务结果和失败回滚。组件包边界与 UI 契约由[展示层检查](presentation-packages.md)另行覆盖。
+
+## 改旧代码时怎么验收
+
+1. 新文件和老文件中的新增依赖、调用都要合规。按目标分支与合并结果的具体差异判断。历史遗留只保留原位置和原用途，删掉一处不能抵消别处新增。禁止整文件豁免。
+2. 修改旧写入流程时先用回归用例保护原有行为。已有外层事务、快照、身份复核、重试和草稿保护须保留，直到替代入口证明等价。禁止为消除告警直接删事务。
+3. 在同一业务迭代中迁移一条完整操作，切换调用后收紧对应约束。保留必要的兼容调用，最后一个消费者和相关测试迁走后才删除旧入口。
+4. 改动说明列出新增入口和依赖、消除的旧调用、实际执行的测试及无法自动判定的部分。涉及放宽规则、修改扫描范围或重定义历史预期时单独说明并审查。
