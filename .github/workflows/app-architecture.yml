@@ -76,3 +76,17 @@ jobs:
               check_version "$GITHUB_SHA" "候选"
             fi
           fi
+      - name: 验证展示包边界和共享刷新信号
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub --concurrency=2 --reporter=expanded \
+            test/widgets/v4_presentation_import_boundary_test.dart \
+            test/providers/ai_config_sync_dirty_test.dart \
+            test/cloud/sync/provider_bootstrap_target_hydration_test.dart \
+            test/widgets/v4_ai_provider_pages_test.dart \
+            test/widgets/v4_ai_settings_page_test.dart
+      - name: 验证 Agent SDK 边界
+        working-directory: packages/agentcore
+        run: |
+          dart pub get --enforce-lockfile
+          dart test -r expanded test/package_boundary_test.dart

@@ -13,7 +13,13 @@ const guidance = {
   'R03?': '复核 db.dart 的用途。只读类型可保留，不能在页面写表。',
   'R04': '把数据库操作交给仓储，保留已有事务或快照的原子性。',
   'R04?': '复核调用对象和用途，保持一致性读取，避免新增页面写入。',
-  'R07': '跨模块使用 modules/<业务>/<业务>.dart 公开入口。',
+  'R05': '本地仓储不能依赖网络客户端。网络请求应在本地提交之外发起。',
+  'R06': 'AI 与自动化经授权操作写账，禁止直接使用财务写入实现。',
+  'R06?': '核实调用对象是否为数据库。任务和草稿可独立持久化，入账须走授权操作。',
+  'R07': '跨模块只引用 modules/<业务>/<业务>.dart 公开入口。出现循环时将双向调用移到上层编排。',
+  'R08': '使用展示包和通用 SDK 的公开入口，不直接依赖 src 下的文件。',
+  'R09': '用户写入保留待推登记。远端回放和完整恢复使用各自的受控入口。',
+  'R09?': '核实 recordChanges 的来源，确保用户写入时不会丢失待推登记。',
   'PART': 'part 与主库应在同一层，避免用分文件绕过依赖限制。',
 };
 
@@ -107,9 +113,73 @@ bool _storage(String to) =>
     to.startsWith('package:drift/');
 String? _module(String file) =>
     file.startsWith('lib/modules/') ? file.split('/')[2] : null;
+bool _automation(String file) => const {
+      'lib/agent/',
+      'lib/ai/',
+      'lib/services/ai/',
+      'lib/services/automation/',
+    }.any(file.startsWith);
+
+bool _privatePackage(String to) =>
+    const {'beecount_ui', 'beecount_business_ui', 'agentcore'}.any((name) =>
+        to.startsWith('package:$name/src/') ||
+        to.startsWith('packages/$name/lib/src/'));
+
+// 对模块间的直接 import / export 做两遍 DFS（Kosaraju）。同一强连通
+// 分量内的跨模块边都在环上。仅在建图时去重，诊断仍按每条原始声明计数。
+Map<String, String> _moduleComponents(List<Edge> links) {
+  final forward = <String, Set<String>>{};
+  final reverse = <String, Set<String>>{};
+  for (final edge in links) {
+    final from = _module(edge.file);
+    if (from == null || edge.kind.startsWith('part')) continue;
+    final to = _module(edge.target);
+    if (to == null || to == from) continue;
+    (forward[from] ??= {}).add(to);
+    (reverse[to] ??= {}).add(from);
+  }
+
+  final seen = <String>{};
+  final order = <String>[];
+  void visit(String module) {
+    if (!seen.add(module)) return;
+    forward[module]?.forEach(visit);
+    order.add(module);
+  }
+
+  forward.keys.forEach(visit);
+  final components = <String, String>{};
+  void mark(String module, String root) {
+    if (components.containsKey(module)) return;
+    components[module] = root;
+    for (final source in reverse[module] ?? const <String>{}) {
+      mark(source, root);
+    }
+  }
+
+  for (final module in order.reversed) {
+    mark(module, module);
+  }
+  return components;
+}
 
 String? _rule(String from, String to) {
   if (_provider(from) && _page(to)) return 'R01';
+  if (_privatePackage(to)) return 'R08';
+  if (from.startsWith('lib/data/repositories/local/') &&
+      const {'package:http/', 'package:dio/', 'package:web_socket_channel/'}
+          .any(to.startsWith)) {
+    return 'R05';
+  }
+  if (_automation(from) &&
+      const {
+        'lib/data/repositories/local/local_repository.dart',
+        'lib/data/repositories/local/local_transaction_repository.dart',
+        'lib/data/repositories/local/local_account_repository.dart',
+        'lib/data/repositories/local/local_ledger_repository.dart',
+      }.contains(to)) {
+    return 'R06';
+  }
   if (_page(from) && to == 'lib/data/db.dart') return 'R03?';
   if (_page(from) && _storage(to)) return 'R03';
   final module = _module(from);
@@ -135,8 +205,8 @@ String? _rule(String from, String to) {
 // other 表示有其他类型依据，unknown 表示当前文件无法确定来源。
 enum _Origin { database, repository, other, unknown }
 
-class _PageCalls extends GeneralizingAstVisitor<void> {
-  _PageCalls(this.file, this.lines, this.out);
+class _CallChecks extends GeneralizingAstVisitor<void> {
+  _CallChecks(this.file, this.lines, this.out);
   final String file;
   final LineInfo lines;
   final List<Finding> out;
@@ -298,10 +368,48 @@ class _PageCalls extends GeneralizingAstVisitor<void> {
     final target = node.realTarget;
     if (_collecting) {
       if (target == null) _collectArguments(node);
-    } else if (target != null) {
-      _checkCall(node, _unwrap(target));
+    } else {
+      _checkTracking(node);
+      if (target != null && (_page(file) || _automation(file))) {
+        _checkCall(node, _unwrap(target));
+      }
     }
     super.visitMethodInvocation(node);
+  }
+
+  @override
+  void visitAsExpression(AsExpression node) {
+    final type = node.type;
+    if (!_collecting &&
+        _page(file) &&
+        type is NamedType &&
+        type.name2.lexeme == 'LocalRepository') {
+      _report(node, 'R03', 'as LocalRepository', type.offset);
+    }
+    super.visitAsExpression(node);
+  }
+
+  // 只识别有明确待推语义的交易 API。少数回放入口的关闭操作也保留在基准里。
+  void _checkTracking(MethodInvocation node) {
+    final name = node.methodName.name;
+    if (!const {
+      'insertTransactionsBatch',
+      'insertTransactionCompanion',
+      'insertTransactionsBatchWithRelations',
+      'deleteTransactionsBatchBySyncIds',
+      'updateTransactionsBatchBySyncId',
+      'importTransactionsJson',
+    }.contains(name)) {
+      return;
+    }
+    for (final arg
+        in node.argumentList.arguments.whereType<NamedExpression>()) {
+      if (arg.name.label.name != 'recordChanges') continue;
+      final flag = arg.expression.unParenthesized;
+      if (flag is BooleanLiteral && flag.value) continue;
+      _report(node, flag is BooleanLiteral ? 'R09' : 'R09?',
+          '$name(recordChanges: ${flag.toSource()})', arg.offset);
+    }
   }
 
   void _checkCall(MethodInvocation node, Expression value) {
@@ -319,11 +427,41 @@ class _PageCalls extends GeneralizingAstVisitor<void> {
     final source = _origin(value);
     final receiver = value.toSource();
     final database = source == _Origin.database;
+    if (_automation(file)) {
+      // AI 会自行保存会话、草稿与任务。只限制明确指向账务表的操作。
+      final args = node.argumentList.arguments;
+      if (!const {'into', 'update', 'delete'}.contains(name) ||
+          args.isEmpty ||
+          source == _Origin.other) {
+        return;
+      }
+      final table = switch (_unwrap(args.first)) {
+        PrefixedIdentifier v => v.identifier.name,
+        PropertyAccess v => v.propertyName.name,
+        _ => null,
+      };
+      if (const {
+        'transactions',
+        'accounts',
+        'ledgers',
+        'budgets',
+        'localChanges'
+      }.contains(table)) {
+        _report(node, database ? 'R06' : 'R06?', '$receiver.$name($table)',
+            node.methodName.offset);
+      }
+      return;
+    }
     final ambiguousWrite = source == _Origin.unknown &&
         (receiver == 'db' || receiver == 'database');
     if (!database && name != 'transaction' && !ambiguousWrite) {
       return;
     }
+    _report(node, database ? 'R04' : 'R04?', '$receiver.$name',
+        node.methodName.offset);
+  }
+
+  void _report(AstNode node, String rule, String target, int offset) {
     final names = <String>[];
     for (AstNode? n = node.parent; n != null; n = n.parent) {
       if (n is MethodDeclaration) names.add(n.name.lexeme);
@@ -333,11 +471,11 @@ class _PageCalls extends GeneralizingAstVisitor<void> {
       if (n is ExtensionDeclaration) names.add(n.name?.lexeme ?? '<extension>');
     }
     out.add((
-      rule: database ? 'R04' : 'R04?',
+      rule: rule,
       file: file,
       symbol: names.reversed.join('.'),
-      target: '$receiver.$name',
-      line: lines.getLocation(node.methodName.offset).lineNumber
+      target: target,
+      line: lines.getLocation(offset).lineNumber
     ));
   }
 }
@@ -355,8 +493,8 @@ class Scan {
     }
     final parsed =
         parseString(content: content, path: file, throwIfDiagnostics: true);
-    if (_page(file)) {
-      _PageCalls(file, parsed.lineInfo, findings).scan(parsed.unit);
+    if (_page(file) || _automation(file) || content.contains('recordChanges')) {
+      _CallChecks(file, parsed.lineInfo, findings).scan(parsed.unit);
     }
     for (final d in parsed.unit.directives) {
       void link(String kind, StringLiteral literal) {
@@ -390,30 +528,41 @@ class Scan {
   }
 
   void check() {
+    final components = _moduleComponents(_links);
     for (final edge in _links) {
+      final from = _module(edge.file);
+      final component = components[from];
       final seen = <String>{};
       void visit(String to) {
         if (!seen.add(to)) return;
+        final module = _module(to);
+        final crosses = module != null && from != module;
         var rule = _rule(edge.file, to);
         if (edge.kind.startsWith('part') &&
             (edge.file.split('/')[1] != to.split('/').elementAtOrNull(1) ||
-                _module(edge.file) != _module(to))) {
+                from != module)) {
           rule ??= 'PART';
         }
-        if (rule != null) {
+        // 只标记直接成环的声明。中间导出与已有的深引等诊断各自单独处理。
+        final cycle = rule == null &&
+            to == edge.target &&
+            crosses &&
+            component != null &&
+            component == components[module];
+        if (rule != null || cycle) {
           findings.add((
-            rule: rule,
+            rule: rule ?? 'R07',
             file: edge.file,
-            symbol: edge.kind,
+            symbol: cycle ? '${edge.kind}（模块循环）' : edge.kind,
             target: to == edge.target ? to : '${edge.target} → $to',
             line: edge.line
           ));
           return;
         }
         // 公开模块可以导出自己的内部类型。该入口的导出另以自身为起点检查。
-        if (_module(to) != null && _module(edge.file) != _module(to)) return;
+        if (crosses) return;
         // 即使只引用接口，导入了 Drift 或原始实现的旧仓储也不能带进业务模块。
-        final checkContract = _module(edge.file) != null && _repository(to);
+        final checkContract = from != null && _repository(to);
         for (final next in _outgoing[to] ?? const <Edge>[]) {
           if (checkContract || next.kind.startsWith('export')) {
             visit(next.target);

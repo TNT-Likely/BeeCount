@@ -47,14 +47,18 @@ dart tool/architecture/check.dart origin/main
 |---|---|
 | `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径 |
 | `R01`、`PART` | 拦截 Provider 反向引用页面、跨层拆分 `part`。检查条件导入及聚合导出 |
-| `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart` |
-| `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储，仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
+| `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart`。使用公开入口也不能形成模块间循环依赖 |
+| `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储、显式强转 `as LocalRepository`，以及仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
 | `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。追踪外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
-| `R03?`、`R04?` | 仅提示。页面导入 `db.dart` 可能只使用生成类型，调用 `transaction` 也可能是同名方法。核对实际类型、用途和调用链 |
+| `R05` | 本地仓储不得新增对 `http`、`dio`、`web_socket_channel` 网络包的依赖。间接网络调用仍需按本地优先原则检查 |
+| `R06` | AI、Agent 和自动化服务不能直接引入具体记账仓储或直接操作财务表。会话、任务和草稿可以独立存储 |
+| `R08` | App 不得直接引用 `beecount_ui`、`beecount_business_ui` 或 `agentcore` 的 `src/`。CI 同时运行包边界测试 |
+| `R09` | 交易批量写入、删除、更新及 JSON 导入等指定入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
+| `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。
 
-语法树无法证明每个间接调用的行为。例如在既有事务里多写一张表，可能没有新增依赖或事务调用。仍须核对业务结果和失败回滚。组件包边界与 UI 契约由[展示层检查](presentation-packages.md)另行覆盖。
+语法树无法证明每个间接调用的行为。例如在既有事务里多写一张表，可能没有新增依赖或事务调用。改动交易、账本、同步或数据库时运行[财务回归](../../tool/financial/README.md)，核对业务结果和失败回滚。组件包边界与 UI 契约见[展示层检查](presentation-packages.md)。
 
 ## 改旧代码时怎么验收
 

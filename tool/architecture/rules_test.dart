@@ -10,7 +10,19 @@ List<Finding> read(Map<String, String> files) {
 int passed = 0;
 final failures = <String>[];
 // 预期独立于被测规则。删除检测、改成仅提示或删掉唯一反例都应使自测失败。
-const requiredBlocks = {'PATH', 'PART', 'R01', 'R02', 'R03', 'R04', 'R07'};
+const requiredBlocks = {
+  'PATH',
+  'PART',
+  'R01',
+  'R02',
+  'R03',
+  'R04',
+  'R05',
+  'R06',
+  'R07',
+  'R08',
+  'R09'
+};
 final verifiedBlocks = <String>{};
 
 void check(String name, Map<String, String> before, Map<String, String> after,
@@ -208,6 +220,7 @@ void main() {
   ]);
   check('外部页面深引模块内部文件', {},
       {page: "import '../modules/recording/application/save.dart';"}, ['R07']);
+  _moduleCycleCases();
   check('事务换行和注释', {page: tx},
       {page: '// ok\nvoid save(){db . transaction(write);}'}, []);
   const direct = 'void save() { repo.db.transaction(write); }';
@@ -221,6 +234,7 @@ void main() {
     page: 'void f() { final cache = readCache(); cache.update(value); }',
   }, []);
   _databaseScopeCases(page);
+  _writeBoundaryCases();
   check('跨类同名方法不能共享历史次数', {page: 'class A { $direct }'},
       {page: 'class B { $direct }'}, ['R04'],
       removed: 1);
@@ -277,6 +291,57 @@ void main() {
   if (missing.isNotEmpty) failures.add('缺少独立的拦截反例 $missing');
   if (failures.isNotEmpty) throw StateError(failures.join('\n'));
   print('共 ${passed + 1} 项');
+}
+
+void _moduleCycleCases() {
+  const a = 'lib/modules/a/a.dart';
+  const b = 'lib/modules/b/b.dart';
+  const c = 'lib/modules/c/c.dart';
+  const useB = "import '../b/b.dart' show B;";
+  const useA = "export 'package:beecount/modules/a/a.dart';";
+  const cycle = {a: useB, b: useA};
+  const chain = {a: useB, b: "export '../c/c.dart';"};
+  const triangle = {...chain, c: useA};
+
+  check('单向链与同模块内的相互引用不构成跨模块循环', {}, {
+    ...chain,
+    c: "export 'application/use.dart';",
+    'lib/modules/c/application/use.dart': "import '../c.dart';",
+  }, []);
+  check('不同文件经公开入口成环，仅报环内两条直接声明', {}, {
+    a: "export 'application/use.dart';",
+    'lib/modules/a/application/use.dart':
+        "export 'local.dart' if (dart.library.io) '../../b/b.dart';",
+    b: useA,
+    c: useB,
+  }, [
+    'R07',
+    'R07'
+  ]);
+  check('存量环移动行号不增加违规', cycle, {...cycle, a: '// 指令换行\n$useB'}, []);
+  const separate = {
+    ...cycle,
+    c: "export '../d/d.dart';",
+    'lib/modules/d/d.dart': "import '../c/c.dart';",
+  };
+  check('两个存量环之间允许单向依赖', separate, {...separate, c: "${separate[c]}$useB"}, []);
+  check('切断三方循环后清除全部环边', triangle, chain, [], removed: 3);
+  check('恢复循环时三条成环声明都能定位', chain, triangle, ['R07', 'R07', 'R07']);
+  check(
+      '旧环内增加反向边只拦新边', triangle, {...triangle, b: "${chain[b]}$useA"}, ['R07']);
+  check('复制旧环的直接声明单独计次', cycle, {...cycle, a: '$useB$useB'}, ['R07']);
+  check('同一环边更改 show 按新声明复核', cycle,
+      {...cycle, a: "import '../b/b.dart' show Other;"}, ['R07'],
+      removed: 1);
+  check('深引已有诊断时不重复报环', {}, {
+    a: "import '../b/domain/value.dart';",
+    b: useA,
+  }, [
+    'R07',
+    'R07'
+  ]);
+  check('跨模块 part 独立拦截，不将反向导入误判为循环', {}, {a: "part '../b/b.dart';", b: useA},
+      ['PART']);
 }
 
 void _databaseScopeCases(String page) {
@@ -359,4 +424,102 @@ void _databaseScopeCases(String page) {
     try { saveDraft(); } catch (store) { store.delete(key); }
     store.into(rows);
   ''', ['R04']);
+}
+
+void _writeBoundaryCases() {
+  const page = 'lib/pages/record/edit.dart';
+  const local = 'lib/data/repositories/local/note_store.dart';
+  const automation = 'lib/services/automation/worker.dart';
+  const remote = "import 'package:http/http.dart';";
+  check('本地仓储不依赖网络客户端', {}, {local: remote}, ['R05']);
+  check('本地仓储经聚合导出引入网络', {}, {
+    local: "import '../../../services/client.dart';",
+    'lib/services/client.dart': "export 'package:dio/dio.dart';"
+  }, [
+    'R05'
+  ]);
+  check('外部服务可以依赖 HTTP，本地仓储可使用文件', {},
+      {'lib/services/client.dart': remote, local: "import 'dart:io';"}, []);
+  check(
+      '旧页面新增本地仓储强转',
+      {},
+      {page: 'void f(repo) { final local = repo as data.LocalRepository; }'},
+      ['R03']);
+  check('类型判断和其他类型转换不触发仓储强转', {}, {
+    page: 'void f(repo) { if (repo is LocalRepository) read(repo as Object); }'
+  }, []);
+  check('AI 不能新引入原始交易仓储', {}, {
+    'lib/ai/write.dart':
+        "import '../data/repositories/local/local_transaction_repository.dart';"
+  }, [
+    'R06'
+  ]);
+  check('自动化使用已有数据库对象写交易', {}, {
+    automation: 'void f(BeeDatabase db) { db.into(db.transactions); }',
+  }, [
+    'R06'
+  ]);
+  check('Agent 经仓储别名直接删除账户', {}, {
+    'lib/agent/tools/edit.dart':
+        'void f(LocalRepository repo) { final store=repo.db; store.delete(store.accounts); }',
+  }, [
+    'R06'
+  ]);
+  check('自动化的草稿、消息、任务存储和只读查询合法', {}, {
+    automation:
+        'void f(BeeDatabase db) { db.into(db.messages); db.delete(db.aiRecognitionDrafts); db.select(db.transactions); db.transaction(read); }',
+  }, []);
+  check('普通集合的同名更新不算写账', {}, {
+    automation:
+        'void f(Map cache) { cache.update(view.transactions, transform); }',
+  }, []);
+  check(
+      'AI 未知数据库来源按提示处理',
+      {},
+      {
+        automation: 'void f(store) { store.update(store.transactions); }',
+      },
+      ['R06?'],
+      failed: false);
+  for (final package in ['beecount_ui', 'beecount_business_ui', 'agentcore']) {
+    check('禁止绕过 $package 的公开入口', {},
+        {page: "import 'package:$package/src/internal.dart';"}, ['R08']);
+    check('允许 $package 公开入口', {},
+        {page: "import 'package:$package/$package.dart';"}, []);
+  }
+  check('相对路径也不能绕过组件入口', {}, {
+    'lib/providers/view.dart':
+        "export '../../packages/beecount_ui/lib/src/panel.dart';"
+  }, [
+    'R08'
+  ]);
+  const bypass =
+      'void f(repo) { repo.insertTransactionsBatch(items, recordChanges: (false)); }';
+  check('业务写入不能关掉待推', {}, {page: bypass}, ['R09']);
+  check('旧页面将正常登记改为停用', {page: bypass.replaceFirst('false', 'true')},
+      {page: bypass}, ['R09']);
+  check('普通导入不应冒用远端回放', {}, {
+    automation:
+        'void f() { importTransactionsJson(repo, id, json, recordChanges:false); }',
+  }, [
+    'R09'
+  ]);
+  const replay = 'lib/cloud/sync/sync_engine_realtime.dart';
+  check('受控回放保留原行为，普通同名参数不匹配', {
+    replay: bypass
+  }, {
+    replay: bypass,
+    page: 'void f() { controller.update(recordChanges:false); }'
+  }, []);
+  check('既有回放文件不豁免新增的关闭调用', {replay: bypass},
+      {replay: '$bypass ${bypass.replaceFirst("void f", "void g")}'}, ['R09']);
+  check(
+      '转发动态开关需要复核',
+      {},
+      {
+        page:
+            'void f(flag) { repo.deleteTransactionsBatchBySyncIds(ids,recordChanges:flag); }',
+      },
+      ['R09?'],
+      failed: false);
 }
