@@ -187,6 +187,7 @@ mixin _CategoryManagementActions on ConsumerState<CategoryManagePage> {
     // 选择分享范围
     final scope = await showDialog<String>(
       context: context,
+      useRootNavigator: false,
       builder: (context) => BeeDialog(
         title: Text(l10n.categoryShareScopeTitle),
         content: Column(

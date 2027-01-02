@@ -941,6 +941,38 @@ void main() {
     });
   });
 
+  testWidgets('右栏子页的确认弹窗由本栏关闭，保留原页面并返回操作结果', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1210, 834);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final controller = ParallelWorkspaceController();
+    addTearDown(controller.dispose);
+    await t.pumpWidget(_wrapApp(
+      _TestWorkspaceHarness(
+        controller: controller,
+        primaryPages: List.generate(4, (i) => _StatefulPrimaryTab(tabIndex: i)),
+        secondaryRoots: List.generate(4, (i) => _SecondaryRootTab(tabIndex: i)),
+      ),
+    ));
+    await t.pumpAndSettle();
+    final right = Navigator.of(t.element(find.text('right-root-0')));
+    right.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('分类管理')),
+    ));
+    await t.pumpAndSettle();
+    final page = find.text('分类管理');
+    final result = showBeeConfirm(t.element(page),
+        title: '分类工具', message: '分享分类', confirmLabel: '确认', cancelLabel: '取消');
+    await t.pumpAndSettle();
+    expect(Navigator.of(t.element(find.byType(BeeDialog))), same(right));
+    await t.tap(find.text('确认'));
+    await t.pumpAndSettle();
+    expect(find.byType(BeeDialog), findsNothing);
+    expect(page, findsOneWidget);
+    expect(await result, isTrue);
+  });
+
   group('Pane-local bottom sheets (showBeeSheet & showModalBottomSheet)', () {
     testWidgets(
         'sheets opened from Left pane stay strictly inside parallel-primary-pane',

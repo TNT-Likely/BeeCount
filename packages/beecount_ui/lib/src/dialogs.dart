@@ -152,6 +152,8 @@ Future<T?> showBeeDialog<T>(BuildContext context,
   FocusManager.instance.primaryFocus?.unfocus();
   return showDialog<T>(
       context: context,
+      // Actions pop from the caller's navigator, including inside a split pane.
+      useRootNavigator: false,
       barrierDismissible: dismissible,
       barrierColor: Colors.black.withValues(alpha: .26),
       builder: (_) =>
