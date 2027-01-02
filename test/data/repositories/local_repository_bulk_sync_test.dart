@@ -218,10 +218,33 @@ void main() {
       for (final target in [repo, LocalRepository(db)]) {
         await expectLater(target.deleteLedger(id),
             throwsA(isA<LastLedgerException>()));
+        await expectLater(target.deleteLedger(id, localOnly: true),
+            throwsA(isA<LastLedgerException>()));
       }
       expect((await repo.getAllLedgers()).single.id, id);
       expect((await repo.getTransactionsByLedger(id)).single.amount, 10);
       expect(await tracker.getUnpushedChanges(), isEmpty);
+    });
+
+    test('仅删除本地不向云端登记删除，不影响其他账本的待推送变更', () async {
+      final kept = await repo.createLedger(name: '保留');
+      final id = await repo.createLedger(name: '仅移除本地');
+      for (final ledger in [kept, id]) {
+        await repo.addTransaction(
+            ledgerId: ledger,
+            type: 'expense',
+            amount: 10,
+            happenedAt: DateTime(2026));
+      }
+      final pending = await tracker.getUnpushedChangesForLedger(kept);
+      expect(pending, isNotEmpty);
+      expect(await tracker.getUnpushedChangesForLedger(id), isNotEmpty);
+
+      await repo.deleteLedger(id, localOnly: true);
+
+      expect((await repo.getAllLedgers()).single.id, kept);
+      expect(await tracker.getUnpushedChangesForLedger(id), isEmpty);
+      expect(await tracker.getUnpushedChangesForLedger(kept), pending);
     });
 
     test('登记级联 transaction:delete + ledger_snapshot:delete', () async {

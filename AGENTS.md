@@ -28,6 +28,13 @@ BeeCount 是本地优先（Local-First）应用，UI 始终以本地 SQLite 与�
 - **断网不丢状态、请求必有超时**：临时网络/5xx 故障不得清除本地持久化 session；所有 HTTP 请求必须设置明确超时。
 - **零闪屏与防丢草稿**：高频本地 Provider 不滥用 `.autoDispose`，监听同步/刷新 tick 的 `AsyncValue.when` 默认加 `skipLoadingOnReload: true`，禁止在 `build()` 中反复新建 `Future`；高频 SQL 过滤与 JOIN 列需在 `_ensureQueryIndexes()` 补齐索引并避免 N+1 查询。
 
+## 账本与记账契约
+
+- 新用户完成引导时，按所选币种创建并选中默认账本，持久化数据库返回的实际 ID。跳过分类不影响建账，失败必须回滚。老用户恢复尊重原配置，不额外建账，不自动改挂历史交易。
+- 主动删除本地账本至少保留一本。“仅删除本地账本”和“删除账本”在确认前、确认后及级联删除事务内都要校验。仅删除本地时不得向云端发送或登记删除。Cloud 拒绝删除最后一个自有账本时，不得继续删除本地数据。共享成员退出、被移除和远端变更正常生效。
+- 旧库、恢复或同步可能留下零账本或无效选中 ID。记账入口与保存时都要核验真实账本，不能把默认 ID、加载中的状态或过期缓存当作账本存在的依据。无账本提示先创建，选中失效提示重新选择。保留录入内容，记录脱敏原因，禁止静默换账本或写入孤立交易。
+- 修改上述路径须回归 `test/widgets/v4_welcome_page_test.dart`、`test/widgets/v4_ledgers_page_test.dart`、`test/widgets/v4_recording_flow_test.dart`、`test/widgets/v4_transfer_inline_test.dart` 及相应仓库测试。按上方语言范围筛选用例，并验证拦截后账单、附件和同步队列没有被误删。
+
 ## Delivery Workflow
 
 处理 BeeCount 项目开发任务时，先读取 [开发流程](.agents/skills/beecount-delivery/SKILL.md) 并按任务授权分流。用户指定单独阶段时从对应 Skill 开始，实质 UI 改动先出 HTML。

@@ -452,13 +452,16 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
         // 删除备份需要读取账本的 syncId，必须在本地删除前完成。
         try {
           await ref.read(syncServiceProvider).deleteRemoteBackup(ledgerId: id);
+        } on BeeCountCloudLastLedgerException {
+          if (mounted) _showLastCloudLedgerWarning();
+          return;
         } catch (e) {
           logger.warning('ledger', '删除云端备份失败（忽略）：$e');
         }
       }
 
       final attachmentFiles = await repo.getAttachmentFileNamesByLedger(id);
-      await repo.deleteLedger(id);
+      await repo.deleteLedger(id, localOnly: localOnly);
       if (!mounted) return;
       if (ref.read(currentLedgerIdProvider) == id) {
         ref.read(currentLedgerIdProvider.notifier).state = replacement.id;
@@ -488,6 +491,12 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
     } finally {
       _deletingLedger = false;
     }
+  }
+
+  void _showLastCloudLedgerWarning() {
+    final l = AppLocalizations.of(context);
+    showBeeToast(context, '${l.ledgersRemote} · ${l.ledgersCannotDeleteLastOne}',
+        tone: BeeTone.warning);
   }
 
   /// 删除远程账本
@@ -522,6 +531,8 @@ mixin _LedgerActions on ConsumerState<LedgersPageNew> {
       showBeeToast(
           context, AppLocalizations.of(context).ledgersDeleteRemoteSuccess,
           tone: BeeTone.success);
+    } on BeeCountCloudLastLedgerException {
+      if (mounted) _showLastCloudLedgerWarning();
     } catch (e) {
       if (!mounted) return;
       await _ledgerError(

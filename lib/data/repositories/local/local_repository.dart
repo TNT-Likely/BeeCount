@@ -196,9 +196,9 @@ class LocalRepository extends BaseRepository {
       });
 
   @override
-  Future<void> deleteLedger(int id) async {
-    if (changeTracker == null) {
-      await _ledgerRepo.deleteLedger(id);
+  Future<void> deleteLedger(int id, {bool localOnly = false}) async {
+    if (localOnly || changeTracker == null) {
+      await _ledgerRepo.deleteLedger(id, localOnly: localOnly);
       return;
     }
     // 删除前预查级联会消失的 transactions 和 budgets,删完后逐条登记 delete

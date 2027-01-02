@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
-    show CloudBackendType;
+    show BeeCountCloudLastLedgerException, CloudBackendType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 

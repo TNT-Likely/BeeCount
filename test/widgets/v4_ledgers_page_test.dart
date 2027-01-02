@@ -13,6 +13,8 @@ import 'package:beecount_ui/beecount_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
+    show BeeCountCloudLastLedgerException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,9 +49,11 @@ class _FailPeriodRepository extends LocalRepository {
 
 class _DeleteSync extends LocalOnlySyncService {
   final deletedBackups = <int>[];
+  bool lastCloudLedger = false;
 
   @override
   Future<void> deleteRemoteBackup({required int ledgerId}) async {
+    if (lastCloudLedger) throw BeeCountCloudLastLedgerException();
     deletedBackups.add(ledgerId);
   }
 }
@@ -319,6 +323,21 @@ void main() {
     expect(container.read(currentLedgerIdProvider), 1);
     expect((await repo.getAllLedgers()).single.id, 1);
     expect(await repo.getTransactionsByLedger(1), hasLength(2));
+    await finishIo(tester);
+  });
+
+  testWidgets('本地两本但云端只剩一本，云端拒绝后保留本地账本和交易', (tester) async {
+    deleteSync.lastCloudLedger = true;
+    await open(tester);
+    await menu(tester);
+    await tester.tap(find.text('删除账本').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(find.text('云端账本 · 无法删除最后一个账本'), findsOneWidget);
+    expect(await repo.getAllLedgers(), hasLength(2));
+    expect(await repo.getTransactionsByLedger(1), hasLength(2));
+    expect(container.read(currentLedgerIdProvider), 1);
     await finishIo(tester);
   });
 
