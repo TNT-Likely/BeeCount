@@ -46,14 +46,14 @@ dart tool/architecture/check.dart origin/main
 | [规则](../../tool/architecture/rules.dart) | 新增时的处理 |
 |---|---|
 | `PATH` | 拦截未登记的顶层路径、旧 `widgets/`、`utils/`、`models/` 中的新文件，以及不符合上表的 `app/` 和 `modules/` 路径 |
-| `R01`、`PART` | 拦截 Provider 反向引用页面、跨层拆分 `part`。检查条件导入及聚合导出 |
+| `R01`、`PART` | 拦截 Provider 反向引用页面、跨层或跨模块内部职责拆分 `part`。检查条件导入及聚合导出的可见范围，也覆盖同步与 AI 任务目录中已登记的 Provider 文件 |
 | `R02`、`R07` | 领域只依赖本域规则和允许的 Dart 标准库。外部只能引用 `modules/<业务>/<业务>.dart`。使用公开入口也不能形成模块间循环依赖 |
-| `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储、显式强转 `as LocalRepository`，以及仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
-| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。追踪外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
+| `R03` | 拦截页面引用 Drift、`BaseRepository` 或具体本地仓储、表达式与模式中的强转 `as LocalRepository`，以及仓储反向依赖页面、Provider 或业务模块。沿模块使用的仓储接口继续检查导入，不能通过其他接口引入 `db.dart` 等禁用依赖 |
+| `R04` | 拦截页面经 `repo.db`、`ref.read(databaseProvider)` 等入口新增的事务或写表调用。检查 Drift 管理器写入和 `customWriteReturning`。追踪类字段、外层变量、初始化别名及同文件顶层函数的一次直接传参，区分内层同名参数与普通 Map 更新 |
 | `R05` | 本地仓储不得新增对 `http`、`dio`、`web_socket_channel` 网络包的依赖。间接网络调用仍需按本地优先原则检查 |
-| `R06` | AI、Agent 和自动化服务不能直接引入具体记账仓储或直接操作财务表。会话、任务和草稿可以独立存储 |
+| `R06` | AI、Agent 和自动化服务不能直接引入具体记账仓储或直接操作财务表。覆盖预算仓储、表的初始化别名和已识别的表管理器。会话、任务和草稿可以独立存储 |
 | `R08` | App 不得直接引用 `beecount_ui`、`beecount_business_ui` 或 `agentcore` 的 `src/`。CI 同时运行包边界测试 |
-| `R09` | 交易批量写入、删除、更新及 JSON 导入等指定入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
+| `R09` | 交易批量写入、删除、更新及 `importData`、`importTransactions`、`importAccounts` 等导入入口不得新增 `recordChanges: false`。用户写入与远端回放分开处理，不按目录豁免 |
 | `R03?`、`R04?`、`R06?`、`R09?` | 仅提示。核实数据库生成类型、同名调用、自动化写入对象与动态传递的待推开关 |
 
 新增阻断项或检查无法完成时，检查命令以非零状态退出。要让失败的检查阻止合并，还需在 GitHub 仓库规则中将 `App Architecture` 设为必过。

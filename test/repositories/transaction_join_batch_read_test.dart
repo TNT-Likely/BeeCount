@@ -230,6 +230,33 @@ void main() {
       expect((row.category, row.account, row.toAccount), (null, null, null));
     });
 
+    test('D08 · 旧交易同时有个人 ID 和所有者标识时只显示本账本镜像', () async {
+      await seedSharedBooks(db);
+      await db.customStatement(
+          "INSERT INTO categories(id,name,kind) VALUES(1,'个人分类','expense')");
+      await db.customStatement(
+          "INSERT INTO accounts(id,ledger_id,name) VALUES(1,99,'个人账户')");
+      await db.customStatement(
+          'UPDATE transactions SET category_id=1,account_id=1,to_account_id=1');
+      // 第二本使用历史空串，仍按个人 ID 显示。第三本未收到镜像。
+      await db.customStatement(
+          "UPDATE transactions SET category_sync_id_override='',account_sync_id_override='',to_account_sync_id_override='' WHERE ledger_id=2");
+      final rows = await repo.watchTransactionsWithCategoryAll().first;
+      final day = DateTime.fromMillisecondsSinceEpoch(1792022400000);
+      for (final (id, category, from, to) in [
+        (1, 'category-1', 'from-1', 'to-1'),
+        (2, '个人分类', '个人账户', '个人账户'),
+        (3, null, null, null),
+      ]) {
+        final row = rows.singleWhere((r) => r.t.ledgerId == id);
+        expect((row.category?.name, row.account?.name, row.toAccount?.name),
+            (category, from, to));
+        final result =
+            (await repo.getTransactionsByDate(ledgerId: id, date: day)).single;
+        expect((result.category?.name, result.account?.name), (category, from));
+      }
+    });
+
     test('D08 · 单本 401 个共享账户按批读取，重复引用只映射一次', () async {
       await seedSharedBooks(db);
       await db.customStatement('''
@@ -570,6 +597,42 @@ INSERT INTO accounts(id,ledger_id,name,sync_id) SELECT x,99,'QA unique account '
   });
 
   for (final background in [false, true]) {
+    test('D08 · 同一事务更名账本并删除交易，旧的镜像读取不能覆盖新结果 (background=$background)',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('beecount-join-');
+      addTearDown(() => dir.delete(recursive: true));
+      final database = BeeDatabase.forTesting(background
+          ? NativeDatabase.createInBackground(File('${dir.path}/rows.sqlite'))
+          : NativeDatabase.memory());
+      addTearDown(database.close);
+      await seedSharedBooks(database);
+      final repository = LocalTransactionRepository(database);
+      final events = StreamIterator(repository
+          .watchTransactionsWithCategoryInYear(ledgerId: 1, year: 2026));
+      addTearDown(events.cancel);
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.single.account?.name, 'from-1');
+      await database.transaction(() async {
+        await (database.update(database.ledgers)..where((l) => l.id.equals(1)))
+            .write(const LedgersCompanion(name: d.Value('renamed')));
+        await (database.delete(database.transactions)
+              ..where((t) => t.id.equals(1)))
+            .go();
+      });
+      expect(await events.moveNext(), isTrue);
+      expect(events.current, isEmpty);
+      // 用下一次真实写入界定观察窗口，不依赖定时器或后台线程调度时间。
+      await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+              ledgerId: 1,
+              type: 'expense',
+              amount: 10,
+              happenedAt: d.Value(DateTime(2026, 6)),
+              syncId: const d.Value('new')));
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.single.t.syncId, 'new');
+    });
+
     test(
         '15000 strict old-JOIN hash/order and bounded result cells (${background ? 'background SQLite' : 'memory SQLite'})',
         () async {

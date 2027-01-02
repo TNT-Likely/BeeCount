@@ -1517,6 +1517,10 @@ class BeeDatabase extends _$BeeDatabase {
           'ON transactions(recurring_id)',
       'CREATE INDEX IF NOT EXISTS idx_transactions_category_sync_override '
           'ON transactions(category_sync_id_override)',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_account_sync_override '
+          'ON transactions(account_sync_id_override) WHERE account_sync_id_override IS NOT NULL',
+      'CREATE INDEX IF NOT EXISTS idx_transactions_to_account_sync_override '
+          'ON transactions(to_account_sync_id_override) WHERE to_account_sync_id_override IS NOT NULL',
       'CREATE INDEX IF NOT EXISTS idx_categories_parent_id '
           'ON categories(parent_id)',
       'CREATE INDEX IF NOT EXISTS idx_local_changes_pending '

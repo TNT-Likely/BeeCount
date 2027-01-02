@@ -426,6 +426,75 @@ void main() {
         [30, 'remote', true]);
   });
 
+  for (final note in ['本地备注', null]) {
+    test('局部${note == null ? '清空' : '修改'}备注时保留远端更新的金额和折算快照', () async {
+      void remote(double amount, double nativeAmount) {
+        provider.pushFakeChange(
+            entitySyncId: 'note-only',
+            ledgerId: 'ledger-test',
+            payload: {
+              'type': 'expense',
+              'amount': amount,
+              'nativeAmount': nativeAmount,
+              'currencyCode': 'USD',
+              'happenedAt': '2025-01-01T00:00:00Z',
+              'note': '原备注',
+            });
+      }
+
+      remote(15, 107.25);
+      await engine.pull('$ledgerId');
+      final id = (await db.select(db.transactions).getSingle()).id;
+      await repo.updateTransactionFields(id: id, writeNote: true, note: note);
+      remote(45, 321.75);
+      await engine.pull('$ledgerId');
+      final pending = (await tracker.getUnpushedChanges()).single;
+      expect(pending.deferredJson, isNotNull);
+      expect(jsonDecode(pending.payloadJson!), {'note': note});
+      provider.send = (changes) async {
+        final row = changes.single;
+        final payload = row['payload'] as Map<String, dynamic>;
+        expect(payload['amount'], 45);
+        expect(payload['nativeAmount'], 321.75);
+        expect(payload, containsPair('note', note));
+        expect(row['changed_fields'], ['note']);
+        return const BeeCountCloudPushResult(
+            [BeeCountCloudPushItem('accepted')]);
+      };
+      expect(await engine.push('$ledgerId'), 1);
+      final local = (await repo.getTransactionById(id))!;
+      expect(
+          [local.amount, local.nativeAmount, local.note], [45, 321.75, note]);
+      expect(await tracker.getUnpushedCount(), 0);
+    });
+  }
+
+  test('局部清空分类并切换转入账户时不重写转出账户或备注', () async {
+    final id = await db.into(db.transactions).insert(
+        TransactionsCompanion.insert(
+            ledgerId: ledgerId,
+            type: 'transfer',
+            amount: 30,
+            syncId: const Value('transfer'),
+            note: const Value('保留'),
+            accountSyncIdOverride: const Value('from'),
+            toAccountSyncIdOverride: const Value('to'),
+            categorySyncIdOverride: const Value('category')));
+    await repo.updateTransactionFields(
+        id: id,
+        writeCategory: true,
+        writeToAccountSyncIdOverride: true,
+        toAccountSyncIdOverride: 'new-to');
+    final pending = (await tracker.getUnpushedChanges()).single;
+    expect(jsonDecode(pending.payloadJson!), {
+      'categoryId': '',
+      'categoryName': '',
+      'categoryKind': '',
+      'toAccountId': 'new-to',
+      'toAccountName': '',
+    });
+  });
+
   test('truncated and contradictory receipts cannot clear the queue', () {
     for (final malformed in [
       {'accepted': 1, 'rejected': 1},

@@ -191,7 +191,6 @@ class LocalTransactionRepository implements TransactionRepository {
                 toAccount: accounts[t.toAccountId],
               ))
           .toList();
-      // Preserve the exact existing local-ID-first / shared fallback semantics.
       // This helper's reads must remain inside the same read transaction.
       final hydrated = await _hydrateSharedOverrides(rows);
       checkCurrent();
@@ -205,60 +204,43 @@ class LocalTransactionRepository implements TransactionRepository {
   /// 单纯用 q.watch() 时,Drift 只 track query 里 join 到的表(transactions /
   /// categories / accounts)。SharedLedger* 行被 WS handler 改了,stream 不会
   /// re-emit。账本同步 ID 或共享资源变化时，用上一次 JOIN 结果重新匹配。
-  Stream<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> _watchTxJoinWithSharedHydration(d.JoinedSelectStatement q) {
-    late StreamController<
-        List<
-            ({
-              Transaction t,
-              Category? category,
-              Account? account,
-              Account? toAccount
-            })>> ctrl;
+  Stream<List<_TransactionRow>> _watchTxJoinWithSharedHydration(
+      d.JoinedSelectStatement q) {
+    late StreamController<List<_TransactionRow>> ctrl;
     StreamSubscription? txSub;
     StreamSubscription? sharedSub;
     List<d.TypedResult>? lastRows;
+    var revision = 0;
 
     Future<void> rehydrate() async {
-      if (lastRows == null) return;
-      final out = lastRows!
-          .map((r) => (
-                t: r.readTable(db.transactions),
-                category: r.readTableOrNull(db.categories),
-                account: r.readTableOrNull(_fromAccountTable),
-                toAccount: r.readTableOrNull(_toAccountTable),
-              ))
-          .toList();
-      final hydrated = await _hydrateSharedOverrides(out);
-      if (!ctrl.isClosed) ctrl.add(hydrated);
+      final rows = lastRows;
+      if (rows == null || !ctrl.hasListener) return;
+      // 同一次提交可同时触发主表与账本通知。旧行查镜像较慢时，
+      // 不能在新结果（包括删除后的空列表）之后重新发出。
+      final current = ++revision;
+      try {
+        final hydrated = await _hydrateJoinRows(rows);
+        if (current == revision && ctrl.hasListener) ctrl.add(hydrated);
+      } catch (error, stack) {
+        if (current == revision && ctrl.hasListener) {
+          ctrl.addError(error, stack);
+        }
+      }
     }
 
-    ctrl = StreamController<
-        List<
-            ({
-              Transaction t,
-              Category? category,
-              Account? account,
-              Account? toAccount
-            })>>(
+    ctrl = StreamController<List<_TransactionRow>>(
       onListen: () {
         txSub = q.watch().listen((rows) {
           lastRows = rows;
-          rehydrate();
-        });
+          unawaited(rehydrate());
+        }, onError: ctrl.addError);
         sharedSub = db
             .tableUpdates(d.TableUpdateQuery.onAllTables({
               db.ledgers,
               db.sharedLedgerCategories,
               db.sharedLedgerAccounts,
             }))
-            .listen((_) => rehydrate());
+            .listen((_) => unawaited(rehydrate()), onError: ctrl.addError);
       },
       onCancel: () async {
         await txSub?.cancel();
@@ -319,7 +301,12 @@ class LocalTransactionRepository implements TransactionRepository {
     };
   }
 
-  // 本地主表命中优先。分类、转出账户和转入账户按各自交易的账本补全。
+  // 与同步回写一致。非空所有者标识优先，镜像缺失时也不能显示历史个人资源。
+  T? _resolveResource<T>(int ledgerId, String? ownerId, T? local,
+          Map<_SharedKey, T> mirrors) =>
+      ownerId == null || ownerId.isEmpty ? local : mirrors[(ledgerId, ownerId)];
+
+  // 分类、转出账户和转入账户按各自交易的账本补全。
   Future<List<_TransactionRow>> _hydrateSharedOverrides(
     List<_TransactionRow> rows,
   ) async {
@@ -330,13 +317,13 @@ class LocalTransactionRepository implements TransactionRepository {
       final category = t.categorySyncIdOverride;
       final from = t.accountSyncIdOverride;
       final to = t.toAccountSyncIdOverride;
-      if (r.category == null && category != null && category.isNotEmpty) {
+      if (category != null && category.isNotEmpty) {
         catKeys.add((t.ledgerId, category));
       }
-      if (r.account == null && from != null && from.isNotEmpty) {
+      if (from != null && from.isNotEmpty) {
         accKeys.add((t.ledgerId, from));
       }
-      if (r.toAccount == null && to != null && to.isNotEmpty) {
+      if (to != null && to.isNotEmpty) {
         accKeys.add((t.ledgerId, to));
       }
     }
@@ -348,11 +335,12 @@ class LocalTransactionRepository implements TransactionRepository {
       final t = r.t;
       return (
         t: t,
-        category:
-            r.category ?? categories[(t.ledgerId, t.categorySyncIdOverride)],
-        account: r.account ?? accounts[(t.ledgerId, t.accountSyncIdOverride)],
-        toAccount:
-            r.toAccount ?? accounts[(t.ledgerId, t.toAccountSyncIdOverride)],
+        category: _resolveResource(
+            t.ledgerId, t.categorySyncIdOverride, r.category, categories),
+        account: _resolveResource(
+            t.ledgerId, t.accountSyncIdOverride, r.account, accounts),
+        toAccount: _resolveResource(
+            t.ledgerId, t.toAccountSyncIdOverride, r.toAccount, accounts),
       );
     }).toList();
   }
@@ -912,15 +900,11 @@ class LocalTransactionRepository implements TransactionRepository {
     return _getTxJoinWithSharedHydration(q);
   }
 
-  Future<
-      List<
-          ({
-            Transaction t,
-            Category? category,
-            Account? account,
-            Account? toAccount
-          })>> _getTxJoinWithSharedHydration(d.JoinedSelectStatement q) async {
-    final rows = await q.get();
+  Future<List<_TransactionRow>> _getTxJoinWithSharedHydration(
+          d.JoinedSelectStatement q) async =>
+      _hydrateJoinRows(await q.get());
+
+  Future<List<_TransactionRow>> _hydrateJoinRows(List<d.TypedResult> rows) {
     final out = rows
         .map((r) => (
               t: r.readTable(db.transactions),
@@ -1347,10 +1331,10 @@ class LocalTransactionRepository implements TransactionRepository {
       final t = r.t;
       final category = t.categorySyncIdOverride;
       final account = t.accountSyncIdOverride;
-      if (r.category == null && category != null && category.isNotEmpty) {
+      if (category != null && category.isNotEmpty) {
         catKeys.add((t.ledgerId, category));
       }
-      if (r.account == null && account != null && account.isNotEmpty) {
+      if (account != null && account.isNotEmpty) {
         accKeys.add((t.ledgerId, account));
       }
       if (t.syncId != null && t.syncId!.isNotEmpty) txSyncIds.add(t.syncId!);
@@ -1383,16 +1367,18 @@ class LocalTransactionRepository implements TransactionRepository {
     };
 
     final readTime = DateTime.now();
+    // 保留详情查询原有的合成账户元数据，每个镜像只补全一次。
+    accounts.updateAll((key, account) => account.copyWith(
+          ledgerId: key.$1,
+          createdAt: d.Value(readTime),
+          updatedAt: d.Value(readTime),
+        ));
     return rows.map((r) {
       final t = r.t;
-      final category =
-          r.category ?? categories[(t.ledgerId, t.categorySyncIdOverride)];
-      // 保留详情查询原有的合成账户元数据。
-      final account = r.account ??
-          accounts[(t.ledgerId, t.accountSyncIdOverride)]?.copyWith(
-              ledgerId: t.ledgerId,
-              createdAt: d.Value(readTime),
-              updatedAt: d.Value(readTime));
+      final category = _resolveResource(
+          t.ledgerId, t.categorySyncIdOverride, r.category, categories);
+      final account = _resolveResource(
+          t.ledgerId, t.accountSyncIdOverride, r.account, accounts);
       List<Tag> tags = r.tags;
       final txSid = t.syncId;
       if (txSid != null && tagOverridesByTxSyncId.containsKey(txSid)) {

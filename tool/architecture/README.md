@@ -42,7 +42,7 @@ flowchart TD
     D -->|无新增阻断项| G["通过 · 退出 0"]
 ```
 
-[check.dart](check.dart) 从 `git ls-tree` 取得对象 ID，按 `git cat-file --batch` 读取原始内容。另用 `git ls-tree --name-only` 核对路径。工作区模式分别使用文件系统和 `git ls-files --cached --others`，包含被忽略但存在的 Dart 文件，排除本地已删除的文件。`Scan.read` 完成解析后才登记路径。重复、遗漏、额外路径都会失败，文件总数相同也无法抵消。扫描范围是 App 的 `lib/**/*.dart`，包括根文件和生成文件，包边界另见[展示层契约](../../docs/architecture/presentation-packages.md)。
+[check.dart](check.dart) 从 `git ls-tree` 取得对象 ID，按 `git cat-file --batch` 读取原始内容。另用 `git ls-tree --name-only` 核对路径。工作流也从原始 Git 对象提取检查器，拒绝非普通文件，避免归档规则删改工具或分析配置。工作区模式分别使用文件系统和 `git ls-files --cached --others`，包含被忽略但存在的 Dart 文件，排除本地已删除的文件。`Scan.read` 完成解析后才登记路径。重复、遗漏、额外路径都会失败，文件总数相同也无法抵消。扫描范围是 App 的 `lib/**/*.dart`，包括根文件和生成文件，包边界另见[展示层契约](../../docs/architecture/presentation-packages.md)。
 
 **如何比较历史项。** `extra(before, after)` 按「规则编号、文件路径、声明或所在符号、目标」分别计数。候选每命中一次就消耗同一键的一次历史记录。反向再比较一次得到已移除项。行号只用于定位。
 
@@ -74,14 +74,14 @@ flowchart TD
 | 规则 | 判定重点 | 常见修复 |
 |---|---|---|
 | `PATH` | 未登记的顶层路径，向 `widgets/`、`models/`、`utils/` 加新文件，`app/` 或 `modules/` 结构错误 | 按职责归位。`widget/` 是合法的桌面小组件目录 |
-| `R01`、`PART` | Provider 引用页面，跨层或跨业务模块拆 `part` | 将刷新信号放进 Provider，分文件保留在所属层 |
+| `R01`、`PART` | Provider 引用页面，跨层、跨业务模块或跨模块内部职责拆 `part` | 将刷新信号放进 Provider，分文件保留在所属层 |
 | `R02` | 领域代码依赖同域 `domain/` 和允许的 Dart 标准库以外的代码 | 将环境状态变成显式输入，允许列表见 `_standard` |
 | `R03` | 页面直接引用存储实现或强转为本地仓储，仓储反向依赖业务或展示层，用例引入不允许的实现 | 模块使用纯 Dart 窄接口。检查会继续追踪仓储接口的导入，防止接口间接引入 Drift |
 | `R05` | 本地仓储引入网络客户端 | 在事务外获取数据，向仓储传入已确定的值 |
 | `R06`、`R06?` | AI 与自动化引入具体记账仓储或直接写财务表 | 通过授权操作入账，区分草稿存储与真实交易 |
 | `R07` | 从模块外部直引内部文件或模块间形成循环 | 使用 `modules/业务名/业务名.dart`，由上层用例编排多模块操作 |
 | `R08` | 直接依赖组件包或 Agent SDK 的内部文件 | 从包公开入口导入 |
-| `R09`、`R09?` | 交易写入关闭待推，或开关值无法静态确定 | 核实用户写入与远端回放的不同语义，用[财务回归](../financial/README.md)验证失败状态 |
+| `R09`、`R09?` | 交易或导入入口关闭待推，或开关值无法静态确定 | 核实用户写入与远端回放的不同语义，用[财务回归](../financial/README.md)验证失败状态 |
 | `R03?` | 页面导入 `data/db.dart` | 确认是否仅使用生成的值类型 |
 | `R04`、`R04?` | 页面直接发起事务或写入 | 按下节核实接收者，保留原有事务和快照语义 |
 
@@ -100,8 +100,8 @@ flowchart TD
 ```
 
 - 识别 `BeeDatabase` 类型、`read/watch(databaseProvider)` 和仓储的 `.db`。对没有本地声明的 `repo.db`、`repository.db` 保留兼容识别，本地同名声明优先。处理括号、非空断言、初始化时的别名链和同文件顶层函数的一次直接传参。
-- 从最近的作用域向外查找。条件块、循环和闭包可以使用外层绑定。内层同名局部变量、循环变量和参数遮蔽外层，退出后恢复。只追踪同文件的一次直接传参，不做多跳调用推断。
-- 检查 `transaction`、`into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate` 和 `customStatement`。未能确认数据库来源的 `transaction`，以及名叫 `db` 或 `database` 的未知对象上的写方法只作提示。事务也可能用于一致性读取。迁移前先验证原行为，不要直接删除事务来消除告警。
+- 检查已知数据库的 `.managers` 写入链。从最近的作用域向外查找。条件块、循环和闭包可以使用外层绑定。内层同名局部变量、循环变量和参数遮蔽外层，退出后恢复。只追踪同文件的一次直接传参，不做多跳调用推断。
+- 检查 `transaction`、`into`、`update`、`delete`、`batch`、`customInsert`、`customUpdate`、`customWriteReturning` 和 `customStatement`。未能确认数据库来源的 `transaction`，以及名叫 `db` 或 `database` 的未知对象上的写方法只作提示。事务也可能用于一致性读取。迁移前先验证原行为，不要直接删除事务来消除告警。
 
 ```dart
 final store = ref.read(databaseProvider);
@@ -131,3 +131,9 @@ dart check_test.dart
 **规则如何升级。** [工作流](../../.github/workflows/app-architecture.yml)核对两个父提交，先用目标分支的检查器检查两端。工具或工作流变化时再验证候选版本。首次引入工具和工作流时只有候选版可用。修改规则需同时审查扫描范围、预期和工作流。检查失败能否阻止合并取决于仓库的必过设置。
 
 **为什么选 Dart。** Git、文件清单与 CI 编排可以使用其他语言。这里保留 Dart 是为了直接复用 `analyzer` 的语法树，让本地与 CI 共用一套规则。检查器用[独立依赖](pubspec.yaml)和[锁文件](pubspec.lock)，不加载待检查应用的依赖或执行其业务代码。
+
+### 检查展示包和同步信号
+
+完成 App 与 `packages/agentcore` 的依赖安装后，在根目录运行 `python3 -B tool/architecture/boundary_tests.py`。检查器逐文件核对 Flutter 和 Agent SDK 的 JSON 报告，拒绝跳过、漏跑和空报告。展示包测试解析真实指令和条件分支，忽略注释与字符串。测试或核验脚本变更时，CI 先用目标分支已有的边界套件验证候选代码。
+
+R03 同时识别表达式和模式中的强转。R06 检查显式表访问与局部初始化别名，包括预算仓储。R09 覆盖 `importData`、`importTransactions`、`importAccounts` 等显式关闭待推的调用。重赋值、跨文件传参和动态调用仍需业务回归验证。

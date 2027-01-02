@@ -278,6 +278,84 @@ void main() {
     });
   });
 
+  group('增量交易的账本边界', () {
+    late int id;
+    setUp(() async {
+      await db.customStatement(
+          "INSERT INTO ledgers(id,name,sync_id) VALUES(1,'个人','mine'),(2,'共享','shared')");
+      id = await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          ledgerId: 1,
+          type: 'expense',
+          amount: 15,
+          syncId: const Value('same')));
+      await db.customStatement("INSERT INTO tags(id,name) VALUES(1,'tag')");
+      await db.customStatement(
+          "INSERT INTO transaction_tags(transaction_id,tag_id) VALUES(?,1)",
+          [id]);
+      await db.customStatement(
+          "INSERT INTO transaction_attachments(transaction_id,file_name) VALUES(?,'local.png')",
+          [id]);
+    });
+
+    test('旧库存在重复交易身份时不能按缓存最后一笔覆盖', () async {
+      await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          ledgerId: 2,
+          type: 'income',
+          amount: 90,
+          syncId: const Value('same')));
+      final before = await db.select(db.transactions).get();
+      provider.pushFakeChange(
+          ledgerId: 'shared', entitySyncId: 'same', action: 'delete');
+      expect(await engine.pull(''), 0);
+      expect(await engine.appCursor.read(), 0);
+      expect(await engine.appCursor.readBlock(), isNotNull);
+      expect(await db.select(db.transactions).get(), before);
+    });
+
+    test('数字账本键不能命中已有其他同步身份的账本', () async {
+      final change = provider.pushFakeChange(
+          ledgerId: '1', entitySyncId: 'same', action: 'delete');
+      await expectLater(engine.applyRemoteChange(change), throwsStateError);
+      expect(await repo.getTransactionById(id), isNotNull);
+      // 无同步身份的旧账本仍可按本地数字 ID 回放。
+      await db
+          .customStatement('UPDATE ledgers SET sync_id = NULL WHERE id = 1');
+      expect(await engine.applyRemoteChange(change), isTrue);
+      expect(await repo.getTransactionById(id), isNull);
+    });
+
+    for (final action in ['upsert', 'delete', 'pending']) {
+      test('跨账本同一身份 $action 不应用、不暂存、不推进游标', () async {
+        if (action == 'pending') {
+          await repo.updateTransactionFields(
+              id: id, writeNote: true, note: 'local');
+        }
+        final original = await repo.getTransactionById(id);
+        final pending = await changeTracker.getUnpushedChanges();
+        final change = provider.pushFakeChange(
+          ledgerId: 'shared',
+          entitySyncId: 'same',
+          action: action == 'delete' ? 'delete' : 'upsert',
+          payload: const {
+            'amount': 95,
+            'type': 'expense',
+            'happenedAt': '2026-01-01T01:00:00Z'
+          },
+        );
+        expect(await engine.pull(''), 0);
+        expect(await engine.appCursor.read(), 0);
+        expect((await engine.appCursor.readBlock())?.changeId, change.changeId);
+        // 直接回放没有整页缓存，也要在清理关联和附件之前拒绝。
+        await expectLater(engine.applyRemoteChange(change, authoritative: true),
+            throwsStateError);
+        expect(await db.select(db.transactions).getSingle(), original);
+        expect(await db.select(db.transactionTags).get(), hasLength(1));
+        expect(await db.select(db.transactionAttachments).get(), hasLength(1));
+        expect(await changeTracker.getUnpushedChanges(), pending);
+      });
+    }
+  });
+
   group('错误恢复', () {
     test('pullChanges 抛错 → engine.pull 抛出,cursor 不推进', () async {
       provider.pullErrorInjector = (since) => Exception('network error');

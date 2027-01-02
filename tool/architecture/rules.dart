@@ -104,7 +104,12 @@ String _resolve(String file, String raw) {
 }
 
 bool _provider(String file) =>
-    file.startsWith('lib/providers/') || file == 'lib/providers.dart';
+    file.startsWith('lib/providers/') ||
+    const {
+      'lib/providers.dart',
+      'lib/cloud/sync/sync_providers.dart',
+      'lib/services/ai/task_center/ai_task_providers.dart',
+    }.contains(file);
 bool _page(String file) => file.startsWith('lib/pages/');
 bool _repository(String file) => file.startsWith('lib/data/repositories/');
 bool _storage(String to) =>
@@ -204,7 +209,7 @@ String? _rule(String from, String to) {
 
 // 仅做词法来源分析，不加载或执行被检查的应用。
 // other 表示有其他类型依据，unknown 表示当前文件无法确定来源。
-enum _Origin { database, repository, other, unknown }
+enum _Origin { database, repository, manager, other, unknown }
 
 typedef _Binding = ({_Origin origin, String? table});
 
@@ -214,11 +219,17 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
   final LineInfo lines;
   final List<Finding> out;
   final _scopes = <Map<String, _Binding>>[];
+  Map<String, _Binding> _fields = const {};
+  final _prefixes = <String>{};
   final _functions = <String, FormalParameterList>{};
   final _databaseArgs = <FormalParameter>{};
   bool _collecting = false;
 
   void scan(CompilationUnit unit) {
+    for (final directive in unit.directives.whereType<ImportDirective>()) {
+      final prefix = directive.prefix;
+      if (prefix != null) _prefixes.add(prefix.name);
+    }
     // 先记录同文件顶层函数的直接传参，函数定义在调用前后都可以。
     for (final fn in unit.declarations.whereType<FunctionDeclaration>()) {
       final params = fn.functionExpression.parameters;
@@ -270,8 +281,11 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
   // 局部表别名与数据库共用作用域。即使内层同名参数来源未知，也会遮蔽外层表。
   String? _table(Expression expression) => switch (_unwrap(expression)) {
         PrefixedIdentifier v => v.identifier.name,
+        PropertyAccess v when v.realTarget is ThisExpression =>
+          _fields[v.propertyName.name]?.table ?? v.propertyName.name,
         PropertyAccess v => v.propertyName.name,
         SimpleIdentifier v => _lookup(v.name)?.table,
+        MethodInvocation v when v.realTarget != null => _table(v.realTarget!),
         _ => null,
       };
 
@@ -290,19 +304,41 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       final args = value.argumentList.arguments;
       if (method == 'Map') return _Origin.other;
       if ((method == 'read' || method == 'watch') && args.length == 1) {
-        final provider = _unwrap(args.single).toSource();
+        final provider = switch (_unwrap(args.single)) {
+          SimpleIdentifier id => id.name,
+          PrefixedIdentifier id
+              when _prefixes.contains(id.prefix.name) &&
+                  _lookup(id.prefix.name) == null =>
+            id.identifier.name,
+          _ => null,
+        };
         if (provider == 'databaseProvider') return _Origin.database;
         if (provider == 'repositoryProvider') return _Origin.repository;
       }
       if (method == 'categoryLibrary') return _Origin.repository;
+      final target = value.realTarget;
+      if (target != null &&
+          const {'filter', 'orderBy', 'limit', 'withFields', 'withReferences'}
+              .contains(method) &&
+          _origin(target) == _Origin.manager) {
+        return _Origin.manager;
+      }
     }
-    final owner = switch (value) {
-      PrefixedIdentifier() when value.identifier.name == 'db' => value.prefix,
-      PropertyAccess() when value.propertyName.name == 'db' => value.realTarget,
-      _ => null,
+    final (owner, member) = switch (value) {
+      PrefixedIdentifier id => (id.prefix, id.identifier.name),
+      PropertyAccess access => (access.realTarget, access.propertyName.name),
+      _ => (null, null),
     };
-    if (owner != null) {
-      final source = _origin(owner);
+    if (owner == null) return _Origin.unknown;
+    if (owner is ThisExpression) {
+      return _fields[member]?.origin ?? _Origin.unknown;
+    }
+    final source = _origin(owner);
+    if (source == _Origin.manager ||
+        source == _Origin.database && member == 'managers') {
+      return _Origin.manager;
+    }
+    if (member == 'db') {
       if (source == _Origin.repository) return _Origin.database;
       // 兼容外部注入的 repo.db。当前作用域存在同名声明时尊重声明，
       // 不能仅凭局部变量的名字把普通对象的 Map 当成数据库。
@@ -315,11 +351,49 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     return _Origin.unknown;
   }
 
+  void _bindVariable(VariableDeclaration variable) {
+    final list = variable.parent! as VariableDeclarationList;
+    final type = _type(list.type);
+    final value = variable.initializer;
+    final source = type == _Origin.unknown &&
+            (list.isFinal || list.type == null) &&
+            value != null
+        ? _origin(value)
+        : type;
+    _bind(variable.name.lexeme, source,
+        table: _automation(file) && value != null ? _table(value) : null);
+  }
+
+  // 模式变量只在 guard 和命中分支可见，不能遮蔽 else 和后面的外层变量。
+  void _ifCase(Expression value, CaseClause clause, AstNode yes, AstNode? no) {
+    value.accept(this);
+    _scopes.add({});
+    clause.accept(this);
+    yes.accept(this);
+    _scopes.removeLast();
+    no?.accept(this);
+  }
+
   @override
   void visitNode(AstNode node) {
+    if (node is IfStatement && node.caseClause != null) {
+      return _ifCase(node.expression, node.caseClause!, node.thenStatement,
+          node.elseStatement);
+    }
+    if (node is IfElement && node.caseClause != null) {
+      return _ifCase(node.expression, node.caseClause!, node.thenElement,
+          node.elseElement);
+    }
+    final members = switch (node) {
+      ClassDeclaration n => n.members,
+      MixinDeclaration n => n.members,
+      ExtensionDeclaration n => n.members,
+      EnumDeclaration n => n.members,
+      _ => null,
+    };
     // 每个作用域独立绑定，包括未知来源的同名变量。离开作用域恢复外层绑定。
     final scoped = node is CompilationUnit ||
-        node is ClassDeclaration ||
+        members != null ||
         node is MethodDeclaration ||
         node is ConstructorDeclaration ||
         node is FunctionExpression ||
@@ -327,10 +401,29 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
         node is CatchClause ||
         node is ForStatement ||
         node is ForElement ||
-        node is ExtensionDeclaration ||
-        node is MixinDeclaration;
+        node is SwitchPatternCase ||
+        node is SwitchExpressionCase;
     if (scoped) _scopes.add({});
-    if (node is FormalParameterList) {
+    if (members != null) {
+      // 成员在整个类内可见，按声明顺序遍历会漏掉写在方法后面的字段与重名方法。
+      _fields = _scopes.last;
+      for (final member in members) {
+        if (member is MethodDeclaration) {
+          _bind(member.name.lexeme,
+              member.isGetter ? _type(member.returnType) : _Origin.other);
+        }
+        if (member is FieldDeclaration) {
+          member.fields.variables.forEach(_bindVariable);
+        }
+      }
+    } else if (node is FunctionDeclarationStatement) {
+      _bind(node.functionDeclaration.name.lexeme, _Origin.other);
+    } else if (node is DeclaredVariablePattern) {
+      _bind(node.name.lexeme, _type(node.type));
+    } else if (node is FormalParameterList &&
+        (node.parent is FunctionExpression ||
+            node.parent is MethodDeclaration ||
+            node.parent is ConstructorDeclaration)) {
       for (final param in node.parameters) {
         final name = param.name?.lexeme;
         if (name == null) continue;
@@ -352,17 +445,9 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     }
     super.visitNode(node);
     if (node is VariableDeclaration && node.parent is VariableDeclarationList) {
-      final list = node.parent! as VariableDeclarationList;
-      final type = _type(list.type);
-      final value = node.initializer;
-      final source = type == _Origin.unknown &&
-              (list.isFinal || list.type == null) &&
-              value != null
-          ? _origin(value)
-          : type;
-      _bind(node.name.lexeme, source,
-          table: _automation(file) && value != null ? _table(value) : null);
+      _bindVariable(node);
     }
+    if (members != null) _fields = const {};
     if (scoped) _scopes.removeLast();
   }
 
@@ -370,18 +455,19 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     final name = call.methodName.name;
     final params = _functions[name]?.parameters;
     if (params == null || _lookup(name) != null) return;
-    final args = call.argumentList.arguments;
-    for (var i = 0; i < args.length; i++) {
-      final arg = args[i];
+    var position = 0;
+    for (final arg in call.argumentList.arguments) {
       if (arg is NamedExpression) {
         if (_origin(arg.expression) != _Origin.database) continue;
         for (final p in params.where((p) => p.isNamed)) {
           if (p.name?.lexeme == arg.name.label.name) _databaseArgs.add(p);
         }
-      } else if (i < params.length &&
-          !params[i].isNamed &&
-          _origin(arg) == _Origin.database) {
-        _databaseArgs.add(params[i]);
+      } else {
+        // Dart 允许具名参数出现在位置参数前。
+        final p = params.elementAtOrNull(position++);
+        if (p != null && !p.isNamed && _origin(arg) == _Origin.database) {
+          _databaseArgs.add(p);
+        }
       }
     }
   }
@@ -456,21 +542,37 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
       'batch',
       'customInsert',
       'customUpdate',
+      'customWriteReturning',
       'customStatement'
     };
-    if (name != 'transaction' && !writes.contains(name)) return;
+    const managerWrites = {
+      'update',
+      'delete',
+      'create',
+      'createReturning',
+      'createReturningOrNull',
+      'bulkCreate',
+      'replace',
+      'bulkReplace',
+    };
+    final direct = name == 'transaction' || writes.contains(name);
+    if (!direct && !managerWrites.contains(name)) return;
     final source = _origin(value);
     final receiver = value.toSource();
-    final database = source == _Origin.database;
+    final database = direct && source == _Origin.database ||
+        managerWrites.contains(name) && source == _Origin.manager;
+    if (!direct && !database) return;
     if (_automation(file)) {
       // AI 会自行保存会话、草稿与任务。只限制明确指向账务表的操作。
       final args = node.argumentList.arguments;
-      if (!const {'into', 'update', 'delete'}.contains(name) ||
-          args.isEmpty ||
-          source == _Origin.other) {
-        return;
+      String? table;
+      if (source == _Origin.manager && managerWrites.contains(name)) {
+        table = _table(value);
+      } else if (const {'into', 'update', 'delete'}.contains(name) &&
+          args.isNotEmpty &&
+          source != _Origin.other) {
+        table = _table(args.first);
       }
-      final table = _table(args.first);
       if (const {
         'transactions',
         'accounts',
@@ -497,7 +599,12 @@ class _CallChecks extends GeneralizingAstVisitor<void> {
     for (AstNode? n = node.parent; n != null; n = n.parent) {
       if (n is MethodDeclaration) names.add(n.name.lexeme);
       if (n is FunctionDeclaration) names.add(n.name.lexeme);
+      if (n is ConstructorDeclaration) names.add(n.name?.lexeme ?? '<new>');
+      if (n is VariableDeclaration && n.initializer is FunctionExpression) {
+        names.add(n.name.lexeme);
+      }
       if (n is ClassDeclaration) names.add(n.name.lexeme);
+      if (n is EnumDeclaration) names.add(n.name.lexeme);
       if (n is MixinDeclaration) names.add(n.name.lexeme);
       if (n is ExtensionDeclaration) names.add(n.name?.lexeme ?? '<extension>');
     }
@@ -563,45 +670,54 @@ class Scan {
     for (final edge in _links) {
       final from = _module(edge.file);
       final component = components[from];
-      final seen = <String>{};
-      void visit(String to) {
-        if (!seen.add(to)) return;
+      final seen = <Edge>{};
+      // 一条导出只展开一次，保留每个真实声明的 show / hide 范围。
+      void visit(Edge current, String path) {
+        if (!seen.add(current)) return;
+        final to = current.target;
         final module = _module(to);
         final crosses = module != null && from != module;
         var rule = _rule(edge.file, to);
-        if (edge.kind.startsWith('part') &&
-            (edge.file.split('/')[1] != to.split('/').elementAtOrNull(1) ||
-                from != module)) {
+        final part = current.kind.startsWith('part');
+        if (part &&
+            (current.file.split('/')[1] != to.split('/').elementAtOrNull(1) ||
+                _module(current.file) != _module(to) ||
+                (_module(current.file) != null &&
+                    current.file.split('/').elementAtOrNull(3) !=
+                        to.split('/').elementAtOrNull(3)))) {
           rule ??= 'PART';
         }
         // 只标记直接成环的声明。中间导出与已有的深引等诊断各自单独处理。
         final cycle = rule == null &&
-            to == edge.target &&
+            current == edge &&
             crosses &&
             component != null &&
             component == components[module];
-        if (rule != null || cycle) {
+        if (cycle) rule = 'R07';
+        if (rule != null) {
           findings.add((
-            rule: rule ?? 'R07',
+            rule: rule,
             file: edge.file,
             symbol: cycle ? '${edge.kind}（模块循环）' : edge.kind,
-            target: to == edge.target ? to : '${edge.target} → $to',
+            target: path,
             line: edge.line
           ));
-          return;
+          if (!rule.endsWith('?')) return;
         }
+        // part 仅校验主库与分文件的直接关系。主库的依赖以主库本身为起点检查。
+        if (part) return;
         // 公开模块可以导出自己的内部类型。该入口的导出另以自身为起点检查。
         if (crosses) return;
         // 即使只引用接口，导入了 Drift 或原始实现的旧仓储也不能带进业务模块。
         final checkContract = from != null && _repository(to);
         for (final next in _outgoing[to] ?? const <Edge>[]) {
           if (checkContract || next.kind.startsWith('export')) {
-            visit(next.target);
+            visit(next, '$path → ${next.kind} ${next.target}');
           }
         }
       }
 
-      visit(edge.target);
+      visit(edge, edge.target);
     }
   }
 }
