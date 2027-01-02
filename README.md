@@ -5,7 +5,7 @@
 </h1>
 
 <p>
-  <strong>你的数据你做主</strong> · 本地优先 · 离线 AI · <a href="https://count.beejz.com/docs/mcp">MCP</a><br/>
+  <strong>你的数据你做主</strong> · 本地优先 · 端侧 AI · <a href="https://count.beejz.com/docs/mcp">MCP</a><br/>
   五种同步方式 · BeeCount Cloud（自建） · iCloud · WebDAV · S3 · Supabase
 </p>
 
@@ -151,7 +151,7 @@
 
 - **本地优先**。账本默认保存在设备上，断网也能记账。
 - **日常记账与分析**。支持多账本、多账户、预算、周期记账、收支分析和账单导入导出。
-- **离线 AI 记账**。支持对话、票据识别和语音记账，识别结果可先核对再入账。
+- **端侧 AI 记账**。配置本地模型后，可在设备上运行 AI，无需联网即可进行对话、票据识别和语音记账；也支持云端模型，识别结果可先核对再入账。
 
 ## ☁️ 云同步与 BeeCount Cloud
 
@@ -287,6 +287,7 @@ BeeCount 和 BeeCount Cloud 由同一作者维护。如果这些项目对你有�
 > ⚠️ 以下为社区第三方项目，非官方出品，使用前请自行评估。
 
 - [BeeFloat](https://github.com/SoNazale/BeeFloat) — Android 悬浮球截图记账助手，一键截取当前屏幕并分享给蜜蜂记账，支持 Shizuku 与 MediaProjection。
+- [BeeHive](https://github.com/fishdivinity/BeeHive) — Go 重写的自部署同步服务端，兼容 BeeCount App，支持 Windows、Linux、macOS 原生部署与 Docker。
 - [BeeCount-Cloud-Worker](https://github.com/WuBarlynn/BeeCount-Cloud-Worker) — 社区移植的 Cloudflare Workers 版 BeeCount Cloud，一条命令自建同步服务。
 - [beecount-starter-kit](https://github.com/Nosedive22/beecount-starter-kit) — 社区分类包（精简 100 / 全量 181 分类，可直接导入）与 AI 截图记账提示词。
 
