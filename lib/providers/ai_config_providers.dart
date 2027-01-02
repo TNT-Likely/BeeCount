@@ -206,6 +206,9 @@ final aiDomesticOnlyProvider = Provider<bool>((ref) {
   return current;
 });
 
+/// 同步下行和本地配置变更后，通知管理页重读服务商列表。
+final aiProviderListRefreshProvider = StateProvider<int>((ref) => 0);
+
 /// 服务商列表刷新 Provider (供能力选择使用)
 final aiProviderListForCapabilityRefreshProvider =
     StateProvider<int>((ref) => 0);

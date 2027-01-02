@@ -13,7 +13,6 @@ import '../../../../providers/ai_chat_providers.dart';
 import '../../../../providers/ai_config_providers.dart';
 import '../../../../providers/database_providers.dart';
 import '../../agent_assistant_settings_page.dart';
-import '../../ai_provider_manage_page.dart' show aiProviderListRefreshProvider;
 import '../../bindings/ai_scene_picker_sheet.dart';
 
 final _aiSettingsExecutionSettingsProvider =
