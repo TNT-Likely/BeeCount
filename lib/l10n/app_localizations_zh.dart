@@ -1331,7 +1331,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importCategoryNotSelected => '未选择\"分类\"列，请点击\"上一步\"返回并设置\"分类\"的列，再继续。';
 
   @override
-  String get importCategoryMappingDescription => '请将左侧\"源分类名\"映射到系统内已有分类（或保持原名自动创建/合并）';
+  String get importCategoryMappingDescription => '为文件中的分类选择已有分类，或选择「保持原名」自动创建或合并。';
 
   @override
   String get importKeepOriginalName => '保持原名（自动创建/合并）';
@@ -14443,7 +14443,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get importCategoryNotSelected => '未選擇\"分類\"列，請點擊\"上一步\"返回並設定\"分類\"的列，再繼續。';
 
   @override
-  String get importCategoryMappingDescription => '請將左側\"源分類名\"對應到系統內已有分類（或保持原名自動建立/合併）';
+  String get importCategoryMappingDescription => '為檔案中的分類選擇已有分類，或選擇「保持原名」自動建立或合併。';
 
   @override
   String get importKeepOriginalName => '保持原名（自動建立/合併）';

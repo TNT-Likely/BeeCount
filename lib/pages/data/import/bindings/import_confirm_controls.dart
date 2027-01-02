@@ -60,7 +60,7 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
   int step = 0; // 0: 字段映射, 1: 分类映射
   bool _cancelled = false;
   List<String> distinctCategories = [];
-  Map<String, int?> categoryMapping = {}; // 源分类名 -> 目标分类ID（null表示保持原名）
+  final Map<String, int?> categoryMapping = {};
   Future<List<schema.Category>>? allCategoriesFuture;
   late final BillParser _billParser;
 
@@ -86,7 +86,13 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       }
       _autoDetectMapping();
       // 预取分类列表供第二步选择
-      allCategoriesFuture = _loadAllCategories(ref);
+      allCategoriesFuture = _loadAllCategories(ref).then((categories) {
+        // 同名分类按列表顺序取第一个。用户明确选择的 null 表示保持原名。
+        for (final category in categories) {
+          categoryMapping.putIfAbsent(category.name, () => category.id);
+        }
+        return categories;
+      });
     }();
   }
 
@@ -241,24 +247,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
                           ...cats.map((c) => BeeImportOption(c.id,
                               '${CategoryUtils.getDisplayName(c.name, context, kind: c.kind)} (${c.kind == 'income' ? l.categoryIncome : l.categoryExpense})')),
                         ];
-                        // Preserve the original name matching and fallback behavior.
-                        if (categoryMapping.values.every((v) => v == null) &&
-                            cats.isNotEmpty) {
-                          bool hasMatch = false;
-                          for (final sourceName in distinctCategories) {
-                            try {
-                              final matchingCategory =
-                                  cats.firstWhere((c) => c.name == sourceName);
-                              categoryMapping[sourceName] = matchingCategory.id;
-                              hasMatch = true;
-                            } catch (_) {}
-                          }
-                          if (hasMatch) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) setState(() {});
-                            });
-                          }
-                        }
                         return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -947,7 +935,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
     final catIdx = mapping['category'];
     if (catIdx == null) {
       distinctCategories = [];
-      categoryMapping = {};
       return;
     }
     final set = <String>{};
@@ -959,9 +946,6 @@ class _ImportConfirmControlsState extends ConsumerState<ImportConfirmControls> {
       }
     }
     distinctCategories = set.toList()..sort();
-
-    // 初始化分类映射为null，后续在FutureBuilder中进行自动匹配
-    categoryMapping = {for (final n in distinctCategories) n: null};
   }
 }
 
@@ -971,19 +955,18 @@ List<List<String>> _parseRowsIsolate(String input) {
 }
 
 Future<List<schema.Category>> _loadAllCategories(WidgetRef ref) async {
-  final repo = ref.read(repositoryProvider);
-  final expenseTopLevel = await repo.getTopLevelCategories('expense');
-  final incomeTopLevel = await repo.getTopLevelCategories('income');
-
-  final allCategories = <schema.Category>[];
-  allCategories.addAll(expenseTopLevel);
-  allCategories.addAll(incomeTopLevel);
-
-  // 获取所有子分类
-  for (final category in [...expenseTopLevel, ...incomeTopLevel]) {
-    final subCategories = await repo.getSubCategories(category.id);
-    allCategories.addAll(subCategories);
+  // 一次读取，保持支出、收入、各父分类下的二级分类的原有顺序。
+  final categories = await ref.read(repositoryProvider).getAllCategories();
+  final parents = <schema.Category>[];
+  final children = <int, List<schema.Category>>{};
+  for (final kind in ['expense', 'income']) {
+    parents.addAll(categories
+        .where((c) => c.level == 1 && c.parentId == null && c.kind == kind));
   }
-
-  return allCategories;
+  for (final category in categories) {
+    if (category.level == 2 && category.parentId != null) {
+      (children[category.parentId!] ??= []).add(category);
+    }
+  }
+  return [...parents, for (final parent in parents) ...?children[parent.id]];
 }

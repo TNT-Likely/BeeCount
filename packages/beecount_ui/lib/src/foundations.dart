@@ -447,6 +447,7 @@ class BeeMenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
       container: true,
+      button: onTap != null || onLongPress != null,
       selected: selected,
       enabled: enabled,
       child: Opacity(

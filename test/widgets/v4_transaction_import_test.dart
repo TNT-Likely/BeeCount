@@ -385,6 +385,31 @@ void main() {
         3);
   });
 
+  scenario('选择保持原名后，重绘和返回上一步都不再自动覆盖', (t) async {
+    await t.pumpWidget(host(confirm('日期,类型,金额,分类\n2027-01-02,支出,38,QA 餐饮')));
+    await waitParsing(t);
+    await next(t);
+    final field = find.byKey(const ValueKey('import-category-QA 餐饮'));
+    int? selected() => t.widget<BeeImportMappingField<int?>>(field).value;
+    expect(selected(), 9);
+    await t.tap(field);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.importKeepOriginalName));
+    await t.pumpAndSettle();
+    expect(selected(), isNull);
+    await t.tap(find.text(l.importPreviousStep));
+    await t.pumpAndSettle();
+    await next(t);
+    await t.pumpAndSettle();
+    expect(selected(), isNull);
+    await t.tap(field);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    expect(selected(), isNull);
+    expect(await db.select(db.transactions).get(), isEmpty);
+  });
+
   scenario('账户币种预检取消不创建数据，保留映射页重试', (t) async {
     await t.pumpWidget(host(confirm(_csv)));
     await waitParsing(t);
