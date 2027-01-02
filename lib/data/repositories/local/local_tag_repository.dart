@@ -187,44 +187,8 @@ class LocalTagRepository implements TagRepository {
   }
 
   @override
-  Future<List<Tag>> getTagsForTransaction(int transactionId) async {
-    final query = db.select(db.tags).join([
-      d.innerJoin(
-        db.transactionTags,
-        db.transactionTags.tagId.equalsExp(db.tags.id),
-      ),
-    ])..where(db.transactionTags.transactionId.equals(transactionId));
-
-    final rows = await query.get();
-    final out = rows.map((row) => row.readTable(db.tags)).toList();
-
-    // §7 共享账本:加 TransactionTagOverrides
-    final tx = await (db.select(db.transactions)
-          ..where((t) => t.id.equals(transactionId)))
-        .getSingleOrNull();
-    if (tx?.syncId != null) {
-      final overrides = await (db.select(db.transactionTagOverrides)
-            ..where((t) => t.transactionSyncId.equals(tx!.syncId!)))
-          .get();
-      if (overrides.isNotEmpty) {
-        final tagSyncIds = overrides.map((o) => o.tagSyncId).toList();
-        final shared = await (db.select(db.sharedLedgerTags)
-              ..where((t) => t.syncId.isIn(tagSyncIds)))
-            .get();
-        for (final s in shared) {
-          out.add(Tag(
-            id: _syntheticIdForSyncId(s.syncId),
-            name: s.name,
-            color: s.color,
-            sortOrder: 0,
-            createdAt: DateTime.now(),
-            syncId: s.syncId,
-          ));
-        }
-      }
-    }
-    return out;
-  }
+  Future<List<Tag>> getTagsForTransaction(int transactionId) async =>
+      (await getTagsForTransactions([transactionId]))[transactionId] ?? [];
 
   @override
   Future<Map<int, List<Tag>>> getTagsForTransactions(
@@ -239,7 +203,8 @@ class LocalTagRepository implements TagRepository {
       final result = <int, List<Tag>>{};
       final tagsById = <int, Tag>{};
       final checkedTagIds = <int>{};
-      final sharedBySyncId = <String, Tag>{};
+      final sharedBySyncId = <(String, String), Tag>{};
+      final legacy = <String, Tag?>{};
       final sharedReadTime = DateTime.now();
 
       for (var offset = 0; offset < ids.length; offset += batchSize) {
@@ -278,12 +243,15 @@ class LocalTagRepository implements TagRepository {
       }
       // Join only transaction identity and override identity. No override means
       // zero transaction payload rows; long notes/amounts never cross isolates.
-      final selected = <String, ({int txId, List<String> tags})>{};
+      final selected = <String, ({int txId, String? ledger, List<String> tags})>{};
       for (var offset = 0; offset < ids.length; offset += batchSize) {
         final batch =
             ids.sublist(offset, (offset + batchSize).clamp(0, ids.length));
         final rows = await (db.selectOnly(db.transactions)
               ..join([
+                d.leftOuterJoin(db.ledgers,
+                    db.ledgers.id.equalsExp(db.transactions.ledgerId),
+                    useColumns: false),
                 d.innerJoin(
                     db.transactionTagOverrides,
                     db.transactionTagOverrides.transactionSyncId
@@ -292,6 +260,7 @@ class LocalTagRepository implements TagRepository {
               ])
               ..addColumns([
                 db.transactions.id,
+                db.ledgers.syncId,
                 db.transactionTagOverrides.transactionSyncId,
                 db.transactionTagOverrides.tagSyncId
               ])
@@ -310,7 +279,7 @@ class LocalTagRepository implements TagRepository {
           // Legacy duplicate syncIds resolve to the last local ID, including
           // when the requested IDs straddle the 400-ID query boundary.
           if (selected[syncId] == null || txId > selected[syncId]!.txId) {
-            selected[syncId] = (txId: txId, tags: <String>[]);
+            selected[syncId] = (txId: txId, ledger: row.read(db.ledgers.syncId), tags: <String>[]);
           }
           if (txId == selected[syncId]!.txId) {
             selected[syncId]!
@@ -328,18 +297,22 @@ class LocalTagRepository implements TagRepository {
               ..where((t) => t.syncId.isIn(batch)))
             .get();
         for (final tag in shared) {
-          sharedBySyncId[tag.syncId] = Tag(
+          final mirror = Tag(
               id: _syntheticIdForSyncId(tag.syncId),
               name: tag.name,
               color: tag.color,
               sortOrder: 0,
               createdAt: sharedReadTime,
               syncId: tag.syncId);
+          sharedBySyncId[(tag.ledgerSyncId,tag.syncId)] = mirror;
+          // Old local ledgers had no remote identity. Only accept an
+          // unambiguous mirror in that case.
+          legacy[tag.syncId] = legacy.containsKey(tag.syncId) ? null : mirror;
         }
       }
       for (final entry in selected.values) {
         for (final syncId in entry.tags) {
-          final tag = sharedBySyncId[syncId];
+          final tag = entry.ledger == null ? legacy[syncId] : sharedBySyncId[(entry.ledger!,syncId)];
           if (tag != null) result.putIfAbsent(entry.txId, () => []).add(tag);
         }
       }

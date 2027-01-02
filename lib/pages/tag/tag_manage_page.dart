@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:beecount_business_ui/beecount_business_ui.dart';
 import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cloud_sync/flutter_cloud_sync.dart'
+    show CloudStorageException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/db.dart';
 import '../../data/repositories/local/local_repository.dart';
@@ -279,12 +281,16 @@ class _TagManagePageState extends ConsumerState<TagManagePage>
                       _run(() async {
                         final session =
                             await ref.read(tagSessionProvider.future);
-                        if (!session.valid)
-                          throw StateError('Cloud upgrade required');
-                        await ref.read(repositoryProvider).updateTagSortOrders([
-                          for (final e in visible.indexed)
-                            (id: e.$2.tag.id, sortOrder: e.$1)
-                        ]);
+                        if (!mounted || session.scope.isEmpty) return;
+                        final repo =
+                            ref.read(repositoryProvider) as LocalRepository;
+                        await repo.db.saveTagOrder(
+                            session.scope, visible.map((e) => e.tag).toList(),
+                            push: session.cloud != null);
+                        if (mounted && session.cloud != null) {
+                          ref.invalidate(tagRefreshProvider);
+                          showBeeToast(context, l.tagPendingOrder);
+                        }
                         if (mounted) {
                           _refresh();
                           _sync();

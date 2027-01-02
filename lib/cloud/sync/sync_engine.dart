@@ -1,6 +1,4 @@
 import 'dart:async';
-import '../../data/tag_workflow.dart';
-import 'tag_library_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/db.dart';
+import '../../data/tag_workflow.dart';
 import '../../data/repositories/base_repository.dart';
 import '../../data/repositories/local/local_repository.dart';
 import '../../providers/credit_card_statement_providers.dart';
@@ -30,6 +29,7 @@ import '../transactions_json.dart';
 import 'change_tracker.dart';
 import 'entity_serializer.dart';
 import 'sync_events.dart';
+import 'tag_library_sync.dart';
 import 'transaction_sync_payload.dart';
 export 'sync_events.dart';
 

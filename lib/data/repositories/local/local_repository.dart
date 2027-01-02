@@ -3068,11 +3068,15 @@ class LocalRepository extends BaseRepository {
 
   @override
   Future<void> removeAllTagsFromTransaction(int transactionId) =>
-      updateTransactionTags(
+      applyTagEdit(
           transactionId: transactionId, tagIds: const [], operation: 'clear');
 
   @override
   Future<void> updateTransactionTags(
+          {required int transactionId, required List<int> tagIds}) =>
+      applyTagEdit(transactionId: transactionId, tagIds: tagIds);
+
+  Future<void> applyTagEdit(
           {required int transactionId,
           required List<int> tagIds,
           String? operation}) =>

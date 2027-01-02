@@ -57,7 +57,7 @@ class TransactionBatchBinding {
           update: (tx) {
             final ids = plan.changes[tx.id]!.toList();
             if (repo is LocalRepository)
-              return repo.updateTransactionTags(
+              return repo.applyTagEdit(
                   transactionId: tx.id,
                   tagIds: ids,
                   operation: plan.action.name);

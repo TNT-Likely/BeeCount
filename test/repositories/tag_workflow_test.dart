@@ -129,6 +129,16 @@ void main() {
         throwsFormatException);
     expect(await repo.getAllTags(), hasLength(3));
   });
+  test('覆盖导入在复核时新增项已经改变，保留原库且整笔回滚', () async {
+    final before = await repo.getAllTags();
+    final lib = TagLibraryData(repo);
+    await expectLater(
+        lib.importYaml('tags:\n  items:\n    - name: 新增',
+            ledgerId: 1, overwrite: true, expectedAdd: {'曾确认的项目'}),
+        throwsStateError);
+    expect(await repo.getAllTags(), before);
+  });
+
   test('仅当前账本最近使用，合并后跨账本查询不会重新引入旧标签', () async {
     await bill(2, [c], 10);
     expect((await db.recentTagsInLedger(1)).map((t) => t.id), [b, a]);

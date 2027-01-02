@@ -91,9 +91,15 @@ class TagLibraryData {
   Future<void> importYaml(String yaml,
           {required int ledgerId,
           required bool overwrite,
+          Set<String>? expectedAdd,
           Set<int>? confirmed}) =>
       _atomic(() async {
         final plan = await previewYaml(yaml);
+        if (expectedAdd != null &&
+            (expectedAdd.length != plan.add.length ||
+                !expectedAdd.containsAll(plan.add))) {
+          throw StateError('Tag import preview changed');
+        }
         if (plan.add.isEmpty) return;
         if (overwrite) {
           await clearUnused(plan.remove

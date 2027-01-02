@@ -83,6 +83,14 @@ void main() {
     await db.pinTag(scope, 'business', true, push: true);
     await db.syncTagPreferences(cloud);
     expect((await db.readTagPreferences(scope)).pins, {'business'});
+    final list = {for (final t in await repo.getAllTags()) t.syncId: t};
+    await db.saveTagOrder(
+        scope, [list['metro']!, list['business']!, list['travel']!],
+        push: true);
+    await db.syncTagPreferences(cloud);
+    expect((await db.readTagPreferences(scope)).tasks, isEmpty);
+    expect(tagOrderOf(await cloud.tagWorkflow()),
+        {'metro': 0, 'business': 1, 'travel': 2});
     final request = {
       'action': 'merge',
       'ids': ['travel'],

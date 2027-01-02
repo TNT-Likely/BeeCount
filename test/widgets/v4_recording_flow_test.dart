@@ -1079,7 +1079,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  recordingTest('账本切换取消保留草稿，确认后切换本位币并重置后按新账本保存', (tester) async {
+  recordingTest('账本切换取消保留草稿，确认后保留金额并按新账本本位币保存', (tester) async {
     await db.customStatement(
         "INSERT INTO ledgers (id,name,currency) VALUES(2,'美元旅行','USD')");
     await open(tester);
@@ -1107,17 +1107,16 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('recording-amount')))
             .data,
-        '0.00');
+        '7.00');
     await category(tester, foodId);
     await category(tester, lunchId);
-    await key(tester, '9');
     await press(tester, 'recording-save');
     await tester.pumpAndSettle();
     final saved = (await db.select(db.transactions).get()).single;
     expect(saved.ledgerId, 2);
     expect(saved.currencyCode, 'USD');
-    expect(saved.amount, 9);
-    expect(saved.nativeAmount, 9);
+    expect(saved.amount, 7);
+    expect(saved.nativeAmount, 7);
     expect(saved.categoryId, lunchId);
     expect(tester.takeException(), isNull);
   });

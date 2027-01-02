@@ -61,7 +61,10 @@ final tagRefreshProvider = FutureProvider.autoDispose<void>((ref) async {
 /// may occur in both. Neither preview authorizes a later, different impact.
 Future<bool> confirmTagAction(
     BuildContext context, WidgetRef ref, List<Tag> tags,
-    {Tag? target, bool clean = false, String? pendingId}) async {
+    {Tag? target,
+    bool clean = false,
+    String? pendingId,
+    Future<void> Function()? beforeCommit}) async {
   final repo = ref.read(repositoryProvider);
   final l = AppLocalizations.of(context);
   if (repo is! LocalRepository || tags.isEmpty) return false;
@@ -98,7 +101,8 @@ Future<bool> confirmTagAction(
       remote = await cloud.tagWorkflow(command);
     } catch (e) {
       if (!session.valid || e.toString().contains('HTTP 4')) rethrow;
-      await db.tagTask(session.scope, task, command);
+      // A failed import preview must never queue a standalone cleanup.
+      if (beforeCommit == null) await db.tagTask(session.scope, task, command);
       if (context.mounted) {
         ref.invalidate(tagPreferencesProvider);
         showBeeToast(context, l.tagRetryOnline);
@@ -148,9 +152,31 @@ Future<bool> confirmTagAction(
       'preview': remote!['preview'],
       'operation_id': task
     };
-    await db.tagTask(session.scope, task, mutation);
-    ref.invalidate(tagPreferencesProvider);
-    await cloud.tagWorkflow(mutation);
+    await db.transaction(() async {
+      for (final v in impact) {
+        final now = await db.tagImpact(v.source.id, target: target?.id);
+        if (now.revision != v.revision)
+          throw StateError('Tag references changed');
+      }
+      await beforeCommit?.call();
+      await db.tagTask(session.scope, task, mutation);
+    });
+    if (context.mounted) {
+      ref.invalidate(tagPreferencesProvider);
+      if (beforeCommit != null)
+        ref.read(tagListRefreshProvider.notifier).state++;
+    }
+    if (!session.valid) return false;
+    try {
+      await cloud.tagWorkflow(mutation);
+    } on CloudStorageException catch (error) {
+      if (error.message.contains('HTTP 409')) {
+        // The server rejected the proof. Retry must preview the new scope.
+        await db.tagTask(session.scope, task, command);
+        if (context.mounted) ref.invalidate(tagPreferencesProvider);
+      }
+      rethrow;
+    }
     if (!session.valid) return false;
   }
   await db.transaction(() async {

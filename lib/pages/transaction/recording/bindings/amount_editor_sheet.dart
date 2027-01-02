@@ -1189,6 +1189,15 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
           danger: true);
       if (!ok || !mounted) return;
       setState(() => _selectedTagIds.removeWhere(lost.contains));
+    } else if (_hasCardDraft) {
+      final ledger = await ref.read(repositoryProvider).getLedgerById(selected);
+      if (!mounted || ledger == null) return;
+      final ok = await showBeeConfirm(context,
+          title: l10n.homeSwitchLedger,
+          message: '${ledger.name} · ${ledger.currency}',
+          confirmLabel: l10n.commonConfirm,
+          cancelLabel: l10n.commonCancel);
+      if (!mounted || !ok) return;
     }
     await widget.onLedgerChanged!(selected);
   }

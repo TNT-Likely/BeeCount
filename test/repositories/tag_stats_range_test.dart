@@ -206,6 +206,19 @@ void main() {
           ));
     }
 
+    test('共享标签同 ID 时只读取交易所属账本的镜像', () async {
+      final lid = await seedSharedLedger();
+      await seedSharedTx(ledgerId: lid, txSyncId: 'shared-bill',
+          happenedAt: DateTime.utc(2026, 6, 1));
+      await db.into(db.sharedLedgerTags).insert(SharedLedgerTagsCompanion.insert(
+          ledgerSyncId: 'other-book', syncId: tagSyncId,
+          name: '另一位所有者', updatedAt: DateTime.utc(2026, 6, 1)));
+      final tx = await db.select(db.transactions).getSingle();
+      expect((await repo.getTagsForTransaction(tx.id)).single.name, '共享标签');
+      expect((await repo.getTagsForTransactions([tx.id]))[tx.id]!.single.name,
+          '共享标签');
+    });
+
     test('getTagStats 对 synthetic tag 同样按范围过滤', () async {
       final lid = await seedSharedLedger();
       await seedSharedTx(

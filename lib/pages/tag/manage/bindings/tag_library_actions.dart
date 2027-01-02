@@ -42,7 +42,7 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       final repo = ref.read(repositoryProvider) as LocalRepository;
       final session = await ref.read(tagSessionProvider.future);
       if (!mounted) return;
-      if (!session.valid) {
+      if (!session.valid && (action != 'pin' || session.scope.isEmpty)) {
         showBeeToast(context, l.tagUpgrade);
         return;
       }
@@ -92,6 +92,46 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       final chosen =
           (task['ids'] as List).map((id) => tags[id]).whereType<Tag>().toList();
       if (!mounted) return;
+      if (task['action'] == 'order') {
+        final cloud = session.cloud!;
+        if (task['preview'] != null) {
+          await repo.db.syncTagPreferences(cloud);
+          if (mounted) ref.invalidate(tagPreferencesProvider);
+          return;
+        }
+        final current = tagOrderOf(await cloud.tagWorkflow());
+        if (!mounted || !session.valid) return;
+        final decision = await showModalBottomSheet<bool>(
+            context: context,
+            useSafeArea: true,
+            builder: (sheet) => ListView(shrinkWrap: true, children: [
+                  ListTile(title: Text(l.tagCustom)),
+                  ListTile(
+                      title: Text(l.tagLocalData),
+                      subtitle: Text(chosen.map((t) => t.name).join(' → '))),
+                  ListTile(
+                      title: Text(l.tagServerData),
+                      subtitle: Text(current.keys
+                          .map((id) => tags[id]?.name ?? '—')
+                          .join(' → '))),
+                  ListTile(
+                      title: Text(l.tagKeepCloud),
+                      onTap: () => Navigator.pop(sheet, true)),
+                  if (chosen.length == current.length &&
+                      chosen.every((t) => current.containsKey(t.syncId)))
+                    ListTile(
+                        title: Text(l.tagReplace),
+                        onTap: () => Navigator.pop(sheet, false)),
+                ]));
+        if (decision == null || !mounted || !session.valid) return;
+        await repo.db
+            .reviewTagOrder(session.scope, task, current, keepCloud: decision);
+        if (mounted) {
+          _refresh();
+          ref.invalidate(tagRefreshProvider);
+        }
+        return;
+      }
       final conflict = task['action'] == 'conflict';
       final decision = await showModalBottomSheet<String>(
           context: context,
@@ -121,7 +161,20 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
       if (!mounted || decision == null || !session.valid) return;
       if (decision == 'retry') {
         if (task['operation_id'] != null) {
-          await session.cloud!.tagWorkflow(task);
+          try {
+            await session.cloud!.tagWorkflow(task);
+          } on CloudStorageException catch (e) {
+            if (e.message.contains('HTTP 409')) {
+              await repo.db.tagTask(
+                  session.scope,
+                  entry.key,
+                  {...task}
+                    ..remove('operation_id')
+                    ..remove('preview'));
+              if (mounted) ref.invalidate(tagPreferencesProvider);
+            }
+            rethrow;
+          }
           if (mounted) _sync();
         } else {
           if (chosen.length != (task['ids'] as List).length ||
@@ -155,7 +208,7 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
           final now = await repo.getTagsForTransaction(tx.id);
           if (now.length != current.length || !now.toSet().containsAll(current))
             throw StateError('Stale preview');
-          await repo.updateTransactionTags(
+          await repo.applyTagEdit(
               transactionId: tx.id, tagIds: ids.toList(), operation: decision);
         });
         if (mounted) _sync();
@@ -266,15 +319,21 @@ mixin _TagLibraryActions on ConsumerState<TagManagePage> {
               cancelLabel: l.commonCancel,
               danger: overwrite) ||
           !mounted) return;
-      setState(() => _working = true);
-      if (overwrite && session.cloud != null && plan.remove.isNotEmpty) {
-        if (!await confirmTagAction(context, ref, plan.remove, clean: true) ||
-            !mounted) return;
-      }
-      await _data.importYaml(yaml,
-          ledgerId: ref.read(currentLedgerIdProvider),
+      final ledgerId = ref.read(currentLedgerIdProvider);
+      final data = _data;
+      Future<void> applyImport() => data.importYaml(yaml,
+          ledgerId: ledgerId,
           overwrite: overwrite && session.cloud == null,
+          expectedAdd: plan.add.toSet(),
           confirmed: plan.remove.map((t) => t.id).toSet());
+      if (overwrite && session.cloud != null && plan.remove.isNotEmpty) {
+        if (!await confirmTagAction(context, ref, plan.remove,
+                clean: true, beforeCommit: applyImport) ||
+            !mounted) return;
+      } else {
+        setState(() => _working = true);
+        await applyImport();
+      }
       if (mounted) _sync();
       if (mounted) {
         _refresh();
