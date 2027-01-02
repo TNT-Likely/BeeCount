@@ -1,3 +1,4 @@
+import 'package:beecount_ui/beecount_ui.dart';
 import 'package:flutter/material.dart';
 
 class BeeFieldMapping {
@@ -52,18 +53,14 @@ class BeeImportMapping extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                   flex: 3,
-                  child: DropdownButtonFormField<String>(
+                  child: BeeSelectField<String>(
+                      label: field.target,
+                      compact: true,
                       value: field.source,
-                      decoration: InputDecoration(
-                          isDense: true, labelText: field.target),
-                      isExpanded: true,
-                      items: field.sourceOptions
-                          .map((o) => DropdownMenuItem(
-                              value: o,
-                              child: Text(o,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12))))
-                          .toList(),
+                      items: [
+                        for (final option in field.sourceOptions)
+                          BeeSegment(option, option)
+                      ],
                       onChanged: (v) => onChanged(field.id, v)))
             ]))),
         if (extra != null)

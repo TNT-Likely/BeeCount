@@ -932,22 +932,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
                 inline: false,
                 historyLabel:
                     AppLocalizations.of(context).appearanceNoteHistory,
-                onHistory: _frequentNotes.isEmpty
-                    ? null
-                    : () async {
-                        await showDialog(
-                            context: context,
-                            builder: (context) => NotePickerDialog(
-                                ledgerId: widget.ledgerId,
-                                categoryId: widget.categoryId,
-                                categorySyncId: widget.categorySyncId,
-                                onNotePicked: (note) => setState(() {
-                                      _noteCtrl.text = note;
-                                      _noteCtrl.selection =
-                                          TextSelection.collapsed(
-                                              offset: note.length);
-                                    })));
-                      }),
+                onHistory: _frequentNotes.isEmpty ? null : _pickHistory),
             // 账户选择（仅在启用时显示）
             if (widget.showAccountPicker) ...[
               const SizedBox(height: 8),
@@ -1115,12 +1100,10 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
     );
   }
 
-  Future<void> _pickCardHistory() async {
+  Future<void> _pickHistory() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    await showDialog<void>(
-        context: context,
+    await showBeeDialogRoute<void>(context,
         builder: (_) => NotePickerDialog(
-            useV4: true,
             ledgerId: widget.ledgerId,
             categoryId: widget.categoryId,
             categorySyncId: widget.categorySyncId,
@@ -1278,7 +1261,7 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
               onChanged: (_) => setState(() {}),
               historyLabel: l10n.appearanceNoteHistory,
               historyKey: const ValueKey('recording-note-history'),
-              onHistory: _pickCardHistory),
+              onHistory: _pickHistory),
           attachment: RecordingAttachmentControl(
               key: const ValueKey('recording-attachments'),
               label:
@@ -1682,18 +1665,12 @@ class AmountEditorSheetState extends ConsumerState<AmountEditorSheet> {
       }
     }
 
-    await showModalBottomSheet<void>(
-        context: context,
-        builder: (_) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                  leading: const Icon(Icons.camera_alt),
-                  title: Text(l10n.attachmentTakePhoto),
-                  onTap: camera),
-              ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: Text(l10n.attachmentChooseFromGallery),
-                  onTap: gallery),
-            ])));
+    await showBeeSheet<void>(context,
+        title: l10n.attachmentAdd,
+        child: BeeAttachmentSources(
+            cameraLabel: l10n.attachmentTakePhoto,
+            galleryLabel: l10n.attachmentChooseFromGallery,
+            onCamera: camera,
+            onGallery: gallery));
   }
 }

@@ -201,24 +201,48 @@ class BeeCheckTile extends StatelessWidget {
       required this.value,
       required this.onChanged,
       this.subtitle,
-      this.mixed = false});
-  final bool mixed;
+      this.mixed = false})
+      : _inline = false;
+
+  /// For a parent row that already owns the label and touch area.
+  const BeeCheckTile.inline(
+      {super.key, required this.value, required this.onChanged})
+      : label = '',
+        subtitle = null,
+        mixed = false,
+        _inline = true;
+  final bool mixed, _inline;
   final String label;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
   @override
-  Widget build(BuildContext context) => CheckboxListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      title: Text(label, style: const TextStyle(fontSize: 14)),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!, style: const TextStyle(fontSize: 11)),
-      value: mixed ? null : value,
-      tristate: mixed,
-      onChanged: onChanged == null
-          ? null
-          : (v) => onChanged!(mixed ? true : v ?? false));
+  Widget build(BuildContext context) {
+    if (_inline) {
+      final scheme = Theme.of(context).colorScheme;
+      return Checkbox(
+          value: value,
+          activeColor: scheme.primary,
+          checkColor: scheme.onPrimary,
+          onChanged: onChanged == null
+              ? null
+              : (checked) => onChanged!(checked ?? false),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact);
+    }
+    return CheckboxListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        title: Text(label, style: const TextStyle(fontSize: 14)),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle!, style: const TextStyle(fontSize: 11)),
+        value: mixed ? null : value,
+        tristate: mixed,
+        onChanged: onChanged == null
+            ? null
+            : (v) => onChanged!(mixed ? true : v ?? false));
+  }
 }
 
 class BeeAvatar extends StatelessWidget {
