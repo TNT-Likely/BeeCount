@@ -21,6 +21,7 @@ import '../base_repository.dart';
 import '../exceptions.dart';
 import '../account_repository.dart' show AccountBalanceUpdateResult;
 import '../budget_repository.dart';
+import '../sqlite_batch.dart';
 import '../transaction_note_writer.dart';
 import '../transaction_repository.dart'
     show BatchAttachmentData, TransactionDateRange, TransactionUpdateBySyncIdData;
