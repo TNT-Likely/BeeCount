@@ -45,11 +45,18 @@ jobs:
           check_version() {
             local version="$1" directory
             directory="$(mktemp -d "$RUNNER_TEMP/architecture.XXXXXXXX")"
-            git archive "$version:tool/architecture" | tar -xf - -C "$directory"
-            if [[ -n "$(find "$directory" -type l -print -quit)" ]]; then
-              echo "::error::检查器目录不允许使用符号链接"
-              exit 1
-            fi
+            # 直接读取目标提交中的 blob。归档与检出都会受候选 .gitattributes 影响。
+            git ls-tree -rz "$version:tool/architecture" |
+              while IFS= read -r -d '' row; do
+                local file="${row#*$'\t'}" mode kind oid
+                read -r mode kind oid <<< "${row%%$'\t'*}"
+                if [[ "$kind" != blob || "$mode" != 100* ]]; then
+                  echo "::error::检查器目录只允许普通文件"
+                  exit 1
+                fi
+                mkdir -p "$(dirname "$directory/$file")"
+                git cat-file blob "$oid" > "$directory/$file"
+              done
             printf '\n### %s规则 <code>%s</code>\n' "$2" "$version" >> "$GITHUB_STEP_SUMMARY"
             (
               cd "$directory"
