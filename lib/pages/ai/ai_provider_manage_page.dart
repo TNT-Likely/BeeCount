@@ -10,8 +10,7 @@ import 'providers/ai_provider_library_page.dart';
 import 'providers/bindings/ai_provider_catalog.dart';
 import 'providers/bindings/ai_provider_editor.dart';
 
-export 'providers/bindings/ai_provider_catalog.dart'
-    show aiProviderListRefreshProvider, aiProvidersProvider;
+export 'providers/bindings/ai_provider_catalog.dart' show aiProvidersProvider;
 export 'providers/controllers/ai_provider_editor_controller.dart'
     show TestStatus;
 

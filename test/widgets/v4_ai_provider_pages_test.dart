@@ -757,6 +757,29 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('管理页仅收到服务商列表信号也能读到同步落地的配置', (t) async {
+    await open(t);
+    final remote = AIServiceProviderConfig(
+      id: 'synced-provider',
+      name: '同步新增的服务商',
+      baseUrl: 'https://qa.invalid',
+      createdAt: DateTime.utc(2026),
+    );
+    await AIProviderManager.applyFromServer({
+      'providers': [
+        AIServiceProviderConfig.zhipuDefault.toJson(),
+        remote.toJson(),
+      ],
+    });
+    await t.pumpAndSettle();
+    expect(find.text(remote.name), findsNothing);
+
+    // 单独触发管理列表刷新，避免能力列表的刷新掩盖断开的监听。
+    container.read(aiProviderListRefreshProvider.notifier).state++;
+    await drain(t);
+    expect(find.text(remote.name), findsOneWidget);
+  });
+
   testWidgets('删除保护：正在被场景使用时拒绝删除并列出受影响场景；切走后可取消或确认删除',
       (t) async {
     final custom = await AIProviderManager.addProvider(

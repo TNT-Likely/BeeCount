@@ -697,10 +697,13 @@ void main() {
       // 等初始 bootstrap syncMyProfile 应用远端初始值（thinkingMode = off）
       final store = createExecutionStore();
       await waitUntil(
-        () async => (await store.read()).thinkingMode == AgentThinkingMode.off,
+        () async =>
+            (await store.read()).thinkingMode == AgentThinkingMode.off &&
+            container.read(aiProviderListRefreshProvider) > 0,
       );
       final initialRefreshCount =
           container.read(aiCapabilityBindingRefreshProvider);
+      final initialListRefresh = container.read(aiProviderListRefreshProvider);
 
       // 1. 断网后修改本机思考偏好为 on -> 推送失败，dirty 保持 true
       cloud.failAiConfigPush = true;
@@ -721,6 +724,11 @@ void main() {
       );
       expect((await store.read()).thinkingMode, AgentThinkingMode.on);
       expect(
+        container.read(aiProviderListRefreshProvider),
+        initialListRefresh,
+        reason: '补推本地修改时，旧下行未应用，管理列表不应刷新',
+      );
+      expect(
         (cloud.pushedAiConfigs.last['thinking']
             as Map<String, dynamic>)['thinkingMode'],
         'on',
@@ -739,6 +747,11 @@ void main() {
                 initialRefreshCount,
       );
       expect((await store.read()).thinkingEffort, AIThinkingEffort.high);
+      expect(
+        container.read(aiProviderListRefreshProvider),
+        initialListRefresh + 1,
+        reason: '应用一次远端配置后，管理列表应收到一次刷新',
+      );
 
       // 4. 离线修改产生 dirty 后执行登出 -> authStateChanges 立即清理 dirty
       cloud.failAiConfigPush = true;

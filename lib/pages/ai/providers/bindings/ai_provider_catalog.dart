@@ -12,8 +12,6 @@ import '../../ai_settings_page.dart';
 import '../on_device_model_page.dart';
 import 'ai_provider_editor.dart';
 
-final aiProviderListRefreshProvider = StateProvider<int>((ref) => 0);
-
 final aiProvidersProvider =
     FutureProvider<List<AIServiceProviderConfig>>((ref) async {
   ref.watch(aiDomesticOnlyProvider);
